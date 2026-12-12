@@ -13,12 +13,12 @@ export async function changeGame(ctx, method, params) {
 }
 
 export const gameChanges = (ctx, open) => ({
-  preview: game => open({ game, source: true }),
+  preview: (game, source = false) => open({ game, source }),
   build: game => open({ game, build: true }),
   remix: game => changeGame(ctx, RPC_GAME_INSTALL, { id: game.id, action: 'remix', commit: game.install.commit }),
-  update: game => changeGame(ctx, RPC_GAME_UPDATE, { id: game.id }),
+  update: game => changeGame(ctx, RPC_GAME_UPDATE, { updateId: game.id }),
   goBack: game => changeGame(ctx, RPC_GAME_GO_BACK, { id: game.id }),
-  reinstall: game => changeGame(ctx, RPC_GAME_UPDATE, { id: game.id, repair: true })
+  reinstall: game => changeGame(ctx, RPC_GAME_UPDATE, { updateId: game.id, repair: true })
 })
 
 function Installing({ job }) {

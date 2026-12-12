@@ -12,6 +12,9 @@ from backend.catalog import (
     install_build,
     install_github,
     install_previous,
+    install_source,
+    install_stage,
+    install_check,
     play,
     release,
     shelf,
@@ -83,9 +86,33 @@ class Downloads(Base):
         self.assertTrue(shelf.installed_from(game)["local"])
         self.refused("BAD_ROM", lambda: self.preview({"bad.gb": b"short"}))
 
+    def test_directory_depth_does_not_consume_the_file_budget(self):
+        files = self.files()
+        for number in range(12):
+            files[f"Space/assets/group{number}/items/level/data.bin"] = b"x"
+        with mock.patch.object(install_check, "MAX_FILES", len(files)):
+            found = self.preview(files, True)
+            game = self.accept(found, "game+source")
+        self.assertEqual((game / "assets/group11/items/level/data.bin").read_bytes(), b"x")
+
+    def test_failed_storage_stops_preview_and_update_choice(self):
+        files = self.files()
+        with mock.patch.object(install_stage, "_pack", side_effect=OSError("disk full")):
+            self.refused("PREVIEW_UNAVAILABLE", lambda: self.preview(files, True))
+        found = self.preview(files, True)
+        root = self.accept(found, "game+source")
+        with mock.patch.object(install_stage, "_pack", side_effect=OSError("disk full")):
+            self.refused(
+                "PREVIEW_UNAVAILABLE",
+                lambda: self.update(
+                    root, source=found["source"], commit=found["commit"], mode="game", reviewed_mode=True
+                ),
+            )
+        self.assertEqual(release.installed(root)["mode"], "game+source")
+
     def test_expired_review_cannot_read_other_files(self):
         found = self.preview({"test.gbc": make_rom()})
-        with mock.patch.object(installs.install_stage, "restore", return_value=None):
+        with mock.patch.object(install_stage, "restore", return_value=None):
             self.refused("PREVIEW_EXPIRED", lambda: self.accept(found))
         self.assertEqual(self.visible(), [])
 
@@ -111,8 +138,14 @@ class Downloads(Base):
             reviewed_mode=True,
         )
         self.assertTrue((root / "space-game.gbsproj").exists())
-        self.assertIsNotNone(install_previous.previous(root))
-        installs.go_back(root, registry=self.registry, workers=self.workers)
+        self.assertEqual(install_previous.shown(root)["mode"], "game")
+        args = {"registry": self.registry, "workers": self.workers}
+        asked = installs.go_back(root, **args)
+        self.assertTrue(asked["expect"]["removeSource"])
+        self.assertTrue((root / "space-game.gbsproj").exists())
+        stale = {**asked["expect"], "previousMode": "game+source"}
+        self.refused("CHANGED", lambda: installs.go_back(root, choice="take_theirs", expect=stale, **args))
+        installs.go_back(root, choice="take_theirs", expect=asked["expect"], **args)
         self.assertFalse((root / "space-game.gbsproj").exists())
         self.assertTrue(play.verified(root))
 
@@ -198,7 +231,8 @@ class Downloads(Base):
             ),
             mock.patch.object(install_github.urllib.request, "build_opener", return_value=opener),
         ):
-            with install_github.account() as login:
+            with install_github.account("player") as login:
+                install_github.publish_github.identity.assert_called_once_with("player")
                 self.assertEqual(login, "player")
                 self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"archive")
             self.assertEqual(install_github._read(source, ""), b"public")
@@ -228,3 +262,47 @@ class Downloads(Base):
         self.assertEqual(len(self.visible()), 2)
         other = next(self.games / name for name in self.visible() if self.games / name != root)
         self.assertTrue((other / "space-game.gbsproj").exists())
+
+    def test_github_project_in_a_folder_with_spaces(self):
+        source = install_source.resolve("https://github.com/a/b/tree/main/Space%20Game")
+        with mock.patch.object(install_github, "remote_commit", return_value="a" * 40) as lookup:
+            resolved = install_github.settle(source)
+        lookup.assert_called_once_with(resolved)
+        self.assertEqual((resolved.ref, resolved.subdir), ("main", "Space Game"))
+
+    def test_reimport_of_same_zip_restores_only_the_missing_rom(self):
+        package = {"Space.zip": zipped(self.files())}
+        first = self.preview(package)
+        root = self.accept(first, "game+source")
+        rom = root / "build/game.gbc"
+        original = rom.read_bytes()
+        rom.unlink()
+        work = root / "project/scene.gbsres"
+        work.write_text('{"mine":true}')
+        second = self.preview(package)
+        self.assertTrue(second["alreadyInstalled"][0]["repair"])
+        self.assertTrue(shelf.installed_from(root)["repair"])
+        result = self.update(
+            root, source=second["source"], commit=second["commit"], mode="game+source", reviewed_mode=True
+        )
+        self.assertTrue(result["playable"])
+        self.assertEqual(rom.read_bytes(), original)
+        self.assertEqual(work.read_text(), '{"mine":true}')
+        self.assertTrue(release.local_edits(root))
+        self.assertFalse(shelf.installed_from(root)["repair"])
+
+    def test_going_back_to_unbuilt_source_can_keep_the_playable_copy(self):
+        draft = self.preview(self.files(draft=True), True)
+        root = self.accept(draft, "game+source")
+        next_game = self.preview(self.files(), True)
+        self.update(
+            root, source=next_game["source"], commit=next_game["commit"], mode="game+source", reviewed_mode=True
+        )
+        args = {"registry": self.registry, "workers": self.workers}
+        self.assertFalse(install_previous.shown(root)["playable"])
+        asked = installs.go_back(root, **args)
+        self.assertTrue(asked["expect"]["removeRom"])
+        self.assertTrue(play.verified(root))
+        restored = installs.go_back(root, choice="keep_both", expect=asked["expect"], **args)
+        self.assertFalse(restored["playable"])
+        self.assertTrue(play.verified(Path(restored["remix"])))

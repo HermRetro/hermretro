@@ -9,7 +9,7 @@ from pathlib import Path
 from ... import catalog
 from ...system import paths
 from ...catalog import game_card, layout, licence, release
-from ...catalog import install_check, install_stage
+from ...catalog import install_check
 from . import install_conflict, install_update
 from . import install_steps as steps
 from ...catalog import Registry
@@ -93,7 +93,7 @@ def _inspect(fetched, workspace, registry):
         "conflict": _conflict(holders, reviews, workspace, source, commit, card, registry),
     }
     if any(review is not None and review[0]["ok"] for review in reviews.values()):
-        install_stage.remember(source, commit, folder, card, fetched.at)
+        steps.remember(fetched, fetched.at)
     return found
 
 
@@ -250,6 +250,7 @@ def _holder(root: Path, source: catalog.install_source.Source, library_id: str |
         "id": library_id,
         "title": game_card.load(root).get("title"),
         "sameSource": same,
+        "repair": release.missing_installed_rom(root, record),
         "mode": record["mode"] if record else None,
         "ref": record["source"].get("ref") if record else None,
         "commit": record.get("commit") if record else None,

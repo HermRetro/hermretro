@@ -61,7 +61,7 @@ The shell reads the passive first-run record before opening any page, behind a q
 - A game's chat is always its Build conversation: every action that opens one (Open its chat, Fix / Build in chat, Build & play, the player's Ask Hermes, annotations and Build it in chat) calls `openGameChat` (`page/app/chat-insert.js`), which opens the game on Build with any prompt in its message box, not sent. A game without a Build conversation gets a blank one, bound by its first message; no Hermes chat is ever opened for a game. From the emulator tab beside the chat the hermretro page opens on Build.
 - A downloaded game without its source (`source` false) has no chat: none of those actions shows for it, on the card, in the players (Ask Hermes, annotate, the stage's Build it in chat) or on Build (it is left out of Build's games; a selection of it falls back to New game). Nor do they for a game whose `source` is not known yet (`chatless` in `page/app/chat-insert.js`: a tab beside the chat before its status). The demo cartridge keeps its Ask Hermes.
 - **Delete** asks `Delete <title>?` with the game's choices (`Delete`; for a game downloaded with its source `Game`, `Source`, `Both`), each that cannot run disabled with its short reason (`No trash for this folder` when the trash cannot take it), and Cancel; it runs as a job (`Deleting…`), everything to the system trash (`page/pages/games/delete/`).
-- **My games** and **Downloaded**: two sections, each a plain heading over a shelf. My games holds the user's own games (a remix too) and the Blank cartridge; Downloaded the games installed from a link.
+- **My games** and **Downloaded**: two sections, each a plain heading over a shelf. My games holds the user's own games (a remix too) and the Blank cartridge; Downloaded the games installed from a link or imported locally.
 - A game showing its title screen rather than a cover gets a small "No cover" tag on the label.
 - The hardware state is one chip beside New game ("Chromatic tools on", or the button "Emulator only · Set up my Chromatic"); the full strip stays only on the empty library.
 - The label shows the game card's cover art when it has one ([The game card (`game.json` + `cover.png`)](../../hermretro-dev-architecture/references/game-data.md#the-game-card-gamejson--coverpng)), else the captured title screen.
@@ -69,15 +69,14 @@ The shell reads the passive first-run record before opening any page, behind a q
 - **New game** (header and faded Blank cartridge, or the action in the empty or unreadable library) opens Build's
   New Game form with **Build it** and **Plan first**. Navigation alone does not start a chat.
 - The empty library keeps the Chromatic status strip.
-- **Downloaded** (`page/pages/games/install/`, `page/pages/games/README.md`): the section below My games, its heading
-  always shown (an empty library too), with the `Game link` field and Read, then the downloaded games' cards. A link read shows its review card (cover, title, author,
-  version, size, licence, each finding as a line, `Install game` and `Install game + source`, each disabled with its
-  blocker, `Contains code` beside the source option, Cancel; for a game already installed from the same source
-  `Update` or `Installed`). Installs, updates and go backs are the backend's jobs: the button or the card's tag says
-  `Installing…`, `Updating…` or `Going back…` while one runs, and nothing else on that card can be used. A downloaded
-  game's card shows `Update available: 0.0.1 → 0.0.2` (plain without both versions) and its menu `Update`,
-  `Go back to 0.0.1` (or `Go back`) and `Reinstall`. An edited game's change asks in a dialog, `You edited this
-  game`: Keep mine, Take theirs, Keep both.
+- **Download** opens a centered dialog on Games, including in the empty library. GitHub previews start anonymously.
+  After a refusal the user can choose a signed-in account. Import accepts a ZIP, folder or Game Boy ROM.
+  The review lists package files, size, version and ROM status. New playable games default to Game only.
+  Source includes the available ROM and can also open an unbuilt project. Build ROM asks separately for approval.
+- **Downloaded** (`page/pages/games/install/`, `page/pages/games/README.md`) appears below My games when there
+  are downloads or active installs. Cards show jobs and available updates. The menu offers actions by mode and
+  origin, including adding source, importing another version, creating a remix, restoring a missing ROM and going
+  back. An edited game or a rollback that removes source or a playable ROM offers Keep mine, Take theirs and Keep both.
 
 ### Emulator
 

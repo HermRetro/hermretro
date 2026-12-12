@@ -23,6 +23,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   const approval = { digest: 'd'.repeat(64), commit, identity: id, origin: 'Space.zip', kind: 'gbdk' }
   scenario.byMethod['plugin.hermretro.game_inspect'] = params => {
     sent.push(params)
+    if (params.action === 'accounts') return { ok: true, accounts: ['other', 'player'] }
     if (params.action === 'chunk') return { ok: true }
     if (params.action === 'files') return draft
     if (params.action === 'buildPreview') return { ok: true, approval }
@@ -33,15 +34,37 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
     jobs.push(params)
     return { ok: true, job: { id: params.requestId, game: id, kind: params.action ?? 'install', state: 'succeeded', result: { ok: true, id: '123456789abc' } } }
   }
+  const modern = scenario.byMethod['plugin.hermretro.game_inspect']
+  let legacyReads = 0
+  scenario.byMethod['plugin.hermretro.game_inspect'] = params => {
+    if (params.link) legacyReads++
+    return { ok: false, code: 'BAD_PARAMS', error: "Give the game's link." }
+  }
   await click('Download', shelf.node)
   await typeInto(modal().querySelector('input'), 'a/b')
   await click('Preview', modal())
   await settle()
-  check('a refusal never retries with the account on its own', () => assert.deepEqual(sent, [{ link: 'a/b' }]))
+  check('an older gateway cannot read the link and requires a reload', () => {
+    assert.equal(legacyReads, 0)
+    assert.match(modal().textContent, /Reload HermRetro/)
+  })
+  await click('Cancel', modal())
+  scenario.byMethod['plugin.hermretro.game_inspect'] = modern
+  await click('Download', shelf.node)
+  await typeInto(modal().querySelector('input'), 'a/b')
+  await click('Preview', modal())
+  await settle()
+  check('a refusal never retries with the account on its own', () => assert.deepEqual(sent, [{ previewLink: 'a/b' }]))
   await click('Use GitHub account', modal())
   await settle()
+  check('accounts are listed before contacting the repository again', () => {
+    assert.deepEqual(sent, [{ previewLink: 'a/b' }, { action: 'accounts' }])
+    assert.match(modal().textContent, /@other/)
+  })
+  await click('@player', modal())
+  await settle()
   check('account access applies to the requested preview', () => {
-    assert.deepEqual(sent[1], { link: 'a/b', account: true })
+    assert.deepEqual(sent[2], { previewLink: 'a/b', account: 'player' })
     assert.match(modal().textContent, /@player/)
   })
   await click('Import', modal())
@@ -51,12 +74,12 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   await act(async () => { input.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
   await settle()
   check('selected bytes are sent in order without a host path or account', () => {
-    assert.deepEqual(sent[2].chunks,[{ path: 'Space.zip', data: 'AQID', offset: 0 }])
-    assert.deepEqual(sent[3],{ requestId: sent[2].requestId, sequence: 1, action: 'files', directory: false })
+    assert.deepEqual(sent[3].chunks,[{ path: 'Space.zip', data: 'AQID', offset: 0 }])
+    assert.deepEqual(sent[4],{ requestId: sent[3].requestId, sequence: 1, action: 'files', directory: false })
     assert.match(modal().textContent, /Not built/)
     assert.doesNotMatch(modal().textContent, /Missing ROM|Game only/)
   })
-  await click('Review files (1)', modal())
+  await click('Package files (1)', modal())
   check('file review lists the selected payload', () => assert.match(modal().textContent, /src\/main.c/))
   await click('Import source', modal())
   await settle()

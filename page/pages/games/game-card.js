@@ -61,16 +61,18 @@ function changeRows(ctx, game, changes, item) {
   }
 
   const back = install.previous
+  const previous = back?.mode && back.mode !== install.mode ? (back.mode === 'game' ? 'Game only' : 'Source') : back?.playable === false ? 'Source only' : null
+  const backLabel = [back?.version, previous].filter(Boolean).join(' · ')
   const repo = install.origin?.startsWith('https://github.com/') ? install.origin.replace(/\.git$/, '') : null
   return [
     install.mode === 'game+source' ? item('tools', 'Build ROM', () => changes.build(game)) : null,
     install.mode === 'game+source' ? item('repo-forked', 'Create remix', () => changes.remix(game)) : null,
-    repo || install.local ? item('cloud-download', install.local ? 'Import another version' : install.mode === 'game' ? 'Download source' : 'Review download', () => changes.preview(game)) : null,
+    repo || install.local ? item('cloud-download', install.local ? 'Import another version' : install.mode === 'game' ? 'Download source' : 'Review download', () => changes.preview(game, Boolean(repo && install.mode === 'game'))) : null,
     repo ? item('github', 'View on GitHub', () => ctx.os.openExternal(repo)) : null,
     repo ? item('history', 'Version history', () => ctx.os.openExternal(repo + '/commits/' + encodeURIComponent(install.branch || 'HEAD'))) : null,
     install.update?.available ? item('cloud-download', 'Update', () => changes.update(game)) : null,
-    back ? item('history', back.version ? `Go back to ${back.version}` : 'Go back', () => changes.goBack(game)) : null,
-    install.repair ? item('refresh', 'Reinstall', () => changes.reinstall(game)) : null
+    back ? item('history', backLabel ? `Go back to ${backLabel}` : 'Go back', () => changes.goBack(game)) : null,
+    install.repair ? item('refresh', 'Reinstall', () => repo || install.local ? changes.preview(game) : changes.reinstall(game)) : null
   ]
 }
 

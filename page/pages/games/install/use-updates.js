@@ -2,7 +2,7 @@
 import { useEffect, useQuery, useQueryClient } from '#sdk'
 import { callStudioOnly } from '#app/backend.js'
 import { ID } from '#app/ids.js'
-import { RPC_GAME_UPDATES } from '#app/rpc.js'
+import { RPC_GAME_CHECK_UPDATES } from '#app/rpc.js'
 
 const HOUR_MS = 3_600_000
 
@@ -10,7 +10,7 @@ export function useUpdateCheck(viaProfile) {
   const queryClient = useQueryClient()
   const check = useQuery({
     queryKey: [ID, 'gameUpdates', viaProfile],
-    queryFn: () => callStudioOnly(RPC_GAME_UPDATES, {}),
+    queryFn: () => callStudioOnly(RPC_GAME_CHECK_UPDATES, {}),
     refetchOnMount: 'always',
     refetchInterval: HOUR_MS,
     refetchOnWindowFocus: false,

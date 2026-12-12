@@ -156,7 +156,7 @@ Which profile the page asks is chosen by what the handler reads, not by its feat
 conversations or the plugin data folder (`host.data_dir()`, one per profile: history snapshots, asset versions) is
 called with `callStudioOnly` (the hermretro profile only: `build`, `builds`, `build_restore`, `asset`, `asset_info`,
 `asset_restore`, `assets`, and the downloaded games' `game_inspect`, `game_install`, `game_update`, `game_go_back`,
-`game_updates`, `game_jobs`, `game_share`, `game_share_setup`, which answer `NOT_STUDIO` in any other profile; the Benchmark RPCs use `page/pages/benchmark/target.js`); the others with `callStudio` or
+`game_check_updates`, `game_updates`, `game_jobs`, `game_share`, `game_share_setup`, which answer `NOT_STUDIO` in any other profile; the Benchmark RPCs use `page/pages/benchmark/target.js`); the others with `callStudio` or
 `callBackend` (`page/app/backend.js`).
 Use the generated `RPC_<NAME>` constants through `page/app/rpc.js`. Agent tool names that trigger
 page actions live in `page/app/tools.js`.
@@ -184,11 +184,11 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `builds` | `{ game, stored? }` | `{ ok, builds[] }` newest first, or `NO_GAME`: the game's [build history](game-data.md) |
 | `build_restore` | `{ game, id, buildRef?, buildAt? }` | `{ ok: true, restored, backup, changed, removed }`. `PARTIAL` returns `ok: false`, the same IDs and counts, and `problems`. Preflight errors are `NO_GAME`, `NO_SOURCE` (a game without its source), `MISSING`, `INVALID_SNAPSHOT`, `TOO_LARGE` and `BACKUP_FAILED`. |
 
-| `game_inspect` | `{ link, account? }`, `chunk` / `files` / `discard` with `requestId`, or `buildPreview` with `id` | A game or build preview, or a transfer acknowledgement, read synchronously (the page waits up to 660 s): `{ ok, source, commit, title, id, version, format, author, licence, mode, modes, containsCode, rom, cover, readme, problems, warnings, needsBuildConsent, plugins, alreadyInstalled, conflict }` ([downloaded games](installed-games.md#downloaded-games)). |
-| `game_install` | `{ requestId, source, commit, mode, title, identity, holder?, reviewedMode?, choice?, expect?, conflict? }`, or actions `build`, `remix`, `cancel` | `{ ok, job }`: installs exactly `commit` of `source` as `mode` (`game` or `game+source`); with `holder` (a library id) a reviewed update of that game; with `conflict` the user's choice about the same game from another source ([downloaded games](installed-games.md#downloaded-games)). |
-| `game_update` | `{ requestId, id, choice?, expect?, repair? }` | `{ ok, job }`: the game's update (its branch's tip), or with `repair` its Reinstall. |
+| `game_inspect` | `{ previewLink, account?: login }`, `accounts`, `chunk` / `files` / `discard` with `requestId`, or `buildPreview` with `id` | A game or build preview, or a transfer acknowledgement, read synchronously (the page waits up to 660 s): `{ ok, source, commit, title, id, version, format, author, licence, mode, modes, containsCode, rom, cover, readme, problems, warnings, needsBuildConsent, plugins, alreadyInstalled, conflict }` ([downloaded games](installed-games.md#downloaded-games)). |
+| `game_install` | `{ requestId, reviewedSource, commit, mode, title, identity, holder?, reviewedMode?, choice?, expect?, conflict? }`, or actions `build`, `remix`, `cancel` | `{ ok, job }`: installs exactly `commit` of `reviewedSource` as `mode` (`game` or `game+source`); with `holder` (a library id) a reviewed update of that game; with `conflict` the user's choice about the same game from another source ([downloaded games](installed-games.md#downloaded-games)). |
+| `game_update` | `{ requestId, updateId, choice?, expect?, repair? }` | `{ ok, job }`: the game's update (its branch's tip), or with `repair` its Reinstall. |
 | `game_go_back` | `{ requestId, id, choice?, expect? }` | `{ ok, job }`: the previous version kept for Go back in place of the game. |
-| `game_updates` | `{}` | `{ ok, checking }`: starts the update check of the downloaded games that are due. |
+| `game_check_updates` (previous page: `game_updates`) | `{}` | `{ ok, checking }`: starts the update check of the downloaded games that are due. |
 | `game_share` | `{ id, kind: export or publish, action: review or confirm or cancel, requestId?, review?, ...options }` | Review returns the [package and destination](game-data.md) and a single-use review key when ready. Confirm starts a job. Cancel takes its request ID. |
 | `game_share_setup` | `{ action: status, installGit, installCli, login, loginStatus or cancelLogin, id?, requestId? }` | Status reports Git, GitHub CLI, available accounts and installer. Installation starts a job. Login returns waiting state, a temporary device code or an error. |
 | `game_jobs` | `{ ids? }` | `{ ok, jobs: [JOB] }`: the jobs this gateway knows (those named in `ids`), newest first. |

@@ -329,6 +329,11 @@ def local_edits(root: Path) -> bool | None:
     return installed_digest(root, mode=record["mode"]) != record.get("fingerprint")
 
 
+def missing_installed_rom(root: Path, record: dict | None) -> bool:
+    name = ((record or {}).get("rom") or {}).get("path")
+    return name in layout.GAME_ROMS and not (root / name).is_file()
+
+
 def installed_rom_path(root: Path) -> str | None:
     """The ROM an install checked, relative to the game (``build/game.gb[c]``); None for a game made here."""
     rom = layout.state(root, INSTALL_FILE).get("rom")

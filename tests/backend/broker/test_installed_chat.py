@@ -192,8 +192,14 @@ class WithSource(Base):
 
     def test_build_approval_is_checked_again_under_the_hold(self):
         approval = install_build.review(self.root)
-        (self.root / "project" / "extra.gbsres").write_text("{}")
-        with self.assertRaises(Denied) as refused:
+        take_hold = self.broker.holds.take_hold
+
+        def edit_during_hold(*args, **kwargs):
+            result = take_hold(*args, **kwargs)
+            (self.root / "project" / "extra.gbsres").write_text("{}")
+            return result
+
+        with mock.patch.object(self.broker.holds, "take_hold", edit_during_hold), self.assertRaises(Denied) as refused:
             self.broker.installed.test_build({"root": self.real, "approval": approval})
         self.assertEqual(refused.exception.code, "CHANGED")
         self.assertFalse(install_build.allowed(self.root))

@@ -48,6 +48,11 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     if (!field().value) await typeInto(field(), 'someone/space-game')
     await click('Preview', modal())
   }
+  await scenario.fns.gameUpdates()
+  check('hourly checks use only the anonymous update method', () => {
+    assert.deepEqual(sent('game_check_updates'), {})
+    assert.equal(sent('game_updates'), undefined)
+  })
   check('Download opens a dialog and the check starts when the page opens', () => {
     assert.ok(modal().querySelector('h2').textContent === 'Download game')
     assert.ok(section().querySelector('h3') === null)
@@ -70,7 +75,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await settle()
   const review = () => modal()?.querySelector('.cs-share-game') ? modal() : null
   check('the review card shows what the latest Read found, and a late answer to an earlier one is dropped', () => {
-    assert.equal(replies[1].params.link, 'someone/space-game')
+    assert.deepEqual(replies[1].params, { previewLink: 'someone/space-game' })
     assert.equal(review().querySelector('h3').textContent, 'Space Game')
     assert.doesNotMatch(review().textContent, /Old Game/)
     assert.equal(review().querySelector('.cs-cart img').getAttribute('src'), 'data:image/png;base64,COVER')
@@ -96,7 +101,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await settle()
   const installJob = sent('game_install')
   check('Install game starts a job for exactly what was read, its request id kept before it was sent', () => {
-    assert.deepEqual({ ...installJob, requestId: undefined }, { source: SOURCE, commit: COMMIT, mode: 'game', title: 'Space Game', identity: 'ab'.repeat(16), requestId: undefined })
+    assert.deepEqual({ ...installJob, requestId: undefined }, { reviewedSource: SOURCE, commit: COMMIT, mode: 'game', title: 'Space Game', identity: 'ab'.repeat(16), requestId: undefined })
     assert.ok(installJob.requestId && scenario.storage.gameJobs[installJob.requestId])
     assert.equal(scenario.calls.filter(([kind, method]) => kind === 'request' && method === 'plugin.hermretro.game_install').length, 1)
     assert.ok(button('Installing…', review())?.disabled)
@@ -308,7 +313,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await click('Update', await menu())
   await settle()
   check('Update in the menu starts the game\'s update, and while it runs nothing on its card can be used', () => {
-    assert.deepEqual(Object.keys(sent('game_update')).sort(), ['id', 'requestId'])
+    assert.deepEqual(Object.keys(sent('game_update')).sort(), ['requestId', 'updateId'])
     assert.match(comet().querySelector('.cs-gline').textContent, /Updating…/)
     assert.ok(comet().querySelector('.cs-split .main').disabled && comet().querySelector('.cs-split .caret').disabled)
     assert.ok(comet().querySelector('.cs-cart').disabled, 'the cartridge does not play')

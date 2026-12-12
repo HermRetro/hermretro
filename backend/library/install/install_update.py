@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ... import catalog
+from ...system import safe_io
 from ...catalog import game_card, layout, project, release
 from ...catalog import install_build, install_previous, install_stage, install_updates
 from . import install_swap
@@ -144,6 +145,32 @@ def update(
         target = {"source": source.record(), "commit": head}
         if switching:
             target["mode"] = selected
+        if (
+            (reviewed_mode or repair)
+            and not switching
+            and head == base["commit"]
+            and release.missing_installed_rom(root, record)
+        ):
+            step("checking")
+            report = steps.payload(incoming.folder, staging / "game", selected, move=steps.copy, local=source.local)
+            rom = report["rom"]
+            if not rom or rom["sha256"] != record["rom"]["sha256"] or rom["path"] != record["rom"]["path"]:
+                raise _changed()
+            data = catalog.play.read_rom(staging / "game", rom["path"])
+            if data is None:
+                raise _changed()
+            step("installing")
+            with (
+                _current(root, base) as live,
+                steps.entered(install_swap.hold(root, workers)),
+                game_card.folder_lock(root),
+            ):
+                if live != record or baseline(root, registry, live) != base or (root / "build").is_symlink():
+                    raise _changed()
+                safe_io.atomic_write_bytes(root / rom["path"], data, replace=False)
+                if catalog.play.read_rom(root, rom["path"]) != data:
+                    raise _changed()
+                return steps.done(root, selected, head, changed=True)
         if (base["edited"] or removing) and choice is None:
             return _kept(_ask(root, {"baseline": base, **target}), incoming, at)
         if repair and head != base["commit"]:
@@ -222,32 +249,44 @@ def go_back(
         if kept is None:
             raise InstallError("NO_PREVIOUS", "There is no previous version of this game to go back to.")
         _same_kind(_kind(release.installed(root)), _kind(release.installed(Path(kept["folder"]))))
+        restore = _restore_target(root, base, kept)
         if expect is not None:
             _bound(expect, base, choice)
-            if expect.get("previous") != kept["commit"]:
+            if expect != {"baseline": base, **restore}:
                 raise _changed()
-        if base["edited"] and choice is None:
-            return _ask(root, {"baseline": base, "previous": kept["commit"]})
-        if base["edited"] and choice == "keep_mine":
+        if choice == "keep_mine":
             return steps.done(root, base["mode"], base["commit"], changed=False)
+        if (base["edited"] or restore["removeSource"] or restore["removeRom"]) and expect is None:
+            return _ask(root, {"baseline": base, **restore})
     step("installing")
     with _current(root, base), steps.entered(install_swap.hold(root, workers)), game_card.folder_lock(root):
-        asked = _compare(root, registry, base, {"previous": kept["commit"]})
+        asked = _compare(root, registry, base, restore)
         if asked is not None:
             return asked
         again = install_previous.previous(root)
-        if again is None or again["commit"] != kept["commit"]:
+        if again is None or _restore_target(root, base, again) != restore:
             raise _changed()
 
         def build(restored):
             return install_previous.restored_build(restored, again["lastBuild"])
 
-        if base["edited"] and choice == "keep_both":
+        if choice == "keep_both":
             swapped = guard(lambda: install_swap.keep_both(root, registry, build=build))
         else:
             swapped = guard(lambda: install_swap.restore(root, registry, build=build))
         record = release.installed(root)
         return {**steps.done(root, record["mode"], record.get("commit"), changed=True), **swapped}
+
+
+def _restore_target(root, base, kept):
+    return {
+        "previous": kept["commit"],
+        "previousMode": kept["mode"],
+        "previousVersion": kept["version"],
+        "previousPlayable": kept["playable"],
+        "removeSource": base["mode"] == "game+source" and kept["mode"] == "game",
+        "removeRom": not kept["playable"] and catalog.play.verified(root) is not None,
+    }
 
 
 def _kind(record: dict | None) -> str:
@@ -290,9 +329,7 @@ def _compare(root: Path, registry, base: dict, target: dict) -> dict | None:
 
 def _kept(asked: dict, incoming: steps.Fetched, at: float) -> dict:
     """The question, with the raw files its fetch brought kept for the choice's run (``install_stage``)."""
-    install_stage.remember(
-        incoming.source, incoming.commit, incoming.folder, incoming.card, at, wait=install_stage.WAIT
-    )
+    steps.remember(incoming, at)
     return asked
 
 

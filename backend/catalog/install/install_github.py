@@ -17,9 +17,9 @@ _account = ContextVar("download_account", default=None)
 
 
 @contextmanager
-def account():
+def account(login: str):
     try:
-        identity = publish_github.identity()
+        identity = publish_github.identity(login)
     except publish_github.GitHubError as error:
         raise SourceError(error.code, error.message) from error
     state = _account.set(identity.token)
@@ -91,7 +91,12 @@ def settle(source: Source) -> Source:
         raise SourceError("BAD_LINK", "Choose a shorter repository link.")
     for size in range(len(parts), 0, -1):
         ref = "/".join(parts[:size])
-        _check_ref(ref)
+        try:
+            _check_ref(ref)
+        except SourceError:
+            if size == 1:
+                raise
+            continue  # a valid folder name need not be a valid branch name
         candidate = source.with_ref(ref, "/".join(parts[size:]) or None)
         try:
             remote_commit(candidate)

@@ -28,11 +28,12 @@ def slot_record(root: Path, last_build: dict | None) -> dict:
     }
 
 
+def _unbuilt(root: Path, record: dict | None) -> bool:
+    return bool(record and record["mode"] == "game+source" and record.get("rom") is None and game_project_file(root))
+
+
 def restorable(root: Path) -> bool:
-    record = release.installed(root)
-    return play.verified(root) is not None or bool(
-        record and record["mode"] == "game+source" and record.get("rom") is None and game_project_file(root)
-    )
+    return play.verified(root) is not None or _unbuilt(root, release.installed(root))
 
 
 def previous(root: Path) -> dict | None:
@@ -45,6 +46,7 @@ def previous(root: Path) -> dict | None:
         return None
     folder = slot_folder(root.parent, identity)
     kept, kept_install = layout.state(folder, layout.SLOT_FILE), release.installed(folder)
+    playable = play.verified(folder) is not None if kept_install else False
     if (
         kept_install is None
         or kept.get("identity") != identity
@@ -52,11 +54,13 @@ def previous(root: Path) -> dict | None:
         or kept.get("canonical") != kept_install["source"].get("canonical")
         or kept.get("mode") != kept_install["mode"]
         or kept.get("successorMode", kept.get("mode")) != record["mode"]
-        or not restorable(folder)
+        or not (playable or _unbuilt(folder, kept_install))
     ):
         return None
     return {
         "folder": str(folder),
+        "mode": kept_install["mode"],
+        "playable": playable,
         "version": kept.get("version"),
         "commit": kept_install.get("commit"),
         "lastBuild": kept.get("lastBuild"),
@@ -64,9 +68,9 @@ def previous(root: Path) -> dict | None:
 
 
 def shown(root: Path) -> dict | None:
-    """The shelf's ``install.previous``: ``{version, commit}`` of the version Go back restores, or None."""
+    """The shelf's ``install.previous``: ``{version, commit, mode, playable}`` of the version Go back restores, or None."""
     found = previous(root)
-    return {"version": found["version"], "commit": found["commit"]} if found else None
+    return {key: found[key] for key in ("version", "commit", "mode", "playable")} if found else None
 
 
 def restored_build(root: Path, last_build) -> dict | None:

@@ -105,6 +105,17 @@ class Fetched:
     at: float
 
 
+def remember(fetched: Fetched, at: float) -> None:
+    """A GitHub or local confirmation can only consume the exact bytes kept here."""
+    source = fetched.source
+    required = source.local or source.url.startswith(catalog.install_source.GITHUB)
+    saved = install_stage.remember(source, fetched.commit, fetched.folder, fetched.card, at, wait=install_stage.WAIT)
+    if required and not saved:
+        raise InstallError(
+            "PREVIEW_UNAVAILABLE", "Could not save the game preview. Check free disk space and try again."
+        )
+
+
 def checked_tip(source: catalog.install_source.Source, commit: str | None) -> tuple[str, float]:
     """Observe the tip and refuse a reviewed commit the source has moved past."""
     if source.local:
@@ -263,6 +274,7 @@ def done(root: Path, mode: str, commit: str | None, *, changed: bool) -> dict:
         "mode": mode,
         "commit": commit,
         "changed": changed,
+        "playable": catalog.play.verified(root) is not None,
         # A game with its source is built once on this computer (with the user's consent, ``install_build``), so its
         # ROM is known to come from that source.
         "testBuildDue": mode == "game+source" and install_build.test_build(root) is None,

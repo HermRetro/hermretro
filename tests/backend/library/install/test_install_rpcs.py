@@ -46,7 +46,15 @@ class Rpcs(unittest.TestCase):
 
     def test_every_rpc_answers_only_in_the_studio_profile(self):
         other = mock.Mock(profile_name="work")
-        for name in ("game_inspect", "game_install", "game_update", "game_go_back", "game_updates", "game_jobs"):
+        for name in (
+            "game_inspect",
+            "game_install",
+            "game_update",
+            "game_go_back",
+            "game_check_updates",
+            "game_updates",
+            "game_jobs",
+        ):
             with self.subTest(name):
                 self.assertEqual(self.call(name, {}, other)["code"], "NOT_STUDIO")
         with mock.patch.dict(os.environ, {"HERMRETRO_EVERY_PROFILE": "1"}):
@@ -87,6 +95,23 @@ class Rpcs(unittest.TestCase):
                 self.assertEqual(self.call(name, {"requestId": f"request-{name}", "id": "0" * 12})["code"], "NO_GAME")
         self.assertEqual(jobs.status(), [])
 
+    def test_github_uses_only_the_login_chosen_for_this_preview(self):
+        github = install_rpcs.catalog.publish_github
+        with (
+            mock.patch.object(github, "accounts", return_value=["other", "player"]),
+            mock.patch.object(github, "identity", return_value=mock.Mock(login="player", token="fixture")) as identify,
+            mock.patch.object(installs, "inspect", return_value={"ok": True}) as inspect,
+        ):
+            self.assertEqual(self.call("game_inspect", {"action": "accounts"})["accounts"], ["other", "player"])
+            self.assertFalse(self.call("game_inspect", {"previewLink": "someone/game", "account": True})["ok"])
+            inspect.assert_not_called()
+            identify.assert_not_called()
+            found = self.call("game_inspect", {"previewLink": "someone/game", "account": "player"})
+            identify.assert_called_once_with("player")
+            self.assertEqual(found, {"ok": True, "account": "player"})
+            self.assertEqual(self.call("game_inspect", {"previewLink": "someone/game"}), {"ok": True})
+            self.assertEqual(identify.call_count, 1)
+
     def test_a_link_is_read_as_inspect_reads_it(self):
         self.assertEqual(self.call("game_inspect", {"link": "file:///tmp/repo"})["code"], "BAD_LINK")
         with mock.patch.object(install_rpcs.installs, "inspect", return_value={"ok": True}) as inspected:
@@ -99,7 +124,9 @@ class Rpcs(unittest.TestCase):
             return {"ok": True, "root": "/games/Space Game", "commit": commit}
 
         with mock.patch.object(install_rpcs.installs, "install", side_effect=install) as installed:
-            answer = self.call("game_install", INSTALL)
+            request = INSTALL.copy()
+            request["reviewedSource"] = request.pop("source")
+            answer = self.call("game_install", request)
             settle()
         self.assertEqual((answer["ok"], answer["job"]["kind"], answer["job"]["game"]), (True, "install", "ab" * 16))
         self.assertEqual(installed.call_args.kwargs["mode"], "game")
@@ -187,7 +214,7 @@ class Rpcs(unittest.TestCase):
         identifier, root = make_installed_game(self.home)
         release = threading.Event()
         with mock.patch.object(install_rpcs.installs, "update", side_effect=lambda *a, **k: release.wait(5) and {}):
-            self.call("game_update", {"requestId": "request-0006", "id": identifier})
+            self.call("game_update", {"requestId": "request-0006", "updateId": identifier})
             [game] = library_rpcs.rpc_games(self.studio)({})["games"]
             self.assertEqual((game["job"]["id"], game["job"]["state"]), ("request-0006", "running"))
             shutil.move(root, root.with_name("away"))  # the instant between the swap's two renames
@@ -201,6 +228,7 @@ class Rpcs(unittest.TestCase):
         with mock.patch.object(
             install_rpcs.install_updates, "start", return_value={"ok": True, "checking": True}
         ) as started:
-            self.assertEqual(self.call("game_updates", {}), {"ok": True, "checking": True})
+            for method in ("game_check_updates", "game_updates"):
+                self.assertEqual(self.call(method, {}), {"ok": True, "checking": True})
         started.call_args.kwargs["broadcast"]("updates", {"game": "g"})
         self.assertEqual(self.told, [("updates", {"game": "g"})])

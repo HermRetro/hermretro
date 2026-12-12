@@ -26,7 +26,8 @@ function Primary({ icon, children, ...props }) {
 export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onReview }) {
   const [local, setLocal] = useState(Boolean(initial.game?.install?.local && !initial.build))
   const [link, setLink] = useState(() => origin(initial.game))
-  const [account, setAccount] = useState(false)
+  const [account, setAccount] = useState(null)
+  const [accounts, setAccounts] = useState(null)
   const [answer, setAnswer] = useState(null)
   const [mode, setMode] = useState('game')
   const [reading, setReading] = useState(false)
@@ -47,11 +48,13 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
   const busy = starting || running(job) || Boolean(request && !job && ours[request])
   const blocked = busy || Boolean(live) || (existing && running(jobFor(jobs, existing)))
   const expired = ['SOURCE_MOVED', 'PREVIEW_EXPIRED'].includes(job?.error?.code)
-  const installed = same && same.commit === answer.commit && same.ref === answer.source.ref && same.mode === mode && !existing?.install?.repair
+  const matches = same && same.commit === answer.commit && (answer.local || same.ref === answer.source.ref) && same.mode === mode
+  const repairing = matches && (same.repair ?? existing?.install?.repair)
+  const installed = matches && !repairing
   const action = local ? 'Import' : 'Download'
-  const label = installed ? 'Installed' : same?.mode === mode ? 'Update' : action + (mode === SOURCE ? ' source' : ' game')
+  const label = repairing ? 'Restore ROM' : installed ? 'Installed' : same?.mode === mode ? 'Update' : action + (mode === SOURCE ? ' source' : ' game')
   const ready = result && !building
-  const playable = Boolean(answer?.rom)
+  const playable = result?.playable === true
   const title = building ? 'Allow build?' : ready ? (playable ? 'Game' : 'Source') + (local ? ' imported' : ' downloaded') : 'Download game'
 
   function reset() {
@@ -59,28 +62,39 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
     setReading(false)
     setProgress(null)
     setAnswer(null)
-    setAccount(false)
+    setAccount(null)
+    setAccounts(null)
     setError(null)
     setRequest(null)
     onReview(null)
   }
 
-  async function preview({ selection, access = false, build } = {}) {
+  async function preview({ selection, access = null, build, chooseAccount = false } = {}) {
     reset()
     const token = current.current
     const active = () => token === current.current
     setReading(true)
     setAccount(access)
     try {
-      const params = build ? { action: 'buildPreview', id: build.id } : { link: link.trim(), ...(access ? { account: true } : {}) }
+      if (chooseAccount) {
+        const result = await callStudioOnly(RPC_GAME_INSPECT, { action: 'accounts' })
+        if (!active()) return
+        if (result?.accounts?.length) setAccounts(result.accounts)
+        else setError({ message: result?.error || 'No signed-in GitHub accounts found.', code: 'GITHUB_ACCESS' })
+        return
+      }
+      const params = build ? { action: 'buildPreview', id: build.id } : { previewLink: link.trim(), ...(access ? { account: access } : {}) }
       const found = selection ? await transferFiles(selection, randomUuid(), active, setProgress) : await callStudioOnly(RPC_GAME_INSPECT, params, 660_000)
       if (!active()) return
       if (!found?.ok) {
-        setError({ message: errorOf(found), code: found?.code })
+        const reload = params.previewLink && params.previewLink.length <= 2048 && found?.code === 'BAD_PARAMS'
+        setError({ message: reload ? 'Reload HermRetro to preview this game.' : errorOf(found), code: found?.code })
       } else if (build) {
         setApproval(found.approval)
       } else {
-        const preferred = initial.source ? SOURCE : holder(found)?.mode ?? 'game'
+        const match = holder(found)
+        const addSource = initial.source && match && match.id === initial.game.id && !found.local
+        const preferred = addSource ? SOURCE : match?.mode ?? 'game'
         setMode(found.modes[preferred]?.ok ? preferred : found.modes.game?.ok ? 'game' : SOURCE)
         setAnswer(found)
         onReview(found.id)
@@ -112,7 +126,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
     setStarting(true)
     setError(null)
     const params = building ? { action: 'build', id: building.id, approval } : {
-      source: answer.source, commit: answer.commit, mode, title: answer.title, identity: answer.id,
+      reviewedSource: answer.source, commit: answer.commit, mode, title: answer.title, identity: answer.id,
       ...(same ? { holder: same.id, reviewedMode: true } : {}),
       ...(choice ? { conflict: choice } : {})
     }
@@ -183,7 +197,10 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
                 onKeyDown={event => { if (event.key === 'Enter' && link.trim() && !reading) void preview() }}/>
               {link ? <button aria-label="Clear link" onClick={() => change('')}><Codicon name="close" size={15}/></button> : null}
             </div>
-            <div className="dl-yes dl-access"><Codicon name="shield" size={15}/>{ssh ? 'SSH' : account ? 'GitHub account requested' : 'No GitHub account access'}</div>
+            <div className="dl-yes dl-access"><Codicon name="shield" size={15}/>{ssh ? 'SSH' : account ? '@' + account : 'No GitHub account access'}</div>
+            {accounts ? <div className="cs-share-row"><span>GitHub account</span><div className="dl-buttons">
+              {accounts.map(login => <button key={login} className="dl-browse" onClick={() => preview({ access: login })}>@{login}</button>)}
+            </div></div> : null}
           </div>}
         {reading && (local || building) ? <p role="status">{waiting}</p> : null}
         {live && !busy ? <p role="status">{jobLabel(live)}</p> : null}
@@ -202,7 +219,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
             {busy ? jobLabel(job) : label}
           </Primary> :
           !local ? <div className="dl-buttons">
-            {error?.code === 'GITHUB_ACCESS' ? <button onClick={() => preview({ access: true })}>Use GitHub account</button> : null}
+            {error?.code === 'GITHUB_ACCESS' ? <button onClick={() => preview({ chooseAccount: true })}>Use GitHub account</button> : null}
             <Primary icon="arrow-right" disabled={reading || !link.trim()} onClick={() => preview()}>{reading ? waiting : 'Preview'}</Primary>
           </div> : null}
       </div>

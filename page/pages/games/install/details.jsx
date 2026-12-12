@@ -41,7 +41,7 @@ function Files({ report }) {
   return <>
     <div className="cs-share-review">
       <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        <Codicon name={expanded ? 'chevron-down' : 'chevron-right'} size={14}/>Review files ({files.length})
+        <Codicon name={expanded ? 'chevron-down' : 'chevron-right'} size={14}/>Package files ({files.length})
       </button>
       <code>{size(report.size)}</code>
     </div>
@@ -91,7 +91,7 @@ export function Ready({ answer, mode, result }) {
     <Cart game={answer}/>
     <h3>{result.title || answer.title}</h3>
     <code>{join([version(answer), included ? tools(answer) : system(answer), size(answer.modes[mode].size)])}</code>
-    <div className="dl-status"><Codicon name="check" size={16}/>{answer.rom ? (included ? 'Ready to play · Source included' : 'Ready to play') : 'Source only · No ROM'}</div>
+    <div className="dl-status"><Codicon name="check" size={16}/>{result.playable ? (included ? 'Ready to play · Source included' : 'Ready to play') : 'Source only · No ROM'}</div>
   </div>
 }
 

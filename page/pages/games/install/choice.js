@@ -20,6 +20,12 @@ function changedSince(game, job, jobs) {
   )
 }
 
+function choiceTitle(expect) {
+  if (expect?.removeSource) return 'Go back to Game only and remove source?'
+  if (expect?.removeRom) return 'Go back to Source without a ROM?'
+  return expect?.mode === 'game' ? 'Replace your source with Game only?' : 'You edited this game'
+}
+
 export function ChoiceDialog({ ctx, jobs, games }) {
   const ours = useStarted(ctx)
   const job = Object.values(jobs).find(record => record.state === 'needsChoice' && ours[record.id]) ?? null
@@ -58,7 +64,7 @@ export function ChoiceDialog({ ctx, jobs, games }) {
     children: jsxs(DialogContent, {
       className: 'cs-dl-choice',
       children: [
-        jsx(DialogHeader, { children: jsx(DialogTitle, { children: job?.expect?.mode === 'game' ? 'Replace your source with Game only?' : 'You edited this game' }) }),
+        jsx(DialogHeader, { children: jsx(DialogTitle, { children: choiceTitle(job?.expect) }) }),
         jsx(DialogFooter, {
           children: CHOICES.map(([choice, label]) =>
             jsx(Button, { onClick: () => void choose(choice), size: 'sm', variant: choice === 'keep_mine' ? 'outline' : 'default', children: label }, choice)

@@ -232,7 +232,7 @@ def installed_from(root: Path, *, summary: bool = False) -> dict | None:
         "mode": record["mode"],
         "update": None if local else install_updates.update_info(root),
         "previous": install_previous.shown(root),
-        "repair": not local and isinstance(rom, str) and not (Path(root) / rom).is_file(),
+        "repair": release.missing_installed_rom(root, record),
     }
     if summary:
         return summary_fields
