@@ -92,8 +92,9 @@ function useImagesRows() {
     }
   }
 
+  const others = image.others.sort((a, b) => Number(readyImage(b)) - Number(readyImage(a)))
   return {
-    rows: [...chosenRows(image), ...image.others.map((row, index) => otherRow(image, row, { ...ways, gap: index === 0 && Boolean(image.chosen) }))],
+    rows: [...chosenRows(image), ...others.map((row, index) => otherRow(image, row, { ...ways, gap: index === 0 && Boolean(image.chosen) }))],
     dialog: adding && held.current && jsx(KeyDialog, { image, held: held.current, row: adding })
   }
 }

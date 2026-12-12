@@ -265,7 +265,8 @@ function buildScenario(label, live, history = HISTORY) {
 export const SCENARIOS = {
   welcome: { label: 'Setup HermRetro', first: 'welcome', status: answered(status(firstRun)), doctor: answered(doctor(false)), storage: {} },
   installing: { label: 'Installing and importing', first: 'installing', status: answered(status()), doctor: answered(doctor(false)), install: installed(RUNNING), storage: {} },
-  failed: { label: 'Interrupted installation', first: 'installing', status: answered(status()), doctor: answered(doctor(false)), install: installed(FAILED), storage: {} },
+  drafting: { label: 'New Game during setup', first: 'installing', drafting: true, status: answered(status()), doctor: answered(doctor(false)), install: installed(RUNNING), storage: {} },
+  failed: { label: 'Interrupted installation', drafting: true, first: 'installing', status: answered(status()), doctor: answered(doctor(false)), install: installed(FAILED), storage: {} },
   off: { label: 'Plugin off', status: notLoaded, doctor: { isPending: true }, storage: { onboarded: true } },
   studio: {
     label: 'Studio (games)',
@@ -353,7 +354,7 @@ preview.scenario.captures = answered({ captures: [] })
 preview.scenario.models = answered(MODEL_OPTIONS)
 preview.scenario['page-art'] = answered(PAGE_ART)
 let setupState = chosen.first ?? 'ready'
-let decision = chosen.first ? 'pending' : 'legacy'
+let decision = chosen.drafting ? 'skipped' : chosen.first ? 'pending' : 'legacy'
 let install = { ...(chosen.install?.data.install ?? { state: 'idle' }), run_id: 'preview' }
 const connections = new Map()
 const providers = MODEL_OPTIONS.providers.map(({ slug, name, models }) => ({
@@ -367,9 +368,14 @@ function setupAnswer({ action = 'status', sources = [] } = {}) {
     connections.set(row.provider, { ...row, profile: 'default', method: row.sources[0].kind })
     return { ok: true, connected: true }
   }
-  if (['skip_providers', 'finish_providers', 'retry_install'].includes(action)) {
+  if (['skip_providers', 'finish_providers'].includes(action)) {
     decision = action === 'skip_providers' ? 'skipped' : 'imported'
-    install = { state: 'done', run_id: 'preview', fraction: 1 }
+  }
+  if (action === 'retry_install' || (['skip_providers', 'finish_providers'].includes(action) && install.state === 'running')) {
+    install = { ...RUNNING, run_id: 'preview' }
+    setTimeout(() => {
+      if (install.state === 'running') install = { state: 'done', run_id: 'preview', fraction: 1 }
+    }, 12_000)
   }
   if (action === 'verify') setupState = 'ready'
   return { ok: true, state: setupState, profile_state: setupState === 'welcome' ? 'missing' : 'owned',
@@ -378,7 +384,10 @@ function setupAnswer({ action = 'status', sources = [] } = {}) {
     provider_decision: decision, visit: 'preview', manifest: MANIFEST }
 }
 preview.scenario.rpc = { 'model.options': MODEL_OPTIONS, 'plugin.hermretro.games': chosen.games?.data, 'plugin.hermretro.first_run': setupAnswer,
-  'plugin.hermretro.install': () => ({ ok: true, install }), ...chosen.rpc }
+  'plugin.hermretro.install': params => {
+    if (params?.action === 'cancel') install = { ...install, state: 'cancelled' }
+    return { ok: true, install }
+  }, ...chosen.rpc }
 
 const registrations = []
 // Live, the page's saved state outlives the reload after each rebuild, as the app's plugin storage does.

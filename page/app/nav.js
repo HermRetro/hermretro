@@ -2,7 +2,7 @@ import { Codicon, jsx, jsxs, Tip, useEffect, useRef } from '#sdk'
 import { SettingsButton } from './options/menu/settings-button.js'
 import { UpdateChip } from './update/chip.js'
 
-export function StudioNav({ pages, nav, onGo, onRefresh, options, viaProfile = null, update = null }) {
+export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = null, viaProfile = null, update = null }) {
   const page = options.open ? null : nav.page
   const strip = useRef(null)
 
@@ -48,6 +48,7 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, viaProfile = n
             'button',
             {
               'aria-current': page === id ? 'page' : undefined,
+              disabled: !!progress && !['build', 'emulator'].includes(id),
               onClick: () => onGo(id),
               type: 'button',
               children: [label, Badge ? jsx(Badge, { nav }) : null]
@@ -59,10 +60,11 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, viaProfile = n
       jsxs('div', {
         className: 'cs-top-end',
         children: [
-          jsx('button', { type: 'button', className: 'cs-refresh', title: 'Check studio connection', onClick: onRefresh,
+          progress,
+          !progress && jsx('button', { type: 'button', className: 'cs-refresh', title: 'Check studio connection', onClick: onRefresh,
             children: jsxs('span', { children: [jsx(Codicon, { name: 'refresh', size: 14 }), jsx('span', { className: 'cs-sr', children: 'Check studio connection' })] }) }),
-          update ? jsx(UpdateChip, { update }) : null,
-          jsx(SettingsButton, { onToggle: options.toggle, open: options.open })
+          !progress && update ? jsx(UpdateChip, { update }) : null,
+          !progress && jsx(SettingsButton, { onToggle: options.toggle, open: options.open })
         ]
       })
     ]

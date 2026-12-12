@@ -59,8 +59,8 @@ choice locally with a `preference_id` before finishing. Status and `manage_provi
 ID as `provider_finish` across rescans until the next finish. The page can recover from a lost reply without
 overwriting a newer choice.
 
-The image generation step follows the provider step in a new studio (`image_decision` `pending`; a studio from before
-the step has none and is never asked) and holds `verify` back with `IMAGE_PENDING` until it is answered. Its actions
+A new studio begins with `image_decision` pending. The page calls `skip_image` after the provider decision so
+image generation stays optional in Settings. A pending decision still blocks `verify` with `IMAGE_PENDING`. The actions
 take the session and the studio's current `snapshot`, and work on the studio profile. `image_options` returns
 `selected: {provider, model}` (what the studio's config holds, each null when unset) and `providers`, one row per
 provider Hermes offers for its `image_gen` toolset: `id`, `label`, `status` (`ready`, `needs_key`, `needs_sign_in` or

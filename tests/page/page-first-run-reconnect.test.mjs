@@ -57,21 +57,20 @@ await runScenario(async ({ act, scenario, render, settle, click, button, nav, sh
   })
   await click('Repair studio profile'); await settle()
   await clock.fire()
-  shows('48%')
+  await click('48%')
   polls = 2
   await clock.fire()
   check('a lost acknowledgement and later timeout preserve the same install', () => {
     assert.deepEqual(actions, [false, true, 'install'])
     shows('48%'); assert.ok(button('Pause'))
-    const veil = dom.window.document.querySelector('.cs-fr').style.getPropertyValue('--cs-fr-veil')
-    assert.ok(Number(veil) > 0 && Number(veil) < 1)
+    assert.ok(dom.window.document.querySelector('.cs-b-new textarea'))
   })
   polls = 4
   await clock.fire()
   check('a completed install exposes a verification failure and a recovery action', () => {
     shows('Reconnect to the updated HermRetro plugin.')
     assert.ok(button('Check again'))
-    assert.equal(nav(), null)
+    assert.ok(nav())
   })
   current = false
   enabled = false

@@ -1,12 +1,12 @@
-// The image step is one choice: a provider made ready takes the card, and setup verifies only once it is answered.
+// Optional image setup in a completed studio reuses ready providers and can add another.
 import assert from 'node:assert/strict'
 import { runScenario } from './harness.mjs'
 
 const row = (id, label, status, ...keys) => ({ id, label, status, keys })
 const models = { nous: ['flux', 'gpt-image'], fal: ['klein', 'pro'] }
 
-await runScenario(async ({ scenario, answered, complete, doctor, render, click, check, shows, hides, settle, typeInto, button, dom }) => {
-  let image = 'pending', fal = 'needs_key'
+await runScenario(async ({ scenario, answered, complete, doctor, mount, settingsPages, click, check, settle, typeInto, dom }) => {
+  let image = 'skipped', fal = 'needs_key'
   const sent = []
   const listed = () => ({ ok: true, selected: { provider: null, model: null }, providers: [
     row('nous', 'Nous Subscription', 'ready'), row('fal', 'FAL.ai', fal, 'FAL_KEY'), row('codex', 'OpenAI Codex', 'needs_sign_in'), row('xai', 'xAI Grok Imagine', 'needs_sign_in', 'XAI_API_KEY')] })
@@ -20,17 +20,21 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
     if (action === 'image_key') { fal = 'ready'; return listed() }
     if (action === 'image_select') { image = 'set'; return { ok: true } }
     if (action === 'verify') return new Promise(() => {})
-    return { ok: true, state: 'installing', studio_route: true, profile_state: 'owned', installation: 'installation', completed: false, admitted: true,
+    return { ok: true, state: 'ready', studio_route: true, profile_state: 'owned', installation: 'installation', completed: true, admitted: true,
       provider_decision: 'skipped', image_decision: image, session: 'session', snapshot: 'snapshot', operation: 'run', manifest: { bytes: 1, disk_bytes: 1 } }
   }
   scenario.byMethod['plugin.hermretro.install'] = () => ({ ok: true, install: { state: 'done', run_id: 'run', fraction: 1 } })
   const actions = () => sent.map(([action]) => action)
   const last = action => sent.findLast(([name]) => name === action)[1]
   const picker = () => dom.window.document.querySelector('.cs-fr-providers')
-  await render()
+  scenario.byMethod['plugin.hermretro.status'] = complete
+  scenario.byMethod['plugin.hermretro.doctor'] = doctor([])
+  const settings = await mount(settingsPages[0])
   await settle()
-  check('the ready provider is the choice, with its default model, and setup waits for the answer', () => {
-    shows('Image generation'); shows('1 ready'); hides('Model providers')
+  await click('Manage image generation')
+  await settle()
+  check('the ready provider and model are offered without writing a selection', () => {
+    assert.ok(!actions().includes('image_select'))
     assert.equal(picker().querySelector('.cs-fr-one strong').textContent, 'Nous Subscription')
     assert.equal(picker().querySelector('select').value, 'gpt-image')
     assert.ok(!picker().querySelector('.cs-fr-row'))
@@ -48,9 +52,9 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
     assert.deepEqual([...rowOf('xAI').querySelectorAll('button')].map(node => node.textContent), ['Sign in'])
   })
   await click('Add key', rowOf('FAL.ai'))
-  check('a key cannot be saved empty', () => assert.equal(button('Save').disabled, true))
+  check('a key cannot be saved empty', () => assert.equal(picker().querySelector('form button').disabled, true))
   await typeInto(picker().querySelector('input[aria-label="FAL_KEY"]'), ' secret ')
-  await click('Save')
+  await click('Save', picker().querySelector('form'))
   await settle()
   check('a saved key makes its provider the choice, with that provider own default model', () => {
     const { provider, name, value } = last('image_key')
@@ -61,12 +65,13 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
     assert.ok(!picker().querySelector('input'))
     assert.deepEqual([...picker().querySelectorAll('.cs-fr-group')].map(node => node.textContent), ['Ready', 'Needs setup'])
   })
-  await click('Continue')
+  await click('Save', picker())
   await settle()
-  check('Continue saves the one provider and model, then setup verifies', () => {
+  check('Save commits the chosen provider and model without repeating setup', () => {
     const { provider, model, session, snapshot } = last('image_select')
     assert.deepEqual({ provider, model, session, snapshot }, { provider: 'fal', model: 'pro', session: 'session', snapshot: 'snapshot' })
     assert.ok(!actions().includes('skip_image'))
-    assert.equal(actions().at(-1), 'verify')
+    assert.ok(!actions().includes('verify'))
   })
+  await settings.close()
 })

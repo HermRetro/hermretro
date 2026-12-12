@@ -46,6 +46,9 @@ import {
   useInstall,
   useSetupMemory
 } from './setup/index.js'
+import { SetupDemo } from './setup/first-run/demo.js'
+import { InstallStatus } from './setup/first-run/install-status.js'
+import { canDraft } from './setup/first-run/use-first-run.js'
 import { useInstallVerification } from './setup/use-install-verification.js'
 import { refreshStudio } from './studio-refresh.js'
 import { PageStyle } from './style.js'
@@ -66,7 +69,7 @@ function pageVisit(page, visit, selection = null) {
 export function StudioPage({ ctx }) {
   const [polling, setPolling] = useState({ fast: true, pollDoctor: false })
   const flow = useFirstRun(ctx)
-  const backendState = useBackend({ ...polling, enabled: flow.state === 'ready' || flow.state === 'arrival' })
+  const backendState = useBackend({ ...polling, enabled: flow.state === 'ready' })
 
   return jsx(PlayerRequestsAllowed.Provider, {
     value: backendState.backend === 'ok',
@@ -130,7 +133,12 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
 
   // Initial answers have arrived; only changes after this are worth announcing.
   const settled = running && (Boolean(doctor.data) || doctor.isError)
-  const gated = flow.state !== 'ready' && !flow.reconciling
+  const [demoSession, setDemoSession] = useState(null)
+  const draftFocus = useRef(null)
+  const demo = !!demoSession && demoSession === flow.data?.session
+  const preparing = canDraft(flow.data) || (flow.arrived && (demo || backend === 'checking'))
+  const gated = preparing || (flow.state !== 'ready' && !flow.reconciling)
+  const earlyPage = demo ? 'emulator' : 'build'
 
   const toolchainStep = steps.find(step => step.id === 'toolchain')
   const wantInstall = running && toolchainStep?.state === 'todo'
@@ -173,11 +181,13 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   useEffect(() => lendGo((id, selection) => goRef.current(id, selection)), [])
 
   // A completed first installation always lands on the existing New Game composer.
-  useEffect(() => {
-    if (flow.state === 'arrival') {
+  const landed = useRef(null)
+  useLayoutEffect(() => {
+    if (flow.arrived && landed.current !== flow.data.session) {
+      landed.current = flow.data.session
       goRef.current('build', 'new')
     }
-  }, [flow.state])
+  }, [flow.arrived, flow.data?.session])
 
   const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
 
@@ -209,6 +219,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
 
   const shell = {
     ambientStudio: Boolean(isAmbientStudio),
+    draftFocus,
     ctx,
     page,
     go,
@@ -261,9 +272,12 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
         value: { key: continuity.playerTarget, actionsReady, canUseBackend },
         children: jsx(PageView, { page: currentPage, shell }, page)
       }, 'page')
+    : preparing ? demo
+      ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
+      : jsx(PageView, { page: pageById('build'), shell: { ctx, draftFocus, preparing: flow.data } }, 'draft')
     : gated ? jsx(FirstRunScreen, { flow, ctx }, 'first-run') : statusPanel
 
-  const pad = gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
+  const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
   // After onboarding a broken game step is a banner, not the onboarding again.
   const broken = running && settled && !gated ? steps.find(step => !step.hardware && !step.complete) : null
   // The player stays mounted (hidden and paused) while another page is shown, so the game is not reloaded.
@@ -283,8 +297,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
     style: { height: '100%' },
     children: jsxs('div', {
       className: 'cs-page',
-      'data-page': page,
-      'data-first-run-handoff': flow.arrived || undefined,
+      'data-page': preparing ? earlyPage : page,
       inert: flow.reconciling || undefined,
       style: {
         visibility: flow.reconciling ? 'hidden' : undefined,
@@ -296,7 +309,12 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
         !gated && jsx(UpdateCard, { update: pluginUpdate }, 'update-card'),
         !gated && jsx(UpdateDialog, { update: pluginUpdate }, 'update-dialog'),
         jsx(ResetRun, { reset }, 'reset-run'),
-        gated ? null : jsx(
+        preparing ? jsx(StudioNav, {
+          pages: pages.filter(item => ['build', 'games', 'emulator'].includes(item.id)),
+          nav: { page: earlyPage }, options: { open: false },
+          progress: jsx(InstallStatus, { flow, onBuild: () => setDemoSession(null) }, flow.data.operation),
+          onGo: id => setDemoSession(id === 'emulator' ? flow.data.session : null)
+        }, 'early-nav') : gated ? null : jsx(
               StudioNav,
               {
                 nav: { page, playing: Boolean(stage && emulator.game && emulator.player.data?.url) },

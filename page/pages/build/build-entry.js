@@ -1,5 +1,8 @@
 // Its own file, not index.js, so a tab can import it.
-import { jsx, useMemo } from '#sdk'
+import { jsx, jsxs, useMemo } from '#sdk'
+import { Background } from '#app/background.js'
+import { stored } from '#shared/storage.js'
+import { BuildNewGame } from './new-game.js'
 import { chatless } from '#app/chat-insert.js'
 import { studioTarget } from '#app/routing.js'
 import { forwardsGameKey } from '#shared/player/bridge.js'
@@ -22,6 +25,21 @@ function blockRetainedKeys(event) {
 }
 
 export function Build({ shell }) {
+  if (!shell.preparing) return jsx(ConnectedBuild, { shell })
+  const pick = stored(shell.ctx, 'buildModel')
+  const selected = pick?.model && shell.preparing.provider_ids?.includes(pick.provider)
+  return jsx('div', { className: 'cs-b', children: jsxs('div', {
+    className: 'cs-b-chat cs-b-attract',
+    children: [
+      jsx(Background, { id: 'platformer' }),
+      jsx(BuildNewGame, { draftFocus: shell.draftFocus, picker: selected && jsx('span', {
+        className: 'cs-chip', children: [pick.model, pick.effort].filter(Boolean).join(' · ')
+      }) })
+    ]
+  }) })
+}
+
+function ConnectedBuild({ shell }) {
   // A game without its source has no chat, so no place on Build: a selection or a go('build', id) of it, or one
   // remembered, falls back to New game as for a game that is gone.
   const games = useMemo(() => shell.gameList.filter(game => !chatless(game)), [shell.gameList])
@@ -32,6 +50,7 @@ export function Build({ shell }) {
   }
   const build = jsx(BuildPage, {
     ctx: shell.ctx,
+    draftFocus: shell.draftFocus,
     hardwareOn: shell.hardwareOn,
     games,
     // The Games page's list shows at once, but only Build's own read can say a game is gone.
