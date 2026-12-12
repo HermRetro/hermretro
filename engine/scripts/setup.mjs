@@ -602,11 +602,8 @@ export async function applySetup(options = {}) {
     // Only initialize shared configuration if a component actually needs installation.
     let environment;
     async function reusable(id, prior) {
-      if (
-        prior &&
-        (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id] || prior.status !== "ready")
-      )
-        return false;
+      if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id])) return false;
+      if (["installing", "prepared", "failed", "cancelled"].includes(prior?.status)) return false;
       if (!prior?.primarySha256 || id === "desktop") return true;
       return hashFile(primaryFile(id, targets[id], platform)).then(
         (hash) => hash === prior.primarySha256,
