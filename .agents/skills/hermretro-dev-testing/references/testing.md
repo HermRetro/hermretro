@@ -290,9 +290,11 @@ and a Hermes runtime with Desktop sources. `HERMES_SOURCE` can point at the matc
    and checks. Review the runtime diff, upgrade compatibility and any intervening data migrations. Require all
    checks and the usual release process on that higher version. Never rewrite a published release.
    An open recovery PR blocks start. Once merged, its commit takes precedence over an earlier version bump.
-   A reviewed later correction can be selected with `start --sha FULL_COMMIT`. The journal records the restore
-   PR and commit. Upgrade tests still use the last published stable release. The update view lists the restore
-   and changes after it, omitting features and fixes that the restore removed.
+   Preserve the generated source tag and SHA in the PR summary. Start checks them against the published release
+   and compares the merged runtime with that source. Only the patch version may differ. If a change slipped in
+   during review, reconcile it through dev and use `start --sha FULL_COMMIT` with the exact corrected revision.
+   The journal records the source, recovery PR, merge and any reconciliation. Upgrade tests still use the last
+   published stable release. The update view lists the verified restore and changes after it.
 
 `python -m unittest tests.tools.test_release` rehearses the remote journal and atomic ref changes against
 disposable bare repositories. The GitHub API and public Desktop installation are simulated there.

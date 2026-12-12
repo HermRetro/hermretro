@@ -27,9 +27,9 @@ def compose(state: dict, highlights: str, actions: str, limitations: str, testin
     groups = {"feat": [], "fix": []}
     start = state["baseline"]
     if restore := state.get("restore"):
-        start = restore["sha"]
+        start = restore.get("reconciled", restore["sha"])
         groups["fix"].append(
-            f"fix(runtime): restore the studio and game tools from an earlier release (#{restore['pr']})"
+            f"fix(runtime): restore the studio and game tools from {restore['tag']} (#{restore['pr']})"
         )
     titles = run("git", "log", "--first-parent", "--format=%s", f"{start}..{state['sha']}")
     for title in titles.splitlines():

@@ -23,11 +23,11 @@ class Stop(Exception):
         self.code = code
 
 
-def run(*command: str, env: dict | None = None, data: str | None = None) -> str:
+def run(*command: str, env: dict | None = None, data: str | None = None, strip: bool = True) -> str:
     done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, env=env, input=data)
     if done.returncode:
         raise Stop(f"{' '.join(command)} failed: {(done.stderr or done.stdout).strip()}")
-    return done.stdout.strip()
+    return done.stdout.strip() if strip else done.stdout
 
 
 @contextmanager

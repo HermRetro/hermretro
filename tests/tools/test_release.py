@@ -37,7 +37,7 @@ class Versions(unittest.TestCase):
     def test_the_version_change_touches_only_the_version_line(self):
         manifest = "name: hermretro\nversion: 1.2.3  # the one version\ndescription: version: not this one\n"
         self.assertEqual(release.manifest_version(manifest), "1.2.3")
-        changed = release.with_version(manifest, "1.2.4")
+        changed = versions.with_version(manifest, "1.2.4")
         self.assertEqual(changed, manifest.replace("1.2.3", "1.2.4"))
         self.assertRegex(release.manifest_version((ROOT / "plugin.yaml").read_text()), r"^\d+\.\d+\.\d+$")
 
@@ -66,6 +66,8 @@ class Rehearsal(unittest.TestCase):
         workflow = self.repo / ".github/workflows/ci.yml"
         workflow.parent.mkdir(parents=True)
         workflow.write_text(f"env:\n  HERMES_REF: {'a' * 40}\n")
+        (self.repo / "backend").mkdir()
+        (self.repo / "backend/library.py").write_text("# original library")
         (self.repo / "__init__.py").write_text("# previous runtime")
         self.old = self.commit("87.43.15", "initial")
         self.git("tag", "v87.43.15")
@@ -184,13 +186,59 @@ class Rehearsal(unittest.TestCase):
         self.assertTrue(self.made["v87.43.16"]["draft"])
         self.assertEqual(release.stable(self.made), "v87.43.17")
 
-    def merge_restore(self, version):
-        with mock.patch.object(release.recovery, "RUNTIME", ("plugin.yaml", "__init__.py")):
-            release.recovery.stage(self.repo, self.old, version, release.with_version)
+    def merge_restore(self, version, *, concurrent_fix=False):
+        branch = f"fix/recover-{version}"
+        self.git("switch", "-q", "-c", branch)
+        with mock.patch.object(release.recovery, "RUNTIME", ("plugin.yaml", "__init__.py", "backend")):
+            release.recovery.stage(self.repo, self.old, version)
+        self.commit(version, "fix(release): restore an earlier runtime")
+        self.git("switch", "-q", "dev")
+        if concurrent_fix:
+            (self.repo / "backend/library.py").write_text("# intervening repair")
+            self.commit("87.43.17", "fix(library): repair saved games")
+        self.git("merge", "--squash", branch)
         merge = self.commit(version, "fix(release): restore an earlier runtime (#7)")
-        self.recovery_prs.append(dict(number=7, state="closed", merged_at="now", merge_commit_sha=merge))
+        body = f"## Summary\n\nRestore the runtime from v87.43.15 ({self.old}) as {version}. Keep the current tests and release tools."
+        self.recovery_prs.append(dict(number=7, state="closed", merged_at="now", merge_commit_sha=merge, body=body))
         self.git("push", "-q", "origin", "dev")
         return merge
+
+    def test_recovery_requires_reconciliation_of_a_fix_that_survives_the_squash(self):
+        self.operate()
+        self.operate("publish")
+        self.commit("87.43.17", "chore(release): version 87.43.17")
+        restored = self.merge_restore("87.43.17", concurrent_fix=True)
+        self.assertEqual(self.git("show", f"{restored}:backend/library.py"), "# intervening repair")
+        self.assertEqual(self.git("show", f"{restored}:__init__.py"), "# previous runtime")
+        before = release.remote.refs()
+        with self.assertRaisesRegex(release.Stop, "backend/library.py"):
+            self.operate()
+        self.assertEqual(release.remote.refs(), before)
+        self.assertNotIn("v87.43.17", self.made)
+        (self.repo / "backend/library.py").write_text("# original library")
+        corrected = self.commit("87.43.17", "fix(release): reconcile recovery")
+        self.git("push", "-q", "origin", "dev")
+        self.operate(options=["--sha", corrected])
+        self.assertEqual(self.journal()["restore"]["source"], self.old)
+        self.assertEqual(self.journal()["restore"]["reconciled"], corrected)
+        self.assertEqual(self.journal()["sha"], corrected)
+        self.assertNotIn("repair saved games", self.made["v87.43.17"]["body"])
+
+    def test_recovery_rejects_a_changed_source_or_manifest(self):
+        self.operate()
+        self.operate("publish")
+        self.merge_restore("87.43.17")
+        item = self.recovery_prs[0]
+        for body in ("", item["body"].replace(self.old, self.sha)):
+            with mock.patch.dict(item, body=body), self.assertRaisesRegex(release.Stop, "recovery source"):
+                self.operate()
+        with (self.repo / "plugin.yaml").open("a") as stream:
+            stream.write("extra: change\n")
+        self.git("commit", "-qam", "fix(release): unexpected manifest change")
+        changed = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "dev")
+        with mock.patch.dict(item, merge_commit_sha=changed), self.assertRaisesRegex(release.Stop, "plugin.yaml"):
+            self.operate()
 
     def test_recovery_freezes_the_restore_even_if_the_patch_number_was_already_merged(self):
         self.operate()
@@ -415,7 +463,7 @@ class Rehearsal(unittest.TestCase):
 
     def test_recovery_restores_runtime_and_keeps_current_automation_and_version_direction(self):
         with mock.patch.object(release.recovery, "RUNTIME", ("plugin.yaml", "__init__.py")):
-            release.recovery.stage(self.repo, self.old, "87.43.17", release.with_version)
+            release.recovery.stage(self.repo, self.old, "87.43.17")
         self.assertIn("version: 87.43.17", self.git("show", ":plugin.yaml"))
         self.assertEqual(self.git("show", ":__init__.py"), "# previous runtime")
         self.assertIn("# new automation", self.git("show", ":.github/workflows/ci.yml"))

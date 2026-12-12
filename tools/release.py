@@ -33,7 +33,6 @@ from releasing.versions import (
     next_patch,
     next_rc,
     version_pull_request,
-    with_version,
 )
 
 REMOTE, BASE, MAIN = "origin", "dev", "main"
@@ -84,7 +83,7 @@ def claim(tip, refs, made, args, prior):
     if dev == main or run("git", "merge-base", main, dev) != main:
         raise Stop("dev has no releasable changes or no longer descends from main")
     version = next_patch(current_version)
-    restore = recovery.restore_merge(version, main, dev)
+    restore = recovery.restore_merge(version, refs, made)
     if manifest_version(manifest(dev)) == current_version:
         if args.sha or notes.input_digest(args):
             raise Stop("start the version PR first, then supply --sha or release text after it merges")
@@ -93,11 +92,15 @@ def claim(tip, refs, made, args, prior):
         raise Stop("the release must be exactly one patch after main")
     requested = args.sha or (restore["sha"] if restore else None)
     sha = candidate_sha(main, dev, version, requested)
-    # A rejected promotion may already have restored the runtime since the last published release.
     if not restore and prior.get("baseline") == baseline:
+        # A rejected promotion may already have restored the runtime since the last published release.
         restore = prior.get("restore")
-    if restore and run("git", "merge-base", restore["sha"], sha) != restore["sha"]:
-        raise Stop("the requested candidate predates the recovery merge")
+    if restore:
+        boundary = restore.get("reconciled", restore["sha"])
+        if run("git", "merge-base", boundary, sha) != boundary:
+            raise Stop("the requested candidate predates the recovery merge")
+        if run("git", "merge-base", boundary, main) != boundary:
+            recovery.reconcile(restore, sha, version)
     if not args.sha and prior and (prior["phase"] == "abandoned" or prior["rc"]) and dev != sha:
         raise Stop("name the corrected commit with start --sha FULL_COMMIT")
     current, before = manifest(sha), manifest(baseline)
@@ -312,7 +315,7 @@ def execute(args):
         previous = stable(made)
         retired = state.get("retired", {})
         _, version = recovery.release_base(refs, made, previous, retired)
-        recovery.propose(refs, made, f"v{version}", args.tag, next_patch(version), with_version)
+        recovery.propose(refs, made, f"v{version}", args.tag, next_patch(version))
         return
     if not state or state["phase"] in ("published", "abandoned"):
         if args.command != "start":

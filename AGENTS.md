@@ -99,7 +99,8 @@ its checks pass. Repeat start after that merge. `prepare --wait` resumes the fro
 the reviewed draft. Exit 2 means waiting. Only the publish step can advance main. Never retag or move main back.
 Use `abandon TAG` to retire an unpublished candidate. A rejected promotion needs a higher patch, which can be
 proposed through dev with `recover GOOD_TAG`. Use `start --sha FULL_COMMIT` to pick a reviewed correction.
-After a recovery PR, start selects its merge commit. Release notes describe the restore and any later changes.
+After a recovery PR, start checks the merged runtime against the source tag, allowing the patch version change.
+Resolve any differences through dev before generating recovery notes.
 See the testing guide for the checks and recovery.
 
 ## Rules that protect users
