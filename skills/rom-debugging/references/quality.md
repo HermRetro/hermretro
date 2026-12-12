@@ -7,6 +7,11 @@ Inspect the final ROM's title, busy play and ending at 160×144 where applicable
 agreed style. Check text and counters for clipping, player, pickups and hazards against scenery, and adjacent
 frames for flicker or disappearing sprites. Log a frame number and what you saw. Reuse recorded play.
 
+Batch applicable checks into the same route. If the player can fully overlap a target, trigger it
+there and check that the result stays visible. If the game has a restart button, tap a direction
+for one frame as you press restart. Release both and check the spawn position and game state
+against the design once play resumes.
+
 | Question | Try | Useful evidence |
 | --- | --- | --- |
 | Can a new player tell what matters? | Wait at spawn, take the wrong path, return and try the main action. | Which exit, sign, animation or sound gives the next step away? |
