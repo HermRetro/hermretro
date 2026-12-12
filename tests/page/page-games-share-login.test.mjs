@@ -14,6 +14,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   const shareActions = []
   const pendingReview = Promise.withResolvers()
   let signedIn = false
+  let unavailable = true
   scenario.byMethod['plugin.hermretro.game_share_setup'] = ({ action }) => {
     if (action === 'status') return { ok: true, git: true, gh: true, accounts: [] }
     actions.push(action)
@@ -26,6 +27,10 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     if (mode === 'source') manifest.push({ path: 'src/main.c', size: 123 })
     if (kind === 'export') return { ok: true, manifest }
     if (mode === 'game') await pendingReview.promise
+    if (unavailable) return {
+      ok: false, manifest, github: { signedIn: false },
+      blocking: [{ code: 'GITHUB_UNAVAILABLE', message: 'GitHub did not say who is signed in.', status: 503 }]
+    }
     if (!signedIn) return { ok: false, manifest, github: { signedIn: false }, blocking: [{ code: 'GH_SIGNED_OUT' }] }
     return { ok: true, manifest, github: { signedIn: true, login: 'ada' }, repo: { name: 'ada/comet' }, licenses: ['MIT'] }
   }
@@ -37,6 +42,13 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   await settle()
   const panel = doc.querySelector('.cs-share')
   await click('GitHub', panel)
+  await settle()
+  check('an unavailable account check alone does not request sign-in', () => {
+    assert.match(panel.textContent, /GitHub did not say who is signed in/)
+    assert.doesNotMatch(panel.textContent, /Sign in with GitHub CLI/)
+  })
+  unavailable = false
+  await click('Review upload', panel)
   await settle()
   await click('Sign in with GitHub CLI', panel)
   await settle()
@@ -56,26 +68,51 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     assert.match(panel.textContent, /TEST-CODE/)
     assert.deepEqual(actions, ['login', 'loginStatus'])
   })
+  unavailable = true
+  await click('Source', panel)
+  await settle()
+  await clock.fire()
+  check('an inconclusive account check shows the error alongside the same active sign-in', () => {
+    assert.match(panel.textContent, /GitHub did not say who is signed in/)
+    assert.match(panel.textContent, /TEST-CODE/)
+    assert.match(panel.textContent, /Cancel sign-in/)
+    assert.match(panel.textContent, /Review files \(2\)/)
+    assert.deepEqual(actions, ['login', 'loginStatus', 'loginStatus'])
+  })
   await click('Cancel sign-in', panel)
   await settle()
   await clock.fire()
   check('cancel after changing contents stops sign-in polling', () => {
-    assert.deepEqual(actions, ['login', 'loginStatus', 'cancelLogin'])
+    assert.deepEqual(actions, ['login', 'loginStatus', 'loginStatus', 'cancelLogin'])
     assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in/)
   })
 
+  unavailable = false
+  await click('Check again', panel)
+  await settle()
   await click('Sign in with GitHub CLI', panel)
   await settle()
-  await click('Source', panel)
+  unavailable = true
+  await click('Game only', panel)
   await settle()
+  const reviewsBeforeCompletion = shareActions.length
   signedIn = true
   await clock.fire()
-  check('successful sign-in refreshes the selected contents without starting an upload', () => {
+  check('a completed sign-in does not prompt a second login while GitHub is unavailable', () => {
+    assert.equal(shareActions.length, reviewsBeforeCompletion + 1)
+    assert.match(panel.textContent, /GitHub did not say who is signed in/)
+    assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|Sign in with GitHub CLI/)
+  })
+  unavailable = false
+  await click('Review upload', panel)
+  await settle()
+  check('recovery reviews the selected contents without starting an upload', () => {
     assert.match(panel.textContent, /@ada/)
-    assert.match(panel.textContent, /Review files \(2\)/)
+    assert.doesNotMatch(panel.textContent, /GitHub did not say who is signed in/)
+    assert.match(panel.textContent, /Review files \(1\)/)
     assert.match(panel.textContent, /Review upload/)
     assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in/)
-    assert.deepEqual(actions.slice(3), ['login', 'loginStatus'])
+    assert.deepEqual(actions.slice(4), ['login', 'loginStatus'])
     assert.deepEqual([...new Set(shareActions)], ['review'])
   })
 })
