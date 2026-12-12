@@ -25,14 +25,15 @@ await runScenario(async ({ scenario, act, root, render, settle, button, click, c
     return { ok: true, install: { state, run_id: run, fraction: .42, current: 'cli' } }
   }
   await mount()
+  await click('42%')
   check('a different installer is observable and cannot be paused', () => {
-    assert.equal(nav(), null); shows('42%'); assert.ok(!button('Pause'))
+    assert.ok(nav()); shows('42%'); assert.ok(!button('Pause'))
     assert.deepEqual(actions, ['status'])
   })
   run = 'mine'
-  await mount(); await click('Pause'); await settle()
+  await mount(); await click('42%'); await click('Pause'); await settle()
   check('pausing names the recorded run and enables resume', () => { assert.ok(cancelled); assert.ok(button('Resume install')) })
-  await click('Resume install'); await settle()
+  await click('Resume install'); await settle(); await click('42%')
   check('resume attaches to the replacement run without new consent or profile creation', () => {
     assert.ok(actions.includes('retry_install'))
     assert.ok(!actions.some(a => ['profile','begin'].includes(a)))
@@ -49,5 +50,6 @@ await runScenario(async ({ scenario, act, root, render, settle, button, click, c
   })
   scenario.byMethod['plugin.hermretro.install'] = () => { throw new Error('Gateway disconnected') }
   await mount()
-  check('an unavailable progress read stays recoverable', () => { shows('Gateway disconnected'); assert.ok(button('Check again')); assert.equal(nav(), null) })
+  await click('Check setup')
+  check('an unavailable progress read stays recoverable', () => { shows('Gateway disconnected'); assert.ok(button('Check again')); assert.ok(nav()) })
 })
