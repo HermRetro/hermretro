@@ -391,8 +391,8 @@ def report(
         db, sessions, "assistant", "slot, origin, tool_calls", "tool_calls IS NOT NULL"
     ):
         for call_id, tool, arguments in identified_calls(tool_calls):
-            if trial and tool == "chromatic_emulator_recording":
-                trial.request(origin, call_id, slot, arguments)
+            if trial:
+                trial.request(origin, call_id, slot, tool, arguments)
             source = reads_source(arguments)
             found.steps += tool == "chromatic_emulator_step"
             found.source_commands += tool == "terminal" and source
@@ -426,7 +426,10 @@ def report(
         found.described += len(decoded(result.get("tools"), dict)) if tool == "tool_describe" else 0
     if trial:
         found.kind = trial.kind
-        found.repair = trial.summary(found.builds, found.last_build == "ok" and exit_code == 0)
+        if trial.collapsed(db, sessions):
+            found.repair = bench_evidence.Evidence("unknown (reused call ID)")
+        else:
+            found.repair = trial.summary(found.builds, found.last_build == "ok" and exit_code == 0)
     found.compactions = len(unique(db, sessions, "user", "id", "_compressed_summary = 1"))
     found.ended = ending(db, own[-1], row["end_reason"], found.running, exited_cleanly=exit_code == 0)
     main = db.execute(

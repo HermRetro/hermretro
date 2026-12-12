@@ -161,6 +161,32 @@ class EvidenceTest(Fixture):
         self.assertEqual(result.recordings, "1 passed, 1 failed, 0 unknown")
         self.assertEqual(result.repeated, "1/1 failed runs (longest 5 frames)")
 
+    def test_legacy_call_ids_cannot_turn_a_later_failure_into_an_earlier_pass(self):
+        self.build(b"game")
+        self.reuse_ids = True
+        self.play()
+        self.play("failed")
+        self.db.execute("UPDATE messages SET tool_call_id = 'launch' WHERE tool_name = 'chromatic_emulator_run'")
+        self.db.commit()
+        self.assertEqual(self.report().repair.final, "failed (5 frames)")
+        for statement in ("UPDATE messages SET tool_call_uid = NULL", "ALTER TABLE messages DROP COLUMN tool_call_uid"):
+            with self.subTest(statement=statement):
+                self.db.execute(statement)
+                self.db.commit()
+                report = self.report()
+                self.assertEqual(report.repair.final, "unknown")
+                self.assertEqual(report.repair.repeated, "unknown")
+                self.assertEqual(report.tool_calls, 4)  # select, build, one launch and one recording result
+                self.assertEqual(bench.reports(self.home, ids=[SESSION])[SESSION[:14]].tool_calls, 4)
+
+    def test_legacy_database_with_distinct_calls_can_still_show_the_final_verdict(self):
+        self.build(b"game")
+        self.play()
+        self.play("failed")
+        self.db.execute("ALTER TABLE messages DROP COLUMN tool_call_uid")
+        self.db.commit()
+        self.assertEqual(self.report().repair.final, "failed (5 frames)")
+
     def test_only_an_unanswered_request_in_the_same_session_makes_the_pair_ambiguous(self):
         self.session("child", started=1010.0, ended=1050.0, parent=SESSION, config={"_delegate_from": SESSION})
         self.reuse_ids = True

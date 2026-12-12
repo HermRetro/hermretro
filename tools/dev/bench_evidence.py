@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from collections import Counter, deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,13 @@ from engine.scripts.emulator_worker.recording import read_recording, recorded_bu
 
 PROJECTS = {"gbdk.json": "gbdk", "project.gbsproj": "gbstudio"}
 STOP_STATUS = {"passed": "stopped", "failed": "failed"}
+EVIDENCE_TOOLS = (
+    "chromatic_project_select",
+    "chromatic_rom_build",
+    "chromatic_emulator_run",
+    "chromatic_emulator_replay",
+    "chromatic_emulator_recording",
+)
 
 
 def current_build(game: Path) -> dict:
@@ -100,12 +108,29 @@ class Trial:
     kind: str | None = None
     attempts: dict[str, Attempt] = field(default_factory=dict)
     requests: dict[tuple[str, str], deque[tuple[int, str | None]]] = field(default_factory=dict)
+    request_counts: Counter[str] = field(default_factory=Counter)
     build_path: str | None = None
     latest: str | None = None
 
-    def request(self, origin: str, call_id: str, slot: int, args: dict) -> None:
+    def collapsed(self, db: sqlite3.Connection, sessions: tuple[str, ...]) -> bool:
+        """Without occurrence IDs, the cost report groups receipts by provider ID. Never infer a
+        verdict from that grouping when it combines distinct requests or distinct original messages."""
+        columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
+        legacy = "tool_call_uid IS NULL" if "tool_call_uid" in columns else "1"
+        receipts = db.execute(
+            "SELECT tool_call_id, COUNT(DISTINCT COALESCE(message_uid, id)) FROM messages"
+            f" WHERE session_id IN ({', '.join('?' * len(sessions))}) AND role = 'tool' AND {legacy}"
+            " AND tool_call_id IS NOT NULL GROUP BY tool_call_id"
+            f" HAVING MAX(tool_name IN ({', '.join('?' * len(EVIDENCE_TOOLS))}))",
+            (*sessions, *EVIDENCE_TOOLS),
+        )
+        return any(count > 1 or self.request_counts[call_id] > 1 for call_id, count in receipts)
+
+    def request(self, origin: str, call_id: str, slot: int, tool: str, args: dict) -> None:
+        if tool in EVIDENCE_TOOLS and call_id:
+            self.request_counts[call_id] += 1
         # Status lookups can return the same outcome as a stop. Keep their place in the sequence too.
-        if call_id:
+        if tool == "chromatic_emulator_recording" and call_id:
             outcome = args.get("outcome")
             stop = outcome if args.get("action") == "stop" and outcome in ("passed", "failed") else None
             self.requests.setdefault((origin, call_id), deque()).append((slot, stop))
