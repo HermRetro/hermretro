@@ -25,9 +25,14 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
       assert.equal(params.run_id, operation)
       state = 'cancelled'
     }
-    return { ok: true, install: { state, run_id: operation, fraction: .32, run: { components: {
-      gbdk: { state: 'done' }, cli: { state: state === 'failed' ? 'failed' : 'running', error: 'Compiler interrupted' }
-    } } } }
+    const parts = state === 'cancelled' ? {
+      cli: { state: 'failed', status: 'cancelled', error: 'Download aborted' },
+      uv: { state: 'failed', status: 'not-run', error: 'cancelled' },
+      emulator: { state: 'failed', status: 'not-run', error: 'cancelled' }
+    } : { cli: { state: state === 'failed' ? 'failed' : 'running', error: 'Compiler interrupted' } }
+    return { ok: true, install: { state, run_id: operation, fraction: .32,
+      error: state === 'cancelled' ? 'The install was cancelled.' : null,
+      run: { components: { gbdk: { state: 'done' }, ...parts } } } }
   }
   const doc = dom.window.document
   const field = () => doc.querySelector('.cs-b-new textarea')
@@ -48,6 +53,15 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   await click('Installing 32%')
   await click('Pause')
   await settle()
+  check('a user pause distinguishes the stopped download from later steps', () => {
+    shows('GBDKReady')
+    shows('GB StudioPaused')
+    shows('uvWaiting')
+    shows('Python and PyBoyWaiting')
+    hides('Install failed')
+    hides('Retry GB Studio')
+    assert.ok(!doc.querySelector('.cs-fr-install [role=alert]'))
+  })
   await click('Resume install')
   await settle()
   state = 'failed'

@@ -49,10 +49,10 @@ Tabs belong to a page, not to the shell: see "Adding a tab here" in that page's 
 
 ## Studio setup
 
-Under `setup/`, the studio shell opens the full-screen installer on a new installation. The first-run RPC owns consent, installation progress and verification across Desktop restarts.
+On a new installation the studio shell opens the welcome screen under `setup/`. The first-run RPC owns consent, installation progress and verification across Desktop restarts.
 
 - `first-run/route.js` finds the current installation through passive reads. `first-run/use-first-run.js` attaches to its installation, waits for its studio route and performs verification.
-- `first-run/screen.js` shows the install manifest, live progress, provider decisions and the ready scene. The platformer continues behind the New Game composer.
+- `first-run/screen.js` shows the install manifest, live progress and provider choices. After the provider decision, `studio-page.js` opens the local New Game draft with `first-run/install-status.js` in the navigation bar. Emulator opens the bundled cartridge through `first-run/demo.js`. Verification enables the connected composer immediately or leaves the demo running until the user returns to Build.
 - `first-run/providers.js` imports connections selected from the local Hermes inventory.
 - `first-run/image.js` chooses the studio's one image provider and model from those Hermes offers: the choice as a card, the others under it grouped by what they still need (a key saved here, a sign-in made in Hermes's own Accounts settings). `first-run/logo.js` draws a provider's logo for both.
 - `first-run/settings.js` provides profile, tool, provider and image generation maintenance and the optional Chromatic setup in plugin settings.

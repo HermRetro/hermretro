@@ -350,6 +350,7 @@ preview.scenario.doctor = chosen.doctor
 preview.scenario.games = chosen.games ?? { isPending: true }
 preview.scenario.install = chosen.install ?? installed({ state: 'idle' })
 preview.scenario.player = chosen.player ?? { isPending: true }
+preview.scenario['setup-demo'] = demoPlayer
 preview.scenario.captures = answered({ captures: [] })
 preview.scenario.models = answered(MODEL_OPTIONS)
 preview.scenario['page-art'] = answered(PAGE_ART)

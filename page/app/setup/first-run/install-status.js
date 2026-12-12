@@ -2,12 +2,23 @@ import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { repairable } from './route.js'
 
 export const component = { gbdk: 'GBDK', cli: 'GB Studio', uv: 'uv', emulator: 'Python and PyBoy' }
-const labels = { done: 'Ready', running: 'Installing', pending: 'Waiting', failed: 'Failed' }
+const labels = { done: 'Ready', running: 'Installing', pending: 'Waiting', paused: 'Paused', failed: 'Failed' }
+
+// The installer groups cancelled and unstarted components under failed. Keep their original meaning here.
+function componentState(progress, id) {
+  if (progress?.state === 'done') return 'done'
+  const part = progress?.run?.components?.[id]
+  if (part?.status === 'not-run') return 'pending'
+  const state = part?.state ?? (id === progress?.current ? 'running' : 'pending')
+  if (progress?.state === 'cancelled' && (state === 'running' || state === 'failed')) return 'paused'
+  return state
+}
 
 function statusLabel(flow, failed, percent) {
   if (flow.state === 'offline') return 'Offline'
   if (flow.state === 'error') return 'Check setup'
   if (flow.retry) {
+    if (flow.progress.state === 'cancelled') return 'Paused'
     if (failed || flow.progress.state === 'failed') return 'Install failed'
     return flow.progress.state === 'done' ? 'Repair needed' : 'Paused'
   }
@@ -21,9 +32,7 @@ export function InstallStatus({ flow, onBuild }) {
   const [error, setError] = useState('')
   const ref = useRef(null)
   const { data, progress, retry } = flow
-  const parts = progress?.run?.components ?? {}
-  const failed = Object.keys(component).find(id => parts[id]?.state === 'failed')
-  const done = progress?.state === 'done'
+  const failed = Object.keys(component).find(id => componentState(progress, id) === 'failed')
   const percent = Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
   const blocked = flow.state === 'error' || flow.state === 'offline'
   const label = statusLabel(flow, failed, percent)
@@ -41,7 +50,7 @@ export function InstallStatus({ flow, onBuild }) {
     try { await fn(); flow.reload() } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
   const action = (text, fn, disabled = false) => jsx('button', { type: 'button', disabled: busy || disabled, onClick: () => void act(fn), children: text }, text)
-  const problem = error || flow.error || (retry && (parts[failed]?.error || progress.error))
+  const problem = error || flow.error || (retry && progress.state !== 'cancelled' && (progress.run?.components?.[failed]?.error || progress.error))
   if (flow.state === 'ready' && onBuild) return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
   return jsxs('div', { className: 'cs-fr-install', ref, onKeyDown: event => {
     if (event.key === 'Escape') { setOpen(false); ref.current?.firstElementChild?.focus() }
@@ -55,7 +64,7 @@ export function InstallStatus({ flow, onBuild }) {
     open && jsxs('section', { 'aria-label': 'Game tools', children: [
       jsx('progress', { max: 100, value: percent ?? undefined, 'aria-label': 'Game tools installed' }),
       ...Object.entries(component).map(([id, name]) => {
-        const state = done ? 'done' : parts[id]?.state ?? (id === progress?.current ? 'running' : 'pending')
+        const state = componentState(progress, id)
         return jsxs('div', { children: [name, jsx('span', { 'data-state': state, children: labels[state] })] }, id)
       }),
       problem && jsx('p', { role: 'alert', children: problem }),

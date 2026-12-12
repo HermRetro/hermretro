@@ -135,8 +135,14 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   const settled = running && (Boolean(doctor.data) || doctor.isError)
   const [demoSession, setDemoSession] = useState(null)
   const draftFocus = useRef(null)
-  const demo = !!demoSession && demoSession === flow.data?.session
-  const preparing = canDraft(flow.data) || (flow.arrived && (demo || backend === 'checking'))
+  const demo = !!demoSession && demoSession.session === flow.data?.session && demoSession.installation === flow.data.installation &&
+    demoSession.owner === flow.binding?.owner && demoSession.revision === flow.binding.revision
+  // A transient status failure keeps the last verified data for this binding. Only the local demo stays usable.
+  const preparing = canDraft(flow.data) || (demo && flow.data.state === 'ready' && flow.data.studio_route) ||
+    (flow.arrived && backend === 'checking')
+  useEffect(() => {
+    if (demoSession && (!demo || !preparing)) setDemoSession(null)
+  }, [demoSession, demo, preparing])
   const gated = preparing || (flow.state !== 'ready' && !flow.reconciling)
   const earlyPage = demo ? 'emulator' : 'build'
 
@@ -314,7 +320,10 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
           pages: pages.filter(item => ['build', 'games', 'emulator'].includes(item.id)),
           nav: { page: earlyPage }, options: { open: false },
           progress: jsx(InstallStatus, { flow, onBuild: demo ? () => setDemoSession(null) : null }, flow.data.operation),
-          onGo: id => setDemoSession(id === 'emulator' ? flow.data.session : null)
+          onGo: id => setDemoSession(id === 'emulator' ? {
+            session: flow.data.session, installation: flow.data.installation,
+            owner: flow.binding.owner, revision: flow.binding.revision
+          } : null)
         }, 'early-nav') : gated ? null : jsx(
               StudioNav,
               {
