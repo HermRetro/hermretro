@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import os
 import time
 import urllib.error
 import zipfile
@@ -293,6 +294,38 @@ class Downloads(Base):
         with mock.patch.object(install_github, "remote_commit", return_value="b" * 40) as lookup:
             install_updates.remote_tip(release.installed(root))
         self.assertEqual(lookup.call_args.args[0].ref, "beta")
+
+    def test_shelf_reuses_an_unchanged_project_digest_and_notices_a_replaced_scene(self):
+        files = self.files()
+        for i in range(300):
+            files[f"Space/project/scene-{i}.gbsres"] = b"{}"
+        root = self.accept(self.preview(files, True), "game+source")
+        artifacts, built = shelf.artifacts_for(root, {})
+        with mock.patch.object(freshness, "file_sha256", wraps=freshness.file_sha256) as hashed:
+            self.assertEqual(shelf.build_state(root, {}, artifacts, built), "ready")
+            self.assertGreaterEqual(hashed.call_count, 300)
+            hashed.reset_mock()
+            self.assertEqual(shelf.build_state(root, {}, artifacts, built), "ready")
+            hashed.assert_not_called()
+            scene = root / "project/scene-0.gbsres"
+            original = scene.stat()
+            replacement = root / "new-scene"
+            replacement.write_bytes(b"[]")
+            os.utime(replacement, ns=(original.st_atime_ns, original.st_mtime_ns))
+            replacement.replace(scene)
+            self.assertEqual(shelf.build_state(root, {}, artifacts, built), "changed")
+            self.assertGreater(hashed.call_count, 0)
+
+    def test_untouched_branch_restore_stays_ready_when_unpack_crosses_a_second(self):
+        root, args = self.missing_rom_on_another_branch()
+        self.update(root, **args)
+        start = int(release.installed(root)["installedAt"]) - 2
+        os.utime(root / "build/game.gbc", (start + 0.98,) * 2)
+        for path in freshness.source_files(root):
+            os.utime(path, (start + 1.02,) * 2)
+        artifacts, built = shelf.artifacts_for(root, {})
+        self.assertTrue(play.playable_freshness(root)[0])
+        self.assertEqual(shelf.build_state(root, {}, artifacts, built), "ready")
 
     def test_switching_branches_with_a_missing_rom_offers_to_keep_edits(self):
         root, args = self.missing_rom_on_another_branch()

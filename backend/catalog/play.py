@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import freshness, layout, release
 from .cartridge import MAX_ROM_BYTES
-from .project import ROM_STEM, written_in_c
+from .project import ROM_STEM, timestamp, written_in_c
 
 KEPT_ROM_FILE = "kept-rom.json"
 # An installed game with its source is shown again after a build: it has no web copy to make.
@@ -110,7 +110,9 @@ def no_shell_rom(root: Path) -> str:
     return "This game has no ROM yet. Ask Hermes in its chat to build the game, then press Play again."
 
 
-def gb_studio_changed(root: Path, rom: dict, built: float, last_build: dict | None, sources: str | None = None) -> bool:
+def gb_studio_changed(
+    root: Path, rom: dict, built: float, last_build: dict | None, sources: str | None = None, *, shelf: bool = False
+) -> bool:
     """Restoring the packaged ROM gives it a new timestamp even when the project has edits.
     Compare its inputs with the installed ones, or a matching local build if it produced identical bytes."""
     record = release.installed(root) or release.imported(root) or {}
@@ -120,8 +122,14 @@ def gb_studio_changed(root: Path, rom: dict, built: float, last_build: dict | No
     last = last_build or {}
     if last.get("ok") and last.get("sha256") == rom["sha256"] and isinstance(last.get("sources"), str):
         expected = last["sources"]
+    # Unpacking can write the sources after the ROM, before the installation is recorded.
+    baseline = max(built, timestamp(record.get("installedAt")))
     files = freshness.source_files(root)
-    if files is None or freshness.files_newer_than(files, built):
+    if files is None:
+        return True
+    if shelf:
+        return freshness.gb_studio_shelf_digest(root, files, baseline) != expected
+    if freshness.files_newer_than(files, baseline):
         return True
     return (sources or freshness.digest_of(root, files)) != expected
 

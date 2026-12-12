@@ -216,8 +216,9 @@ recorded commit, a matching reviewed payload can supply just the missing ROM. Sw
 normal update and edit choices even if both branches point to that commit. Local imports can still restore
 from a renamed package with identical contents. The restore checks the recorded checksum and leaves edits
 and previous versions intact. A remote restore records the observed branch tip for update checks. The shelf
-and player compare a packaged GB Studio ROM's source digest with current inputs so restoring the file cannot
-make an edited game look current. When the branch moved, Reinstall rechecks the selected installation under
+and `chromatic_present_game` compare the current GB Studio build inputs with the digest recorded for the
+packaged ROM, even when the ROM was restored after an edit. The shelf reuses the digest while the paths
+and file stamps match. The emulator can still play the verified ROM. When the branch moved, Reinstall rechecks the selected installation under
 the game and path locks.
 If the installation still matches, it returns `MOVED` and records the tip so Update shows at once. If another
 action changed the selection while Reinstall staged the files, it returns `CHANGED`.

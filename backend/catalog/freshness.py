@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 from collections import OrderedDict
 from pathlib import Path
 from threading import Lock
@@ -33,10 +34,10 @@ MAX_SOURCE_FILES = 20000
 FRESH_SLACK_SECONDS = 2.0
 # The record the engine writes into each web export it makes (engine/src/build/web-build.js).
 WEB_MANIFEST = ".codex-web-build.json"
-# How many C games' source digests c_source_digest keeps for the Games shelf.
+# Bound the Games shelf cache by project, independent of the number of source files.
 MAX_CACHED_DIGESTS = 512
-_c_lock = Lock()
-_c_digests: OrderedDict[Path, tuple[bytes, str]] = OrderedDict()
+_digest_lock = Lock()
+_digests: OrderedDict[tuple[str, Path], tuple[bytes, str]] = OrderedDict()
 
 
 def web_export_time(root: Path) -> float | None:
@@ -168,20 +169,43 @@ def c_source_digest(root: Path, *, cached: bool = False) -> str | None:
     base = Path(os.path.realpath(root))
     try:
         found = c_sources.entries(base)
-        stamps = hashlib.sha256(repr([(relative, stamp(info)) for relative, _path, info in found]).encode()).digest()
-        known = cached and all(info.st_ino and info.st_ctime_ns for _relative, _path, info in found)
-        with _c_lock:
-            kept = _c_digests.get(base) if known else None
-        if kept is not None and kept[0] == stamps:
-            return kept[1]
-        value = digest_from([(relative, c_sources.sha256(path, info)) for relative, path, info in found])
+        return _project_digest(("gbdk", base), found, c_sources.sha256, cached=cached)
     except (OSError, c_sources.Refused, RecursionError, UnicodeError):
         return None
-    with _c_lock:
-        _c_digests[base] = (stamps, value)
-        _c_digests.move_to_end(base)
-        if len(_c_digests) > MAX_CACHED_DIGESTS:
-            _c_digests.popitem(last=False)
+
+
+def gb_studio_shelf_digest(root: Path, files: list[Path], baseline: float) -> str | None:
+    """Check the input times and collect stamps in one pass. A newer or unreadable input makes the ROM stale."""
+    found = []
+    try:
+        for path in files:
+            info = path.lstat()
+            if info.st_mtime > baseline + 1.0:
+                return None
+            if stat.S_ISREG(info.st_mode):
+                found.append((path.relative_to(root).as_posix(), path, info))
+        return _project_digest(("gbstudio", root), found, _gb_hash, cached=True)
+    except (OSError, UnicodeError):
+        return None
+
+
+def _gb_hash(path, info):
+    return file_sha256(path, regular=info)
+
+
+def _project_digest(key, found, hash_file, *, cached: bool) -> str:
+    stamps = hashlib.sha256(repr([(relative, stamp(info)) for relative, _path, info in found]).encode()).digest()
+    known = cached and all(info.st_ino and info.st_ctime_ns for _relative, _path, info in found)
+    with _digest_lock:
+        kept = _digests.get(key) if known else None
+    if kept is not None and kept[0] == stamps:
+        return kept[1]
+    value = digest_from([(relative, hash_file(path, info)) for relative, path, info in found])
+    with _digest_lock:
+        _digests[key] = (stamps, value)
+        _digests.move_to_end(key)
+        if len(_digests) > MAX_CACHED_DIGESTS:
+            _digests.popitem(last=False)
     return value
 
 
