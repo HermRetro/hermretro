@@ -12,6 +12,11 @@ const stepPending = data => data.provider_decision === 'pending' || data.image_d
 const opening = { state: 'checking' }
 let confirmed = null
 
+export function canDraft(data) {
+  return ['installing', 'repair'].includes(data?.state) && data.profile_state === 'owned' && data.session && !data.completed &&
+    ['imported', 'empty', 'skipped'].includes(data.provider_decision)
+}
+
 export function useFirstRun(ctx) {
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
@@ -37,13 +42,12 @@ export function useFirstRun(ctx) {
   }, [owner])
   const visited = useRef(null)
   const repaired = useRef(null)
-  const handedOff = useRef(null)
   useEffect(() => {
     let mounted = true, timer, uncertainVerification
     const publish = state => { if (mounted) setSnapshot({ owner, revision, ...state }) }
     const later = delay => { if (mounted) timer = setTimeout(tick, delay) }
     async function tick() {
-      let verifying = false
+      let verifying = false, deferring = false
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
         const binding = uncertainVerification
@@ -67,14 +71,9 @@ export function useFirstRun(ctx) {
         if (state !== 'ready' || !data.studio_route) confirmed = null
         if (state === 'ready' && data.studio_route) {
           recordProviders(owner, data.provider_ids)
-          if (visited.current === data.session && handedOff.current !== data.session) {
-            publish({ data, state: 'arrival' })
-            timer = setTimeout(() => { handedOff.current = data.session; later(0) }, 7500)
-          } else {
-            confirmed = { owner, revision, data }
-            publish({ data, state, arrived: handedOff.current === data.session })
-            later(30_000)
-          }
+          confirmed = { owner, revision, data }
+          publish({ data, state, arrived: Boolean(data.session && visited.current === data.session) })
+          later(30_000)
           return
         }
         if (['welcome', 'conflict', 'legacy', 'repair_profile'].includes(state)) {
@@ -118,6 +117,7 @@ export function useFirstRun(ctx) {
         }
         if (!applying && state === 'installing' && (!data.admitted || progress.run_id !== data.operation)) {
           progress = (await request('install')).install
+          if (!mounted) return
         }
         const retry = !applying && (terminal.has(progress.state) || state === 'repair')
         if (binding.stale && progress.state === 'done' && !applying && !retry && !stepPending(data)) {
@@ -126,6 +126,13 @@ export function useFirstRun(ctx) {
           return
         }
         publish({ data, state: 'installing', progress, retry })
+        // Image generation stays opt-in in Settings. Older setup records also need a decision before verification.
+        if (canDraft(data) && data.image_decision === 'pending') {
+          deferring = true
+          await request('skip_image')
+          later(0)
+          return
+        }
         if (retry) { later(4000); return }
         if (progress.state === 'done' && data.studio_route && !stepPending(data) && !applying) {
           verifying = true
@@ -139,7 +146,7 @@ export function useFirstRun(ctx) {
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
           setSnapshot(previous => previous?.owner === owner && previous.revision === revision &&
-            !verifying && previous.state === 'installing' && previous.data.session === data?.session && previous.data.operation === data?.operation
+            !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session && previous.data.operation === data?.operation
             ? previous : { owner, revision, state: 'error', error: error.message, data })
           if (verifying && !error.answered) uncertainVerification = binding
           if (!verifying || uncertainVerification) later(4000)

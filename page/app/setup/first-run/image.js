@@ -38,10 +38,9 @@ export function ImagePicker({ request, read, onDone, onCancel }) {
     error && jsx('p', { role: 'alert', children: error }),
     jsxs('div', { className: 'cs-fr-actions', children: [
       jsx('button', { type: 'button', className: 'cs-fr-primary', disabled: busy || !chosen || !model,
-        onClick: () => void run(async () => { await request('image_select', { provider: picked, model }); onDone() }), children: onCancel ? 'Save' : 'Continue' }),
+        onClick: () => void run(async () => { await request('image_select', { provider: picked, model }); onDone() }), children: 'Save' }),
       error && jsx('button', { type: 'button', disabled: busy, onClick: reload, children: 'Refresh' }),
-      onCancel ? jsx('button', { type: 'button', disabled: busy, onClick: onCancel, children: 'Cancel' })
-        : jsx('button', { type: 'button', disabled: busy, onClick: () => void run(async () => { await request('skip_image'); onDone() }), children: 'Skip for now' })
+      jsx('button', { type: 'button', disabled: busy, onClick: onCancel, children: 'Cancel' })
     ] })
   ] })
 }

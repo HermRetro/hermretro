@@ -10,7 +10,7 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ onStart, picker = null, updating = false }) {
+export function BuildNewGame({ draftFocus, onStart, picker = null, updating = false }) {
   const draft = useValue(NEW_GAME_DRAFT)
   const idea = draft.idea
   const mode = draft.plan ? 'plan' : 'build'
@@ -28,10 +28,27 @@ export function BuildNewGame({ onStart, picker = null, updating = false }) {
     }
   }, [idea])
 
+  // Carry an active selection across the one remount from local drafting to the connected composer.
+  useLayoutEffect(() => {
+    const field = box.current
+    if (!field || !draftFocus) return undefined
+    if (draftFocus.current) {
+      const { start, end, direction } = draftFocus.current
+      draftFocus.current = null
+      field.focus()
+      field.setSelectionRange(start, end, direction)
+    }
+    return () => {
+      if (!onStart && field.ownerDocument.activeElement === field) {
+        draftFocus.current = { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection }
+      }
+    }
+  }, [])
+
   const start = async () => {
     // The atom, not this screen's state: a second Enter before the re-render, or the screen remounted while the first
     // start runs, sees it at once.
-    if (NEW_GAME_STARTING.get() || !idea.trim() || updating) {
+    if (!onStart || NEW_GAME_STARTING.get() || !idea.trim() || updating) {
       return
     }
 
@@ -87,9 +104,9 @@ export function BuildNewGame({ onStart, picker = null, updating = false }) {
               jsx('button', {
                 'aria-label': mode === 'plan' ? 'Start planning' : 'Start building',
                 className: 'cs-b-send',
-                disabled: busy || updating || !idea.trim(),
+                disabled: !onStart || busy || updating || !idea.trim(),
                 onClick: () => void start(),
-                title: updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start planning' : 'Start building',
+                title: !onStart ? 'Installing game tools' : updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start planning' : 'Start building',
                 type: 'button',
                 children: [jsx(Codicon, { name: 'arrow-up', size: 14 }, 'icon'), jsx('span', { className: 'cs-sr', children: busy ? 'Starting…' : 'Start' }, 'label')]
               })
@@ -98,7 +115,7 @@ export function BuildNewGame({ onStart, picker = null, updating = false }) {
         ]
       }),
       // Right under the box, where it is seen before sending (not under the cards, where the shelf can cover it).
-      jsx(ProviderNotice, {}, 'providers'),
+      onStart && jsx(ProviderNotice, {}, 'providers'),
       jsx('div', {
         'aria-label': 'How to start',
         className: 'cs-b-opts',

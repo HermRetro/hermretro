@@ -1,10 +1,17 @@
 import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
 export const SHELL_CSS = `
-@media (prefers-reduced-motion:no-preference) {
-  .cs-page[data-first-run-handoff] .cs-b-new { animation:cs-first-game-enter .65s ease-out both }
-  @keyframes cs-first-game-enter { from {opacity:0} to {opacity:1} }
-}
+.cs-seg button:disabled { opacity:.48; cursor:default; }
+.cs-fr-install { position:relative; }
+.cs-fr-chip, .cs-fr-install section button { display:flex; align-items:center; gap:7px; padding:7px 10px; border:1px solid var(--ui-stroke-secondary); background:var(--ui-bg-editor); color:var(--ui-text-primary); font:600 12px/1.2 system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
+.cs-fr-chip:hover, .cs-fr-install section button:hover { border-color:var(--ui-accent); }
+.cs-fr-install section { position:absolute; top:calc(100% + 9px); right:0; box-sizing:border-box; width:min(300px,85cqi); max-height:65svh; overflow:auto; background:var(--ui-bg-editor); border:1px solid var(--ui-stroke-secondary); box-shadow:0 12px 28px color-mix(in srgb, black 26%, transparent); padding:16px; display:grid; gap:12px; font-size:13px; }
+.cs-fr-install progress { width:100%; height:6px; accent-color:var(--ui-accent); }
+.cs-fr-install section div { display:flex; justify-content:space-between; gap:8px; }
+.cs-fr-install section span { color:var(--ui-text-tertiary); }
+.cs-fr-install [data-state=done] { color:var(--ui-green); }
+.cs-fr-install [data-state=running], .cs-fr-chip .codicon { color:var(--ui-accent); }
+.cs-fr-install [data-state=failed], .cs-fr-install p, .cs-fr-chip[data-problem=true] { color:var(--ui-yellow); overflow-wrap:anywhere; margin:0; }
 
 .cs-refresh { border:0; background:transparent; color:var(--ui-text-secondary); cursor:pointer; padding:4px; }
 .cs-top { align-items: center; background: var(--ui-bg-editor); border-bottom: 1px solid var(--ui-stroke-tertiary); display: grid; gap: 24px; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); padding: 14px clamp(16px, 3.5cqi, 64px); position: sticky; top: 0; z-index: 10; }

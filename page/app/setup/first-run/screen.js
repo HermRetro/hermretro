@@ -3,20 +3,18 @@ import { Background } from '#app/background.js'
 import { formatBytes } from '#app/format.js'
 import cartridge from '#shared/art/setup-cartridge.png'
 import wordmark from '#shared/art/setup-wordmark.png'
+import { component } from './install-status.js'
 import { LegacyGateway } from './legacy-gateway.js'
 import { repairable } from './route.js'
-import { ImagePicker } from './image.js'
 import { ProviderPicker } from './providers.js'
 import { Working } from '#shared/ui/working.js'
 import { FIRST_RUN_CSS } from './first-run.css.js'
 
 const steps = [
-  ['Studio profile', 'Create the hermretro profile in Hermes with its game-making skills. New Game opens after setup.'],
+  ['Studio profile', 'Create the hermretro profile in Hermes with its game-making skills.'],
   ['Game tools', 'GB Studio, GBVM and GBDK build your games. uv installs Python, PyBoy and Pillow for playtesting.'],
-  ['Model providers', 'Choose connections from your other Hermes profiles, or skip this step.'],
-  ['Image generation', 'Choose an image provider for painted art, or skip this step.']
+  ['Model providers', 'Choose connections from your other Hermes profiles, or skip this step.']
 ]
-const component = { cli: 'GB Studio', gbdk: 'GBDK', uv: 'uv', emulator: 'Python and the emulator' }
 const message = {
   profile: 'Preparing the studio profile…', checking: 'Checking HermRetro…', connect: 'Connecting to the studio…',
   offline: 'Reconnect to Hermes to continue.', conflict: 'A different profile already uses the name hermretro.',
@@ -45,7 +43,6 @@ export function FirstRunScreen({ flow, ctx }) {
   const { state, data, progress } = flow
   const percent = Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
   const installing = state === 'installing'
-  const arrival = state === 'arrival'
   if (state === 'checking') {
     return jsxs('main', { className: 'cs-fr', 'data-scene': state, children: [
       jsx('style', { children: FIRST_RUN_CSS }),
@@ -56,7 +53,7 @@ export function FirstRunScreen({ flow, ctx }) {
     style: installing && percent !== null ? { '--cs-fr-veil': String(1 - .28 * Math.min(100, Math.max(0, percent)) / 100) } : undefined, children: [
     jsx('style', { children: FIRST_RUN_CSS }),
     jsx(Background, { id: 'platformer' }),
-    arrival ? jsx('h1', { className: 'cs-fr-ready', 'data-at-flat': 'arrival', children: 'HermRetro is ready' }) : jsxs('div', {
+    jsxs('div', {
       className: 'cs-fr-manual', children: [
         jsxs('h1', { className: 'cs-fr-title', children: ['Setup ', jsx('span', { role: 'img', 'aria-label': 'HermRetro', style: { maskImage: `url("${wordmark}")` } })] }),
         jsxs('div', { className: 'cs-fr-columns', children: [
@@ -64,7 +61,6 @@ export function FirstRunScreen({ flow, ctx }) {
           state === 'welcome' ? jsx(Welcome, { manifest: data.manifest, busy, begin: () => act(() => flow.request('begin')) }) :
           state === 'legacy' ? jsx(LegacyGateway, { binding: flow.binding, reload: flow.reload }) :
           installing && data.provider_decision === 'pending' ? jsx(ProviderPicker, { ctx, request: flow.request, read: flow.read, restartNeeded: flow.restartNeeded, onDone: flow.reload }, data.session) :
-          installing && data.image_decision === 'pending' ? jsx(ImagePicker, { request: flow.request, read: flow.read, onDone: flow.reload }, data.session) :
           jsxs('section', { className: 'cs-fr-state', children: [
             jsx('h2', { role: 'status', children: message[state] ?? (installing ? 'Game tools' : 'Setup unavailable') }),
             (state === 'error' || error) && jsx('p', { role: 'alert', children: error || flow.error }),

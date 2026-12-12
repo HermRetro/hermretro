@@ -50,12 +50,6 @@ export const FIRST_RUN_CSS = `
 .cs-fr-providers .cs-fr-key input { margin:0; flex:1; min-width:0; width:auto; font:12px monospace; padding:6px 8px; }
 .cs-fr-progress { border-top:1px solid var(--ui-stroke-secondary); padding-top:12px; }.cs-fr-progress div { flex:1; display:grid; grid-template-columns:1fr auto; font:12px monospace; }
 .cs-fr progress { grid-column:1/-1; width:100%; height:6px; accent-color:var(--ui-accent); }
-.cs-fr-pad:has(.cs-fr-ready) canvas { opacity:.93; transition:opacity .8s ease; }
-.cs-fr-pad:has(.cs-fr-ready) { background:transparent; }
-.cs-fr[data-scene=arrival] { pointer-events:none; }
 .cs-fr[data-scene=checking] { align-items:center; justify-content:center; }
-.cs-fr-ready { position:absolute; top:55%; width:100%; text-align:center; margin:0; color:var(--ui-text-primary); font:800 clamp(25px,5cqi,62px)/1.1 system-ui,sans-serif; letter-spacing:-.05em; text-shadow:0 2px 0 var(--ui-bg-editor); animation:cs-fr-finish 7.5s both; }
-@keyframes cs-fr-finish { 0%,100% {opacity:0} 12%,87% {opacity:1} }
 @container(max-width:520px) { .cs-fr-columns {grid-template-columns:1fr;gap:12px;padding-block:14px}.cs-fr-cart{width:100px;max-height:100px}.cs-fr-manual{padding:16px}.cs-fr-list{max-height:30vh} }
-@media(prefers-reduced-motion:reduce) { .cs-fr-ready {animation:none} }
 `

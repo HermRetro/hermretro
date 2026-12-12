@@ -85,13 +85,8 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
     assert.equal(methods.filter(a => a === 'manage_providers').length, 2)
     assert.ok(!methods.includes('skip_providers'))
   })
-  check('ready shows the centered ceremony before opening Build', () => {
-    shows('HermRetro is ready'); hides('Studio profile'); assert.equal(nav(), null)
-    assert.ok(dom.window.document.querySelector('[data-at-flat="arrival"]'))
-  })
-  await clock.fire()
   await settle()
-  check('the celebration hands off to the real New Game composer', () => {
+  check('verified setup opens the real New Game composer without another timer', () => {
     assert.ok(nav())
     assert.ok(dom.window.document.querySelector('.cs-b-new textarea'))
     hides('HermRetro is ready')

@@ -18,7 +18,7 @@ hermretro needs Hermes 1.0 or later.
 2. Open **HermRetro** from the sidebar (if it is not there, turn on **hermretro** under Hermes Market → Plugins).
 3. Review the tools and storage estimate, then press **Setup HermRetro**. This creates the studio profile and installs its game tools.
 4. While the tools install, choose the provider connections found in your Hermes profiles. When a provider has multiple sources, choose the profile you want. You can also choose **Skip for now**.
-5. Once the studio verifies the tools, **HermRetro is ready** fades into New Game. You can manage providers, tools and optional Chromatic setup later in the plugin settings.
+5. Choose your default model and reasoning level, or leave them for later. Start drafting in **Build** or play **Hello Color** in **Emulator** while the tools install. Sending unlocks when the studio verifies the tools. You can set up image generation in plugin settings.
 
 ### What to expect
 
@@ -101,8 +101,8 @@ Tested so far on Linux x64 (including the Desktop install above); macOS (Apple S
   `desktop/plugin.js`, the single file the app loads (generated and committed, because installing a plugin
   runs no build). On first use, **Setup HermRetro** explains which tools it will install and how much
   space they need. Starting setup creates the studio profile and downloads the tools. You can import
-  providers from other Hermes profiles while the download runs. Once the studio is verified,
-  **HermRetro is ready** fades into New Game. Plugin settings hold studio maintenance and optional Chromatic setup.
+  providers from other Hermes profiles while the download runs. Draft a new game or play the demo during setup.
+  Open the progress menu to pause or resume. Plugin settings hold studio maintenance, image generation and optional Chromatic setup.
   The studio has three pages:
   - **Games**: your library as cartridges, in two sections: **My games** and **Downloaded** (games installed from a
     link). Play, install on a Chromatic (a button and its own confirm dialog, no chat), open the game's chat (a
