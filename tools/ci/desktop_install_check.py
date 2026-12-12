@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -100,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, subprocess.SubprocessError) as exc:
         print(
             f"{exc}\nFIX: check the failed Desktop step or filesystem operation above and repeat with the same Hermes Python "
-            f"and -I tools/ci/desktop_install_check.py{' --github' if args.github else ''}",
+            f"and -I tools/ci/desktop_install_check.py {shlex.join(sys.argv[1:] if argv is None else argv)}",
             file=sys.stderr,
         )
         return 1

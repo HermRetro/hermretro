@@ -163,8 +163,13 @@ def revisions(branch: str, rehearsal: bool):
         if not claim:
             raise ValueError("invalid candidate branch")
         baseline, hermes, apple = claim.group("baseline", "hermes", "apple")
-        if git("merge-base", baseline, "HEAD") != baseline or git("rev-parse", "HEAD") == baseline:
-            raise ValueError("upgrade requires an earlier commit")
+        from published_baseline import choose
+
+        pages = subprocess.check_output(
+            ["gh", "api", "--paginate", "--slurp", f"repos/{REPOSITORY}/releases?per_page=100"], text=True
+        )
+        if choose(json.loads(pages)) != baseline:
+            raise ValueError("upgrade must start at the preceding published stable release")
     print(f"baseline={baseline}\nhermes={hermes}\napple={apple}")
 
 
@@ -180,7 +185,9 @@ def ready(sha: str, branch: str, rehearsal: bool):
             raise ValueError(f"{key}: {info['result']}")
     items = jobs(int(os.environ["GITHUB_RUN_ID"]))
     timings(items)
-    require(items, required_release(apple, rehearsal), sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))
+    # Pull requests check out the synthetic merge, but the Jobs API records the contributor's head.
+    job_sha = os.environ["JOB_SHA"] if rehearsal else sha
+    require(items, required_release(apple, rehearsal), job_sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))
     if not rehearsal:
         claim = CANDIDATE.fullmatch(branch)
         if not claim or claim["apple"] != apple:

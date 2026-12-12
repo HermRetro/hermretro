@@ -69,8 +69,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERIFY_TAG: ${{ github.event_name == 'workflow_dispatch' && !inputs.nightly }}
         run: |
-          hermes=$(git ls-remote --exit-code https://github.com/NousResearch/hermes-agent.git refs/heads/main | cut -f1)
-          baseline=$(git rev-parse origin/main)
+          hermes=$(git ls-remote --exit-code https://github.com/NousResearch/hermes-agent.git refs/heads/main | cut -f1) || { echo "FIX: resolve Hermes main from GitHub"; exit 1; }
+          baseline=$(git rev-parse origin/main) || { echo "FIX: fetch origin/main"; exit 1; }
           if [ "$VERIFY_TAG" = true ]; then
             baseline=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
               | python3 -I tools/ci/published_baseline.py)

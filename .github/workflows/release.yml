@@ -36,6 +36,8 @@ jobs:
           fetch-depth: 0
       - id: refs
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/release_gate.py revisions | tee -a "$GITHUB_OUTPUT"
 
   intel:
@@ -115,7 +117,7 @@ jobs:
           ref: ${{ needs.revisions.outputs.hermes }}
       - name: Setup, build, play and reopen
         run: |
-          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund
+          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
           "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$GITHUB_SHA" --studio
 
   sequential:
@@ -149,6 +151,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           APPLE: ${{ needs.revisions.outputs.apple }}
           RESULTS: ${{ toJSON(needs) }}
         run: python3 tools/ci/release_gate.py ready | tee -a "$GITHUB_STEP_SUMMARY"

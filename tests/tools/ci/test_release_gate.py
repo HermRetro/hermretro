@@ -84,6 +84,7 @@ class ReleaseGate(unittest.TestCase):
     def test_rehearsal_requires_the_sequential_intel_suite_and_no_prior_push(self):
         env = {
             "APPLE": "fresh",
+            "JOB_SHA": SHA,
             "RESULTS": json.dumps({"sequential": {"result": "success"}}),
             "GITHUB_RUN_ATTEMPT": "1",
             "GITHUB_RUN_ID": "15",
@@ -96,10 +97,18 @@ class ReleaseGate(unittest.TestCase):
         ):
             fetch.return_value = jobs(gate.required_release("fresh"))
             with self.assertRaises(ValueError):
-                gate.ready(SHA, "123/merge", True)
+                gate.ready(OLD, "123/merge", True)
             fetch.return_value = jobs(gate.required_release("fresh", True))
-            gate.ready(SHA, "123/merge", True)
+            gate.ready(OLD, "123/merge", True)
             previous.assert_not_called()
+
+    def test_only_the_previous_published_commit_can_be_the_upgrade_baseline(self):
+        with (
+            patch.object(gate.subprocess, "check_output", return_value="[[]]"),
+            patch("published_baseline.choose", return_value=SHA),
+            self.assertRaisesRegex(ValueError, "preceding published"),
+        ):
+            gate.revisions(BRANCH, False)
 
     def test_release_parts_match_the_gate(self):
         for workflow, parts in (("ci", gate.LINUX), ("release", gate.INTEL)):

@@ -63,7 +63,7 @@ jobs:
           BASE: ${{ inputs.baseline }}
         run: |
           if [ -z "$BASE" ]; then
-            BASE=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+            BASE=$(git ls-remote --exit-code origin refs/heads/main | cut -f1) || { echo "FIX: resolve the released main revision from origin"; exit 1; }
           fi
           [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "FIX: supply the full previous commit"; exit 1; }
           echo "sha=$BASE" >> "$GITHUB_OUTPUT"
@@ -366,6 +366,7 @@ jobs:
   compare:
     name: Compare Linux acceptance IDs
     needs: [integration, sequential]
+    if: ${{ !cancelled() && needs.integration.result == 'success' && needs.sequential.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

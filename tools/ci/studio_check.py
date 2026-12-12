@@ -30,9 +30,7 @@ def setup():
     visit = rpc("first_run", {**params, "action": "manage_providers"})
     rpc("first_run", {**params, "action": "skip_providers", "visit": visit["visit"]})
     rpc("first_run", {**params, "action": "skip_image"})
-    env = {**os.environ, "HERMES_HOME": str(PROFILE), "HERMRETRO_DEPS_ROOT": str(HOME / "hermretro/.cache")}
-    # The broker's installer waits for completion and stops its own private broker.
-    subprocess.run([sys.executable, "-I", str(AGENT / "tools/ci/prepare_toolchain.py")], env=env, check=True)
+    env = {**os.environ, "HERMES_HOME": str(PROFILE)}
     for action in ("play", "reopen"):
         subprocess.run([sys.executable, "-I", __file__, action, session], env=env, check=True)
 
@@ -58,12 +56,37 @@ def play():
         close_player(plugin_module(plugin, "backend.player.server"))
 
 
+def install(status):
+    from prepare_toolchain import wait_for_completion
+
+    session, operation = status["session"], status["operation"]
+    started = rpc("first_run", {"action": "install", "session": session, "operation": operation})
+    if not operation or started["install"]["run_id"] != operation:
+        raise SystemExit("setup started a different download")
+
+    def progress():
+        result = rpc("install", {"action": "status"})
+        current = result["install"]
+        if current.get("run_id") != operation or current.get("state") not in ("running", "done"):
+            raise SystemExit(f"unexpected first-run operation: {current}")
+        if current.get("state") == "done" and (current.get("elsewhere") or current.get("worker_left")):
+            raise SystemExit("installer still running after completion")
+        return result
+
+    if wait_for_completion(progress, module("paths").setup_root()):
+        raise SystemExit("first-run installation did not finish")
+    final = rpc("first_run")
+    if not final["admitted"] or final["operation"] != operation or final["session"] != session:
+        raise SystemExit("first-run installation was never admitted")
+
+
 def lifecycle(action, session):
     status = rpc("first_run")
     if status["session"] != session or not status["studio_route"]:
         raise SystemExit("lost the new studio's session or loaded the wrong plugin")
     try:
         if action == "play":
+            install(status)
             status = rpc("first_run", {"action": "verify", "session": session, "snapshot": status["snapshot"]})
         if status["state"] != "ready" or not status["completed"]:
             raise SystemExit(f"setup did not stay ready: {status['state']}")

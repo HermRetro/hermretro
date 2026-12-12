@@ -475,7 +475,7 @@ replayed onto, the sound hardware, the game card, the pipeline gate holding `chr
 `chromatic_build_report` naming the replay as its `finishRun`. A tool or gate that joins the pipeline joins it there, as a named step of its
 own (one `@step` function and its `GP` check) or in the step that uses it. A call that never reaches its tool (a
 broker denial, an adapter error, a block, an approval request, arguments the schema refuses) fails its step's check
-with the tool, code and error, and stops the steps after it. `benchmark_run.py` (in `author`) makes a benchmark
+with the tool, code and error, and stops the steps after it. `benchmark_run.py` (in `compiler`) makes a benchmark
 run's game in C with no model, in a home and a broker of its own (the suite's broker reads the user's hermretro
 home): the run's chat creates it in the run's folder, the broker selects it for that chat by its `gbdk.json` and
 builds it, a new broker selects it again, and the run's result names its ROM and kind `gbdk`, so the page plays it

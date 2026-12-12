@@ -138,11 +138,15 @@ def wait_for_install(broker, toolchain: Path) -> int:
     if not started.get("ok"):
         print("install did not start: " + json.dumps(started)[:600], file=sys.stderr)
         return 1
+    return wait_for_completion(lambda: broker.request({"op": "install_status"}), toolchain)
+
+
+def wait_for_completion(read_status, toolchain: Path) -> int:
     began = time.monotonic()
     last = None
     progress, moved = None, time.monotonic()
     while True:
-        status = broker.request({"op": "install_status"})
+        status = read_status()
         install = status.get("install") or {}
         state = install.get("state")
         line = f"{state} {round(100 * (install.get('fraction') or 0))}% {install.get('current') or ''}".strip()
