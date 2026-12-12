@@ -41,11 +41,11 @@ one frame. Combine up to 64 inputs and 3,600 frames per step. Hermes drops dupli
 one turn. Sample key transitions and let fades finish. Check control response, a missed action, damage,
 retry, lost progress and whether the goal is readable. Watch a dangerous pattern for a full cycle.
 
-Before playtesting a new game or changed mechanic, open [playtest questions](references/quality.md).
-Try a plausible mistake or shortcut. After fixes or tuning, replay each failing input sequence and the
-intended route on the final ROM. Log expected and actual results in the plan and bind passing checks.
-Without a plan, report observations in `tested` and gaps in `untested`. Even for art-only edits, check
-contrast and clipping on the changed screens in the running ROM.
+Before testing a new game, changed mechanic or bug fix, open [playtest questions](references/quality.md).
+Test the genre's likeliest shortcut. After fixes or tuning, repeat each failing sequence exactly and
+play the intended route on the final ROM. Bind passing checks. Log expected and actual results plus a
+frame number and specific visual finding in the plan. Without a plan use `tested` and report gaps in
+`untested`. Check changed art for contrast and clipping in play.
 
 - **GB Studio**. Use [stepped play](references/stepped-playtesting.md) for scene, variable and script state.
   Match source artifacts to the running build. Use [diagnostics](references/emulation-and-regression.md)
