@@ -42,9 +42,15 @@ class DesktopInstall(unittest.TestCase):
         self.assertEqual(options["stdin"], subprocess.DEVNULL)
         self.assertTrue(options["check"])
 
-    def test_candidate_is_the_local_repository_even_in_a_worktree_and_failure_propagates(
-        self,
-    ):
+    def test_failed_temporary_home_reports_the_operation_and_a_fix(self):
+        with (
+            patch.object(desktop.tempfile, "TemporaryDirectory", side_effect=OSError("no space in /tmp")),
+            patch("sys.stderr", new_callable=io.StringIO) as errors,
+        ):
+            self.assertEqual(desktop.main([]), 1)
+        self.assertIn("no space in /tmp\nFIX:", errors.getvalue())
+
+    def test_candidate_uses_the_worktree_and_propagates_failure(self):
         def fail(command, *, cwd, **kwargs):
             repo = cwd / "hermretro"
             self.assertEqual(command[-1], repo.as_uri())

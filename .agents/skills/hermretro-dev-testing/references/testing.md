@@ -27,8 +27,9 @@ One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unitt
 The Desktop check needs the pinned repository tools (`python tools/dev setup`). Use the Hermes runtime Python
 and set `HERMES_SOURCE` to its matching hermes-agent checkout (default `~/.hermes/hermes-agent`). The check runs
 Desktop's Electron repository probe, passes the reviewed commit to the gateway installer with enable on, verifies
-Desktop's copy of the installed bundle and renders it with the page tests' SDK stand-in and the real first-run
-answer. It checks for the Setup HermRetro button. It does not launch the Electron window or run setup.
+Desktop's copy of the installed bundle and runs Desktop's disk discovery and package enablement. The registered
+route renders in jsdom with stand-ins for the host services and SDK. It must request first-run status and show
+the Setup HermRetro button from the real answer. This check does not launch the Electron window or run setup.
 The GitHub mode uses the bare HTTPS repository URL without local Git settings or credentials.
 
 Run the fast checks before opening a pull request; CI runs the slow ones its changes select

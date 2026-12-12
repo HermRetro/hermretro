@@ -33,11 +33,7 @@ def isolated_env(work: Path) -> dict[str, str]:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--github", action="store_true", help="test the public GitHub URL instead of local HEAD")
-    args = parser.parse_args(argv)
-
+def check(github: bool) -> None:
     source_root = Path(os.environ.get("HERMES_SOURCE", Path.home() / ".hermes/hermes-agent"))
     desktop = source_root.resolve() / "apps" / "desktop"
     with tempfile.TemporaryDirectory(prefix="hermretro-desktop-", dir="/tmp") as folder:
@@ -45,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
         if work.is_relative_to((Path.home() / ".hermes").resolve()):
             sys.exit("FIX: run with /tmp outside your Hermes home")
         source = PUBLIC
-        if not args.github:
+        if not github:
             # Give any worktree the repository name Desktop sees on GitHub.
             (work / "hermretro").symlink_to(ROOT, target_is_directory=True)
             source = (work / "hermretro").as_uri()
@@ -57,15 +53,23 @@ def main(argv: list[str] | None = None) -> int:
             sys.executable,
             source,
         ]
-        try:
-            subprocess.run(command, check=True, env=isolated_env(work), cwd=work, stdin=subprocess.DEVNULL, timeout=600)
-        except (OSError, subprocess.SubprocessError) as exc:
-            print(
-                f"{exc}\nFIX: check the failed Desktop step above and repeat with the same Hermes Python "
-                f"and -I tools/ci/desktop_install_check.py{' --github' if args.github else ''}",
-                file=sys.stderr,
-            )
-            return 1
+        subprocess.run(command, check=True, env=isolated_env(work), cwd=work, stdin=subprocess.DEVNULL, timeout=600)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--github", action="store_true", help="test the public GitHub URL instead of local HEAD")
+    args = parser.parse_args(argv)
+
+    try:
+        check(args.github)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(
+            f"{exc}\nFIX: check the failed Desktop step or filesystem operation above and repeat with the same Hermes Python "
+            f"and -I tools/ci/desktop_install_check.py{' --github' if args.github else ''}",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
