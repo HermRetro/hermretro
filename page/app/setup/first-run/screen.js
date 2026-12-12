@@ -42,6 +42,7 @@ export function FirstRunScreen({ flow, ctx }) {
   }
   const { state, data, progress } = flow
   const percent = Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
+  const parts = progress?.active?.length ? progress.active : progress?.current ? [progress.current] : []
   const installing = state === 'installing'
   if (state === 'checking') {
     return jsxs('main', { className: 'cs-fr', 'data-scene': state, children: [
@@ -73,7 +74,7 @@ export function FirstRunScreen({ flow, ctx }) {
         error && state !== 'error' && jsx('p', { role: 'alert', children: error }),
         installing && jsxs('footer', { className: 'cs-fr-progress', children: [
           jsxs('div', { children: [
-            jsx('span', { role: 'status', children: flow.retry ? progress.error || 'Installation paused' : progress.current ? `Installing ${component[progress.current] ?? progress.current}` : progress.state === 'done' ? 'Game tools installed' : 'Installing game tools' }),
+            jsx('span', { role: 'status', children: flow.retry ? progress.error || 'Installation paused' : parts.length ? `Installing ${parts.map(id => component[id] ?? id).join(' + ')}` : progress.state === 'done' ? 'Game tools installed' : 'Installing game tools' }),
             jsx('b', { children: percent === null ? '' : `${percent}%` }),
             jsx('progress', { max: 100, value: percent ?? undefined, 'aria-label': 'Game tools installed' })
           ] }),

@@ -163,25 +163,35 @@ def read_run(root: Path, since: float | None = None) -> dict | None:
             "error": str(error or item.get("reason") or "")[:400] or None,
             "checks": _checks(item),
         }
-    return {"run_id": run.get("runId"), "status": run.get("status"), "components": components}
+    return {
+        "operation": run.get("operation"),
+        "run_id": run.get("runId"),
+        "status": run.get("status"),
+        "components": components,
+    }
 
 
 def progress(state: dict, root: Path) -> dict:
     answer = {**state}
     started = state.get("started_at")
     run = read_run(root, since=started) if started else None
+    if run and state.get("correlated") and run["operation"] != state.get("run_id"):
+        run = None
     answer["run"] = run
     sizes = {name: 0 for name in COMPONENTS}
     for item in MANIFEST:
         sizes[item["component"]] += item["bytes"]
     total = sum(sizes.values())
-    grown = max(0, download_bytes(root) - int(state.get("baseline_bytes") or 0)) if started else 0
+    grown = state.get("downloaded_bytes")
+    if grown is None:
+        grown = max(0, download_bytes(root) - int(state.get("baseline_bytes") or 0)) if started else 0
     answer["downloaded_bytes"] = grown
     components = (run or {}).get("components") or {}
     finished = sum(sizes[name] for name in COMPONENTS if components.get(name, {}).get("state") == "done")
-    running = next((name for name in COMPONENTS if components.get(name, {}).get("state") == "running"), None)
-    partial = min(sizes[running], max(0, grown - finished)) if running else 0
+    active = [name for name in COMPONENTS if components.get(name, {}).get("state") == "running"]
+    partial = min(sum(sizes[name] for name in active), max(0, grown - finished))
     fraction = 1.0 if state.get("state") == "done" else min(0.99, (finished + partial) / total) if total else 0.0
     answer["fraction"] = round(fraction, 4)
-    answer["current"] = running
+    answer["active"] = active
+    answer["current"] = active[0] if active else None
     return answer

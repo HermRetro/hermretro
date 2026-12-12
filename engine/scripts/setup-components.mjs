@@ -754,7 +754,7 @@ async function desktop(context) {
 }
 
 /** Parent supplies a fresh stageRoot under its marked, locked setupRoot. */
-export async function installComponent(id, options) {
+export async function installComponent(id, options, sharedEnvironment) {
   if (!componentIds.has(id)) throw new SetupIoError("UNKNOWN_COMPONENT", "Unknown setup component: " + id);
   checkSetupAbort(options.signal);
   const context = { ...options, platform: options.platform ?? process.platform, arch: options.arch ?? process.arch };
@@ -775,7 +775,7 @@ export async function installComponent(id, options) {
     });
   await assertOwnedPath(context.setupRoot, context.toolchainRoot, { allowMissing: true });
   context.io = { downloadArchive, extractArchive, copySetupTree, runSetupCommand, setupSha256File, ...options.io };
-  context.env = await setupEnvironment(context);
+  context.env = sharedEnvironment ? { ...sharedEnvironment } : await setupEnvironment(context);
   context.onProgress?.({ phase: "component-prepare", component: id, platform: context.nativePlatform });
   try {
     return await { gbdk, cli, uv, emulator, desktop }[id](context);

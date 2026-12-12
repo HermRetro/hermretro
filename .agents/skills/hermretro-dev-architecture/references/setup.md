@@ -19,9 +19,14 @@ worker finishes. An owned studio with a missing plugin reports `repair_profile`:
 with the displayed snapshot and session from the installing profile, then read status again. An owned
 profile whose route is unavailable can use the same action to enable the plugin. Repair preserves the
 studio’s provider configuration and its recorded source profile.
-Changes to managed tool receipts or required files invalidate cached readiness. Verification reserves
-the toolchain throughout the probe. It returns `INSTALL_IN_PROGRESS` if a Desktop or chat install is
-active, or `VERIFY_UNAVAILABLE` if the broker cannot supply a result. Both preserve the last known health. Replay `profile` for a session whose publication reports `recover`. A stale snapshot
+After the provider and image decisions, `verify_build` accepts the current snapshot, session and admitted
+operation on the bound studio route. Once GBDK and the CLI finish, its compiler probes can share the matching
+Desktop install reservation. `build_ready` opens Build and browser previews while playtesting is pending or
+paused. Only full `verify` completes setup and returns `ready`. A refused retry preserves the previous admission.
+Changes to managed tool receipts or required files invalidate the corresponding readiness. Both checks reserve
+the toolchain throughout the probe. Full verification waits for all Desktop and chat installs. A conflicting
+install returns `INSTALL_IN_PROGRESS`. An unavailable broker result returns `VERIFY_UNAVAILABLE`. Both preserve
+the last known health. Replay `profile` for a session whose publication reports `recover`. A stale snapshot
 or operation requires another read.
 
 Every provider picker starts a visit with `manage_providers`, passing the session and snapshot: a first run's own

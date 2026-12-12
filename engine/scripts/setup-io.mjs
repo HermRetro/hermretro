@@ -1,8 +1,8 @@
 /** I/O for explicitly selected setup operations. Never called by passive doctor. */
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { constants, createReadStream, createWriteStream } from "node:fs";
-import { chmod, lstat, mkdir, open, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { constants, createReadStream, createWriteStream, lstatSync, realpathSync } from "node:fs";
+import { chmod, lstat, mkdir, open, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -71,11 +71,13 @@ export async function assertOwnedPath(root, filename, { allowMissing = false } =
       path: filename,
     });
   const resolvedRoot = path.resolve(root);
-  const rootEntry = await metadata(resolvedRoot);
+  // Keep each short ancestor walk together in this installer worker. Extraction
+  // still yields for every file, without a thread-pool round trip per ancestor.
+  const rootEntry = lstatSync(resolvedRoot, { throwIfNoEntry: false });
   if (
     !rootEntry?.isDirectory() ||
     rootEntry.isSymbolicLink() ||
-    key(await realpath(resolvedRoot)) !== key(resolvedRoot)
+    key(realpathSync.native(resolvedRoot)) !== key(resolvedRoot)
   )
     throw new SetupIoError(
       "UNSAFE_PATH",
@@ -85,12 +87,12 @@ export async function assertOwnedPath(root, filename, { allowMissing = false } =
   let current = resolvedRoot;
   for (const component of path.relative(resolvedRoot, path.resolve(filename)).split(path.sep).filter(Boolean)) {
     current = path.join(current, component);
-    const entry = await metadata(current);
+    const entry = lstatSync(current, { throwIfNoEntry: false });
     if (!entry) {
       if (allowMissing) return path.resolve(filename);
       throw new SetupIoError("MISSING_PATH", "Required setup path is missing.", { path: current });
     }
-    if (entry.isSymbolicLink() || key(await realpath(current)) !== key(current))
+    if (entry.isSymbolicLink() || key(realpathSync.native(current)) !== key(current))
       throw new SetupIoError("UNSAFE_PATH", "Setup paths cannot traverse a symbolic link or junction.", {
         path: current,
       });
@@ -99,6 +101,11 @@ export async function assertOwnedPath(root, filename, { allowMissing = false } =
 }
 
 export async function ensureOwnedDirectory(root, filename) {
+  // Extraction usually writes another file to an existing directory. Check every
+  // ancestor once on that path, reserving repeated checks for actual creation.
+  if (within(root, filename) && (await metadata(filename))?.isDirectory()) {
+    return assertOwnedPath(root, filename);
+  }
   await assertOwnedPath(root, filename, { allowMissing: true });
   let current = path.resolve(root);
   for (const component of path.relative(current, path.resolve(filename)).split(path.sep).filter(Boolean)) {
@@ -919,6 +926,8 @@ export async function copySetupTree(
 /** Child-specific environment: no user package-manager config, hooks, or injection. */
 export async function setupEnvironment(context) {
   const names = [
+    "downloads",
+    "quarantine/downloads",
     "tmp",
     "cache",
     "cache/npm",
