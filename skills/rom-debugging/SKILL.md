@@ -40,7 +40,12 @@ Each input gives the full held set. Repeated buttons stay held. Use `[]` to rele
 one frame. Combine up to 64 inputs and 3,600 frames per step. Hermes drops duplicate identical calls in
 one turn. Sample key transitions and let fades finish. Check control response, a missed action, damage,
 retry, lost progress and whether the goal is readable. Watch a dangerous pattern for a full cycle.
-Use [playtest questions](references/quality.md) for clarity, difficulty and polish.
+
+Before playtesting a new game or changed mechanic, open [playtest questions](references/quality.md).
+Try a plausible mistake or shortcut. After fixes or tuning, replay each failing input sequence and the
+intended route on the final ROM. Log expected and actual results in the plan and bind passing checks.
+Without a plan, report observations in `tested` and gaps in `untested`. Even for art-only edits, check
+contrast and clipping on the changed screens in the running ROM.
 
 - **GB Studio**. Use [stepped play](references/stepped-playtesting.md) for scene, variable and script state.
   Match source artifacts to the running build. Use [diagnostics](references/emulation-and-regression.md)
