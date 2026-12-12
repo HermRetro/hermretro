@@ -383,6 +383,8 @@ def _handle(route, params, doctor, ensure_broker):
         raise store.FirstRunError("SETUP_CHANGED", "The studio changed. Read its current status.")
     if not _studio_route(route, target, profile):
         raise store.FirstRunError("STUDIO_REQUIRED", "Reconnect to the HermRetro studio to verify setup.")
+    if record and "operation" in params and params["operation"] != record["operation"]:
+        raise store.FirstRunError("SETUP_CHANGED", "The install changed before verification.")
     build_only = action == "verify_build"
     check = {"probe": True}
     if build_only:

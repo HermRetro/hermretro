@@ -491,6 +491,8 @@ def _configure(
     check()
     plugin = _link(paths.PLUGIN_ROOT, target / "plugins" / paths.PLUGIN_ID)
     finished = studio_settings.read_marker(target)
+    # Only _create supplies an explicit session. A repair can recover a session from its marker.
+    fresh = bool(session and not finished)
     session = session or (finished or {}).get("setup_session")
     sync_providers = sync_providers and not session
     providers = (
@@ -512,7 +514,11 @@ def _configure(
             synced = provider_sync.sync(home, target, configure, plugins=providers)
     # A finished profile keeps its own toolset and workspace choices during repair.
     set_toolsets = studio_settings.toolsets_are_the_plugins(hermes_api.read_profile_config(target), finished)
-    if set_toolsets:
+    if fresh:
+        check()
+        (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
+        fresh = studio_settings.seed_defaults(target, workspace)
+    if set_toolsets and not fresh:
         configure(
             "config",
             "set",
@@ -522,26 +528,29 @@ def _configure(
     check()
     studio_settings.refresh_turn_limit(target)  # the limit earlier releases seeded
     studio_settings.refresh_memory(target)
-    # No Hermes default skills, only the essential hermes-agent one (Hermes always keeps it) and the
-    # plugin's own. The profile is created with no_skills; this keeps `hermes update` from seeding
-    # them later even when the profile was made some other way. Nothing on disk is deleted.
-    configure("skills", "opt-out")
-    # No automatic post-turn self-improvement review: it would write its own skills and memories next
-    # to the plugin's (`/refine` still works on request).
-    configure("config", "set", "auxiliary.background_review.enabled", "false")
-    configure("config", "set", "curator.enabled", "false")  # nor the weekly skill curator
-    # Pinned, not inherited: the approval prompt before anything touches the Chromatic only appears
-    # while approvals are on.
-    configure("config", "set", "approvals.mode", "smart")
-    if studio_settings.compaction_cap_due(hermes_api.read_profile_config(target).get("compression")):
-        configure("config", "set", "compression.threshold_tokens", str(COMPACT_AT_TOKENS))
-    # Every chat in the profile opens in its own workspace folder (an absolute, existing directory is
-    # what Hermes accepts as terminal.cwd). Games themselves still go in the plugin's games folder.
-    check()
-    (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
-    set_cwd = studio_settings.cwd_is_the_plugins(hermes_api.read_profile_config(target), finished, workspace)
-    if set_cwd:
-        configure("config", "set", "terminal.cwd", str(workspace))
+    if fresh:
+        set_cwd = True
+    else:
+        # No Hermes default skills, only the essential hermes-agent one (Hermes always keeps it) and the
+        # plugin's own. The profile is created with no_skills; this keeps `hermes update` from seeding
+        # them later even when the profile was made some other way. Nothing on disk is deleted.
+        configure("skills", "opt-out")
+        # No automatic post-turn self-improvement review: it would write its own skills and memories next
+        # to the plugin's (`/refine` still works on request).
+        configure("config", "set", "auxiliary.background_review.enabled", "false")
+        configure("config", "set", "curator.enabled", "false")  # nor the weekly skill curator
+        # Pinned, not inherited: the approval prompt before anything touches the Chromatic only appears
+        # while approvals are on.
+        configure("config", "set", "approvals.mode", "smart")
+        if studio_settings.compaction_cap_due(hermes_api.read_profile_config(target).get("compression")):
+            configure("config", "set", "compression.threshold_tokens", str(COMPACT_AT_TOKENS))
+        # Every chat in the profile opens in its own workspace folder (an absolute, existing directory is
+        # what Hermes accepts as terminal.cwd). Games themselves still go in the plugin's games folder.
+        check()
+        (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
+        set_cwd = studio_settings.cwd_is_the_plugins(hermes_api.read_profile_config(target), finished, workspace)
+        if set_cwd:
+            configure("config", "set", "terminal.cwd", str(workspace))
 
     check()
     write_soul = refresh_soul(target)

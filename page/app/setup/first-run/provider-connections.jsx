@@ -163,7 +163,7 @@ export function ProviderConnections({ ctx, picker, read, settings }) {
       if (!studio?.authenticated) throw new Error('Sign in to ' + row.label + ' in HermRetro.')
     }
     const action = signIn && row.kind === 'sign_in' ? 'provider_sign_in' : 'import_providers'
-    await call(action, { sources: [row.id], source: row.id, stage: true, profile: row.profile, studio_provider: row.provider }, signIn ? 315_000 : undefined)
+    await call(action, { sources: [row.id], source: row.id, stage: true, source_profile: row.profile, studio_provider: row.provider }, signIn ? 315_000 : undefined)
     if (!current()) return
     setSelected(before => {
       const next = { ...before }
@@ -175,10 +175,18 @@ export function ProviderConnections({ ctx, picker, read, settings }) {
     setQueue(before => before.filter(item => item.id !== row.id))
   }
   const defaults = async () => {
-    await scan()
+    // Both reads see the committed imports. Retain the busy guard until both have settled.
+    const [inventoryRead, modelRead] = await Promise.allSettled([
+      call('discover_providers'), studioModels(inventory.session, true)
+    ])
+    if (!current()) return
+    if (inventoryRead.status === 'rejected') throw inventoryRead.reason
+    setFound(inventoryRead.value)
     setLocalOnly(false)
     setPhase('defaults')
-    await catalog(true)
+    setModels(modelRead.status === 'fulfilled' ? modelRead.value : [])
+    if (modelRead.status === 'rejected') throw modelRead.reason
+    setCatalogRevision(n => n + 1)
   }
   const start = async () => {
     if (!choices.length) return done()

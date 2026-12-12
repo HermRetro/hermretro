@@ -1,0 +1,12 @@
+{
+  "shows": "a first visit with an empty toolchain for ui time-setup",
+  "from": "new-game",
+  "remove": [
+    "profiles/hermretro",
+    "hermretro/first-run/record.json",
+    "hermretro/.cache/toolchain"
+  ],
+  "steps": [
+    "wait Setup HermRetro"
+  ]
+}
