@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 364,
  "symlink_count": 0,
- "total_bytes": 33794019,
+ "total_bytes": 33793989,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "67d5db20bbfa94096b7e85b18485e1b737f4abfb670b288ca80d697a5b2ff570",
+ "aggregate_sha256": "81f8379d318d2d8bab9a04103f90e0bf912d2db986c2d2c7d84201377f7e6fc7",
  "entries": [
   {
    "path": "LICENSE",
@@ -645,9 +645,9 @@
   {
    "path": "scripts/setup-download.mjs",
    "type": "file",
-   "size": 12538,
+   "size": 12586,
    "mode": "0o644",
-   "sha256": "068256ff9e08ec166a30d1033c71f363070c14be40d7c8d4278ccc519b92fbd1"
+   "sha256": "f3c252ca677eb0f1acfdaf55c3fa08b8c7902e3fbf6b6526eb9f426c9e093bab"
   },
   {
    "path": "scripts/setup-io.mjs",
@@ -659,16 +659,16 @@
   {
    "path": "scripts/setup-python.mjs",
    "type": "file",
-   "size": 8820,
+   "size": 8855,
    "mode": "0o644",
-   "sha256": "c9ed46821492e1ba07780ce022ea6e7fa357951adc7b4c98e624b42dc63b730e"
+   "sha256": "c8ac427f0d5ed1504d97366ec3bb71ee5b193d5dbabb5f97734a7b5be4019e64"
   },
   {
    "path": "scripts/setup-wheels.mjs",
    "type": "file",
-   "size": 6360,
+   "size": 6247,
    "mode": "0o644",
-   "sha256": "3816fa71c3930787d84c728447ecfc82c0a7c6e643b163e703e971af9c870183"
+   "sha256": "9a115cb64e34d0c7996748b2e46ee5bb74ba469d7faa20b5dd092b05f9466dfe"
   },
   {
    "path": "scripts/setup.mjs",

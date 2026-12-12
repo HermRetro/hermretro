@@ -61,6 +61,7 @@ export async function downloadArchive(
     timeoutMs = 20 * 60_000,
     maximumBytes = SETUP_IO_LIMITS.archiveBytes,
     attempts = 3,
+    cacheOnly = false,
     backoffMs = 750,
   } = {},
 ) {
@@ -116,6 +117,7 @@ export async function downloadArchive(
       );
     }
   }
+  if (cacheOnly) return;
   const pending = await ensureOwnedDirectory(context.setupRoot, path.join(context.setupRoot, "partial"));
   const partial = path.join(pending, release.sha256);
   const limit = Math.min(Math.max(attempts, 1), 3);

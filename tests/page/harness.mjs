@@ -263,7 +263,7 @@ const status = (extra = {}) => ({
 })
 const doctor = missing => ({ ok: true, missing_required: missing, components: [
   { id: 'cli', label: 'GB Studio CLI', status: missing.length ? 'missing' : 'ready', required: '4.3.2', optional: false }] })
-const manifest = { bytes: 62_145_617, disk_bytes: 285_000_000, measured_on: 'linux-x64', exact: true, items: [
+const manifest = { bytes: 62_145_617, disk_bytes: 210_000_000, measured_on: 'linux-x64', exact: true, items: [
   { id: 'gbdk', component: 'gbdk', name: 'GBDK compiler', version: '4.5.0', source: 'github.com/gbdk-2020/gbdk-2020', bytes: 6_870_728, purpose: 'Compiles C for the Game Boy CPU', approx: false },
   { id: 'gbstudio', component: 'cli', name: 'GB Studio CLI', version: '4.3.2', source: 'Bundled with GBVM', bytes: 0, purpose: 'Builds your game into a ROM', approx: false },
   { id: 'uv', component: 'uv', name: 'uv', version: '0.12.6', source: 'github.com/astral-sh/uv', bytes: 20_274_889, purpose: 'Installs the Python parts', approx: false },

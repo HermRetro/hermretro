@@ -36,7 +36,7 @@ Hermretro supports Linux and macOS. Node.js 22 or newer normally comes with Herm
 | Find a device or flash an existing ROM | Only the device CLI below |
 
 The plugin bundles the prebuilt GB Studio CLI. A first install of both groups on Linux x64 downloads
-about 62 MB and uses about 285 MB on disk when Hermes Python is compatible. With managed Python,
+about 62 MB and uses about 210 MB on disk when Hermes Python is compatible. With managed Python,
 estimate 135 MB of downloads and 360 MB on disk. Other systems vary.
 
 Use `chromatic_toolchain_prepare {"components":["build","emulator"]}` with just the missing components

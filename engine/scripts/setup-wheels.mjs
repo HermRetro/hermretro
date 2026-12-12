@@ -85,17 +85,12 @@ export async function prefetchWheels(context, minor, cacheOnly = false) {
   await ensureOwnedDirectory(root, cache);
   const deadline = AbortSignal.timeout(8000);
   const signal = context.signal ? AbortSignal.any([context.signal, deadline]) : deadline;
-  const fetchImpl = cacheOnly
-    ? () => {
-        throw new Error("Wheel is not cached.");
-      }
-    : globalThis.fetch;
   const results = await Promise.allSettled(
     releases.map((release) =>
-      downloadArchive(release, { setupRoot: root, signal }, { attempts: 1, fetchImpl, maximumBytes: 32 * 1024 * 1024 }),
+      downloadArchive(release, { setupRoot: root, signal }, { attempts: 1, cacheOnly, maximumBytes: 32 * 1024 * 1024 }),
     ),
   );
-  if (results.some((r) => r.status === "rejected")) return;
+  if (results.some((r) => r.status === "rejected" || !r.value)) return;
   return { minor, directories: results.map((r) => path.dirname(r.value.path)) };
 }
 

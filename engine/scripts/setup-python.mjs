@@ -32,6 +32,7 @@ for name in files[int(sys.argv[1])::int(sys.argv[2])]:
 
 export async function prepareNativeImports(context, python, command) {
   if (context.platform !== "darwin") return;
+  checkSetupAbort(context.signal);
   const workers = Math.min(8, availableParallelism());
   if (workers < 2) return;
   const tasks = [["import numpy, PIL.Image, sdl2"]];

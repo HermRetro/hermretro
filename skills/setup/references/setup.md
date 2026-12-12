@@ -26,8 +26,9 @@ the playtesting packages in a private environment with system packages disabled.
 interpreter, pinned wheels and a headless frame before accepting the environment. An incompatible
 or unavailable interpreter falls back to managed Python 3.13.12. A changed interpreter can trigger
 repair. Setup keeps working installations and trims development and test files only in new ones.
-Python and wheel downloads use uv's own cache. The engine ships the resolved package versions and hashes in
-`scripts/emulator-wheels.lock`. A manual pause always waits for Resume.
+Setup can fetch compressed wheels while installing uv and retain them for offline repair. If the wheel
+set is unavailable or incompatible, uv selects packages from its own cache or PyPI. Both paths require
+the versions and hashes in `scripts/emulator-wheels.lock`. A manual pause always waits for Resume.
 
 After successful setup on Linux and macOS, the installer removes verified staging copies and
 unpacked uv tools when their checked archive is available for repair. A missing uv executable
