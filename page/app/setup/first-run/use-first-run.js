@@ -13,7 +13,7 @@ const opening = { state: 'checking' }
 let confirmed = null
 
 export function canDraft(data) {
-  return data?.state === 'installing' && data.profile_state === 'owned' && data.session && !data.completed &&
+  return ['installing', 'repair'].includes(data?.state) && data.profile_state === 'owned' && data.session && !data.completed &&
     ['imported', 'empty', 'skipped'].includes(data.provider_decision)
 }
 
@@ -117,6 +117,7 @@ export function useFirstRun(ctx) {
         }
         if (!applying && state === 'installing' && (!data.admitted || progress.run_id !== data.operation)) {
           progress = (await request('install')).install
+          if (!mounted) return
         }
         const retry = !applying && (terminal.has(progress.state) || state === 'repair')
         if (binding.stale && progress.state === 'done' && !applying && !retry && !stepPending(data)) {

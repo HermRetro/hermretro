@@ -312,7 +312,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
         preparing ? jsx(StudioNav, {
           pages: pages.filter(item => ['build', 'games', 'emulator'].includes(item.id)),
           nav: { page: earlyPage }, options: { open: false },
-          progress: jsx(InstallStatus, { flow, onBuild: () => setDemoSession(null) }, flow.data.operation),
+          progress: jsx(InstallStatus, { flow, onBuild: demo ? () => setDemoSession(null) : null }, flow.data.operation),
           onGo: id => setDemoSession(id === 'emulator' ? flow.data.session : null)
         }, 'early-nav') : gated ? null : jsx(
               StudioNav,

@@ -4,6 +4,17 @@ import { repairable } from './route.js'
 export const component = { gbdk: 'GBDK', cli: 'GB Studio', uv: 'uv', emulator: 'Python and PyBoy' }
 const labels = { done: 'Ready', running: 'Installing', pending: 'Waiting', failed: 'Failed' }
 
+function statusLabel(flow, failed, percent) {
+  if (flow.state === 'offline') return 'Offline'
+  if (flow.state === 'error') return 'Check setup'
+  if (flow.retry) {
+    if (failed || flow.progress.state === 'failed') return 'Install failed'
+    return flow.progress.state === 'done' ? 'Repair needed' : 'Paused'
+  }
+  if (!flow.progress || flow.progress.state === 'done') return 'Verifying'
+  return percent === null ? 'Installing' : 'Installing ' + percent + '%'
+}
+
 export function InstallStatus({ flow, onBuild }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -15,8 +26,7 @@ export function InstallStatus({ flow, onBuild }) {
   const done = progress?.state === 'done'
   const percent = Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
   const blocked = flow.state === 'error' || flow.state === 'offline'
-  const label = blocked ? 'Check setup' : retry ? failed || progress.state === 'failed' ? 'Install failed' : 'Paused'
-    : done || !progress ? 'Verifying' : percent === null ? 'Installing' : 'Installing ' + percent + '%'
+  const label = statusLabel(flow, failed, percent)
   useEffect(() => {
     if (!open) return undefined
     const close = event => {
@@ -32,7 +42,7 @@ export function InstallStatus({ flow, onBuild }) {
   }
   const action = (text, fn, disabled = false) => jsx('button', { type: 'button', disabled: busy || disabled, onClick: () => void act(fn), children: text }, text)
   const problem = error || flow.error || (retry && (parts[failed]?.error || progress.error))
-  if (flow.state === 'ready') return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
+  if (flow.state === 'ready' && onBuild) return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
   return jsxs('div', { className: 'cs-fr-install', ref, onKeyDown: event => {
     if (event.key === 'Escape') { setOpen(false); ref.current?.firstElementChild?.focus() }
   }, children: [

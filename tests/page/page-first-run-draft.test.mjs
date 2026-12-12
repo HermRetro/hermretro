@@ -69,7 +69,7 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   await settle(60)
   check('verification restores the cursor, idea and mode without sending', () => {
     assert.equal(field().value, idea)
-    assert.equal(doc.activeElement, field())
+    assert.ok(doc.activeElement === field(), 'focus restored to the idea')
     assert.deepEqual([field().selectionStart, field().selectionEnd], [2, 5])
     assert.equal(doc.querySelector('[data-mode=plan]').getAttribute('aria-checked'), 'true')
     assert.equal(doc.querySelector('.cs-b-send').disabled, false)

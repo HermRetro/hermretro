@@ -33,13 +33,13 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
   await settle(60)
   check('setup can finish without interrupting play', () => {
     shows('Open New Game')
-    assert.equal(doc.querySelector('iframe'), frame)
+    assert.ok(doc.querySelector('iframe') === frame, 'preserved demo frame')
     assert.equal(opened.length, 1)
   })
   await click('Open New Game')
   await settle()
   check('returning to Build keeps the original draft', () => {
-    assert.equal(doc.querySelector('iframe'), null)
+    assert.ok(!doc.querySelector('iframe'), 'demo closed')
     assert.equal(doc.querySelector('.cs-b-new textarea').value, 'Moon maze')
   })
 }, { liveQueries: ['setup-demo'] })
