@@ -79,8 +79,8 @@ def artifacts_for(
 
 
 def build_state(root: Path, last: dict, artifacts: dict, built: float | None, *, walk: bool = True) -> str:
-    """The shelf's ``state``: ``ready``, ``changed`` (sources newer than its ROM; for a game written in C, its ROM is
-    not the last build of its sources as they stand, ``pipeline.rom_state``, as presenting it says), ``failed`` (its
+    """The shelf's ``state``: ``ready``, ``changed`` (sources newer than its ROM; for C, a mismatch with the
+    local build or the packaged ROM and source digests), ``failed`` (its
     last build), ``unbuilt`` (no ROM: never built, or its ROM deleted) or, for a game without its source,
     ``romChanged`` (its checked ROM is missing or changed). ``walk`` False reads no source file: ``changed`` is then
     ``ready``."""
@@ -94,6 +94,13 @@ def build_state(root: Path, last: dict, artifacts: dict, built: float | None, *,
         return "ready"
     if project.written_in_c(root):
         sources = freshness.c_source_digest(root, cached=True)
+        # A downloaded ROM need not have a local build. Its recorded bytes and inputs must both still match.
+        if artifacts.get("shell") and sources:
+            rom = artifacts["rom"]["sha256"]
+            record = release.installed(root) or release.imported(root) or {}
+            local = last.get("ok") and last.get("sha256") == rom and isinstance(last.get("sources"), str)
+            if not local and record.get("sourceDigest") == sources and (record.get("rom") or {}).get("sha256") == rom:
+                return "ready"
         return "changed" if pipeline.rom_state(root, last, sources)["problem"] else "ready"
     if artifacts.get("shell"):
         return "changed" if play.gb_studio_changed(root, artifacts["rom"], built, last, shelf=True) else "ready"

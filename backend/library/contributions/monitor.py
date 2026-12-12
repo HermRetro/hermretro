@@ -15,10 +15,6 @@ _running = False
 _log = logging.getLogger(__name__)
 
 
-def _text(note):
-    return " ".join(str(note.get("body") or "").split())[:1000]
-
-
 def _feedback(account, item, pull):
     number = item["number"]
     notes = []
@@ -37,11 +33,14 @@ def _feedback(account, item, pull):
                 if row.get("state") == "PENDING":
                     continue
                 who = (row.get("user") or {}).get("login", "GitHub")
+                text = records.feedback_text(who, row.get("body"))
+                if not text and not row.get("state"):
+                    continue
                 notes.append(
                     {
                         "id": f"{kind}-{row['id']}",
                         "author": who,
-                        "text": _text(row),
+                        "text": text,
                         "state": row.get("state"),
                         "path": row.get("path"),
                         "at": row.get("submitted_at") or row.get("created_at") or "",

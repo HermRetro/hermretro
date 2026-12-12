@@ -194,7 +194,13 @@ def finish(root, data, account):
             api(account, target, "/git/refs", method="POST", body={"ref": "refs/heads/" + branch, "sha": head})
         require(reference(account, target, branch) == head)
     pr = find_submission(account, pending)
-    if not pr and not updating:
+    if updating and pr is None:
+        # The branch already contains the approved commit, but the PR still reports its parent.
+        # Leave the receipt for the read-only monitor instead of failing the job or writing again.
+        pending["awaitingConfirmation"] = True
+        records.save(root, data)
+        return None
+    if not pr:
         require(reference(account, repo, pending["base"]) == pending["tip"], "The target changed. Review again.")
         pr = api(
             account,
@@ -209,7 +215,7 @@ def finish(root, data, account):
                 "maintainer_can_modify": False,
             },
         )
-    require(pr, "GitHub is still updating the PR. Check again shortly.")
+    require(pr)
     number = settle(root, data, pr)
     require(number, "The pull request closed before the update.")
     return number
@@ -222,7 +228,10 @@ def find_submission(account, pending):
         pr = api(account, repo, "/pulls/" + str(number))
         match(pr, pending)
         require(pr["number"] == number)
-        return pr if pr["head"]["sha"] == pending["head"] or pr["state"] == "closed" else None
+        if pr["state"] == "open" and pr["head"]["sha"] == pending["parent"]:
+            return None
+        require(pr["head"]["sha"] == pending["head"] or pr["state"] == "closed")
+        return pr
     query = urlencode({"head": pending["login"] + ":" + pending["branch"], "state": "all", "base": pending["base"]})
     existing = api(account, repo, "/pulls?" + query)
     require(isinstance(existing, list) and len(existing) <= 1)

@@ -427,6 +427,71 @@ class Contributions(CPayload):
         self.assertNotIn("draft", view)
         self.assertEqual(writes, self.remote.writes)
 
+    def test_verified_update_waits_for_github_to_catch_up_without_resubmitting(self):
+        self.submit()
+        sent = self.file.read_bytes()
+        self.remote.files[FILE] = publish_git.blob_id(sent)
+        self.file.write_bytes(sent + b"int later;")
+        old = dict(self.remote.pull, head=dict(self.remote.pull["head"]))
+
+        def checkout(record, folder, commit, login):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(sent)
+
+        def delayed(account, repo, path="", **kwargs):
+            if path == "/pulls/42":
+                return old
+            return self.remote.api(account, repo, path, **kwargs)
+
+        with patch.object(baseline, "checkout", checkout), patch.object(github, "api", delayed):
+            key = self.draft(number=42)
+            self.assertEqual(service.confirm(self.root, key), {"ok": True, "pending": True})
+        view = service.view(self.root)
+        self.assertTrue(view["pending"])
+        self.assertTrue(view["awaitingConfirmation"])
+        self.assertEqual(view["pulls"][0]["head"], HEAD)
+        writes = list(self.remote.writes)
+        self.remote.pull["commits"] = 2
+        monitor.refresh(self.root)
+        view = service.view(self.root)
+        self.assertFalse(view["pending"])
+        self.assertFalse(view["awaitingConfirmation"])
+        self.assertEqual(view["pulls"][0]["commits"], 2)
+        self.assertEqual(view["events"][-1]["kind"], "updated")
+        self.assertEqual(self.remote.writes, writes)
+
+    def test_bot_summary_keeps_the_visible_status_without_the_metadata_or_table(self):
+        self.submit()
+        bot = {"login": "chatgpt-codex-connector[bot]"}
+        marker = "<!-- codex-pull-request-review-summary -->"
+        body = marker + '<!-- codex-review-state:v1 {"sha":"' + "a" * 1200 + '"} -->'
+        body += "<details><summary><strong>Codex Review Summary</strong>: Completed</summary> | **Review** |"
+        self.remote.comments = [
+            {"id": 1, "user": bot, "body": body},
+            {"id": 2, "user": bot, "body": "<!-- internal --> **Fix** the beam in `main.c`"},
+            {"id": 3, "user": {"login": "author"}, "body": "Keep `x < y` here."},
+        ]
+        monitor.refresh(self.root, force=True)
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        notes = [n["text"] for n in view["pulls"][0]["feedback"]]
+        self.assertEqual(notes, ["Codex Review Summary: Completed", "Fix the beam in main.c", "Keep `x < y` here."])
+        events = [e for e in view["events"] if e["kind"] == "comment"]
+        self.assertEqual([e["text"].split(" · ")[1] for e in events], notes)
+
+        # Old ledgers may be truncated in the middle of hidden JSON, even in merged History.
+        with records.locked(self.root) as data:
+            item = data["pulls"][0]
+            item["state"] = "merged"
+            item["feedback"][0]["text"] = body[:1000]
+            data["events"][1]["text"] = "@" + bot["login"] + " · " + body[:1000]
+            data["ack"] = data["events"][1]["id"]
+            records.save(self.root, data)
+        view = service.view(self.root)
+        self.assertEqual(view["events"][1]["id"], view["ack"])
+        self.assertNotIn("<!--", str(view))
+        self.assertNotIn("aaaaaa", str(view["events"]))
+
     def test_outage_backoff_deduplicated_feedback_then_merge(self):
         self.submit()
         self.assertIn(self.root, list(records.roots()))
