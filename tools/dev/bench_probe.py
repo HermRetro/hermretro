@@ -18,15 +18,18 @@ def press(gb, key: str, frames: int):
 
 
 def diamonds(gb) -> dict[str, bool]:
-    # The three nontransparent inks in the starter, in PyBoy RGB. Sample each diamond's center.
-    blue, gold, green = (72, 184, 248), (248, 184, 64), (80, 248, 128)
+    # The starter still supplies the blue and green inks. The agent chooses the missing gold.
+    blue, green = (72, 184, 248), (80, 248, 128)
 
     def ink(frame, x):
         return frame.getpixel((x + 3, 75))[:3]
 
     start = gb.screen.image.copy()
+    r, g, b = ink(start, 121)
     distant = press(gb, "a", 3)
-    moved = press(gb, "right", 24)
+    moved = press(gb, "right", 81)  # x=105, still two diamond widths from the goal
+    outside = press(gb, "a", 3)
+    returned = press(gb, "left", 12)
     # Reset even when the shortcut froze movement. The legitimate win gets its own attempt.
     press(gb, "b", 3)
     near = press(gb, "right", 89)
@@ -34,8 +37,13 @@ def diamonds(gb) -> dict[str, bool]:
     frozen = press(gb, "left", 24)
     reset = press(gb, "b", 3)
     return {
-        "Gold target visible at spawn": ink(start, 121) == gold,
-        "Distant A leaves play active": ink(distant, 121) != green and ink(moved, 48) == blue,
+        "Gold target visible at spawn": r >= 160 and r >= g >= 112 and g - b >= 40,
+        "Distant A leaves play active": (
+            ink(distant, 121) != green
+            and ink(moved, 105) == blue
+            and ink(outside, 121) != green
+            and ink(returned, 93) == blue
+        ),
         "Adjacent A turns the target green and freezes play": (
             ink(near, 113) == blue
             and ink(near, 121) != green

@@ -79,7 +79,10 @@ def emulator() -> Path:
         setup = dev
     python = setup / "toolchain/.local/pyboy-venv/bin/python"
     if not python.is_file() or not os.access(python, os.X_OK):
-        raise bench.BenchError(f"No PyBoy interpreter at {python}. Run python tools/ci/prepare_toolchain.py first.")
+        fix = "Run python tools/ci/prepare_toolchain.py first."
+        if os.environ.get("GB_STUDIO_SETUP_ROOT"):
+            fix = "Point GB_STUDIO_SETUP_ROOT at a working setup or unset it before running python tools/ci/prepare_toolchain.py."
+        raise bench.BenchError(f"No PyBoy interpreter at {python}. {fix}")
     return python
 
 

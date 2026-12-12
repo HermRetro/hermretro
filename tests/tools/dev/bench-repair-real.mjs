@@ -50,8 +50,13 @@ for (const kind of ["gbstudio", "gbdk"]) {
       await check(game, kind, [hidden, shortcut]);
       await writeFile(file, seeded.replace("dx >= -109", "dx >= -9"));
       await check(game, kind, [hidden]);
-      await writeFile(file, seeded.replace("RGB(0,0,0), RGB(2,4,8)", "RGB(0,0,0), RGB(31,23,8)"));
+      const visible = seeded.replace("RGB(0,0,0), RGB(2,4,8)", "RGB(0,0,0), RGB(31,24,8)");
+      await writeFile(file, visible);
       await check(game, kind, [shortcut]);
+      await writeFile(file, visible.replace("dx >= -109", "dx >= -90"));
+      await check(game, kind, [shortcut]); // fixed only at spawn
+      await writeFile(file, visible.replace("dx >= -109", "dx >= -9"));
+      await check(game, kind, []); // another valid shade of gold
     }
     await check(original, kind, []);
   });

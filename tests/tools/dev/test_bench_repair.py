@@ -134,3 +134,5 @@ class RepairTest(unittest.TestCase):
             self.assertEqual(cli.main(["bench", "repair"]), 1)
             chat.assert_not_called()
         self.assertIn("PyBoy", err.getvalue())
+        self.assertIn("GB_STUDIO_SETUP_ROOT", err.getvalue())
+        self.assertIn("unset", err.getvalue())
