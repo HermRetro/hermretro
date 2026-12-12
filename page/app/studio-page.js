@@ -220,6 +220,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   const shell = {
     ambientStudio: Boolean(isAmbientStudio),
     draftFocus,
+    preparing: preparing ? flow.data : null,
     ctx,
     page,
     go,
@@ -274,7 +275,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
       }, 'page')
     : preparing ? demo
       ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
-      : jsx(PageView, { page: pageById('build'), shell: { ctx, draftFocus, preparing: flow.data } }, 'draft')
+      : jsx(PageView, { page: pageById('build'), shell }, 'draft')
     : gated ? jsx(FirstRunScreen, { flow, ctx }, 'first-run') : statusPanel
 
   const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
