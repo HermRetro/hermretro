@@ -130,16 +130,19 @@ def apply(data, item, result, now):
     if old["state"] == "closed":
         records.event(data, "reopened", item, "Reopened")
     seen = set(item.get("seen", []))
+    repairs = {}
     for note in item["feedback"]:
         legacy = note.pop("legacyText", None)
         key = records.reviews.digest(note)
         if key not in seen and note["author"] != item["login"] and note["text"]:
             prefix = "@" + note["author"] + " · "
             if legacy and records.reviews.digest({**note, "text": legacy}) in seen:
-                records.restore_notice(data, item["number"], prefix + legacy, prefix + note["text"])
+                repairs.setdefault(prefix + legacy, []).append(prefix + note["text"])
             else:
                 records.event(data, "comment", item, prefix + note["text"])
         seen.add(key)
+    if repairs:
+        records.restore_notices(data, item["number"], repairs)
     item["seen"] = [records.reviews.digest(n) for n in item["feedback"]]
     for name, value, text in (
         ("checks", "failed", "Checks failed: " + ", ".join(item["failed"])),

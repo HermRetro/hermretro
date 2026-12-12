@@ -502,22 +502,30 @@ class Contributions(CPayload):
         self.assertEqual(view["pulls"][0]["feedback"][0]["text"], expected)
         self.assertEqual(view["events"][-1]["text"], "@helper[bot] · " + expected)
 
-    def legacy_bot_feedback(self, *, read):
+    def legacy_bot_feedback(self, *, read, statuses=("Running",)):
         self.submit()
         prefix = "<!-- codex-pull-request-review-summary -->\n<!-- " + "a" * 1200 + " -->"
-        comment = {"id": 1, "user": {"login": "helper[bot]"}, "body": prefix + "<summary>Running</summary>"}
-        self.remote.comments = [comment]
+        self.remote.comments = [
+            {"id": i, "user": {"login": "helper[bot]"}, "body": prefix + f"<summary>{status}</summary>"}
+            for i, status in enumerate(statuses, start=1)
+        ]
         monitor.refresh(self.root)
         with records.locked(self.root) as data:
             item = data["pulls"][0]
-            note = item["feedback"][0]
-            note["text"] = " ".join(comment["body"].split())[:1000]
-            item["seen"] = [records.reviews.digest(note)]
-            event = data["events"][-1]
-            event["text"] = "@helper[bot] · " + note["text"]
-            data["ack"] = event["id"] if read else data["events"][0]["id"]
+            for note, event in zip(item["feedback"], data["events"][1:], strict=True):
+                note["text"] = " ".join(prefix.split())[:1000]
+                event["text"] = "@helper[bot] · " + note["text"]
+            item["seen"] = [records.reviews.digest(note) for note in item["feedback"]]
+            data["ack"] = data["events"][1 if read else 0]["id"]
             records.save(self.root, data)
-        return prefix, comment
+        return prefix, self.remote.comments[0]
+
+    def test_matching_truncated_notices_keep_the_latest_unread_status(self):
+        self.legacy_bot_feedback(read=True, statuses=("Running", "Completed"))
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertEqual(view["ack"], view["events"][1]["id"])
+        self.assertEqual([e["text"] for e in view["events"][2:]], ["@helper[bot] · Completed"])
 
     def test_refresh_repairs_an_unread_truncated_notice_once_without_moving_the_ack(self):
         self.legacy_bot_feedback(read=False)

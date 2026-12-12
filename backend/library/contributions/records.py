@@ -61,14 +61,15 @@ def event(data, kind, pull, text):
     data["events"] = [*data["events"][-79:], entry]
 
 
-def restore_notice(data, number, previous, text):
-    """Older events have no comment ID. Repair only the latest exact unread match, keeping its event ID."""
+def restore_notices(data, number, repairs):
+    """Truncated notices can be identical. Match newest to newest so older read comments stay read."""
     for entry in reversed(data["events"]):
         if entry["id"] == data.get("ack"):
             break
-        if entry["kind"] == "comment" and entry["number"] == number and entry["text"] == previous:
-            entry["text"] = text
-            break
+        if entry["kind"] != "comment" or entry["number"] != number:
+            continue
+        if matches := repairs.get(entry["text"]):
+            entry["text"] = matches.pop()
 
 
 def lookup(data, number):
