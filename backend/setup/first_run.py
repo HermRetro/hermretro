@@ -7,9 +7,9 @@ import stat
 from pathlib import Path
 
 from ..hermes import api as hermes_api, host
-from ..system import file_identity, paths
+from ..system import file_identity, host as host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
-from ..toolchain import first_run_store as store, progress
+from ..toolchain import first_run_store as store, progress, recovery
 from . import maintenance
 from .profile import first_run_adopt, first_run_profile, profile_publication, studio_profile
 from .providers import image_setup, provider_import
@@ -118,6 +118,21 @@ def _studio_route(route, target, profile):
     return route == (str(target), profile["profile"]) and profile["state"] == "owned" and _served_copy(target)
 
 
+def _preflight():
+    if host_os.unsupported_reason() or host_os.native_arch() not in {"arm64", "x64"}:
+        return {"code": "UNSUPPORTED_PLATFORM", "error": "Requires Linux or macOS on x64 or arm64."}
+    node = node_discovery.find_node()
+    if not node["ok"]:
+        return {"code": "NODE_REQUIRED", "error": f"Node.js {node['required']} or newer required."}
+    space = recovery.free_space(paths.setup_root())
+    if not space["enough"]:
+        return {
+            "code": "NO_SPACE",
+            "error": f"{space['needed_bytes'] // 1_000_000} MB required · {space['free_bytes'] // 1_000_000} MB free",
+        }
+    return None
+
+
 def _view(route, target, profile, record):
     state = _state(record, profile)
     studio = _studio_route(route, target, profile)
@@ -148,6 +163,7 @@ def _view(route, target, profile, record):
         "image_decision": record.get("image_decision") if record else None,
         "adoptable": first_run_adopt.proof(record, profile) if state == "conflict" else None,
         "manifest": progress.manifest(),
+        "blocker": _preflight() if state == "welcome" else None,
     }
 
 
@@ -240,6 +256,8 @@ def _begin(route, target, params):
                 return _view(route, target, profile, current)
             if state != "welcome" or params.get("session") != (current or {}).get("session"):
                 raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
+            if blocker := _preflight():
+                raise store.FirstRunError(blocker["code"], blocker["error"])
             current = _new_record(target, profile, legacy=False)
             store.save(current)
             return _view(route, target, profile, current)
@@ -381,7 +399,12 @@ def _handle(route, params, doctor, ensure_broker):
             raise store.FirstRunError("SETUP_CHANGED", "Finish setup choices before checking the compiler.")
         check["build_operation"] = record["operation"]
     tools = store.tool_identity(build_only=build_only)
-    compiler = tools if build_only else store.tool_identity(build_only=True)
+    # Only an incomplete installation can keep a working compiler after a failed play probe.
+    compiler = (
+        store.tool_identity(build_only=True)
+        if not build_only and record and record["admitted"] and not record["completed"]
+        else None
+    )
     if paths.engine_identity() != paths.ENGINE_IDENTITY:
         raise store.FirstRunError("RESTART_REQUIRED", "Reconnect to the updated HermRetro plugin.")
     report = doctor(check)
@@ -427,6 +450,7 @@ def _handle(route, params, doctor, ensure_broker):
                 current["admitted"]
                 and not current["completed"]
                 and _verified(report, build_only=True)
+                and compiler is not None
                 and compiler["directory"] is not None
                 and compiler == store.tool_identity(build_only=True)
             ):

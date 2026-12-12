@@ -1,8 +1,8 @@
 /** I/O for explicitly selected setup operations. Never called by passive doctor. */
 import { spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
-import { constants, createReadStream, createWriteStream, lstatSync, realpathSync } from "node:fs";
-import { chmod, lstat, mkdir, open, readdir, rename, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { constants, createReadStream, lstatSync, realpathSync } from "node:fs";
+import { chmod, copyFile, unlink, lstat, mkdir, open, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -15,14 +15,6 @@ export const SETUP_IO_LIMITS = Object.freeze({
   directoryBytes: 64 * 1024 * 1024,
   fileBytes: 512 * 1024 * 1024,
 });
-const HTTPS_HOSTS = new Set([
-  "github.com",
-  "codeload.github.com",
-  "objects.githubusercontent.com",
-  "release-assets.githubusercontent.com",
-  "registry.npmjs.org",
-  "nodejs.org",
-]);
 const WINDOWS_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const key = (filename) => (process.platform === "win32" ? filename.toLowerCase() : filename);
@@ -54,7 +46,7 @@ function within(root, filename) {
   return relative === "" || (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
 }
 
-async function metadata(filename) {
+export async function metadata(filename) {
   try {
     return await lstat(filename);
   } catch (error) {
@@ -144,210 +136,6 @@ export async function setupSha256File(filename, maximumBytes = SETUP_IO_LIMITS.a
   } finally {
     await handle.close();
   }
-}
-
-function trustedUrl(value) {
-  const selected = new URL(value);
-  if (
-    selected.protocol !== "https:" ||
-    selected.username ||
-    selected.password ||
-    (selected.port && selected.port !== "443") ||
-    !HTTPS_HOSTS.has(selected.hostname)
-  )
-    throw new SetupIoError("UNTRUSTED_DOWNLOAD", "Setup refused a non-official HTTPS download or redirect.", {
-      origin: selected.origin,
-    });
-  return selected;
-}
-
-async function quarantine(context, filename, reason) {
-  const destinationRoot = await ensureOwnedDirectory(
-    context.setupRoot,
-    path.join(context.setupRoot, "quarantine", "downloads"),
-  );
-  await assertOwnedPath(context.setupRoot, filename);
-  const destination = path.join(destinationRoot, path.basename(filename) + "." + randomUUID() + "." + reason);
-  await rename(filename, destination);
-  progress(context, { phase: "download-quarantined", path: destination, reason });
-  return destination;
-}
-
-/** Authenticate complete files only; never reuse a .partial or retain a corrupt cache hit. */
-export async function downloadArchive(
-  release,
-  context,
-  {
-    fetchImpl = globalThis.fetch,
-    timeoutMs = 20 * 60_000,
-    maximumBytes = SETUP_IO_LIMITS.archiveBytes,
-    attempts = 2,
-  } = {},
-) {
-  checkSetupAbort(context.signal);
-  if (
-    !release ||
-    !/^[a-f0-9]{64}$/u.test(release.sha256) ||
-    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/u.test(release.archive)
-  )
-    throw new SetupIoError("INVALID_RELEASE", "Setup download requires a pinned SHA-256 and safe archive basename.");
-  trustedUrl(release.url);
-  const cache = await ensureOwnedDirectory(context.setupRoot, path.join(context.setupRoot, "downloads"));
-  const destination = path.join(cache, release.sha256 + "-" + release.archive);
-  await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
-  const quarantined = [];
-  if (await metadata(destination)) {
-    const cached = await lstat(destination);
-    if (!cached.isFile() || cached.isSymbolicLink())
-      throw new SetupIoError("UNSAFE_PATH", "The owned archive cache contains a non-file entry.", {
-        path: destination,
-      });
-    const existing = cached.size <= maximumBytes ? await setupSha256File(destination, maximumBytes) : undefined;
-    if (existing?.sha256 === release.sha256)
-      return { path: destination, ...existing, source: release.url, reused: true, quarantined };
-    try {
-      quarantined.push(await quarantine(context, destination, "checksum-mismatch"));
-    } catch (cleanupError) {
-      const mismatch = new SetupIoError(
-        "CHECKSUM_MISMATCH",
-        "The cached archive does not match its packaged SHA-256 or size limit.",
-        { source: release.url, expected: release.sha256, actual: existing?.sha256 },
-      );
-      throw new SetupIoError(
-        mismatch.code,
-        mismatch.message,
-        {
-          ...mismatch.details,
-          cachePath: destination,
-          quarantined,
-          quarantineConfirmed: false,
-          retryStopped: true,
-          quarantineError: {
-            code: cleanupError.code ?? "QUARANTINE_FAILED",
-            message: String(cleanupError.message ?? cleanupError),
-          },
-        },
-        mismatch,
-      );
-    }
-  }
-  let lastError;
-  for (let attempt = 1; attempt <= Math.min(Math.max(attempts, 1), 3); attempt++) {
-    checkSetupAbort(context.signal);
-    const partial = destination + "." + randomUUID() + ".partial";
-    const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(new Error("Download timeout")), timeoutMs);
-    timer.unref?.();
-    const signal = context.signal ? AbortSignal.any([context.signal, timeout.signal]) : timeout.signal;
-    try {
-      let url = trustedUrl(release.url);
-      let response;
-      for (let redirects = 0; redirects < 8; redirects++) {
-        checkSetupAbort(signal);
-        response = await fetchImpl(url, { redirect: "manual", signal, headers: { "Accept-Encoding": "identity" } });
-        if (response.status < 300 || response.status >= 400) break;
-        const location = response.headers.get("location");
-        await response.body?.cancel();
-        if (!location) throw new SetupIoError("DOWNLOAD_FAILED", "Official download redirected without a destination.");
-        url = trustedUrl(new URL(location, url));
-        response = undefined;
-      }
-      if (!response?.ok || !response.body)
-        throw new SetupIoError("DOWNLOAD_FAILED", "Official archive download failed.", {
-          source: release.url,
-          status: response?.status ?? "redirect-limit",
-          attempt,
-        });
-      const declared = response.headers.get("content-length");
-      if (declared !== null && (!/^\d+$/u.test(declared) || Number(declared) > maximumBytes)) {
-        await response.body.cancel();
-        throw new SetupIoError("SIZE_LIMIT", "The official archive exceeds its download size limit.");
-      }
-      let bytes = 0;
-      const hash = createHash("sha256");
-      const bounded = new Transform({
-        transform(chunk, _encoding, callback) {
-          bytes += chunk.length;
-          if (bytes > maximumBytes)
-            callback(new SetupIoError("SIZE_LIMIT", "The official archive exceeds its download size limit."));
-          else {
-            hash.update(chunk);
-            callback(null, chunk);
-          }
-        },
-      });
-      progress(context, { phase: "download-start", source: release.url, attempt });
-      await pipeline(
-        Readable.fromWeb(response.body),
-        bounded,
-        createWriteStream(partial, { flags: "wx", mode: 0o600 }),
-        { signal },
-      );
-      const sha256 = hash.digest("hex");
-      if (sha256 !== release.sha256)
-        throw new SetupIoError("CHECKSUM_MISMATCH", "The downloaded archive does not match its packaged SHA-256.", {
-          source: release.url,
-          expected: release.sha256,
-          actual: sha256,
-        });
-      await assertOwnedPath(context.setupRoot, partial);
-      await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
-      if (await metadata(destination))
-        throw new SetupIoError("DESTINATION_EXISTS", "Setup cache changed during its locked download.", {
-          path: destination,
-        });
-      await rename(partial, destination);
-      progress(context, { phase: "download-complete", source: release.url, sha256, bytes });
-      return { path: destination, sha256, bytes, source: release.url, reused: false, quarantined };
-    } catch (error) {
-      let quarantineError;
-      try {
-        if (await metadata(partial)) quarantined.push(await quarantine(context, partial, "incomplete"));
-      } catch (cleanupError) {
-        quarantineError = {
-          code: cleanupError.code ?? "QUARANTINE_FAILED",
-          message: String(cleanupError.message ?? cleanupError),
-        };
-      }
-      const cancelled = context.signal?.aborted;
-      const timedOut = timeout.signal.aborted;
-      const code = cancelled ? "ABORT_ERR" : timedOut ? "DOWNLOAD_TIMEOUT" : (error.code ?? "DOWNLOAD_FAILED");
-      const message = cancelled
-        ? quarantineError
-          ? "Setup download was cancelled; quarantine could not be confirmed. Inspect the recorded partial path."
-          : "Setup download was cancelled; any partial file was quarantined."
-        : timedOut
-          ? "The official archive download exceeded its time limit."
-          : (error.message ?? "Archive download failed.");
-      const failure = new SetupIoError(
-        code,
-        message,
-        {
-          ...(error.details ?? {}),
-          source: release.url,
-          attempt,
-          partialPath: partial,
-          quarantined,
-          ...(timedOut ? { timeoutMs } : {}),
-          ...(quarantineError ? { quarantineError, quarantineConfirmed: false, retryStopped: true } : {}),
-        },
-        error,
-      );
-      // An unconfirmed quarantine never retries or replaces the original failure: the two errors stay separate.
-      if (cancelled || quarantineError) throw failure;
-      lastError = failure;
-      if (["UNTRUSTED_DOWNLOAD", "SIZE_LIMIT", "UNSAFE_PATH", "DESTINATION_EXISTS"].includes(code)) break;
-      progress(context, { phase: "download-failed", source: release.url, attempt, code });
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  throw new SetupIoError(
-    lastError?.code ?? "DOWNLOAD_FAILED",
-    lastError?.message ?? "Archive download failed.",
-    { ...(lastError?.details ?? {}), quarantined },
-    lastError,
-  );
 }
 
 function archiveName(name) {
@@ -923,10 +711,26 @@ export async function copySetupTree(
   return { path: destination, entries: records.length, bytes: totalBytes };
 }
 
+// Keep installed Python files independent of the cache even on filesystems
+// where uv would fall back from clones to hard links.
+async function wheelLinkMode(context) {
+  if (context.platform === "win32" || !constants.COPYFILE_FICLONE_FORCE) return "copy";
+  const source = path.join(context.setupRoot, "config", "empty-user-npmrc");
+  const destination = path.join(context.stageRoot, "wheel-clone-check");
+  try {
+    await copyFile(source, destination, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE_FORCE);
+  } catch {
+    return "copy";
+  }
+  await unlink(destination);
+  return "clone";
+}
+
 /** Child-specific environment: no user package-manager config, hooks, or injection. */
 export async function setupEnvironment(context) {
   const names = [
     "downloads",
+    "partial",
     "quarantine/downloads",
     "tmp",
     "cache",
@@ -1013,7 +817,8 @@ export async function setupEnvironment(context) {
     UV_NO_CONFIG: "1",
     UV_NO_SOURCES: "1",
     UV_NO_PROGRESS: "1",
-    UV_LINK_MODE: "copy",
+    // Use copy-on-write for the wheel cache on filesystems that support it.
+    UV_LINK_MODE: await wheelLinkMode(context),
     UV_PYTHON_PREFERENCE: "only-managed",
     UV_INDEX_URL: "https://pypi.org/simple",
     PIP_CONFIG_FILE: userConfig,

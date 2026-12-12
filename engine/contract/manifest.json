@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 357,
+ "file_count": 359,
  "symlink_count": 0,
- "total_bytes": 33730607,
+ "total_bytes": 33752117,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
-  ".mjs": 9,
+  ".mjs": 10,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -21,9 +21,10 @@
   ".gbc": 1,
   ".gbsproj": 1,
   ".gz": 1,
+  ".lock": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "568f2e1ffeb23f3cb676ad6c43d9ee8e5fb60370d2c9ee8e203373e2dafbd9f3",
+ "aggregate_sha256": "813c2c3269fe9f524172170bf7a9995c99bb11879a2af86f775d9183dfb9de03",
  "entries": [
   {
    "path": "LICENSE",
@@ -523,6 +524,13 @@
    "sha256": "86d9a5c2459d6c08660c270ef07cffada22d05d08063d070270ec29eb5e39293"
   },
   {
+   "path": "scripts/emulator-wheels.lock",
+   "type": "file",
+   "size": 16651,
+   "mode": "0o644",
+   "sha256": "19a3da04e9da51150d8bb7c18db7a94fedbb6275a05f29b945b0cc6c32a34cc5"
+  },
+  {
    "path": "scripts/emulator_worker/__init__.py",
    "type": "file",
    "size": 79,
@@ -609,23 +617,30 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 34156,
+   "size": 33763,
    "mode": "0o644",
-   "sha256": "f944b98ecadabf46cba9ade03e67d21618201c293df55f9e3e6dd215c036cbf9"
+   "sha256": "5aee5f6b3e65c23569a2f19499e436ea264a344504c065737060fc3dee59cec0"
+  },
+  {
+   "path": "scripts/setup-download.mjs",
+   "type": "file",
+   "size": 12192,
+   "mode": "0o644",
+   "sha256": "11f75ee135b83d120d6b9d8af4e6ee3d8d30e51b8938b6b755322f6f443d0538"
   },
   {
    "path": "scripts/setup-io.mjs",
    "type": "file",
-   "size": 52665,
+   "size": 44695,
    "mode": "0o644",
-   "sha256": "da1e00296f8b2f8fa5230c650dca62ab8a73eea76de1dde2428977efce5bf0c1"
+   "sha256": "39ee825ae6237308387de35aa44c00507ead77527a291148c2392b80c6d575a4"
   },
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 43219,
+   "size": 44249,
    "mode": "0o644",
-   "sha256": "3ee68f5e0fa8a9ff23193cd69410d26bd2af49d0d848fdce59665ad5ab3f3496"
+   "sha256": "15cd64d9cfe62885576afc8626c3546f06e52968356cf3219f8f924dcd86e330"
   },
   {
    "path": "scripts/start-mcp.mjs",

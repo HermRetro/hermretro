@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -33,7 +35,7 @@ def isolated_env(work: Path) -> dict[str, str]:
     }
 
 
-def check(github: bool) -> None:
+def check(github: bool, expected: str | None, tag: str | None, studio: bool) -> None:
     source_root = Path(os.environ.get("HERMES_SOURCE", Path.home() / ".hermes/hermes-agent"))
     desktop = source_root.resolve() / "apps" / "desktop"
     with tempfile.TemporaryDirectory(prefix="hermretro-desktop-", dir="/tmp") as folder:
@@ -41,7 +43,19 @@ def check(github: bool) -> None:
         if work.is_relative_to((Path.home() / ".hermes").resolve()):
             sys.exit("FIX: run with /tmp outside your Hermes home")
         source = PUBLIC
-        if not github:
+        env = isolated_env(work)
+        if tag:
+            # Desktop reviews the tip of the default branch. For an RC, give it a detached public clone.
+            subprocess.run(
+                ["git", "clone", "--depth=1", "--branch", tag, PUBLIC, "hermretro"],
+                check=True,
+                env=env,
+                cwd=work,
+                stdin=subprocess.DEVNULL,
+                timeout=180,
+            )
+            source = (work / "hermretro").as_uri()
+        elif not github:
             # Give any worktree the repository name Desktop sees on GitHub.
             (work / "hermretro").symlink_to(ROOT, target_is_directory=True)
             source = (work / "hermretro").as_uri()
@@ -53,20 +67,41 @@ def check(github: bool) -> None:
             sys.executable,
             source,
         ]
-        subprocess.run(command, check=True, env=isolated_env(work), cwd=work, stdin=subprocess.DEVNULL, timeout=600)
+        if expected:
+            command.append(expected)
+        subprocess.run(command, check=True, env=env, cwd=work, stdin=subprocess.DEVNULL, timeout=600)
+        if studio:
+            env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env["PATH"]])
+            subprocess.run(
+                [sys.executable, "-I", str(HERE / "studio_check.py")],
+                cwd=work,
+                env=env,
+                check=True,
+                stdin=subprocess.DEVNULL,
+                timeout=1800,
+            )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--github", action="store_true", help="test the public GitHub URL instead of local HEAD")
+    parser.add_argument("--expected-sha", help="require this exact reviewed and installed Git commit")
+    parser.add_argument("--tag", help="clone a public RC tag into the disposable home before Desktop review")
+    parser.add_argument("--studio", action="store_true", help="exercise first-run profile creation and reopen")
     args = parser.parse_args(argv)
+    if args.expected_sha is not None and not re.fullmatch("[a-f0-9]{40}", args.expected_sha):
+        parser.error("--expected-sha must be a full commit ID")
+    if args.tag and (
+        args.github or not args.expected_sha or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+", args.tag)
+    ):
+        parser.error("--tag requires an RC tag and --expected-sha, without --github")
 
     try:
-        check(args.github)
+        check(args.github, args.expected_sha, args.tag, args.studio)
     except (OSError, subprocess.SubprocessError) as exc:
         print(
             f"{exc}\nFIX: check the failed Desktop step or filesystem operation above and repeat with the same Hermes Python "
-            f"and -I tools/ci/desktop_install_check.py{' --github' if args.github else ''}",
+            f"and -I tools/ci/desktop_install_check.py {shlex.join(sys.argv[1:] if argv is None else argv)}",
             file=sys.stderr,
         )
         return 1
