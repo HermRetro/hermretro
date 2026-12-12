@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 364,
  "symlink_count": 0,
- "total_bytes": 33793989,
+ "total_bytes": 33794611,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "81f8379d318d2d8bab9a04103f90e0bf912d2db986c2d2c7d84201377f7e6fc7",
+ "aggregate_sha256": "892b1e978a702656bbc94fe3307034aad7b09df1730706a86846924d0966b346",
  "entries": [
   {
    "path": "LICENSE",
@@ -666,9 +666,9 @@
   {
    "path": "scripts/setup-wheels.mjs",
    "type": "file",
-   "size": 6247,
+   "size": 6869,
    "mode": "0o644",
-   "sha256": "9a115cb64e34d0c7996748b2e46ee5bb74ba469d7faa20b5dd092b05f9466dfe"
+   "sha256": "abe36289eeb824ac184a518740460dd59f71ffd570765dd602ba8a073f645600"
   },
   {
    "path": "scripts/setup.mjs",

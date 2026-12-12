@@ -9,7 +9,12 @@ import test from "node:test";
 import { applySetup } from "../../engine/scripts/setup.mjs";
 import { copySetupTree, extractArchive, SetupIoError } from "../../engine/scripts/setup-io.mjs";
 import { prepareNativeImports } from "../../engine/scripts/setup-python.mjs";
-import { wheelReleases, parseResolvedRequirements, installWheels } from "../../engine/scripts/setup-wheels.mjs";
+import {
+  wheelReleases,
+  parseResolvedRequirements,
+  installWheels,
+  prefetchWheels,
+} from "../../engine/scripts/setup-wheels.mjs";
 
 async function fixture(t) {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "setup-fast-")));
@@ -211,4 +216,89 @@ test("offline wheel repair accepts only a verified archive and never starts a do
   await writeFile(result.path, "wrong");
   assert.equal(await offline(), undefined);
   assert.ok(!existsSync(result.path));
+});
+
+test("early wheel downloads overlap, drain after failure and repair without a broker hint", async (t) => {
+  const root = await fixture(t);
+  const context = { setupRoot: root, packageRoot: root, platform: "linux", arch: "x64" };
+  await mkdir(path.join(root, "cache", "uv"), { recursive: true });
+  await mkdir(path.join(root, "partial"));
+  const lock = [],
+    catalog = [];
+  for (const pkg of ["pyboy-2.7.0", "pillow-12.3.0"]) {
+    const name = pkg + "-py3-none-any.whl";
+    const digest = createHash("sha256").update(name).digest("hex");
+    lock.push(pkg.replace("-", "==") + " --hash=sha256:" + digest);
+    catalog.push(["linux-x64", "*", digest, "aa/bb/" + "c".repeat(60) + "/" + name].join("\t"));
+  }
+  await put(path.join(root, "scripts/emulator-wheels.lock"), lock.join("\n"));
+  await put(path.join(root, "scripts/emulator-wheels.tsv"), catalog.join("\n"));
+  const started = Promise.withResolvers();
+  let requests = 0,
+    drained = false;
+  t.mock.method(globalThis, "fetch", async (url, { signal }) => {
+    requests++;
+    if (requests === 1) {
+      await started.promise;
+      return new Response(null, { status: 503 });
+    }
+    if (requests === 2) {
+      started.resolve();
+      return new Promise((_, reject) =>
+        signal.addEventListener(
+          "abort",
+          () => {
+            drained = true;
+            reject(signal.reason);
+          },
+          { once: true },
+        ),
+      );
+    }
+    return new Response(path.basename(url.pathname));
+  });
+  assert.equal(await prefetchWheels(context, "3.14"), undefined);
+  assert.ok(drained);
+  const result = await prefetchWheels(context, "3.14");
+  assert.equal(result.directories.length, 2);
+  assert.equal(requests, 4);
+  const source = await installWheels(context, async (_, exe, args) => assert.ok(args.includes("--no-index")), {
+    uvExecutable: "uv",
+    pythonExecutable: "python",
+    pythonVersion: "3.14.9",
+    resolved: "lock",
+  });
+  assert.equal(source, "locked-archives");
+  assert.equal(requests, 4);
+});
+
+test("pausing a local wheel install keeps the lock when uv exit is unconfirmed", async (t) => {
+  const root = await fixture(t);
+  const controller = new AbortController();
+  let commands = 0;
+  const result = await applySetup({
+    root,
+    yes: true,
+    components: ["emulator"],
+    signal: controller.signal,
+    detect: async () => ({ components: [{ id: "uv", status: "ready" }] }),
+    probe: async () => ({ probesPassed: true, probeResults: [] }),
+    installComponent: async (id, context) => {
+      assert.equal(id, "emulator");
+      return installWheels(
+        { ...context, wheels: { minor: "3.14", directories: ["/wheels"] } },
+        async (_, exe, args) => {
+          commands++;
+          assert.ok(args.includes("--no-index"));
+          controller.abort();
+          throw new SetupIoError("ABORT_ERR", "uv exit uncertain", { exitObserved: false });
+        },
+        { uvExecutable: "uv", pythonExecutable: "python", pythonVersion: "3.14.9", resolved: "lock" },
+      );
+    },
+  });
+  assert.equal(commands, 1, JSON.stringify(result.components));
+  assert.equal(result.status, "cancelled");
+  assert.equal(result.unsafeToRetry, true);
+  assert.ok(existsSync(path.join(root, ".setup-lock")));
 });

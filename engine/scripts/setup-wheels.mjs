@@ -83,13 +83,27 @@ export async function prefetchWheels(context, minor, cacheOnly = false) {
   const uv = await assertOwnedPath(root, path.join(root, "cache", "uv"));
   if (!(await metadata(cache)) && (await readdir(uv)).length) return;
   await ensureOwnedDirectory(root, cache);
-  const deadline = AbortSignal.timeout(8000);
-  const signal = context.signal ? AbortSignal.any([context.signal, deadline]) : deadline;
-  const results = await Promise.allSettled(
-    releases.map((release) =>
-      downloadArchive(release, { setupRoot: root, signal }, { attempts: 1, cacheOnly, maximumBytes: 32 * 1024 * 1024 }),
-    ),
-  );
+  // A progressing download on a slow connection should not be restarted through the index.
+  // The downloader also enforces an absolute limit on each transfer.
+  const stop = new AbortController();
+  const signal = context.signal ? AbortSignal.any([context.signal, stop.signal]) : stop.signal;
+  async function fetchWheel(release) {
+    const idle = setTimeout(() => stop.abort(), 8000);
+    try {
+      return await downloadArchive(
+        release,
+        { setupRoot: root, signal, onProgress: () => idle.refresh() },
+        { attempts: 1, cacheOnly, maximumBytes: 32 * 1024 * 1024 },
+      );
+    } catch (error) {
+      // uv needs the complete set. Stop outstanding downloads before falling back.
+      stop.abort();
+      throw error;
+    } finally {
+      clearTimeout(idle);
+    }
+  }
+  const results = await Promise.allSettled(releases.map(fetchWheel));
   if (results.some((r) => r.status === "rejected" || !r.value)) return;
   return { minor, directories: results.map((r) => path.dirname(r.value.path)) };
 }
@@ -131,8 +145,9 @@ export async function installWheels(context, command, { uvExecutable, pythonExec
       return "locked-archives";
     } catch (error) {
       // A wheel may not support this specific interpreter or OS. Let uv select another locked build.
-      checkSetupAbort(context.signal);
+      // Preserve evidence of an uncertain process exit even when the signal is already aborted.
       if (error.code !== "COMMAND_FAILED" || error.details?.exitObserved !== true) throw error;
+      checkSetupAbort(context.signal);
     }
   }
   await install(["--default-index", "https://pypi.org/simple"]);
