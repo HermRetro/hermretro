@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.catalog import install_source, layout, publish_github, release
-from backend.library.contributions import baseline, changes, github, monitor, records, service, sync
+from backend.library.contributions import contribution_rpcs, baseline, changes, github, monitor, records, service, sync
 from backend.library.jobs import JobError
 from backend.library.publish import publish_git
 from tests.backend.library.install.test_c_install import CPayload
@@ -163,6 +163,17 @@ class Contributions(CPayload):
         view = service.view(self.root, include_files=True)
         self.assertEqual(view["files"], [FILE])
         self.assertEqual(view["pulls"][0]["commits"], 2)
+        self.assertIn("## Testing", dict(self.remote.writes)["/git/commits"]["message"])
+        data = records.read(self.root)
+        with self.assertRaisesRegex(JobError, "isolated text edits"):
+            changes.choose(
+                data,
+                release.installed(self.root),
+                {FILE: b"updated"},
+                {FILE: self.file.read_bytes()},
+                PREVIEW,
+                data["pulls"][0],
+            )
 
     def test_reviewed_test_build_is_private_and_bound_to_the_submission(self):
         key = self.draft()
@@ -182,10 +193,91 @@ class Contributions(CPayload):
             patch.object(service.game_workers.BrokerWorkers, "test_build", side_effect=build),
         ):
             service.confirm(self.root, key, test=True)
-        self.assertTrue(service.view(self.root)["draft"]["tested"])
+        updated = service.view(self.root)["draft"]
+        self.assertTrue(updated["tested"])
+        self.assertNotEqual(updated["key"], key)
+        self.assertIn("Local ROM build passed.", updated["summary"]["body"])
+        self.assertNotIn("Not tested", updated["summary"]["body"])
+        with self.assertRaises(JobError):
+            service.confirm(self.root, key)
         self.assertFalse(self.remote.writes)
-        service.confirm(self.root, key)
+        service.confirm(self.root, updated["key"])
+        self.assertEqual(dict(self.remote.writes)["/pulls"]["body"], updated["summary"]["body"])
         self.assertTrue(service.view(self.root)["pulls"][0]["tested"])
+
+    def test_confirmation_sign_out_requests_setup_and_another_review(self):
+        key = self.draft()
+        error = publish_github.GitHubError("GH_SIGNED_OUT", "Sign in")
+
+        def start(request, intent, run, check):
+            return run(SimpleNamespace(step=lambda name: None))
+
+        with (
+            patch.object(contribution_rpcs, "started", start),
+            patch.object(contribution_rpcs, "game_root", return_value=self.root),
+            patch.object(publish_github, "identity", side_effect=error),
+            self.assertRaisesRegex(JobError, "Reconnect GitHub"),
+        ):
+            contribution_rpcs.rpc_game_contributions.__wrapped__(
+                {"action": "confirm", "review": key, "id": "a" * 12, "requestId": "a" * 12}
+            )
+        view = service.view(self.root)
+        self.assertTrue(view["setup"])
+        self.assertNotIn("draft", view)
+        self.assertFalse(self.remote.writes)
+
+    def test_reviewed_adoption_uses_the_new_branch_without_modifying_local_edits(self):
+        self.submit()
+        local = self.file.read_bytes()
+        external = b"int speed = 4;"
+        new = "e" * 40
+        branch = self.remote.pull["head"]["ref"]
+
+        def move(sha):
+            self.remote.pull["head"]["sha"] = sha
+            self.remote.refs[FORK, branch] = sha
+
+        move(new)
+        monitor.refresh(self.root)
+        with self.assertRaisesRegex(JobError, "adopt"):
+            self.draft(number=42)
+
+        def tree(account, repo, commit):
+            value = local if commit == HEAD else external
+            return "tree", {FILE: {"sha": publish_git.blob_id(value), "type": "blob", "mode": "100644"}}
+
+        writes = list(self.remote.writes)
+        with patch.object(github, "read_tree", tree):
+            key = self.draft(kind="adopt", number=42)
+            self.assertEqual(
+                service.view(self.root)["draft"]["summary"]["files"], [{"path": FILE, "change": "modified"}]
+            )
+            move("f" * 40)
+            with self.assertRaises(JobError):
+                service.confirm(self.root, key)
+            self.assertEqual(records.read(self.root)["pulls"][0]["head"], HEAD)
+            move(new)
+            service.confirm(self.root, self.draft(kind="adopt", number=42))
+        self.assertEqual(writes, self.remote.writes)
+        item = records.read(self.root)["pulls"][0]
+        self.assertEqual(item["head"], new)
+        self.assertEqual(item["sent"][FILE], publish_git.blob_id(external))
+        self.assertEqual(item["local"][FILE], publish_git.blob_id(local))
+
+        def checkout(record, folder, commit, login):
+            self.assertEqual(commit, new)
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(external)
+
+        self.remote.files[FILE] = publish_git.blob_id(external)
+        with patch.object(baseline, "checkout", checkout):
+            self.assertEqual(
+                service.inspect_file(self.root, {"number": 42, "path": FILE})["content"], external.decode()
+            )
+            key = self.draft(number=42, edits=[{"path": FILE, "before": "4", "after": "5"}])
+            service.confirm(self.root, key)
+        self.assertEqual(dict(self.remote.writes)["/git/commits"]["parents"], [new])
+        self.assertEqual(self.file.read_bytes(), local)
 
     def test_interrupted_submission_uses_existing_pr(self):
         self.remote.lost = True
@@ -240,19 +332,39 @@ class Contributions(CPayload):
         ):
             key = self.draft(kind="patch")
             output = service.confirm(self.root, key)
+            self.file.write_text("int speed = 3;")
+            second = service.confirm(self.root, self.draft(kind="patch"))
+            self.assertNotEqual(output["path"], second["path"])
+            self.assertIn("+int speed = 3;", Path(second["path"]).read_text())
         self.assertIn("+int speed = 1;", Path(output["path"]).read_text())
         self.assertFalse(self.remote.writes)
 
+    def test_legacy_sync_normalizes_the_pinned_base_and_preserves_unrelated_edits(self):
+        record = release.installed(self.root)
+        record.pop("baseArchive")
+        record.pop("otherFiles")
+        layout.write_state(self.root, layout.INSTALL_FILE, record)
+
+        def checkout(record, folder, commit, login):
+            self.assertEqual(commit, record["commit"])
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+
+        with patch.object(baseline, "checkout", checkout):
+            self.sync_edited_game()
+
     def test_sync_installs_the_reviewed_revision_and_keeps_unrelated_edits(self):
+        self.sync_edited_game()
+
+    def sync_edited_game(self):
         self.submit()
         self.remote.pull.update(state="closed", merged=True, merged_at="2026-01-02T00:00:00Z")
         monitor.refresh(self.root)
-        (self.repo / FILE).write_bytes(self.file.read_bytes())
         extra = self.root / "src/later.c"
         extra.write_text("int later;")
 
         def download(source, commit, folder):
             shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(self.file.read_bytes())
 
         with (
             patch.object(sync.install_github, "download", download),
@@ -265,7 +377,119 @@ class Contributions(CPayload):
         self.assertEqual(extra.read_text(), "int later;")
         self.assertEqual(release.installed(self.root)["commit"], BASE)
         self.assertTrue(sync.install_previous.previous(self.root))
+        self.assertEqual(sync.install_updates.read()[layout.game_identity(self.root)]["seen"]["commit"], BASE)
         self.assertEqual(service.local(self.root, records.read(self.root)), ["src/later.c"])
+
+    def test_split_file_cannot_overwrite_another_pr_or_discard_local_edits_on_sync(self):
+        self.submit()
+        local = self.file.read_bytes() + b"int sound = 1;"
+        self.file.write_bytes(local)
+        merged = b"int sound = 1;"
+        with records.locked(self.root) as data:
+            first = data["pulls"][0]
+            data["pulls"].insert(
+                0,
+                dict(
+                    first,
+                    number=43,
+                    state="merged",
+                    local={FILE: publish_git.blob_id(local)},
+                    sent={FILE: publish_git.blob_id(merged)},
+                ),
+            )
+            records.save(self.root, data)
+        with self.assertRaisesRegex(JobError, "isolated text edits"):
+            changes.choose(data, release.installed(self.root), {FILE: b"first"}, {FILE: local}, PREVIEW, first)
+
+        def download(source, commit, folder):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(merged)
+
+        with patch.object(sync.install_github, "download", download), self.assertRaisesRegex(JobError, "overlapping"):
+            self.draft(kind="sync", number=43)
+        self.assertEqual(self.file.read_bytes(), local)
+
+    def test_retiring_unknown_result_is_local_and_preserves_the_receipt(self):
+        self.remote.lost = True
+        with self.assertRaises(ConnectionError):
+            self.submit()
+        pending = records.read(self.root)["pending"]
+        writes = list(self.remote.writes)
+        key = self.draft(kind="retire")
+        self.assertEqual(records.read(self.root)["pending"], pending)
+        service.confirm(self.root, key)
+        data = records.read(self.root)
+        self.assertNotIn("pending", data)
+        self.assertEqual(data["retired"], [pending])
+        self.assertEqual(writes, self.remote.writes)
+
+    def test_closed_old_head_releases_the_unsent_revision_and_can_reopen(self):
+        self.submit()
+        with records.locked(self.root) as data:
+            data["pending"] = dict(data["pulls"][0], head="c" * 40, parent=HEAD)
+            records.save(self.root, data)
+        self.remote.pull.update(state="closed", merged=False)
+        monitor.refresh(self.root)
+        data = records.read(self.root)
+        self.assertNotIn("pending", data)
+        self.assertEqual(data["retired"][0]["head"], "c" * 40)
+        self.assertFalse(list(records.roots()))
+        self.remote.pull.update(state="open")
+        monitor.refresh(self.root, force=True)
+        self.assertIn(self.root, list(records.roots()))
+        self.assertEqual(records.read(self.root)["pulls"][0]["state"], "open")
+        self.assertEqual(records.read(self.root)["events"][-1]["kind"], "reopened")
+
+    def test_explicit_legacy_comparison_uses_pinned_files_and_handles_offline(self):
+        record = release.installed(self.root)
+        record.pop("baseArchive")
+        layout.write_state(self.root, layout.INSTALL_FILE, record)
+
+        def download(source, commit, folder):
+            self.assertEqual(commit, record["commit"])
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+
+        with patch.object(sync.install_github, "download", side_effect=download) as remote:
+            service.view(self.root)
+            remote.assert_not_called()
+            self.assertEqual(service.view(self.root, include_files=True)["files"], [FILE])
+        with patch.object(sync.install_github, "download", side_effect=OSError):
+            view = service.view(self.root, include_files=True)
+            self.assertIsNone(view["files"])
+            self.assertTrue(view["comparisonError"])
+
+    def test_sync_refuses_losing_the_rom_or_switching_project_kind(self):
+        self.submit()
+        self.remote.pull.update(state="closed", merged=True, merged_at="2026-01-01T00:00:00Z")
+        monitor.refresh(self.root)
+
+        def download(source, commit, folder):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+
+        with patch.object(sync.install_github, "download", download):
+            with (
+                patch.object(sync.steps, "payload_kind", return_value="gbstudio"),
+                self.assertRaises(sync.steps.InstallError) as refused,
+            ):
+                self.draft(kind="sync", number=42)
+            self.assertEqual(refused.exception.code, "KIND_DIFFERS")
+            payload = sync.steps.payload
+
+            def without_rom(*args):
+                return {**payload(*args), "rom": None}
+
+            with patch.object(sync.steps, "payload", without_rom), self.assertRaisesRegex(JobError, "no ROM"):
+                self.draft(kind="sync", number=42)
+        self.assertTrue(sync.play.verified(self.root))
+
+    def test_mixed_case_descriptor_stays_in_the_offline_archive(self):
+        repo, link = self.c_repo(name="upper")
+        (repo / "gbdk.json").rename(repo / "GBDK.json")
+        root = Path(self.install(self.committed(repo))["root"])
+        original = baseline.original(root, release.installed(root), self.home.base / "upper")
+        self.assertIn("GBDK.json", original)
+        self.assertIn(FILE, original)
+        self.assertEqual(original, baseline.current(root))
 
     def test_three_way_sync_keeps_later_edits_and_stops_on_conflicts(self):
         self.assertEqual(sync.reapply({"a": b"0"}, {"a": b"1", "b": b"2"}, {"a": b"1"}), {"b": b"2"})

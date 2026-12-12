@@ -319,6 +319,15 @@ class Failures(DeleteCase):
         self.assertIn("chat-1", self.hermes.rows[self.profile_home])
         self.assertEqual(self.registry.get(game)["session"]["storedId"], "chat-1")
 
+    def test_a_failed_contribution_cleanup_still_notifies_the_other_listeners(self):
+        game, root = make_library_game(self.home)
+        with (
+            mock.patch.object(delete_records.records, "forget", side_effect=OSError),
+            mock.patch.object(delete_records, "emit", return_value=0) as emit,
+        ):
+            self.refused("DELETE_UNFINISHED", game, root, "everything")
+        emit.assert_called_once_with("library.game_deleted", id=game, root=str(root), part="everything")
+
     def test_a_failed_listener_is_unfinished_after_the_chats(self):
         game, root = make_library_game(self.home, chat="chat-1")
         self.hermes.add(self.profile_home, "chat-1")

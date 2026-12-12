@@ -49,7 +49,7 @@ def check_fork(fork, info):
         require(fork["id"] == info["forkId"])
 
 
-def destination(account, record, options, item=None):
+def destination(account, record, options, item=None, *, adopt=False):
     source = install_source.from_record(record["source"])
     require(source.url.startswith(install_source.GITHUB), "Choose a GitHub download or export a patch.")
     repo = source.url[len(install_source.GITHUB) :].removesuffix(".git")
@@ -83,10 +83,13 @@ def destination(account, record, options, item=None):
         require(all(item[k] == info[k] for k in ("repoId", "forkId", "user", "base", "subdir", "private")))
         pr = api(account, repo, "/pulls/" + str(item["number"]))
         match(pr, item)
+        require(pr["state"] == "open", "The PR is closed. Refresh its status.")
+        head = pr["head"]["sha"]
+        require(install_git.is_commit(head))
         require(
-            pr["state"] == "open" and pr["head"]["sha"] == item["head"], "The PR has changed. Refresh before updating."
+            adopt or head == item["head"], "Preview kind adopt to review the changed GitHub revision before updating."
         )
-        info.update(parent=item["head"], number=item["number"], branch=item["branch"])
+        info.update(parent=head, number=item["number"], branch=item["branch"])
     return info
 
 
@@ -102,14 +105,18 @@ def match(pr, item):
     )
 
 
-def check_tree(account, dest, before):
-    """Check exact previous blobs, including new paths that must be absent, even on a moved base."""
-    project = dest["fork"] if dest.get("number") else dest["repo"]
-    commit = api(account, project, "/git/commits/" + dest["parent"])
+def read_tree(account, project, head):
+    commit = api(account, project, "/git/commits/" + head)
     tree = commit["tree"]["sha"]
     result = api(account, project, "/git/trees/" + tree + "?recursive=1")
     require(not result.get("truncated"), "This repository is too large for automatic comparison.")
-    by_path = {entry["path"]: entry for entry in result["tree"]}
+    return tree, {entry["path"]: entry for entry in result["tree"]}
+
+
+def check_tree(account, dest, before):
+    """Check exact previous blobs, including new paths that must be absent, even on a moved base."""
+    project = dest["fork"] if dest.get("number") else dest["repo"]
+    tree, by_path = read_tree(account, project, dest["parent"])
     prefix = dest["subdir"] + "/" if dest["subdir"] else ""
     conflicts = []
     for name, expected in before.items():
@@ -152,7 +159,11 @@ def prepare_branch(root, data, account, plan, payload):
         target,
         "/git/commits",
         method="POST",
-        body={"message": plan["title"], "tree": tree["sha"], "parents": [info["parent"]]},
+        body={
+            "message": plan["title"] + ("\n\n" + plan["body"] if info.get("number") else ""),
+            "tree": tree["sha"],
+            "parents": [info["parent"]],
+        },
     )
     require(install_git.is_commit(commit["sha"]))
     info.setdefault("branch", "hermretro/" + secrets.token_hex(10))
@@ -199,7 +210,9 @@ def finish(root, data, account):
             },
         )
     require(pr, "GitHub is still updating the PR. Check again shortly.")
-    return settle(root, data, pr)
+    number = settle(root, data, pr)
+    require(number, "The pull request closed before the update.")
+    return number
 
 
 def find_submission(account, pending):
@@ -209,17 +222,38 @@ def find_submission(account, pending):
         pr = api(account, repo, "/pulls/" + str(number))
         match(pr, pending)
         require(pr["number"] == number)
-        return pr if pr["head"]["sha"] == pending["head"] else None
+        return pr if pr["head"]["sha"] == pending["head"] or pr["state"] == "closed" else None
     query = urlencode({"head": pending["login"] + ":" + pending["branch"], "state": "all", "base": pending["base"]})
     existing = api(account, repo, "/pulls?" + query)
     require(isinstance(existing, list) and len(existing) <= 1)
     return existing[0] if existing else None
 
 
+def retire(root, data, message):
+    """Archive an interrupted operation locally. Never change a remote ref on retirement."""
+    pending = data.pop("pending")
+    data.setdefault("retired", []).append(pending)
+    data.pop("recheck", None)
+    if (data.get("draft") or {}).get("summary", {}).get("kind") in ("recover", "retire"):
+        data.pop("draft")
+    records.event(data, "retired", {"number": pending.get("number"), "title": pending["title"]}, message)
+    records.save(root, data)
+
+
 def settle(root, data, pr):
     pending = data["pending"]
     match(pr, pending)
     head = pending["head"]
+    if pending.get("number") and pr["state"] == "closed" and pr["head"]["sha"] == pending["parent"] != head:
+        item = records.lookup(data, pending["number"])
+        item.update(
+            state="merged" if pr.get("merged") else "closed",
+            mergedAt=pr.get("merged_at"),
+            closedAt=pr.get("closed_at"),
+            error=None,
+        )
+        retire(root, data, "PR #" + str(item["number"]) + " closed before the update. Changes remain unsent.")
+        return None
     require(pr["head"]["sha"] == head)
     if updating := pending.get("number"):
         item = records.lookup(data, updating)

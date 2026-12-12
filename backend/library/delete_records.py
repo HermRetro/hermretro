@@ -34,20 +34,20 @@ class ListenerFailed(Exception):
 
 
 def _game_deleted(identifier: str, root: Path, part: str) -> None:
-    records.forget(identifier)
     if emit("library.game_deleted", id=identifier, root=str(root), part=part):
         raise ListenerFailed(f"a listener of library.game_deleted failed for {identifier}")
 
 
 def _steps(identifier: str, root: Path, part: str, registry, *, identity, shared: bool, edited: bool) -> list:
     """``[(what it removes, the step)]``; a step that raises failed."""
+    contributions = ("its contribution records", lambda: records.forget(identifier))
     deleted = ("its history or image versions", lambda: _game_deleted(identifier, root, part))
     if part == "everything":
         kept_by_id = [] if shared or not identity else [
             ("its update check", lambda: install_updates.forget(identity)),
             ("its Chromatic records", lambda: device_records.forget(paths.device_dir(), identity)),
         ]  # fmt: skip
-        return [("its library entry", lambda: registry.remove(identifier)), *kept_by_id, deleted]
+        return [("its library entry", lambda: registry.remove(identifier)), *kept_by_id, contributions, deleted]
     if part == "game":
         return [
             ("its builds", lambda: registry.forget_builds(str(root))),
@@ -56,6 +56,7 @@ def _steps(identifier: str, root: Path, part: str, registry, *, identity, shared
     return [
         ("its install record", lambda: _game_alone(root, edited=edited)),
         ("its chats' links", lambda: registry.forget_game_chats(identifier)),
+        contributions,
         deleted,
     ]
 

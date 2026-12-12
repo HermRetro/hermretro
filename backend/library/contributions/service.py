@@ -9,7 +9,7 @@ from .. import game_workers
 from ..install import projects
 from ..jobs import JobError
 from ..publish import publish_copy, reviews
-from . import baseline, changes, github, monitor, records, sync
+from . import adoption, baseline, changes, github, monitor, records, sync
 
 
 def scope(root, session):
@@ -23,8 +23,20 @@ def session_of(root):
 
 def prepare(root, data, options, work):
     if options.get("kind") == "sync":
-        return sync.prepare(root, data, options, work), None, None, None
+        return sync.prepare(root, data, options, work)[0], None, None, None
     return changes.prepare(root, data, options, work)
+
+
+def retirement(data):
+    pending = data.get("pending")
+    changes.require(pending, "Nothing to retire.")
+    return {
+        "kind": "retire",
+        "title": pending["title"],
+        "head": pending["head"],
+        "number": pending.get("number"),
+        "destination": {k: pending[k] for k in ("login", "repo", "base", "fork", "forkId", "private", "branch")},
+    }
 
 
 def recovery(data):
@@ -37,6 +49,21 @@ def recovery(data):
     return {**pending, "kind": "recover", "destination": {**dest, "tip": tip}}, account
 
 
+def issue(root, data, session, options, plan):
+    summary = {k: v for k, v in plan.items() if k not in {"local", "sent", "localDigest", "tree"}}
+    key = reviews.issue(scope(root, session), options, summary, plan)
+    data["draft"] = {
+        "session": session,
+        "key": key,
+        "expires": time.time() + reviews.LIFETIME,
+        "summary": summary,
+        "tested": plan.get("tested", False),
+    }
+    data.pop("setup", None)
+    records.save(root, data)
+    return summary
+
+
 def propose(root, options, session):
     with (
         records.locked(root) as data,
@@ -46,15 +73,15 @@ def propose(root, options, session):
         changes.require(session and session_of(root) == session, "Open this game's Build conversation.")
         if options.get("kind") == "build":
             plan = {"kind": "build", "title": "Build ROM", "approval": projects.review(root)}
+        elif options.get("kind") == "adopt":
+            plan = adoption.prepare(root, data, options)
+        elif options.get("kind") == "retire":
+            plan = retirement(data)
         elif options.get("kind") == "recover":
             plan, _ = recovery(data)
         else:
             plan, *_ = prepare(root, data, options, work)
-        summary = {k: v for k, v in plan.items() if k not in {"local", "sent", "localDigest", "tree"}}
-        key = reviews.issue(scope(root, session), options, summary, plan)
-        data["draft"] = {"session": session, "key": key, "expires": time.time() + reviews.LIFETIME, "summary": summary}
-        data.pop("setup", None)
-        records.save(root, data)
+        summary = issue(root, data, session, options, plan)
         return {
             "ok": True,
             "proposal": summary,
@@ -104,7 +131,7 @@ def confirm(root, key, *, test=False):
         options = review.options
         kind = options.get("kind", "pr")
         if not test:
-            reviewed = data.pop("draft")
+            data.pop("draft")
             records.save(root, data)
         if kind == "build":
             changes.require(not test, "Choose Build.")
@@ -117,12 +144,23 @@ def confirm(root, key, *, test=False):
             return result
         if kind == "sync":
             changes.require(not test, "Choose Update.")
-            plan = sync.prepare(root, data, options, work)
+            plan, seen = sync.prepare(root, data, options, work)
             review.verify(plan)
             changes.require(session_of(root) == review.scope[-1], "The conversation changed. Review again.")
-            sync.apply(root, data, plan, work)
+            sync.apply(root, data, plan, work, seen)
             return {"ok": True, "updated": True}
         with install_locks.root_lock(catalog.game_id(root), shared=True):
+            if kind == "adopt":
+                changes.require(not test, "Review the GitHub revision.")
+                plan = adoption.prepare(root, data, options)
+                review.verify(plan)
+                changes.require(session_of(root) == review.scope[-1], "The conversation changed. Review again.")
+                return adoption.apply(root, data, plan)
+            if kind == "retire":
+                changes.require(not test, "Choose Stop recovery.")
+                review.verify(retirement(data))
+                github.retire(root, data, "Stopped local recovery. GitHub status unknown.")
+                return {"ok": True, "retired": True}
             if kind == "recover":
                 changes.require(not test, "Choose Resume submission.")
                 plan, account = recovery(data)
@@ -130,11 +168,14 @@ def confirm(root, key, *, test=False):
                 changes.require(session_of(root) == review.scope[-1], "The conversation changed. Review again.")
                 existing = github.find_submission(account, data["pending"])
                 if existing:
-                    return {"ok": True, "number": github.settle(root, data, existing)}
+                    number = github.settle(root, data, existing)
+                    return {"ok": True, "number": number} if number else {"ok": True, "retired": True}
                 data["pending"]["tip"] = plan["destination"]["tip"]
                 records.save(root, data)
             else:
                 plan, before, delta, account = prepare(root, data, options, work)
+                if review.summary.get("tested"):
+                    plan.update(tested=True, body=changes.metadata(options, built=True)[1])
                 review.verify(plan)
                 changes.require(session_of(root) == review.scope[-1], "The conversation changed. Review again.")
                 if kind == "patch":
@@ -146,10 +187,10 @@ def confirm(root, key, *, test=False):
                     return {"ok": True, "path": path}
                 if test:
                     result = test_candidate(root, plan, delta, work, account)
-                    data["draft"]["tested"] = True
-                    records.save(root, data)
+                    changes.require(session_of(root) == review.scope[-1], "The conversation changed. Review again.")
+                    plan.update(tested=True, body=changes.metadata(options, built=True)[1])
+                    issue(root, data, review.scope[-1], options, plan)
                     return result
-                plan["tested"] = reviewed.get("tested", False)
                 github.prepare_branch(root, data, account, plan, delta)
                 monitor.schedule()
             number = github.finish(root, data, account)
@@ -157,12 +198,14 @@ def confirm(root, key, *, test=False):
     return {"ok": True, "number": number}
 
 
-def local(root, data):
+def local(root, data, login=None):
     record = release.installed(root)
-    if not record or not record.get("baseArchive"):
+    if not record:
         return None
+    if not record.get("baseArchive") and not record["source"]["url"].startswith(catalog.install_source.GITHUB):
+        raise JobError("NO_BASE", "Original version unavailable. Reimport the original source to compare changes.")
     with publish_copy.staging(root) as work:
-        original = baseline.original(root, record, work / "original")
+        original = baseline.original(root, record, work / "original", login)
         with game_card.folder_lock(root):
             live = baseline.current(root)
         known = changes.reserved(data, record)
@@ -170,7 +213,7 @@ def local(root, data):
         return [p for p in baseline.difference(original, live) if p not in known or known[p] != hashes.get(p)]
 
 
-def view(root, *, include_files=False):
+def view(root, *, include_files=False, login=None):
     data = records.read(root)
     if not data["paused"] and (data.get("pending") or any(p["state"] == "open" for p in data["pulls"])):
         monitor.schedule()
@@ -182,7 +225,11 @@ def view(root, *, include_files=False):
         if key in data:
             public[key] = data[key]
     if include_files:
-        public["files"] = local(root, data)
+        try:
+            public["files"] = local(root, data, login)
+        except (catalog.install_source.SourceError, JobError, OSError) as error:
+            public["files"] = None
+            public["comparisonError"] = getattr(error, "message", None) or "Original source unavailable."
     return {"ok": True, **public}
 
 

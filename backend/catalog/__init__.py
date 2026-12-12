@@ -61,7 +61,10 @@ def reset_places(directory: Path) -> list[Path]:
     """The library's game data. Registry.forget_games handles its separate, shared registry."""
     if directory.is_symlink():
         return []
-    return [directory / name for name in ("thumbs", "saves", release.SHARE_REVIEWS, *install_updates.FILES)]
+    return [
+        directory / name
+        for name in ("thumbs", "saves", release.SHARE_REVIEWS, release.CONTRIBUTIONS, *install_updates.FILES)
+    ]
 
 
 __all__ = [

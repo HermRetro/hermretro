@@ -171,7 +171,7 @@ class BrokerControl:
             and not engine.unconfirmed()
         )
 
-    def close_lane_if_idle(self, lane: Lane, *, pressure: bool = False) -> bool:
+    def close_lane_if_idle(self, lane: Lane, *, pressure: bool = False, reviewed_root: str | None = None) -> bool:
         """Probe one worker, then commit to close only while its identity and last use still match.
 
         New calls can reserve the lane during the probe. Once close is committed, they wait for start_lock and
@@ -186,6 +186,10 @@ class BrokerControl:
                 engine, last_used = lane.engine, lane.last_used
                 age = now - last_used
                 threshold = min(self.lane_idle, self.pressure_idle) if pressure else self.lane_idle
+                if reviewed_root is not None:
+                    if lane.selected_root != reviewed_root or lane.preview_url is not None or lane.selection_pending:
+                        return False
+                    threshold = 0
                 if age < threshold or not self._worker_can_be_probed(lane, engine, now):
                     return False
                 if lane.preview_url is not None and not pressure and age < max(self.lane_idle, self.preview_idle):
@@ -197,7 +201,9 @@ class BrokerControl:
             ):
                 return False
             preview = status.get("webPreviewActive")
-            if preview is not False and (preview is not True or age < max(self.lane_idle, self.preview_idle)):
+            if preview is not False and (
+                reviewed_root is not None or preview is not True or age < max(self.lane_idle, self.preview_idle)
+            ):
                 return False
             with broker.lanes.lock:
                 if lane.last_used != last_used or not self._worker_can_be_probed(lane, engine, time.monotonic()):
@@ -214,7 +220,14 @@ class BrokerControl:
                 )
                 if not isinstance(receipt, dict) or receipt.get("idleClosed") is not True:
                     return False
-            broker.lanes.close_lane_engine(lane, "idle" if age >= self.lane_idle else "idle cap")
+            reason = (
+                "reviewed change in Build"
+                if reviewed_root is not None
+                else "idle"
+                if age >= self.lane_idle
+                else "idle cap"
+            )
+            broker.lanes.close_lane_engine(lane, reason)
             with broker.lanes.lock:
                 broker.lanes.release_root(lane)
                 lane.preview_url = None

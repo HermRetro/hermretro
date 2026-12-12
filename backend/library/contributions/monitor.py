@@ -122,8 +122,11 @@ def apply(data, item, result, now):
     old = dict(item)
     item.update(result, checked=now, failures=0, next=now + PERIOD, error=None)
     if result["state"] != "open":
-        records.event(data, item["state"], item, item["title"])
+        if old["state"] != item["state"]:
+            records.event(data, item["state"], item, item["title"])
         return
+    if old["state"] == "closed":
+        records.event(data, "reopened", item, "Reopened")
     seen = set(item.get("seen", []))
     for note in item["feedback"]:
         key = records.reviews.digest(note)
@@ -170,15 +173,16 @@ def refresh(root, *, force=False):
         except Exception:
             _log.debug("Could not confirm a pending contribution", exc_info=True)
         initial = records.read(root)
+    watched = ("open", "closed") if force else ("open",)
     for old in initial["pulls"]:
         now = time.time()
-        if old["state"] != "open" or (old.get("next", 0) > now and not force):
+        if old["state"] not in watched or (old.get("next", 0) > now and not force):
             continue
         with records.locked(root) as current:
             if current.get("paused") and not force:
                 return
             item = records.lookup(current, old["number"])
-            if item["state"] != "open" or item.get("lease", 0) > now or (item.get("next", 0) > now and not force):
+            if item["state"] not in watched or item.get("lease", 0) > now or (item.get("next", 0) > now and not force):
                 continue
             item["lease"] = now + 180
             records.save(root, current)
@@ -211,6 +215,8 @@ def refresh(root, *, force=False):
                     live.update(error=message, failures=failures, next=now + delay)
             data["error"] = next((p["error"] for p in data["pulls"] if p.get("error")), None)
             records.save(root, data)
+    if force:
+        schedule()
 
 
 def _run():

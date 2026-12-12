@@ -14,7 +14,7 @@ from ..publish import reviews
 
 
 def directory():
-    return paths.library_dir() / "contributions"
+    return paths.library_dir() / release.CONTRIBUTIONS
 
 
 def location(root):

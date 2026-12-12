@@ -9,7 +9,7 @@ import { GithubSetup, running, startJob, useJobs, useStarted } from '#pages/game
 const attention = p => p.conflict || p.review === 'changes' || p.checks === 'failed'
 const date = value => new Date(value).toLocaleString()
 const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's')
-const labels = { pr: 'Open pull request', patch: 'Export patch', build: 'Allow build', recover: 'Resume submission', sync: 'Update game' }
+const labels = { pr: 'Open pull request', patch: 'Export patch', build: 'Allow build', recover: 'Resume submission', retire: 'Stop local recovery', adopt: 'Use GitHub revision', sync: 'Update game' }
 
 function Files({ files = [], commits }) {
   const total = field => files.reduce((n, f) => n + (f[field] || 0), 0)
@@ -59,13 +59,14 @@ function Review({ draft, act, waiting }) {
   const approval = plan.approval
   return <section className="cs-pr-card">
     <h3>{plan.title}</h3>
-    {plan.kind === 'pr' ? <code>{dest.number ? 'Update #' + dest.number : 'New pull request'} · {dest.subdir || '/'}</code> : null}
+    {plan.kind === 'pr' ? <code>{dest.number ? 'Commit to #' + dest.number : 'New pull request'} · {dest.subdir || '/'}</code> : null}
     {dest?.repo ? <>
       <code>@{dest.login} · {dest.private ? 'Private' : 'Public'} · {dest.repo} → {dest.base}{dest.tip ? ' · ' + dest.tip.slice(0, 10) : ''}</code>
       {dest.fork ? <code>{dest.forkId ? 'Branch in ' : 'Create fork '}{dest.fork}{dest.branch ? ' · ' + dest.branch : ''}</code> : null}
     </> : null}
     {approval ? <code>{approval.origin} · {approval.commit.slice(0, 12)} · {approval.kind}</code> : null}
     {dest?.path ? <code>{dest.path}</code> : null}
+    {plan.kind === 'adopt' ? <code>#{plan.number} · {plan.previous.slice(0, 12)} → {plan.head.slice(0, 12)}</code> : null}
     {plan.commit ? <code>{plan.commit.slice(0, 12)}</code> : null}
     {plan.body ? <div className="cs-pr-text">{plan.body.split('\n').map((line,i) => line.startsWith('## ')
       ? <h4 key={i}>{line.slice(3)}</h4> : line ? <div key={i}>{line}</div> : null)}</div> : null}
@@ -148,8 +149,8 @@ function Contributions({ ctx, game, data, refresh, unread, busy, modal = false }
   if (!modal) {
     const news = unread.filter(e => open.some(p => p.number === e.number) && (e.kind !== 'offline' || data.error))
     const sent = news.filter(e => ['opened', 'updated'].includes(e.kind)).at(-1)
-    const notes = news.filter(e => !['opened','updated'].includes(e.kind))
-    const results = unread.filter(e => ['synced', 'patch', 'build'].includes(e.kind))
+    const notes = news.filter(e => !['opened','updated','retired','adopted'].includes(e.kind))
+    const results = unread.filter(e => ['synced', 'patch', 'build', 'retired', 'adopted'].includes(e.kind))
     const active = sent && open.find(p => p.number === sent.number)
     if (!waiting && !error && !data.draft && !data.setup && !data.pending && !active && !notes.length && !results.length) return null
     return <div className="cs-pr cs-b-her" aria-live="polite">
@@ -168,6 +169,8 @@ function Contributions({ ctx, game, data, refresh, unread, busy, modal = false }
   return <div className="cs-pr cs-share-body">
     {!data.pulls.length && !data.files?.length ? <h3>No pull requests</h3> : null}
     {status}
+    {!open.length && closed.length ? <Button size="sm" variant="ghost" disabled={waiting} onClick={() => void act('refresh')}>Refresh</Button> : null}
+    {data.error ? <strong>{data.error}</strong> : null}
     {open.length ? <>
       <div className="cs-pr-line"><Codicon name="eye" size={14} />
         {data.paused ? 'Paused' : data.error ? 'Reconnecting…' : 'Watching'}
@@ -175,10 +178,10 @@ function Contributions({ ctx, game, data, refresh, unread, busy, modal = false }
         <Button size="sm" variant="ghost" disabled={waiting} onClick={() => void act(data.paused ? 'resume' : 'pause')}>{data.paused ? 'Resume' : 'Pause'}</Button>
         <Button size="sm" variant="ghost" disabled={waiting} onClick={() => void act('refresh')}>Refresh</Button>
       </div>
-      {data.error ? <strong>{data.error}</strong> : null}
       <h3>Open ({open.length})</h3>
       {open.map(card)}
     </> : null}
+    {data.comparisonError ? <strong>{data.comparisonError}</strong> : null}
     {data.files?.length ? <details><summary>On this computer ({data.files.length})</summary>{data.files.map(p => <code key={p}>{p}</code>)}</details> : null}
     {data.patch ? <Button size="sm" variant="link" onClick={() => void revealOrCopy(ctx, data.patch.path, 'Patch path copied.')}>Show patch in folder</Button> : null}
     {merged.length ? <details key="merged"><summary>History ({merged.length})</summary>{merged.map(card)}</details> : null}
@@ -206,7 +209,7 @@ export function useContributions(ctx, game, stored, busy) {
   const local = useQuery({
     queryKey: [ID, 'contributionFiles', game?.id, stored],
     queryFn: () => callStudioOnly(RPC_GAME_CONTRIBUTIONS, { id: game.id, local: true }),
-    enabled: modal, refetchOnMount: 'always'
+    enabled: modal, refetchOnMount: 'always', refetchOnWindowFocus: false
   })
   useEffect(() => { if (enabled && !busy) refresh() }, [game?.id, stored, busy, enabled])
   const data = query.data
@@ -219,13 +222,13 @@ export function useContributions(ctx, game, stored, busy) {
   return {
     header: game.install ? <>
       <Button size="sm" variant="ghost" onClick={() => setShown(game.id)} aria-label="Contributions">
-        <Codicon name="git-pull-request" size={14} />{open.length ? open.length + ' open' : data.pulls.length ? 'History' : 'Contributions'}
+        <Codicon name="git-pull-request" size={14} />{open.length ? open.length + ' open' : data.pulls.some(p => p.state === 'merged') ? 'History' : 'Contributions'}
         {notice || open.some(attention) || data.error ? <span className="cs-pr-dot" /> : null}
       </Button>
       <Dialog open={modal} onOpenChange={value => setShown(value ? game.id : null)}>
         {modal ? <DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay">
           <DialogHeader><DialogTitle>Contributions</DialogTitle></DialogHeader>
-          <Contributions key={key} {...props} modal data={{ ...data, files: local.data?.files }} />
+          <Contributions key={key} {...props} modal data={{ ...data, files: local.data?.files, comparisonError: local.data?.comparisonError || local.data?.error || (local.isError ? "Comparison unavailable" : null) }} />
         </DialogContent> : null}
       </Dialog>
     </> : null,

@@ -24,6 +24,7 @@ from .descriptors import game_project_file, project_files
 from .project import GAME_FILES, PYTHON_CACHE, SAVE_LEFTOVERS, file_sha256, game_kind, written_in_c
 
 SHARE_REVIEWS = "share-reviews"
+CONTRIBUTIONS = "contributions"
 VERSION_PARTS = ("major", "minor", "patch")
 # installed_digest's version, which an install record names.
 FINGERPRINT_VERSION = 3

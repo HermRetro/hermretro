@@ -24,6 +24,14 @@ def reserved(data, record):
     }
 
 
+def shared_path(data, item, name):
+    """A local snapshot of a split file cannot stand in for one PR's version, even after the other closes."""
+    return any(
+        other["number"] != item["number"] and other["installation"] == item["installation"] and name in other["sent"]
+        for other in data["pulls"]
+    )
+
+
 def choose(data, record, base, live, options, item):
     changed = baseline.difference(base, live)
     prior = reserved(data, record)
@@ -37,6 +45,12 @@ def choose(data, record, base, live, options, item):
     )
     paths = sorted(set(selected))
     for path in paths:
+        if item and (
+            path in item.get("external", [])
+            or shared_path(data, item, path)
+            or item["local"].get(path) != item["sent"].get(path)
+        ):
+            raise JobError("OVERLAP", path + " contains separate changes. Use isolated text edits for this update.")
         if path in prior and not (item and path in item["sent"]):
             raise JobError("OVERLAP", path + " belongs to an earlier contribution. Update it or separate the edit.")
     return paths
@@ -89,7 +103,7 @@ def stats(before, delta):
     return detail
 
 
-def _metadata(options):
+def metadata(options, *, built=False):
     title = options.get("title")
     require(
         isinstance(title, str) and title.strip() and title.isprintable() and len(title) <= 120,
@@ -99,6 +113,11 @@ def _metadata(options):
     for field, label in (("summary", "What changed"), ("why", "Why"), ("testing", "Testing")):
         value = options.get(field) or (title if field == "summary" else "Not tested" if field == "testing" else "")
         require(isinstance(value, str) and len(value) <= 3000, "Keep each section under 3,000 characters.")
+        if field == "testing" and built:
+            prior = value.strip()
+            value = "Local ROM build passed." + (
+                ("\n\n" + prior) if prior.lower().rstrip(".") not in ("", "not tested") else ""
+            )
         if value.strip():
             parts.append("## " + label + "\n\n" + value.strip())
     body = "\n\n".join(parts)
@@ -118,6 +137,17 @@ def materialize(folder, delta):
             path.write_bytes(raw)
 
 
+def patch_destination(commit, title):
+    folder = Path.home() / "Downloads"
+    stem = "game-" + reviews.digest([commit, title])[:12]
+    for index in range(1, 1001):
+        name = stem if index == 1 else f"{stem}-{index}"
+        candidate = folder / (name + ".patch")
+        if not candidate.exists() and not candidate.is_symlink():
+            return {"path": str(candidate)}
+    raise JobError("PATCH", "Choose a different patch title.")
+
+
 def prepare(root, data, options, work):
     record = release.installed(root)
     require(record, "Open the original download to propose changes.")
@@ -126,7 +156,7 @@ def prepare(root, data, options, work):
     require(not item or item["state"] == "open", "Choose an open PR.")
     mode = options.get("kind", "pr")
     require(mode in ("pr", "patch"), "Choose a pull request or a patch.")
-    title, body = _metadata(options)
+    title, body = metadata(options)
     require(mode == "patch" or not data.get("pending"), "Recover the previous submission before sending another.")
     login = item["login"] if item else options.get("account")
     account = None
@@ -176,11 +206,7 @@ def prepare(root, data, options, work):
     if account:
         github.check_tree(account, destination, {p: hashes.get(p) for p in delta})
     else:
-        destination = {
-            "path": str(
-                Path.home() / "Downloads" / ("game-" + reviews.digest([record["commit"], title])[:12] + ".patch")
-            )
-        }
+        destination = patch_destination(record["commit"], title)
     local = {p: publish_git.blob_id(live[p]) if p in live else None for p in delta}
     if item and edits:
         # An isolated revision never consumes later work on this computer.

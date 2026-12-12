@@ -1,7 +1,7 @@
 """Only a user action in the studio can approve an outbound change or run downloaded code."""
 
 from ...hermes.declare import rpc
-from ...catalog import publish_github
+from ...catalog import install_source, publish_github
 from ..jobs import JobError
 from ..studio_rpcs import answered, game_param, game_root, request_id, started
 from . import service, monitor
@@ -30,7 +30,10 @@ def rpc_game_contributions(params):
             return service.confirm(root, key, test=action == "test")
         except BlockingIOError as error:
             raise JobError("GAME_BUSY", "A contribution is being updated. Try again.") from error
-        except publish_github.GitHubError as error:
+        except (publish_github.GitHubError, install_source.SourceError) as error:
+            if error.code in ("GH_MISSING", "GH_SIGNED_OUT"):
+                service.change(root, "setup")
+                raise JobError(error.code, "Reconnect GitHub and review the changes again.") from error
             raise JobError(error.code, error.message) from error
 
     return started(

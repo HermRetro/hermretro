@@ -136,12 +136,12 @@ def update(
             if fetched is not None and not source.url.startswith(catalog.install_source.GITHUB)
             else incoming.at
         )
-        seen = _seen(source, head, card, at)
+        seen = observation(source, head, card, at)
         if card["id"] != base["identity"]:
             raise InstallError(
                 "ANOTHER_GAME", "The source now holds a different game; it was not installed over this one."
             )
-        _same_kind(_kind(record), steps.payload_kind(incoming.folder, card))
+        require_same_kind(installed_kind(record), steps.payload_kind(incoming.folder, card))
         target = {"source": source.record(), "commit": head}
         if switching:
             target["mode"] = selected
@@ -251,7 +251,9 @@ def go_back(
         kept = install_previous.previous(root)
         if kept is None:
             raise InstallError("NO_PREVIOUS", "There is no previous version of this game to go back to.")
-        _same_kind(_kind(release.installed(root)), _kind(release.installed(Path(kept["folder"]))))
+        require_same_kind(
+            installed_kind(release.installed(root)), installed_kind(release.installed(Path(kept["folder"])))
+        )
         restore = _restore_target(root, base, kept)
         if expect is not None:
             _bound(expect, base, choice)
@@ -292,13 +294,13 @@ def _restore_target(root, base, kept):
     }
 
 
-def _kind(record: dict | None) -> str:
+def installed_kind(record: dict | None) -> str:
     """An installed version's kind as it was installed, whatever the user changed since: an install recorded before
     kinds were recorded is a GB Studio game's."""
     return (record or {}).get("kind", "gbstudio")
 
 
-def _same_kind(have: str, coming: str) -> None:
+def require_same_kind(have: str, coming: str) -> None:
     if have != coming:
         raise InstallError(
             "KIND_DIFFERS",
@@ -344,7 +346,7 @@ def _changed() -> InstallError:
     return InstallError("CHANGED", "The game changed while this was prepared. Nothing was changed; look at it again.")
 
 
-def _seen(source, head: str, card: dict, at: float) -> dict:
+def observation(source, head: str, card: dict, at: float) -> dict:
     """What a fetch saw of the branch, for the update cache: ``at`` when the remote answered, so a check that saw the
     branch later, while this one checked out and checked its game, keeps what it saw."""
     version = card.get("gameVersion")

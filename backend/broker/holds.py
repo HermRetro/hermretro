@@ -85,18 +85,7 @@ class GameHolds:
         with lanes.lock:
             selected = [lane for lane in lanes.by_owner.values() if lane.selected_root == root and not lane.inflight]
         for lane in selected:
-            with lane.start_lock:
-                with lanes.lock:
-                    if (
-                        lanes.by_owner.get(lane.owner) is not lane
-                        or lane.inflight
-                        or lane.selected_root != root
-                        or _parked_selection(lane, root)
-                        or lane.engine
-                        and lane.engine.unconfirmed()
-                    ):
-                        continue
-                lanes.close_lane_engine(lane, "reviewed change in Build")
+            self.broker.controller.close_lane_if_idle(lane, reviewed_root=root)
 
     def _close_detached(self, root: str) -> None:
         broker = self.broker

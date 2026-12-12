@@ -16,7 +16,7 @@ def names(root):
     return [
         p
         for p in release.files(root, source=True)
-        if ("/" in p or p.endswith((".gbsproj", "gbdk.json")) or p == "cover.png")
+        if ("/" in p or catalog.descriptors.is_project_name(p) or p == "cover.png")
         and not p.startswith("build/")
         and not p.lower().endswith((".sav", ".gb", ".gbc", ".srm", ".state", ".ram"))
     ]
