@@ -42,7 +42,8 @@ export function installPlaybackHold() {
   let suspendedBeforeInput = false
 
   const sync = () => {
-    if (!reasons.size && !document.hidden) {
+    const held = reasons.size > 0 || document.hidden
+    if (!held) {
       const resumed = release?.()
 
       release = null
@@ -60,6 +61,11 @@ export function installPlaybackHold() {
         suspendedBeforeInput = true
         void audioContext.suspend().catch(() => {})
       }
+    }
+
+    if (document.hermretroPlaybackHeld !== held) {
+      document.hermretroPlaybackHeld = held
+      document.dispatchEvent(new CustomEvent('hermretro-playback-change'))
     }
   }
 

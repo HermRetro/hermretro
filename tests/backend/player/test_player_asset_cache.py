@@ -166,15 +166,21 @@ class PlayerAssetCache(unittest.TestCase):
         personal = self.home.home / "skins/supply-co"
         personal.mkdir(parents=True)
         skin = personal / "skin.png"
-        bundled = (skins.SKINS_DIR / "supply-co/skin.png").read_bytes()
-        skin.write_bytes(bundled)
+        bundled = (skins.SKINS_DIR / "supply-co/skin.webp").read_bytes()
+        (personal / "skin.webp").write_bytes(bundled)
         bridge = self.asset_url(self.demo, "bridge.js")
-        art = bridge.removesuffix("bridge.js") + "chromatic-supply-co.png"
+        art = bridge.removesuffix("bridge.js") + "chromatic-supply-co.webp"
         etag, _ = self.cached(art, "private, no-cache")
+        (personal / "skin.webp").unlink()
         skin.write_bytes(PNG)
         status, headers, body = fetch(art, headers={"If-None-Match": etag})
         self.assertEqual((status, headers["Cache-Control"], body), (200, "private, no-cache", PNG))
         self.assertNotEqual(headers["ETag"], etag)
+        replacement = (skins.SKINS_DIR.parents[1] / "art/cart-hermretro.png").read_bytes()
+        skin.write_bytes(replacement)
+        status, updated, body = fetch(art, headers={"If-None-Match": headers["ETag"]})
+        self.assertEqual((status, body), (200, replacement))
+        self.assertNotEqual(updated["ETag"], headers["ETag"])
         self.assertEqual(self.asset_url(self.demo, "bridge.js"), bridge)
         (personal / "skin.json").write_text('{"name":"Personal Cloud"}')
         new_bridge = self.asset_url(self.demo, "bridge.js")

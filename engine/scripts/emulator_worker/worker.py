@@ -148,6 +148,7 @@ class EmulatorWorker:
         start_frame = self.frame
         execution_started_ns = time.monotonic_ns()
         try:
+            need_every_frame = recording is not None or on_frame is not None
             for _ in range(frames):
                 if self.cancel_event.is_set():
                     raise SessionCancelled("The emulator operation was cancelled")
@@ -179,11 +180,19 @@ class EmulatorWorker:
                 self.sampled_buttons = set(self.active_buttons)
                 self.controller_dirty = False
                 self.restored_image = None
-                pixels = rgba_digest(self.current_image()) if recording is not None or on_frame is not None else None
+                if need_every_frame:
+                    screen = getattr(emulator, "screen", None)
+                    ndarray = getattr(screen, "ndarray", None) if screen is not None else None
+                    if ndarray is not None and getattr(ndarray, "shape", None) == (144, 160, 4) and getattr(ndarray, "flags", None) and ndarray.flags.c_contiguous:
+                        pixels = digest(memoryview(ndarray))
+                    else:
+                        pixels = rgba_digest(self.current_image())
+                else:
+                    pixels = None
                 if recording is not None:
                     recording.advanced(self.frame, initial=initial, pixels=pixels)
                     if recording.total_frames % recording.limits["sampleEveryFrames"] == 0:
-                        recording.record_frame(self.current_image(), reason="boot-periodic" if initial else "periodic")
+                        recording.record_frame(self.current_image(), reason="boot-periodic" if initial else "periodic", raw_hash=pixels)
                 if not alive:
                     raise RuntimeError("The emulator stopped while advancing frames")
                 if on_frame is not None and on_frame(self.frame, pixels):
@@ -191,7 +200,7 @@ class EmulatorWorker:
                 if until is not None and until():
                     break
             if recording is not None and not initial:
-                recording.record_frame(self.current_image(), reason="step-end")
+                recording.record_frame(self.current_image(), reason="step-end", raw_hash=pixels)
         finally:
             # Paused time is not execution; it accumulates on success and partial failure, never reset.
             self.execution_ns += time.monotonic_ns() - execution_started_ns

@@ -270,7 +270,7 @@ def clip(self, params: dict[str, Any]) -> dict[str, Any]:
         # Preserve legacy range selection and its explicit downsampling.
         start = bounded_integer(params.get("startFrame", min(branch["startingCondition"]["initialFrames"], last_evidence_frame)), "clip start frame", 0, last_evidence_frame)
         end = bounded_integer(params.get("endFrame", last_evidence_frame), "clip end frame (last retained evidence)", start, last_evidence_frame)
-        selected = [self.verified_evidence(item) for item in evidence if start <= item["frame"] <= end]
+        selected = [item for item in evidence if start <= item["frame"] <= end]
         selected = list({item["frame"]: item for item in selected}.values())
         if not selected:
             raise ValueError("The requested clip interval has no recorded frames")
@@ -279,6 +279,7 @@ def clip(self, params: dict[str, Any]) -> dict[str, Any]:
                 selected = [selected[-1]]
             else:
                 selected = [selected[round(index * (len(selected) - 1) / (max_frames - 1))] for index in range(max_frames)]
+        selected = [self.verified_evidence(item) for item in selected]
         segments.append((selected, end))
     else:
         # Same-frame input edges are deduplicated within a cut, not across cuts: repeated ranges repeat images.

@@ -36,7 +36,7 @@ export function mountDeviceColors(element, base, shown) {
     image.setAttribute("aria-hidden", "true");
     image.draggable = false;
     if (color.id === "supply-co") image.style.cssText = "top:-16.37%;left:-66.3%;width:230.55%;height:135.02%";
-    image.src = new URL(`assets/devices/chromatic-${color.id}.${color.id === "supply-co" ? "png" : "webp"}`, base).href;
+    image.src = new URL(`assets/devices/chromatic-${color.id}.webp`, base).href;
     try {
       await image.decode();
       if (generation !== colorGeneration) return;

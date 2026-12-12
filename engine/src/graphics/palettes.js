@@ -76,11 +76,14 @@ function blendColors(first, second) {
     .join("")
     .toUpperCase();
 }
-export function chromaticDisplayColor(red, green, blue) {
+export function chromaticDisplayColor(red, green, blue, output = [], offset = 0) {
   const r = red >> 3,
     g = green >> 3,
     b = blue >> 3;
-  return [(r * 13 + g * 2 + b) >> 1, (g * 3 + b) << 1, (r * 3 + g * 2 + b * 11) >> 1];
+  output[offset] = (r * 13 + g * 2 + b) >> 1;
+  output[offset + 1] = (g * 3 + b) << 1;
+  output[offset + 2] = (r * 3 + g * 2 + b * 11) >> 1;
+  return output;
 }
 function spritePaletteView(palette) {
   const colors = validColors(palette.colors);

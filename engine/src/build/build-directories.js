@@ -138,6 +138,32 @@ export async function gameBringsCompilerInput(projectDirectory) {
     throw error;
   }
 }
+const TOOLCHAIN_DIGEST_CACHE = new Map();
+
+async function statSignature(parts) {
+  const rows = [];
+  const walk = async (candidate) => {
+    const metadata = await lstat(candidate);
+    if (metadata.isSymbolicLink()) return false;
+    if (metadata.isDirectory()) {
+      rows.push(`d:${candidate}:${metadata.dev}:${metadata.ino}:${metadata.mtimeMs}:${metadata.ctimeMs}`);
+      const entries = (await readdir(candidate)).sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+      for (const entry of entries) {
+        if (!(await walk(path.join(candidate, entry)))) return false;
+      }
+    } else if (metadata.isFile()) {
+      rows.push(
+        `f:${candidate}:${metadata.dev}:${metadata.ino}:${metadata.size}:${metadata.mtimeMs}:${metadata.ctimeMs}`,
+      );
+    }
+    return true;
+  };
+  for (const part of parts) {
+    if ((await realpath(part)) !== part || !(await walk(part))) return undefined;
+  }
+  return rows.join("\n");
+}
+
 // The compiler, by content: the CLI, its build worker, GB Studio's engine and this computer's GBDK. A different one
 // drops the cache. Undefined when GB Studio is not laid out as expected or holds a link (its target could change).
 async function sharedBuildToolchain(gbStudioCli) {
@@ -148,6 +174,16 @@ async function sharedBuildToolchain(gbStudioCli) {
     path.join(studio, "appData", "engine"),
     path.join(studio, "buildTools", `${process.platform}-${process.arch}`),
   ];
+  let signature;
+  try {
+    signature = await statSignature(parts);
+  } catch (error) {
+    if (isSystemError(error, "ENOENT")) return undefined;
+    throw error;
+  }
+  if (signature === undefined) return undefined;
+  const cached = TOOLCHAIN_DIGEST_CACHE.get(gbStudioCli);
+  if (cached && cached.signature === signature) return cached.digest;
   const hash = createHash("sha256");
   const add = async (candidate) => {
     const metadata = await lstat(candidate);
@@ -171,7 +207,10 @@ async function sharedBuildToolchain(gbStudioCli) {
     if (isSystemError(error, "ENOENT")) return undefined;
     throw error;
   }
-  return hash.digest("hex");
+  const digest = hash.digest("hex");
+  if (TOOLCHAIN_DIGEST_CACHE.size >= 4) TOOLCHAIN_DIGEST_CACHE.clear();
+  TOOLCHAIN_DIGEST_CACHE.set(gbStudioCli, { signature, digest });
+  return digest;
 }
 async function sharedCacheState(directory, state = new Map()) {
   let entries;
@@ -202,7 +241,13 @@ export async function claimSharedBuildDirectory(projectRoot, projectFile, gbStud
   const toolchain = await sharedBuildToolchain(gbStudioCli);
   if (toolchain === undefined) return undefined;
   const uid = process.getuid();
-  const temporaryParent = await selectTrustedTemporaryParent(projectRoot);
+  // When the broker gave this worker an ephemeral per-worker TMPDIR (hrt-<pid>-* on macOS or long TMPDIRs), place the
+  // persistent shared _gbscache under /tmp instead so it survives worker idle restarts.
+  let temporaryParent = await selectTrustedTemporaryParent(projectRoot);
+  if (/^hrt-\d+-/.test(path.basename(temporaryParent))) {
+    const persistent = await trustedTemporaryParent("/tmp", projectRoot);
+    if (persistent !== null && !persistent.includes("src")) temporaryParent = persistent;
+  }
   const name = createHash("sha256").update(`${uid}\0${projectFile}`).digest("hex").slice(0, 6);
   const directory = path.join(temporaryParent, `gbs_${name}`);
   try {
@@ -288,13 +333,15 @@ async function keepOnlyEngineObjects(shared) {
         if (name !== "data") await collect(name);
       } else if (/\.[cs]$/.test(entry.name) && (await exists(path.join(shared.engineSources, name)))) {
         const object = await readFile(path.join(build, "obj", `${entry.name.slice(0, -2)}.o`)).catch(() => undefined);
-        if (object) engineObjects.add(object.toString("base64"));
+        if (object) engineObjects.add(`${object.length}:${createHash("sha256").update(object).digest("hex")}`);
       }
     }
   };
   await collect("");
   for (const file of (await sharedCacheState(path.join(shared.directory, SHARED_BUILD_CACHE))).keys()) {
-    if (!engineObjects.has((await readFile(file)).toString("base64"))) await rm(file, { force: true });
+    const cached = await readFile(file);
+    if (!engineObjects.has(`${cached.length}:${createHash("sha256").update(cached).digest("hex")}`))
+      await rm(file, { force: true });
   }
 }
 // GB Studio sets these only when a project setting asks for one, and its keys include the whole environment: an
@@ -302,6 +349,9 @@ async function keepOnlyEngineObjects(shared) {
 const GB_STUDIO_BUILD_MODES = ["COLOR", "SGB", "BATTERYLESS", "DEBUG"];
 export function sharedBuildEnvironment(environment) {
   const output = { ...environment };
+  // GB Studio hashes the environment. Lease descriptor numbers belong only to this worker.
+  delete output.HERMRETRO_COPY_LEASE_FD;
+  delete output.HERMRETRO_CLI_LEASE_FD;
   for (const name of GB_STUDIO_BUILD_MODES) delete output[name];
   return output;
 }

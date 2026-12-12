@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 3ae05747c4aa63c7cf8a6878a9f8bcad80c3ac970e98c1f68e36729814cf64bf
- * body: sha256 20c24811edd0dc3752d1e8069f44f195cc078f634238fdc9f02d294b7706c226
+ * sources: sha256 c501a859ef0fda634573799239038f9de4d4846ab670a4e95ea3ac964668ce56
+ * body: sha256 522c63e230511d946170f262307d7a4db334bd70de1a7a9f768ad8b291dc0863
  */
 (() => {
   // page/shared/player/protocol.js
@@ -667,7 +667,8 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     let release = null;
     let suspendedBeforeInput = false;
     const sync = () => {
-      if (!reasons.size && !document.hidden) {
+      const held = reasons.size > 0 || document.hidden;
+      if (!held) {
         const resumed = release?.();
         release = null;
         if (resumed && suspendedBeforeInput && !player.audio.started) {
@@ -682,6 +683,10 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
           void audioContext.suspend().catch(() => {
           });
         }
+      }
+      if (document.hermretroPlaybackHeld !== held) {
+        document.hermretroPlaybackHeld = held;
+        document.dispatchEvent(new CustomEvent("hermretro-playback-change"));
       }
     };
     addEventListener(RUNTIME_READY, ({ detail }) => {
@@ -713,6 +718,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   var RUNTIME_READY2 = "hermretro-player-runtime";
   var RESTART = '.codex-game-view [data-action="restart"]';
   var SAVING = "battery-save";
+  var HIDDEN = "pagehide";
   function batterySave({ save, saveRevision }, hold3) {
     if (save === void 0) {
       return null;
@@ -760,9 +766,9 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       }
       return running ?? Promise.resolve(true);
     };
-    const flush = () => {
+    const flush = (reason = SAVING) => {
       const pending = running;
-      hold3(SAVING, true);
+      hold3(reason, true);
       if (vm?.extRamUpdated) {
         vm.extRamUpdated = false;
         vm.updateExtRam();
@@ -773,7 +779,10 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     addEventListener(RUNTIME_READY2, ({ detail }) => {
       vm = detail.vm;
     }, { once: true });
-    addEventListener("pagehide", flush);
+    addEventListener("pagehide", () => void flush(HIDDEN));
+    addEventListener("pageshow", (event) => {
+      if (event.persisted) hold3(HIDDEN, false);
+    });
     let restarting = false;
     document.addEventListener("click", (event) => {
       const restart = event.target?.closest?.(RESTART);
