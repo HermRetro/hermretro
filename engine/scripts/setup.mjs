@@ -15,6 +15,7 @@ import {
   SUPPORTED_SETUP_PLATFORMS,
   UV_RELEASES,
 } from "./dependency-catalog.mjs";
+import { cleanupSetup, failedPartial } from "./setup-cleanup.mjs";
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Keep the existing ownership schema so explicitly selected legacy roots remain reusable.
@@ -600,6 +601,18 @@ export async function applySetup(options = {}) {
     await persist();
     // Only initialize shared configuration if a component actually needs installation.
     let environment;
+    async function reusable(id, prior) {
+      if (
+        prior &&
+        (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id] || prior.status !== "ready")
+      )
+        return false;
+      if (!prior?.primarySha256 || id === "desktop") return true;
+      return hashFile(primaryFile(id, targets[id], platform)).then(
+        (hash) => hash === prior.primarySha256,
+        () => false,
+      );
+    }
     async function installChain(ids) {
       let emulatorCheck;
       for (const component of plan.components.filter(({ id }) => ids.includes(id))) {
@@ -627,7 +640,7 @@ export async function applySetup(options = {}) {
         run.components.push(entry);
         onProgress({ phase: id, message: `Checking ${id}` });
         const receiptPath = path.join(receiptRoot, `${id}.json`);
-        let prior;
+        let prior, createdPartial;
         try {
           await noLinks(targets[id]);
           prior = await jsonFile(receiptPath);
@@ -635,7 +648,11 @@ export async function applySetup(options = {}) {
             throw new Error(`Invalid ${id} ownership receipt; it was not replaced.`);
           let report = await detect(reportOptions);
           // A healthy existing emulator needs no installer-only uv installation.
-          if (id === "uv" && metadataReady(report, "emulator")) {
+          if (
+            id === "uv" &&
+            metadataReady(report, "emulator") &&
+            (await reusable("emulator", await jsonFile(path.join(receiptRoot, "emulator.json"))))
+          ) {
             const checked = await probe(report, { probes: ["emulator-import"], signal });
             entry.probes = checked.probeResults;
             assertProbeCleanup(checked);
@@ -649,13 +666,7 @@ export async function applySetup(options = {}) {
           let ready = metadataReady(report, id) && !(id === "cli" && options.buildFromSource);
           // A receipt left by an install that did not finish names no component to reuse: what detection found may be
           // another copy (a desktop application's CLI), or the one that install was replacing.
-          if (ready && ["installing", "prepared", "failed", "cancelled"].includes(prior?.status)) ready = false;
-          if (ready && prior?.primarySha256 && id !== "desktop") {
-            ready = await hashFile(primaryFile(id, targets[id], platform)).then(
-              (hash) => hash === prior.primarySha256,
-              () => false,
-            );
-          }
+          if (ready) ready = await reusable(id, prior);
           const namedProbe =
             id === "cli"
               ? "cli-version"
@@ -712,6 +723,8 @@ export async function applySetup(options = {}) {
           };
           await atomicJson(receiptPath, intent);
           Object.assign(entry, { status: "installing", stageRoot });
+          // Persist the attempt before touching any prefix, including retries that are later paused.
+          if (id === "uv" || id === "gbdk") entry.archiveSha256 = component.sources[0].sha256;
           await persist();
           onProgress({ phase: id, message: `Preparing ${id} in the selected dependency root` });
           const context = {
@@ -726,6 +739,9 @@ export async function applySetup(options = {}) {
             platform,
             arch,
             signal,
+            onPartialCreated(info) {
+              createdPartial = info;
+            },
             onProgress(event) {
               onProgress(event);
               if (entry.status !== "installing") return;
@@ -835,6 +851,9 @@ export async function applySetup(options = {}) {
             error: serializedError(error),
             completedAt: new Date().toISOString(),
           });
+          if (entry.status === "failed" && createdPartial && entry.archiveSha256) {
+            entry.failedPartial = await failedPartial(root, entry.archiveSha256, createdPartial).catch(() => undefined);
+          }
           if (entry.error.execution?.exitObserved === false) run.unsafeToRetry = true;
           const current = await jsonFile(receiptPath).catch(() => undefined);
           if (current?.runId === runId)
@@ -880,6 +899,8 @@ export async function applySetup(options = {}) {
             "A stale setup lock is never stolen or used to kill a process. Verify its recorded owner has ended before preserving/moving that lock.",
           ];
     await persist();
+    // The journal is authoritative. Housekeeping cannot turn a completed installation into a failure.
+    if (!options.buildFromSource) await cleanupSetup(run, targets, jsonFile, signal).catch(() => {});
   } catch (error) {
     run.status = cancelled() ? "cancelled" : "partial";
     run.error = serializedError(error);
