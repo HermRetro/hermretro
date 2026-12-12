@@ -100,3 +100,21 @@ class StagedSetup(FirstRunFixture):
         self.doctor.side_effect = replace_operation
         self.assertEqual(self.probe()["code"], "SETUP_CHANGED")
         self.assertFalse(self.rpc({})["build_ready"])
+
+    def test_completed_studio_rechecks_full_receipts_without_an_extra_compiler_read(self):
+        self.choices()
+        verify = {"action": "verify", **self.args}
+        self.assertEqual(self.rpc(verify)["state"], "ready")
+
+        def replace_receipt(_params):
+            receipts = paths.setup_root() / "receipts"
+            receipts.mkdir(exist_ok=True)
+            (receipts / "gbdk.json").write_text("{}")
+            return self.doctor.return_value
+
+        self.doctor.side_effect = replace_receipt
+        with mock.patch.object(store, "tool_identity", wraps=store.tool_identity) as identity:
+            self.assertEqual(self.rpc(verify)["code"], "SETUP_CHANGED")
+        self.assertNotIn(mock.call(build_only=True), identity.call_args_list)
+        self.assertEqual(identity.call_args_list.count(mock.call(build_only=False)), 2)
+        self.assertEqual(self.rpc({})["state"], "repair")

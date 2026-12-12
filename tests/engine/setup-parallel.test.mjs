@@ -102,3 +102,35 @@ test("journal failure does not release the lock while a sibling is still prepari
   assert.ok(result.error);
   assert.ok(!(await readdir(root)).includes(".setup-lock"));
 });
+
+test("concurrent transfer snapshots drain before the final journal", async t => {
+  const { options, stage, root } = await fixture(t);
+  const ready = Promise.withResolvers();
+  const callbacks = [];
+  const result = await applySetup({ ...options, installComponent: async (id, context) => {
+    if (id === "uv" || id === "gbdk") {
+      callbacks.push(context.onProgress);
+      context.onProgress({phase:"downloading",bytes:12,total:36,rate:400});
+      if (callbacks.length === 2) ready.resolve();
+      await ready.promise;
+      context.onProgress({phase:"extract-start"});
+    }
+    return stage(id, context);
+  }});
+  assert.equal(result.status, "complete");
+  for (const report of callbacks) report({phase:"downloading",bytes:0});
+  const journal = JSON.parse(await readFile(path.join(root, "last-run.json")));
+  assert.equal(journal.activityVersion,1);
+  assert.deepEqual(journal.components, JSON.parse(JSON.stringify(result.components)));
+  assert.ok(journal.components.every(item=>item.status==="prepared"));
+});
+
+test("the bundled playtesting lock pins the catalog and all imported dependencies", async () => {
+  const {parseResolvedRequirements} = await import("../../engine/scripts/setup-components.mjs");
+  const source = await readFile(new URL("../../engine/scripts/emulator-wheels.lock",import.meta.url),"utf8");
+  const packages = parseResolvedRequirements(source);
+  assert.deepEqual(packages.map(item=>item.name).sort(),["numpy","pillow","pyboy","pysdl2","pysdl2-dll"]);
+  assert.ok(packages.every(item=>item.allowedDistributionSha256.length));
+  assert.throws(()=>parseResolvedRequirements(source.replace(/pyboy==[\d.]+/,"pyboy==0.0.1")),{code:"INCOMPATIBLE_COMPONENT"});
+  assert.throws(()=>parseResolvedRequirements(source+"other==1\n"),{code:"INVALID_REQUIREMENTS"});
+});
