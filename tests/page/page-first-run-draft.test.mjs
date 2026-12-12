@@ -7,6 +7,12 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   scenario.storage.buildModel = { provider: 'example', model: 'Example 1', effort: 'high' }
   const clock = holdTimers()
   const sent = []
+  let pausedParts = {
+    gbdk: { state: 'done', status: 'prepared' },
+    cli: { state: 'failed', status: 'cancelled', error: 'Download aborted' },
+    uv: { state: 'failed', status: 'not-run', error: 'cancelled' },
+    emulator: { state: 'failed', status: 'not-run', error: 'cancelled' }
+  }
   let operation = 'one', state = 'running', verified = false
   scenario.byMethod['plugin.hermretro.first_run'] = params => {
     if (params.action) sent.push(params.action)
@@ -25,14 +31,12 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
       assert.equal(params.run_id, operation)
       state = 'cancelled'
     }
-    const parts = state === 'cancelled' ? {
-      cli: { state: 'failed', status: 'cancelled', error: 'Download aborted' },
-      uv: { state: 'failed', status: 'not-run', error: 'cancelled' },
-      emulator: { state: 'failed', status: 'not-run', error: 'cancelled' }
-    } : { cli: { state: state === 'failed' ? 'failed' : 'running', error: 'Compiler interrupted' } }
+    const components = state === 'cancelled' ? pausedParts : {
+      gbdk: { state: 'done' }, cli: { state: state === 'failed' ? 'failed' : 'running', error: 'Compiler interrupted' }
+    }
     return { ok: true, install: { state, run_id: operation, fraction: .32,
       error: state === 'cancelled' ? 'The install was cancelled.' : null,
-      run: { components: { gbdk: { state: 'done' }, ...parts } } } }
+      run: { components } } }
   }
   const doc = dom.window.document
   const field = () => doc.querySelector('.cs-b-new textarea')
@@ -64,6 +68,27 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   })
   await click('Resume install')
   await settle()
+  pausedParts = {
+    gbdk: { state: 'failed', status: 'failed', error: 'GBDK download failed' },
+    cli: { state: 'failed', status: 'blocked', error: 'gbdk did not become ready' },
+    uv: { state: 'failed', status: 'cancelled', error: 'Download aborted' },
+    emulator: { state: 'failed', status: 'not-run', error: 'cancelled' }
+  }
+  await click('Installing 32%')
+  await click('Pause')
+  await settle()
+  check('pausing a later download keeps earlier failures and blocked dependencies visible', () => {
+    assert.equal(doc.querySelector('.cs-fr-chip').textContent, 'Paused')
+    shows('GBDKFailed')
+    shows('GB StudioBlocked')
+    shows('uvPaused')
+    shows('Python and PyBoyWaiting')
+    assert.equal(doc.querySelector('.cs-fr-install [role=alert]')?.textContent, 'GBDK download failed')
+    shows('Resume install')
+    hides('Retry GBDK')
+  })
+  await click('Resume install')
+  await settle()
   state = 'failed'
   await clock.fire()
   await click('Install failed')
@@ -73,7 +98,7 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   await settle()
   check('pause, resume and retry preserve the idea and prior decisions', () => {
     assert.equal(field().value, idea)
-    assert.deepEqual(sent, ['retry_install', 'retry_install'])
+    assert.deepEqual(sent, ['retry_install', 'retry_install', 'retry_install'])
     hides('Compiler interrupted')
   })
   field().focus()
@@ -87,7 +112,7 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
     assert.deepEqual([field().selectionStart, field().selectionEnd], [2, 5])
     assert.equal(doc.querySelector('[data-mode=plan]').getAttribute('aria-checked'), 'true')
     assert.equal(doc.querySelector('.cs-b-send').disabled, false)
-    assert.deepEqual(sent, ['retry_install', 'retry_install', 'verify'])
+    assert.deepEqual(sent, ['retry_install', 'retry_install', 'retry_install', 'verify'])
     assert.ok(!scenario.calls.some(call => call.includes('chat.send')))
   })
 })

@@ -2,15 +2,16 @@ import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { repairable } from './route.js'
 
 export const component = { gbdk: 'GBDK', cli: 'GB Studio', uv: 'uv', emulator: 'Python and PyBoy' }
-const labels = { done: 'Ready', running: 'Installing', pending: 'Waiting', paused: 'Paused', failed: 'Failed' }
+const labels = { done: 'Ready', running: 'Installing', pending: 'Waiting', paused: 'Paused', blocked: 'Blocked', failed: 'Failed' }
 
-// The installer groups cancelled and unstarted components under failed. Keep their original meaning here.
+// A paused run can include an earlier failed tool and its blocked dependents.
 function componentState(progress, id) {
   if (progress?.state === 'done') return 'done'
   const part = progress?.run?.components?.[id]
+  if (part?.status === 'blocked') return 'blocked'
   if (part?.status === 'not-run') return 'pending'
   const state = part?.state ?? (id === progress?.current ? 'running' : 'pending')
-  if (progress?.state === 'cancelled' && (state === 'running' || state === 'failed')) return 'paused'
+  if (progress?.state === 'cancelled' && (part?.status === 'cancelled' || state === 'running')) return 'paused'
   return state
 }
 
@@ -50,7 +51,9 @@ export function InstallStatus({ flow, onBuild }) {
     try { await fn(); flow.reload() } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
   const action = (text, fn, disabled = false) => jsx('button', { type: 'button', disabled: busy || disabled, onClick: () => void act(fn), children: text }, text)
-  const problem = error || flow.error || (retry && progress.state !== 'cancelled' && (progress.run?.components?.[failed]?.error || progress.error))
+  const paused = progress?.state === 'cancelled'
+  const failure = failed && progress.run.components[failed].error
+  const problem = error || flow.error || (retry && (failure || (!paused && progress.error)))
   if (flow.state === 'ready' && onBuild) return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
   return jsxs('div', { className: 'cs-fr-install', ref, onKeyDown: event => {
     if (event.key === 'Escape') { setOpen(false); ref.current?.firstElementChild?.focus() }
@@ -69,7 +72,7 @@ export function InstallStatus({ flow, onBuild }) {
       }),
       problem && jsx('p', { role: 'alert', children: problem }),
       blocked ? jsx('button', { type: 'button', onClick: flow.reload, children: 'Check again' }) : retry
-        ? action(failed ? 'Retry ' + component[failed] : 'Resume install', () => flow.request('retry_install'))
+        ? action(failed && !paused ? 'Retry ' + component[failed] : 'Resume install', () => flow.request('retry_install'))
         : progress?.state === 'running' && progress.run_id === data.operation && action('Pause', flow.cancel, !!progress.cancel_requested_at),
       repairable(data) && action('Repair studio profile', () => flow.request('repair_profile', {}, 240_000))
     ] })
