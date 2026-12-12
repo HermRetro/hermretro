@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("release", ROOT / "tools" / "release.py")
 release = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(release)
+from releasing import versions
 
 
 class Versions(unittest.TestCase):
@@ -31,8 +32,8 @@ class Versions(unittest.TestCase):
         tags = ["v1.2.4-rc.1", "v1.2.4-rc.2", "v1.2.5-rc.7", "v1.2.3"]
         self.assertEqual(release.next_rc(tags, "1.2.4"), "v1.2.4-rc.3")
         self.assertEqual(release.next_rc(tags, "1.2.6"), "v1.2.6-rc.1")
-        self.assertEqual(release.last_rc(tags, "1.2.4"), "v1.2.4-rc.2")
-        self.assertIsNone(release.last_rc(tags, "1.2.6"))
+        self.assertEqual(versions.last_rc(tags, "1.2.4"), "v1.2.4-rc.2")
+        self.assertIsNone(versions.last_rc(tags, "1.2.6"))
 
     def test_the_version_change_touches_only_the_version_line(self):
         manifest = "name: hermretro\nversion: 1.2.3  # the one version\ndescription: version: not this one\n"
@@ -101,6 +102,7 @@ class Rehearsal(unittest.TestCase):
 
         for context in (
             mock.patch.object(release, "run", fake_run),
+            mock.patch.object(versions, "run", fake_run),
             mock.patch.object(release.checks, "apple_source", return_value="fresh"),
             mock.patch.object(
                 release.checks, "verified", side_effect=lambda *args: json.loads(json.dumps(self.evidence))
