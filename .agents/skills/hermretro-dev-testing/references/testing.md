@@ -504,6 +504,13 @@ while that chat ran, else none; a session the stopped chat left open ends when t
 fixture database (`tests/tools/dev/test_bench.py`) and, for `run`, a stand-in gateway and `hermes`
 (`tests/tools/dev/test_bench_run.py`): no test reloads or reaches the real gateway.
 
+In the per-game breakdown, `large cache drops` flags consecutive model calls where at least 20,000
+tokens of the previous cache read fall outside the current read and write counts, after capping the
+previous read at the current input length. The total is all uncached input on the flagged calls,
+including new text. It does not measure recoverable savings. Check those call numbers against the
+tool results. Replacing older images can change a cached prefix even when prompt length barely
+changes. Compare the same route with native contact sheets and fewer intermediate observations.
+
 `python tools/dev bench compare` sets a run (`--run <folder>`, default the newest) beside an earlier one
 (`--against <folder>`, default the newest finished run that started before it in the same folder, by `run.json`'s
 start, and made exactly its games), each named with the kind its games were asked in (`C` or `GB Studio`; a run

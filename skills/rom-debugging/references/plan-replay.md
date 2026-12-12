@@ -106,3 +106,23 @@ Bound recordings stay in `artifacts/playtests/`: never archive or delete one,
 and record check runs with a smaller budget
 (`recording:{"maxBytes":16777216}`, 16 MiB) so the folder's 1 GiB of reserved budgets
 holds them all (see [recording limits](recorded-playtesting.md#limits-archives-and-sharing)).
+
+## Reuse an approach
+
+End a step before paths differ. Save the boot's recording path and that step's
+`recordingSpan.branchId` and `toActionIndex` (action index, not frame). Finish and stop the
+original run. Replay to that decision on the same ROM, substituting the saved values.
+
+```text
+chromatic_emulator_replay {"romPath":"<ROM>","recordingPath":"<source>","branchId":"branch-0001","toActionIndex":42,"includeImages":false}
+```
+
+Check `replay.status` is `matched` and `replay.replayedActions` reached the index. Investigate
+divergence before continuing. Buttons remain held. Batch the alternative, e.g. release and jump.
+
+```text
+chromatic_emulator_step {"inputs":[{"buttons":[],"frames":1},{"buttons":["right","a"],"frames":24,"sample":true},{"buttons":["right"],"frames":32}],"imageLayout":"contact-sheet","scale":1}
+```
+
+Verify the outcome. Stop and bind passing checks to the new recording and its own span.
+Keep F1 separate and uninterrupted.

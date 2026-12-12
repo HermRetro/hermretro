@@ -30,9 +30,10 @@ Never create a project just to answer a question.
 
 ## Scope a new game
 
-Plan the length and progression in the list or brief. Respect short formats. For a full arcade game
-of unspecified length, suggest about 90 seconds of active play. Teach a move, vary the decision,
-then combine familiar challenges in the finale using existing assets.
+Put a target for active play in the list or brief. Respect a requested short format. For a full
+arcade game of unspecified length, suggest about 90 seconds. Use that starting point in unattended
+builds too. Budget time per level before layout. Teach a move, vary the decision, then combine
+familiar challenges in the finale using existing assets.
 
 Distinguish goals from totals. If six of nine cells open a gate, show progress to six, then the
 actual count with an unlock cue. Keep counting extras.
@@ -60,8 +61,9 @@ root. Load templates individually, e.g.
    tuning, assumptions and approval (who, date, revision). Record one to three categories and whether the
    user named them. Approval of your suggestion does not count as naming it.
 2. Link ordered [backlog](templates/BACKLOG.md) items to the brief and [test plan](templates/TEST-PLAN.md).
-   Give each check an ID, Given/When/Then, evidence and a playable route. For example, approach a three-seed
-   gate with two seeds, verify it stays locked, then reach the third and return. Design routes before layouts.
+   Give each check an ID, Given/When/Then, evidence and a playable route. Plan a shared approach
+   before layout. For example, approach a three-seed gate with two. Branch before the last
+   pickup to test rejection, entry and any reachable surplus.
    Use [level design](references/game-design.md) when shaping a challenge.
    Check [solvability](references/solvability.md) for every gate, hazard, landing and restart.
 3. Keep failing checks and evidence. Log proposed changes in [decisions](templates/DECISIONS.md), including

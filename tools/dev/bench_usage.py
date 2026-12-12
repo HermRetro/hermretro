@@ -18,6 +18,7 @@ import sqlite3
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
@@ -35,6 +36,7 @@ API_CALL = re.compile(
 )
 UNLOGGED = -1  # the input or output of a call whose provider returned no usage (Hermes logs `in=? out=?`)
 CACHE_READ, CACHE_WRITE = re.compile(r" cache=(\d+)/"), re.compile(r" write=(\d+)")
+LARGE_CACHE_DROP = 20_000  # tokens of previously cached input now outside both logged cache bands
 SYSTEM = "system prompt and tool schemas"
 CARRIED = "compaction summary and kept messages"
 MODEL = "the model's own text and thinking"
@@ -274,6 +276,16 @@ class Queue:
         return self.logged[self.next - 1]
 
 
+def cache_drops(logged: list[ApiCall]) -> list[ApiCall]:
+    """Ignore growth, a shorter prompt, cache writes and a resumed process restarting the call count."""
+    return [
+        call
+        for previous, call in pairwise(logged)
+        if call.number == previous.number + 1
+        and min(previous.read, call.input) - call.read - call.write >= LARGE_CACHE_DROP
+    ]
+
+
 def where_it_went(found: Usage | None, why: str | None = None, shown: int = 10) -> list[str]:
     if found is None:
         return [f"  where it went: unknown ({why or 'not split'})"]
@@ -284,4 +296,9 @@ def where_it_went(found: Usage | None, why: str | None = None, shown: int = 10) 
         lines.append(
             f"    {name}: {made}{source.entered / 1000:.0f}k tokens in, ${source.cost:.2f} ({source.cost / total:.0%})"
         )
+    if drops := cache_drops(found.calls):
+        uncached = sum(call.input - call.read - call.write for call in drops)
+        numbers = ", ".join(f"#{call.number}" for call in drops[:10])
+        more = f" and {len(drops) - 10} more" if len(drops) > 10 else ""
+        lines.append(f"  large cache drops at {numbers}{more} ({uncached:,} uncached input tokens on those calls)")
     return lines

@@ -33,21 +33,26 @@ Boot and observe. Sample frames 11 and 12 of a rightward move, add A for two fra
 ```text
 chromatic_emulator_run {"romPath":"<absolute ROM outputPath returned by the build>","restart":true,"initialFrames":120}
 chromatic_emulator_observe {}
-chromatic_emulator_step {"inputs":[{"buttons":["right"],"frames":11,"sample":true},{"buttons":["right"],"frames":1,"sample":true},{"buttons":["right","a"],"frames":2},{"buttons":[],"frames":1}]}
+chromatic_emulator_step {"inputs":[{"buttons":["right"],"frames":11,"sample":true},{"buttons":["right"],"frames":1,"sample":true},{"buttons":["right","a"],"frames":2},{"buttons":[],"frames":1}],"imageLayout":"contact-sheet","scale":1}
 ```
 
 Each input gives the full held set. Repeated buttons stay held. Use `[]` to release, advancing at least
-one frame. Combine up to 64 inputs and 3,600 frames per step. Hermes drops duplicate identical calls in
-one turn. Sample key transitions and let fades finish. Check control response, a missed action, damage,
+one frame. Batch known moves up to the next decision (64 inputs, 3,600 frames, 8 samples including
+the last). Hermes drops duplicate identical calls in one turn. For several samples use one labelled
+sheet as above. For known travel with a state check use `includeImages:false`. Keep images for
+visual checks and uncertain outcomes. Let fades finish. Check control response, a missed action, damage,
 retry, lost progress and whether the goal is readable. Watch a dangerous pattern for a full cycle.
 
 Before testing a new game, changed mechanic or bug fix, open [playtest questions](references/quality.md).
-Test the genre's likeliest shortcut. After fixes or tuning, repeat each failing sequence exactly and
-play the intended route on the final ROM. Bind passing checks. Log expected and actual results in
-the plan. For visual checks, name both consecutive frames and what stayed visible or disappeared.
+Test the genre's likeliest shortcut. For alternatives, end a recorded step just before inputs differ
+and [replay that approach](references/plan-replay.md#reuse-an-approach). After fixes or tuning,
+repeat each failing sequence exactly and play the intended route on the final ROM. Bind passing
+checks. Log expected and actual results in the plan. For visual checks, name both consecutive
+frames and what stayed visible or disappeared.
 Without a plan use `tested` and report gaps in `untested`. Check changed art for contrast and clipping in play.
 
-- **GB Studio**. Use [stepped play](references/stepped-playtesting.md) for scene, variable and script state.
+- **GB Studio**. Use [stepped play](references/stepped-playtesting.md) with source `until` for
+  uncertain timing and `watch` for scene or counter changes instead of repeated short steps.
   Match source artifacts to the running build. Use [diagnostics](references/emulation-and-regression.md)
   for graphics, memory and audio and [cartridge limits](references/hardware-and-cartridge.md) for headers.
 - **C**. Play `build/game.gbc`. Use `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`
