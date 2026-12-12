@@ -5,11 +5,11 @@ await runScenario(async ({ scenario, render, check, shows, hides, act, click, se
   const clock = holdTimers(100)
   const progress = Promise.withResolvers()
   const inventory = Promise.withResolvers()
-  let admitted = false
+  let attempts = 0
   let committed = false, finished = false, refreshed = false
   const first = {
     ok: true, state: 'installing', profile_state: 'owned', studio_route: true, installation: 'here',
-    session: 'new', snapshot: 's', operation: 'op', admitted: true, build_ready: false,
+    session: 'new', snapshot: 's', operation: 'op', admitted: false, build_ready: false,
     provider_decision: 'pending', image_decision: 'skipped'
   }
   const providers = [{provider:'one', label:'Example', sources:[{id:'k', kind:'api_key', profile:'work', models:[]}]}]
@@ -17,11 +17,16 @@ await runScenario(async ({ scenario, render, check, shows, hides, act, click, se
   scenario.byMethod['plugin.hermretro.install'] = params => {
     assert.equal(params.progress_only, true)
     if (finished) return {ok:false, error:'Offline'}
-    if (admitted) return {ok:true, install:{state:'running', run_id:'op'}}
+    if (first.admitted) return {ok:true, install:{state:'running', run_id:'op'}}
     return progress.promise
   }
   scenario.byMethod['plugin.hermretro.first_run'] = params => {
-    if (params.action === 'install') return {ok:false, code:'DISK_SPACE', error:'Insufficient space'}
+    if (params.action === 'install') {
+      assert.equal(params.operation, first.operation)
+      if (++attempts === 1) return {ok:false, code:'NO_SPACE', error:'Insufficient space'}
+      first.admitted = true
+      return {ok:true, install:{state:'running', run_id:first.operation}}
+    }
     if (params.action === 'manage_providers') return {...first, visit:'v'}
     if (params.action === 'discover_providers') {
       if (committed) return inventory.promise
@@ -58,11 +63,14 @@ await runScenario(async ({ scenario, render, check, shows, hides, act, click, se
     hides('Pause')
     assert.ok(doc.querySelector('[aria-label="Remove Example"]'))
   })
-  admitted = true
+  assert.equal(attempts, 1)
   await click('Check again')
   await settle()
-  hides('Insufficient space')
-  shows('Pause')
+  check('Check again retries admission once on the same operation', () => {
+    assert.equal(attempts, 2)
+    hides('Insufficient space')
+    shows('Pause')
+  })
   await click('Import 1 provider')
   await settle()
   check('the destination catalog loads while the post-import scan is pending', () => {
