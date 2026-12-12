@@ -68,7 +68,7 @@ def lookup(data, number):
     raise JobError("UNKNOWN_PR", "Choose a pull request from this game.")
 
 
-def feedback_text(author, body):
+def feedback_body(author, body):
     """Keep the visible review, even when a bot puts more than 1,000 characters of state before it."""
     text = str(body or "")
     if author.endswith("[bot]"):
@@ -78,9 +78,20 @@ def feedback_text(author, body):
             # Older records can end mid-comment, before the summary and its status.
             summary = re.search(r"<summary>(.*?)</summary>", text, re.S | re.I)
             text = summary[1] if summary else "Codex Review Summary"
-        text = re.sub(r"</?(?:details|summary|strong|em|code|relative-time|p|br)\b[^>]*>", "", text, flags=re.I)
-        text = text.replace("**", "").replace("`", "")
     return " ".join(text.split())[:1000]
+
+
+def feedback_text(author, body):
+    """Format once for display. Consume code spans before interpreting paired emphasis or HTML tags."""
+    if not author.endswith("[bot]"):
+        return body
+    text = feedback_body(author, body)  # Saved feedback can predate removal of hidden metadata.
+    return re.sub(
+        r"`([^`]+)`|(?<!\w)\*\*(\w+(?:[ -]\w+)*)\*\*(?!\w)|</?(?:details|summary|strong|em|code|relative-time|p|br)\b[^>]*>",
+        lambda match: match[1] or match[2] or "",
+        text,
+        flags=re.I,
+    )
 
 
 def public_event(entry):

@@ -462,7 +462,7 @@ class Contributions(CPayload):
 
     def test_bot_summary_keeps_the_visible_status_without_the_metadata_or_table(self):
         self.submit()
-        bot = {"login": "chatgpt-codex-connector[bot]"}
+        bot = {"login": "review-helper[bot]"}
         marker = "<!-- codex-pull-request-review-summary -->"
         body = marker + '<!-- codex-review-state:v1 {"sha":"' + "a" * 1200 + '"} -->'
         body += "<details><summary><strong>Codex Review Summary</strong>: Completed</summary> | **Review** |"
@@ -491,6 +491,44 @@ class Contributions(CPayload):
         self.assertEqual(view["events"][1]["id"], view["ack"])
         self.assertNotIn("<!--", str(view))
         self.assertNotIn("aaaaaa", str(view["events"]))
+
+    def test_bot_feedback_preserves_c_operators_in_the_card_and_chat(self):
+        self.submit()
+        body = "**Change** `char *p` to `char **p` and keep `**p = **q;`. Also check **p = **(q + 1)."
+        self.remote.comments = [{"id": 1, "user": {"login": "helper[bot]"}, "body": body}]
+        monitor.refresh(self.root)
+        view = service.view(self.root)
+        expected = "Change char *p to char **p and keep **p = **q;. Also check **p = **(q + 1)."
+        self.assertEqual(view["pulls"][0]["feedback"][0]["text"], expected)
+        self.assertEqual(view["events"][-1]["text"], "@helper[bot] · " + expected)
+
+    def test_first_refresh_keeps_old_bot_feedback_read_then_reports_new_status_once(self):
+        self.submit()
+        prefix = "<!-- codex-pull-request-review-summary -->\n<!-- " + "a" * 1200 + " -->"
+        comment = {"id": 1, "user": {"login": "helper[bot]"}, "body": prefix + "<summary>Running</summary>"}
+        self.remote.comments = [comment]
+        monitor.refresh(self.root)
+        with records.locked(self.root) as data:
+            item = data["pulls"][0]
+            note = item["feedback"][0]
+            note["text"] = " ".join(comment["body"].split())[:1000]
+            item["seen"] = [records.reviews.digest(note)]
+            event = data["events"][-1]
+            event["text"] = "@helper[bot] · " + note["text"]
+            data["ack"] = event["id"]
+            records.save(self.root, data)
+
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertEqual(view["events"][-1]["id"], view["ack"])
+        self.assertEqual(view["pulls"][0]["feedback"][0]["text"], "Running")
+        self.assertNotIn("legacyDigest", view["pulls"][0]["feedback"][0])
+        comment["body"] = prefix + "<summary>Completed</summary>"
+        monitor.refresh(self.root, force=True)
+        monitor.refresh(self.root, force=True)
+        events = service.view(self.root)["events"]
+        self.assertEqual([e["kind"] for e in events], ["opened", "comment", "comment"])
+        self.assertEqual(events[-1]["text"], "@helper[bot] · Completed")
 
     def test_outage_backoff_deduplicated_feedback_then_merge(self):
         self.submit()

@@ -33,20 +33,23 @@ def _feedback(account, item, pull):
                 if row.get("state") == "PENDING":
                     continue
                 who = (row.get("user") or {}).get("login", "GitHub")
-                text = records.feedback_text(who, row.get("body"))
+                body = str(row.get("body") or "")
+                text = records.feedback_body(who, body)
                 if not text and not row.get("state"):
                     continue
-                notes.append(
-                    {
-                        "id": f"{kind}-{row['id']}",
-                        "author": who,
-                        "text": text,
-                        "state": row.get("state"),
-                        "path": row.get("path"),
-                        "at": row.get("submitted_at") or row.get("created_at") or "",
-                        "revision": row.get("commit_id"),
-                    }
-                )
+                note = {
+                    "id": f"{kind}-{row['id']}",
+                    "author": who,
+                    "text": text,
+                    "state": row.get("state"),
+                    "path": row.get("path"),
+                    "at": row.get("submitted_at") or row.get("created_at") or "",
+                    "revision": row.get("commit_id"),
+                }
+                # Older ledgers hashed the first 1,000 characters before stripping hidden bot metadata.
+                if who.endswith("[bot]") and text != (legacy := " ".join(body.split())[:1000]):
+                    note["legacyDigest"] = records.reviews.digest({**note, "text": legacy})
+                notes.append(note)
             if len(rows) < 100:
                 break
             page += 1
@@ -128,8 +131,9 @@ def apply(data, item, result, now):
         records.event(data, "reopened", item, "Reopened")
     seen = set(item.get("seen", []))
     for note in item["feedback"]:
+        previous = note.pop("legacyDigest", None)
         key = records.reviews.digest(note)
-        if key not in seen and note["author"] != item["login"] and note["text"]:
+        if key not in seen and previous not in seen and note["author"] != item["login"] and note["text"]:
             records.event(data, "comment", item, "@" + note["author"] + " · " + note["text"])
         seen.add(key)
     item["seen"] = [records.reviews.digest(n) for n in item["feedback"]]
