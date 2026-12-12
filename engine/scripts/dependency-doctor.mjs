@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { DEPENDENCY_CATALOG, NODE_RELEASES, SUPPORTED_SETUP_PLATFORMS } from "./dependency-catalog.mjs";
-import { HOST_PYTHON, checkInterpreter } from "./python-runtime.mjs";
+import { boundPythonVersion } from "./python-runtime.mjs";
 import { CLI_SAVE_SIGNATURE_PATCH } from "./setup-compiler.mjs";
 import { runSetupCommand, setupSha256File } from "./setup-io.mjs";
 
@@ -560,24 +560,12 @@ async function pythonMetadata(result, context) {
       path.join(context.roots.setupRoot, "receipts", "emulator.json"),
       context.roots.setupRoot,
     );
-    if (
-      proof?.type === HOST_PYTHON ||
-      (receipt?.destination === context.venvRoot && receipt.provenance?.type === HOST_PYTHON)
-    ) {
-      if (
-        proof?.type !== HOST_PYTHON ||
-        receipt?.destination !== context.venvRoot ||
-        !["prepared", "ready"].includes(receipt.status) ||
-        receipt.provenance?.type !== HOST_PYTHON ||
-        receipt.provenance.pythonVersion !== proof.pythonVersion ||
-        !/^3\.(13|14)\.\d+$/u.test(proof.pythonVersion) ||
-        (detectedVersion !== proof.pythonVersion &&
-          detectedVersion !== proof.pythonVersion.split(".").slice(0, 2).join("."))
-      )
+    const version = boundPythonVersion(result.path, proof, receipt);
+    if (version) {
+      const minor = version.split(".").slice(0, 2).join(".");
+      if (detectedVersion !== version && detectedVersion !== minor)
         throw new Error("The Hermes playtesting environment needs repair.");
-      checkInterpreter(result.path, proof.interpreter);
-      checkInterpreter(result.path, receipt.provenance.interpreter);
-      result.requiredVersion = proof.pythonVersion.split(".").slice(0, 2).join(".");
+      result.requiredVersion = minor;
       result.provenance = "Private playtesting environment using Hermes Python";
     }
     context.pythonVersion = detectedVersion;

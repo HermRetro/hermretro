@@ -17,13 +17,37 @@ export function checkInterpreter(filename, binding) {
     throw new Error("The Hermes interpreter changed. Repair the playtesting environment.");
 }
 
-export function checkEmulatorPython(filename) {
+export function boundPythonVersion(filename, proof, receipt) {
   const venv = path.dirname(path.dirname(filename));
-  if (path.basename(venv) !== "pyboy-venv") return;
-  const marker = path.join(venv, ".codex-setup-emulator.json");
+  const recorded = receipt?.destination === venv ? receipt.provenance : undefined;
+  if (proof?.type !== HOST_PYTHON && recorded?.type !== HOST_PYTHON) return;
+  if (
+    proof?.type !== HOST_PYTHON ||
+    recorded?.type !== HOST_PYTHON ||
+    !["prepared", "ready"].includes(receipt.status) ||
+    recorded.pythonVersion !== proof.pythonVersion ||
+    !/^3\.(13|14)\.\d+$/u.test(proof.pythonVersion)
+  )
+    throw new Error("The Hermes playtesting environment needs repair.");
+  checkInterpreter(filename, proof.interpreter);
+  checkInterpreter(filename, recorded.interpreter);
+  return proof.pythonVersion;
+}
+
+function readMetadata(marker) {
   const info = lstatSync(marker, { throwIfNoEntry: false });
   if (!info) return;
   if (!info.isFile() || info.size > 1024 * 1024) throw new Error("Invalid playtesting environment metadata.");
-  const proof = JSON.parse(readFileSync(marker, "utf8"));
-  if (proof.type === HOST_PYTHON) checkInterpreter(filename, proof.interpreter);
+  return JSON.parse(readFileSync(marker, "utf8"));
+}
+
+export function checkEmulatorPython(filename) {
+  const venv = path.dirname(path.dirname(filename));
+  if (path.basename(venv) !== "pyboy-venv") return;
+  const root = path.resolve(venv, "../../..");
+  const receipt =
+    venv === path.join(root, "toolchain", ".local", "pyboy-venv")
+      ? readMetadata(path.join(root, "receipts", "emulator.json"))
+      : undefined;
+  boundPythonVersion(filename, readMetadata(path.join(venv, ".codex-setup-emulator.json")), receipt);
 }
