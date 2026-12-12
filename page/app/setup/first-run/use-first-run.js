@@ -17,8 +17,13 @@ export function canDraft(data) {
     ['imported', 'empty', 'skipped'].includes(data.provider_decision)
 }
 
-function canBuild(data) {
-  return Boolean(canDraft(data) && data.studio_route && data.build_ready && !stepPending(data))
+// Every path that opens Build must apply the studio's provider list and initial
+// navigation together, even when the separate installer request failed.
+function buildAccess(owner, data, code) {
+  const buildReady = Boolean(canDraft(data) && data.studio_route && data.build_ready && !stepPending(data) &&
+    !['STUDIO_REQUIRED', 'RESTART_REQUIRED'].includes(code))
+  if (buildReady) recordProviders(owner, data.provider_ids)
+  return { buildReady, arrived: buildReady }
 }
 
 export function useFirstRun(ctx) {
@@ -60,20 +65,20 @@ export function useFirstRun(ctx) {
           : await readFirstRun(owner)
         if (!mounted) return
         live.current = binding
+        const data = binding.data
+        reconcilePreference(ctx, data)
         if (uncertainVerification) {
           const before = uncertainVerification.data
           if (binding.data.installation === before.installation && binding.data.state === before.state &&
               binding.data.snapshot === before.snapshot && binding.data.studio_route === before.studio_route &&
               binding.data.session === before.session && binding.data.operation === before.operation) {
-            publish({ state: 'error', data: binding.data, buildReady: canBuild(binding.data),
+            publish({ state: 'error', data, ...buildAccess(owner, data),
               error: uncertainVerification.problem || 'Studio verification could not be confirmed.' })
             later(4000)
             return
           }
           uncertainVerification = null
         }
-        const data = binding.data
-        reconcilePreference(ctx, data)
         const state = data.state
         if (state !== 'ready' || !data.studio_route) confirmed = null
         if (state === 'ready' && data.studio_route) {
@@ -132,9 +137,7 @@ export function useFirstRun(ctx) {
           later(1500)
           return
         }
-        const buildReady = canBuild(data)
-        if (buildReady) recordProviders(owner, data.provider_ids)
-        publish({ data, state: 'installing', progress, retry, buildReady, arrived: buildReady })
+        publish({ data, state: 'installing', progress, retry, ...buildAccess(owner, data) })
         // Image generation stays opt-in in Settings. Older setup records also need a decision before verification.
         if (canDraft(data) && data.image_decision === 'pending') {
           deferring = true
@@ -163,13 +166,13 @@ export function useFirstRun(ctx) {
           confirmed = null
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
-          const buildReady = canBuild(data) && !['STUDIO_REQUIRED', 'RESTART_REQUIRED'].includes(error.code)
+          const access = buildAccess(owner, data, error.code)
           setSnapshot(previous => previous?.owner === owner && previous.revision === revision &&
             !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session &&
             previous.data.operation === data?.operation && previous.data.installation === data?.installation &&
-            previous.data.snapshot === data?.snapshot && previous.buildReady === buildReady
-            ? previous : { owner, revision, state: 'error', error: error.message, data, buildReady })
-          if (verifying && (!error.answered || buildReady)) uncertainVerification = { ...binding, problem: error.message }
+            previous.data.snapshot === data?.snapshot && previous.buildReady === access.buildReady
+            ? previous : { owner, revision, state: 'error', error: error.message, data, ...access })
+          if (verifying && (!error.answered || access.buildReady)) uncertainVerification = { ...binding, problem: error.message }
           if (!verifying || uncertainVerification) later(4000)
         }
       }
