@@ -61,7 +61,7 @@ waited), `GAME_BUSY`; the git steps' `PUSH_FAILED`, `ATOMIC_UNSUPPORTED`, `TIMEO
 After each successful `chromatic_rom_build` (Hermes's `post_tool_call`: result without `error`/`isError`
 and `structuredContent.success === true`, not a `sourcePath` build) of a game in the library, the plugin
 copies the project to `<plugin data>/snapshots/<game id>/<ms>/files/` with `<ms>/snapshot.json`
-`{ at, game, root, files, bytes, reason: "build" | "before-restore", from?, backup?, fingerprint, builds: [ms…], buildRefs? }`.
+`{ at, game, root, files, bytes, reason: "build" | "before-restore", from?, backup?, fingerprint, digests?, stamps?, builds: [ms…], buildRefs? }`.
 Never copied, compared, deleted or restored: top-level `build/`, `artifacts/`, `.git/`, `node_modules/`,
 `captures/`, `save-states/`, `scratch/` (the agent's helper scripts and working files; on a volume that ignores case,
 each of these top-level folders in any spelling, `backend/system/host.py` `ignores_case`), temporary files (`*.part`, `*.tmp`, …), every symlink, and every folder below the

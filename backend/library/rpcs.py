@@ -288,13 +288,7 @@ def rpc_presentations(ctx):
             listed = []
             registry = host.registry()
             snapshot = registry.load()
-            entries = snapshot["games"]
-            presentations_list = [
-                item
-                for item in snapshot["presentations"]
-                if since is None or catalog.project.timestamp(item.get("t")) > since
-            ]
-            for item in presentations_list[-20:]:
+            for item in registry.presentations(since, snapshot=snapshot)[-20:]:
                 owner = item.get("profile")
                 ids = [value for value in (item.get("sessionId"), item.get("conversationId")) if value]
                 kind, bound = registry.binding_for(owner, ids, snapshot=snapshot) if ids else (None, None)
@@ -306,7 +300,7 @@ def rpc_presentations(ctx):
                     "profile": _profile_name(owner) if owner else None,
                     "thisProfile": owner == here if owner else None,
                 }
-                entry = entries.get(item["gameId"])
+                entry = registry.get(item["gameId"], snapshot=snapshot)
                 game_root = shelf.registered_root(entry) if entry is not None else None
                 if game_root is not None and ownership.chat_allowed(game_root):
                     shown["sessionId"] = item.get("sessionId")
@@ -319,13 +313,6 @@ def rpc_presentations(ctx):
             return {"ok": False, "error": f"{type(error).__name__}: {error}", "presentations": []}
 
     return presentations
-
-
-def _has_chat(identifier: str) -> bool:
-    """Whether the library game ``identifier`` may have a chat (``ownership.chat_allowed``); a game that is gone has
-    none."""
-    root = host.game_root(identifier)
-    return root is not None and ownership.chat_allowed(root)
 
 
 @rpc("build")

@@ -32,11 +32,11 @@ def _origin(batch: str, folder: str) -> dict:
     return {"benchmark": store.place_id(), "batch": batch, "run": folder}
 
 
-def _kept(record, entries: dict, origin: dict) -> bool:
+def _kept(record, registry, origin: dict, *, snapshot=None) -> bool:
     """The library's id is its folder's, and another game may since have taken a deleted copy's folder: the game
     there must say it was kept from this run."""
     game = record.get("game") if isinstance(record, dict) else None
-    entry = entries.get(game) if isinstance(game, str) else None
+    entry = registry.get(game, snapshot=snapshot) if isinstance(game, str) else None
     return bool(entry) and catalog.keep.kept_from(Path(entry["projectRoot"])) == origin
 
 
@@ -123,12 +123,16 @@ def _live(batch: str, folder: str, session: str, usage: Callable[[str], dict | N
 def view(batch: str, usage: Callable[[str], dict | None] | None = None) -> dict:
     body = batches.detail(batch)
     unsettled = _unsettled()
-    entries = catalog.Registry(paths.library_dir()).load()["games"]
+    registry = catalog.Registry(paths.library_dir())
+    snapshot = None
     for run in body["runs"]:
         record, result = run.pop("run"), run["result"]
         run["started"] = record.get("started") if isinstance(record, dict) else None
         run["rating"] = stars(run.pop("rating"))
-        run["kept"] = _kept(run.pop("kept"), entries, _origin(body["id"], run["folder"]))
+        kept = run.pop("kept")
+        if snapshot is None and isinstance(kept, dict) and catalog.valid_id(kept.get("game")):
+            snapshot = registry.load()
+        run["kept"] = _kept(kept, registry, _origin(body["id"], run["folder"]), snapshot=snapshot)
         session = record.get("session") if isinstance(record, dict) else None
         run["chat"] = (
             session if isinstance(session, str) and settled(body["id"], run["folder"], result, unsettled) else None

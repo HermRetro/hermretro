@@ -35,7 +35,7 @@ def _text(text: str, room: int) -> str:
     return text if len(text) <= room else text[:room] + "…"
 
 
-def _preview_sized(value, room: int, longest: int = MAX_PART) -> tuple[object, int]:
+def _preview_sized(value, room: int, longest: int = MAX_PART, *, member: bool = False) -> tuple[object, int]:
     if isinstance(value, str):
         parsed = None
         if len(value) > longest:
@@ -51,25 +51,25 @@ def _preview_sized(value, room: int, longest: int = MAX_PART) -> tuple[object, i
         return out, _size(out)
     if not isinstance(value, dict | list):
         return value, _size(value)
-    if isinstance(value, dict):
-        shown: dict = {}
-        used = 0
-        for key, item in value.items():
-            if used >= room:
-                break
-            part, part_size = _preview_sized(item, room - used, longest)
-            used += part_size + _size(key) + 1
-            shown[key] = part
-        return shown, used + 2
-    shown_list: list = []
-    used = 0
-    for index, item in enumerate(value):
-        if used >= room:
+    mapping = isinstance(value, dict)
+    shown = {} if mapping else []
+    used = 2  # braces or brackets
+    for key, item in value.items() if mapping else enumerate(value):
+        overhead = (2 if shown else 0) + (_size(key) + 2 if mapping else 0)
+        available = room - used - overhead
+        if available <= 0:
             break
-        part, part_size = _preview_sized(item, room - used, longest)
-        used += part_size + _size(index) + 1
-        shown_list.append(part)
-    return shown_list, used + 2
+        part, size = _preview_sized(item, available, longest)
+        # Each wrapped call retains at least a preview of its first argument, even when
+        # escaping the string puts it over the per-member allowance.
+        if size > available and not (member and not shown):
+            break
+        if mapping:
+            shown[key] = part
+        else:
+            shown.append(part)
+        used += overhead + size
+    return shown, used
 
 
 def _preview(value, room: int, longest: int = MAX_PART):
@@ -109,8 +109,8 @@ def _members(calls: list) -> tuple[list, list[int]]:
         if isinstance(call, dict) and "arguments" in call:
             whole = _json(call["arguments"])
             whole = whole if isinstance(whole, dict | list) else call["arguments"]
-            part = _preview(whole, max(room, MIN_MEMBER))
-            room -= _size(part)
+            part, size = _preview_sized(whole, max(room, MIN_MEMBER), member=True)
+            room -= size
             if part != whole:
                 cut.append(place)
             call = {**call, "arguments": part}

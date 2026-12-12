@@ -71,6 +71,13 @@ class Transcript(unittest.TestCase):
             call(*args)
         return raised.exception.code
 
+    def test_nested_previews_charge_the_returned_json(self):
+        for nested in ({f"k{i}": 0 for i in range(737)}, [1] * 2600):
+            shown, size = transcript._preview_sized({"a": nested, "b": "x" * 2000}, 8000)
+            self.assertEqual(size, transcript._size(shown))
+            self.assertLessEqual(size, 8000)
+            self.assertGreater(size, 7700)
+
     def test_an_ended_run_answers_its_messages_cut_and_its_calls_seconds(self):
         self.end()
         told = transcript.read(self.id, self.folder)["transcript"]

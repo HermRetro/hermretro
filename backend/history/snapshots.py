@@ -16,6 +16,7 @@ from itertools import islice
 from pathlib import Path
 
 from .. import catalog
+from ..system import file_identity
 from ..system.locks import file_lock, history_lock
 from ..system.host import clone_file, ignores_case, supports_file_clone
 from . import clone_source
@@ -398,8 +399,7 @@ def _take_locked(
             previous = previous or _clone_candidates(folder / newest, game, identity)
         else:
             previous = None
-        cloned: set[str] = set()
-        staged_stamps: dict[str, list[int]] = {}
+        staged_stamps: dict[str, os.stat_result] = {}
         for relative, source in files.items():
             target = partial / FILES / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -410,14 +410,13 @@ def _take_locked(
                 and expected == previous.digests.get(relative)
                 and _clone_snapshot_file(previous, relative, target, expected)
             ):
-                cloned.add(relative)
-                staged_stamps[relative] = list(file_stamp(target.lstat()))
+                staged_stamps[relative] = target.lstat()
                 continue
             with target.open("xb") as writer:
                 stamp = observed[relative][0]
                 if file_digest(source, expected[0], writer, expected_stamp=stamp) != expected:
                     raise OSError(f"{relative} changed during the snapshot operation")
-            staged_stamps[relative] = list(file_stamp(target.lstat()))
+            staged_stamps[relative] = target.lstat()
         meta = {
             "at": at,
             "game": game,
@@ -427,7 +426,7 @@ def _take_locked(
             "reason": reason,
             "fingerprint": fingerprint,
             "digests": {rel: [size, sha] for rel, (size, sha) in digests.items()},
-            "stamps": staged_stamps,
+            "stamps": {rel: file_identity.stamp(info) for rel, info in staged_stamps.items()},
             "builds": [],
         }
         if from_id:
@@ -442,12 +441,12 @@ def _take_locked(
         # separately could succeed through a case-insensitive alias to a different destination entry.
         if staged.keys() != files.keys():
             raise OSError("The staged snapshot does not match the project files")
-        if reason == "backup":
+        if reason != "build":
             if _measure(staged)[1] != digests:
                 raise OSError("The staged snapshot does not match the project files")
         else:
             changed_staged = {
-                rel: path for rel, path in staged.items() if list(file_stamp(path.lstat())) != staged_stamps[rel]
+                rel: path for rel, path in staged.items() if file_stamp(path.lstat()) != file_stamp(staged_stamps[rel])
             }
             if changed_staged and _measure(changed_staged)[1] != {rel: digests[rel] for rel in changed_staged}:
                 raise OSError("The staged snapshot does not match the project files")

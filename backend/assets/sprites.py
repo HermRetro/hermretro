@@ -266,6 +266,7 @@ def _project_stamp(root: Path) -> tuple:
     except OSError:
         pass
     _scan_gbsres(resources / "palettes", stamp)
+    _scan_gbsres(root / "assets" / "backgrounds", stamp)
     _scan_gbsres(root / "assets" / "sprites", stamp)
     scenes_dir = resources / "scenes"
     try:

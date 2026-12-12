@@ -75,6 +75,14 @@ class PresentationHistory(unittest.TestCase):
         oldest = library_rpcs.rpc_presentations(None)({"since": expected[0]["t"] - 0.5})["presentations"]
         self.assertEqual(oldest, self.desktop_view(expected), "since just before the oldest kept record")
 
+    def test_rpc_validates_and_sorts_before_limiting(self):
+        expected = [self.present() for _ in range(22)]
+        data = self.registry.load()
+        data["presentations"] = [*reversed(expected), None, {}]
+        self.registry.save(data)
+        answer = library_rpcs.rpc_presentations(None)({})
+        self.assertEqual(answer["presentations"], self.desktop_view(expected))
+
     def test_the_documented_cap_is_the_code_constant(self):
         self.assertEqual(self.cap, games.MAX_PRESENTATIONS)
         self.assertGreater(self.cap, RPC_LIMIT, "the cap is past the RPC's own 20")

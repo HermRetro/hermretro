@@ -5,6 +5,7 @@ from __future__ import annotations
 import stat
 from pathlib import Path
 
+from ..system import file_identity
 from .restore_files import Digest, FileStamp, file_stamp
 
 
@@ -44,10 +45,10 @@ def clone_candidates(
             return None
         stamps: dict[str, tuple[FileStamp, Digest]] = {}
         for rel, path in files.items():
-            actual = file_stamp(path.lstat())
-            if list(actual) != raw_stamps[rel]:
+            info = path.lstat()
+            if not file_identity.same(raw_stamps[rel], file_identity.stamp(info)):
                 return None
-            stamps[rel] = (actual, digests[rel])
+            stamps[rel] = (file_stamp(info), digests[rel])
         return snapshot_cls(source.name, meta, files, digests, stamps)
     except (OSError, TypeError, ValueError):
         return None

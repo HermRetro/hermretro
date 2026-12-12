@@ -98,8 +98,10 @@ class Registry:
         holding = self._holding(real)
         return holding.get(game_id(real)) if holding is not None else None
 
-    def get(self, identifier: str) -> dict | None:
-        entry = self.load()["games"].get(identifier) if valid_id(identifier) else None
+    def get(self, identifier: str, *, snapshot: dict | None = None) -> dict | None:
+        if not valid_id(identifier):
+            return None
+        entry = (self.load() if snapshot is None else snapshot)["games"].get(identifier)
         if isinstance(entry, dict) and isinstance(entry.get("projectRoot"), str):
             return project.identified_game(identifier, entry)
         return None
@@ -297,11 +299,11 @@ class Registry:
             self.save(data)
             return {**project.identified_game(identifier, entry), "presentation": record}
 
-    def presentations(self, since: float | None = None) -> list[dict]:
+    def presentations(self, since: float | None = None, *, snapshot: dict | None = None) -> list[dict]:
         """Presentations newer than ``since`` (seconds), oldest first."""
         listed = [
             item
-            for item in self.load()["presentations"]
+            for item in (self.load() if snapshot is None else snapshot)["presentations"]
             if isinstance(item, dict)
             and valid_id(item.get("gameId"))
             and project.timestamp(item.get("t"), None) is not None

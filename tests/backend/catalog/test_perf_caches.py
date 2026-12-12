@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,8 +42,14 @@ class CatalogAndStoragePerfCaches(unittest.TestCase):
             p.write_text('{"ok": true}\n')
             with shelf_reads.reading(True):
                 first = shelf_reads.record_text(p, 1024)
-                with mock.patch.object(shelf_reads, "_regular_text", side_effect=AssertionError("expected cache hit")):
-                    second = shelf_reads.record_text(p, 1024)
+                occupied = os.open(tmp, os.O_RDONLY)
+                try:
+                    with mock.patch.object(os, "open", wraps=os.open) as opened:
+                        second = shelf_reads.record_text(p, 1024)
+                    self.assertEqual([c.args[0] for c in opened.call_args_list], [p.parent])
+                finally:
+                    os.close(occupied)
+            self.assertEqual(first, p.read_text())
             self.assertEqual(first, second)
 
     def test_chat_kind_skips_exclusive_lock_for_already_recorded_chat(self):
@@ -54,7 +61,7 @@ class CatalogAndStoragePerfCaches(unittest.TestCase):
                 second = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "gbdk", max_kept=10)
             self.assertEqual(second, "gbstudio")
 
-    def test_snapshots_persist_digests_and_incremental_tool_counts_update(self):
+    def test_snapshots_persist_digests(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp) / "snaps"
             root = Path(tmp) / "game"
@@ -66,18 +73,21 @@ class CatalogAndStoragePerfCaches(unittest.TestCase):
             self.assertIn("digests", meta)
             self.assertIn("a.txt", meta["digests"])
 
-            batch = batches.create(
-                "req-1",
-                {"id": "p1", "title": "Prompt", "text": "Make a game"},
-                [{"provider": "p", "model": "m"}],
-                "medium",
-                50,
-                kind="gbstudio",
-            )
-            folder = batch["runs"][0]["folder"]
-            batches.write_run(batch["id"], folder, batches.RUN, {"started": 1})
-            batches.append_event(batch["id"], folder, {"tool": "t1", "status": "ok"})
-            self.assertEqual(batches.tool_counts(batch["id"], folder), ({"t1": 1}, 0))
-            batches.append_event(batch["id"], folder, {"tool": "t1", "status": "error"})
-            batches.append_event(batch["id"], folder, {"tool": "t2", "status": "ok"})
+    def test_incremental_tool_counts_decode_only_new_events(self):
+        batch = batches.create(
+            "req-1",
+            {"id": "p1", "title": "Prompt", "text": "Make a game"},
+            [{"provider": "p", "model": "m"}],
+            "medium",
+            50,
+            kind="gbstudio",
+        )
+        folder = batch["runs"][0]["folder"]
+        batches.write_run(batch["id"], folder, batches.RUN, {"started": 1})
+        batches.append_event(batch["id"], folder, {"tool": "t1", "status": "ok"})
+        self.assertEqual(batches.tool_counts(batch["id"], folder), ({"t1": 1}, 0))
+        batches.append_event(batch["id"], folder, {"tool": "t1", "status": "error"})
+        batches.append_event(batch["id"], folder, {"tool": "t2", "status": "ok"})
+        with mock.patch.object(batches, "mistake", wraps=batches.mistake) as decoded:
             self.assertEqual(batches.tool_counts(batch["id"], folder), ({"t1": 2, "t2": 1}, 1))
+        self.assertEqual([c.args[0]["status"] for c in decoded.call_args_list], ["error", "ok"])
