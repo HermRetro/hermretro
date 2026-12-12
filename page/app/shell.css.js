@@ -5,7 +5,7 @@ export const SHELL_CSS = `
 .cs-fr-install { position:relative; }
 .cs-fr-chip, .cs-fr-install section button { display:flex; align-items:center; gap:7px; padding:7px 10px; border:1px solid var(--ui-stroke-secondary); background:var(--ui-bg-editor); color:var(--ui-text-primary); font:600 12px/1.2 system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
 .cs-fr-chip:hover, .cs-fr-install section button:hover { border-color:var(--ui-accent); }
-.cs-fr-install section { position:absolute; top:calc(100% + 9px); right:0; box-sizing:border-box; width:min(300px,85cqi); max-height:65svh; overflow:auto; background:var(--ui-bg-editor); border:1px solid var(--ui-stroke-secondary); box-shadow:0 12px 28px #0004; padding:16px; display:grid; gap:12px; font-size:13px; }
+.cs-fr-install section { position:absolute; top:calc(100% + 9px); right:0; box-sizing:border-box; width:min(300px,85cqi); max-height:65svh; overflow:auto; background:var(--ui-bg-editor); border:1px solid var(--ui-stroke-secondary); box-shadow:0 12px 28px color-mix(in srgb, black 26%, transparent); padding:16px; display:grid; gap:12px; font-size:13px; }
 .cs-fr-install progress { width:100%; height:6px; accent-color:var(--ui-accent); }
 .cs-fr-install section div { display:flex; justify-content:space-between; gap:8px; }
 .cs-fr-install section span { color:var(--ui-text-tertiary); }
