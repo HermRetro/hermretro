@@ -67,7 +67,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--finish-profile"]:
         from backend.setup.profile import studio_profile
 
-        studio_profile.finish(home, target=profile, enabled=[], create=True)
+        studio_profile.finish(home, target=profile, create=True)
     elif sys.argv[1:] == ["--rebind-studio"]:
         rebind_studio(profile)
     else:

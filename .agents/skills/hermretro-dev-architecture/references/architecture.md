@@ -27,7 +27,7 @@ Every folder in the repository.
 | `backend/hermes/` | Everything that touches Hermes: tools, hooks, prompt, contracts, results, SQLite chat reads (`api_chats.py`) |
 | `backend/toolchain/` | Stdlib-only toolchain provisioning, verified worker runtimes, install recovery, and first-run storage (shared by `broker/` and `setup/`) |
 | `backend/broker/` | The per-user broker process and its engine workers, composed from collaborator classes (stdlib only) |
-| `backend/setup/` | Setup page RPCs, first-run flow and removal, with `profile/` for the studio, `providers/` for model and image connections and `reset/` for factory reset |
+| `backend/setup/` | Setup page RPCs, first-run flow and removal, with `profile/` for the studio and `reset/` for factory reset |
 | `backend/catalog/` | Shared game registry, project files, workflow checks and install records |
 | `backend/library/` | Games and Build RPCs, studio tools and hooks, deletion and game management |
 | `backend/library/workflow/` | Planning, playtesting and build reports |

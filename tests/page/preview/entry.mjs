@@ -357,22 +357,10 @@ preview.scenario['page-art'] = answered(PAGE_ART)
 let setupState = chosen.first ?? 'ready'
 let decision = chosen.drafting ? 'skipped' : chosen.first ? 'pending' : 'legacy'
 let install = { ...(chosen.install?.data.install ?? { state: 'idle' }), run_id: 'preview' }
-const connections = new Map()
-const providers = MODEL_OPTIONS.providers.map(({ slug, name, models }) => ({
-  provider: slug, label: name, sources: [{ id: slug, profile: 'default', kind: slug === 'anthropic' ? 'api_key' : 'shared_oauth', models }]
-}))
-function setupAnswer({ action = 'status', sources = [] } = {}) {
+function setupAnswer({ action = 'status' } = {}) {
   if (action === 'begin') { setupState = 'installing'; install = { ...RUNNING, run_id: 'preview' } }
-  if (action === 'discover_providers') return { ok: true, providers, connections: [...connections.values()], model_revision: 'preview' }
-  if (action === 'import_providers') {
-    const row = providers.find(p => sources.includes(p.provider))
-    connections.set(row.provider, { ...row, profile: 'default', method: row.sources[0].kind })
-    return { ok: true, connected: true }
-  }
-  if (['skip_providers', 'finish_providers'].includes(action)) {
-    decision = action === 'skip_providers' ? 'skipped' : 'imported'
-  }
-  if (action === 'retry_install' || (['skip_providers', 'finish_providers'].includes(action) && install.state === 'running')) {
+  if (action === 'finish_models') decision = 'skipped'
+  if (action === 'retry_install' || (action === 'finish_models' && install.state === 'running')) {
     install = { ...RUNNING, run_id: 'preview' }
     setTimeout(() => {
       if (install.state === 'running') install = { state: 'done', run_id: 'preview', fraction: 1 }
@@ -382,7 +370,7 @@ function setupAnswer({ action = 'status', sources = [] } = {}) {
   return { ok: true, state: setupState, profile_state: setupState === 'welcome' ? 'missing' : 'owned',
     studio_route: setupState !== 'welcome', session: setupState === 'welcome' ? null : 'preview',
     snapshot: 'preview', operation: 'preview', admitted: setupState !== 'welcome', completed: setupState === 'ready',
-    provider_decision: decision, visit: 'preview', manifest: MANIFEST }
+    provider_decision: decision, image_decision: 'skipped', manifest: MANIFEST }
 }
 preview.scenario.rpc = { 'model.options': MODEL_OPTIONS, 'plugin.hermretro.games': chosen.games?.data, 'plugin.hermretro.first_run': setupAnswer,
   'plugin.hermretro.install': params => {
