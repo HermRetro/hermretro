@@ -90,11 +90,15 @@ function Connect({ ctx, act }) {
     queryFn: () => callStudioOnly(RPC_GAME_SHARE_SETUP, { action: 'status' }),
     refetchOnMount: 'always'
   })
+  async function checkLogin() {
+    const result = await setup.refetch()
+    if (!result.isError && result.data?.ok && result.data.accounts?.length) await act('connected')
+  }
   if (setup.isError || setup.data?.error) return <p role="alert">{setup.data?.error || 'Could not check GitHub.'}</p>
   if (!setup.data) return null
   return <section className="cs-pr-card">
     {setup.data.accounts?.length ? <code>{setup.data.accounts.join(' · ')}</code> : null}
-    <GithubSetup ctx={ctx} setup={{ ...setup.data, git: true }} install={act} refresh={() => void act('connected')} />
+    <GithubSetup ctx={ctx} setup={{ ...setup.data, git: true }} install={act} refresh={checkLogin} />
     <Button size="sm" variant="ghost" onClick={() => void act('connected')}>Done</Button>
   </section>
 }

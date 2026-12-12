@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 6849893c87315242ce5632ba6579040ab2e051596238d82518ccc4931b695e95
- * body: sha256 85d4b66dfa166c44d051af06319f6f27cbcd86da77cd96542d72577e0d12f09a
+ * sources: sha256 8058659fc744efd0111506ee0f9855be61f55aa9a666c3e6cf4c2fd6cb199e50
+ * body: sha256 35015e4fcde07e18276825928ea19c9ab7d30c43ef87bd269b85d0b20f962225
  */
 var Hk=Object.defineProperty;var o=(e,t)=>Hk(e,"name",{value:t,configurable:!0});import{atom as ye,Button as U,Codicon as D,CopyButton as Xo,Dialog as ct,DialogContent as dt,DialogFooter as zt,DialogHeader as ot,DialogTitle as st,host as O,Input as Ra,ListRow as Im,MessageTextContent as li,
 PALETTE_AREA as Dm,randomUuid as Qn,ROUTES_AREA as Om,SandboxedFrame as Gm,ScrollArea as Lm,SegmentedControl as Fm,SIDEBAR_NAV_AREA as zm,Tip as Ct,useQuery as Se,useQueryClient as ze,useTheme as jm,useValue as ce}from"@hermes/plugin-sdk";
@@ -1061,39 +1061,40 @@ s.branch:""]}):null]}):null,a?m("code",{children:[a.origin," · ",a.commit.slice
 g ",Yu(r.preserved.length,"local file")]}),r.preserved.join(", ")]}):null,r.warnings?.map((l,c)=>i("strong",{children:l.message},c)),e.tested?i("b",{children:"✓ Local build passed"}):null,m("div",{className:"\
 cs-pr-foot",children:[i(U,{size:"sm",disabled:n,variant:"ghost",onClick:()=>{t("dismiss")},children:"Cancel"}),r.kind==="pr"&&!e.tested?i(U,{size:"sm",variant:"outline",disabled:n,onClick:()=>{t("test")},
 children:"Test build"}):null,i(U,{size:"sm",disabled:n,onClick:()=>{t("confirm")},children:r.kind==="pr"&&s.number?"Update #"+s.number:dE[r.kind]})]})]})}o(pE,"Review");function mE({ctx:e,act:t}){let n=Se(
-{queryKey:[Y,"contributionSetup"],queryFn:o(()=>Re(Zn,{action:"status"}),"queryFn"),refetchOnMount:"always"});return n.isError||n.data?.error?i("p",{role:"alert",children:n.data?.error||"Could not che\
-ck GitHub."}):n.data?m("section",{className:"cs-pr-card",children:[n.data.accounts?.length?i("code",{children:n.data.accounts.join(" · ")}):null,i(Li,{ctx:e,setup:{...n.data,git:!0},install:t,refresh:()=>{
-t("connected")}}),i(U,{size:"sm",variant:"ghost",onClick:()=>{t("connected")},children:"Done"})]}):null}o(mE,"Connect");function fE({game:e,local:t}){let[n,r]=N([]),[s,a]=N(null),[l,c]=N(!1),d=s||t.data,
-u=d?.ok?d.comparisonError:d?.error||(t.isError?"Comparison unavailable":null);async function p(h){c(!0);try{if(h)a(await Re(xo,{id:e.id,local:!0,account:h}));else{let f=await Re(Xn,{action:"accounts"});
-f?.accounts?.length?r(f.accounts):a({error:f?.error||"No signed-in GitHub accounts found."})}}catch(f){a({error:Je(f,"compare game files")})}finally{c(!1)}}return o(p,"compare"),u?m($e,{children:[i("s\
-trong",{children:u}),t.data?.comparisonCode==="GITHUB_ACCESS"?i("div",{className:"cs-pr-line",children:n.length?n.map(h=>m(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p(h)},children:["@",h]},
-h)):i(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p()},children:"Use GitHub account"})}):null]}):d?.files?.length?m("details",{children:[m("summary",{children:["On this computer (",d.files.length,
-")"]}),d.files.map(h=>i("code",{children:h},h))]}):null}o(fE,"Comparison");function Bb({ctx:e,game:t,data:n,refresh:r,unread:s,busy:a,modal:l=!1,local:c}){let d=Ro(e,"contributions",[t]),u=On(e),[p,h]=N(
-()=>Object.keys(u||{}).find(E=>u[E].params.id===t.id&&[xo,Zn].includes(u[E].method))),[f,g]=N(""),[b,x]=N(!1),y=d[p],k=b||!!(p&&(!y||et(y)));T(()=>{!p||et(y)||!y&&u?.[p]||(y||g("Connection interrupted\
-. Check the latest status."),y?.state==="failed"&&g(y.error?.error||"Try again."),h(null),r())},[p,y,u]);async function v(E){x(!0),g("");try{if(["confirm","test","refresh","installCli"].includes(E)){let B=E===
-"installCli",K=await Xt(e,B?Zn:xo,B?{action:E,id:t.id}:{action:E,id:t.id,review:n.draft?.key});K.error?g(K.error):h(K.job?.id||K.requestId)}else{let B=await Re(xo,{action:E,id:t.id,review:n.draft?.key,
-event:n.events.at(-1)?.id});B?.ok||g(B?.error||"Try again."),r()}}catch(B){g(Je(B,"update contributions"))}finally{x(!1)}}o(v,"act");let S=n.pulls.filter(E=>E.state==="open"),A=n.pulls.filter(E=>E.state===
-"merged").sort((E,B)=>String(B.mergedAt).localeCompare(String(E.mergedAt))),w=n.pulls.filter(E=>E.state==="closed"),C=o(E=>i(uE,{ctx:e,game:t,pull:E},E.number),"card"),M=m($e,{children:[k?i("span",{role:"\
-status",children:"Working…"}):null,f?i("p",{role:"alert",className:"cs-error",children:f}):null]});if(!l){let E=s.filter(P=>S.some(R=>R.number===P.number)&&(P.kind!=="offline"||n.error)),B=E.filter(
-P=>["opened","updated"].includes(P.kind)).at(-1),K=E.filter(P=>!["opened","updated","retired","adopted"].includes(P.kind)),G=s.filter(P=>["synced","patch","build","retired","adopted"].includes(P.kind)),
-_=B&&S.find(P=>P.number===B.number);return!k&&!f&&!n.draft&&!n.setup&&!n.pending&&!_&&!K.length&&!G.length?null:m("div",{className:"cs-pr cs-b-her","aria-live":"polite",children:[M,_?C(_):null,K.slice(
--4).map(P=>m("div",{className:"cs-pr-news",children:[m("b",{children:["#",P.number]})," ",P.text]},P.id)),G.map(P=>P.kind==="patch"?i(U,{variant:"link",size:"sm",onClick:()=>{Jt(e,P.text,"Patch path c\
-opied.")},children:"Show patch in folder"},P.id):i("span",{children:P.text},P.id)),s.length&&(E.length||G.length)?i(U,{size:"inline",variant:"link",disabled:k,onClick:()=>{v("ack")},children:"Mark rea\
-d"}):null,n.pending&&!k&&!n.draft?m("strong",{children:["Submission interrupted · ",n.pending]}):null,n.setup&&!k?i(mE,{ctx:e,act:v}):null,n.draft?i(pE,{draft:n.draft,act:v,waiting:k||a}):null]})}return m(
-"div",{className:"cs-pr cs-share-body",children:[!n.pulls.length&&!c.data?.files?.length?i("h3",{children:"No pull requests"}):null,M,!S.length&&w.length?i(U,{size:"sm",variant:"ghost",disabled:k,onClick:()=>{
-v("refresh")},children:"Refresh"}):null,n.error?i("strong",{children:n.error}):null,S.length?m($e,{children:[m("div",{className:"cs-pr-line",children:[i(D,{name:"eye",size:14}),n.paused?"Paused":n.error?
-"Reconnecting…":"Watching",n.checked?" · "+Rb(n.checked*1e3):null,i(U,{size:"sm",variant:"ghost",disabled:k,onClick:()=>{v(n.paused?"resume":"pause")},children:n.paused?"Resume":"Pause"}),i(U,{size:"\
-sm",variant:"ghost",disabled:k,onClick:()=>{v("refresh")},children:"Refresh"})]}),m("h3",{children:["Open (",S.length,")"]}),S.map(C)]}):null,i(fE,{game:t,local:c},c.dataUpdatedAt),n.patch?i(U,{size:"\
-sm",variant:"link",onClick:()=>{Jt(e,n.patch.path,"Patch path copied.")},children:"Show patch in folder"}):null,A.length?m("details",{children:[m("summary",{children:["History (",A.length,")"]}),A.map(
-C)]},"merged"):null,w.length?m("details",{children:[m("summary",{children:["Closed (",w.length,")"]}),w.map(C)]},"closed"):null]})}o(Bb,"Contributions");function Pb(e,t,n,r){let s=ze(),a=o(()=>{s.invalidateQueries(
-{queryKey:[Y,"contributions",t.id]}),s.invalidateQueries({queryKey:[Y,"contributionFiles",t.id]}),s.invalidateQueries({queryKey:[Y,"contributionSetup"]})},"refresh"),l=!!(t?.id&&(t.install?.mode==="ga\
-me+source"||t.imported&&t.source)),[c,d]=N(null),u=l&&c===t.id,p=Se({queryKey:[Y,"contributions",t?.id,n],queryFn:o(()=>Re(xo,{id:t.id}),"queryFn"),enabled:l,refetchOnMount:"always",refetchInterval:l?
-5e3:!1}),h=Se({queryKey:[Y,"contributionFiles",t?.id,n],queryFn:o(()=>Re(xo,{id:t.id,local:!0}),"queryFn"),enabled:u,refetchOnMount:"always",refetchOnWindowFocus:!1});T(()=>{l&&!r&&a()},[t?.id,n,r,l]);
-let f=p.data;if(!l||!f?.ok)return{};let g=f.pulls.filter(v=>v.state==="open"),b=f.events.slice(f.events.findIndex(v=>v.id===f.ack)+1),x=b.some(v=>v.kind==="comment"&&g.some(S=>S.number===v.number)),y={
-game:t,ctx:e,data:f,unread:b,busy:r||f.draft?.session&&f.draft.session!==n,refresh:a},k=t.id+":"+n;return{header:t.install?m($e,{children:[m(U,{size:"sm",variant:"ghost",onClick:()=>d(t.id),"aria-labe\
-l":"Contributions",children:[i(D,{name:"git-pull-request",size:14}),g.length?g.length+" open":f.pulls.some(v=>v.state==="merged")?"History":"Contributions",x||g.some(cE)||f.error?i("span",{className:"\
-cs-pr-dot"}):null]}),i(ct,{open:u,onOpenChange:v=>d(v?t.id:null),children:u?m(dt,{className:"cs-share",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",children:[i(ot,{children:i(st,
-{children:"Contributions"})}),i(Bb,{...y,modal:!0,local:h},k)]}):null})]}):null,inline:i(Bb,{...y},k)}}o(Pb,"useContributions");var _o=new Map;function Qu(e,t){e===t||!_o.has(e)||(_o.set(t,_o.get(e)),_o.delete(e))}o(Qu,"moveKeptState");function Ui(e,t){let[n,r]=N(()=>e!=null&&_o.has(e)?_o.get(e):t);return[n,o(a=>r(l=>{let c=typeof a==
+{queryKey:[Y,"contributionSetup"],queryFn:o(()=>Re(Zn,{action:"status"}),"queryFn"),refetchOnMount:"always"});async function r(){let s=await n.refetch();!s.isError&&s.data?.ok&&s.data.accounts?.length&&
+await t("connected")}return o(r,"checkLogin"),n.isError||n.data?.error?i("p",{role:"alert",children:n.data?.error||"Could not check GitHub."}):n.data?m("section",{className:"cs-pr-card",children:[n.data.
+accounts?.length?i("code",{children:n.data.accounts.join(" · ")}):null,i(Li,{ctx:e,setup:{...n.data,git:!0},install:t,refresh:r}),i(U,{size:"sm",variant:"ghost",onClick:()=>{t("connected")},children:"\
+Done"})]}):null}o(mE,"Connect");function fE({game:e,local:t}){let[n,r]=N([]),[s,a]=N(null),[l,c]=N(!1),d=s||t.data,u=d?.ok?d.comparisonError:d?.error||(t.isError?"Comparison unavailable":null);async function p(h){
+c(!0);try{if(h)a(await Re(xo,{id:e.id,local:!0,account:h}));else{let f=await Re(Xn,{action:"accounts"});f?.accounts?.length?r(f.accounts):a({error:f?.error||"No signed-in GitHub accounts found."})}}catch(f){
+a({error:Je(f,"compare game files")})}finally{c(!1)}}return o(p,"compare"),u?m($e,{children:[i("strong",{children:u}),t.data?.comparisonCode==="GITHUB_ACCESS"?i("div",{className:"cs-pr-line",children:n.
+length?n.map(h=>m(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p(h)},children:["@",h]},h)):i(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p()},children:"Use GitHub account"})}):null]}):
+d?.files?.length?m("details",{children:[m("summary",{children:["On this computer (",d.files.length,")"]}),d.files.map(h=>i("code",{children:h},h))]}):null}o(fE,"Comparison");function Bb({ctx:e,game:t,
+data:n,refresh:r,unread:s,busy:a,modal:l=!1,local:c}){let d=Ro(e,"contributions",[t]),u=On(e),[p,h]=N(()=>Object.keys(u||{}).find(E=>u[E].params.id===t.id&&[xo,Zn].includes(u[E].method))),[f,g]=N(""),
+[b,x]=N(!1),y=d[p],k=b||!!(p&&(!y||et(y)));T(()=>{!p||et(y)||!y&&u?.[p]||(y||g("Connection interrupted. Check the latest status."),y?.state==="failed"&&g(y.error?.error||"Try again."),h(null),r())},[p,
+y,u]);async function v(E){x(!0),g("");try{if(["confirm","test","refresh","installCli"].includes(E)){let B=E==="installCli",K=await Xt(e,B?Zn:xo,B?{action:E,id:t.id}:{action:E,id:t.id,review:n.draft?.key});
+K.error?g(K.error):h(K.job?.id||K.requestId)}else{let B=await Re(xo,{action:E,id:t.id,review:n.draft?.key,event:n.events.at(-1)?.id});B?.ok||g(B?.error||"Try again."),r()}}catch(B){g(Je(B,"update cont\
+ributions"))}finally{x(!1)}}o(v,"act");let S=n.pulls.filter(E=>E.state==="open"),A=n.pulls.filter(E=>E.state==="merged").sort((E,B)=>String(B.mergedAt).localeCompare(String(E.mergedAt))),w=n.pulls.filter(
+E=>E.state==="closed"),C=o(E=>i(uE,{ctx:e,game:t,pull:E},E.number),"card"),M=m($e,{children:[k?i("span",{role:"status",children:"Working…"}):null,f?i("p",{role:"alert",className:"cs-error",children:f}):
+null]});if(!l){let E=s.filter(P=>S.some(R=>R.number===P.number)&&(P.kind!=="offline"||n.error)),B=E.filter(P=>["opened","updated"].includes(P.kind)).at(-1),K=E.filter(P=>!["opened","updated","retired",
+"adopted"].includes(P.kind)),G=s.filter(P=>["synced","patch","build","retired","adopted"].includes(P.kind)),_=B&&S.find(P=>P.number===B.number);return!k&&!f&&!n.draft&&!n.setup&&!n.pending&&!_&&!K.length&&
+!G.length?null:m("div",{className:"cs-pr cs-b-her","aria-live":"polite",children:[M,_?C(_):null,K.slice(-4).map(P=>m("div",{className:"cs-pr-news",children:[m("b",{children:["#",P.number]})," ",P.text]},
+P.id)),G.map(P=>P.kind==="patch"?i(U,{variant:"link",size:"sm",onClick:()=>{Jt(e,P.text,"Patch path copied.")},children:"Show patch in folder"},P.id):i("span",{children:P.text},P.id)),s.length&&(E.length||
+G.length)?i(U,{size:"inline",variant:"link",disabled:k,onClick:()=>{v("ack")},children:"Mark read"}):null,n.pending&&!k&&!n.draft?m("strong",{children:["Submission interrupted · ",n.pending]}):null,n.
+setup&&!k?i(mE,{ctx:e,act:v}):null,n.draft?i(pE,{draft:n.draft,act:v,waiting:k||a}):null]})}return m("div",{className:"cs-pr cs-share-body",children:[!n.pulls.length&&!c.data?.files?.length?i("h3",{children:"\
+No pull requests"}):null,M,!S.length&&w.length?i(U,{size:"sm",variant:"ghost",disabled:k,onClick:()=>{v("refresh")},children:"Refresh"}):null,n.error?i("strong",{children:n.error}):null,S.length?m($e,
+{children:[m("div",{className:"cs-pr-line",children:[i(D,{name:"eye",size:14}),n.paused?"Paused":n.error?"Reconnecting…":"Watching",n.checked?" · "+Rb(n.checked*1e3):null,i(U,{size:"sm",variant:"gh\
+ost",disabled:k,onClick:()=>{v(n.paused?"resume":"pause")},children:n.paused?"Resume":"Pause"}),i(U,{size:"sm",variant:"ghost",disabled:k,onClick:()=>{v("refresh")},children:"Refresh"})]}),m("h3",{children:[
+"Open (",S.length,")"]}),S.map(C)]}):null,i(fE,{game:t,local:c},c.dataUpdatedAt),n.patch?i(U,{size:"sm",variant:"link",onClick:()=>{Jt(e,n.patch.path,"Patch path copied.")},children:"Show patch in fol\
+der"}):null,A.length?m("details",{children:[m("summary",{children:["History (",A.length,")"]}),A.map(C)]},"merged"):null,w.length?m("details",{children:[m("summary",{children:["Closed (",w.length,")"]}),
+w.map(C)]},"closed"):null]})}o(Bb,"Contributions");function Pb(e,t,n,r){let s=ze(),a=o(()=>{s.invalidateQueries({queryKey:[Y,"contributions",t.id]}),s.invalidateQueries({queryKey:[Y,"contributionFiles",
+t.id]}),s.invalidateQueries({queryKey:[Y,"contributionSetup"]})},"refresh"),l=!!(t?.id&&(t.install?.mode==="game+source"||t.imported&&t.source)),[c,d]=N(null),u=l&&c===t.id,p=Se({queryKey:[Y,"contribu\
+tions",t?.id,n],queryFn:o(()=>Re(xo,{id:t.id}),"queryFn"),enabled:l,refetchOnMount:"always",refetchInterval:l?5e3:!1}),h=Se({queryKey:[Y,"contributionFiles",t?.id,n],queryFn:o(()=>Re(xo,{id:t.id,local:!0}),
+"queryFn"),enabled:u,refetchOnMount:"always",refetchOnWindowFocus:!1});T(()=>{l&&!r&&a()},[t?.id,n,r,l]);let f=p.data;if(!l||!f?.ok)return{};let g=f.pulls.filter(v=>v.state==="open"),b=f.events.slice(
+f.events.findIndex(v=>v.id===f.ack)+1),x=b.some(v=>v.kind==="comment"&&g.some(S=>S.number===v.number)),y={game:t,ctx:e,data:f,unread:b,busy:r||f.draft?.session&&f.draft.session!==n,refresh:a},k=t.id+"\
+:"+n;return{header:t.install?m($e,{children:[m(U,{size:"sm",variant:"ghost",onClick:()=>d(t.id),"aria-label":"Contributions",children:[i(D,{name:"git-pull-request",size:14}),g.length?g.length+" open":
+f.pulls.some(v=>v.state==="merged")?"History":"Contributions",x||g.some(cE)||f.error?i("span",{className:"cs-pr-dot"}):null]}),i(ct,{open:u,onOpenChange:v=>d(v?t.id:null),children:u?m(dt,{className:"c\
+s-share",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",children:[i(ot,{children:i(st,{children:"Contributions"})}),i(Bb,{...y,modal:!0,local:h},k)]}):null})]}):null,inline:i(Bb,{...y},
+k)}}o(Pb,"useContributions");var _o=new Map;function Qu(e,t){e===t||!_o.has(e)||(_o.set(t,_o.get(e)),_o.delete(e))}o(Qu,"moveKeptState");function Ui(e,t){let[n,r]=N(()=>e!=null&&_o.has(e)?_o.get(e):t);return[n,o(a=>r(l=>{let c=typeof a==
 "function"?a(l):a;return e!=null&&_o.set(e,c),c}),"set")]}o(Ui,"useKeptState");var yt=o(e=>String(e??"").split(/[\\/]/).filter(Boolean).pop()??"","baseName"),Cs=o(e=>typeof e=="string"&&(e.startsWith("/")||/^[a-zA-Z]:[\\/]/.test(e)||e.startsWith("file://")),"isAbsolute"),Ks=o((e,t)=>e?
 `${e.replace(/[\\/]+$/,"")}/${t.replace(/^\.?[\\/]+/,"")}`:null,"joinPath");function _l({item:e,onRemove:t=null,disabled:n=!1}){let r=e.name||yt(e.path);return m("span",{className:e.image?"cs-b-chip mention pic":"cs-b-chip mention",title:e.path,children:[e.image?i("img",{alt:"",
 src:e.image}):"@",r,t?i("button",{"aria-label":`Remove ${r}`,className:"cs-b-x",disabled:n,onClick:o(()=>t(e),"onClick"),type:"button",children:i(D,{name:"close",size:10})}):null]})}o(_l,"AttachmentCh\

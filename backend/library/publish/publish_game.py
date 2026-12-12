@@ -250,7 +250,7 @@ def _destination(account, plan: Plan, record: dict | None) -> tuple[dict, list[d
     problems = []
     if plan.repo.split("/")[0].lower() != account.login.lower():
         problems.append(_finding("OTHER_ACCOUNT", "", f"{plan.repo} is not a repository of {account.login}."))
-    found = publish_github.repository(account, plan.repo, expected_id=(record or {}).get("repoId"))
+    found = _github(lambda: publish_github.repository(account, plan.repo, expected_id=(record or {}).get("repoId")))
     state = found["state"]
     if state == "missing":
         gone = [_finding("REPO_GONE", "", f"{plan.repo} no longer exists.")] if record else []

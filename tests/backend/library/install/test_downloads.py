@@ -247,8 +247,17 @@ class Downloads(Base):
             [None, None, None],
         )
 
+    def test_a_failed_ref_read_never_selects_a_shorter_branch(self):
+        source = install_github.Source("https://github.com/a/b.git", tree="release/demo")
+        for status in (403, 429, 503, None):
+            failure = install_github.SourceError("GITHUB_ACCESS", "unavailable", status=status)
+            with mock.patch.object(install_github, "remote_commit", side_effect=[failure, "b" * 40]) as read:
+                with self.assertRaises(install_github.SourceError):
+                    install_github.settle(source)
+                read.assert_called_once()
+
     def test_github_ref_with_slashes_and_a_project_subfolder(self):
-        denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref")
+        denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref", status=404)
         with mock.patch.object(install_github, "remote_commit", side_effect=[denied, "b" * 40]):
             chosen = install_github.settle(
                 install_github.Source("https://github.com/a/b.git", tree="feature/demo/Space")

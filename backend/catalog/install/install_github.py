@@ -21,7 +21,7 @@ def account(login: str):
     try:
         identity = publish_github.identity(login)
     except publish_github.GitHubError as error:
-        raise SourceError(error.code, error.message) from error
+        raise SourceError(error.code, error.message, status=error.status) from error
     state = _account.set(identity)
     try:
         yield identity.login
@@ -36,9 +36,9 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
     limit = install_archive.MAX_ARCHIVE if archive else 2 * 1024 * 1024
     if viewer := _account.get():
         try:
-            return publish_github.preview(viewer, url.removeprefix("https://api.github.com/"), limit)
+            return publish_github.preview(viewer, url.removeprefix("https://api.github.com/"), limit, archive=archive)
         except publish_github.GitHubError as error:
-            raise SourceError(error.code, error.message) from error
+            raise SourceError(error.code, error.message, status=error.status) from error
     opener = urllib.request.build_opener(install_git._NoRedirects)
     try:
         try:
@@ -63,6 +63,7 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
                 raise SourceError(
                     "GITHUB_ACCESS",
                     "GitHub could not open this link. Check the link or account access.",
+                    status=error.code,
                 ) from error
     except (OSError, ValueError):
         pass
@@ -105,7 +106,7 @@ def settle(source: Source) -> Source:
             remote_commit(candidate)
             return candidate
         except SourceError as error:
-            if error.code != "GITHUB_ACCESS" or size == 1:
+            if error.code != "GITHUB_ACCESS" or error.status != 404 or size == 1:
                 raise
     raise SourceError("NO_BRANCH", "Choose a branch or tag.")
 

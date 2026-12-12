@@ -21,6 +21,42 @@ class Identity(PublishBase):
         self.assertFalse(hasattr(account, "token"))
         self.assertEqual(account.public(), {"installed": True, "signedIn": True, **ACCOUNT})
 
+    def test_named_login_searches_after_a_failed_default_and_preserves_failure(self):
+        account = publish_github.identity()
+        failed = publish_github.GitHubError("GITHUB_UNAVAILABLE", "unavailable", status=403)
+        missing = publish_github.GitHubError("GH_SIGNED_OUT", "signed out")
+        with mock.patch.object(publish_github.github_setup, "config", return_value=self.home.base):
+            with mock.patch.object(publish_github, "_viewer", side_effect=[failed, account]):
+                self.assertEqual(publish_github.identity(account.login), account)
+            for first in (missing, failed):
+                with mock.patch.object(publish_github, "_viewer", side_effect=[first, missing]):
+                    with self.assertRaises(publish_github.GitHubError) as caught:
+                        publish_github.identity("inactive")
+                    self.assertEqual(caught.exception.code, first.code)
+
+    def test_output_bound_stops_a_running_download(self):
+        import sys
+
+        with self.assertRaises(publish_github.GitHubError) as caught:
+            publish_github._run(sys.executable, ["-c", "import os; os.write(1, b'x' * 1000000)"], False, limit=32)
+        self.assertEqual(caught.exception.code, "TOO_BIG")
+
+    def test_private_ref_lookup_preserves_http_errors(self):
+        account = publish_github.identity()
+        for status, code in ((404, "GITHUB_ACCESS"), (503, "GITHUB_UNAVAILABLE")):
+            self.fixture["api"]["repos/some/repo"] = {"status": status}
+            self.write_fixture()
+            with self.assertRaises(publish_github.GitHubError) as caught:
+                publish_github.preview(account, "repos/some/repo", 4096)
+            self.assertEqual((caught.exception.status, caught.exception.code), (status, code))
+
+    def test_account_recheck_failure_is_a_publish_refusal(self):
+        error = publish_github.GitHubError("GITHUB_UNAVAILABLE", "unavailable", status=403, retry_after=45)
+        with mock.patch.object(publish_github, "checked_cli", side_effect=error):
+            answer = self.call(action="check")
+        self.assertEqual(answer["blocking"][0]["code"], error.code)
+        self.assertEqual(answer["blocking"][0]["retryAfter"], 45)
+
     def test_older_cli_configuration_remains_separate(self):
         account = publish_github.identity()
         other = publish_github.Identity(99, "other", "Other", "user-99", True)
@@ -94,7 +130,7 @@ class Identity(PublishBase):
             mock.patch.object(publish_github, "_run", return_value=(0, b"archive", "")),
         ):
             with self.assertRaisesRegex(publish_github.GitHubError, "changed"):
-                publish_github.preview(account, "repos/example/project/zipball/main", 100)
+                publish_github.preview(account, "repos/example/project/zipball/main", 100, archive=True)
 
     def test_an_account_gh_cannot_vouch_for_is_refused(self):
         for body, code in (

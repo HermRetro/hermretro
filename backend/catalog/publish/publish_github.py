@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import selectors
 import subprocess
 import tempfile
 import time
@@ -91,20 +92,27 @@ def identity(login: str | None = None) -> Identity:
         raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
     if login is not None and (not isinstance(login, str) or not LOGIN.fullmatch(login)):
         raise GitHubError("GH_SIGNED_OUT", "Choose an active GitHub account.")
-    failure = None
+    failure = signed_out = None
+    active = False
     for managed in _configs():
         try:
             viewer = _viewer(gh, managed)
         except GitHubError as error:
-            if error.code != "GH_SIGNED_OUT":
+            if error.code == "GH_SIGNED_OUT":
+                signed_out = error
+            elif login:
+                failure = failure or error
+            else:
                 raise
-            failure = error
             continue
         if not login or viewer.login.lower() == login.lower():
             return viewer
-    if login:
-        raise GitHubError("OTHER_ACCOUNT", f"Activate @{login} in GitHub CLI and try again.")
-    raise failure
+        active = True
+    if failure:
+        raise failure
+    if active:
+        raise GitHubError("GH_INACTIVE", f"Activate @{login} in GitHub CLI and try again.")
+    raise signed_out
 
 
 def checked_cli(account: Identity) -> str:
@@ -114,7 +122,7 @@ def checked_cli(account: Identity) -> str:
         raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
     current = _viewer(gh, account.managed)
     if (current.id, current.login.lower()) != (account.id, account.login.lower()):
-        raise GitHubError("OTHER_ACCOUNT", "The active GitHub account changed. Review again.")
+        raise GitHubError("GH_INACTIVE", "The active GitHub account changed. Review again.")
     return gh
 
 
@@ -235,7 +243,9 @@ def scrub(text: str) -> str:
     return _TOKENS.sub("[token]", text).strip()[:MAX_ERROR_CHARS]
 
 
-def _api(gh: str, path: str, managed: bool, *, method="GET", body=None, etag=None) -> tuple[int | None, dict, object]:
+def _api(
+    gh: str, path: str, managed: bool, *, method="GET", body=None, etag=None, limit=MAX_OUTPUT_BYTES
+) -> tuple[int | None, dict, object]:
     """``(status, headers, parsed body)`` of one GET to the REST API (``gh api --include``: gh prints the status line
     and headers before the body, also for an error status)."""
     args = ["api", "--include", "--hostname", HOST]
@@ -245,7 +255,7 @@ def _api(gh: str, path: str, managed: bool, *, method="GET", body=None, etag=Non
         args.extend(["--method", method, "--input", "-"])
     if etag:
         args.extend(["-H", "If-None-Match: " + etag])
-    options = {}
+    options = {"limit": limit}
     if body is not None:
         options["payload"] = json.dumps(body).encode()
     if path.startswith("repos/") and ("git/trees/" in path or "per_page=" in path):
@@ -301,35 +311,63 @@ def environment_for(managed, environment):
 
 
 def _run(gh, args, managed, *, payload=None, limit=MAX_OUTPUT_BYTES):
-    """Only gh authenticates. Never relay its diagnostic output to the page."""
+    """Drain both pipes under one deadline. Never spool an unbounded archive to disk."""
+    command = [gh, *args]
     try:
-        with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
-            completed = subprocess.run(
-                [gh, *args],
+        with tempfile.TemporaryFile() as source, selectors.DefaultSelector() as streams:
+            if payload:
+                source.write(payload)
+                source.seek(0)
+            with subprocess.Popen(
+                command,
                 env=environment_for(managed, os.environ.copy()),
-                stdin=subprocess.DEVNULL if payload is None else None,
-                input=payload,
-                stdout=output,
-                stderr=errors,
-                timeout=TIMEOUT,
-            )
-            output.seek(0)
-            data = output.read(limit + 1)
-            if len(data) > limit:
-                raise GitHubError("TOO_BIG", "GitHub returned too much data.")
-            errors.seek(0)
-            return completed.returncode, data, errors.read(4000).decode("utf-8", "replace")
+                stdin=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            ) as child:
+                deadline = time.monotonic() + TIMEOUT
+                output, errors = bytearray(), bytearray()
+                try:
+                    streams.register(child.stdout, selectors.EVENT_READ)
+                    streams.register(child.stderr, selectors.EVENT_READ)
+                    while streams.get_map():
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise subprocess.TimeoutExpired(command, TIMEOUT)
+                        for key, _ in streams.select(remaining):
+                            chunk = os.read(key.fd, 65536)
+                            if not chunk:
+                                streams.unregister(key.fileobj)
+                            elif key.fileobj is child.stderr:
+                                errors.extend(chunk[: 4000 - len(errors)])
+                            elif len(output) + len(chunk) > limit:
+                                raise GitHubError("TOO_BIG", "GitHub returned too much data.")
+                            else:
+                                output.extend(chunk)
+                    code = child.wait(timeout=deadline - time.monotonic())
+                    return code, bytes(output), errors.decode("utf-8", "replace")
+                finally:
+                    if child.poll() is None:
+                        child.kill()
     except subprocess.TimeoutExpired as exc:
         raise GitHubError("GITHUB_UNAVAILABLE", f"GitHub did not answer within {TIMEOUT} seconds.") from exc
     except OSError as exc:
         raise GitHubError("GH_MISSING", "The GitHub CLI could not run.") from exc
 
 
-def preview(account, endpoint, limit):
+def preview(account, endpoint, limit, *, archive=False):
     gh = checked_cli(account)
-    code, data, _ = _run(gh, ["api", "--hostname", HOST, "--", endpoint], account.managed, limit=limit)
-    if code:
-        raise GitHubError("GITHUB_ACCESS", "GitHub could not open this link. Check the link or account access.")
+    if archive:
+        code, data, _ = _run(gh, ["api", "--hostname", HOST, "--", endpoint], account.managed, limit=limit)
+        if code:
+            raise GitHubError("GITHUB_ACCESS", "GitHub could not open this archive.")
+    else:
+        status, headers, body = _api(gh, endpoint, account.managed, limit=limit)
+        if status in (401, 403, 404, 429):
+            raise GitHubError("GITHUB_ACCESS", "Check the link or GitHub account access.", status=status)
+        if status != 200 or not isinstance(body, dict):
+            raise _unavailable(status, headers, "Could not read the GitHub revision.")
+        data = json.dumps(body).encode()
     checked_cli(account)
     return data
 

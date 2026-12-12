@@ -55,7 +55,7 @@ class FirstPublish(PublishBase):
 
     def test_gh_uses_one_account_without_prompts_and_the_token_is_kept_nowhere(self):
         self.github_repo()
-        self.enterContext(mock.patch.dict("os.environ", {"GITHUB_TOKEN": "ghp_" + "x" * 36}))
+        self.enterContext(mock.patch.dict("os.environ", {"GITHUB_TOKEN": TOKEN}))
         self.publish()
         api = [call for call in self.gh_calls() if call["args"][:1] == ["api"]]
         self.assertTrue(api)
