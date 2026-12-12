@@ -32,7 +32,7 @@ export function Build({ shell }) {
     className: 'cs-b-chat cs-b-attract',
     children: [
       jsx(Background, { id: 'platformer' }),
-      jsx(BuildNewGame, { ctx: shell.buildCtx, draftFocus: shell.draftFocus, picker: selected && jsx('span', {
+      jsx(BuildNewGame, { ctx: shell.ctx, draftFocus: shell.draftFocus, picker: selected && jsx('span', {
         className: 'cs-chip', children: [pick.model, pick.effort].filter(Boolean).join(' · ')
       }) })
     ]
@@ -49,7 +49,7 @@ function ConnectedBuild({ shell }) {
     return jsx(StudioNeeded, { status: shell.status }, 'studio-needed')
   }
   const build = jsx(BuildPage, {
-    ctx: shell.buildCtx,
+    ctx: shell.ctx,
     draftFocus: shell.draftFocus,
     hardwareOn: shell.hardwareOn,
     games,

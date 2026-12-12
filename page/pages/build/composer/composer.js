@@ -16,7 +16,7 @@ export function attachToBuild(stored, attachments, text = '') {
 
 /** What is typed and attached but not sent is kept with this game or chat, and never follows into another conversation. */
 export function BuildComposer({ busy, disabled, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
-  const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game?.id)
+  const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game)
   const [mention, setMention] = useState(null)
   const [pick, setPick] = useState(0)
   const inject = useValue(BUILD_INJECT)[stored ?? ''] ?? null

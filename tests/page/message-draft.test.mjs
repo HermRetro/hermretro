@@ -14,17 +14,18 @@ const edit = (ctx, draft) => editMessage(ctx, draft, draft.value.get())
 test('a late transcript acknowledgement preserves a newer edit even after a first bind', async () => {
   const data = {}
   const ctx = workspace('one', data)
-  const draft = messageDraft(ctx, null, 'same')
+  const game = { id: 'same', gameIdentity: 'original' }
+  const draft = messageDraft(ctx, null, game)
   edit(ctx, draft).setText('idea')
   edit(ctx, draft).setAttachments([{ path: '/test-only' }])
   const pending = Promise.withResolvers()
   const submit = edit(ctx, draft).submit(async (text, attachments, shown, options) => {
-    bindDraft(ctx, null, 'same', 'same')
+    bindDraft(ctx, null, game, 'same')
     await pending.promise
     options.onAccepted()
   })
   assert.equal(messageDraft(ctx, 'same'), draft)
-  assert.equal(messageDraft(ctx, null, 'same').value.get().text, '')
+  assert.equal(messageDraft(ctx, null, game).value.get().text, '')
   assert.equal(messageDraft(workspace('two', data), 'same').value.get().text, '')
   edit(ctx, draft).setText('second')
   pending.resolve()
@@ -62,4 +63,14 @@ test('the legacy idea and selection migrate only to the first studio', () => {
   assert.equal(data[workspaceKey(first, 'buildSelected')], 'old')
   assert.equal(data[workspaceKey(next, 'buildNewGame')], undefined)
   assert.equal(data.buildNewGame, null)
+})
+
+test('a fresh module restores stored text only for the original game or conversation', () => {
+  const ctx = workspace('restore', { buildDrafts: [
+    { key: JSON.stringify(['restore', 'game', 'folder', 'original']), text: 'unbound' },
+    { key: JSON.stringify(['restore', 'chat', 'conversation']), text: 'in progress' }
+  ] })
+  assert.equal(messageDraft(ctx, 'conversation').value.get().text, 'in progress')
+  assert.equal(messageDraft(ctx, null, { id: 'folder', gameIdentity: 'original' }).value.get().text, 'unbound')
+  assert.equal(messageDraft(ctx, null, { id: 'folder', gameIdentity: 'replacement' }).value.get().text, '')
 })

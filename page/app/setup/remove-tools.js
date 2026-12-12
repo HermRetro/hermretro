@@ -1,3 +1,4 @@
+import { toolsChanged } from '#app/returning.js'
 import { Button, host, jsx, jsxs, useQueryClient, useState } from '#sdk'
 import { callBackend, describeRequestError, DOCTOR_QUERY } from '#app/backend.js'
 import { formatBytes } from '#app/format.js'
@@ -39,6 +40,7 @@ export function useRemoveTools({ status, removeTools }) {
     } finally {
       // Removal may have changed the files even if the final cleanup or reply failed.
       void status.refetch?.()
+      toolsChanged()
       void queryClient.resetQueries({ queryKey: DOCTOR_QUERY })
     }
   }

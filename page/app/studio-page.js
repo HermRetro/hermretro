@@ -57,10 +57,10 @@ import { UpdateCard } from './update/update-card.js'
 import { UpdateDialog } from './update/update-dialog.js'
 import { usePluginUpdate } from './update/use-update.js'
 
-function pageVisit(page, visit, selection = null) {
+function pageVisit(page, visit, workspace, selection = null) {
   const build = page === 'build'
   return {
-    page, visit,
+    page, visit, workspace,
     buildSelection: build ? selection : null,
     buildPending: [],
     buildPlayer: build ? createBuildPlayerVisit() : null
@@ -71,13 +71,13 @@ export function StudioPage({ ctx }) {
   const [polling, setPolling] = useState({ fast: true, pollDoctor: false })
   const flow = useFirstRun(ctx)
   const workspace = flow.workspace
-  const buildCtx = useMemo(() => ({ ...ctx, workspace }), [ctx, workspace])
+  const buildCtx = useMemo(() => ({ ...ctx, workspace, openedAt: Date.now() }), [ctx, workspace, flow.awaiting])
   const backendState = useBackend({ ...polling, returning: flow.returning, awaiting: flow.awaiting,
     enabled: (flow.state === 'ready' && !flow.awaiting) || !!flow.buildReady, checkTools: !flow.buildReady })
 
   return jsx(PlayerRequestsAllowed.Provider, {
     value: backendState.backend === 'ok',
-    children: jsx(PlayerRouteConfirmed.Provider, { value: backendState.canOpenPlayer, children: jsx(StudioContents, { ctx, buildCtx, backendState, setPolling, flow }, workspace ?? 'opening') })
+    children: jsx(PlayerRouteConfirmed.Provider, { value: backendState.canOpenPlayer, children: jsx(StudioContents, { ctx, buildCtx, backendState, setPolling, flow }) })
   })
 }
 
@@ -88,7 +88,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const [navigation, setNavigation] = useState(() => {
     const page = stored(ctx, 'page', 'build')
 
-    return pageVisit(pageById(page) ? page : 'build', 0)
+    return pageVisit(pageById(page) ? page : 'build', 0, buildCtx.workspace)
   })
   const requestedPage = navigation.page
   const { backend, canOpenPlayer, doctor, gateway, isCurrentGateway, status, statusKey } = backendState
@@ -116,7 +116,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const page = currentPage.id
   // A flag can hide the remembered page on startup, or the current one while it is open.
   // Give Build its player and selection together, including on the very first fallback render.
-  const active = useMemo(() => page === requestedPage ? navigation : pageVisit(page, navigation.visit + 1), [page, requestedPage, navigation])
+  const active = useMemo(() => page === requestedPage && navigation.workspace === buildCtx.workspace
+    ? navigation : pageVisit(page, navigation.visit + 1, buildCtx.workspace), [page, requestedPage, navigation, buildCtx.workspace])
   useLayoutEffect(() => {
     if (running && active !== navigation) {
       setNavigation(current => current === navigation ? active : current)
@@ -174,7 +175,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     const visitPage = () => {
       setNavigation(current => (id === current.page && selection === null
         ? current
-        : pageVisit(id, current.visit + 1, selection)))
+        : pageVisit(id, current.visit + 1, buildCtx.workspace, selection)))
 
       remember(ctx, 'page', id)
     }
@@ -237,8 +238,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     ambientStudio: Boolean(isAmbientStudio),
     draftFocus,
     preparing: preparing ? flow.data : null,
-    buildCtx,
-    ctx,
+    ctx: preparing || page === 'build' ? buildCtx : ctx,
     page,
     go,
     refresh,
@@ -289,7 +289,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const body = showPage
     ? jsx(StudioPlayerTarget.Provider, {
         value: playerTargetValue,
-        children: jsx(PageView, { page: currentPage, shell }, page)
+        children: jsx(PageView, { page: currentPage, shell }, page === 'build' ? page + buildCtx.workspace : page)
       }, 'page')
     : preparing ? demo
       ? jsx(SetupDemo, { flow, ctx }, flow.data.session)

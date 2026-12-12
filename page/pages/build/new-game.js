@@ -114,7 +114,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, picker = null, updating
         ]
       }),
       // Right under the box, where it is seen before sending (not under the cards, where the shelf can cover it).
-      onStart && jsx(ProviderNotice, {}, 'providers'),
+      onStart && jsx(ProviderNotice, { openedAt: ctx.openedAt }, 'providers'),
       jsx('div', {
         'aria-label': 'How to start',
         className: 'cs-b-opts',

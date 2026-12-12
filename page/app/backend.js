@@ -316,9 +316,12 @@ export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true
 
   const verified = returning && targetReady && statusOk && !status.isError && !data.restart_needed &&
     data.engine?.present && data.engine.verified && data.engine.identity ? returning.operation : null
+  const options = doctorQueryOptions(status.data, profile)
+  const cached = client.getQueryState?.(options.queryKey)
+  const retryReport = cached?.status === 'error' || (cached?.data && (!cached.data.ok || cached.data.missing_required?.length !== 0))
   const report = useQuery({
-    ...doctorQueryOptions(status.data, profile),
-    enabled: enabled && checkTools && (!verified || pollDoctor) && connected && statusOk && !status.isError && targetReady,
+    ...options,
+    enabled: enabled && checkTools && (!verified || pollDoctor || Boolean(retryReport)) && connected && statusOk && !status.isError && targetReady,
     refetchInterval: pollDoctor ? 8_000 : false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false

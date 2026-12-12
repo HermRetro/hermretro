@@ -265,7 +265,7 @@ export function useBuildConversation({
         cursor
       ])
       inlinePlayer.onBound(target)
-      bindDraft(ctx, stored, id, target)
+      bindDraft(ctx, stored, game, target)
       setLocal(current => ({ ...current, bound: { ...current.bound, [id]: { stored: target, replaces: stored } } }))
       onLibraryChanged()
       return await sendBuildChat(target, text, shown, attachments, options)

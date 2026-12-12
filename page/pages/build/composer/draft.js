@@ -5,7 +5,8 @@ const HISTORY = 'buildDrafts'
 const drafts = new Map()
 
 function key(ctx, conversation, game) {
-  return JSON.stringify([ctx.workspace, conversation ? 'chat' : 'game', conversation ?? game])
+  return conversation ? JSON.stringify([ctx.workspace, 'chat', conversation])
+    : JSON.stringify([ctx.workspace, 'game', game?.id, game?.gameIdentity])
 }
 
 function history(ctx) {
@@ -14,7 +15,7 @@ function history(ctx) {
 }
 
 function save(ctx, draft, previous) {
-  if (!ctx.workspace) return
+  if (!ctx.workspace || !draft.persistent) return
   const records = history(ctx).filter(item => item.key !== draft.key && item.key !== previous)
   const { text } = draft.value.get()
   // Keep oversized edits in memory rather than restoring a truncated message after a restart.
@@ -30,6 +31,7 @@ export function bindDraft(ctx, storedId, game, target) {
   if (!draft) return
   drafts.delete(previous)
   draft.key = key(ctx, target)
+  draft.persistent = true
   drafts.set(draft.key, draft)
   save(ctx, draft, previous)
 }
@@ -37,8 +39,9 @@ export function bindDraft(ctx, storedId, game, target) {
 export function messageDraft(ctx, storedId, game) {
   const id = key(ctx, storedId, game)
   if (!drafts.has(id)) {
-    const saved = ctx.workspace && history(ctx).find(item => item.key === id)
-    drafts.set(id, { key: id, value: atom({ text: saved?.text ?? '', attachments: [] }) })
+    const persistent = Boolean(storedId || game?.gameIdentity)
+    const saved = ctx.workspace && persistent && history(ctx).find(item => item.key === id)
+    drafts.set(id, { key: id, persistent, value: atom({ text: saved?.text ?? '', attachments: [] }) })
   }
   return drafts.get(id)
 }

@@ -1,7 +1,11 @@
 // A completed first_run response is live evidence for this studio, never a stored routing hint.
-import { host } from '#sdk'
+import { atom, host } from '#sdk'
 import { STUDIO_PROFILE } from './ids.js'
 import { currentRouting, readRouteStatus, routeProfile, routeRevisions, routingVisit } from './routing.js'
+
+// Removal and reset may change the files even when their final reply fails.
+export const toolChanges = atom(0)
+export const toolsChanged = () => toolChanges.set(toolChanges.get() + 1)
 
 export const IDLE_INTERVAL = 150_000
 

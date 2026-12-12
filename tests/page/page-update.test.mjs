@@ -99,7 +99,10 @@ await runScenario(async ({ act, dom, scenario, root, render, settle, click, butt
 
   // The page the app loads next says how it went, once.
   const marker = scenario.storage.update
+  const initial = scenario.firstRun
+  scenario.firstRun = { ...initial, profile_state: 'owned', installation: 'here', snapshot: 'snap', operation: 'complete' }
   await fresh({ update: marker })
+  scenario.firstRun = initial
   check('the reloaded page opens the dialog on the update and forgets the marker', () => {
     assert.match(popover(), /You’re on 1\.2\.3/); assert.match(popover(), /Ready to use/)
     assert.equal(scenario.notices.length, 0); assert.equal(scenario.storage.update, null)

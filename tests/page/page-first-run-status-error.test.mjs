@@ -42,13 +42,14 @@ await runScenario(async ({ buildScenario, scenario, page, act, mount, settle, ty
   await press('.cs-b-new .cs-b-send')
   await settle()
   assert.deepEqual(created, ['chosen'])
-  assert.equal(scenario.storage.buildSelected, 'pending:started')
+  const selected = Object.keys(scenario.storage).find(name => name.startsWith('buildSelected:'))
+  assert.equal(scenario.storage[selected], 'pending:started')
   offline = false
   await clock.fire()
   await settle()
   check('status recovery leaves the newly started conversation selected', () => {
     assert.match(view.node.textContent, /Paused/)
-    assert.equal(scenario.storage.buildSelected, 'pending:started')
+    assert.equal(scenario.storage[selected], 'pending:started')
     assert.ok(!view.node.querySelector('.cs-b-new'))
     assert.deepEqual(created, ['chosen'])
   })

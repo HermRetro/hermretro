@@ -88,4 +88,15 @@ await runScenario(async ({ act, buildScenario, check, complete, doctor, holdTime
     assert.equal(scenario.storage.buildDrafts[0].text, 'Keep the lighthouse')
   })
   await view.close()
+
+  const key = scenario.queries.findLast(query => query.key === 'doctor').queryKey
+  scenario.queryClient.setQueryData(key, doctor(['cli']))
+  scenario.install = installAnswer({ state: 'done', run_id: 'original' })
+  const before = count('plugin.hermretro.doctor')
+  const again = await mount(page)
+  await settle()
+  check('an incomplete cached tool report is retried on reopen', () => {
+    assert.equal(count('plugin.hermretro.doctor'), before + 1)
+  })
+  await again.close()
 }, { liveQueries: ['status', 'games', 'doctor'] })

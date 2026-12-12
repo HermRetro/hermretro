@@ -1,6 +1,6 @@
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
 import { restoreWorkspace, studioWorkspace } from '#app/workspace.js'
-import { IDLE_INTERVAL, returningStudio, verifiedStudio } from '#app/returning.js'
+import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#app/returning.js'
 import { reconcilePreference } from './provider-preference.js'
 import { recordProviders } from '#app/models/selection.js'
 import { busyChats } from '#app/update/flow.js'
@@ -50,6 +50,7 @@ export function useFirstRun(ctx) {
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
   const owner = useValue(activeVisit)
+  const tools = useValue(toolChanges)
   const live = useRef(null)
   const workspace = useRef(null)
   const [snapshot, setSnapshot] = useState(null)
@@ -98,7 +99,7 @@ export function useFirstRun(ctx) {
       } else {
         lastReadySig = ''
       }
-      setSnapshot({ owner, revision, ...state })
+      setSnapshot({ owner, revision, tools, ...state })
     }
     const later = delay => {
       if (!mounted) return
@@ -288,18 +289,17 @@ export function useFirstRun(ctx) {
       }
     }
     if (gateway === 'open') void tick()
-    else {
-      live.current = null
-      setSnapshot(previous => previous?.returning ? null : previous)
-    }
+    // Keep the last operation for an online event during the outage, but wait for a new
+    // binding before mounting any installer controls or reopening the workspace.
+    else setSnapshot(null)
     return () => {
       mounted = false
       clearTimeout(timer)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [gateway, owner, revision, refresh, request])
+  }, [gateway, owner, revision, tools, refresh, request])
 
-  const current = snapshot?.owner === owner && snapshot.revision === revision
+  const current = snapshot?.owner === owner && snapshot.revision === revision && (!snapshot.returning || snapshot.tools === tools)
   const reopened = !snapshot && confirmed?.owner === owner && confirmed.revision === revision
   const state = current ? snapshot : reopened ? { data: confirmed.data, state: 'ready' } : opening
   const reconciling = !current && snapshot?.state === 'ready'
