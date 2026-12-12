@@ -71,6 +71,26 @@ class Transcript(unittest.TestCase):
             call(*args)
         return raised.exception.code
 
+    def test_multipart_text_and_reasoning_keep_a_prefix(self):
+        self.messages[-1].update(
+            content=[{"type": "text", "text": "x" * 21000}], reasoning_details=[{"summary": 'a"b' * 10000}]
+        )
+        self.end()
+        last = transcript.read(self.id, self.folder)["transcript"]["messages"][-1]
+        for section, field in (("content", "text"), ("reasoning_details", "summary")):
+            self.assertTrue(last[section][0][field].endswith("…"))
+            self.assertLessEqual(transcript._size(last[section]), transcript.MAX_WORDS)
+
+    def test_formatted_tool_result_is_compacted_and_marked_cut(self):
+        formatted = json.dumps([1] * 2000, indent=2)
+        self.messages[1]["content"] = formatted
+        self.end()
+        told = transcript.read(self.id, self.folder)["transcript"]
+        shown = told["messages"][1]["content"]
+        self.assertEqual(json.loads(shown), [1] * 2000)
+        self.assertLessEqual(transcript._size(shown), transcript.MAX_SHOWN)
+        self.assertEqual(told["cut"]["0:w1"]["returned"], len(formatted))
+
     def test_nested_previews_charge_the_returned_json(self):
         for nested in ({f"k{i}": 0 for i in range(737)}, [1] * 2600):
             shown, size = transcript._preview_sized({"a": nested, "b": "x" * 2000}, 8000)
