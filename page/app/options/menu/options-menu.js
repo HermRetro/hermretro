@@ -1,5 +1,6 @@
 import { jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { OPTION_TABS } from '#app/options/tabs.js'
+import { containTab } from './options-dialog.js'
 import { footHints, OptionRows } from './option-rows.js'
 
 const TABS_ROW = -1
@@ -86,12 +87,32 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
   const shown = tabs.find(item => item.id === tab)
   const screen = screens.at(-1)
 
+  useEffect(() => {
+    const panel = box.current
+    const doc = panel.ownerDocument
+    const before = doc.activeElement
+    // A picker can replace or disable its focused control without changing screens.
+    const watch = new doc.defaultView.MutationObserver(() => {
+      const active = doc.activeElement
+      if (active === doc.body || (panel.contains(active) && active.matches(':disabled'))) {
+        const target = panel.querySelector('.cs-opt-dlg-box') ?? panel
+        target.focus({ preventScroll: true })
+      }
+    })
+    watch.observe(panel, { subtree: true, childList: true, attributeFilter: ['disabled'] })
+
+    return () => {
+      watch.disconnect()
+      before?.focus?.({ preventScroll: true })
+    }
+  }, [])
   useEffect(() => box.current?.focus?.({ preventScroll: true }), [screens.length])
 
   const pick = (id, cursor) => {
     setTab(id)
     setAt(cursor)
     setLit(false)
+    box.current?.focus?.({ preventScroll: true })
   }
 
   const setLit = shown => setStack(stack => ({ ...stack, lit: shown }))
@@ -107,16 +128,13 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
     })
   }
 
-  const switchTab = id => {
-    pick(id, TABS_ROW)
-    box.current?.focus?.({ preventScroll: true })
-  }
-
   const body = screen
     ? { at: screen.at, onBack: () => turn(list => (list.at(-1)?.key === screen.key ? list.slice(0, -1) : list)), setAt: next => setScreens(list => [...list.slice(0, -1), { ...list.at(-1), at: next }]), view: screen }
-    : { at, onBack: onClose, onTab: dir => switchTab(nextTab(tabs, tab, dir)), setAt, view: shown }
+    : { at, onBack: onClose, onTab: dir => pick(nextTab(tabs, tab, dir), TABS_ROW), setAt, view: shown }
 
   const press = event => {
+    // Page shortcuts listen on window, even when the page itself is inert.
+    event.stopPropagation()
     clicked.current = false
     pointing.current = false
 
@@ -127,7 +145,6 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
     if (keys.current?.(event.key, event.target === event.currentTarget)) {
       setLit(true)
       event.preventDefault()
-      event.stopPropagation()
 
       if (event.key.startsWith('Arrow')) {
         box.current?.focus?.({ preventScroll: true })
@@ -137,14 +154,22 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
 
   return jsx('div', {
     className: 'cs-opt',
+    onClick: event => {
+      if (event.target === event.currentTarget) onClose()
+    },
     children: jsxs('section', {
       'aria-label': 'Options',
       className: 'cs-opt-box',
       onClickCapture: event => { clicked.current = event.detail > 0 },
       onFocus: event => { pointerFocus.current = pointing.current ? event.target : null },
       onKeyDown: press,
+      // Embedded pickers handle their own keys. Only a nested dialog owns Tab.
+      onKeyDownCapture: event => {
+        if (!event.target.closest('.cs-opt-dlg-slot')) containTab(event, event.currentTarget)
+      },
       onPointerDown: () => { pointing.current = true },
       ref: box,
+      role: 'dialog',
       tabIndex: -1,
       children: [
         jsx(Title, { screens }),

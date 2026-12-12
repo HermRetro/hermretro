@@ -210,6 +210,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   const { pageLive, frameRef, readMetadata, retainingBuild, actionsReady, canUseBackend, canHandoff, canMovePlayer } = continuity
   const [optionsOpen, setOptionsOpen] = useState(false)
   const optionsFor = String(useValue(activeVisit).id)
+  const showingOptions = !gated && optionsOpen
   const reset = useReset(ctx)
   const claudeSignIn = useClaudeSignIn({ canUseBackend, ready: actionsReady, scope: continuity.metadataScope, onSignedIn: refresh })
   const deviceSoftware = useSendPrompt(ctx, DEVICE_CLI_PROMPT, studioChat(status.data?.doctorTarget?.route ?? null, canOpenPlayer))
@@ -305,8 +306,8 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
       : null
 
   return jsx(ScrollArea, {
-    className: 'h-full',
-    style: { height: '100%' },
+    className: showingOptions ? 'h-full cs-opt-lock' : 'h-full',
+    style: { height: '100%', containerType: 'size' },
     children: jsxs('div', {
       className: 'cs-page',
       'data-page': preparing ? earlyPage : page,
@@ -323,7 +324,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
         jsx(ResetRun, { reset }, 'reset-run'),
         preparing ? jsx(StudioNav, {
           pages: pages.filter(item => ['build', 'games', 'emulator'].includes(item.id)),
-          nav: { page: earlyPage }, options: { open: false },
+          nav: { page: earlyPage },
           progress: jsx(InstallStatus, { flow, onBuild: demo ? () => setDemoSession(null) : null }, flow.data.operation),
           onGo: id => setDemoSession(id === 'emulator' ? {
             session: flow.data.session, installation: flow.data.installation,
@@ -339,7 +340,10 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
                 },
                 onRefresh: refresh,
                 progress: flow.buildReady ? jsx(InstallStatus, { flow }, flow.data.operation) : null,
-                options: { open: optionsOpen, toggle: () => setOptionsOpen(open => !open) },
+                options: {
+                  toggle: () => setOptionsOpen(open => !open),
+                  menu: optionsOpen ? jsx(OptionsMenu, { ctx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, steps, updateSetup: update, deviceSoftware, reset } }, optionsFor) : null
+                },
                 pages,
                 update: pluginUpdate,
                 viaProfile
@@ -349,10 +353,10 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
         jsxs(
           'div',
           {
-            className: ['cs-pad', pad, !gated && optionsOpen ? 'cs-opt-open' : null].filter(Boolean).join(' '),
+            className: pad ? `cs-pad ${pad}` : 'cs-pad',
+            inert: showingOptions || undefined,
             children: [
               jsx(BackgroundLayer, { ctx }, 'background'),
-              !gated && optionsOpen ? jsx(OptionsMenu, { ctx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, steps, updateSetup: update, deviceSoftware, reset } }, optionsFor) : null,
               broken ? jsx(RepairBanner, { step: broken, profile: status.data?.profile, signIn: claudeSignIn }, 'repair') : null,
               body,
               gated ? null : stage,

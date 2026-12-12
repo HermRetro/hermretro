@@ -1,6 +1,8 @@
 # The settings menu
 
-The header's Settings button opens OPTIONS over the page area: tabs along the top, rows under them, ↑↓ rows, ←→
+The header's Settings button opens OPTIONS over the current page. The page stays visible and inert, with its
+nav button still selected. The menu scrolls independently. Tab stays inside, and a click on the backdrop or
+Settings closes it. Tabs along the top, rows under them, ↑↓ rows, ←→
 values (or tabs, from the tab bar above the first row), ↵ opens, Esc goes back. A tab or a screen only says which
 rows it shows; the menu draws them, moves the cursor, takes the keys and writes the hints in the foot. The studio page
 keys the menu by the routing visit (`activeVisit` in `#app/routing.js`), so a connection or profile switch, even away and

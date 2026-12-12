@@ -85,6 +85,15 @@ await runScenario(async helpers => {
   check('the frame is shown once its player is drawn, without loading again', () => {
     assert.equal(stage().dataset.shown, 'true'); assert.doesNotMatch(stage().textContent, /Starting the player/); assert.ok(frame() === starting)
   })
+  const toggleSettings = () => act(async () => { dom.window.document.querySelector('.cs-opt-gear').click() })
+  await toggleSettings()
+  check('Settings overlays the same visible player without giving it input', () => {
+    assert.equal(currentTab(), 'Emulator')
+    assert.ok(frame() === starting && frame().closest('[inert]'))
+    assert.equal(dom.window.getComputedStyle(frame()).visibility, 'visible')
+  })
+  await toggleSettings()
+  assert.ok(frame() === starting && !frame().closest('[inert]'), 'closing Settings keeps the game loaded')
   const unseen = helpers.holdTimers(8_000)
   await says({ cs: 'listening' })
   check('a new document in the same frame starts unseen again, hidden at once', () => {

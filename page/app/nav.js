@@ -3,7 +3,7 @@ import { SettingsButton } from './options/menu/settings-button.js'
 import { UpdateChip } from './update/chip.js'
 
 export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = null, viaProfile = null, update = null }) {
-  const page = options.open ? null : nav.page
+  const { page } = nav
   const strip = useRef(null)
 
   useEffect(() => {
@@ -16,6 +16,12 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = nul
 
   return jsxs('header', {
     className: 'cs-top',
+    onClickCapture: event => {
+      if (options?.menu && !event.target.closest('.cs-opt, .cs-opt-gear')) {
+        event.stopPropagation()
+        options.toggle()
+      }
+    },
     children: [
       jsxs('div', {
         className: 'cs-top-start',
@@ -64,9 +70,10 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = nul
           !progress && jsx('button', { type: 'button', className: 'cs-refresh', title: 'Check studio connection', onClick: onRefresh,
             children: jsxs('span', { children: [jsx(Codicon, { name: 'refresh', size: 14 }), jsx('span', { className: 'cs-sr', children: 'Check studio connection' })] }) }),
           !progress && update ? jsx(UpdateChip, { update }) : null,
-          !progress && jsx(SettingsButton, { onToggle: options.toggle, open: options.open })
+          !progress && jsx(SettingsButton, { onToggle: options.toggle, open: Boolean(options.menu) })
         ]
-      })
+      }),
+      options?.menu
     ]
   })
 }
