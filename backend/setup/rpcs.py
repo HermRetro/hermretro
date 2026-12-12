@@ -35,7 +35,8 @@ _COMPONENT_LABELS = {
 }
 
 
-_OPTIONAL_COMPONENTS = {"desktop"}
+# uv is needed only while installing or repairing the playtesting environment.
+_OPTIONAL_COMPONENTS = {"desktop", "uv"}
 
 
 def _platform_report() -> dict:

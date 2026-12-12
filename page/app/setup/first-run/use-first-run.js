@@ -71,10 +71,40 @@ export function useFirstRun(ctx) {
     }
   }, [])
   useEffect(() => {
-    let mounted = true, timer, uncertainVerification
-    const publish = state => { if (mounted) setSnapshot({ owner, revision, ...state }) }
-    const later = delay => { if (mounted) timer = setTimeout(tick, delay) }
+    let mounted = true, timer, uncertainVerification, readyPaused = false, readyScheduled = false, lastReadySig = ''
+    const publish = state => {
+      if (!mounted) return
+      if (state.state === 'ready') {
+        const sig = JSON.stringify([owner, revision, state.arrived ?? false, state.data])
+        if (sig === lastReadySig) return
+        lastReadySig = sig
+      } else {
+        lastReadySig = ''
+      }
+      setSnapshot({ owner, revision, ...state })
+    }
+    const later = delay => {
+      if (!mounted) return
+      clearTimeout(timer)
+      readyScheduled = delay === 30_000
+      timer = setTimeout(tick, delay)
+    }
+    const onVisibility = () => {
+      if (!mounted) return
+      if (document.visibilityState === 'hidden') {
+        if (readyScheduled) {
+          clearTimeout(timer)
+          readyPaused = true
+        }
+        return
+      }
+      if (!readyPaused) return
+      readyPaused = false
+      later(0)
+    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     async function tick() {
+      readyScheduled = false
       let verifying = false, deferring = false
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
@@ -104,7 +134,11 @@ export function useFirstRun(ctx) {
           recordProviders(owner, data.provider_ids)
           confirmed = { owner, revision, data }
           publish({ data, state, arrived: Boolean(data.session && visited.current === data.session) })
-          later(30_000)
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+            readyPaused = true
+          } else {
+            later(30_000)
+          }
           return
         }
         if (['welcome', 'conflict', 'legacy', 'repair_profile'].includes(state)) {
@@ -189,6 +223,7 @@ export function useFirstRun(ctx) {
         if (error.code === 'SETUP_CHANGED' || error.code === 'INSTALL_IN_PROGRESS') later(1500)
         else if (mounted) {
           confirmed = null
+          lastReadySig = ''
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
           const access = buildAccess(owner, data, error.code)
@@ -203,7 +238,11 @@ export function useFirstRun(ctx) {
       }
     }
     if (gateway === 'open') void tick()
-    return () => { mounted = false; clearTimeout(timer) }
+    return () => {
+      mounted = false
+      clearTimeout(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [gateway, owner, revision, refresh, request])
 
   const current = snapshot?.owner === owner && snapshot.revision === revision

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from functools import lru_cache
 import hashlib
 import os
 import stat
@@ -139,6 +140,21 @@ def _shown_card(found: dict) -> dict:
     return {**found, "options": [{**option, "image": _data_url(option.get("image"))} for option in found["options"]]}
 
 
-def _data_url(path) -> str | None:
-    data = _snapshot(path)
+@lru_cache(maxsize=64)
+def _cached_data_url(path_str: str, _stamp: tuple[int, int, int, int, int]) -> str | None:
+    data = _snapshot(path_str)
     return "data:image/png;base64," + base64.b64encode(data).decode("ascii") if data else None
+
+
+def _data_url(path) -> str | None:
+    if not isinstance(path, (str, os.PathLike)) or not path:
+        return None
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_IMAGE_BYTES:
+        return None
+    return _cached_data_url(
+        os.fspath(path), (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    )

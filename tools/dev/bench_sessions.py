@@ -117,13 +117,15 @@ def unique(db: sqlite3.Connection, sessions: tuple[str, ...], role: str, columns
     that sits: for a tool result the first that is not one of Hermes's shortened forms (each starts with `[`, its own
     test for a summary stub), for tool calls the longest (Hermes cuts oversized arguments short). A tool result is one
     per call occurrence (`tool_call_uid`; a provider can reuse a `tool_call_id` later), else per `tool_call_id`;
-    anything else is one per `message_uid`."""
+    anything else is one per `message_uid`. Pair calls by their first message position and session
+    (`slot`, `origin`) even if a later copy has the fullest content."""
     stored = {column for _cid, column, *_ in db.execute("PRAGMA table_info(messages)")}
     call = ("tool_call_uid, " if "tool_call_uid" in stored else "") + "tool_call_id, "
     key = f"COALESCE({call if role == 'tool' else ''}message_uid, id)"
     full = "COALESCE(content, '') LIKE '[%', LENGTH(COALESCE(tool_calls, '')) DESC, id"
     return db.execute(
         f"SELECT {columns} FROM (SELECT *, MIN(id) OVER (PARTITION BY {key}) AS slot,"
+        f" FIRST_VALUE(session_id) OVER (PARTITION BY {key} ORDER BY id) AS origin,"
         f" ROW_NUMBER() OVER (PARTITION BY {key} ORDER BY {full}) AS copy"
         f" FROM messages WHERE session_id IN ({', '.join('?' * len(sessions))}) AND role = ? AND {where})"
         " WHERE copy = 1 ORDER BY slot",
@@ -144,22 +146,23 @@ def fuller(row: dict, kept: dict) -> bool:
 
 
 def calls(tool_calls: str | None) -> list[tuple[str, dict]]:
+    return [(name, args) for _, name, args in identified_calls(tool_calls)]
+
+
+def identified_calls(tool_calls: str | None) -> Iterator[tuple[str, str, dict]]:
     """Arguments may be stored as objects or as JSON text, at either level; anything else counts as no arguments."""
-    found = []
     for item in decoded(tool_calls, list):
+        call_id = str(item.get("id") or "") if isinstance(item, dict) else ""
         function = item.get("function") if isinstance(item, dict) else None
         function = function if isinstance(function, dict) else {}
         arguments = decoded(function.get("arguments"), dict)
         inner = decoded(arguments.get("calls"), list)
         if function.get("name") == "tool_call" and inner:
-            found += [
-                (str(call.get("name") or ""), decoded(call.get("arguments"), dict))
-                for call in inner
-                if isinstance(call, dict)
-            ]
+            for call in inner:
+                if isinstance(call, dict):
+                    yield call_id, str(call.get("name") or ""), decoded(call.get("arguments"), dict)
         else:
-            found.append((str(function.get("name") or ""), arguments))
-    return found
+            yield call_id, str(function.get("name") or ""), arguments
 
 
 def decoded(value, kind: type):

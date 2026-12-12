@@ -319,6 +319,15 @@ class LivePlayer(unittest.TestCase):
         self.assertEqual((player["ready"], player["url"], player["moved"]), (True, "http://127.0.0.1:2/new/", True))
         self.assertEqual(a.preview_url, "http://127.0.0.1:2/new/")
 
+    def test_successful_close_before_a_failed_reopen_clears_preview(self):
+        broker = guards_broker()
+        a = lane(broker, "a")
+        a.preview_url = "http://127.0.0.1:1/old/"
+        player = broker.lanes.refresh_player(a, ScriptedEngine(FAILED, CLOSED, FAILED))
+        self.assertFalse(player["ready"])
+        self.assertFalse(player["stale"])
+        self.assertIsNone(a.preview_url)
+
     def test_if_it_cannot_be_closed_either_the_player_is_reported_stale(self):
         broker = guards_broker()
         a = lane(broker, "a")

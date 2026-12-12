@@ -22,12 +22,14 @@ export function batterySave({ save, saveRevision }, hold) {
   let revision = saveRevision
   let held = save ? JSON.stringify(Array.from(atob(save), character => character.charCodeAt(0))) : null
   let wanted = held
+  let wantedBytes = null
   let refused = false
+  let retry = false
   let running = null
   let vm = null
 
-  const send = async value => {
-    const body = Uint8Array.from(JSON.parse(value))
+  const send = async (value, bytes) => {
+    const body = bytes ?? Uint8Array.from(JSON.parse(value))
 
     try {
       const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, { method: 'POST', body, keepalive: body.length <= KEEPALIVE_BYTES })
@@ -50,26 +52,31 @@ export function batterySave({ save, saveRevision }, hold) {
 
   // Whether nothing a retry could still keep is left unsaved: a refused save is never retried.
   const run = async () => {
-    while (!refused && wanted !== held) {
-      if (!(await send(wanted))) {
-        break
+    try {
+      while (!refused && wanted !== held) {
+        retry = false
+        if (!(await send(wanted, wantedBytes)) && !retry) break
       }
+      return refused || wanted === held
+    } finally {
+      running = null
     }
-
-    return refused || wanted === held
   }
 
   const drain = () => {
-    running ??= run().finally(() => {
-      running = null
-    })
+    if (running) {
+      retry = true
+    } else if (!refused && wanted !== held) {
+      running = run()
+    }
 
-    return running
+    return running ?? Promise.resolve(true)
   }
 
   /** Keep the last RAM while held. A persisted pageshow releases the pagehide hold.
    *  The explicit save hold lasts until resume. */
   const flush = (reason = SAVING) => {
+    const pending = running
     hold(reason, true)
 
     if (vm?.extRamUpdated) {
@@ -77,7 +84,8 @@ export function batterySave({ save, saveRevision }, hold) {
       vm.updateExtRam()
     }
 
-    return drain()
+    // A RAM write triggered by this flush already started the first attempt.
+    return !pending && running ? running : drain()
   }
 
   const resume = () => hold(SAVING, false)
@@ -115,8 +123,14 @@ export function batterySave({ save, saveRevision }, hold) {
   return {
     seed: held,
     write(value) {
-      if (JSON.parse(value).length) {
+      if (value === wanted) {
+        void drain()
+        return
+      }
+      const parsed = JSON.parse(value)
+      if (parsed.length) {
         wanted = value
+        wantedBytes = Uint8Array.from(parsed)
         void drain()
       }
     },

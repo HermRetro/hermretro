@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 359,
+ "file_count": 360,
  "symlink_count": 0,
- "total_bytes": 33752583,
+ "total_bytes": 33763214,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
-  ".mjs": 10,
+  ".mjs": 11,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -24,7 +24,7 @@
   ".lock": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "370e6360ed9380469698c9de5349d98c607f3ef90c35d5471de69d4a23384b0b",
+ "aggregate_sha256": "05a6f1f3c3335039b3c7265160b61b103c9550005f19a642d67406053e09da17",
  "entries": [
   {
    "path": "LICENSE",
@@ -608,6 +608,13 @@
    "sha256": "b7c7908d5ca1ad646be5439d10f29aa6ada4442f37a7dcef02c3bdb0f2b63391"
   },
   {
+   "path": "scripts/setup-cleanup.mjs",
+   "type": "file",
+   "size": 9227,
+   "mode": "0o644",
+   "sha256": "1dcb5003aa714e42b2816f58b959147cd735c8ff9a14746f6fa0f7b292913a21"
+  },
+  {
    "path": "scripts/setup-compiler.mjs",
    "type": "file",
    "size": 9252,
@@ -617,16 +624,16 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 33763,
+   "size": 34010,
    "mode": "0o644",
-   "sha256": "5aee5f6b3e65c23569a2f19499e436ea264a344504c065737060fc3dee59cec0"
+   "sha256": "8355fdee8ea883100cdd55f11d9dabd4bb67e393a28c71271bd274f8e54169ae"
   },
   {
    "path": "scripts/setup-download.mjs",
    "type": "file",
-   "size": 12192,
+   "size": 12262,
    "mode": "0o644",
-   "sha256": "11f75ee135b83d120d6b9d8af4e6ee3d8d30e51b8938b6b755322f6f443d0538"
+   "sha256": "57e11ec67f7f0cac48b048b53615cee021be3eec08c3d3742e8bcd7db1c7654b"
   },
   {
    "path": "scripts/setup-io.mjs",
@@ -638,9 +645,9 @@
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 44249,
+   "size": 45336,
    "mode": "0o644",
-   "sha256": "15cd64d9cfe62885576afc8626c3546f06e52968356cf3219f8f924dcd86e330"
+   "sha256": "21570fe0a56f048ecdf54bb220e5beb9471c50f9576822428709706ff2a48fb6"
   },
   {
    "path": "scripts/start-mcp.mjs",

@@ -26,6 +26,46 @@ export function AssetThumb({ asset, onOpen, size = 'sm', fresh = false }) {
   })
 }
 
+export function useSpriteTick(moving, frameMs) {
+  const [frame, setFrame] = useState(0)
+
+  useEffect(() => {
+    if (!moving) {
+      return undefined
+    }
+
+    const motion = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null
+    let id = null
+    const stop = () => {
+      if (id !== null) {
+        clearInterval(id)
+        id = null
+      }
+    }
+    const sync = () => {
+      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || motion?.matches) {
+        stop()
+        return
+      }
+      if (id === null) {
+        id = setInterval(() => setFrame(value => value + 1), frameMs)
+      }
+    }
+
+    sync()
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync)
+    motion?.addEventListener?.('change', sync)
+
+    return () => {
+      stop()
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
+      motion?.removeEventListener?.('change', sync)
+    }
+  }, [moving, frameMs])
+
+  return frame
+}
+
 /** Without the backend's tiles (an older backend) the sheet's first frame, still with the green cleared. */
 function SpriteImage({ loaded, animate = false }) {
   const ref = useRef(null)
@@ -33,19 +73,7 @@ function SpriteImage({ loaded, animate = false }) {
   const sprite = loaded.sprite
   const moving = sprite.moving?.frames?.length > 1 ? sprite.moving : null
   const frames = animate && moving ? moving.frames : null
-  const [frame, setFrame] = useState(0)
-  const frameMs = spriteFrameMs(sprite.animSpeed)
-
-  useEffect(() => {
-    if (!frames) {
-      return undefined
-    }
-
-    const id = setInterval(() => setFrame(value => (value + 1) % frames.length), frameMs)
-
-    return () => clearInterval(id)
-  }, [frames?.length, frameMs])
-
+  const frame = useSpriteTick(Boolean(frames), spriteFrameMs(sprite.animSpeed))
   const tiles = frames ? frames[frame % frames.length] : sprite.standing?.tiles
   const flip = frames ? Boolean(moving.flip) : Boolean(sprite.standing?.flip)
   const width = sprite.canvasWidth ?? sprite.frameWidth ?? 16
@@ -60,9 +88,11 @@ function SpriteImage({ loaded, animate = false }) {
     }
 
     const scale = 4
+    const pxWidth = width * scale
+    const pxHeight = height * scale
 
-    canvas.width = width * scale
-    canvas.height = height * scale
+    if (canvas.width !== pxWidth) canvas.width = pxWidth
+    if (canvas.height !== pxHeight) canvas.height = pxHeight
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
 
@@ -158,8 +188,11 @@ export function FrameCanvas({ image, frame, scale }) {
       return
     }
 
-    canvas.width = frame.w * scale
-    canvas.height = frame.h * scale
+    const pxWidth = frame.w * scale
+    const pxHeight = frame.h * scale
+
+    if (canvas.width !== pxWidth) canvas.width = pxWidth
+    if (canvas.height !== pxHeight) canvas.height = pxHeight
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
     context.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w * scale, frame.h * scale)

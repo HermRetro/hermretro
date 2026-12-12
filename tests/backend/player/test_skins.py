@@ -73,6 +73,13 @@ class AFolderOfSkins(unittest.TestCase):
         if data is not None:
             (folder / "skin.json").write_text(data if isinstance(data, str) else json.dumps(data))
 
+    def test_personal_folder_must_match_the_requested_spelling(self):
+        self.add("wave", {})
+        personal = skins.paths.hermretro_home() / "skins" / "Wave"
+        personal.mkdir(parents=True)
+        (personal / "skin.webp").write_bytes((skins.paths.SKINS_DIR / "hermes-midnight/skin.webp").read_bytes())
+        self.assertEqual(skins.image_for("wave"), self.folder / "wave/skin.webp")
+
     def test_personal_finish_overrides_its_bundled_id(self):
         self.add("sunset", {})
         before = skins.rail_entries()

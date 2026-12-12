@@ -1,5 +1,9 @@
 import { GH, GRAV, T, overlap, physStep, solidAt } from './physics.js'
 
+const DUST_SIDES = [-1, 1]
+const PUFF_VELS = [[-1, 0.2], [1, 0.2], [-0.5, 0.6], [0.5, 0.6], [0, 0.8]]
+const ENEMY_SIZES = { bug: [20, 15], spiny: [20, 14], blob: [18, 13] }
+
 export const ACTORS = {
   hit(fell, by) {
     const g = this.girl
@@ -30,13 +34,15 @@ export const ACTORS = {
   },
 
   updateItems() {
+    let anyGot = false
     for (const it of this.items) {
       it.t++
       if (it.rise > 0) { it.y -= 1; it.rise--; continue }
       it.y += Math.sin(it.t * 0.08) * 0.15
       if (it.t > 900) it.got = true
+      if (it.got) anyGot = true
     }
-    this.items = this.items.filter(i => !i.got)
+    if (anyGot) this.items = this.items.filter(i => !i.got)
   },
 
   // Pure function of its state, so the planner can play it out.
@@ -76,14 +82,16 @@ export const ACTORS = {
       p.timer = Math.round((320 + rng() * 380) * Math.max(1, L.pipes.length / 3))
       if (this.enemies.length < maxE && !this.enemies.some(e => Math.abs(e.x - p.x - 14) < 40 && Math.abs(e.y - p.y) < 28)) {
         const k = rng(), kind = k < 0.5 ? 'bug' : k < 0.75 ? 'spiny' : 'blob'
-        const sz = { bug: [20, 15], spiny: [20, 14], blob: [18, 13] }[kind]
+        const sz = ENEMY_SIZES[kind]
         this.enemies.push({ kind, x: p.x + 24 - sz[0] / 2, y: p.y + 6, w: sz[0], h: sz[1], vx: (kind === 'spiny' ? 0.4 : 0.5) * p.dir, vy: 0, state: 'emerge', t: 0, edgeTurn: kind === 'blob' || rng() < 0.55, ground: null, pipeY: p.y, hopT: 40 + Math.floor(rng() * 60), dir: p.dir })
       }
     }
-    const wide = L.surfaces.filter(s => s.x1 - s.x0 >= 72 && s.y < L.groundY - 1)
-    if (this.frame % 600 === 300 && this.enemies.length < maxE && wide.length && !this.enemies.some(e => e.dropped)) {
-      const top = wide[Math.floor(rng() * wide.length)], d = { x: top.x0, w: top.x1 - top.x0 }
-      this.enemies.push({ kind: 'bug', x: d.x + 24 + rng() * (d.w - 48), y: -18, w: 20, h: 15, vx: rng() < 0.5 ? -0.5 : 0.5, vy: 0, state: 'walk', t: 0, edgeTurn: true, ground: null, dropped: true })
+    if (this.frame % 600 === 300 && this.enemies.length < maxE && !this.enemies.some(e => e.dropped)) {
+      const wide = L.surfaces.filter(s => s.x1 - s.x0 >= 72 && s.y < L.groundY - 1)
+      if (wide.length) {
+        const top = wide[Math.floor(rng() * wide.length)], d = { x: top.x0, w: top.x1 - top.x0 }
+        this.enemies.push({ kind: 'bug', x: d.x + 24 + rng() * (d.w - 48), y: -18, w: 20, h: 15, vx: rng() < 0.5 ? -0.5 : 0.5, vy: 0, state: 'walk', t: 0, edgeTurn: true, ground: null, dropped: true })
+      }
     }
     for (const e of this.enemies) {
       e.t++
@@ -117,7 +125,7 @@ export const ACTORS = {
       const dir = Math.sign(a.x - b.x) || 1
       a.vx = Math.abs(a.vx) * dir; b.vx = -Math.abs(b.vx) * dir
     }
-    this.enemies = this.enemies.filter(e => !e.dead)
+    if (this.enemies.some(e => e.dead)) this.enemies = this.enemies.filter(e => !e.dead)
     for (const b of this.bats) {
       if (b.dead) { if (--b.dead === 0) { b.x = b.vx > 0 ? -16 : this.W + 2; b.t = 0 } continue }
       b.t++; b.x += b.vx
@@ -134,21 +142,23 @@ export const ACTORS = {
       this.bullets.push({ x: c.dir < 0 ? c.x - 17 : c.x + 27, y: c.y + 5, vx: 1 * c.dir, w: 16, h: 11 })
       this.parts.push({ type: 'dust', x: c.dir < 0 ? c.x - 4 : c.x + 28, y: c.y + 10, vx: 0.3 * c.dir, vy: -0.2, t: 0, life: 14 })
     }
+    let anyBulletDead = false
     for (const b of this.bullets) {
       b.x += b.vx
       if (overlap(g, b)) {
         if (g.vy > 0 && g.y + GH - b.y < 9) { b.dead = true; g.vy = -4.2; this.addScore(200, b.x, b.y); this.replanAir() } else if (g.power > 0) { b.dead = true } else if (g.inv === 0) { this.hit(false, 'bullet') }
       }
       if (b.x < -20 || b.x > this.W + 20) b.dead = true
+      if (b.dead) anyBulletDead = true
     }
-    this.bullets = this.bullets.filter(b => !b.dead)
+    if (anyBulletDead) this.bullets = this.bullets.filter(b => !b.dead)
   },
 
   addScore(n, x, y) { this.score += n; this.parts.push({ type: 'text', s: String(n), x, y, vy: -0.5, t: 0, life: 45 }) },
 
   sparkle(x, y, n = 1) { for (let i = 0; i < n; i++) this.parts.push({ type: 'spark', x: x + (this.rng() - 0.5) * 10 * (n > 1), y: y + (this.rng() - 0.5) * 10 * (n > 1), t: -i * 4, life: 18 }) },
 
-  dust(x, y) { for (const s of [-1, 1]) this.parts.push({ type: 'dust', x, y, vx: s * 0.4, vy: -0.15, t: 0, life: 14 }) },
+  dust(x, y) { for (const s of DUST_SIDES) this.parts.push({ type: 'dust', x, y, vx: s * 0.4, vy: -0.15, t: 0, life: 14 }) },
 
-  puff(x, y) { for (const [vx, vy] of [[-1, 0.2], [1, 0.2], [-0.5, 0.6], [0.5, 0.6], [0, 0.8]]) this.parts.push({ type: 'dust', x, y, vx, vy, t: 0, life: 16 }) }
+  puff(x, y) { for (const [vx, vy] of PUFF_VELS) this.parts.push({ type: 'dust', x, y, vx, vy, t: 0, life: 16 }) }
 }

@@ -14,8 +14,11 @@ export function SpriteFrameCanvas({ image, sprite, tiles, flip, scale, colors, u
       return
     }
 
-    canvas.width = width * scale
-    canvas.height = height * scale
+    const pxWidth = width * scale
+    const pxHeight = height * scale
+
+    if (canvas.width !== pxWidth) canvas.width = pxWidth
+    if (canvas.height !== pxHeight) canvas.height = pxHeight
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import lru_cache
 import base64
 from pathlib import Path
 from stat import S_ISREG
@@ -28,17 +29,26 @@ def decode_png(data_url, limit: int) -> bytes:
     return raw
 
 
+@lru_cache(maxsize=128)
+def _cached_thumbnail(path_str: str, _stamp: tuple[int, int, int, int, int]) -> str | None:
+    with Path(path_str).open("rb") as handle:
+        raw = handle.read(MAX_THUMB_BYTES + 1)
+    if not raw.startswith(PNG_MAGIC) or len(raw) > MAX_THUMB_BYTES:
+        return None
+    return "data:image/png;base64," + base64.b64encode(raw).decode()
+
+
 def read_thumbnail(path: Path, *, required: bool = False) -> str | None:
     try:
-        regular = S_ISREG(path.stat().st_mode) if required else path.is_file()
-        if not regular:
+        info = path.stat()
+        if not S_ISREG(info.st_mode):
             return None
-        with path.open("rb") as handle:
-            raw = handle.read(MAX_THUMB_BYTES + 1)
+        if info.st_size > MAX_THUMB_BYTES:
+            return None
+        return _cached_thumbnail(
+            str(path), (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        )
     except OSError:
         if required:
             raise
         return None
-    if not raw.startswith(PNG_MAGIC) or len(raw) > MAX_THUMB_BYTES:
-        return None
-    return "data:image/png;base64," + base64.b64encode(raw).decode()

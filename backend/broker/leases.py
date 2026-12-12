@@ -19,6 +19,7 @@ import subprocess
 import time
 import uuid
 from contextlib import ExitStack, contextmanager, suppress
+from functools import cache
 from pathlib import Path
 
 from ..system import capture_staging
@@ -73,18 +74,26 @@ def _read(access: int, folders: tuple[int, ...]) -> tuple[os.stat_result, bytes,
     return st, raw, record
 
 
+@cache
+def _linux_btime() -> int | None:
+    try:
+        return next(
+            int(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines() if line.startswith("btime ")
+        )
+    except (OSError, ValueError, IndexError, StopIteration):
+        return None
+
+
 def process_start(pid: int) -> float | None:
     if platform.system() == "Linux":
         try:
             fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
             ticks = int(fields[19])  # field 22 (starttime), counted after the ")" of the command name
-            boot = next(
-                int(line.split()[1])
-                for line in Path("/proc/stat").read_text().splitlines()
-                if line.startswith("btime ")
-            )
+            boot = _linux_btime()
+            if boot is None:
+                return None
             return boot + ticks / os.sysconf("SC_CLK_TCK")
-        except (OSError, ValueError, IndexError, StopIteration):
+        except (OSError, ValueError, IndexError):
             return None
     try:  # macOS and other POSIX: elapsed time as [[dd-]hh:]mm:ss
         out = subprocess.run(

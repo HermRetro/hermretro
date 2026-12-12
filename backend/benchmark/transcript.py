@@ -31,11 +31,25 @@ def _size(value) -> int:
     return len(json.dumps(value, ensure_ascii=False))
 
 
-def _text(text: str, room: int) -> str:
-    return text if len(text) <= room else text[:room] + "…"
+def _text(text: str, room: int, longest: int) -> tuple[str, int]:
+    prefix = min(longest, room)
+    out = text if len(text) <= prefix else text[:prefix] + "…"
+    size = _size(out)
+    if size <= room:
+        return out, size
+    # Find the longest prefix that fits after JSON quoting and escaping.
+    low, high = 0, min(prefix, len(text))
+    while low < high:
+        mid = (low + high + 1) // 2
+        if _size(text[:mid] + "…") <= room:
+            low = mid
+        else:
+            high = mid - 1
+    out = text[:low] + "…"
+    return out, _size(out)
 
 
-def _preview(value, room: int, longest: int = MAX_PART):
+def _preview_sized(value, room: int, longest: int = MAX_PART, *, member: bool = False) -> tuple[object, int]:
     if isinstance(value, str):
         parsed = None
         if len(value) > longest:
@@ -44,22 +58,48 @@ def _preview(value, room: int, longest: int = MAX_PART):
             except ValueError:
                 pass
         if isinstance(parsed, dict | list):
-            shown = _preview(parsed, room, longest)
-            return value if shown == parsed else json.dumps(shown, ensure_ascii=False)
-        return _text(value, min(longest, room))
+            budget = room
+            while budget >= 2:
+                shown, _ = _preview_sized(parsed, budget, longest)
+                if shown == parsed and len(value) <= room and _size(value) <= room:
+                    return value, _size(value)
+                out = json.dumps(shown, ensure_ascii=False)
+                size = _size(out)
+                if size <= room:
+                    return out, size
+                budget = min(budget * 9 // 10, budget * room // size)
+        return _text(value, room, longest)
     if not isinstance(value, dict | list):
-        return value
-    shown, used = {} if isinstance(value, dict) else [], 0
-    for key, item in value.items() if isinstance(value, dict) else enumerate(value):
-        if used >= room:
+        return value, _size(value)
+    mapping = isinstance(value, dict)
+    shown = {} if mapping else []
+    used = 2  # braces or brackets
+    # The reader needs the discriminator even if a large text field came first.
+    if mapping and "type" in value:
+        value = {"type": value["type"], **value}
+    for key, item in value.items() if mapping else enumerate(value):
+        overhead = (2 if shown else 0) + (_size(key) + 2 if mapping else 0)
+        available = room - used - overhead
+        if available <= 0:
             break
-        part = _preview(item, room - used, longest)
-        used += _size(part) + _size(key) + 1
-        if isinstance(shown, dict):
+        # A wrapped call keeps its first argument even if escaping puts it a little
+        # over the per-member allowance. Later members each get their own allowance.
+        if member and not shown and isinstance(item, str) and len(item) <= min(available, longest):
+            part, size = item, _size(item)
+        else:
+            part, size = _preview_sized(item, available, longest)
+        if size > available and not (member and not shown):
+            break
+        if mapping:
             shown[key] = part
         else:
             shown.append(part)
-    return shown
+        used += overhead + size
+    return shown, used
+
+
+def _preview(value, room: int, longest: int = MAX_PART):
+    return _preview_sized(value, room, longest)[0]
 
 
 def _calls(message: dict) -> list[dict]:
@@ -95,8 +135,8 @@ def _members(calls: list) -> tuple[list, list[int]]:
         if isinstance(call, dict) and "arguments" in call:
             whole = _json(call["arguments"])
             whole = whole if isinstance(whole, dict | list) else call["arguments"]
-            part = _preview(whole, max(room, MIN_MEMBER))
-            room -= _size(part)
+            part, size = _preview_sized(whole, max(room, MIN_MEMBER), member=True)
+            room -= size
             if part != whole:
                 cut.append(place)
             call = {**call, "arguments": part}
@@ -140,7 +180,11 @@ def _shown(message: dict, calls: list[tuple[str, dict]], answered: str | None, c
     shown = {key: message[key] for key in KEPT if key in message}
     for key in WORDS if answered is None else WORDS[:-1]:
         if key in shown:
-            shown[key] = _preview(shown[key], MAX_WORDS, MAX_WORDS)
+            value = shown[key]
+            if isinstance(value, str) and (key != "reasoning_details" or len(value) <= MAX_WORDS):
+                shown[key] = value if len(value) <= MAX_WORDS else value[:MAX_WORDS] + "…"
+            else:
+                shown[key] = _preview(value, MAX_WORDS, MAX_WORDS)
     if calls:
         shown["tool_calls"] = [_sent(call, name, cut) for name, call in calls]
     if answered is not None and "content" in shown:

@@ -43,7 +43,7 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
     playerOpen,
     onBound: stored => bindPlaytest(target, gameId, stored),
     onFrame,
-    onPlay: () => gameId && state.set({ ...state.get(), openFor: gameId }),
+    onPlay: useCallback(() => gameId && state.set({ ...state.get(), openFor: gameId }), [state, gameId]),
     onClosePlayer: () => leave(() => state.set({ ...state.get(), openFor: null, seen: BUILD_PRESENTED.get() }))
   }
 }

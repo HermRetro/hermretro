@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 import hashlib
 import json
 import math
@@ -38,7 +39,8 @@ _MAX_WEB_MANIFEST_BYTES = 128 * 1024 * 1024
 MAX_C_PROJECT_BYTES = 20 * 1024 * 1024
 
 
-_hash_cache: dict[tuple, str] = {}
+_hash_cache: OrderedDict[tuple, str] = OrderedDict()
+_HASH_CACHE_MAX = 16_384
 _hash_lock = threading.Lock()
 
 
@@ -68,8 +70,9 @@ def file_sha256(path: Path, *, regular: os.stat_result | None = None, memo: bool
     if memo:
         with _hash_lock:
             known = _hash_cache.get(key)
-        if known:
-            return known
+            if known:
+                _hash_cache.move_to_end(key)
+                return known
     digest = hashlib.sha256()
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     stream = os.fdopen(os.open(path, flags), "rb") if regular else path.open("rb")
@@ -95,10 +98,12 @@ def file_sha256(path: Path, *, regular: os.stat_result | None = None, memo: bool
         raise OSError("The file changed while it was read")
     value = digest.hexdigest()
     if memo and before == after:
+        cache_key = (str(path), *before)
         with _hash_lock:
-            if len(_hash_cache) > 256:
-                _hash_cache.clear()
-            _hash_cache[(str(path), *before)] = value
+            _hash_cache[cache_key] = value
+            _hash_cache.move_to_end(cache_key)
+            while len(_hash_cache) > _HASH_CACHE_MAX:
+                _hash_cache.popitem(last=False)
     return value
 
 

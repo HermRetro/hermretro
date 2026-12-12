@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 from pathlib import Path
 
 from ..hermes import host
@@ -235,35 +237,62 @@ def _scene_view(index: dict, scene: dict, sprites_cache: dict) -> dict:
 
 
 _SPRITE_USES: dict[str, tuple] = {}
+_SPRITE_USES_LOCK = threading.Lock()
 _SPRITE_USES_ROOTS = 16
 # The animation that plays while an actor moves, from the slot it stands in (GB Studio's slot order).
 _MOVING_OFFSET = {"multi_movement": 4, "horizontal_movement": 4, "platform_player": 2}
 
 
+def _scan_gbsres(folder: Path, stamp: list[tuple[str, int]]) -> None:
+    try:
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                if entry.name.endswith(".gbsres"):
+                    try:
+                        stamp.append((entry.path, entry.stat().st_mtime_ns))
+                    except OSError:
+                        continue
+    except OSError:
+        return
+
+
 def _project_stamp(root: Path) -> tuple:
     """What a sprite's look depends on besides its own sidecar: settings, palettes, scenes and actors."""
     resources = root / "project"
-    files = [
-        resources / "settings.gbsres",
-        *resources.glob("palettes/*.gbsres"),
-        *resources.glob("scenes/*/scene.gbsres"),
-        *resources.glob("scenes/*/actors/*.gbsres"),
-        *(root / "assets" / "sprites").glob("*.gbsres"),
-    ]
-    stamp = []
-    for item in files:
-        try:
-            stamp.append((str(item), item.stat().st_mtime_ns))
-        except OSError:
-            continue
-    return tuple(sorted(stamp))
+    stamp: list[tuple[str, int]] = []
+    settings = resources / "settings.gbsres"
+    try:
+        stamp.append((str(settings), settings.stat().st_mtime_ns))
+    except OSError:
+        pass
+    _scan_gbsres(resources / "palettes", stamp)
+    _scan_gbsres(root / "assets" / "backgrounds", stamp)
+    _scan_gbsres(root / "assets" / "sprites", stamp)
+    scenes_dir = resources / "scenes"
+    try:
+        with os.scandir(scenes_dir) as scene_dirs:
+            for entry in scene_dirs:
+                if not entry.is_dir():
+                    continue
+                scene_file = os.path.join(entry.path, "scene.gbsres")
+                try:
+                    stamp.append((scene_file, os.stat(scene_file).st_mtime_ns))
+                except OSError:
+                    pass
+                _scan_gbsres(Path(entry.path) / "actors", stamp)
+    except OSError:
+        pass
+    stamp.sort()
+    return tuple(stamp)
 
 
 def _sprite_uses(root: Path) -> dict:
     stamp = _project_stamp(root)
-    cached = _SPRITE_USES.get(str(root))
-    if cached and cached[0] == stamp:
-        return cached[1]
+    key = str(root)
+    with _SPRITE_USES_LOCK:
+        cached = _SPRITE_USES.get(key)
+        if cached and cached[0] == stamp:
+            return cached[1]
     index = _project_index(root)
     settings = index["settings"]
     uses = {}
@@ -279,9 +308,10 @@ def _sprite_uses(root: Path) -> dict:
             if sprite_id and sprite_id not in uses:
                 uses[sprite_id] = {"direction": direction or "down", "scene": scene, "paletteId": palette_id}
     result = {"uses": uses, "index": index}
-    if len(_SPRITE_USES) >= _SPRITE_USES_ROOTS:
-        _SPRITE_USES.pop(next(iter(_SPRITE_USES)))
-    _SPRITE_USES[str(root)] = (stamp, result)
+    with _SPRITE_USES_LOCK:
+        if len(_SPRITE_USES) >= _SPRITE_USES_ROOTS:
+            _SPRITE_USES.pop(next(iter(_SPRITE_USES)))
+        _SPRITE_USES[key] = (stamp, result)
     return result
 
 

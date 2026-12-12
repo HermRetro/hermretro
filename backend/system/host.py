@@ -206,8 +206,15 @@ def supports_file_clone(directory: Path) -> bool:
             raise
 
 
+_BOOT_IDS: dict[tuple[bool, bool], str] = {}
+
+
 def boot_id() -> str | None:
     """The kernel's UUID for this boot, shared by gateway processes on the same host."""
+    key = (LINUX, MACOS)
+    cached = _BOOT_IDS.get(key)
+    if cached is not None:
+        return cached
     try:
         if LINUX:
             value = Path("/proc/sys/kernel/random/boot_id").read_text()
@@ -215,7 +222,9 @@ def boot_id() -> str | None:
             value = subprocess.check_output(["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"], text=True, timeout=2)
         else:
             return None
-        return str(UUID(value.strip()))
+        parsed = str(UUID(value.strip()))
+        _BOOT_IDS[key] = parsed
+        return parsed
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
 

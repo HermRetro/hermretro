@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import base64
+from functools import lru_cache
 import json
+import os
 from pathlib import Path
 
 from .. import catalog
@@ -12,11 +14,11 @@ from .sprites import (
     _ASSET_INFO_SCENES,
     _actor_palette,
     _palette_slot,
-    _project_index,
     _read_json,
     _scene_view,
     _sprite_animations,
     _sprite_look,
+    _sprite_uses,
 )
 from .versions import (
     ASSET_MAX_BYTES,
@@ -41,6 +43,20 @@ from .versions import (
 from .writer_lock import RestoreConflict
 
 logger = host.logger
+
+
+@lru_cache(maxsize=1024)
+def _cached_gbsres_name(path_str: str, _stamp: tuple[int, int, int, int, int]) -> str:
+    meta = _read_json(Path(path_str), 2 * 1024 * 1024) or {}
+    return str(meta.get("name") or "")
+
+
+def _gbsres_name(path: Path) -> str:
+    try:
+        info = os.stat(path)
+    except OSError:
+        return ""
+    return _cached_gbsres_name(str(path), (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
 
 
 @rpc("asset")
@@ -210,7 +226,7 @@ def rpc_asset_info(ctx):
             meta = _read_json(real.with_name(real.name + ".gbsres"))
             if not meta or not meta.get("id"):
                 return answer
-            index = _project_index(root)
+            index = _sprite_uses(root)["index"]
             sprites_cache = {}
             uses, scenes = [], []
             if kind == "sprite":
@@ -325,13 +341,13 @@ def rpc_assets(ctx):
                 if len(items) >= ASSET_LIST_LIMIT:
                     truncated = True  # a picture is left out; at exactly the cap there is none
                     break
-                meta = _read_json(image.with_name(image.name + ".gbsres"), 2 * 1024 * 1024) or {}
+                name = _gbsres_name(image.with_name(image.name + ".gbsres")) or image.stem
                 stat = real.stat()
                 items.append(
                     {
                         "path": str(real),
                         "relative": real.relative_to(owner).as_posix(),
-                        "name": str(meta.get("name") or image.stem),
+                        "name": name,
                         "file": image.name,
                         "kind": kind,
                         "modifiedAt": stat.st_mtime,

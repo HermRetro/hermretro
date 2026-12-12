@@ -62,6 +62,7 @@ def scan(root: Path, files: list[str]) -> dict:
     warning is shown to the author and does not."""
     root = Path(root)
     blocking, warnings, code, total = [], [], [], 0
+    own_home = os.path.expanduser("~").rstrip("/\\")
     for relative in files:
         suffix = Path(relative).suffix.lower()
         if relative.startswith("plugins/") and suffix in CODE_SUFFIXES:
@@ -89,10 +90,10 @@ def scan(root: Path, files: list[str]) -> dict:
             if not binary:
                 warnings.append(_finding("NOT_TEXT", relative, f"{relative} is not text; only its strings were read."))
             for match in STRINGS.finditer(data):
-                blocking += line_findings(relative, 0, match.group().decode("ascii"))
+                blocking += line_findings(relative, 0, match.group().decode("ascii"), _own=own_home)
             continue
         for number, line in enumerate(text.splitlines(), start=1):
-            blocking += line_findings(relative, number, line)
+            blocking += line_findings(relative, number, line, _own=own_home)
     if total > install_check.MAX_TOTAL_BYTES:
         limit = install_check.MAX_TOTAL_BYTES // (1024 * 1024)
         blocking.append(_finding("TOO_LARGE", "", f"The publish holds over {limit} MB; an install refuses it."))
@@ -150,7 +151,7 @@ def decode(data: bytes) -> str | None:
         return None
 
 
-def line_findings(relative: str, number: int, line: str) -> list[dict]:
+def line_findings(relative: str, number: int, line: str, *, _own: str | None = None) -> list[dict]:
     """The secrets and home-folder paths on one line of a file (``number`` 0 for a ROM's strings)."""
     where = f"{relative} line {number}" if number else relative
     found = []
@@ -162,15 +163,15 @@ def line_findings(relative: str, number: int, line: str) -> list[dict]:
         password = any(word in name for word in PASSWORD_NAMES) and len(value) >= 4
         if password or (any(word in name for word in SECRET_NAMES) and looks_random(value)):
             found.append(_line("SECRET", relative, number, f"{where} assigns a secret value to {match.group(1)}."))
-    if home_paths(line):
+    if home_paths(line, _own=_own):
         found.append(_line("HOME_PATH", relative, number, f"{where} names a home folder."))
     return found
 
 
-def home_paths(line: str) -> bool:
+def home_paths(line: str, *, _own: str | None = None) -> bool:
     """Whether ``line`` holds an absolute path into a person's home folder (this user's own first, then anyone's but
     a placeholder's)."""
-    own = os.path.expanduser("~").rstrip("/\\")
+    own = os.path.expanduser("~").rstrip("/\\") if _own is None else _own
     if len(own) > 1 and own in line:
         return True
     for pattern in (UNIX_HOME, WINDOWS_HOME):

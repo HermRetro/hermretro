@@ -18,4 +18,5 @@ export const COMPOSER_CSS = `
 .cs-b-pulse.off { animation: none; background: var(--ui-text-quaternary); }
 @keyframes cs-b-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-green) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
 @keyframes cs-b-pulse-y { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-yellow) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+@media (prefers-reduced-motion: reduce) { .cs-b-pulse, .cs-b-status { animation: none; } }
 `

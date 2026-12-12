@@ -159,9 +159,12 @@ class EngineProcess:
         try:
             return self._stop(grace)
         finally:
-            if not self.alive() and self._compiler_temp is not None:
-                directory, self._compiler_temp = self._compiler_temp, None
-                directory.cleanup()
+            if not self.alive():
+                self.notifications.clear()
+                del self.stderr_tail[:-20]
+                if self._compiler_temp is not None:
+                    directory, self._compiler_temp = self._compiler_temp, None
+                    directory.cleanup()
 
     def _stop(self, grace: float) -> int | None:
         proc = self._proc
@@ -221,6 +224,7 @@ class EngineProcess:
                     message = json.loads(line)
                 except json.JSONDecodeError:
                     self.stderr_tail.append("[unparsed stdout] " + line)
+                    del self.stderr_tail[:-400]
                     continue
                 if "id" in message and ("result" in message or "error" in message):
                     with self._lock:
@@ -240,6 +244,7 @@ class EngineProcess:
                     )
                 else:
                     self.notifications.append(message)
+                    del self.notifications[:-100]
         with self._lock:
             waiters, self._pending = list(self._pending.values()), {}
         for waiter in waiters:

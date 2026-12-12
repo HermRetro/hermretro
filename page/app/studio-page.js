@@ -277,10 +277,11 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   }
 
   const showPage = !gated && (running || retainingPage)
+  const playerTargetValue = useMemo(() => ({ key: continuity.playerTarget, actionsReady, canUseBackend }), [continuity.playerTarget, actionsReady, canUseBackend])
   const statusPanel = running ? null : jsx(NotRunning, { backend, gateway, onRefresh: refresh, refreshing, status }, 'off')
   const body = showPage
     ? jsx(StudioPlayerTarget.Provider, {
-        value: { key: continuity.playerTarget, actionsReady, canUseBackend },
+        value: playerTargetValue,
         children: jsx(PageView, { page: currentPage, shell }, page)
       }, 'page')
     : preparing ? demo

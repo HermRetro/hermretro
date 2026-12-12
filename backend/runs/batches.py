@@ -218,14 +218,31 @@ def detail(batch: str, *, files: bool = True) -> dict:
     with _batch(batch) as fd:
         body = _meta(fd)
         for run in body["runs"]:
-            result = _file(fd, run.get("folder"), RESULT)
-            if isinstance(result, dict) and result.get("state") in ENDED:
-                run["state"] = result["state"]
-            if files:
-                run["run"] = _file(fd, run.get("folder"), RUN)
-                run["rating"] = _file(fd, run.get("folder"), RATING)
-                run["kept"] = _file(fd, run.get("folder"), KEPT)
-                run["result"] = result
+            folder = run.get("folder")
+            run_fd = None
+            if isinstance(folder, str) and RUN_FOLDER.fullmatch(folder):
+                try:
+                    run_fd = sub(fd, folder)
+                except StoreError:
+                    run_fd = None
+            try:
+                if run_fd is None:
+                    result = None
+                    if files:
+                        run["run"] = run["rating"] = run["kept"] = run["result"] = None
+                    continue
+                raw_result = store.read_json(run_fd, RESULT)
+                result = None if raw_result is store.ABSENT else raw_result
+                if isinstance(result, dict) and result.get("state") in ENDED:
+                    run["state"] = result["state"]
+                if files:
+                    for key, filename in (("run", RUN), ("rating", RATING), ("kept", KEPT)):
+                        val = store.read_json(run_fd, filename)
+                        run[key] = None if val is store.ABSENT else val
+                    run["result"] = result
+            finally:
+                if run_fd is not None:
+                    os.close(run_fd)
     return body
 
 
@@ -384,10 +401,57 @@ def mistake(event: dict) -> bool:
     return event.get("status") not in (None, "", "ok")
 
 
+_TOOL_COUNTS_CACHE: dict[tuple[str, str], tuple[int, int, int, Counter, int]] = {}
+
+
 def tool_counts(batch: str, folder: str) -> tuple[dict[str, int], int]:
-    seen = events(batch, folder)
-    tools = Counter(event["tool"] for event in seen if isinstance(event.get("tool"), str))
-    return dict(tools), sum(1 for event in seen if mistake(event))
+    """Incremental line parser for ``events.jsonl``: only newly appended lines are decoded on polls."""
+    try:
+        with _run(batch, folder) as fd:
+            handle = os.open(EVENTS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+    except (StoreError, OSError):
+        return {}, 0
+    key = (batch, folder)
+    with os.fdopen(handle, "rb") as reader:
+        info = os.fstat(reader.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            return {}, 0
+        cached = _TOOL_COUNTS_CACHE.get(key)
+        if cached is not None and cached[0] == info.st_dev and cached[1] == info.st_ino and cached[2] <= info.st_size:
+            offset, tools, mistakes = cached[2], Counter(cached[3]), cached[4]
+        else:
+            offset, tools, mistakes = 0, Counter(), 0
+        if offset >= store.MAX_FILE_BYTES or offset >= info.st_size:
+            return dict(tools), mistakes
+        reader.seek(offset)
+        chunk = reader.read(store.MAX_FILE_BYTES - offset)
+    if not chunk:
+        return dict(tools), mistakes
+    # Only advance the cached byte offset through the last complete newline so partial trailing writes re-read cleanly.
+    last_nl = chunk.rfind(b"\n")
+    complete = chunk[: last_nl + 1] if last_nl != -1 else b""
+    tail = chunk[last_nl + 1 :] if last_nl != -1 else chunk
+    for line in complete.decode("utf-8", "replace").splitlines():
+        with suppress(ValueError):
+            event = json.loads(line)
+            if isinstance(event, dict):
+                if isinstance(event.get("tool"), str):
+                    tools[event["tool"]] += 1
+                if mistake(event):
+                    mistakes += 1
+    new_offset = offset + len(complete)
+    if len(_TOOL_COUNTS_CACHE) > 64:
+        _TOOL_COUNTS_CACHE.clear()
+    _TOOL_COUNTS_CACHE[key] = (info.st_dev, info.st_ino, new_offset, Counter(tools), mistakes)
+    if tail:
+        with suppress(ValueError):
+            event = json.loads(tail.decode("utf-8", "replace"))
+            if isinstance(event, dict):
+                if isinstance(event.get("tool"), str):
+                    tools[event["tool"]] += 1
+                if mistake(event):
+                    mistakes += 1
+    return dict(tools), mistakes
 
 
 def game_path(batch: str, folder: str) -> Path:

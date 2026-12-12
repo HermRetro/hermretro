@@ -16,7 +16,7 @@ import { HelperPanel } from './helper-panel.js'
 import { useHelperWidth, widthStyle } from './helper-width.js'
 import { BuildNewGame } from './new-game.js'
 import { usePlanSession } from './plan/plan-session.js'
-import { PlanView } from './plan/plan-view.js'
+import { PlanQuiet, PlanView } from './plan/plan-view.js'
 import { InlinePlayer } from './player/inline-player.js'
 import { canPlayInBuild, PlayCard } from './player/play-card.js'
 import { BuildSwitcher } from './switcher.js'
@@ -227,7 +227,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
               className: 'cs-b-body',
               children: [
                 ...(plan
-                  ? [jsxs('div', { className: 'cs-b-plan', children: [jsxs('div', { className: 'cs-b-plan-main', children: [jsx(PlanView.Provider, { value: plan.view, children: body }, 'body'), composer] }, 'main'), plan.sheet] }, 'plan')]
+                  ? [jsxs('div', { className: 'cs-b-plan', children: [jsxs('div', { className: 'cs-b-plan-main', children: [jsx(PlanView.Provider, { value: plan.view, children: jsx(PlanQuiet.Provider, { value: plan.quiet, children: body }) }, 'body'), composer] }, 'main'), plan.sheet] }, 'plan')]
                   : [body, composer]),
                 popup
                   ? jsx(AssetPopup, { ...popup, chat: shownChat, game, notes: plan?.notes, onClose: () => setPopup(null), onNotes: plan?.onNotes,

@@ -7,6 +7,7 @@ import hashlib
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -115,7 +116,7 @@ class BrokerControl:
                     "preview_url": lane.preview_url,
                 },
                 "events": list(lane.activity)[-int(request.get("limit") or 40) :],
-                "frame": lane.last_frame,
+                "frame": lane.last_frame if request.get("include_frame", True) else None,
                 "build": lane.last_build,
             }
         owner = broker.owner_of(request)
@@ -186,6 +187,8 @@ class BrokerControl:
                 age = now - last_used
                 threshold = min(self.lane_idle, self.pressure_idle) if pressure else self.lane_idle
                 if age < threshold or not self._worker_can_be_probed(lane, engine, now):
+                    return False
+                if lane.preview_url is not None and not pressure and age < max(self.lane_idle, self.preview_idle):
                     return False
             status = self.worker_status(engine, timeout=IDLE_PROBE_SECONDS)
             if any(
@@ -328,10 +331,12 @@ class BrokerControl:
     def close_all(self) -> None:
         broker = self.broker
         with broker.lanes.lock:
-            lanes = list(broker.lanes.by_owner.values())
-        for lane in lanes:
-            if lane.engine:
-                lane.engine.close()
+            engines = [lane.engine for lane in broker.lanes.by_owner.values() if lane.engine is not None]
+        if len(engines) > 1:
+            with ThreadPoolExecutor(max_workers=len(engines)) as pool:
+                list(pool.map(lambda eng: eng.close(), engines))
+        elif engines:
+            engines[0].close()
         broker.installer.close_install_worker()  # an install cut short by a stopping broker
         broker.device_flash.close_worker()  # a page flash's worker (a stopping broker waited for its flash)
         self.prune_idle_games()  # only games already idle: a stop between two calls of a turn prunes nothing of it

@@ -62,21 +62,27 @@ class Tool:
 
 def chain(callbacks: list[Callable]) -> Callable:
     """Each callback gets the keyword arguments it accepts, as Hermes does for separate callbacks."""
-
-    def call(callback, kwargs):
+    prepared: list[tuple[Callable, frozenset[str] | None]] = []
+    for callback in callbacks:
         try:
             parameters = inspect.signature(callback).parameters.values()
         except (TypeError, ValueError):
-            return callback(**kwargs)
+            prepared.append((callback, None))
+            continue
         if any(p.kind is p.VAR_KEYWORD for p in parameters):
-            return callback(**kwargs)
-        accepted = {p.name for p in parameters if p.kind in (p.KEYWORD_ONLY, p.POSITIONAL_OR_KEYWORD)}
-        return callback(**{key: value for key, value in kwargs.items() if key in accepted})
+            prepared.append((callback, None))
+        else:
+            accepted = frozenset(p.name for p in parameters if p.kind in (p.KEYWORD_ONLY, p.POSITIONAL_OR_KEYWORD))
+            prepared.append((callback, accepted))
 
     def chained(**kwargs):
         answer = None
-        for callback in callbacks:
-            result = call(callback, kwargs)
+        for callback, accepted in prepared:
+            result = (
+                callback(**kwargs)
+                if accepted is None
+                else callback(**{key: value for key, value in kwargs.items() if key in accepted})
+            )
             if answer is None:
                 answer = result
         return answer
@@ -114,7 +120,7 @@ def _local_functions(module):
             yield value
 
 
-def collect(package: str, features: list[str]) -> Declared:
+def collect(package: str, features: list[str], *, include_agent: bool = True) -> Declared:
     """Read declarations in feature order without retaining state across plugin loads."""
     found = Declared()
     names = set()
@@ -134,6 +140,8 @@ def collect(package: str, features: list[str]) -> Declared:
                         raise ValueError(f"Duplicate RPC {name} in {module.__name__}")
                     names.add(name)
                     found.rpcs.append((name, function))
+        if not include_agent:
+            continue
         if (folder / "tools.py").is_file():
             tools = importlib.import_module(f"{prefix}.tools").TOOLS
             found.tools.extend(tools() if callable(tools) else tools)

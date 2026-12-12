@@ -12,7 +12,16 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .. import catalog
-from .assets import ASSET_VERSION_PARAM, IMMUTABLE, REVALIDATE, WEB_ASSET, digest, export_file, read_asset
+from .assets import (
+    ASSET_VERSION_PARAM,
+    IMMUTABLE,
+    REVALIDATE,
+    WEB_ASSET,
+    cached_digest,
+    digest,
+    export_file,
+    read_hashed_asset,
+)
 from .frame import SHELL_CONFIG
 
 MIME = {
@@ -48,7 +57,14 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
     _body_unread = False
 
     def _headers(
-        self, status: int, content_type: str, length: int | None, *, cache: str = "no-store", etag: str | None = None
+        self,
+        status: int,
+        content_type: str,
+        length: int | None,
+        *,
+        cache: str = "no-store",
+        etag: str | None = None,
+        extra: dict[str, str] | None = None,
     ) -> None:
         self.send_response(status)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -61,6 +77,9 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(length))
         if etag is not None:
             self.send_header("ETag", etag)
+        if extra:
+            for key, value in extra.items():
+                self.send_header(key, value)
         if self._body_unread:
             self.close_connection = True
             self.send_header("Connection", "close")
@@ -85,25 +104,45 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
             return self._text(404, "The player asset changed.")
         return self._verified_asset(body, mime, sha, immutable=immutable or expected is not None)
 
+    def _etag_matches(self, etag: str) -> bool:
+        validators = self.headers.get("If-None-Match", "").split(",")
+        return any(value.strip().removeprefix("W/") in (etag, "*") for value in validators)
+
     def _verified_asset(self, body: bytes, mime: str, sha: str, *, immutable: bool = False) -> None:
         """Serve bytes whose SHA-256 the caller has already checked."""
         etag = f'"{sha}"'
         cache = IMMUTABLE if immutable else REVALIDATE
-        validators = self.headers.get("If-None-Match", "").split(",")
-        if any(value.strip().removeprefix("W/") in (etag, "*") for value in validators):
+        if self._etag_matches(etag):
             return self._headers(304, mime, None, cache=cache, etag=etag)
         self._send(200, body, mime, cache=cache, etag=etag)
 
     def _asset_file(self, path: Path, expected: str | None = None) -> None:
+        mime = _mime(path)
+        if self.headers.get("If-None-Match") or self.command == "HEAD":
+            try:
+                sha, size = cached_digest(path)
+            except OSError:
+                return self._text(404, "Not found.")
+            if sha is not None:
+                if expected is not None and expected != sha:
+                    return self._text(404, "The player asset changed.")
+                etag = f'"{sha}"'
+                cache = IMMUTABLE if expected is not None else REVALIDATE
+                if self._etag_matches(etag):
+                    return self._headers(304, mime, None, cache=cache, etag=etag)
+                if self.command == "HEAD":
+                    return self._headers(200, mime, size, cache=cache, etag=etag)
         try:
-            body = read_asset(path)
+            body, sha = read_hashed_asset(path)
         except OSError:
             return self._text(404, "Not found.")
         if body is None:
             if expected is None or (path.suffix == ".wasm" and catalog.file_sha256(path) == expected):
                 return self._file(path)
             return self._text(404, "The player asset changed.")
-        return self._asset(body, _mime(path), expected=expected)
+        if expected is not None and expected != sha:
+            return self._text(404, "The player asset changed.")
+        return self._verified_asset(body, mime, sha, immutable=expected is not None)
 
     def _web_file(self, web: Path, rel: str) -> None:
         """``rel`` of the player folder ``web`` (resolved): its scripts and styles under the version the frame page
@@ -128,9 +167,47 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
         with stream:
             self._stream(stream, content_type or _mime(path))
 
-    def _stream(self, stream, content_type: str) -> None:
-        remaining = os.fstat(stream.fileno()).st_size
-        self._headers(200, content_type, remaining)
+    def _parse_range(self, total: int) -> tuple[int, int] | None:
+        header = self.headers.get("Range")
+        if not header or not header.startswith("bytes=") or "," in header or total <= 0:
+            return None
+        spec = header[6:].strip()
+        start_s, sep, end_s = spec.partition("-")
+        if not sep:
+            return None
+        try:
+            if not start_s:
+                length = int(end_s)
+                if length <= 0:
+                    return None
+                return max(0, total - length), total - 1
+            start = int(start_s)
+            end = int(end_s) if end_s else total - 1
+        except ValueError:
+            return None
+        if start < 0 or start >= total or end < start:
+            return None
+        return start, min(end, total - 1)
+
+    def _stream(
+        self,
+        stream,
+        content_type: str,
+        *,
+        allow_range: bool = False,
+    ) -> None:
+        total = os.fstat(stream.fileno()).st_size
+        extra = {"Accept-Ranges": "bytes"} if allow_range else None
+        byte_range = self._parse_range(total) if allow_range and "If-Range" not in self.headers else None
+        if byte_range is not None:
+            start, end = byte_range
+            stream.seek(start)
+            remaining = end - start + 1
+            extra = {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{total}"}
+            self._headers(206, content_type, remaining, extra=extra)
+        else:
+            remaining = total
+            self._headers(200, content_type, remaining, extra=extra)
         if self.command == "HEAD":
             return
         while remaining:
