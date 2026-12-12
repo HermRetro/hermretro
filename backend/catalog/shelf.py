@@ -95,6 +95,8 @@ def build_state(root: Path, last: dict, artifacts: dict, built: float | None, *,
     if project.written_in_c(root):
         sources = freshness.c_source_digest(root, cached=True)
         return "changed" if pipeline.rom_state(root, last, sources)["problem"] else "ready"
+    if artifacts.get("shell"):
+        return "changed" if play.gb_studio_changed(root, artifacts["rom"], built, last) else "ready"
     return "changed" if freshness.sources_newer_than(root, built) else "ready"
 
 

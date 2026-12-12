@@ -287,7 +287,11 @@ def intact_export(root: Path) -> bool:
 
 def sources_newer_than(root: Path, moment: float) -> bool:
     """False past ``MAX_SOURCE_FILES``."""
-    for path in source_files(Path(root)) or []:
+    return files_newer_than(source_files(Path(root)) or [], moment)
+
+
+def files_newer_than(files: list[Path], moment: float) -> bool:
+    for path in files:
         try:
             if path.stat().st_mtime > moment + 1.0:
                 return True

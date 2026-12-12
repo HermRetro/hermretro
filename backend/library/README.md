@@ -212,8 +212,13 @@ it as `<name> (yours)` (`install_carry`). It drops the game's recorded build. A 
 refused (`ANOTHER_GAME`), and so is a version of the other kind (`KIND_DIFFERS`: the installed version's recorded
 `kind`, whatever the user changed since, against the incoming version's, by its project file and its card: a game
 keeps its kind), before any folder is swapped. **Reinstall** (`repair=True`) puts a deleted ROM back: when the branch is still at the
-recorded commit, a matching reviewed payload can supply just the missing ROM. The restore checks the recorded
-checksum and leaves edits and previous versions intact. When the branch moved, Reinstall rechecks the selected installation under the game and path locks.
+recorded commit, a matching reviewed payload can supply just the missing ROM. Switching branches uses the
+normal update and edit choices even if both branches point to that commit. Local imports can still restore
+from a renamed package with identical contents. The restore checks the recorded checksum and leaves edits
+and previous versions intact. A remote restore records the observed branch tip for update checks. The shelf
+and player compare a packaged GB Studio ROM's source digest with current inputs so restoring the file cannot
+make an edited game look current. When the branch moved, Reinstall rechecks the selected installation under
+the game and path locks.
 If the installation still matches, it returns `MOVED` and records the tip so Update shows at once. If another
 action changed the selection while Reinstall staged the files, it returns `CHANGED`.
 

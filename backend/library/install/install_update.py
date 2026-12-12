@@ -149,6 +149,7 @@ def update(
             (reviewed_mode or repair)
             and not switching
             and head == base["commit"]
+            and (source.local or source.ref == base["ref"])
             and release.missing_installed_rom(root, record)
         ):
             step("checking")
@@ -170,6 +171,8 @@ def update(
                 safe_io.atomic_write_bytes(root / rom["path"], data, replace=False)
                 if catalog.play.read_rom(root, rom["path"]) != data:
                     raise _changed()
+                if not source.local:
+                    install_updates.observe(root, seen)
                 return steps.done(root, selected, head, changed=True)
         if (base["edited"] or removing) and choice is None:
             return _kept(_ask(root, {"baseline": base, **target}), incoming, at)

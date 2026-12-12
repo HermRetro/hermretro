@@ -3,17 +3,20 @@
 import base64
 import io
 import json
+import time
 import urllib.error
 import zipfile
 from pathlib import Path
 from unittest import mock
 
 from backend.catalog import (
+    freshness,
     install_build,
     install_github,
     install_previous,
     install_source,
     install_stage,
+    install_updates,
     install_check,
     play,
     release,
@@ -270,6 +273,69 @@ class Downloads(Base):
         lookup.assert_called_once_with(resolved)
         self.assertEqual((resolved.ref, resolved.subdir), ("main", "Space Game"))
 
+    def missing_rom_on_another_branch(self):
+        archive = zipped(self.files())
+        with (
+            mock.patch.object(install_github, "remote_commit", return_value="a" * 40),
+            mock.patch.object(install_github, "_read", return_value=archive),
+        ):
+            first = self.inspect("https://github.com/a/b/tree/main")
+            root = self.accept(first, "game+source")
+            (root / "build/game.gbc").unlink()
+            other = self.inspect("https://github.com/a/b/tree/beta")
+        self.assertEqual(first["commit"], other["commit"])
+        return root, {"source": other["source"], "commit": other["commit"], "reviewed_mode": True}
+
+    def test_replacing_a_missing_rom_follows_the_reviewed_branch(self):
+        root, args = self.missing_rom_on_another_branch()
+        self.assertTrue(self.update(root, **args)["playable"])
+        self.assertEqual(shelf.installed_from(root)["branch"], "beta")
+        with mock.patch.object(install_github, "remote_commit", return_value="b" * 40) as lookup:
+            install_updates.remote_tip(release.installed(root))
+        self.assertEqual(lookup.call_args.args[0].ref, "beta")
+
+    def test_switching_branches_with_a_missing_rom_offers_to_keep_edits(self):
+        root, args = self.missing_rom_on_another_branch()
+        scene = "project/scene.gbsres"
+        (root / scene).write_text('{"mine":true}')
+        asked = self.update(root, **args)
+        self.assertTrue(asked.get("needsChoice"), asked)
+        self.assertEqual(asked["expect"]["source"]["ref"], "beta")
+        self.assertEqual(shelf.installed_from(root)["branch"], "main")
+        self.assertIsNone(play.verified(root))
+        result = self.update(root, **args, choice="keep_both", expect=asked["expect"])
+        self.assertTrue(result["playable"])
+        self.assertEqual(shelf.installed_from(root)["branch"], "beta")
+        self.assertEqual((Path(result["remix"]) / scene).read_text(), '{"mine":true}')
+
+    def test_same_branch_restore_refreshes_the_update_badge_and_keeps_untouched_source_ready(self):
+        url = "https://github.com/a/b/tree/main"
+        with (
+            mock.patch.object(install_github, "remote_commit", return_value="a" * 40),
+            mock.patch.object(install_github, "_read", return_value=zipped(self.files())),
+        ):
+            found = self.inspect(url)
+            root = self.accept(found, "game+source")
+            (root / "build/game.gbc").unlink()
+            install_updates.observe(
+                root,
+                {
+                    "canonical": found["source"]["canonical"],
+                    "ref": "main",
+                    "commit": "b" * 40,
+                    "version": "0.2.0",
+                    "at": time.time() - 60,
+                },
+            )
+            self.assertTrue(install_updates.update_info(root)["available"])
+            preview = self.inspect(url)
+        result = self.update(root, source=preview["source"], commit=preview["commit"], reviewed_mode=True)
+        self.assertTrue(result["playable"])
+        self.assertFalse(install_updates.update_info(root)["available"])
+        artifacts, built = shelf.artifacts_for(root, {})
+        self.assertEqual(shelf.build_state(root, {}, artifacts, built), "ready")
+        self.assertTrue(play.playable_freshness(root)[0])
+
     def test_reimport_of_same_zip_restores_only_the_missing_rom(self):
         package = {"Space.zip": zipped(self.files())}
         first = self.preview(package)
@@ -279,7 +345,7 @@ class Downloads(Base):
         rom.unlink()
         work = root / "project/scene.gbsres"
         work.write_text('{"mine":true}')
-        second = self.preview(package)
+        second = self.preview({"Renamed.zip": package["Space.zip"]})
         self.assertTrue(second["alreadyInstalled"][0]["repair"])
         self.assertTrue(shelf.installed_from(root)["repair"])
         result = self.update(
@@ -290,6 +356,14 @@ class Downloads(Base):
         self.assertEqual(work.read_text(), '{"mine":true}')
         self.assertTrue(release.local_edits(root))
         self.assertFalse(shelf.installed_from(root)["repair"])
+        artifacts, built = shelf.artifacts_for(root, {})
+        self.assertEqual(shelf.build_state(root, {}, artifacts, built), "changed")
+        self.assertFalse(play.playable_freshness(root)[0])
+        self.assertTrue(play.playable_intact(root))
+        # A subsequent build of the edited project can produce identical ROM bytes.
+        last = {"ok": True, "sha256": artifacts["rom"]["sha256"], "sources": freshness.source_digest(root)}
+        self.assertEqual(shelf.build_state(root, last, artifacts, built), "ready")
+        self.assertTrue(play.playable_freshness(root, last)[0])
 
     def test_going_back_to_unbuilt_source_can_keep_the_playable_copy(self):
         draft = self.preview(self.files(draft=True), True)
