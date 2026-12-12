@@ -63,9 +63,7 @@ class Handler(socketserver.StreamRequestHandler):
                             "node": broker.node,
                             "install_start_deadline": True,
                             "install_start_monotonic": True,
-                            "temp_ok": True
-                            if request.get("check_temp") is False
-                            else host_os.engine_temp_ready(sanitized_environment()),
+                            "temp_ok": host_os.engine_temp_ready(sanitized_environment()),
                         }
                     else:
                         admitted = broker.lifecycle.admit(request)  # counted until its answer is written (below)

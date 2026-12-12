@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -73,28 +72,11 @@ RELEASED_FILES = ("../plugin.yaml",)
 
 def backend_sources(folder: Path) -> list[tuple[str, Path]]:
     """A change to any backend Python source outside ``__pycache__`` must retire a running broker."""
-    found: list[tuple[str, Path]] = []
-    stack: list[tuple[str, str]] = [("", str(folder))]
-    while stack:
-        prefix, current = stack.pop()
-        try:
-            with os.scandir(current) as entries:
-                for entry in entries:
-                    name = entry.name
-                    if name == "__pycache__":
-                        continue
-                    rel = f"{prefix}/{name}" if prefix else name
-                    try:
-                        if entry.is_dir(follow_symlinks=True):
-                            stack.append((rel, entry.path))
-                        elif name.endswith(".py"):
-                            found.append((rel, Path(entry.path)))
-                    except OSError:
-                        continue
-        except OSError:
-            continue
-    found.sort(key=lambda item: item[0])
-    return found
+    return sorted(
+        (path.relative_to(folder).as_posix(), path)
+        for path in folder.rglob("*.py")
+        if "__pycache__" not in path.relative_to(folder).parts
+    )
 
 
 def _readable(path: Path) -> bytes | None:

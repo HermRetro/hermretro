@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
+from ..system.locks import file_lock
 from .workflow import CHECKPOINT, DELIVER
 
 
@@ -27,13 +28,16 @@ ADAPTER_ERROR_NEXT_STEP = (
 # Bounded disk retention for content-addressed saved tool frames (per profile).
 FRAMES_MAX_BYTES = 512 * 1024 * 1024
 FRAMES_MAX_FILES = 5000
-_FRAMES_PRUNE_EVERY = 64
 _FRAMES_PRUNE_MIN_INTERVAL = 300.0
-_frames_prune_lock = threading.Lock()
-_frames_writes: dict[str, tuple[int, float]] = {}
 
 
-def prune_frames(directory: Path, *, max_bytes: int = FRAMES_MAX_BYTES, max_files: int = FRAMES_MAX_FILES) -> int:
+def prune_frames(
+    directory: Path,
+    *,
+    max_bytes: int = FRAMES_MAX_BYTES,
+    max_files: int = FRAMES_MAX_FILES,
+    protected: frozenset[str] = frozenset(),
+) -> int:
     """Evict the oldest saved frame files when ``directory`` exceeds its byte or file budget."""
     entries: list[tuple[int, int, str]] = []
     total_bytes = 0
@@ -65,6 +69,8 @@ def prune_frames(directory: Path, *, max_bytes: int = FRAMES_MAX_BYTES, max_file
     for _mtime, size, file_path in entries:
         if total_bytes <= max_bytes and remaining <= max_files:
             break
+        if file_path in protected:
+            continue
         try:
             os.unlink(file_path)
             total_bytes -= size
@@ -75,26 +81,28 @@ def prune_frames(directory: Path, *, max_bytes: int = FRAMES_MAX_BYTES, max_file
     return removed
 
 
-def _maybe_prune_frames(directory: Path) -> None:
-    key = str(directory)
-    now = time.monotonic()
-    with _frames_prune_lock:
-        count, last_pruned = _frames_writes.get(key, (0, 0.0))
-        count += 1
-        if count < _FRAMES_PRUNE_EVERY or (last_pruned and now - last_pruned < _FRAMES_PRUNE_MIN_INTERVAL):
-            _frames_writes[key] = (count, last_pruned)
-            return
-        _frames_writes[key] = (0, now)
-    prune_frames(directory)
-
-
 def save_images(result: dict, directory: Path) -> list[dict]:
-    """Store each image block content-addressed and return its record (with the original base64)."""
+    """Serialize publication, recency and eviction across isolated turns of the same profile."""
+    images = [b for b in result.get("content") or [] if b.get("type") == "image" and b.get("data")]
+    if not images:
+        return []
+    with file_lock(directory / ".prune") as marker:
+        records = _publish_images(images, directory)
+        info = os.fstat(marker)
+        if not info.st_size or not 0 <= time.time() - info.st_mtime < _FRAMES_PRUNE_MIN_INTERVAL:
+            prune_frames(
+                directory,
+                max_bytes=FRAMES_MAX_BYTES,
+                max_files=FRAMES_MAX_FILES,
+                protected=frozenset(record["path"] for record in records),
+            )
+            os.write(marker, b"1")
+        return records
+
+
+def _publish_images(images: list[dict], directory: Path) -> list[dict]:
     records = []
-    wrote = False
-    for block in result.get("content") or []:
-        if block.get("type") != "image" or not block.get("data"):
-            continue
+    for block in images:
         data = base64.b64decode(block["data"])
         digest = hashlib.sha256(data).hexdigest()
         mime = block.get("mimeType") or "image/png"
@@ -108,12 +116,11 @@ def save_images(result: dict, directory: Path) -> list[dict]:
             temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
             temporary.write_bytes(data)
             temporary.replace(path)
-            wrote = True
+        else:
+            path.touch(exist_ok=True)
         records.append(
             {"path": str(path), "sha256": digest, "mimeType": mime, "bytes": len(data), "_data": block["data"]}
         )
-    if wrote:
-        _maybe_prune_frames(directory)
     return records
 
 

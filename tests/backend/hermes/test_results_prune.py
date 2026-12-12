@@ -1,3 +1,4 @@
+from unittest import mock
 import os
 import tempfile
 import unittest
@@ -29,6 +30,23 @@ class FramesPruneAndDeclare(unittest.TestCase):
             self.assertEqual(removed_count, 1)
             self.assertEqual([p.exists() for p in files], [False, False, False, False, True])
 
+    def test_independent_turns_share_a_sweep_and_protect_reused_images(self):
+        def save(*data):
+            return results.save_images({"content": [{"type": "image", "data": d} for d in data]}, root)
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(results, "FRAMES_MAX_FILES", 2):
+            root = Path(tmp)
+            first, second = save("YQ==", "Yg==")
+            os.utime(first["path"], (1, 1))
+            os.utime(root / ".prune", (1, 1))
+            records = save("YQ==", "Yw==")
+            self.assertEqual([Path(r["path"]).read_bytes() for r in records], [b"a", b"c"])
+            self.assertFalse(Path(second["path"]).exists())
+            self.assertGreater(Path(first["path"]).stat().st_mtime, 1)
+            with mock.patch.object(results, "prune_frames") as prune:
+                save("ZA==")
+                prune.assert_not_called()
+
     def test_collect_without_agent_skips_tools_hooks_skills_and_sections(self):
         declared = declare.collect("backend", FEATURES, include_agent=False)
         self.assertTrue(declared.rpcs)
@@ -52,6 +70,11 @@ class FramesPruneAndDeclare(unittest.TestCase):
             seen.append(("third", alpha))
             return {"ignored": True}
 
-        chained = declare.chain([first, second, third])
-        self.assertEqual(chained(alpha=1, beta=2, gamma=3), {"ok": True})
+        with mock.patch.object(declare.inspect, "signature", wraps=declare.inspect.signature) as signature:
+            chained = declare.chain([first, second, third])
+            self.assertEqual(signature.call_count, 3)
+            for _ in range(2):
+                seen.clear()
+                self.assertEqual(chained(alpha=1, beta=2, gamma=3), {"ok": True})
+            self.assertEqual(signature.call_count, 3)
         self.assertEqual(seen, [("first", 1), ("second", 2, ["alpha", "gamma"]), ("third", 1)])

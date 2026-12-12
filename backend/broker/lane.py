@@ -340,6 +340,7 @@ class LaneManager:
             except EngineError:
                 closed_ok = False
             if closed_ok:
+                lane.preview_url = None
                 preview, error = self._open_preview(engine)
         if error is not None:
             broker.trace(event="player_refresh_failed", owner_key=lane.key, error=error[:200], final=True)
@@ -507,6 +508,7 @@ class LaneManager:
         with self.lock:
             if root != lane.selected_root:
                 self.release_root(lane)
+                lane.preview_url = None
                 lane.selected_root = root
             lane.selected_project_path = data.get("projectPath") if root else None
             lane.selection_pending = False

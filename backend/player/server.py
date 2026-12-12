@@ -535,7 +535,7 @@ class _Handler(GuestRoutes):
                 return self._text(404, "This capture is unavailable.")
             if stream is None:
                 return self._json(200, {"id": cid, "media": name})
-            return self._stream(stream, mime, etag=f'"{cid}"', allow_range=True)
+            return self._stream(stream, mime, allow_range=True)
 
     def _capture_post(self, player: PlayerServer, identifier: str, length: int):
         asked = pauses()

@@ -35,7 +35,7 @@ class PlayerRangeAndCache(unittest.TestCase):
         self.srv = server.PlayerServer(lambda ident: self.root if ident == self.gid else None)
         self.addCleanup(self.srv.close)
 
-    def test_capture_supports_http_range_and_etag_304(self):
+    def test_capture_supports_ranges_without_caching_a_replaced_file(self):
         folder = captures.captures_dir(self.root, self.gid)
         folder.mkdir(parents=True)
         payload = bytes(range(256))
@@ -49,12 +49,11 @@ class PlayerRangeAndCache(unittest.TestCase):
         self.assertEqual(headers.get("Accept-Ranges"), "bytes")
         self.assertEqual(headers.get("Content-Range"), "bytes 10-19/256")
         self.assertEqual(body, payload[10:20])
-        etag = headers.get("ETag")
-        self.assertEqual(etag, f'"{cid}"')
-
-        status_304, _, body_304 = _request(url, headers={"If-None-Match": etag})
-        self.assertEqual(status_304, 304)
-        self.assertEqual(body_304, b"")
+        self.assertNotIn("ETag", headers)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        media.write_bytes(b"new")
+        status, _, body = _request(url, headers={"Range": "bytes=0-1", "If-Range": f'"{cid}"'})
+        self.assertEqual((status, body), (200, b"new"))
 
     def test_skins_image_for_resolves_directly_without_full_scan(self):
         default = skins.default_skin()

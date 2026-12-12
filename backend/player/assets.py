@@ -1,5 +1,7 @@
 """Content-addressed player assets and mutable files with HTTP validators."""
 
+from collections import OrderedDict
+import threading
 from functools import lru_cache
 import hashlib
 import os
@@ -42,22 +44,48 @@ def read_asset(path: Path, limit: int | None = None) -> bytes | None:
     return body if len(body) == size else None
 
 
-@lru_cache(maxsize=256)
-def _cached_asset_digest(path_str: str, stamp: tuple[int, int, int, int, int], limit: int) -> str | None:
-    body = read_asset(Path(path_str), limit)
-    return digest(body) if body is not None else None
+_digests = OrderedDict()
+_digest_lock = threading.Lock()
 
 
-def asset_digest(path: Path, limit: int | None = None) -> tuple[str | None, int | None]:
-    """Stamp-cached SHA-256 and byte size for a regular file without symlinks, or (None, size) when oversized."""
-    cap = MAX_ASSET_BYTES if limit is None else limit
+def _stamp(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def cached_digest(path: Path, limit: int | None = None) -> tuple[str | None, int]:
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode):
         raise OSError("Player asset is not a regular file")
-    if info.st_size > cap:
+    if info.st_size > (MAX_ASSET_BYTES if limit is None else limit):
         return None, info.st_size
-    stamp = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-    return _cached_asset_digest(str(path), stamp, cap), info.st_size
+    key = (path, _stamp(info))
+    with _digest_lock:
+        if key in _digests:
+            _digests.move_to_end(key)
+            return _digests[key], info.st_size
+    return None, info.st_size
+
+
+def read_hashed_asset(path: Path, limit: int | None = None):
+    before = _stamp(path.lstat())
+    body = read_asset(path, limit)
+    if body is None:
+        return None, None
+    sha = digest(body)
+    if before == _stamp(path.lstat()):
+        with _digest_lock:
+            _digests[path, before] = sha
+            if len(_digests) > 256:
+                _digests.popitem(last=False)
+    return body, sha
+
+
+def asset_digest(path: Path, limit: int | None = None) -> tuple[str | None, int]:
+    sha, size = cached_digest(path, limit)
+    if sha is not None or size > (MAX_ASSET_BYTES if limit is None else limit):
+        return sha, size
+    body, sha = read_hashed_asset(path, limit)
+    return sha, len(body) if body is not None else size
 
 
 def export_file(web: Path, rel: str) -> Path | None:

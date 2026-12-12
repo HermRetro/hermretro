@@ -12,7 +12,16 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .. import catalog
-from .assets import ASSET_VERSION_PARAM, IMMUTABLE, REVALIDATE, WEB_ASSET, asset_digest, digest, export_file, read_asset
+from .assets import (
+    ASSET_VERSION_PARAM,
+    IMMUTABLE,
+    REVALIDATE,
+    WEB_ASSET,
+    cached_digest,
+    digest,
+    export_file,
+    read_hashed_asset,
+)
 from .frame import SHELL_CONFIG
 
 MIME = {
@@ -111,7 +120,7 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
         mime = _mime(path)
         if self.headers.get("If-None-Match") or self.command == "HEAD":
             try:
-                sha, _ = asset_digest(path)
+                sha, size = cached_digest(path)
             except OSError:
                 return self._text(404, "Not found.")
             if sha is not None:
@@ -121,15 +130,19 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
                 cache = IMMUTABLE if expected is not None else REVALIDATE
                 if self._etag_matches(etag):
                     return self._headers(304, mime, None, cache=cache, etag=etag)
+                if self.command == "HEAD":
+                    return self._headers(200, mime, size, cache=cache, etag=etag)
         try:
-            body = read_asset(path)
+            body, sha = read_hashed_asset(path)
         except OSError:
             return self._text(404, "Not found.")
         if body is None:
             if expected is None or (path.suffix == ".wasm" and catalog.file_sha256(path) == expected):
                 return self._file(path)
             return self._text(404, "The player asset changed.")
-        return self._asset(body, mime, expected=expected)
+        if expected is not None and expected != sha:
+            return self._text(404, "The player asset changed.")
+        return self._verified_asset(body, mime, sha, immutable=expected is not None)
 
     def _web_file(self, web: Path, rel: str) -> None:
         """``rel`` of the player folder ``web`` (resolved): its scripts and styles under the version the frame page
@@ -181,24 +194,20 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
         stream,
         content_type: str,
         *,
-        cache: str = "no-store",
-        etag: str | None = None,
         allow_range: bool = False,
     ) -> None:
         total = os.fstat(stream.fileno()).st_size
-        if etag is not None and self._etag_matches(etag):
-            return self._headers(304, content_type, None, cache=cache, etag=etag)
         extra = {"Accept-Ranges": "bytes"} if allow_range else None
-        byte_range = self._parse_range(total) if allow_range else None
+        byte_range = self._parse_range(total) if allow_range and "If-Range" not in self.headers else None
         if byte_range is not None:
             start, end = byte_range
             stream.seek(start)
             remaining = end - start + 1
             extra = {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{total}"}
-            self._headers(206, content_type, remaining, cache=cache, etag=etag, extra=extra)
+            self._headers(206, content_type, remaining, extra=extra)
         else:
             remaining = total
-            self._headers(200, content_type, remaining, cache=cache, etag=etag, extra=extra)
+            self._headers(200, content_type, remaining, extra=extra)
         if self.command == "HEAD":
             return
         while remaining:
