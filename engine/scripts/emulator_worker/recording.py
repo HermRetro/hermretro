@@ -227,6 +227,13 @@ def check_recording_quota(parent: Path, max_bytes: int) -> None:
         raise RecordingLimitError("Retained recording quota reached; explicitly archive or remove an old recording")
 
 
+def frame_stamp(path: Path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise RuntimeError("A retained recording frame changed")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 class Recording:
     """A small append-only journal. No ROM, source, or user save is copied here."""
 
@@ -420,31 +427,51 @@ class Recording:
         self.pending_frames += 1
         self.pending_hashes.append(pixels[:FRAME_HASH_CHARS])
 
-    def record_frame(self, image: Any, *, reason: str, emergency: bool = False) -> dict[str, Any]:
+    def record_frame(self, image: Any, *, reason: str, emergency: bool = False, raw_hash: str | None = None) -> dict[str, Any]:
         self.flush_steps(emergency=emergency)
         branch = self.branches[self.branch_id]
-        image = image.convert("RGBA")
-        raw_hash = digest(image.tobytes())
+        if raw_hash is None:
+            image = image.convert("RGBA")
+            raw_hash = digest(image.tobytes())
         index = len(branch["actions"])
-        if branch["evidence"]:
+        cache = getattr(self, "_frame_cache", None)
+        if cache is None:
+            cache = self._frame_cache = {}
+        cached = cache.get(raw_hash)
+        if cached is not None:
+            image_hash, file, stamp = cached
+            output = self.root / file
+            try:
+                if frame_stamp(output) != stamp:
+                    cached = None
+            except FileNotFoundError:
+                cached = None
+        if cached is None:
+            if image.mode != "RGBA":
+                image = image.convert("RGBA")
+            buffer = io.BytesIO()
+            image.save(buffer, format="PNG")
+            data = buffer.getvalue()
+            image_hash = digest(data)
+            file = f"frames/{image_hash}.png"
+            output = self.root / file
+        if branch["evidence"] and cached is not None:
             previous = branch["evidence"][-1]
             if previous["frame"] == self.frame and previous["actionIndex"] == index and previous["rgbaSha256"] == raw_hash:
                 return previous
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG")
-        data = buffer.getvalue()
-        image_hash = digest(data)
-        file = f"frames/{image_hash}.png"
-        output = self.root / file
         if emergency:
-            # Room for a whole failure footer after an incompressible image: missing evidence is reported, not invented.
             footer_reserve = len(encoded(self.header)) + len(encoded(self.snapshot())) + 4096
-            self.check_budget((0 if output.exists() else len(data)) + footer_reserve + 1024, emergency=True)
-        if output.exists():
-            if output.is_symlink() or digest(output.read_bytes()) != image_hash:
-                raise RuntimeError("A retained recording frame changed")
-        else:
-            self.write_new(output, data, emergency=emergency)
+            self.check_budget((0 if cached or output.exists() else len(data)) + footer_reserve + 1024, emergency=True)
+        if cached is None:
+            try:
+                stamp = frame_stamp(output)
+            except FileNotFoundError:
+                self.write_new(output, data, emergency=emergency)
+                stamp = frame_stamp(output)
+            else:
+                if digest(output.read_bytes()) != image_hash or frame_stamp(output) != stamp:
+                    raise RuntimeError("A retained recording frame changed")
+            cache[raw_hash] = (image_hash, file, stamp)
         row = self.append("frame", file=file, sha256=image_hash, rgbaSha256=raw_hash,
                           width=image.width, height=image.height, actionIndex=index, reason=reason, emergency=emergency)
         evidence = {key: row[key] for key in ("sequence", "branchId", "frame", "sha256", "rgbaSha256", "width", "height", "actionIndex")}

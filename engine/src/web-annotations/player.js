@@ -11,6 +11,9 @@ import { listenGameInput } from "./player-keys.js";
 import { remoteInputControls } from "./player-remote-input.js";
 import { watchToolbarPointer } from "./player-toolbar-pointer.js";
 import { savePreviewCapture, verifyPreviewGame } from "./preview-game.js";
+export function playbackHeld() {
+  return document.hidden || document.hermretroPlaybackHeld === true;
+}
 const INPUT_METHODS = {
   up: "setJoypUp",
   down: "setJoypDown",
@@ -109,7 +112,7 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
       !player.isPaused &&
       !player.isRewinding &&
       !annotations?.active() &&
-      !document.hidden &&
+      !playbackHeld() &&
       !view.root.querySelector("dialog[open]"),
     frame: () => Math.floor(player.ticks / 70_224),
   });
@@ -132,7 +135,7 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
     // Native capture can change without changing the emulator's cached view state.
     flash?.setCaptureBusy(!!deviceControls && !deviceControls.canLeave());
     if (!current()) return;
-    if (remoteInput?.active() && (player.isPaused || player.isRewinding || document.hidden || annotations?.active()))
+    if (remoteInput?.active() && (player.isPaused || player.isRewinding || playbackHeld() || annotations?.active()))
       remoteInput.cancel("lifecycle");
     const annotating = annotations?.active() ?? false;
     const viewState = JSON.stringify([player.isPaused, vm.volume, annotating, busy, unusable, !!annotations, message]);
@@ -476,13 +479,29 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
   listen(window, "pointerdown", () => remoteInput?.cancel("human_input"), true);
   listen(window, "gamepadconnected", () => remoteInput?.unknownHuman());
   listen(window, "gamepaddisconnected", () => remoteInput?.unknownHuman());
-  listen(document, "visibilitychange", () => {
-    if (document.hidden) {
+  let poll = null;
+  const startPoll = () => {
+    if (poll === null && !disposed && !playbackHeld()) poll = window.setInterval(refresh, 150);
+  };
+  const stopPoll = () => {
+    if (poll !== null) {
+      window.clearInterval(poll);
+      poll = null;
+    }
+  };
+  const syncPoll = () => {
+    if (playbackHeld()) {
+      stopPoll();
       releaseInputs();
       cancelToolbarPointer();
+    } else {
+      refresh();
+      startPoll();
     }
-  });
-  const poll = window.setInterval(refresh, 150);
+  };
+  listen(document, "visibilitychange", syncPoll);
+  listen(document, "hermretro-playback-change", syncPoll);
+  startPoll();
   refresh();
   return {
     setAnnotations(value) {
@@ -548,7 +567,7 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
       disposed = true;
       for (const cleanup of cleanups) cleanup();
       for (const timer of timers) clearTimeout(timer);
-      window.clearInterval(poll);
+      stopPoll();
       view.destroy();
     },
   };

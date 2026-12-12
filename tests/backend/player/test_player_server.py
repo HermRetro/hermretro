@@ -245,8 +245,8 @@ class PlayerServer(unittest.TestCase):
             self.assertIn(finish, text)
         status, headers, body = fetch(self.url("codex-annotations/chromatic-hermes-midnight.webp"))
         self.assertEqual((status, headers["Content-Type"], body[:4], body[8:12]), (200, "image/webp", b"RIFF", b"WEBP"))
-        status, headers, body = fetch(self.url("codex-annotations/chromatic-supply-co.png"))
-        self.assertEqual((status, headers["Content-Type"], body[:4]), (200, "image/png", b"\x89PNG"))
+        status, headers, body = fetch(self.url("codex-annotations/chromatic-supply-co.webp"))
+        self.assertEqual((status, headers["Content-Type"], body[:4], body[8:12]), (200, "image/webp", b"RIFF", b"WEBP"))
         self.assertEqual(fetch(self.url("codex-annotations/chromatic-no-such-skin.webp"))[0], 404)
         status, headers, body = fetch(self.url("js/binjgb.wasm"))
         self.assertEqual((status, headers["Content-Type"]), (200, "application/wasm"))
@@ -258,13 +258,13 @@ class PlayerServer(unittest.TestCase):
     def test_a_damaged_personal_png_serves_the_bundled_finish(self):
         personal = paths.hermretro_home() / "skins/supply-co"
         personal.mkdir(parents=True)
-        bundled = (skins.SKINS_DIR / "supply-co/skin.png").read_bytes()
-        damaged = bytearray(bundled)
+        bundled = (skins.SKINS_DIR / "supply-co/skin.webp").read_bytes()
+        damaged = bytearray((paths.ART_DIR / "cart-hermretro.png").read_bytes())
         damaged[29] ^= 1  # first byte of the IHDR checksum
         (personal / "skin.png").write_bytes(damaged)
         with self.assertLogs(skins.logger, "WARNING"):
-            status, headers, body = fetch(self.url("codex-annotations/chromatic-supply-co.png"))
-        self.assertEqual((status, headers["Content-Type"]), (200, "image/png"))
+            status, headers, body = fetch(self.url("codex-annotations/chromatic-supply-co.webp"))
+        self.assertEqual((status, headers["Content-Type"]), (200, "image/webp"))
         self.assertTrue(body == bundled)
 
     def test_paths_stay_inside_the_export(self):

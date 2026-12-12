@@ -19,6 +19,31 @@ import {
   standInToolchain,
 } from "./c-game-fixture.mjs";
 
+import { stageCSources } from "../../engine/src/build/c-sources.js";
+import { sharedBuildEnvironment } from "../../engine/src/build/build-directories.js";
+
+test("compiler cache keys ignore the worker's lease numbers", () => {
+  const env = { PATH: "/bin", HERMRETRO_COPY_LEASE_FD: "4", HERMRETRO_CLI_LEASE_FD: "5" };
+  assert.deepEqual(sharedBuildEnvironment(env), { PATH: "/bin" });
+  assert.equal(env.HERMRETRO_COPY_LEASE_FD, "4");
+});
+
+for (const operation of ["mkdir", "writeFile"]) {
+  test("C staging drains " + operation + " before reporting a failure", async (t) => {
+    const { root } = await cGame(t);
+    let first = true;
+    let finished = false;
+    replaceFsPromise(t, operation, () => async () => {
+      if (!first) throw new Error("staging failed");
+      first = false;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      finished = true;
+    });
+    await assert.rejects(stageCSources(root, path.join(root, "staged"), "gbdk.json"), /staging failed/);
+    assert.equal(finished, true);
+  });
+}
+
 const BASE_LINK = ["-autobank", "-Wb-ext=.rel", "-Wl-m", "-Wl-w", "-Wl-j", "-Wm-yS"];
 const CARTRIDGES = [
   [0, ["-Wm-yt0x19"], 0x19, 0x00],

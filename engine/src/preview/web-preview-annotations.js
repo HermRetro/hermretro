@@ -58,7 +58,7 @@ const DEVICE_IMAGES = [
   "transparent-smoke",
   "transparent-purple",
   "supply-co",
-].map((color) => `chromatic-${color}.${color === "supply-co" ? "png" : "webp"}`);
+].map((color) => `chromatic-${color}.webp`);
 export const deviceArtworkFile = (filename) => filename.replace(/^chromatic-([a-z0-9-]+)\.(webp|png)$/, "$1/skin.$2");
 const MAX_DEVICE_IMAGE_BYTES = 3 * 1024 * 1024;
 function annotationContext(options, platform) {

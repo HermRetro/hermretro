@@ -2,7 +2,6 @@
 
 // Dependency-free: it runs before anything the runtime installs.
 
-import { spawn } from "node:child_process";
 import {
   closeSync,
   constants,
@@ -17,7 +16,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   chromaticTargetFromManifest,
   chromaticFormatFromManifest,
@@ -75,21 +74,6 @@ function deleteEnvironmentAliases(environment, name, platform) {
   for (const key of Object.keys(environment)) {
     if (key.toUpperCase() === normalized) delete environment[key];
   }
-}
-
-export function mcpLauncherSignals(platform = process.platform) {
-  return platform === "win32" ? ["SIGINT", "SIGTERM"] : ["SIGINT", "SIGTERM", "SIGHUP"];
-}
-
-// Keep the runtime and optional CLI leased even if the broker and this launcher exit before the server.
-export function mcpServerStdio(environment = process.env, platform = process.platform) {
-  const valid = (value) => /^[0-9]+$/u.test(value ?? "") && Number(value) >= 3;
-  const runtime = environment.HERMRETRO_COPY_LEASE_FD;
-  if (platform === "win32" || !valid(runtime)) return "inherit";
-  const streams = ["inherit", "inherit", "inherit", Number(runtime)];
-  const cli = environment.HERMRETRO_CLI_LEASE_FD;
-  if (valid(cli)) streams.push(Number(cli));
-  return streams;
 }
 
 /** Preserve enterprise registry/CA settings without inheriting executable hooks. */
@@ -289,7 +273,7 @@ function verifyLauncherPlatform(root) {
   chromaticFormatFromManifest(manifest);
 }
 
-function startMcpLauncher() {
+async function startMcpLauncher() {
   verifyLauncherPlatform(packageRoot);
   const platform = process.platform;
   const requestedRuntimeRoot = readEnvironment(process.env, "GB_STUDIO_RUNTIME_ROOT", platform)?.trim();
@@ -336,48 +320,14 @@ function startMcpLauncher() {
     pluginRoot: realpathSync(packageRoot),
     defaultToolchainRoot,
   });
-  const child = spawn(process.execPath, [serverPath, ...process.argv.slice(2)], {
-    cwd: runtimeRoot,
-    env: childEnvironment,
-    stdio: mcpServerStdio(process.env, platform),
-    shell: false,
-    windowsHide: true,
-  });
-
-  const forwardSignal = (signal) => {
-    if (!child.killed && child.exitCode === null) {
-      child.kill(signal);
-    }
-  };
-  const cleanupChild = () => forwardSignal("SIGTERM");
-  const handlers = new Map();
-  for (const signal of mcpLauncherSignals(platform)) {
-    const handler = () => forwardSignal(signal);
-    handlers.set(signal, handler);
-    process.on(signal, handler);
+  // Run dist/server.js directly in this Node.js process instead of spawning a second resident Node wrapper (~48 MB RSS).
+  for (const key of Object.keys(process.env)) {
+    if (!(key in childEnvironment)) delete process.env[key];
   }
-  process.once("exit", cleanupChild);
-
-  const removeHandlers = () => {
-    for (const [signal, handler] of handlers) process.removeListener(signal, handler);
-    process.removeListener("exit", cleanupChild);
-  };
-
-  child.once("error", (error) => {
-    removeHandlers();
-    console.error(`hermretro engine could not start ${serverPath}: ${error.message}`);
-    process.exitCode = 1;
-  });
-
-  child.once("exit", (code, signal) => {
-    removeHandlers();
-    if (code !== null) {
-      process.exitCode = code;
-    } else {
-      const signalCode = signal === null ? 0 : os.constants.signals[signal] || 0;
-      process.exitCode = 128 + signalCode;
-    }
-  });
+  Object.assign(process.env, childEnvironment);
+  process.chdir(runtimeRoot);
+  process.argv = [process.execPath, serverPath, ...process.argv.slice(2)];
+  await import(pathToFileURL(serverPath).href);
 }
 
 const invokedEntrypoint = process.argv[1];
@@ -386,7 +336,7 @@ if (
   realpathSync(fileURLToPath(import.meta.url)) === realpathSync(path.resolve(invokedEntrypoint))
 ) {
   try {
-    startMcpLauncher();
+    await startMcpLauncher();
   } catch (error) {
     console.error(`hermretro engine could not start safely: ${error.message}`);
     process.exitCode = 1;

@@ -55,18 +55,50 @@ export async function cSourcePaths(root, inputs) {
   return found;
 }
 
+// Cleanup may remove the staging tree as soon as we reject. Drain every in-flight
+// operation first and stop assigning work as soon as any operation fails.
+async function stageAll(items, operation) {
+  let next = 0;
+  let failure;
+  async function worker() {
+    while (!failure && next < items.length) {
+      const index = next++;
+      try {
+        await operation(items[index], index);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(8, items.length) }, worker));
+  if (failure) throw failure.error;
+}
+
 /** Copies what the build reads into `staging`, hashing each file as it is copied: their paths with / and SHA-256.
  * `descriptor` is the project file's name in the game's folder, which the copy keeps. */
 export async function stageCSources(root, staging, descriptor) {
-  const files = [];
-  let total = 0;
-  for (const { relative, name, size } of await cSourcePaths(root, [descriptor, "src", "assets"])) {
+  const listed = await cSourcePaths(root, [descriptor, "src", "assets"]);
+  let estimatedTotal = 0;
+  const directories = new Set();
+  for (const { relative, name, size } of listed) {
     if (size > C_SOURCE_LIMITS.fileBytes) {
       throw invalidSources(
         `${name} is larger than ${C_SOURCE_LIMITS.fileBytes} bytes, a C build's limit for one file.`,
         name,
       );
     }
+    estimatedTotal += size;
+    if (estimatedTotal > C_SOURCE_LIMITS.totalBytes) {
+      throw invalidSources(
+        `gbdk.json, src/ and assets/ hold more than ${C_SOURCE_LIMITS.totalBytes} bytes, a C build's limit.`,
+      );
+    }
+    directories.add(path.dirname(path.join(staging, relative)));
+  }
+  await stageAll([...directories], (dir) => mkdir(dir, { recursive: true }));
+  const files = new Array(listed.length);
+  let total = 0;
+  await stageAll(listed, async ({ relative, name }, index) => {
     const bytes = await readRegularBytes(path.join(root, relative), C_SOURCE_LIMITS.fileBytes, name);
     total += bytes.length;
     if (total > C_SOURCE_LIMITS.totalBytes) {
@@ -74,11 +106,9 @@ export async function stageCSources(root, staging, descriptor) {
         `gbdk.json, src/ and assets/ hold more than ${C_SOURCE_LIMITS.totalBytes} bytes, a C build's limit.`,
       );
     }
-    const destination = path.join(staging, relative);
-    await mkdir(path.dirname(destination), { recursive: true });
-    await writeFile(destination, bytes, { flag: "wx" });
-    files.push({ path: name, sha256: createHash("sha256").update(bytes).digest("hex") });
-  }
+    await writeFile(path.join(staging, relative), bytes, { flag: "wx" });
+    files[index] = { path: name, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
   return files.sort((left, right) => byUtf8(left.path, right.path));
 }
 
