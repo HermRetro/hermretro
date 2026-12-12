@@ -28,7 +28,7 @@ RPC through `host.ensure_broker()`; `doctor` reads no hardware, so a device read
 ## Broker holds and test builds
 
 Control ops `hold_game` / `release_game` `{root}` (`backend/broker/holds.py`, client `game_hold` in the broker's front door) hold a game while an installed game's update replaces its files: `GAME_BUSY` while a conversation's worker has it selected (or as its workspace) and alive, then every call that would reach it is refused with `GAME_BUSY` until the release (at most 600 s), which closes a worker that opened it meanwhile.
-Control op `test_build {root}` (`backend/broker/installed.py`, client `test_build`; the library's `BrokerWorkers.test_build`, which `installs.install`/`update` call after an install the user allowed to build) builds a game installed with its source once, in a worker of its own, under an exclusive hold that outlasts the build and the game's folder lock, and records it there: `install.json`'s `testBuild: {sha256, commit, matches, t}` (`matches`: the ROM it was installed with) and an ordinary `lastBuild`; `{ ok, built, sha256, matches, commit, t, error }`, `BUILD_NOT_ALLOWED` without the user's consent for the commit installed (`buildConsent`), `GAME_BUSY` while anything else holds or has the game. It is work: a retiring broker waits for it. Holds are exclusive (a second `hold_game` is `GAME_BUSY`). A game without its source (installed so, or the edited copy an update kept, `kept-rom.json`) is worked on in its own conversation only, whose worker has its folder as its workspace (`GB_STUDIO_WORKSPACE_ROOT`), rechecked on every call (delegated ones too): only read-only tools, `emulator_run`, `emulator_step`, `emulator_replay`, `emulator_checkpoint`, `emulator_close`, `web_preview_close` and the hardware tools run there (anything else, a new tool included, is `INSTALLED_WITHOUT_SOURCE`); a `romPath` must be its checked ROM (`ROM_OUTSIDE_GAME`), still those bytes, and `flash`'s `expectedSha256` its SHA-256 (`ROM_CHANGED`). No installed game gets `web_build` or `web_preview` (`INSTALLED_PLAYS_ROM`, checked again once its game is selected), and an installed game with its source gets `rom_build` only with consent (`BUILD_NOT_ALLOWED`). A worker of a chat that no longer owns such a game is closed before a hold, so Stop editing does not keep it busy.
+Control op `test_build {root, approval?}` (`backend/broker/installed.py`, client `test_build`; the library's `BrokerWorkers.test_build`, called separately by Build ROM after the user reviews the source identity, revision and digest) builds a game installed with its source once, in a worker of its own, under an exclusive hold that outlasts the build and the game's folder lock, and records it there: `install.json`'s `testBuild: {sha256, commit, matches, t}` (`matches`: the ROM it was installed with) and an ordinary `lastBuild`; `{ ok, built, sha256, matches, commit, t, error }`, `BUILD_NOT_ALLOWED` without the user's consent for the commit installed (`buildConsent`), `GAME_BUSY` while anything else holds or has the game. It is work: a retiring broker waits for it. Holds are exclusive (a second `hold_game` is `GAME_BUSY`). A game without its source (installed so, or the edited copy an update kept, `kept-rom.json`) is worked on in its own conversation only, whose worker has its folder as its workspace (`GB_STUDIO_WORKSPACE_ROOT`), rechecked on every call (delegated ones too): only read-only tools, `emulator_run`, `emulator_step`, `emulator_replay`, `emulator_checkpoint`, `emulator_close`, `web_preview_close` and the hardware tools run there (anything else, a new tool included, is `INSTALLED_WITHOUT_SOURCE`); a `romPath` must be its checked ROM (`ROM_OUTSIDE_GAME`), still those bytes, and `flash`'s `expectedSha256` its SHA-256 (`ROM_CHANGED`). No installed game gets `web_build` or `web_preview` (`INSTALLED_PLAYS_ROM`, checked again once its game is selected), and an installed game with its source gets `rom_build` only with consent (`BUILD_NOT_ALLOWED`). A worker of a chat that no longer owns such a game is closed before a hold, so Stop editing does not keep it busy.
 
 ## Downloaded games
 
@@ -43,10 +43,18 @@ changed since is `CHANGED`); without one, the same game from another source is `
 has `replaced` (`{ id, deleted }`: the game it replaced and the chats deleted with it) and, when Delete left
 something, `warning`. Each failure is `{ ok: false, code, error }`, and the page shows `error` as it is.
 
+- **Local import** sends `game_inspect` chunks under one request id and increasing sequence number, then `files` to
+  preview or `discard` to abandon. A request with `action: accounts` lists signed-in logins. A GitHub preview uses only the named `account`. Confirmation of
+  either requires cached bytes. A storage failure returns `PREVIEW_UNAVAILABLE` before confirmation.
+  The new page uses `previewLink`, `reviewedSource` and `updateId` in place of the old `link`, `source` and `id`
+  so a gateway still running the old account retry logic rejects these requests. Source can have no ROM. An explicit `reviewedMode` permits a change of contents.
+- **Project actions** use `game_install` with `action` set to `remix` and the installed commit or `build` and the approval
+  from `game_inspect` with `action: buildPreview`. The broker verifies the approval under its hold. A `cancel` action
+  names the running install or update by request id and game before it commits to disk changes.
 - **`game_inspect`**: `modes` is `{ game: REPORT, "game+source": REPORT | null }` (null without an entry named like a
-  project file, `.gbsproj` or `gbdk.json`), each `REPORT` `{ ok, problems, size }`; `ok: false` (with `problems`)
+  project file, `.gbsproj` or `gbdk.json`), each `REPORT` `{ ok, problems, size, files }`; `ok: false` (with `problems`)
   when the link holds no game this hermretro reads;
-  each `alreadyInstalled` holder is `{ root, id, title, sameSource, mode, ref, commit }`; `conflict`, for the same
+  each `alreadyInstalled` holder is `{ root, id, title, sameSource, repair, mode, ref, commit }`; `conflict`, for the same
   game from another source (else null), is `{ holder: { id, title, root }, changes: { game: CHANGES | null,
   "game+source": CHANGES | null }, rename: { title, taken } }`, `CHANGES` `{ deleted, replaced, added }` (paths in
   the game, a folder with a trailing `/`): what Overwrite would do in that mode; `rename`: the title Rename suggests
@@ -61,12 +69,13 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   payload with neither project file installs alone and keeps its card's kind and format. A `build/<rom>.debug/`
   folder is never taken.
 - **A job**: the RPC answers at once with its record, `JOB` = `{ id, kind, game, title, state, step, result?, error?,
-  choices?, expect? }`: `kind` `install`, `update` or `go_back`; `game` the library id (an install's: the game id read,
+  choices?, expect? }`: `kind` `install`, `update`, `build`, `remix` or `go_back`; `game` the library id (an install's: the game id read,
   as it has no folder yet); `state` `running` (`step`: `fetching`, `checking`, `installing`), `needsChoice` (`choices`
-  and `expect`: `{ baseline, source, commit }` for an update, `{ baseline, previous }` for a go back), `succeeded`
-  (`result`: the install's `{ ok, root, title, mode, commit, changed, testBuildDue, kept?, remix?, replaced?, warning? }`) or `failed`
+  and `expect`: `{ baseline, source, commit }` for an update, `{ baseline, previous, previousMode, previousVersion, previousPlayable, removeSource, removeRom }` for a go back), `succeeded`
+  (`result`: the install's `{ ok, id, root, title, mode, commit, playable, changed, testBuildDue, kept?, remix?, replaced?, warning? }`) or `failed`
   (`error`: `{ ok: false, code, error, kept? }`). The same `requestId` with the same params is the same job (running or
-  ended); with others it is `REQUEST_REUSED`. Each step and end is the gateway event `plugin.hermretro.job` (the
+  ended); with others it is `REQUEST_REUSED`. A build runs with step `build` and returns the game id and build result.
+  A remix uses step `remix` and returns the new game's install result. Each step and end is the gateway event `plugin.hermretro.job` (the
   record as its payload). Jobs live in memory: after a gateway restart `game_jobs` knows none.
 - **Codes a job ends with**: `SOURCE_MOVED` (the branch moved since it was read), `NOT_INSTALLABLE` (`problems`),
   `NO_SOURCE`, `MODE_DIFFERS`, `KIND_DIFFERS` (an update or a Go back to a version of the other kind, by the
@@ -78,8 +87,8 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   `NO_GAME` (the game was removed before Go back started), `RESTARTING`, `NO_PREVIOUS`, `MOVED` (Reinstall of a branch that moved: update it instead), `SWAP_FAILED` (nothing
   was changed; Keep both too when the edited copy's build history or image versions could not move with it), `RECOVERY_NEEDED` (`kept`: the folder that holds what the user may need, named in `error`),
   `IO_ERROR`, `INTERNAL`.
-- **`game_updates`**: one batch at a time (`checking: true` while one runs), each game at most every 15 minutes,
-  `git ls-remote` only (and for a GitHub source the new commit's `game.json` read for its version). Each observation
+- **`game_check_updates`**: one batch at a time (`checking: true` while one runs), each game at most every 15 minutes,
+  anonymous GitHub commit and version reads or `git ls-remote` for Git sources. Each observation
   is the gateway event `plugin.hermretro.updates` (`{ game }`: its game id); the page reads `games` again.
 
 ## Delete

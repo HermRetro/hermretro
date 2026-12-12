@@ -37,6 +37,10 @@ class Source:
     tree: str | None = field(default=None, compare=False)
 
     @property
+    def local(self) -> bool:
+        return self.url.startswith("import:")
+
+    @property
     def canonical(self) -> str:
         """Which game this is, whatever link was pasted: the repository and the folder in it, without the branch,
         user names or ``.git`` (two installs with this the same are the same game from the same place)."""
@@ -62,6 +66,8 @@ class Source:
 
 def resolve(link, *, allow_local: bool = False) -> Source:
     if isinstance(link, Source):
+        if link.local:
+            return from_record(link.record())
         check_transport(link.url, allow_local=allow_local)
         return link
     if isinstance(link, dict):
@@ -92,6 +98,8 @@ def from_record(record: dict, *, allow_local: bool = False) -> Source:
         or not (subdir is None or isinstance(subdir, str))
     ):
         raise SourceError("BAD_LINK", "The game's recorded source is damaged; install it again from its link.")
+    if re.fullmatch(r"import:[0-9a-f]{32}", url) and ref and len(ref) <= 255 and not subdir:
+        return Source(url, ref)
     check_transport(url, allow_local=allow_local)
     if ref is not None:
         _check_ref(ref)

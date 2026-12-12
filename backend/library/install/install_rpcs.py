@@ -10,10 +10,15 @@ from ...hermes import host
 from ...hermes.declare import rpc
 from ...system import paths
 from .. import delete_rpcs, deletion, game_workers, jobs
-from ...catalog import game_card, layout
-from . import install_conflict, install_steps, install_update, installs
-from ...catalog import install_updates
-from ...catalog import valid_id
+from ...catalog import game_card, layout, install_updates, valid_id
+from . import (
+    import_files,
+    install_conflict,
+    install_steps,
+    install_update,
+    installs,
+    projects,
+)
 from .install_conflict import Conflict
 from .installs import InstallError
 from ..studio_rpcs import answered, bad, broadcast, game_param, game_root, request_id, started
@@ -24,9 +29,30 @@ MAX_LINK_CHARS = 2048
 @rpc("game_inspect")
 @answered
 def rpc_game_inspect(params: dict) -> dict:
-    link = params.get("link")
+    action = params.get("action")
+    if action in ("chunk", "files", "discard"):
+        files = import_files.receive(request_id(params), params)
+        if files is None:
+            return {"ok": True}
+        return installs.inspect_files(files, directory=params.get("directory") is True, registry=host.registry())
+    if action == "accounts":
+        return {"ok": True, "accounts": catalog.publish_github.accounts()}
+    if action == "buildPreview":
+        return {"ok": True, "approval": projects.review(game_root(game_param(params)))}
+    # Older gateways retry a "link" with credentials. New pages omit both legacy fields
+    # so those gateways reject preview and confirmation before reading the repository.
+    link = params.get("previewLink", params.get("link"))
     if not isinstance(link, str) or not link.strip() or len(link) > MAX_LINK_CHARS:
         return bad("Give the game's link.")
+    if "account" in params:
+        login = params["account"]
+        if not isinstance(login, str) or not login:
+            return bad("Choose a GitHub account.")
+        source = install_steps.guard(lambda: catalog.install_source.resolve(link))
+        if not source.url.startswith(catalog.install_source.GITHUB):
+            return bad("Choose a GitHub HTTPS link.")
+        with install_steps.entered(catalog.install_github.account(login)) as login:
+            return {**installs.inspect(link.strip(), registry=host.registry()), "account": login}
     return installs.inspect(link.strip(), registry=host.registry())
 
 
@@ -34,7 +60,32 @@ def rpc_game_inspect(params: dict) -> dict:
 @answered
 def rpc_game_install(params: dict) -> dict:
     request = request_id(params)
-    source, commit, mode = params.get("source"), params.get("commit"), params.get("mode")
+    action = params.get("action")
+    if action == "cancel":
+        return jobs.cancel(request, params.get("game"), ("install", "update"))
+    if action in ("build", "remix"):
+        game = game_param(params)
+        approval = params.get("approval")
+        if action == "build" and not isinstance(approval, dict):
+            return bad("Review this project before building.")
+        intent = {
+            "kind": action,
+            "game": game,
+            "approval": approval,
+            "commit": params.get("commit"),
+        }
+
+        def change(job):
+            job.step(action)
+            root = game_root(game)
+            workers = game_workers.BrokerWorkers()
+            if action == "build":
+                return projects.build(root, approval, workers)
+            return projects.remix(root, intent["commit"], workers, host.registry())
+
+        return started(request, intent, change, lambda: game_root(game))
+    source = params.get("reviewedSource", params.get("source"))
+    commit, mode = params.get("commit"), params.get("mode")
     title, identity, holder = params.get("title"), params.get("identity"), params.get("holder")
     if not isinstance(source, dict) or not isinstance(title, str) or not title.strip():
         return bad("Install the source and title the link was read as.")
@@ -58,17 +109,29 @@ def rpc_game_install(params: dict) -> dict:
         "commit": commit,
         "mode": mode,
         "holder": holder,
+        "reviewedMode": params.get("reviewedMode") is True,
         "choice": choice,
         "expect": expect,
         "conflict": params.get("conflict"),
     }
 
     def run(job):
-        options = {"workers": game_workers.BrokerWorkers(), "registry": host.registry(), "step": job.step}
+        options = {
+            "workers": game_workers.BrokerWorkers(),
+            "registry": host.registry(),
+            "step": job.download_step,
+        }
         if holder is None:
             return installs.install(source, commit, mode=mode, identity=identity, conflict=conflict, **options)
         return installs.update(
-            _update_root(holder), source=source, commit=commit, mode=mode, choice=choice, expect=expect, **options
+            _update_root(holder),
+            source=source,
+            commit=commit,
+            mode=mode,
+            choice=choice,
+            expect=expect,
+            reviewed_mode=intent["reviewedMode"],
+            **options,
         )
 
     return started(request, intent, run, (lambda: _update_root(holder)) if holder is not None else None)
@@ -77,7 +140,8 @@ def rpc_game_install(params: dict) -> dict:
 @rpc("game_update")
 @answered
 def rpc_game_update(params: dict) -> dict:
-    request, game = request_id(params), game_param(params)
+    request = request_id(params)
+    game = game_param(params, "updateId" if "updateId" in params else "id")
     choice, expect = _choice(params)
     repair = params.get("repair") is True
     intent = {"kind": "update", "game": game, "choice": choice, "expect": expect, "repair": repair}
@@ -90,7 +154,7 @@ def rpc_game_update(params: dict) -> dict:
             repair=repair,
             workers=game_workers.BrokerWorkers(),
             registry=host.registry(),
-            step=job.step,
+            step=job.download_step,
         )
 
     return started(request, intent, run, lambda: _update_root(game))
@@ -135,10 +199,17 @@ def rpc_game_go_back(params: dict) -> dict:
     return started(request, intent, run, check)
 
 
-@rpc("game_updates")
+@rpc("game_check_updates")
 @answered
-def rpc_game_updates(_params: dict) -> dict:
+def rpc_game_check_updates(_params: dict) -> dict:
+    """Only gateways that check GitHub anonymously handle this request."""
     return install_updates.start(host.registry(), broadcast=broadcast)
+
+
+@rpc("game_updates")
+def rpc_game_updates(ctx):
+    """Keep the previous page working after the gateway reloads."""
+    return rpc_game_check_updates(ctx)
 
 
 @rpc("game_jobs")

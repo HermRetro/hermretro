@@ -286,10 +286,16 @@ def game_hold(client: BrokerClient, root: str, *, hold: bool) -> dict:
     return client.request({"op": "hold_game" if hold else "release_game", "root": root})
 
 
-def test_build(client: BrokerClient, root: str) -> dict:
+def test_build(client: BrokerClient, root: str, approval: dict | None = None) -> dict:
     """``{ok: True, built, sha256, error}``, or ``{ok: False, denied: {code, message}}`` (``GAME_BUSY`` while a
     conversation has it open)."""
-    return client.request({"op": "test_build", "root": root})
+    return client.request(
+        {
+            "op": "test_build",
+            "root": root,
+            **({"approval": approval} if approval is not None else {}),
+        }
+    )
 
 
 def page_flash_request(client: BrokerClient, action: str, **fields) -> dict:

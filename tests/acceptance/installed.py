@@ -171,7 +171,7 @@ def check_update_and_go_back(suite, registry, workers, root: Path, game_id: str,
         updated.get("changed") is True
         and updated.get("commit") == second
         and hashlib.sha256((root / "build" / "game.gbc").read_bytes()).hexdigest() == hashlib.sha256(newer).hexdigest()
-        and previous == {"version": "0.1.0", "commit": first},
+        and previous == {"version": "0.1.0", "commit": first, "mode": "game", "playable": True},
         update=updated,
         previous=previous,
     )

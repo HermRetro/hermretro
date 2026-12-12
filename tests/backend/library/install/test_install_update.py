@@ -229,7 +229,10 @@ class Keeping(Base):
         first = release.installed(root)["commit"]
         self.new_version(repo)
         self.update(root)
-        self.assertEqual(shelf.installed_from(root)["previous"], {"version": "0.1.0", "commit": first})
+        self.assertEqual(
+            shelf.installed_from(root)["previous"],
+            {"version": "0.1.0", "commit": first, "mode": "game", "playable": True},
+        )
         slot = install_previous.slot_folder(self.games, "ab" * 16)
         self.assertEqual(release.installed(slot)["commit"], first)
         self.assertEqual(json.loads((slot / "game.json").read_text())["gameVersion"], "0.1.0")

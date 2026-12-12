@@ -17,13 +17,17 @@ When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageV
 `games.css.js`) for an image that shows the title screen. Build's New Game shelf uses the same button through
 `Cartridge`.
 
-**Downloaded** (`install/`): installing and updating games from a link, below My games. `install/downloaded.js` is the
-section (its heading and the link field, always shown; the review card; the downloaded games' cards and a card for each
-install still running, which has no folder yet; the choice dialog; a visually hidden `aria-live` region announcing what each change is doing).
-`install/link-box.js` reads a link (`game_inspect`, waiting up to 11 minutes; only the answer to the latest Read, for the link
-still in the field, is kept). `install/review-card.js` shows what it holds and starts `game_install` (with `holder` for a
-game already installed from the same source: `Update`, or `Installed` at that very commit; a link that moved since it
-was read disables both until Read). For the same game from another source (`conflict`), either install opens
+**Download** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
+a local package from `install/import.jsx` (file picker or drop, sent in chunks). Only the latest selection can update
+the dialog. The GitHub fallback lists accounts on request, then previews with the selected login.
+The new page sends `previewLink`, `reviewedSource`, `updateId` and a distinct background check RPC so a gateway
+pending reload cannot retry these requests with an account.
+`install/details.jsx` shows the cartridge and incoming package files and size for each mode. Game only is the default for a new
+playable game. Source includes a ROM when available. A project without a ROM opens on Build and needs a separate
+Build ROM approval to compile. Installed projects can be copied into My games as independent remixes.
+The Downloaded shelf in `install/downloaded.js` includes running jobs after reload or dismissal and announces changes.
+A matching package can restore a missing ROM while keeping edits. Go back asks before removing a project or
+a playable ROM. A reviewed update sends the existing holder to `game_install`. For the same game from another source (`conflict`), either install opens
 `install/conflict-dialog.js`: Overwrite, Rename or Skip. Overwrite reads the Delete plan of the game the user has
 (`game_delete`) and asks again with what it changes (Deleted: the files and its chats; Replaced; Added), then installs
 with `conflict` `{ choice: 'overwrite', holder, revision }`; Rename asks the title, starting from the one `conflict.rename`
@@ -36,7 +40,7 @@ page opens, and every 2 s while one runs) follow it, a failure's sentence (a `RE
 is) is told once with `host.notify`, a job the gateway no longer knows is dropped, and the shelf is read again when one
 ends. `install/choice.js` asks an edited game's update or go back (`needsChoice`): Keep mine changes nothing, Take theirs and
 Keep both send the change again with `choice` and the `expect` it was asked with; it closes by itself when the game's
-job or installed version changes. `install/use-updates.js` asks `game_updates` when the page opens and every hour
+job or installed version changes. `install/use-updates.js` asks `game_check_updates` when the page opens and every hour
 (`refetchOnMount: 'always'`), and reads the shelf again on its answer and on each `plugin.hermretro.updates`. On a
 downloaded game's card (`game-card.js`): the tag (`Installing…`, `Updating…`, `Going back…`, else `Update available:
 0.0.1 → 0.0.2`, plain when a version is unknown or the same) and the menu rows `Update` (`install.update.available`),
@@ -83,7 +87,7 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 
 **Uses from other pages:** none.
 
-**Tests:** Downloaded in `tests/page/page-games-install.test.mjs` (every state with its labels, the late Read reply,
+**Tests:** Downloaded in `tests/page/page-games-install.test.mjs` (every state with its labels, the late preview reply,
 jobs, the choice, the lost answer), `tests/page/page-games-install-reload.test.mjs` (a reload during an install) and
 `tests/page/page-games-install-studio.test.mjs` (the studio profile only). The Games card is covered in two files: `tests/page/page-games.test.mjs` (the cards' states, the split
 Play/Fix button, the arrow menu with its contributed items, and New Game navigation) and
