@@ -37,7 +37,6 @@ USED = (
     ("hermes_constants", "get_default_hermes_root"),
     ("hermes_constants", "get_scratch_dir"),
     ("hermes_cli.profiles", "get_profile_dir"),  # not in the plugin API yet
-    ("hermes_cli.config", "load_config_readonly"),
     ("hermes_cli.config", "read_user_config_raw"),
     ("hermes_cli.config_backend", "write_config_key"),
     ("hermes_constants", "set_hermes_home_override"),

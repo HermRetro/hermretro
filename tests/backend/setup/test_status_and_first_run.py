@@ -34,8 +34,6 @@ class Home(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name).resolve()
         clean = {k: v for k, v in os.environ.items() if not k.startswith("HERMRETRO_")}
-        # A Hermes home of its own too: status's provider sync finds the profiles through Hermes, which would read
-        # (and write) an inherited HERMES_HOME's studio profile.
         hermes_home = str(self.base / "hermes")
         for patch in (
             mock.patch.dict(
@@ -223,6 +221,17 @@ class UpdatedOnDisk(Home):
 
     def test_status_ignores_legacy_sync_flag(self):
         status = setup_rpcs.rpc_status(CTX)
-        looked = status({"sync": False})
-        self.assertEqual((looked["plugin"]["root"], looked["restart_needed"]), (str(paths.PLUGIN_ROOT), False))
-        status({})
+        studio = self.base / "hermes" / "profiles" / "hermretro"
+        plugins = studio / "plugins"
+        plugins.mkdir(parents=True)
+        link = plugins / "example"
+        link.symlink_to(self.base / "my-provider")
+        settings = studio / "config.yaml"
+        settings.write_text("model: studio\n")
+        with mock.patch("threading.Thread.start", side_effect=AssertionError("background sync")):
+            for params in ({"sync": False}, {}, {"sync": True}):
+                looked = status(params)
+                self.assertEqual((looked["plugin"]["root"], looked["restart_needed"]), (str(paths.PLUGIN_ROOT), False))
+                self.assertEqual(settings.read_text(), "model: studio\n")
+                self.assertEqual(link.readlink(), self.base / "my-provider")
+                self.assertEqual(set(studio.iterdir()), {plugins, settings})

@@ -219,7 +219,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
             jsx(Background, { id: 'platformer' }, 'level'),
             header,
             libraryNotice,
-            jsx(BuildNewGame, { draftFocus, onStart: startGame, updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
+            jsx(BuildNewGame, { draftFocus, onStart: startGame, modelReady: Boolean(draftPick.model), updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
             jsx(CartShelf, { entries, onAll: view => setSwitcherRequest(current => ({ view, seq: (current?.seq ?? 0) + 1 })), onSelect: select, others: library }, 'shelf')
           ]
         })

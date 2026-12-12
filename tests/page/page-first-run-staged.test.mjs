@@ -5,6 +5,8 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
   buildScenario({ selected: 'old' })
   scenario.storage.page = 'games'
   scenario.storage.buildModel = { provider: 'example', model: 'Example 1', reasoning: 'high' }
+  scenario.models = { data: { provider: 'example', model: 'Example 1',
+    providers: [{ slug: 'example', name: 'Example', authenticated: true, models: ['Example 1'] }] } }
   const clock = holdTimers(500)
   let operation = 'one', state = 'running', build = false, verified = false, compiler = false
   const actions = []

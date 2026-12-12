@@ -68,7 +68,7 @@ await runScenario(async ({ act, createRoot, dom, scenario, page, root, render, s
 
   // The focused chat is never sent as a session for the gateway to authorize.
   check('status never names the focused chat as session_id', () => {
-    assert.deepEqual(scenario.lastParams, {})
+    assert.deepEqual(scenario.lastParams, { sync: false })
   })
   scenario.status = { isError: true, isFetching: false, error: Object.assign(new Error('not_found'), { code: 4001 }) }
   await render()

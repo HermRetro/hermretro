@@ -42,10 +42,12 @@ await runScenario(async ({ act, answered, buildScenario, check, mount, page, sce
 
   const before = asked.length
   await act(async () => { await kept('first').fetch().catch(() => {}) })
+  assert.equal(asked.length, before)
+  MODELS.first = 'replacement'
   await moveTo('first')
   const back = await listing([MODELS.first])
-  check('a read for the gateway the app has left is not sent to the one it is on', () => {
-    assert.equal(asked.length, before)
+  check('a return visit loads a new catalog from its own gateway', () => {
+    assert.deepEqual(asked.slice(before), ['first'])
     assert.deepEqual(back, [MODELS.first])
   })
 }, { liveQueries: ['models'] })

@@ -27,7 +27,7 @@ function blockRetainedKeys(event) {
 export function Build({ shell }) {
   if (!shell.preparing) return jsx(ConnectedBuild, { shell })
   const pick = stored(shell.ctx, 'buildModel')
-  const selected = pick?.model && shell.preparing.provider_ids?.includes(pick.provider)
+  const selected = pick?.model && pick.provider
   return jsx('div', { className: 'cs-b', children: jsxs('div', {
     className: 'cs-b-chat cs-b-attract',
     children: [

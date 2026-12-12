@@ -46,7 +46,7 @@ await runScenario(async ({ act, createRoot, dom, host, mount, scenario, page, ro
   scenario.navigations.length = 0
   await click('Open provider settings', doc.querySelector('.cs-b-provider'))
   check('Open provider settings goes to Settings › Providers', () => {
-    assert.deepEqual(scenario.navigations, ['/settings?tab=providers'])
+    assert.match(scenario.navigations.at(-1), /agentProfile=hermretro/)
   })
 
   // Sending is the user's own press, through New Game's normal start.

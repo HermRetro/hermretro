@@ -13,7 +13,7 @@ To time a first visit in a configured Desktop development sandbox, run
 `python tools/dev studio scenario timed-setup`, then `python tools/dev ui time-setup`.
 The scenario resets the sandbox studio and removes its toolchain link. Each run downloads fresh tools.
 The browser starts at the already open gateway and reports cumulative milliseconds from opening the plugin,
-including automated choices, provider import, model selection, draft, enabled Send, conversation and the first
+including automated choices, studio endpoint configuration, model selection, draft, enabled Send, conversation and the first
 visible Tinker Shop player with a confirmed boot. Compare the same host and network. The sandbox model is scripted, so these times
 exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
 
@@ -345,8 +345,7 @@ with the `FIX:` line that reruns it.
 
 ## The Hermes names check
 
-`tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`, and one
-whole group of each entry in `USED_ONE_OF` (a name Hermes moved: its old home and its new one). CI runs
+`tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
 it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tools/ci/hermes_runtime.py`
 in `.github/actions/hermes`): on every pull request into `dev` at `HERMES_REF` (`ci.yml`, the oldest supported Hermes) and
 nightly on Hermes `main`. Locally it needs the Python of your Hermes install, which has Hermes's dependencies:

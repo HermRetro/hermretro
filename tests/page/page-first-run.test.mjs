@@ -15,7 +15,10 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
     if (searchFails) throw new Error('Catalog offline')
     return { providers: [{ slug: 'arbitrary-plugin', name: 'Studio Relay', authenticated: true, models: ['relay-model'] }] }
   }
-  scenario.byMethod['plugin.hermretro.status'] = { ok: true, restart_needed: false }
+  scenario.byMethod['plugin.hermretro.status'] = params => {
+    assert.equal(params.sync, false)
+    return { ok: true, restart_needed: false }
+  }
   scenario.byMethod['plugin.hermretro.first_run'] = async params => {
     const action = params.action ?? 'status'
     methods.push(action)
@@ -25,6 +28,7 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
     if (action === 'finish_models') {
       assert.deepEqual(Object.keys(params).sort(), ['action', 'operation', 'session', 'snapshot'])
       decision = 'skipped'
+      throw new Error('Lost setup acknowledgement')
     }
     if (action === 'verify') {
       state = 'ready'
@@ -44,6 +48,7 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
   await click('Setup HermRetro')
   await settle(40)
   check('model discovery failure can be skipped or retried', () => {
+    for (const action of ['begin', 'profile', 'install']) assert.equal(methods.filter(item => item === action).length, 1)
     shows('Catalog offline')
     shows('Skip for now')
   })
@@ -53,6 +58,8 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
   shows('Studio Relay')
   install = 'done'
   await click('Use for new games')
+  await settle()
+  await clock.fire()
   await settle()
   check('only a model preference is saved and setup verifies', () => {
     assert.deepEqual(scenario.storage.buildModel, { provider: 'arbitrary-plugin', model: 'relay-model' })

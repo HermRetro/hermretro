@@ -107,7 +107,9 @@ export async function readRouteStatus(owner, route, params = {}, timeoutMs, revi
   let data
 
   try {
-    const request = route ? host.requestProfile(route, RPC_STATUS, params, timeoutMs) : host.request(RPC_STATUS, params, timeoutMs)
+    // Released gateways still sync providers unless every status probe opts out.
+    const passive = { ...params, sync: false }
+    const request = route ? host.requestProfile(route, RPC_STATUS, passive, timeoutMs) : host.request(RPC_STATUS, passive, timeoutMs)
     data = await Promise.race([request, retired])
   } catch (error) {
     if (stillPresent()) throw error

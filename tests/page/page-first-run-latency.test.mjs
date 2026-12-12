@@ -27,7 +27,7 @@ await runScenario(async ({ scenario, render, check, shows, hides, act, click, se
     if (params.action === 'finish_models') finished = true
     return finished ? {...first, provider_decision:'skipped'} : first
   }
-  scenario.byMethod['model.options'] = {providers:[{slug:'one', name:'Example', authenticated:true, models:['example-model']}]}
+  scenario.byMethod['model.options'] = {providers:[{slug:'one', name:'Example', authenticated:true, models:['example-model', 'second']}]}
   const doc = dom.window.document
   await render()
   await settle(30)
@@ -36,9 +36,15 @@ await runScenario(async ({ scenario, render, check, shows, hides, act, click, se
     hides('Pause')
     assert.ok(!doc.querySelector('.cs-fr-progress'), 'no controls before status')
   })
+  const model = () => doc.querySelectorAll('.cs-fr-field select')[1]
+  await act(async () => {
+    model().value = 'second'
+    model().dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+  })
   await act(async () => progress.resolve({ok:true, install:{state:'idle'}}))
   await settle()
   check('refused admission keeps the selection and offers recovery', () => {
+    assert.equal(model().value, 'second')
     shows('Insufficient space')
     shows('Check again')
     hides('Pause')
@@ -57,4 +63,17 @@ await runScenario(async ({ scenario, render, check, shows, hides, act, click, se
     assert.equal(finished, true)
     assert.equal(scenario.storage.buildModel, undefined)
   })
+  check('a failed installer read keeps the draft and gates sending', () => {
+    hides('Use for new games')
+    shows('Check setup')
+    assert.ok(doc.querySelector('.cs-b-new textarea'))
+    assert.ok(doc.querySelector('.cs-b-send').disabled)
+  })
+  await click('Check setup')
+  shows('Offline')
+  shows('Check again')
+  hides('Pause')
+  await clock.fire()
+  await settle()
+  shows('Check setup')
 })

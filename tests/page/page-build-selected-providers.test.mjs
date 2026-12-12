@@ -44,6 +44,7 @@ await runScenario(
       await settle()
     }
     await typeInto(idea(), 'a racing game')
+    check('Start waits for model discovery', () => assert.ok(view.node.querySelector('.cs-b-new .cs-b-send').disabled))
     await send()
     check('pending catalog never uses the previous pick', () => assert.equal(calls.length, 0))
     scenario.models = { isError: true, data: { ...other, providers: rows } }

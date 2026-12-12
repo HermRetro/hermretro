@@ -1,4 +1,6 @@
 import { Codicon, host, jsx, jsxs, useMemo } from '#sdk'
+import { providerSettings } from '#app/ids.js'
+import { ambientConnection } from '#app/routing.js'
 import { modelName } from './names.js'
 import { ProviderMark } from './provider-logo.js'
 
@@ -167,5 +169,5 @@ export function ModelList({ groups, marks, head, search, query, setQuery, placeh
 
 export const connectProvider = close => () => {
   close()
-  host.navigate?.('/settings?tab=providers')
+  host.navigate?.(providerSettings('accounts', undefined, ambientConnection()))
 }
