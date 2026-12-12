@@ -515,8 +515,9 @@ fixture database (`tests/tools/dev/test_bench.py`) and, for `run`, a stand-in ga
 In the per-game breakdown, `large cache drops` flags consecutive model calls where at least 20,000
 tokens of the previous cache read fall outside the current read and write counts, after capping the
 previous read at the current input length. The total is all uncached input on the flagged calls,
-including new text. It does not measure recoverable savings. Check those call numbers against the
-tool results. Replacing older images can change a cached prefix even when prompt length barely
+including new text. It does not measure recoverable savings. After a restart, repeated numbers
+include the position in the session, e.g. `#2 (4 of 4)`. Check those calls against the tool
+results. Replacing older images can change a cached prefix even when prompt length barely
 changes. Compare the same route with native contact sheets and fewer intermediate observations.
 
 `python tools/dev bench compare` sets a run (`--run <folder>`, default the newest) beside an earlier one

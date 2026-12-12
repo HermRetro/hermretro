@@ -220,6 +220,18 @@ class CacheDropTest(unittest.TestCase):
             "  large cache drops at #2, #4 (117,090 uncached input tokens on those calls)",
         )
 
+    def test_repeated_call_numbers_include_their_position_in_the_session(self):
+        calls = [
+            ApiCall(1, 1, 90000, 8, 80000, 0),
+            ApiCall(2, 2, 90000, 8, 50000, 0),
+            ApiCall(3, 1, 90000, 8, 80000, 0),
+            ApiCall(4, 2, 90000, 8, 50000, 0),
+        ]
+        self.assertEqual(
+            usage.where_it_went(usage.Usage(calls))[-1],
+            "  large cache drops at #2 (2 of 4), #2 (4 of 4) (80,000 uncached input tokens on those calls)",
+        )
+
     def test_growth_prompt_shrink_writes_and_process_restarts_are_not_drops(self):
         calls = [
             ApiCall(1, 1, 90000, 8, 0, 0),

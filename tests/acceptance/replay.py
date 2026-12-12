@@ -52,8 +52,9 @@ def check_reused_approach(suite, client_b, rom_b):
     source = start["recording"]["recordingPath"]
     original = structured(client_b.call(OWNER_B, "emulator_step", {"buttons": ["up"], "frames": 12}))
     stopped = client_b.call(OWNER_B, "emulator_recording", {"action": "stop"})
-    replay = json.loads(examples["chromatic_emulator_replay"])
-    replay.update(romPath=rom_b, recordingPath=source, branchId=span["branchId"], toActionIndex=span["toActionIndex"])
+    example = json.loads(examples["chromatic_emulator_replay"])
+    values = dict(romPath=rom_b, recordingPath=source, branchId=span["branchId"], toActionIndex=span["toActionIndex"])
+    replay = {key: values.get(key, value) for key, value in example.items()}
     response = client_b.call(OWNER_B, "emulator_replay", replay)
     resumed = structured(response)
     result = client_b.call(OWNER_B, "emulator_step", json.loads(examples["chromatic_emulator_step"]))
@@ -62,7 +63,8 @@ def check_reused_approach(suite, client_b, rom_b):
     suite.check(
         "M27",
         "The route example replays to the decision without an image and returns both new samples in one sheet",
-        original.get("frame") == frame + 12
+        values.keys() <= example.keys()
+        and original.get("frame") == frame + 12
         and not refused(stopped)
         and resumed.get("replay", {}).get("status") == "matched"
         and resumed["replay"].get("replayedActions") == span["toActionIndex"]
