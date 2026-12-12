@@ -23,7 +23,7 @@ import { AGENT } from '#app/ids.js'
 import { AssetGame } from '#pages/build/assets/cache.js'
 import { findHelper, helperGroups } from './helpers/helper-groups.js'
 import { HelperProviders, useHelperProviders } from './helpers/helper-provider.js'
-import { firstSend, keepPlace, placeLimit, readingPlace, returnToPlace, settleEntries } from './reading-place.js'
+import { firstSend, placeLimit, readingPlace, returnToPlace, settleEntries, trackScrollPlace } from './reading-place.js'
 import { TurnMemo } from './turn-view.js'
 import { buildHistory, deriveTurns, turnBuilt } from './turns.js'
 import { FOLD } from './worked.js'
@@ -168,8 +168,7 @@ export function Transcript({ ctx, chat, stored, game, playerOpen, onPlay, onClos
     }
 
     stuck.current = atEnd(element)
-    noteReading()
-    keepPlace(stored, element, stuck.current)
+    reading.current = trackScrollPlace(stored, element, stuck.current)
 
     if (stuck.current && behind) {
       setBehind(false)

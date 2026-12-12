@@ -28,11 +28,36 @@ export function useNow(active, every = 1000) {
       return undefined
     }
 
-    setNow(Date.now())
+    let id = null
+    const stop = () => {
+      if (id !== null) {
+        clearInterval(id)
+        id = null
+      }
+    }
+    const sync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        stop()
+        return
+      }
 
-    const id = setInterval(() => setNow(Date.now()), every)
+      setNow(Date.now())
+      if (id === null) {
+        id = setInterval(() => setNow(Date.now()), every)
+      }
+    }
 
-    return () => clearInterval(id)
+    sync()
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', sync)
+    }
+
+    return () => {
+      stop()
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', sync)
+      }
+    }
   }, [active, every])
 
   return now

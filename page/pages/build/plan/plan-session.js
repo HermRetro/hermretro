@@ -1,4 +1,4 @@
-import { host, jsx, useEffect, useState } from '#sdk'
+import { host, jsx, useEffect, useMemo, useRef, useState } from '#sdk'
 import { buildRpc } from '#pages/build/binding.js'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
@@ -16,18 +16,50 @@ function approvalMessage(plan, pick, rest) {
   return rest ? `${APPROVED}${what}. Skip the rest of the reviews and build the game.` : `${APPROVED}${what}.`
 }
 
+const BUSY_PLAN_DEBOUNCE_MS = 150
+
 function usePlan(target, busy, steps) {
   const [plan, setPlan] = useState(null)
   const key = target ? JSON.stringify(target) : null
-  const load = () =>
-    key
-      ? buildRpc({ action: 'plan', ...JSON.parse(key) })
-          .then(answer => setPlan(answer?.ok ? { key, ...answer.plan } : null))
-          .catch(() => {})
-      : setPlan(null)
+  const seq = useRef(0)
+  const lastSig = useRef('')
+  const prev = useRef({ key: null, busy: false })
+  const load = () => {
+    const id = ++seq.current
+
+    if (!key) {
+      lastSig.current = ''
+      setPlan(null)
+      return Promise.resolve()
+    }
+
+    return buildRpc({ action: 'plan', ...JSON.parse(key) })
+      .then(answer => {
+        if (id !== seq.current) {
+          return
+        }
+        const next = answer?.ok ? { key, ...answer.plan } : null
+        const sig = next ? JSON.stringify(next) : ''
+        if (sig !== lastSig.current) {
+          lastSig.current = sig
+          setPlan(next)
+        }
+      })
+      .catch(() => {})
+  }
 
   useEffect(() => {
-    void load()
+    const stepOnly = prev.current.key === key && prev.current.busy && busy
+    prev.current = { key, busy }
+
+    if (!stepOnly) {
+      void load()
+      return undefined
+    }
+
+    const timer = setTimeout(() => void load(), BUSY_PLAN_DEBOUNCE_MS)
+
+    return () => clearTimeout(timer)
   }, [key, busy, steps])
 
   return [plan?.key === key && plan.all ? plan : null, load]
@@ -53,16 +85,31 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
     }
   }, [busy])
 
-  if (!found) {
-    return null
-  }
-
   const plan = found
-  const options = PICKED_STAGES.includes(shown) ? (plan.cards[shown]?.options ?? []) : []
-  const reviewing = Boolean(shown) && !busy
+  const options = plan && PICKED_STAGES.includes(shown) ? (plan.cards[shown]?.options ?? []) : []
+  const reviewing = Boolean(plan && shown) && !busy
   const noted = Object.keys(notes).length
   const noting = reviewing && shown === 'art'
-  const tuning = reviewing && shown === 'level' ? (plan.cards.level?.tuning ?? []) : []
+  const tuning = reviewing && shown === 'level' ? (plan.cards.level?.tuning ?? []) : null
+  const aside = useMemo(() => (tuning?.length ? jsx(LevelCard, { tuning }) : null), [tuning])
+  const since = plan && reviewing && !plan.building ? lastSaid(chat?.items) : null
+  const tailNode = useMemo(() => {
+    if (!plan) {
+      return null
+    }
+    let tail = null
+    if (plan.building) {
+      tail = jsx(BuildProgress, { busy, chat, ctx, game, hardwareOn, onPlay, plan })
+    } else if (reviewing && !(playing && tuning?.length)) {
+      tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
+    }
+    return tail ? jsx(PlanTail, { children: tail }, plan.building ? 'build' : shown) : null
+  }, [plan, busy, plan?.building ? chat : null, ctx, game, hardwareOn, onPlay, reviewing, playing, tuning, notes, pick, since, shown])
+  const view = useMemo(() => ({ aside, quiet: !work, tail: tailNode }), [aside, work, tailNode])
+
+  if (!plan) {
+    return null
+  }
 
   const approve = async rest => {
     const answer = await buildRpc({ action: 'approve', ...target, pick, rest, review: plan.review, stage: shown }).catch(() => null)
@@ -74,14 +121,6 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
     }
 
     void load()
-  }
-
-  let tail = null
-
-  if (plan.building) {
-    tail = jsx(BuildProgress, { busy, chat, ctx, game, hardwareOn, onPlay, plan })
-  } else if (reviewing && !(playing && tuning.length)) {
-    tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since: lastSaid(chat?.items) })
   }
 
   return {
@@ -103,6 +142,6 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
       : null,
     sheet: jsx(PlanSheet, { plan }),
     track: jsx(PlanTrack, { onWork: () => setWork(!work), plan, work }),
-    view: { aside: tuning.length ? jsx(LevelCard, { tuning }) : null, quiet: !work, tail: tail ? jsx(PlanTail, { children: tail }, plan.building ? 'build' : shown) : null }
+    view
   }
 }

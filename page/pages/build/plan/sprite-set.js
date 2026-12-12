@@ -30,9 +30,34 @@ export function SpriteSet({ asset, awake }) {
       return undefined
     }
 
-    const id = setInterval(() => setTick(value => value + 1), spriteFrameMs(sprite?.animSpeed))
+    const motion = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null
+    const interval = spriteFrameMs(sprite?.animSpeed)
+    let id = null
+    const stop = () => {
+      if (id !== null) {
+        clearInterval(id)
+        id = null
+      }
+    }
+    const sync = () => {
+      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || motion?.matches) {
+        stop()
+        return
+      }
+      if (id === null) {
+        id = setInterval(() => setTick(value => value + 1), interval)
+      }
+    }
 
-    return () => clearInterval(id)
+    sync()
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync)
+    motion?.addEventListener?.('change', sync)
+
+    return () => {
+      stop()
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
+      motion?.removeEventListener?.('change', sync)
+    }
   }, [moving, sprite?.animSpeed])
 
   return jsx('div', {

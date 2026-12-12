@@ -113,12 +113,28 @@ class VM {
       minTicks: 0,
       maxTicks: 0,
     };
-    setInterval(() => {
+    this.extRamTimer = null;
+    this.syncExtRamTimer();
+    document.addEventListener("visibilitychange", () => this.syncExtRamTimer());
+  }
+
+  syncExtRamTimer() {
+    const active = !this.paused_ && document.visibilityState !== "hidden";
+    if (active && this.extRamTimer === null) {
+      this.extRamTimer = setInterval(() => {
+        if (this.extRamUpdated) {
+          this.updateExtRam();
+          this.extRamUpdated = false;
+        }
+      }, 1000);
+    } else if (!active && this.extRamTimer !== null) {
+      clearInterval(this.extRamTimer);
+      this.extRamTimer = null;
       if (this.extRamUpdated) {
         this.updateExtRam();
         this.extRamUpdated = false;
       }
-    }, 1000);
+    }
   }
 
   get paused() {
@@ -137,6 +153,7 @@ class VM {
     } else {
       emulator.resume();
     }
+    this.syncExtRamTimer();
   }
 
   togglePause() {
@@ -206,6 +223,8 @@ class Emulator {
     this.lastRafSec = 0;
     this.leftoverTicks = 0;
     this.fps = 60;
+    this.frameDirty = false;
+    this.boundRafCallback = this.rafCallback.bind(this);
 
     if (extRamBuffer) {
       this.loadExtRam(extRamBuffer);
@@ -227,6 +246,8 @@ class Emulator {
     this.cancelAnimationFrame();
     clearInterval(this.rewindIntervalId);
     this.rewind.destroy();
+    this.audio.destroy();
+    this.video.destroy();
     this.module._emulator_delete(this.e);
     this.module._free(this.romDataPtr);
   }
@@ -323,7 +344,7 @@ class Emulator {
   }
 
   requestAnimationFrame() {
-    this.rafCancelToken = requestAnimationFrame(this.rafCallback.bind(this));
+    this.rafCancelToken = requestAnimationFrame(this.boundRafCallback);
   }
 
   cancelAnimationFrame() {
@@ -345,6 +366,7 @@ class Emulator {
       if (event & EVENT_NEW_FRAME) {
         this.rewind.pushBuffer();
         this.video.uploadTexture();
+        this.frameDirty = true;
       }
       if (event & EVENT_AUDIO_BUFFER_FULL && !this.isRewinding) {
         this.audio.pushBuffer();
@@ -360,6 +382,9 @@ class Emulator {
 
   rafCallback(startMs) {
     this.requestAnimationFrame();
+    if (this.gamepad.gp && this.gamepad.gp.apiID !== undefined) {
+      this.gamepad.update();
+    }
     let deltaSec = 0;
     if (!this.isRewinding) {
       const startSec = startMs / 1000;
@@ -374,7 +399,10 @@ class Emulator {
     }
     const lerp = (from, to, alpha) => alpha * from + (1 - alpha) * to;
     this.fps = lerp(this.fps, Math.min(1 / deltaSec, 10000), 0.3);
-    this.video.renderTexture();
+    if (this.frameDirty) {
+      this.video.renderTexture();
+      this.frameDirty = false;
+    }
   }
 
   updateOnscreenGamepad() {
@@ -922,23 +950,12 @@ class Gamepad {
       // Save API index for polling (required by Chrome/V8)
       this.gp.apiID = gamepad.index;
 
-      // Assign gameboy keys to the gamepad
+      // Assign gameboy keys to the gamepad (polled once per animation frame in Emulator.rafCallback)
       this.bindKeys(gamepad.mapping);
-
-      // Start polling the gamepad for input
-      this.gp.timerID = setInterval(
-        () => this.update(),
-        GAMEPAD_POLLING_INTERVAL
-      );
     }
   }
 
   releaseGamepad() {
-    // Stop polling the gamepad for input
-    if (this.gp.timerID !== undefined) {
-      clearInterval(this.gp.timerID);
-    }
-
     // Clear previous button history and controller info
     this.gp.axes.last = undefined;
     this.gp.buttons.last = undefined;
@@ -959,6 +976,7 @@ class Gamepad {
       if (gamepads[idx] !== undefined && gamepads[idx] !== null) {
         if (gamepads[idx].connected === true) {
           this.startGamepad(gamepads[idx]);
+          break;
         }
       }
     }
@@ -1052,6 +1070,11 @@ class Audio {
     const volume = vm.volume;
     this.startSec = this.startSec || nowPlusLatency;
     if (this.startSec >= nowSec) {
+      const bufferSec = AUDIO_FRAMES / this.sampleRate;
+      if (volume === 0) {
+        this.startSec += bufferSec;
+        return;
+      }
       const buffer = Audio.ctx.createBuffer(2, AUDIO_FRAMES, this.sampleRate);
       const channel0 = buffer.getChannelData(0);
       const channel1 = buffer.getChannelData(1);
@@ -1063,7 +1086,6 @@ class Audio {
       bufferSource.buffer = buffer;
       bufferSource.connect(Audio.ctx.destination);
       bufferSource.start(this.startSec);
-      const bufferSec = AUDIO_FRAMES / this.sampleRate;
       this.startSec += bufferSec;
     } else {
       console.log(
@@ -1075,6 +1097,12 @@ class Audio {
       );
       this.startSec = nowPlusLatency;
     }
+  }
+
+  destroy() {
+    window.removeEventListener("touchend", this.boundStartPlayback, true);
+    window.removeEventListener("keydown", this.boundStartPlayback, true);
+    window.removeEventListener("click", this.boundStartPlayback, true);
   }
 
   pause() {
@@ -1129,30 +1157,47 @@ class Video {
   renderTexture() {
     this.renderer.renderTextures();
   }
+
+  destroy() {
+    if (this.renderer && this.renderer.destroy) {
+      this.renderer.destroy();
+    }
+  }
 }
 
 class Canvas2DRenderer {
   constructor(el) {
     this.ctx = el.getContext("2d");
     this.imageData = this.ctx.createImageData(SCREEN_WIDTH, SCREEN_HEIGHT);
-    this.sgbImageData = this.ctx.createImageData(
-      SGB_SCREEN_WIDTH,
-      SGB_SCREEN_HEIGHT
-    );
+    this.sgbImageData = null;
+    this.overlayCanvas = null;
+    this.overlayCtx = null;
+  }
 
-    this.overlayCanvas = document.createElement("canvas");
-    this.overlayCanvas.width = SGB_SCREEN_WIDTH;
-    this.overlayCanvas.height = SGB_SCREEN_HEIGHT;
-    this.overlayCtx = this.overlayCanvas.getContext("2d");
+  ensureSgb() {
+    if (!this.sgbImageData) {
+      this.sgbImageData = this.ctx.createImageData(
+        SGB_SCREEN_WIDTH,
+        SGB_SCREEN_HEIGHT
+      );
+      this.overlayCanvas = document.createElement("canvas");
+      this.overlayCanvas.width = SGB_SCREEN_WIDTH;
+      this.overlayCanvas.height = SGB_SCREEN_HEIGHT;
+      this.overlayCtx = this.overlayCanvas.getContext("2d");
+    }
   }
 
   uploadTextures(buffer, sgbBuffer) {
     this.imageData.data.set(buffer);
-    this.sgbImageData.data.set(sgbBuffer);
+    if (vm.canvas.useSgbBorder) {
+      this.ensureSgb();
+      this.sgbImageData.data.set(sgbBuffer);
+    }
   }
 
   renderTextures() {
     if (vm.canvas.useSgbBorder) {
+      this.ensureSgb();
       this.ctx.putImageData(this.imageData, SGB_SCREEN_LEFT, SGB_SCREEN_TOP);
       this.overlayCtx.putImageData(this.sgbImageData, 0, 0);
       this.ctx.drawImage(this.overlayCanvas, 0, 0);
@@ -1201,6 +1246,9 @@ class WebGLRenderer {
     );
 
     const program = gl.createProgram();
+    this.vertexShader = vertexShader;
+    this.fragmentShader = fragmentShader;
+    this.program = program;
     gl.attachShader(program, vertexShader);
     gl.attachShader(program, fragmentShader);
     gl.linkProgram(program);
@@ -1214,7 +1262,7 @@ class WebGLRenderer {
     this.uSampler = gl.getUniformLocation(program, "uSampler");
 
     this.fbTexture = this.createTexture();
-    this.sgbFbTexture = this.createTexture();
+    this.sgbFbTexture = vm.canvas.useSgbBorder ? this.createTexture() : null;
 
     const invLerpClipSpace = (x, max) => 2 * (x / max) - 1;
     const l = invLerpClipSpace(SGB_SCREEN_LEFT, SGB_SCREEN_WIDTH);
@@ -1282,7 +1330,7 @@ class WebGLRenderer {
       0,
     ]);
 
-    const buffer = gl.createBuffer();
+    const buffer = (this.vertexBuffer = gl.createBuffer());
     this.gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
 
@@ -1328,18 +1376,23 @@ class WebGLRenderer {
       buffer
     );
 
-    gl.bindTexture(gl.TEXTURE_2D, this.sgbFbTexture);
-    gl.texSubImage2D(
-      gl.TEXTURE_2D,
-      0,
-      0,
-      0,
-      SGB_SCREEN_WIDTH,
-      SGB_SCREEN_HEIGHT,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      sgbBuffer
-    );
+    if (vm.canvas.useSgbBorder) {
+      if (!this.sgbFbTexture) {
+        this.sgbFbTexture = this.createTexture();
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.sgbFbTexture);
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        SGB_SCREEN_WIDTH,
+        SGB_SCREEN_HEIGHT,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        sgbBuffer
+      );
+    }
   }
 
   renderTextures() {
@@ -1348,7 +1401,7 @@ class WebGLRenderer {
     gl.clearColor(0.5, 0.5, 0.5, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    if (vm.canvas.useSgbBorder) {
+    if (vm.canvas.useSgbBorder && this.sgbFbTexture) {
       gl.bindTexture(gl.TEXTURE_2D, this.fbTexture);
       gl.drawArrays(gl.TRIANGLE_STRIP, 4, 4);
 
@@ -1361,6 +1414,16 @@ class WebGLRenderer {
       gl.bindTexture(gl.TEXTURE_2D, this.fbTexture);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
+  }
+
+  destroy() {
+    const gl = this.gl;
+    if (this.fbTexture) gl.deleteTexture(this.fbTexture);
+    if (this.sgbFbTexture) gl.deleteTexture(this.sgbFbTexture);
+    if (this.vertexBuffer) gl.deleteBuffer(this.vertexBuffer);
+    if (this.program) gl.deleteProgram(this.program);
+    if (this.vertexShader) gl.deleteShader(this.vertexShader);
+    if (this.fragmentShader) gl.deleteShader(this.fragmentShader);
   }
 }
 

@@ -41,9 +41,33 @@ function SpriteImage({ loaded, animate = false }) {
       return undefined
     }
 
-    const id = setInterval(() => setFrame(value => (value + 1) % frames.length), frameMs)
+    const motion = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null
+    let id = null
+    const stop = () => {
+      if (id !== null) {
+        clearInterval(id)
+        id = null
+      }
+    }
+    const sync = () => {
+      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || motion?.matches) {
+        stop()
+        return
+      }
+      if (id === null) {
+        id = setInterval(() => setFrame(value => (value + 1) % frames.length), frameMs)
+      }
+    }
 
-    return () => clearInterval(id)
+    sync()
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync)
+    motion?.addEventListener?.('change', sync)
+
+    return () => {
+      stop()
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
+      motion?.removeEventListener?.('change', sync)
+    }
   }, [frames?.length, frameMs])
 
   const tiles = frames ? frames[frame % frames.length] : sprite.standing?.tiles
@@ -60,9 +84,11 @@ function SpriteImage({ loaded, animate = false }) {
     }
 
     const scale = 4
+    const pxWidth = width * scale
+    const pxHeight = height * scale
 
-    canvas.width = width * scale
-    canvas.height = height * scale
+    if (canvas.width !== pxWidth) canvas.width = pxWidth
+    if (canvas.height !== pxHeight) canvas.height = pxHeight
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
 
@@ -158,8 +184,11 @@ export function FrameCanvas({ image, frame, scale }) {
       return
     }
 
-    canvas.width = frame.w * scale
-    canvas.height = frame.h * scale
+    const pxWidth = frame.w * scale
+    const pxHeight = frame.h * scale
+
+    if (canvas.width !== pxWidth) canvas.width = pxWidth
+    if (canvas.height !== pxHeight) canvas.height = pxHeight
     context.imageSmoothingEnabled = false
     context.clearRect(0, 0, canvas.width, canvas.height)
     context.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w * scale, frame.h * scale)

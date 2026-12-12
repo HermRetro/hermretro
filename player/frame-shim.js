@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 eb6f2e3319b155a7a0791d9b2a0efe5e658acedd0c31041eecb7c1adf9363a93
- * body: sha256 536e1ad3fad320526ea1cbd7fd5c1e8e4da91476d61318fc90d6b89fbb99e17f
+ * sources: sha256 52d78a10ba6306cac14a17474628ddc271205cdf88f043999555bdc40c8f7601
+ * body: sha256 50bc36d36c9247c9c26f698423287d18cdcc06b821b96da73777d03acae68982
  */
 (() => {
   // page/shared/player/protocol.js
@@ -720,11 +720,12 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     let revision = saveRevision;
     let held = save ? JSON.stringify(Array.from(atob(save), (character) => character.charCodeAt(0))) : null;
     let wanted = held;
+    let wantedBytes = null;
     let refused = false;
     let running = null;
     let vm = null;
-    const send = async (value) => {
-      const body = Uint8Array.from(JSON.parse(value));
+    const send = async (value, bytes) => {
+      const body = bytes ?? Uint8Array.from(JSON.parse(value));
       try {
         const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, { method: "POST", body, keepalive: body.length <= KEEPALIVE_BYTES });
         const answer = response.ok ? await response.json() : null;
@@ -741,7 +742,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     };
     const run = async () => {
       while (!refused && wanted !== held) {
-        if (!await send(wanted)) {
+        if (!await send(wanted, wantedBytes)) {
           break;
         }
       }
@@ -785,8 +786,13 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     return {
       seed: held,
       write(value) {
-        if (JSON.parse(value).length) {
+        if (value === wanted) {
+          return;
+        }
+        const parsed = JSON.parse(value);
+        if (parsed.length) {
           wanted = value;
+          wantedBytes = Uint8Array.from(parsed);
           void drain();
         }
       },

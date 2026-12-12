@@ -79,15 +79,26 @@ export class World {
     this.updateEnemies()
     this.updateItems()
     for (const b of L.blocks) if (b.bump > 0) b.bump--
+    let dropCoin = false
     for (const c of this.coins) {
-      if (!c.on) { if (c.pending && --c.t <= 0) { c.on = true; c.pending = false; this.sparkle(c.x + 2, c.y + 4) } continue }
+      if (!c.on) {
+        if (c.loose) dropCoin = true
+        else if (c.pending && --c.t <= 0) { c.on = true; c.pending = false; this.sparkle(c.x + 2, c.y + 4) }
+        continue
+      }
       if (c.loose) {
         if (!c.rest) { const r = physStep(L, c, false); if (r.ground) { c.rest = true; c.vx = 0 } c.vx *= 0.96 }
-        if (--c.life <= 0 || c.y > this.H) c.on = false
+        if (--c.life <= 0 || c.y > this.H) { c.on = false; dropCoin = true }
       }
     }
-    this.coins = this.coins.filter(c => c.on || !c.loose)
-    this.parts = this.parts.filter(pt => { pt.t++; pt.x += pt.vx || 0; pt.y += pt.vy || 0; if (pt.g) pt.vy += pt.g; return pt.t < pt.life })
+    if (dropCoin) this.coins = this.coins.filter(c => c.on || !c.loose)
+    let pw = 0
+    for (let i = 0; i < this.parts.length; i++) {
+      const pt = this.parts[i]
+      pt.t++; pt.x += pt.vx || 0; pt.y += pt.vy || 0; if (pt.g) pt.vy += pt.g
+      if (pt.t < pt.life) this.parts[pw++] = pt
+    }
+    this.parts.length = pw
   }
 }
 

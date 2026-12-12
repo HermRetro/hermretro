@@ -21,12 +21,13 @@ export function batterySave({ save, saveRevision }, hold) {
   let revision = saveRevision
   let held = save ? JSON.stringify(Array.from(atob(save), character => character.charCodeAt(0))) : null
   let wanted = held
+  let wantedBytes = null
   let refused = false
   let running = null
   let vm = null
 
-  const send = async value => {
-    const body = Uint8Array.from(JSON.parse(value))
+  const send = async (value, bytes) => {
+    const body = bytes ?? Uint8Array.from(JSON.parse(value))
 
     try {
       const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, { method: 'POST', body, keepalive: body.length <= KEEPALIVE_BYTES })
@@ -50,7 +51,7 @@ export function batterySave({ save, saveRevision }, hold) {
   // Whether nothing a retry could still keep is left unsaved: a refused save is never retried.
   const run = async () => {
     while (!refused && wanted !== held) {
-      if (!(await send(wanted))) {
+      if (!(await send(wanted, wantedBytes))) {
         break
       }
     }
@@ -111,8 +112,13 @@ export function batterySave({ save, saveRevision }, hold) {
   return {
     seed: held,
     write(value) {
-      if (JSON.parse(value).length) {
+      if (value === wanted) {
+        return
+      }
+      const parsed = JSON.parse(value)
+      if (parsed.length) {
         wanted = value
+        wantedBytes = Uint8Array.from(parsed)
         void drain()
       }
     },
