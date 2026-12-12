@@ -48,7 +48,7 @@ def _feedback(account, item, pull):
                 }
                 # Older ledgers hashed the first 1,000 characters before stripping hidden bot metadata.
                 if who.endswith("[bot]") and text != (legacy := " ".join(body.split())[:1000]):
-                    note["legacyDigest"] = records.reviews.digest({**note, "text": legacy})
+                    note["legacyText"] = legacy
                 notes.append(note)
             if len(rows) < 100:
                 break
@@ -131,10 +131,14 @@ def apply(data, item, result, now):
         records.event(data, "reopened", item, "Reopened")
     seen = set(item.get("seen", []))
     for note in item["feedback"]:
-        previous = note.pop("legacyDigest", None)
+        legacy = note.pop("legacyText", None)
         key = records.reviews.digest(note)
-        if key not in seen and previous not in seen and note["author"] != item["login"] and note["text"]:
-            records.event(data, "comment", item, "@" + note["author"] + " · " + note["text"])
+        if key not in seen and note["author"] != item["login"] and note["text"]:
+            prefix = "@" + note["author"] + " · "
+            if legacy and records.reviews.digest({**note, "text": legacy}) in seen:
+                records.restore_notice(data, item["number"], prefix + legacy, prefix + note["text"])
+            else:
+                records.event(data, "comment", item, prefix + note["text"])
         seen.add(key)
     item["seen"] = [records.reviews.digest(n) for n in item["feedback"]]
     for name, value, text in (

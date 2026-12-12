@@ -502,7 +502,7 @@ class Contributions(CPayload):
         self.assertEqual(view["pulls"][0]["feedback"][0]["text"], expected)
         self.assertEqual(view["events"][-1]["text"], "@helper[bot] · " + expected)
 
-    def test_first_refresh_keeps_old_bot_feedback_read_then_reports_new_status_once(self):
+    def legacy_bot_feedback(self, *, read):
         self.submit()
         prefix = "<!-- codex-pull-request-review-summary -->\n<!-- " + "a" * 1200 + " -->"
         comment = {"id": 1, "user": {"login": "helper[bot]"}, "body": prefix + "<summary>Running</summary>"}
@@ -515,14 +515,29 @@ class Contributions(CPayload):
             item["seen"] = [records.reviews.digest(note)]
             event = data["events"][-1]
             event["text"] = "@helper[bot] · " + note["text"]
-            data["ack"] = event["id"]
+            data["ack"] = event["id"] if read else data["events"][0]["id"]
             records.save(self.root, data)
+        return prefix, comment
 
+    def test_refresh_repairs_an_unread_truncated_notice_once_without_moving_the_ack(self):
+        self.legacy_bot_feedback(read=False)
+        before = service.view(self.root)
+        self.assertEqual(before["events"][-1]["text"], "@helper[bot] · Codex Review Summary")
+        monitor.refresh(self.root, force=True)
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertEqual([e["id"] for e in view["events"]], [e["id"] for e in before["events"]])
+        self.assertEqual(view["ack"], before["ack"])
+        self.assertEqual(view["events"][-1]["text"], "@helper[bot] · Running")
+        self.assertEqual(view["pulls"][0]["feedback"][0]["text"], "Running")
+
+    def test_first_refresh_keeps_old_bot_feedback_read_then_reports_new_status_once(self):
+        prefix, comment = self.legacy_bot_feedback(read=True)
         monitor.refresh(self.root, force=True)
         view = service.view(self.root)
         self.assertEqual(view["events"][-1]["id"], view["ack"])
         self.assertEqual(view["pulls"][0]["feedback"][0]["text"], "Running")
-        self.assertNotIn("legacyDigest", view["pulls"][0]["feedback"][0])
+        self.assertNotIn("legacyText", view["pulls"][0]["feedback"][0])
         comment["body"] = prefix + "<summary>Completed</summary>"
         monitor.refresh(self.root, force=True)
         monitor.refresh(self.root, force=True)
