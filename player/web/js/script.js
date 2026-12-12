@@ -856,7 +856,8 @@ class Gamepad {
     const index = binding.gp_button;
     if (binding.type === "axis") {
       const axis = gamepad.axes[index >> 1];
-      return index % 2 ? axis > 0 : axis < 0;
+      const deadZone = 0.1; // Ignore resting drift on unmapped analog sticks.
+      return index % 2 ? axis > deadZone : axis < -deadZone;
     }
     const button = gamepad.buttons[index];
     return Boolean(button && (button.value > 0 || button.pressed));
