@@ -202,6 +202,7 @@ function SharePanel({ ctx, game, close, opener }) {
 
   function signedIn() {
     setNeedsSignIn(false)
+    setReport(old => old && { ...old, blocking: old.blocking?.filter(item => !setupProblem(item)) })
     refresh()
   }
 

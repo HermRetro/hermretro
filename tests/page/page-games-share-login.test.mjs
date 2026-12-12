@@ -14,6 +14,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   const shareActions = []
   const pendingReview = Promise.withResolvers()
   let signedIn = false
+  let refreshGate
   let unavailable = true
   scenario.byMethod['plugin.hermretro.game_share_setup'] = ({ action }) => {
     if (action === 'status') return { ok: true, git: true, gh: true, accounts: [] }
@@ -31,7 +32,14 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
       ok: false, manifest, github: { signedIn: false },
       blocking: [{ code: 'GITHUB_UNAVAILABLE', message: 'GitHub did not say who is signed in.', status: 503 }]
     }
-    if (!signedIn) return { ok: false, manifest, github: { signedIn: false }, blocking: [{ code: 'GH_SIGNED_OUT' }] }
+    if (!signedIn) return {
+      ok: false, manifest, github: { signedIn: false },
+      blocking: [
+        { code: 'GH_SIGNED_OUT', message: 'The GitHub CLI is not signed in to github.com.' },
+        { code: 'MISSING_README', message: 'The game has no README of its own.' }
+      ]
+    }
+    if (refreshGate) await refreshGate.promise
     return { ok: true, manifest, github: { signedIn: true, login: 'ada' }, repo: { name: 'ada/comet' }, licenses: ['MIT'] }
   }
 
@@ -113,6 +121,34 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     assert.match(panel.textContent, /Review upload/)
     assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in/)
     assert.deepEqual(actions.slice(4), ['login', 'loginStatus'])
+    assert.deepEqual([...new Set(shareActions)], ['review'])
+  })
+
+  signedIn = false
+  await click('Export', panel)
+  await settle()
+  await click('GitHub', panel)
+  await settle()
+  await click('Sign in with GitHub CLI', panel)
+  await settle()
+  await click('Source', panel)
+  await settle()
+  refreshGate = Promise.withResolvers()
+  signedIn = true
+  await clock.fire()
+  check('the sign-in refresh clears only the old account problem while the review is pending', () => {
+    assert.doesNotMatch(panel.textContent, /not signed in|TEST-CODE|Cancel sign-in/)
+    assert.match(panel.textContent, /The game has no README/)
+    assert.match(panel.textContent, /Review files \(2\)/)
+  })
+  await act(async () => refreshGate.resolve())
+  await settle()
+  check('successful sign-in automatically refreshes the selected Source files without uploading', () => {
+    assert.match(panel.textContent, /@ada/)
+    assert.match(panel.textContent, /Review files \(2\)/)
+    assert.match(panel.textContent, /Review upload/)
+    assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|not signed in|no README/)
+    assert.deepEqual(actions.slice(6), ['login', 'loginStatus'])
     assert.deepEqual([...new Set(shareActions)], ['review'])
   })
 })
