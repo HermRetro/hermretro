@@ -253,6 +253,8 @@ class LaneManager:
         selection, leases = _chosen_engine(broker.node)
         try:
             runtime = {toolchain.COPY_LEASE_VARIABLE: str(leases[0])}
+            if client_name == "chromatic-studio-install":
+                runtime["HERMRETRO_INSTALL_OPERATION"] = broker.installer.state["run_id"]
             if selection.get("cli"):
                 runtime["HERMRETRO_CHROMATIC_CLI_DIR"] = str(selection["cli"] / toolchain.provision.CLI_DIR)
                 runtime["HERMRETRO_CLI_LEASE_FD"] = str(leases[1])

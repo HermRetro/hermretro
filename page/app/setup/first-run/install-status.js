@@ -6,6 +6,7 @@ const labels = { done: 'Ready', running: 'Installing', pending: 'Waiting', pause
 
 // A paused run can include an earlier failed tool and its blocked dependents.
 function componentState(progress, id) {
+  if (progress?.play_only && ['gbdk', 'cli'].includes(id)) return 'done'
   if (progress?.state === 'done') return 'done'
   const part = progress?.run?.components?.[id]
   if (part?.status === 'blocked') return 'blocked'

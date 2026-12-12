@@ -1,12 +1,11 @@
 # Playtest for clarity and difficulty
 
-Choose a risk in the main mechanic or the behaviour being changed. Predict what should happen from the
-agreed design, then play both the intended route and a plausible mistake or shortcut in the emulator.
+Predict the intended outcome from the design. Play the intended route and the most likely shortcut
+around the main challenge (Q1). If there is no shortcut, try the likeliest mistake and recovery.
 
-Inspect actual 160×144 frames of the title, busy gameplay and ending as applicable. Compare them with
-the agreed style. Check text and counters for clipping, distinguish the player, hazards and pickups
-against the scenery, and step through motion for flicker or disappearing sprites. Keep a frame or
-frame number and a specific observation.
+Inspect the final ROM's title, busy play and ending at 160×144 where applicable. Compare with the
+agreed style. Check text and counters for clipping, player, pickups and hazards against scenery, and adjacent
+frames for flicker or disappearing sprites. Log a frame number and what you saw. Reuse recorded play.
 
 | Question | Try | Useful evidence |
 | --- | --- | --- |
@@ -17,9 +16,9 @@ frame number and a specific observation.
 | Is failure fair? | Lose with a key or partial count, retry and finish. Try pausing during recovery. | No trapped spawn, double damage, stale input, lost required item, repeated reward or soft lock. |
 | Does the finish feel complete? | Watch the transition settle. Continue, restart and return to the first screen. | Legible ending, a deliberate next action and correct reset of score, camera, lives and music. |
 
-Match the test to the design. Compare a tap with a held jump against the intended fixed or variable
-height. In a shooter, hold fire without steering, then try steering and firing. For a puzzle,
-try the last irreversible move in the wrong order and check recovery.
+In a shooter, hold fire without steering through the challenge, then steer and fire. Idling tests
+inactivity. In a platformer, bypass a gate or revisit a pickup after damage. Compare tap and held jumps
+with the design. In a puzzle, try skipping a prerequisite and check recovery.
 
 For each problem keep the starting state, held buttons, frame counts and before/after frames. Fix one
 cause and rebuild. On the final ROM repeat the exact sequence and check the intended route. Preserve
