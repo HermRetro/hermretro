@@ -69,7 +69,7 @@ function pageVisit(page, visit, selection = null) {
 export function StudioPage({ ctx }) {
   const [polling, setPolling] = useState({ fast: true, pollDoctor: false })
   const flow = useFirstRun(ctx)
-  const backendState = useBackend({ ...polling, enabled: flow.state === 'ready' })
+  const backendState = useBackend({ ...polling, enabled: flow.state === 'ready' || !!flow.buildReady, checkTools: !flow.buildReady })
 
   return jsx(PlayerRequestsAllowed.Provider, {
     value: backendState.backend === 'ok',
@@ -138,12 +138,12 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   const demo = !!demoSession && demoSession.session === flow.data?.session && demoSession.installation === flow.data.installation &&
     demoSession.owner === flow.binding?.owner && demoSession.revision === flow.binding.revision
   // A transient status failure keeps the last verified data for this binding. Only the local demo stays usable.
-  const preparing = canDraft(flow.data) || (demo && flow.data.state === 'ready' && flow.data.studio_route) ||
+  const preparing = (canDraft(flow.data) && (!flow.buildReady || demo)) || (demo && flow.data.state === 'ready' && flow.data.studio_route) ||
     (flow.arrived && backend === 'checking')
   useEffect(() => {
     if (demoSession && (!demo || !preparing)) setDemoSession(null)
   }, [demoSession, demo, preparing])
-  const gated = preparing || (flow.state !== 'ready' && !flow.reconciling)
+  const gated = preparing || (flow.state !== 'ready' && !flow.buildReady && !flow.reconciling)
   const earlyPage = demo ? 'emulator' : 'build'
 
   const toolchainStep = steps.find(step => step.id === 'toolchain')
@@ -286,7 +286,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
 
   const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
   // After onboarding a broken game step is a banner, not the onboarding again.
-  const broken = running && settled && !gated ? steps.find(step => !step.hardware && !step.complete) : null
+  const broken = studioActive && settled && !gated ? steps.find(step => !step.hardware && !step.complete) : null
   // The player stays mounted (hidden and paused) while another page is shown, so the game is not reloaded.
   // Beside the chat instead: the Emulator page says so; other pages drop the hidden frame.
   const playerOver = showPage && currentPage.OverPlayer ? jsx(currentPage.OverPlayer, { shell }, 'over') : null
@@ -333,6 +333,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
                   go(id)
                 },
                 onRefresh: refresh,
+                progress: flow.buildReady ? jsx(InstallStatus, { flow }, flow.data.operation) : null,
                 options: { open: optionsOpen, toggle: () => setOptionsOpen(open => !open) },
                 pages,
                 update: pluginUpdate,

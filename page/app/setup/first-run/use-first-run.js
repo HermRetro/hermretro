@@ -42,6 +42,7 @@ export function useFirstRun(ctx) {
   }, [owner])
   const visited = useRef(null)
   const repaired = useRef(null)
+  const checkedBuild = useRef(null)
   useEffect(() => {
     let mounted = true, timer, uncertainVerification
     const publish = state => { if (mounted) setSnapshot({ owner, revision, ...state }) }
@@ -125,11 +126,22 @@ export function useFirstRun(ctx) {
           later(1500)
           return
         }
-        publish({ data, state: 'installing', progress, retry })
+        const buildReady = canDraft(data) && data.studio_route && data.build_ready && !stepPending(data)
+        if (buildReady) recordProviders(owner, data.provider_ids)
+        publish({ data, state: 'installing', progress, retry, buildReady, arrived: buildReady })
         // Image generation stays opt-in in Settings. Older setup records also need a decision before verification.
         if (canDraft(data) && data.image_decision === 'pending') {
           deferring = true
           await request('skip_image')
+          later(0)
+          return
+        }
+        // A pause or playtesting failure can precede the last provider choice.
+        if (canDraft(data) && data.studio_route && data.build_ready === false && !stepPending(data) &&
+            progress.state !== 'done' && progress.run_id === data.operation && !progress.worker_left &&
+            checkedBuild.current !== data.operation && ['gbdk', 'cli'].every(id => progress.run?.components?.[id]?.state === 'done')) {
+          await request('verify_build')
+          checkedBuild.current = data.operation
           later(0)
           return
         }
@@ -138,7 +150,7 @@ export function useFirstRun(ctx) {
           verifying = true
           await request('verify')
           later(0)
-        } else later(1500)
+        } else later(data.build_ready === false && !stepPending(data) ? 500 : 1500)
       } catch (error) {
         if (error.code === 'SETUP_CHANGED' || error.code === 'INSTALL_IN_PROGRESS') later(1500)
         else if (mounted) {

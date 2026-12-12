@@ -127,6 +127,15 @@ def _view(route, target, profile, record):
         "snapshot": profile["snapshot"],
         "installation": store.fingerprint([str(paths.hermretro_home().resolve()), str(target)]),
         "studio_route": studio,
+        "build_ready": bool(
+            studio
+            and state in ("installing", "repair")
+            and not record["completed"]
+            and record["admitted"]
+            and store.provider_decision(record) != "pending"
+            and record.get("image_decision") != "pending"
+            and store.build_ready(record)
+        ),
         "profile_state": profile["state"],
         "admitted": bool(record and record["admitted"]),
         "completed": bool(record and record["completed"]),
@@ -169,19 +178,20 @@ def pause_tool_repair():
             store.save(current)
 
 
-def _verified(report):
+def _verified(report, *, build_only=False):
     if report.get("code") == "INSTALL_IN_PROGRESS":
         raise store.FirstRunError("INSTALL_IN_PROGRESS", "Wait for the current install to finish.")
     if not report.get("ok") or report.get("setup_root") != str(paths.setup_root().resolve()):
         raise store.FirstRunError("VERIFY_UNAVAILABLE", "The game tools could not be checked.")
     ready = report.get("ready", {})
     components = {row["id"]: row for row in report.get("components", [])}
-    probes = ("cli", "gbdk", "python", "pyboy", "pillow")
-    if not all(i in components for i in ("node", "runtime", *probes)) or not {"projectBuild", "play"} <= ready.keys():
+    probes = ("cli", "gbdk") if build_only else ("cli", "gbdk", "python", "pyboy", "pillow")
+    tasks = ("projectBuild",) if build_only else ("projectBuild", "play")
+    if not all(i in components for i in ("node", "runtime", *probes)) or not all(task in ready for task in tasks):
         raise store.FirstRunError("VERIFY_UNAVAILABLE", "The game tool check was incomplete.")
     if any(components[i].get("status") == "unknown" for i in ("node", "runtime", *probes)):
         raise store.FirstRunError("VERIFY_UNAVAILABLE", "The game tool check was inconclusive.")
-    return ready["projectBuild"] and ready["play"] and all(components[i].get("probe") == "pass" for i in probes)
+    return all(ready[task] for task in tasks) and all(components[i].get("probe") == "pass" for i in probes)
 
 
 def handler(ctx, doctor, ensure_broker):
@@ -349,16 +359,32 @@ def _handle(route, params, doctor, ensure_broker):
             raise store.FirstRunError("SETUP_CHANGED", "The studio changed. Read its current status.")
         provider_import.skip(target, params)
         return _view(route, target, _profile(target), store.read())
-    if action != "verify":
+    if action not in ("verify", "verify_build"):
         raise store.FirstRunError("UNKNOWN_ACTION", "Unknown first-run action.")
     if params.get("snapshot") != profile["snapshot"]:
         raise store.FirstRunError("SETUP_CHANGED", "The studio changed. Read its current status.")
     if not _studio_route(route, target, profile):
         raise store.FirstRunError("STUDIO_REQUIRED", "Reconnect to the HermRetro studio to verify setup.")
-    tools = store.tool_identity()
+    build_only = action == "verify_build"
+    check = {"probe": True}
+    if build_only:
+        if (
+            not record
+            or record["completed"]
+            or not record["admitted"]
+            or not _names(record, profile)
+            or record["session"] != params.get("session")
+            or record["operation"] != params.get("operation")
+            or store.provider_decision(record) == "pending"
+            or record.get("image_decision") == "pending"
+        ):
+            raise store.FirstRunError("SETUP_CHANGED", "Finish setup choices before checking the compiler.")
+        check["build_operation"] = record["operation"]
+    tools = store.tool_identity(build_only=build_only)
     if paths.engine_identity() != paths.ENGINE_IDENTITY:
         raise store.FirstRunError("RESTART_REQUIRED", "Reconnect to the updated HermRetro plugin.")
-    verified = _verified(doctor({"probe": True}))
+    report = doctor(check)
+    verified = _verified(report, build_only=build_only)
     with store.locked():
         profile = _profile(target)
         if params.get("snapshot") != profile["snapshot"]:
@@ -366,7 +392,11 @@ def _handle(route, params, doctor, ensure_broker):
         current = store.read()
         if current and current["profile_path"] != str(target):
             raise store.FirstRunError("SETUP_CHANGED", "This setup belongs to another Hermes installation.")
-        if tools != store.tool_identity() or profile["state"] != "owned":
+        if (
+            tools != store.tool_identity(build_only=build_only)
+            or not _studio_route(route, target, profile)
+            or paths.engine_identity() != paths.ENGINE_IDENTITY
+        ):
             raise store.FirstRunError("SETUP_CHANGED", "The installation changed during verification.")
         if (
             record
@@ -380,7 +410,18 @@ def _handle(route, params, doctor, ensure_broker):
             current = _new_record(target, profile, legacy=True)
         if not _names(current, profile):
             raise store.FirstRunError("SETUP_CHANGED", "The studio profile changed.")
+        if build_only:
+            if current["completed"] or current != record:
+                raise store.FirstRunError("SETUP_CHANGED", "The install changed during verification.")
+            if verified and tools["directory"] is not None:
+                current["build_verified"] = tools
+            else:
+                current.pop("build_verified", None)
+            store.save(current)
+            return _view(route, target, profile, current)
         if not verified:
+            if not _verified(report, build_only=True):
+                current.pop("build_verified", None)
             current.update(verified=None, repair_needed=True)
             store.save(current)
             return _view(route, target, profile, current)
@@ -390,6 +431,7 @@ def _handle(route, params, doctor, ensure_broker):
             raise store.FirstRunError("PROVIDERS_PENDING", "Finish the provider step before continuing.")
         if current.get("image_decision") == "pending":
             raise store.FirstRunError("IMAGE_PENDING", "Finish the image generation step before continuing.")
+        current.pop("build_verified", None)
         current.update(verified=tools, completed=True, repair_needed=False, repair_paused=False)
         store.save(current)
         return _view(route, target, profile, current)

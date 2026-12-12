@@ -21,6 +21,15 @@ PARENT_ONLY = frozenset({"emulator_close", "web_preview_close"}) | SELECTORS | P
 RUNTIME_PREFIXES = ("emulator_", "web_preview")
 
 
+def needs_playtesting(tool: str, arguments: dict) -> bool:
+    if tool in ("emulator_run", "emulator_replay"):
+        return True
+    return bool(arguments.get("recordingPath")) and (
+        tool in ("emulator_review", "emulator_clip")
+        or (tool == "emulator_recording" and arguments.get("action") in ("status", "export"))
+    )
+
+
 def selects_project(tool: str, arguments: dict) -> bool:
     """Whether a successful call changed which project the worker has selected. The create tools
     return the new project's root either way, but only select it when asked to."""
@@ -121,6 +130,8 @@ class CallDispatcher:
             lane.diagnostics_inflight += int(tool in PROJECT_DIAGNOSTICS)
             lane.last_used = time.monotonic()
         try:
+            if needs_playtesting(tool, arguments):
+                broker.installer.wait_for_playtesting()
             if tool == "session_status":
                 with lane.start_lock:
                     return self.call_reserved(lane, tool, arguments, kind, delegated, origin, policy, request)

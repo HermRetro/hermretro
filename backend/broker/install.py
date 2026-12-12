@@ -79,6 +79,9 @@ class ToolchainInstaller:
         self.state: dict = {"state": "idle"}
         self.engine = None
         self.cancel = None
+        self.probing_build = False
+        self.finished = threading.Event()
+        self.sampled_at = 0.0
 
     def install_running(self) -> bool:
         with self.lock:
@@ -122,19 +125,46 @@ class ToolchainInstaller:
             raise Denied("BROKER_STOPPING", "The background process is stopping. Try again.")
 
     @contextmanager
-    def verification_guard(self):
-        """Reserve the same toolchain as installs from Desktop and chats for the whole probe."""
+    def verification_guard(self, operation=None):
+        """A matching build probe shares the install reservation until both owners exit."""
         with self.lock:
-            if (
-                self.state.get("state") == "running"
-                or self.install_worker_left()
-                or not self.prepare_lock.acquire(blocking=False)
+            running = self.state.get("state") == "running"
+            if operation is not None:
+                root = paths.setup_root()
+                state = self.state if self.state["state"] != "idle" else toolchain.read_journal() or {}
+                run = toolchain.progress.read_run(root) or {}
+                parts = run.get("components", {})
+                if (
+                    not operation
+                    or operation != state.get("run_id")
+                    or operation != run.get("operation")
+                    or not all(parts.get(name, {}).get("state") == "done" for name in ("gbdk", "cli"))
+                ):
+                    raise Denied("INSTALL_IN_PROGRESS", "Wait for the compiler to finish.")
+            if (running and (operation is None or self.probing_build)) or (
+                not running and (self.install_worker_left() or not self.prepare_lock.acquire(blocking=False))
             ):
                 raise Denied("INSTALL_IN_PROGRESS", "Wait for the current install to finish.")
+            self.probing_build = running
         try:
             yield
         finally:
-            self.prepare_lock.release()
+            with self.lock:
+                self.probing_build = False
+                if self.state.get("state") != "running":
+                    self.prepare_lock.release()
+
+    def wait_for_playtesting(self, timeout=90):
+        """Wait without taking the project, recording or engine locks."""
+        with self.lock:
+            if self.state.get("state") != "running":
+                return
+            finished = self.finished
+        if not finished.wait(timeout):
+            raise Denied("INSTALL_IN_PROGRESS", "Playtesting is still installing. Retry the playtest when it finishes.")
+        with self.lock:
+            if self.finished is not finished or self.state.get("state") != "done":
+                raise Denied("PLAYTEST_UNAVAILABLE", "Finish or resume playtesting setup in HermRetro, then retry.")
 
     def first_run_install(self, request: dict) -> dict:
         broker = self.broker
@@ -193,13 +223,20 @@ class ToolchainInstaller:
                     "Wait for it to finish; this page moves on when the tools are verified.",
                 )
             try:
+                play_only = bool(first_run and toolchain.first_run_store.build_ready(first_run))
                 if first_run is not None:
+                    if not play_only:
+                        first_run.pop("build_verified", None)
                     # A new worker consumes the previous check. Its result needs a fresh probe.
                     first_run.update(admitted=True, verified=None, repair_needed=False)
                     toolchain.save_first_run(first_run)
                 cancel = self.cancel = _Cancel()
+                self.finished = threading.Event()
+                self.sampled_at = 0.0
                 self.state = {
                     "state": "running",
+                    "correlated": True,
+                    "play_only": play_only,
                     # Names this run: a cancel meant for an earlier run never stops a retry started since.
                     "run_id": first_run["operation"] if first_run is not None else secrets.token_hex(8),
                     "started_at": time.time(),
@@ -219,6 +256,7 @@ class ToolchainInstaller:
             except BaseException as error:
                 # Never leave the setup lock held, or a "running" install nobody runs.
                 self.prepare_lock.release()
+                self.finished.set()
                 self.state = {
                     "state": "failed",
                     "started_at": None,
@@ -254,7 +292,10 @@ class ToolchainInstaller:
         def call():
             try:
                 outcome["result"] = engine.call_tool(
-                    "toolchain_prepare", {"components": ["build", "emulator"]}, timeout=INSTALL_CAP, cancel=cancel
+                    "toolchain_prepare",
+                    {"components": ["emulator"] if self.state.get("play_only") else ["build", "emulator"]},
+                    timeout=INSTALL_CAP,
+                    cancel=cancel,
                 )
             except BaseException as error:  # handed to the waiting thread below
                 outcome["error"] = error
@@ -404,7 +445,9 @@ class ToolchainInstaller:
                     self._record_left_worker(engine)
                 else:
                     toolchain.write_journal(self.state)
-                self.prepare_lock.release()
+                if not self.probing_build:
+                    self.prepare_lock.release()
+                self.finished.set()
             broker.lifecycle.last_activity = time.monotonic()
             broker.trace(event="install_finished", state=outcome["state"], code=outcome.get("code"))
 
@@ -418,7 +461,14 @@ class ToolchainInstaller:
             worker_left = not running and self.install_worker_left()
         if state.get("state") == "idle":
             state = toolchain.recovered_install(root, getattr(broker, "generation", None)) or state
+        if running and time.monotonic() - self.sampled_at >= 1.0:
+            state.pop("downloaded_bytes", None)
         answer = toolchain.install_progress(state, root)
+        if state.get("started_at") and "downloaded_bytes" not in state:
+            with self.lock:
+                if self.state.get("run_id") == state.get("run_id"):
+                    self.sampled_at = time.monotonic()
+                    self.state["downloaded_bytes"] = answer["downloaded_bytes"]
         answer["elsewhere"] = elsewhere
         answer["worker_left"] = worker_left
         now = time.time()

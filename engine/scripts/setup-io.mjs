@@ -99,6 +99,11 @@ export async function assertOwnedPath(root, filename, { allowMissing = false } =
 }
 
 export async function ensureOwnedDirectory(root, filename) {
+  // Extraction usually writes another file to an existing directory. Check every
+  // ancestor once on that path, reserving repeated checks for actual creation.
+  if (within(root, filename) && (await metadata(filename))?.isDirectory()) {
+    return assertOwnedPath(root, filename);
+  }
   await assertOwnedPath(root, filename, { allowMissing: true });
   let current = path.resolve(root);
   for (const component of path.relative(current, path.resolve(filename)).split(path.sep).filter(Boolean)) {
@@ -919,6 +924,8 @@ export async function copySetupTree(
 /** Child-specific environment: no user package-manager config, hooks, or injection. */
 export async function setupEnvironment(context) {
   const names = [
+    "downloads",
+    "quarantine/downloads",
     "tmp",
     "cache",
     "cache/npm",
