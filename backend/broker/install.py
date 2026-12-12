@@ -158,6 +158,14 @@ class ToolchainInstaller:
         """Wait without taking the project, recording or engine locks."""
         with self.lock:
             if self.state.get("state") != "running":
+                if self.state.get("state") in ("cancelled", "failed"):
+                    run = toolchain.progress.read_run(paths.setup_root()) or {}
+                    if (
+                        run.get("operation")
+                        and run["operation"] == self.state.get("run_id")
+                        and run["components"].get("emulator", {}).get("state") != "done"
+                    ):
+                        raise Denied("PLAYTEST_UNAVAILABLE", "Resume playtesting setup in HermRetro, then retry.")
                 return
             finished = self.finished
         if not finished.wait(timeout):
@@ -182,6 +190,8 @@ class ToolchainInstaller:
                         status = stored if stored.get("run_id") == record["operation"] else {"state": "interrupted"}
                     if not request.get("retry"):
                         return {"ok": True, "install": status}
+                    if status.get("elsewhere"):
+                        raise Denied("INSTALL_IN_PROGRESS", "Wait for verification to finish before retrying.")
                     repair = status["state"] == "done" and toolchain.first_run_needs_repair(record)
                     if not repair and status["state"] not in ("failed", "cancelled", "interrupted"):
                         raise Denied("INSTALL_UNCONFIRMED", "Check the current install before retrying.")
@@ -438,6 +448,10 @@ class ToolchainInstaller:
                             "nothing is installing, move it aside, then try again."
                         )
             outcome.pop("release_unconfirmed", None)
+            if started:
+                outcome["downloaded_bytes"] = max(
+                    0, toolchain.download_bytes(root) - (self.state.get("baseline_bytes") or 0)
+                )
             with self.lock:
                 self.engine = engine if still_running else None
                 self.state.update(outcome, finished_at=time.time())
@@ -466,7 +480,7 @@ class ToolchainInstaller:
         answer = toolchain.install_progress(state, root)
         if state.get("started_at") and "downloaded_bytes" not in state:
             with self.lock:
-                if self.state.get("run_id") == state.get("run_id"):
+                if self.state.get("run_id") == state.get("run_id") and self.state["state"] == state["state"]:
                     self.sampled_at = time.monotonic()
                     self.state["downloaded_bytes"] = answer["downloaded_bytes"]
         answer["elsewhere"] = elsewhere

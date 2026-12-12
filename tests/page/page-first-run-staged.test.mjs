@@ -55,7 +55,7 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
   await click('Retry Python and PyBoy')
   await settle()
   check('retry preserves the enabled composer and requires no new provider choice', () => {
-    assert.equal(field(), original)
+    assert.ok(field() === original, 'composer remains mounted')
     assert.equal(doc.querySelector('.cs-b-send').disabled, false)
     assert.deepEqual(actions, ['verify_build', 'retry_install'])
   })
@@ -63,7 +63,7 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
   await clock.fire()
   await settle(60)
   check('final verification keeps the composer mounted without submitting', () => {
-    assert.equal(field(), original)
+    assert.ok(field() === original, 'composer remains mounted')
     assert.equal(field().value, idea)
     assert.deepEqual(actions, ['verify_build', 'retry_install', 'verify'])
     assert.ok(!scenario.calls.some(call => call.includes('chat.send')))

@@ -62,6 +62,13 @@ class StagedSetup(FirstRunFixture):
         self.assertNotIn("build_verified", store.read())
         self.assertEqual(self.probe()["code"], "SETUP_CHANGED")
 
+    def test_play_failure_before_the_first_compiler_probe_keeps_build_available(self):
+        self.choices()
+        self.doctor.return_value["ready"]["play"] = False
+        answer = self.rpc({"action": "verify", **self.args})
+        self.assertEqual(answer["state"], "repair")
+        self.assertTrue(answer["build_ready"])
+
     def test_changed_operation_during_probe_cannot_grant_access(self):
         self.choices()
 

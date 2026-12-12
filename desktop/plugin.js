@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 89b8ea0454bf211ea669a92086485f48538297da7840658cf3d3655bee7eb72c
- * body: sha256 bc8480bc4fd791b58708b918a8e2be4c632327bcac88cf137a80f0fe05283334
+ * sources: sha256 701329c1e98d0e9d3c032d3730f38ce778459774cf82f835da8ff9b1d0a95715
+ * body: sha256 7f9065995a14a61f730fea0cfec9213a59ca219a6c88921b5189f03764305660
  */
 var bk=Object.defineProperty;var o=(e,t)=>bk(e,"name",{value:t,configurable:!0});import{atom as me,Button as z,Codicon as F,CopyButton as Wo,Dialog as wt,DialogContent as kt,DialogFooter as Ot,DialogHeader as pt,DialogTitle as ut,host as I,Input as wa,ListRow as xm,MessageTextContent as Xs,
 PALETTE_AREA as ym,randomUuid as io,ROUTES_AREA as vm,SandboxedFrame as wm,ScrollArea as km,SegmentedControl as Am,SIDEBAR_NAV_AREA as Sm,Tip as At,useQuery as Ee,useQueryClient as Fe,useTheme as Em,useValue as le}from"@hermes/plugin-sdk";
@@ -1707,19 +1707,19 @@ testing."],["Model providers","Choose connections from your other Hermes profile
 ing to the studio…",offline:"Reconnect to Hermes to continue.",conflict:"A different profile already uses the name hermretro.",repair_profile:"The HermRetro studio profile needs repair."};function dK({
 manifest:e,begin:t,busy:n}){return m("div",{className:"cs-fr-intro",children:[...cK.map(([r,s])=>m("section",{children:[a("h2",{children:r}),a("p",{children:s})]},r)),m("div",{className:"cs-fr-spec",children:[
 e&&a("span",{children:`${Pt(e.bytes,{approx:!0})} download · ${Pt(e.disk_bytes,{approx:!0})} on disk`}),a("button",{className:"cs-fr-primary",disabled:n,onClick:t,children:"Setup HermRetro"})]})]})}o(
-dK,"Welcome");function pu({flow:e,ctx:t}){let[n,r]=N(!1),[s,i]=N(""),l=o(async h=>{if(!n){r(!0),i("");try{await h(),e.reload()}catch(g){i(g.message)}finally{r(!1)}}},"act"),{state:c,data:d,progress:p}=e,
-u=Number.isFinite(p?.fraction)?Math.round(p.fraction*100):null,f=c==="installing";return c==="checking"?m("main",{className:"cs-fr","data-scene":c,children:[a("style",{children:No}),a(Ye,{quiet:!0,children:Ty.
-checking})]}):m("main",{className:"cs-fr","data-scene":c,style:f&&u!==null?{"--cs-fr-veil":String(1-.28*Math.min(100,Math.max(0,u))/100)}:void 0,children:[a("style",{children:No}),a(yr,{id:"platformer"}),
-m("div",{className:"cs-fr-manual",children:[m("h1",{className:"cs-fr-title",children:["Setup ",a("span",{role:"img","aria-label":"HermRetro",style:{maskImage:`url("${Ay}")`}})]}),m("div",{className:"c\
-s-fr-columns",children:[a("img",{src:ky,alt:"",className:"cs-fr-cart"}),c==="welcome"?a(dK,{manifest:d.manifest,busy:n,begin:o(()=>l(()=>e.request("begin")),"begin")}):c==="legacy"?a(Ny,{binding:e.binding,
-reload:e.reload}):f&&d.provider_decision==="pending"?a(dc,{ctx:t,request:e.request,read:e.read,restartNeeded:e.restartNeeded,onDone:e.reload},d.session):m("section",{className:"cs-fr-state",children:[
-a("h2",{role:"status",children:Ty[c]??(f?"Game tools":"Setup unavailable")}),(c==="error"||s)&&a("p",{role:"alert",children:s||e.error}),f&&!e.retry&&a("p",{children:p?.state==="done"?"Verifying your \
-studio…":"Preparing your game tools…"}),$r(d)&&a("button",{disabled:n,onClick:o(()=>l(()=>e.request("repair_profile",{},24e4)),"onClick"),children:"Repair studio profile"}),c==="conflict"&&d.adoptable&&
-a("button",{disabled:n,onClick:o(()=>l(e.adopt),"onClick"),children:"Use this profile"}),["error","offline","conflict"].includes(c)&&a("button",{onClick:e.reload,children:"Check again"})]})]}),s&&c!==
-"error"&&a("p",{role:"alert",children:s}),f&&m("footer",{className:"cs-fr-progress",children:[m("div",{children:[a("span",{role:"status",children:e.retry?p.error||"Installation paused":p.current?`Inst\
-alling ${$i[p.current]??p.current}`:p.state==="done"?"Game tools installed":"Installing game tools"}),a("b",{children:u===null?"":`${u}%`}),a("progress",{max:100,value:u??void 0,"aria-label":"Game too\
-ls installed"})]}),e.retry?a("button",{disabled:n,onClick:o(()=>l(()=>e.request("retry_install")),"onClick"),children:"Resume install"}):p.state==="running"&&p.run_id===d.operation&&a("button",{disabled:n||
-!!p.cancel_requested_at,onClick:o(()=>l(e.cancel),"onClick"),children:"Pause"})]})]})]})}o(pu,"FirstRunScreen");var pK=new Set(["failed","cancelled","interrupted"]),Iy="Restart Hermes to finish.",Hi=o(e=>e.provider_decision==="pending"||e.image_decision==="pending","stepPending"),uK={state:"checking"},Fs=null;function Yi(e){
+dK,"Welcome");function pu({flow:e,ctx:t}){let[n,r]=N(!1),[s,i]=N(""),l=o(async g=>{if(!n){r(!0),i("");try{await g(),e.reload()}catch(b){i(b.message)}finally{r(!1)}}},"act"),{state:c,data:d,progress:p}=e,
+u=Number.isFinite(p?.fraction)?Math.round(p.fraction*100):null,f=p?.active?.length?p.active:p?.current?[p.current]:[],h=c==="installing";return c==="checking"?m("main",{className:"cs-fr","data-scene":c,
+children:[a("style",{children:No}),a(Ye,{quiet:!0,children:Ty.checking})]}):m("main",{className:"cs-fr","data-scene":c,style:h&&u!==null?{"--cs-fr-veil":String(1-.28*Math.min(100,Math.max(0,u))/100)}:
+void 0,children:[a("style",{children:No}),a(yr,{id:"platformer"}),m("div",{className:"cs-fr-manual",children:[m("h1",{className:"cs-fr-title",children:["Setup ",a("span",{role:"img","aria-label":"Herm\
+Retro",style:{maskImage:`url("${Ay}")`}})]}),m("div",{className:"cs-fr-columns",children:[a("img",{src:ky,alt:"",className:"cs-fr-cart"}),c==="welcome"?a(dK,{manifest:d.manifest,busy:n,begin:o(()=>l(()=>e.
+request("begin")),"begin")}):c==="legacy"?a(Ny,{binding:e.binding,reload:e.reload}):h&&d.provider_decision==="pending"?a(dc,{ctx:t,request:e.request,read:e.read,restartNeeded:e.restartNeeded,onDone:e.
+reload},d.session):m("section",{className:"cs-fr-state",children:[a("h2",{role:"status",children:Ty[c]??(h?"Game tools":"Setup unavailable")}),(c==="error"||s)&&a("p",{role:"alert",children:s||e.error}),
+h&&!e.retry&&a("p",{children:p?.state==="done"?"Verifying your studio…":"Preparing your game tools…"}),$r(d)&&a("button",{disabled:n,onClick:o(()=>l(()=>e.request("repair_profile",{},24e4)),"onCli\
+ck"),children:"Repair studio profile"}),c==="conflict"&&d.adoptable&&a("button",{disabled:n,onClick:o(()=>l(e.adopt),"onClick"),children:"Use this profile"}),["error","offline","conflict"].includes(c)&&
+a("button",{onClick:e.reload,children:"Check again"})]})]}),s&&c!=="error"&&a("p",{role:"alert",children:s}),h&&m("footer",{className:"cs-fr-progress",children:[m("div",{children:[a("span",{role:"stat\
+us",children:e.retry?p.error||"Installation paused":f.length?`Installing ${f.map(g=>$i[g]??g).join(" + ")}`:p.state==="done"?"Game tools installed":"Installing game tools"}),a("b",{children:u===null?"":
+`${u}%`}),a("progress",{max:100,value:u??void 0,"aria-label":"Game tools installed"})]}),e.retry?a("button",{disabled:n,onClick:o(()=>l(()=>e.request("retry_install")),"onClick"),children:"Resume inst\
+all"}):p.state==="running"&&p.run_id===d.operation&&a("button",{disabled:n||!!p.cancel_requested_at,onClick:o(()=>l(e.cancel),"onClick"),children:"Pause"})]})]})]})}o(pu,"FirstRunScreen");var pK=new Set(["failed","cancelled","interrupted"]),Iy="Restart Hermes to finish.",Hi=o(e=>e.provider_decision==="pending"||e.image_decision==="pending","stepPending"),uK={state:"checking"},Fs=null;function Yi(e){
 return["installing","repair"].includes(e?.state)&&e.profile_state==="owned"&&e.session&&!e.completed&&["imported","empty","skipped"].includes(e.provider_decision)}o(Yi,"canDraft");function uu(e){let t=le(
 I.state.gateway),n=le(Lt),r=le(Pa),s=L(null),[i,l]=N(null),[c,d]=N(0),p=Me(()=>d(k=>k+1),[]),u=Me(async(k,w={},C)=>{let M=s.current;if(!M||M.owner!==r)throw new Error("Reconnect to the current studio.");
 let{session:P,operation:K,snapshot:S}=M.data;if(k==="maintain"&&(!M.data.studio_route||!M.data.completed||(await fn(M)).length))throw Object.assign(new Error("The studio is in use."),{code:"STUDIO_BUS\

@@ -75,7 +75,7 @@ class StagedInstall(unittest.TestCase):
                 entered = threading.Event()
                 wait = finished.wait
 
-                def barrier(timeout):
+                def barrier(timeout, entered=entered, wait=wait):
                     entered.set()
                     return wait(timeout)
 
@@ -95,6 +95,15 @@ class StagedInstall(unittest.TestCase):
         self.installer.state["state"] = "running"
         with self.assertRaises(Denied):
             self.installer.wait_for_playtesting(0)
+
+    def test_paused_playtesting_reports_recovery_only_for_the_current_run(self):
+        self.installer.state = {"state": "cancelled", "run_id": "current"}
+        self.journal("previous")
+        self.installer.wait_for_playtesting()
+        self.journal("current")
+        with self.assertRaises(Denied) as raised:
+            self.installer.wait_for_playtesting()
+        self.assertEqual(raised.exception.code, "PLAYTEST_UNAVAILABLE")
 
     def test_only_calls_that_start_python_wait(self):
         for name in ("emulator_run", "emulator_replay"):

@@ -381,6 +381,7 @@ def _handle(route, params, doctor, ensure_broker):
             raise store.FirstRunError("SETUP_CHANGED", "Finish setup choices before checking the compiler.")
         check["build_operation"] = record["operation"]
     tools = store.tool_identity(build_only=build_only)
+    compiler = tools if build_only else store.tool_identity(build_only=True)
     if paths.engine_identity() != paths.ENGINE_IDENTITY:
         raise store.FirstRunError("RESTART_REQUIRED", "Reconnect to the updated HermRetro plugin.")
     report = doctor(check)
@@ -420,7 +421,17 @@ def _handle(route, params, doctor, ensure_broker):
             store.save(current)
             return _view(route, target, profile, current)
         if not verified:
-            if not _verified(report, build_only=True):
+            # Setup can finish before the last choice. A failed play probe must
+            # not force a second compiler install in that completion order.
+            if (
+                current["admitted"]
+                and not current["completed"]
+                and _verified(report, build_only=True)
+                and compiler["directory"] is not None
+                and compiler == store.tool_identity(build_only=True)
+            ):
+                current["build_verified"] = compiler
+            else:
                 current.pop("build_verified", None)
             current.update(verified=None, repair_needed=True)
             store.save(current)
