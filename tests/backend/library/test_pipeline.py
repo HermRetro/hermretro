@@ -12,6 +12,7 @@ from backend.library.workflow import playtest_run, playtest_tools, report_tools
 from backend.catalog import games as library
 from backend.library import tools as library_tools
 from tests.backend.library.playtest_fakes import (
+    OTHER,
     ROM,
     ROM_SHA,
     FakeEngine,
@@ -107,12 +108,14 @@ class Gate(PlaytestCase):
         template = Path(__file__).resolve().parents[3] / "skills/game-planning/templates/TEST-PLAN.md"
         plan_checks.plan_path(self.root).write_bytes(template.read_bytes())
         self.bind_all()
-        _, problems = self.bind("Q1", toActionIndex=3)
+        self.recording("shortcut", session=OTHER, outcome="passed")
+        _, problems = self.bind("Q1", OTHER)
         self.assertEqual(problems, [])
-        self.play(FakeEngine(emulator_replay=[replayed(), replayed("failed", status="diverged"), finished()]))
+        shortcut = replayed("failed", status="diverged", replayed_actions=2, session=OTHER)
+        self.play(FakeEngine(emulator_replay=[replayed(), shortcut, finished()]))
         self.assertEqual(self.kept(), {"T1": "passed", "Q1": "failed", "F1": "passed"})
         self.assertEqual(self.gate()["reasons"], ["Q1 failed on this ROM."])
-        self.play(FakeEngine(emulator_replay=[replayed(), replayed(), finished()]))
+        self.play(FakeEngine(emulator_replay=[replayed(), replayed(session=OTHER), finished()]))
         self.assertIsNone(self.gate())
 
     def test_a_game_without_a_test_plan_needs_only_a_current_rom(self):
