@@ -17,7 +17,10 @@ const toolchainRoot = process.env.GB_STUDIO_TOOLCHAIN_ROOT;
 assert.ok(toolchainRoot, "Set GB_STUDIO_TOOLCHAIN_ROOT to the development toolchain folder.");
 const { emulatorPython } = runtimeExecutablePaths(toolchainRoot);
 
-async function check(game, kind, failures) {
+const reset = "  FAIL B + Right resets exactly to spawn";
+const overlap = "  FAIL Green win stays visible at exact overlap";
+
+async function check(game, kind, failures, extraFailures = kind === "gbdk" ? [reset, overlap] : []) {
   const result = kind === "gbdk"
     ? (await buildCGame(await discoverProject(game), { toolchainRoot })).result
     : await buildRom({ projectRoot: game, projectPath: "project.gbsproj", colorMode: "gbc", toolchainRoot });
@@ -28,6 +31,8 @@ async function check(game, kind, failures) {
   const observed = probe.stdout.split("\n").filter((line) => line.startsWith("FAIL "));
   assert.equal(probe.status, failures.length ? 1 : 0, probe.stderr + probe.stdout);
   assert.deepEqual(observed, failures);
+  assert.deepEqual(probe.stdout.split("\n").filter((line) => line.startsWith("  FAIL ")), extraFailures);
+  assert.equal(probe.stdout.match(/^  (PASS|FAIL) /gm)?.length ?? 0, kind === "gbdk" ? 2 : 0);
   assert.equal(probe.stdout.match(/^(PASS|FAIL) /gm)?.length, kind === "gbdk" ? 4 : 6);
 }
 
@@ -55,8 +60,17 @@ for (const kind of ["gbstudio", "gbdk"]) {
       await check(game, kind, [shortcut]);
       await writeFile(file, visible.replace("dx >= -109", "dx >= -90"));
       await check(game, kind, [shortcut]); // fixed only at spawn
-      await writeFile(file, visible.replace("dx >= -109", "dx >= -9"));
+      const repaired = visible.replace("dx >= -109", "dx >= -9");
+      await writeFile(file, repaired);
       await check(game, kind, []); // another valid shade of gold
+      const resetFirst = (text) => text.replace("if (!cleared)", "else if (!cleared)");
+      const showWin = repaired.replace("        move_sprite(0,", "        if (cleared && x == tx && y == ty) hide_sprite(0); else move_sprite(0,");
+      await writeFile(file, resetFirst(repaired));
+      await check(game, kind, [], [overlap]);
+      await writeFile(file, showWin);
+      await check(game, kind, [], [reset]);
+      await writeFile(file, resetFirst(showWin));
+      await check(game, kind, [], []);
     }
     await check(original, kind, []);
   });

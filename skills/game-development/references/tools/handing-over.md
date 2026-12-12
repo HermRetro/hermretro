@@ -14,6 +14,8 @@ at the project root. `chromatic_present_game` needs it complete.
 
 - **Use it:** once the game holds what was agreed, before `chromatic_present_game`; again when the game changes
   what the card says, its genres too when it becomes a different kind of game. A call with any invalid field changes nothing, so resend every field you meant to set.
+- For a repair missing a cover, an allowed screenshot can be a saved gameplay frame (opaque 160×144 PNG,
+  3–32 colours). Preserve existing art and staged choices.
 - **Refusals:** `INVALID_GAME_INFO`: `problems` lists each bad field (a length, a placeholder word such as TODO or
   coming soon, a cover rule); fix all of them and call again with the whole set. `GENRES_FROM_USER`: the user chose
   the genres (`genresByUser`); leave `genres` out, or pass the ones the user asked for with `genresFromUser: true`. `NO_PROJECT`: create or select the
@@ -45,7 +47,8 @@ user after a build: this is how the game reaches them.
 ## `chromatic_build_report`
 
 Reports what this turn did to the game; the Build page draws it as the build card. Stores nothing beyond the checks
-it took on their own evidence and its `finishRun`, whose recording is kept.
+it took on their own evidence and its `finishRun`, whose recording is kept. For an archived run, pass
+the returned `archivePath` (look it up with `chromatic_emulator_recording` action `retrieve`).
 
 - **Use it:** skip open review stages. Phrase `suggestions` as the user's own request. When the report has checks, its `tally` lists them by
   result: claim no more than it counts. With a finish run that reached the ending it also gives `finishRunSeconds`:
@@ -54,7 +57,7 @@ it took on their own evidence and its `finishRun`, whose recording is kept.
   disagrees with the playtest, a `finishRun` not of this ROM); fix them all and send the whole report again.
   `BUILD_FIRST`, `PLAYTEST_FIRST`: as for `chromatic_present_game`; follow `nextStep`, or pass `unfinished` when one
   of its cases applies.
-- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The meadow gate now opens once all three seeds are found.", "changes": [{"kind": "added", "text": "Locked gate in the east meadow"}], "checks": [{"id": "T3", "text": "Locked gate with 2 of 3 seeds", "result": "passed"}, {"id": "F1", "text": "Power-on to the ending", "result": "passed"}], "difficulty": "Finished in one run from power-on with no restores; the hose screen is the hardest part.", "finishRun": "<the run's recordingPath>", "suggestions": ["Add a second level"]}`
+- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The meadow gate now opens once all three seeds are found.", "changes": [{"kind": "added", "text": "Locked gate in the east meadow"}], "checks": [{"id": "T3", "text": "Locked gate with 2 of 3 seeds", "result": "passed"}, {"id": "F1", "text": "Power-on to the ending", "result": "passed"}], "difficulty": "Finished in one run from power-on with no restores; the hose screen is the hardest part.", "finishRun": "<recordingPath or archivePath>", "suggestions": ["Add a second level"]}`
 - **More:** [report against the plan](../../../game-planning/SKILL.md#workflow) (step 5),
   [finishable](../../../rom-debugging/SKILL.md#finishable),
   [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed).

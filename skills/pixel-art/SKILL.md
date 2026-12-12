@@ -23,7 +23,7 @@ For another skill, use its own name and relative path.
   Use the [recoverable grid](references/prompting-recoverable-grids.md) only after the capability check below.
 - **Animation**. Keep the approved still. Author frames natively with [animation guidance](references/prompting-grid-animation.md).
 - **Colour title, ending, still or cover**. Use [paint and reduce](references/painted-art.md) if generation is
-  available, otherwise native pixels. Use a separate original composition for the cover.
+  available, otherwise native pixels. Compose original cover art for new games.
 - **Existing file**. Preserve layers and exact pixels where required. See [interchange](references/authoring-and-interchange.md).
 
 ## Check for image generation
@@ -51,7 +51,8 @@ Use the tool's tile count, which accounts for flips and hardware colour conversi
   Use [`chromatic_graphics_to_c`](../game-development/references/tools/conversion.md) and its returned drawing instructions. See [C art](../c-game-development/references/art.md).
   Reconvert after edits and check the running ROM.
 - **Cover**. Make an opaque, non-interlaced 160×144 PNG, 3–32 colours, at most 512 KiB. Keep the character
-  and title readable. Never reuse an unchanged asset or title screen. Pass the approved file as `cover`
+  and title readable. Never reuse an unchanged asset or title screen. For a repair missing a cover,
+  a recorded gameplay frame works if screenshots are allowed. Pass the approved file as `cover`
   to `chromatic_game_info`. Cover files have no gameplay tile budget.
 
 ## Review
