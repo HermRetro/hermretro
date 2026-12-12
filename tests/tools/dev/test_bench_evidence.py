@@ -22,6 +22,7 @@ class EvidenceTest(Fixture):
         self.game = make_c_game(self.folder, "game")
         self.rom = self.game / "build/game.gbc"
         self.reuse_ids = False
+        self.reuse_status = False
         self.session(ended=1100, reason="cli_close")
         self.record = {"kind": "gbdk", "games": {"repair-gbdk": {"session": SESSION, "exit": 0}}}
         bench.write_record(self.folder, self.record)
@@ -31,6 +32,8 @@ class EvidenceTest(Fixture):
         tool = "chromatic_" + name
         identifier = "call_0" if name == "emulator_recording" and self.reuse_ids else str(uuid.uuid4())
         if request:
+            if self.reuse_status and request.get("action") == "status":
+                identifier = "status"
             wrapped = call("tool_call", {"calls": [{"name": tool, "arguments": request}]})
             wrapped["id"] = identifier
             self.message("assistant", tool_calls=json.dumps([wrapped]))
@@ -185,6 +188,45 @@ class EvidenceTest(Fixture):
         self.play("failed")
         self.db.execute("ALTER TABLE messages DROP COLUMN tool_call_uid")
         self.db.commit()
+        self.assertEqual(self.report().repair.final, "failed (5 frames)")
+
+    def test_legacy_status_collisions_leave_distinct_stops_intact(self):
+        self.reuse_status = True
+        self.build(b"game")
+        self.play()
+        self.play("failed")
+        self.db.execute("ALTER TABLE messages DROP COLUMN tool_call_uid")
+        self.db.commit()
+        report = self.report()
+        self.assertEqual(report.tool_calls, 7)
+        self.assertEqual(report.repair.recordings, "1 passed, 1 failed, 0 unknown")
+        self.assertEqual(report.repair.final, "failed (5 frames)")
+
+    def test_reused_ids_with_distinct_modern_and_legacy_receipts_are_still_verifiable(self):
+        self.build(b"game")
+        self.reuse_ids = True
+        self.play()
+        self.db.execute(
+            "UPDATE messages SET tool_call_uid = NULL WHERE id = "
+            "(SELECT MIN(id) FROM messages WHERE tool_call_id = 'call_0')"
+        )
+        self.play("failed")
+        report = self.report()
+        self.assertEqual(report.repair.recordings, "1 passed, 1 failed, 0 unknown")
+        self.assertEqual(report.repair.final, "failed (5 frames)")
+
+    def test_legacy_launch_collision_only_blocks_an_earlier_verdict(self):
+        self.build(b"game")
+        self.play()
+        self.play("failed")
+        self.play()
+        self.db.execute(
+            "UPDATE messages SET tool_call_uid = NULL, tool_call_id = 'launch' WHERE id IN "
+            "(SELECT id FROM messages WHERE tool_name = 'chromatic_emulator_run' ORDER BY id DESC LIMIT 2)"
+        )
+        self.db.commit()
+        self.assertEqual(self.report().repair.final, "unknown")
+        self.play("failed")
         self.assertEqual(self.report().repair.final, "failed (5 frames)")
 
     def test_only_an_unanswered_request_in_the_same_session_makes_the_pair_ambiguous(self):

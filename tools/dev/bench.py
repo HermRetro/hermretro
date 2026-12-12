@@ -386,13 +386,15 @@ def report(
     )
     found.cost += found.subagent_cost
     sessions = (*own, *theirs)
+    if trial:
+        trial.check_legacy_ids(db, sessions)
     # Stored messages, not the session's counts: those count only what is still active after a compaction.
     for slot, origin, tool_calls in unique(
         db, sessions, "assistant", "slot, origin, tool_calls", "tool_calls IS NOT NULL"
     ):
         for call_id, tool, arguments in identified_calls(tool_calls):
-            if trial:
-                trial.request(origin, call_id, slot, tool, arguments)
+            if trial and tool == "chromatic_emulator_recording":
+                trial.request(origin, call_id, slot, arguments)
             source = reads_source(arguments)
             found.steps += tool == "chromatic_emulator_step"
             found.source_commands += tool == "terminal" and source
@@ -416,7 +418,9 @@ def report(
         if trial:
             outcome = trial.requested_stop(origin, call_id, slot) if tool == "chromatic_emulator_recording" else None
             if not code:
-                trial.observe(tool, outcome, result, found.builds, found.rom if found.last_build == "ok" else None)
+                trial.observe(
+                    slot, tool, outcome, result, found.builds, found.rom if found.last_build == "ok" else None
+                )
         elif not code:
             found.kind = made_kind(tool, result) or found.kind
         if tool == "chromatic_playtest" and isinstance(result.get("checks"), list):
@@ -426,10 +430,7 @@ def report(
         found.described += len(decoded(result.get("tools"), dict)) if tool == "tool_describe" else 0
     if trial:
         found.kind = trial.kind
-        if trial.collapsed(db, sessions):
-            found.repair = bench_evidence.Evidence("unknown (reused call ID)")
-        else:
-            found.repair = trial.summary(found.builds, found.last_build == "ok" and exit_code == 0)
+        found.repair = trial.summary(found.builds, found.last_build == "ok" and exit_code == 0)
     found.compactions = len(unique(db, sessions, "user", "id", "_compressed_summary = 1"))
     found.ended = ending(db, own[-1], row["end_reason"], found.running, exited_cleanly=exit_code == 0)
     main = db.execute(
