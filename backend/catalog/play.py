@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import freshness, layout, release
 from .cartridge import MAX_ROM_BYTES
-from .project import ROM_STEM, written_in_c
+from .project import ROM_STEM, timestamp, written_in_c
 
 KEPT_ROM_FILE = "kept-rom.json"
 # An installed game with its source is shown again after a build: it has no web copy to make.
@@ -185,6 +185,30 @@ def no_shell_rom(root: Path) -> str:
     return "This game has no ROM yet. Ask Hermes in its chat to build the game, then press Play again."
 
 
+def gb_studio_changed(
+    root: Path, rom: dict, built: float, last_build: dict | None, sources: str | None = None, *, shelf: bool = False
+) -> bool:
+    """Restoring the packaged ROM gives it a new timestamp even when the project has edits.
+    Compare its inputs with the installed ones, or a matching local build if it produced identical bytes."""
+    record = release.installed(root) or release.imported(root) or {}
+    expected = record.get("sourceDigest")
+    if not isinstance(expected, str) or (record.get("rom") or {}).get("sha256") != rom.get("sha256"):
+        return freshness.sources_newer_than(root, built)
+    last = last_build or {}
+    if last.get("ok") and last.get("sha256") == rom["sha256"] and isinstance(last.get("sources"), str):
+        expected = last["sources"]
+    # Unpacking can write the sources after the ROM, before the installation is recorded.
+    baseline = max(built, timestamp(record.get("installedAt")))
+    files = freshness.source_files(root)
+    if files is None:
+        return True
+    if shelf:
+        return freshness.gb_studio_shelf_digest(root, files, baseline) != expected
+    if freshness.files_newer_than(files, baseline):
+        return True
+    return (sources or freshness.digest_of(root, files)) != expected
+
+
 def playable_freshness(
     root: Path, last_build: dict | None = None, last_web_export: dict | None = None, sources: str | None = None
 ) -> tuple[bool, str | None, str | None]:
@@ -199,7 +223,7 @@ def playable_freshness(
     if (
         rom_only_record(root) is None
         and not written_in_c(root)
-        and freshness.sources_newer_than(root, found["builtAt"])
+        and gb_studio_changed(root, found, found["builtAt"], last_build, sources)
     ):
         return False, "The game's sources changed after its ROM was built.", ROM_BUILD
     return True, None, None

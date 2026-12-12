@@ -1,4 +1,4 @@
-import { Button, Codicon, jsx, jsxs } from '#sdk'
+import { Button, Codicon, jsx, jsxs, useState } from '#sdk'
 import { emit } from '#app/events.js'
 import { Art } from '#shared/ui/art.js'
 import { AsyncButton, PageHead } from '#shared/ui/page.js'
@@ -10,6 +10,7 @@ import { askDelete, DeleteDialog } from './delete/delete-dialog.js'
 import { FlashDialog } from './device/flash-dialog.js'
 import { installBlocked, startFlash } from './device/flash.js'
 import { flashLabel, useDeviceOps, writing } from './device/use-device-ops.js'
+import { DownloadDialog } from './install/download.jsx'
 import { Downloaded, gameChanges } from './install/downloaded.js'
 import { jobFor, running, useJobs } from './install/use-jobs.js'
 import { useUpdateCheck } from './install/use-updates.js'
@@ -82,9 +83,13 @@ function NewGameCard({ onNewGame }) {
 export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: null }, libraryError, hardwareOn, onPlay, onNewGame, onSetUpDevice, onMakeCover }) {
   const list = games.data?.games
   const folder = jsx(GamesFolder, { ctx, path: games.data?.gamesDir }, 'folder')
-  const changes = gameChanges(ctx)
+  const [dialog, open] = useState(null)
+  const [reviewing, setReviewing] = useState(null)
+  const changes = gameChanges(ctx, open)
+  const download = jsxs(Button, { onClick: event => open({ opener: event.currentTarget }), size: 'sm', variant: 'outline', children: [jsx(Codicon, { name: 'cloud-download', size: 14 }), 'Download'] }, 'download')
   const newGame = jsxs(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'add', size: 14 }), 'New game'] })
   const dialogs = [
+    dialog ? jsx(DownloadDialog, { ctx, initial: dialog, games: list ?? [], jobs, onPlay, onReview: setReviewing, close: () => { open(null); setReviewing(null) } }, 'download') : null,
     jsx(FlashDialog, { surface: 'shelf' }, 'flash'),
     jsx(DeleteDialog, { ctx }, 'delete'),
     jsx(FlashAnnouncer, { games: list ?? [], ops: device.ops }, 'announce')
@@ -103,7 +108,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
       onMakeCover,
       onPlay
     }, game.id)
-  const downloaded = jsx(Downloaded, { ctx, cards: (list ?? []).filter(game => game.section === 'downloaded').map(card), games: list ?? [], jobs }, 'downloaded')
+  const downloaded = jsx(Downloaded, { ctx, reviewing, cards: (list ?? []).filter(game => game.section === 'downloaded').map(card), games: list ?? [], jobs }, 'downloaded')
 
   const notice = libraryError ? jsx(Lede, { children: libraryError }) : null
 
@@ -142,7 +147,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
                 }),
                 jsx('div', {
                   className: 'cs-actions',
-                  children: jsx(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: 'Create a new game' })
+                  children: [download, jsx(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: 'Create a new game' }, 'create')]
                 }),
                 jsx('p', { className: 'cs-faint', children: 'Already have a GB Studio project? Ask Hermes to select it and it shows up here.' }),
                 folder
@@ -159,7 +164,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
   }
 
   return [
-    jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), jsx('span', { style: { display: 'contents' }, children: newGame }, 'new')] }, 'head'),
+    jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), download, jsx('span', { style: { display: 'contents' }, children: newGame }, 'new')] }, 'head'),
     notice ? jsx('div', { role: 'alert', children: notice }, 'err') : null,
     jsxs('section', {
       'aria-label': 'My games',

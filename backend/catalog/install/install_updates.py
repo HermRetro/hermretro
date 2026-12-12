@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ...system import paths
 from .. import game_card, layout, release, shelf_reads
-from . import install_check, install_git
+from . import install_check, install_git, install_github
 from .install_locks import changes_open
 from .install_source import Source, resolve
 
@@ -103,7 +103,11 @@ def _version(card: dict) -> str | None:
 
 def remote_tip(record: dict, *, allow_local: bool = False) -> tuple[Source, str]:
     source = resolve(record["source"], allow_local=allow_local)
-    return source, install_git.remote_commit(source)
+    if source.local:
+        raise ValueError("Local imports have no remote.")
+    return source, (install_github if source.url.startswith("https://github.com/") else install_git).remote_commit(
+        source
+    )
 
 
 def look(root: Path, *, allow_local: bool = False, known: dict | None = None) -> dict:
@@ -161,7 +165,8 @@ def _due(registry) -> list[Path]:
     for entry in registry.load()["games"].values():
         stored = entry.get("projectRoot") if isinstance(entry, dict) else None
         root = Path(stored) if isinstance(stored, str) else None
-        if root is None or not root.is_dir() or release.installed(root) is None:
+        record = release.installed(root) if root and root.is_dir() else None
+        if not record or record["source"].get("url", "").startswith("import:"):
             continue
         attempt = (cache.get(layout.game_identity(root) or "") or {}).get("attemptAt")
         if not isinstance(attempt, (int, float)) or now - attempt > FLOOR_SECONDS:

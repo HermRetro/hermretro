@@ -14,6 +14,7 @@ from . import freshness
 from . import game_card
 from . import game_cover
 from . import games
+from .install import install_archive, install_github
 from .install import install_build
 from .install import install_check
 from .install import install_git
@@ -85,6 +86,8 @@ __all__ = [
     "game_id",
     "game_project_file",
     "games",
+    "install_archive",
+    "install_github",
     "install_build",
     "install_check",
     "install_git",

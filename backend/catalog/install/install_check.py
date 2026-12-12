@@ -39,9 +39,16 @@ def take_payload(
     if problems:
         return None, problems
     rom = card.get("rom")
-    if rom not in layout.GAME_ROMS or not _regular(checkout / rom) or (checkout / "build").is_symlink():
+    unbuilt = mode != "game" and source_only(card)
+    if not unbuilt and (
+        rom not in layout.GAME_ROMS or not _regular(checkout / rom) or (checkout / "build").is_symlink()
+    ):
         return None, [_finding("NO_ROM", str(rom or "game.json"), "game.json does not name a ROM the game has.")]
-    taken = [name for name in GAME_FILES if _regular(checkout / name)] + [rom]
+    taken = [name for name in GAME_FILES if _regular(checkout / name)]
+    if unbuilt:
+        mode = "game+source"
+    else:
+        taken.append(rom)
     projects = [path.name for path in project_files(checkout)]
     if (problem := _kind_problem(card, projects)) is not None:
         return None, [problem]
@@ -108,7 +115,16 @@ def payload_bytes(game: Path) -> int:
     return total
 
 
-def check(game: Path, mode: str | None = None) -> dict:
+def source_only(card: dict) -> bool:
+    return (
+        card.get("romAvailable") is False
+        and card.get("sourceAvailable") is True
+        and "rom" not in card
+        and "romSha256" not in card
+    )
+
+
+def check(game: Path, mode: str | None = None, *, local: bool = False) -> dict:
     """``mode`` None: the mode ``take_payload`` took."""
     game = Path(game)
     problems, warnings = [], []
@@ -120,18 +136,36 @@ def check(game: Path, mode: str | None = None) -> dict:
     rom_info = None
     if not card_problems:
         rom = card.get("rom")
-        if mode == "game+source" and rom != canonical_rom(game):
+        if mode == "game+source" and not source_only(card) and rom != canonical_rom(game):
             problems.append(_finding("ROM_NAME", str(rom), f"The project builds {canonical_rom(game)}, not {rom}."))
         if mode == "game" and not _sha256_text(card.get("romSha256")):
             problems.append(_finding("NO_ROM_SHA", game_card.CARD_FILE, "game.json has no romSha256 for its ROM."))
         rom_info = _check_rom(game, rom, card, problems) if rom in layout.GAME_ROMS else None
         cover = game / game_card.COVER_FILE
-        if not _regular(cover):
+        if local and not cover.exists():
+            pass
+        elif not _regular(cover):
             problems.append(_finding("NO_COVER", game_card.COVER_FILE, "The game has no cover."))
         elif not (result := check_cover(cover))["ok"]:
             problems.append(_finding("COVER", game_card.COVER_FILE, result["problem"]))
     if mode == "game+source" and (missing := _missing_source(game, descriptor)):
         problems.append(_finding("NO_SOURCE", missing, f"The game's {missing}/ folder is missing."))
+    if mode == "game+source" and source_only(card) and descriptor is not None:
+        try:
+            if not isinstance(json.loads(descriptor.read_text(encoding="utf-8-sig")), dict):
+                raise ValueError
+        except (OSError, ValueError, RecursionError):
+            problems.append(
+                _finding(
+                    "BAD_PROJECT",
+                    descriptor.name,
+                    "The project file is not valid JSON.",
+                )
+            )
+        if descriptor.name.lower() == C_PROJECT_FILE and not any(
+            file.suffix.lower() in (".c", ".s") for file in (game / "src").rglob("*") if file.is_file()
+        ):
+            problems.append(_finding("NO_SOURCE", "src", "The project has no C or assembly source files."))
     plugins = game / "plugins"
     listed = (
         sorted(path.relative_to(game).as_posix() for path in plugins.rglob("*") if path.is_file())[:MAX_LISTED]

@@ -1,9 +1,7 @@
 import { host, jsx, jsxs } from '#sdk'
-import { RPC_GAME_GO_BACK, RPC_GAME_UPDATE } from '#app/rpc.js'
+import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_UPDATE } from '#app/rpc.js'
 import { Cartridge } from '#app/games/cartridge.js'
 import { ChoiceDialog } from './choice.js'
-import { LinkBox, useLinkReview } from './link-box.js'
-import { ReviewCard } from './review-card.js'
 import { jobFor, jobLabel, running, startJob } from './use-jobs.js'
 
 export async function changeGame(ctx, method, params) {
@@ -14,31 +12,14 @@ export async function changeGame(ctx, method, params) {
   }
 }
 
-export const gameChanges = ctx => ({
-  update: game => changeGame(ctx, RPC_GAME_UPDATE, { id: game.id }),
+export const gameChanges = (ctx, open) => ({
+  preview: (game, source = false) => open({ game, source }),
+  build: game => open({ game, build: true }),
+  remix: game => changeGame(ctx, RPC_GAME_INSTALL, { id: game.id, action: 'remix', commit: game.install.commit }),
+  update: game => changeGame(ctx, RPC_GAME_UPDATE, { updateId: game.id }),
   goBack: game => changeGame(ctx, RPC_GAME_GO_BACK, { id: game.id }),
-  reinstall: game => changeGame(ctx, RPC_GAME_UPDATE, { id: game.id, repair: true })
+  reinstall: game => changeGame(ctx, RPC_GAME_UPDATE, { updateId: game.id, repair: true })
 })
-
-function Read({ review }) {
-  const read = review.review
-
-  if (!read) {
-    return null
-  }
-
-  const error = read.error ?? (read.answer?.ok === false && !read.answer.problems ? read.answer.error : null)
-
-  if (error) {
-    return jsx('p', { className: 'cs-gtag bad', role: 'alert', children: error })
-  }
-
-  if (read.answer?.ok === false) {
-    return jsx('ul', { className: 'cs-dl-findings', role: 'alert', children: read.answer.problems.map(problem => jsx('li', { children: problem.message }, problem.message)) })
-  }
-
-  return null
-}
 
 function Installing({ job }) {
   return jsxs('article', {
@@ -62,19 +43,14 @@ function Announcer({ jobs, games }) {
   return jsx('div', { 'aria-live': 'polite', className: 'cs-sr', children: [...new Set(said)].join('. ') })
 }
 
-export function Downloaded({ ctx, cards = [], games, jobs }) {
-  const review = useLinkReview()
-  const answer = review.review?.answer?.ok ? review.review.answer : null
-  // An install shows as a card of its own when its review card is not on screen (after a reload, from another window).
-  const installing = Object.values(jobs).filter(job => job.kind === 'install' && running(job) && job.game !== answer?.id)
+export function Downloaded({ ctx, cards = [], games, jobs, reviewing }) {
+  const installing = Object.values(jobs).filter(job => job.kind === 'install' && running(job) && job.game !== reviewing)
 
   return jsxs('section', {
     'aria-label': 'Downloaded',
     className: 'cs-dl',
     children: [
-      jsxs('div', { className: 'cs-dl-head', children: [jsx('h3', { className: 'cs-dl-title', children: 'Downloaded' }), jsx(LinkBox, { review })] }),
-      jsx(Read, { review }),
-      answer ? jsx(ReviewCard, { ctx, answer, games, jobs, onClose: review.close }, `${review.review.link}:${answer.commit}`) : null,
+      cards.length || installing.length ? jsx('h3', { className: 'cs-dl-title', children: 'Downloaded' }) : null,
       cards.length || installing.length ? jsx('div', { className: 'cs-shelf', children: [...cards, ...installing.map(job => jsx(Installing, { job }, job.id))] }) : null,
       jsx(ChoiceDialog, { ctx, games, jobs }),
       jsx(Announcer, { games, jobs })

@@ -95,6 +95,8 @@ def build_state(root: Path, last: dict, artifacts: dict, built: float | None, *,
     if project.written_in_c(root):
         sources = freshness.c_source_digest(root, cached=True)
         return "changed" if pipeline.rom_state(root, last, sources)["problem"] else "ready"
+    if artifacts.get("shell"):
+        return "changed" if play.gb_studio_changed(root, artifacts["rom"], built, last, shelf=True) else "ready"
     return "changed" if freshness.sources_newer_than(root, built) else "ready"
 
 
@@ -116,6 +118,7 @@ def game_details(entry: dict, identifier: str, root: Path, artifacts: dict, stat
         "state": state,
         "section": game_section(root),
         "source": ownership.chat_allowed(root),
+        "imported": bool(release.imported(root)),
         "version": layout.game_version(root),
         "flash": None if state == "unchecked" else flash_rules.advisory(root, state, artifacts, entry.get("lastBuild")),
         "chat": chat if isinstance(chat, dict) else None,
@@ -219,12 +222,21 @@ def installed_from(root: Path, *, summary: bool = False) -> dict | None:
     if record is None:
         return None
     rom = (record.get("rom") or {}).get("path")
+    local = record["source"].get("url", "").startswith("import:")
     summary_fields = {
+        "local": local,
+        "origin": record["source"].get("ref") if local else record["source"].get("url"),
+        "branch": None if local else record["source"].get("ref"),
+        "subdir": record["source"].get("subdir"),
+        "buildAllowed": install_build.allowed(root) if record["mode"] == "game+source" else False,
+        "identity": layout.game_identity(root),
+        "version": game_card.load(root).get("gameVersion"),
+        "kind": record.get("kind"),
         "commit": record.get("commit"),
         "mode": record["mode"],
-        "update": install_updates.update_info(root),
+        "update": None if local else install_updates.update_info(root),
         "previous": install_previous.shown(root),
-        "repair": not (isinstance(rom, str) and (Path(root) / rom).is_file()),
+        "repair": release.missing_installed_rom(root, record),
     }
     if summary:
         return summary_fields
@@ -238,7 +250,6 @@ def installed_from(root: Path, *, summary: bool = False) -> dict | None:
         "edited": release.local_edits(root) is True,
         "romSha256": (record.get("rom") or {}).get("sha256"),  # what the install checked, the author's romSha256
         "testBuild": install_build.test_build(root),
-        "buildAllowed": install_build.allowed(root) if record["mode"] == "game+source" else False,
     }
 
 

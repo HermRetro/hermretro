@@ -286,6 +286,7 @@ class GamesRpc(unittest.TestCase):
                 "job",
                 "section",
                 "source",
+                "imported",
                 "flash",
                 "deviceOp",
             },
