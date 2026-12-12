@@ -117,6 +117,18 @@ async function history(run, readJson, signal) {
   return records;
 }
 
+// Use the latest attempt, not the first successful download. Older setup versions
+// recorded only successful digests. An undated or unfinished retry must preserve the file.
+function expired(record, sha, attempts) {
+  if (!(Date.parse(record.completedAt) < Date.now() - retention)) return false;
+  return attempts.every((other) => {
+    if (other.record === record) return true;
+    const attempted = other.item.archiveSha256 ?? other.item.provenance?.sha256;
+    if (digest.test(attempted) && attempted !== sha) return true;
+    return Date.parse(other.record.completedAt) < Date.parse(record.startedAt);
+  });
+}
+
 async function obsolete(run, targets, replacements, readJson, signal) {
   const pins = new Set([...Object.values(GBDK_RELEASES), ...Object.values(UV_RELEASES)].map((r) => r.sha256));
   const candidates = new Set();
@@ -148,7 +160,8 @@ async function obsolete(run, targets, replacements, readJson, signal) {
         item.status === "prepared" &&
         source?.type === "official-release" &&
         source.archive === release.archive &&
-        candidates.has(source.sha256)
+        candidates.has(source.sha256) &&
+        expired(record, source.sha256, attempts)
       ) {
         await discard(
           run,
@@ -163,13 +176,7 @@ async function obsolete(run, targets, replacements, readJson, signal) {
         item.status !== "failed" ||
         !item.failedPartial ||
         !candidates.has(sha) ||
-        !(Date.parse(record.completedAt) < Date.now() - retention)
-      )
-        continue;
-      if (
-        attempts.some(
-          (other) => other.record !== record && (!other.item.archiveSha256 || other.item.archiveSha256 === sha),
-        )
+        !expired(record, sha, attempts)
       )
         continue;
       await discard(

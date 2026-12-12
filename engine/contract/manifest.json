@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 360,
  "symlink_count": 0,
- "total_bytes": 35499383,
+ "total_bytes": 35499841,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".lock": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "68f6cfaacbb663e4b7a3b524f6359240bb55cce1eb04a063a05ed1557853a559",
+ "aggregate_sha256": "3ab3ed3d24f1287645c01db3664fd8e75f98b9f02c9a6ea5235914c7069888af",
  "entries": [
   {
    "path": "LICENSE",
@@ -610,9 +610,9 @@
   {
    "path": "scripts/setup-cleanup.mjs",
    "type": "file",
-   "size": 8769,
+   "size": 9227,
    "mode": "0o644",
-   "sha256": "05bfadfb014924cb808a4f6a6bbaeb557da08c137297c0866806abd104e65eff"
+   "sha256": "1dcb5003aa714e42b2816f58b959147cd735c8ff9a14746f6fa0f7b292913a21"
   },
   {
    "path": "scripts/setup-compiler.mjs",

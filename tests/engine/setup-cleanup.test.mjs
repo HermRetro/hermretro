@@ -147,6 +147,7 @@ async function oldRun(f, status, entry, days = 31) {
     platform,
     runId,
     status,
+    startedAt: new Date(Date.now() - days * 86400000 - 10000).toISOString(),
     completedAt: new Date(Date.now() - days * 86400000).toISOString(),
     components: [{ id: "uv", stageRoot, destination: f.tools, ...entry }],
   };
@@ -157,18 +158,22 @@ test("only a superseded archive supported by a completed journal and matching co
   const f = await fixture(t);
   const file = (name) => path.join(f.root, "downloads", hash(name) + "-" + f.release.archive);
   f.beforeVerification = async () => {
-    for (const name of ["old", "changed", "unknown", "paused"]) {
+    for (const name of ["old", "changed", "unknown", "paused", "recent", "retried", "reinstalled"]) {
       await writeFile(file(name), name === "changed" ? "edited" : name);
+      const prepared = {
+        status: "prepared",
+        provenance: { type: "official-release", archive: f.release.archive, sha256: hash(name) },
+      };
       if (name !== "unknown")
-        await oldRun(f, name === "paused" ? "cancelled" : "complete", {
-          status: "prepared",
-          provenance: { type: "official-release", archive: f.release.archive, sha256: hash(name) },
-        });
+        await oldRun(f, name === "paused" ? "cancelled" : "complete", prepared, name === "recent" ? 1 : 31);
+      if (name === "retried") await oldRun(f, "partial", { status: "failed", archiveSha256: hash(name) }, 1);
+      if (name === "reinstalled") await oldRun(f, "complete", prepared, 1);
     }
   };
   assert.equal((await f.run()).status, "complete");
   assert.equal(existsSync(file("old")), false);
-  for (const name of ["changed", "unknown", "paused"]) assert.ok(existsSync(file(name)));
+  for (const name of ["changed", "unknown", "paused", "recent", "retried", "reinstalled"])
+    assert.ok(existsSync(file(name)));
   assert.ok(existsSync(f.archive));
 });
 
@@ -177,6 +182,9 @@ test("failed partial expiry requires exact identity, age, a retired pin and no r
   const names = ["old", "recent", "changed", "resumed", "current", "legacy"];
   const file = (name) => path.join(f.root, "partial", hash(name));
   f.beforeVerification = async () => {
+    // Neither a legacy success on another pin nor an earlier unidentifiable failure resumed these files.
+    await oldRun(f, "complete", { status: "prepared", provenance: { sha256: hash("unrelated") } }, 3);
+    await oldRun(f, "partial", { status: "failed" }, 40);
     for (const name of names) {
       await writeFile(file(name), "prefix");
       const proof = await failedPartial(f.root, hash(name), await lstat(file(name)));
