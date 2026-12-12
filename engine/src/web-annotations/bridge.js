@@ -521,11 +521,31 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
     }
   };
   // The official player and the host API may initialize after this module.
-  window.setInterval(() => {
-    void tryAttach();
-  }, 500);
+  let attachTimer = null;
+  const startAttachPoll = () => {
+    if (attachTimer === null && active && !document.hidden) {
+      attachTimer = window.setInterval(() => {
+        void tryAttach();
+      }, 500);
+    }
+  };
+  const stopAttachPoll = () => {
+    if (attachTimer !== null) {
+      window.clearInterval(attachTimer);
+      attachTimer = null;
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopAttachPoll();
+    else {
+      void tryAttach();
+      startAttachPoll();
+    }
+  });
+  startAttachPoll();
   window.addEventListener("pagehide", () => {
     active = false;
+    stopAttachPoll();
     disconnectPlayer?.();
     disconnectPlayer = null;
     dispose?.();

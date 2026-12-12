@@ -99,7 +99,7 @@ export function mountColorRail(root, make) {
     image.setAttribute("aria-hidden", "true");
     image.draggable = false;
     image.decoding = "async";
-    image.src = new URL(`./chromatic-${color.id}.${color.id === "supply-co" ? "png" : "webp"}`, import.meta.url).href;
+    image.src = new URL(`./chromatic-${color.id}.webp`, import.meta.url).href;
     if (color.id === "supply-co") image.style.cssText = "top:-16.37%;left:-66.3%;width:230.55%;height:135.02%";
     return image;
   };

@@ -36,6 +36,8 @@ export function compilerDependenciesValid(files) {
     files: [{ path: "out/cli/gb-studio-cli.js", bytes: 0, sha256: "0".repeat(64) }, ...files],
   });
 }
+const COMPILER_HASH_CACHE = new Map();
+
 // Re-resolved before and after reading: a new preferred candidate invalidates a prepared write even when the old one
 // is unchanged. No project JS, compiler, patch function or resolver runs.
 export async function observeReviewedCompiler(projectRoot, profiles, configuredRoot, dependencies = []) {
@@ -71,7 +73,8 @@ export async function observeReviewedCompiler(projectRoot, profiles, configuredR
     for (const relative of [...names].sort()) {
       const filename = path.join(root, ...relative.split("/"));
       const before = await lstat(filename);
-      rows.push([relative, identity(before)]);
+      const beforeIdentity = identity(before);
+      rows.push([relative, beforeIdentity]);
       if (
         !before.isFile() ||
         before.isSymbolicLink() ||
@@ -83,9 +86,18 @@ export async function observeReviewedCompiler(projectRoot, profiles, configuredR
         (await realpath(filename)) !== filename
       )
         return incomplete("Unsafe or excessive reviewed compiler input");
+      const cacheKey = `${filename}\0${beforeIdentity}`;
+      const cached = COMPILER_HASH_CACHE.get(cacheKey);
+      if (cached !== undefined) {
+        totalBytes += cached.bytes;
+        const observation = { bytes: cached.bytes, sha256: cached.sha256, identity: beforeIdentity };
+        reads.set(relative, observation);
+        rows.push([relative, observation]);
+        continue;
+      }
       const handle = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW);
       try {
-        if (identity(await handle.stat()) !== identity(before))
+        if (identity(await handle.stat()) !== beforeIdentity)
           return incomplete("Reviewed compiler input changed before reading");
         const buffer = Buffer.alloc(before.size + 1);
         let length = 0;
@@ -101,7 +113,7 @@ export async function observeReviewedCompiler(projectRoot, profiles, configuredR
         if (
           bytes.length !== before.size ||
           totalBytes > MAX_TOTAL_BYTES ||
-          identity(before) !== identity(after) ||
+          beforeIdentity !== identity(after) ||
           identity(after) !== identity(afterPath) ||
           (await realpath(filename)) !== filename
         )
@@ -111,6 +123,8 @@ export async function observeReviewedCompiler(projectRoot, profiles, configuredR
           sha256: createHash("sha256").update(bytes).digest("hex"),
           identity: identity(after),
         };
+        if (COMPILER_HASH_CACHE.size >= 64) COMPILER_HASH_CACHE.clear();
+        COMPILER_HASH_CACHE.set(cacheKey, { bytes: observation.bytes, sha256: observation.sha256 });
         reads.set(relative, observation);
         rows.push([relative, observation]);
       } finally {

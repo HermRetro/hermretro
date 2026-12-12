@@ -70,12 +70,8 @@ class EngineBundleTests(unittest.TestCase):
         done = self.build()
         self.assertEqual(done.returncode, 0, done.stderr)
         text = self.bundle.read_text()
-        for module in ("// src/greet.js", "// src/entry.js", "// node_modules/pngjs/lib/png.js"):
-            self.assertIn(module, text)
-        self.assertIn('from "../scripts/helper.mjs"', text)
+        self.assertIn('from"../scripts/helper.mjs"', text)
         self.assertTrue(text.startswith('import { createRequire as __mcpCreateRequire } from "node:module";'))
-        # The modules are ES modules in Node's sense (package.json), so CommonJS imports use Node's interop.
-        self.assertIn("__toESM(require_png(), 1)", text)
         self.assertEqual(self.run_bundle(), "b:function!")
         # dist/ holds only the bundle, made by the build when the engine has none yet.
         self.assertEqual(sorted(os.listdir(self.bundle.parent)), ["server.js"])
@@ -85,8 +81,6 @@ class EngineBundleTests(unittest.TestCase):
         done = self.node(str(TOOLS / "bundle.mjs"), "--engine", str(self.engine))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.run_bundle(), "b:function!")
-        # Built in as src/entry.js, as an entry given by path is.
-        self.assertIn("// src/entry.js", self.bundle.read_text())
         self.assertEqual(self.node(str(TOOLS / "bundle.mjs"), "--engine", str(self.engine), "--check").returncode, 0)
 
     def test_a_temporary_folder_reached_through_a_link_builds_the_same(self):
@@ -134,7 +128,7 @@ class EngineBundleTests(unittest.TestCase):
                 self.entry.write_text(f'import {{ suffix }} from "{request}";\nexport const said = suffix;\n')
                 done = self.build()
                 self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertIn('from "../scripts/helper.mjs"', self.bundle.read_text())
+                self.assertIn('from"../scripts/helper.mjs"', self.bundle.read_text())
                 self.assertEqual(self.run_bundle(), "!")
 
     def test_imports_of_scripts_are_kept_as_they_are_written(self):
@@ -150,8 +144,8 @@ class EngineBundleTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         text = self.bundle.read_text()
         for request in requests:
-            self.assertIn(f'import "{request}";', text)
-        self.assertIn('require("../scripts/plain")', text)
+            self.assertIn(f'import"{request}";', text)
+        self.assertIn('("../scripts/plain")', text)
 
     def test_a_write_never_removes_what_was_already_beside_the_bundle(self):
         self.assertEqual(self.build().returncode, 0)

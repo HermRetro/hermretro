@@ -58,27 +58,48 @@ export async function cSourcePaths(root, inputs) {
 /** Copies what the build reads into `staging`, hashing each file as it is copied: their paths with / and SHA-256.
  * `descriptor` is the project file's name in the game's folder, which the copy keeps. */
 export async function stageCSources(root, staging, descriptor) {
-  const files = [];
-  let total = 0;
-  for (const { relative, name, size } of await cSourcePaths(root, [descriptor, "src", "assets"])) {
+  const listed = await cSourcePaths(root, [descriptor, "src", "assets"]);
+  let estimatedTotal = 0;
+  const directories = new Set();
+  for (const { relative, name, size } of listed) {
     if (size > C_SOURCE_LIMITS.fileBytes) {
       throw invalidSources(
         `${name} is larger than ${C_SOURCE_LIMITS.fileBytes} bytes, a C build's limit for one file.`,
         name,
       );
     }
-    const bytes = await readRegularBytes(path.join(root, relative), C_SOURCE_LIMITS.fileBytes, name);
-    total += bytes.length;
-    if (total > C_SOURCE_LIMITS.totalBytes) {
+    estimatedTotal += size;
+    if (estimatedTotal > C_SOURCE_LIMITS.totalBytes) {
       throw invalidSources(
         `gbdk.json, src/ and assets/ hold more than ${C_SOURCE_LIMITS.totalBytes} bytes, a C build's limit.`,
       );
     }
-    const destination = path.join(staging, relative);
-    await mkdir(path.dirname(destination), { recursive: true });
-    await writeFile(destination, bytes, { flag: "wx" });
-    files.push({ path: name, sha256: createHash("sha256").update(bytes).digest("hex") });
+    directories.add(path.dirname(path.join(staging, relative)));
   }
+  await Promise.all([...directories].map((dir) => mkdir(dir, { recursive: true })));
+  const files = new Array(listed.length);
+  let total = 0;
+  let next = 0;
+  const workers = Math.max(1, Math.min(8, listed.length));
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (true) {
+        const index = next;
+        if (index >= listed.length) return;
+        next += 1;
+        const { relative, name } = listed[index];
+        const bytes = await readRegularBytes(path.join(root, relative), C_SOURCE_LIMITS.fileBytes, name);
+        total += bytes.length;
+        if (total > C_SOURCE_LIMITS.totalBytes) {
+          throw invalidSources(
+            `gbdk.json, src/ and assets/ hold more than ${C_SOURCE_LIMITS.totalBytes} bytes, a C build's limit.`,
+          );
+        }
+        await writeFile(path.join(staging, relative), bytes, { flag: "wx" });
+        files[index] = { path: name, sha256: createHash("sha256").update(bytes).digest("hex") };
+      }
+    }),
+  );
   return files.sort((left, right) => byUtf8(left.path, right.path));
 }
 

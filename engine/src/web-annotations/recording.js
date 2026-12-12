@@ -89,6 +89,25 @@ export function mountRecordingControl(
       ". Keep the preview visible while recording.";
     if (button.getAttribute("aria-description") !== description) button.setAttribute("aria-description", description);
   };
+  let elapsedTimer = null;
+  const stopElapsedTimer = () => {
+    if (elapsedTimer !== null) {
+      clearInterval(elapsedTimer);
+      elapsedTimer = null;
+    }
+  };
+  const syncElapsedTimer = (running) => {
+    if (running && !disposed) {
+      if (elapsedTimer === null) {
+        elapsedTimer = setInterval(() => {
+          if (recording.state === "recording" || recording.state === "stopping") refreshElapsed();
+          else stopElapsedTimer();
+        }, 250);
+      }
+    } else {
+      stopElapsedTimer();
+    }
+  };
   const refreshControls = (state = recording.state) => {
     const active = state === "recording";
     const label = active ? "Stop recording" : state === "stopping" ? "Finishing recording" : "Record video";
@@ -110,6 +129,7 @@ export function mountRecordingControl(
     if (badge.hidden) button.setAttribute("aria-description", "Keep the preview visible while recording.");
     if (lastCapture) lastCapture.disabled = disposed || !latest || !!pending || takingScreenshot;
     if (!badge.hidden) refreshElapsed();
+    syncElapsedTimer(!badge.hidden);
   };
   const releaseLocalUrls = (capture) => {
     if (capture.mediaUrl) URL.revokeObjectURL(capture.mediaUrl);
@@ -470,9 +490,6 @@ export function mountRecordingControl(
   toast.addEventListener("pointerleave", left);
   toast.addEventListener("focusin", focused);
   toast.addEventListener("focusout", blurred);
-  const timer = setInterval(() => {
-    if (recording.state === "recording" || recording.state === "stopping") refreshElapsed();
-  }, 250);
   const beforeUnload = (event) => {
     if (recording.state === "recording" || recording.state === "stopping" || takingScreenshot || pending) {
       event.preventDefault();
@@ -500,7 +517,7 @@ export function mountRecordingControl(
     dispose() {
       if (disposed) return;
       disposed = true;
-      clearInterval(timer);
+      stopElapsedTimer();
       clearDismissTimer();
       controller.dispose();
       recording.dispose();

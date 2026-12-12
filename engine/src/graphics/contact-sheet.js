@@ -147,44 +147,68 @@ function drawText(image, x, y, text, maxWidth, color, scale) {
 }
 function compositeFrame(canvas, source, previous, left, top, magnification, highlightChanges) {
   let changedPixels = 0;
-  for (let sourceY = 0; sourceY < source.height; sourceY += 1) {
-    for (let sourceX = 0; sourceX < source.width; sourceX += 1) {
-      const offset = (source.width * sourceY + sourceX) * 4;
+  const srcData = source.data;
+  const prevData = previous?.data;
+  const dstData = canvas.data;
+  const dstStride = canvas.width * 4;
+  const srcWidth = source.width;
+  const srcHeight = source.height;
+  for (let sourceY = 0; sourceY < srcHeight; sourceY += 1) {
+    const baseY = top + sourceY * magnification;
+    for (let sourceX = 0; sourceX < srcWidth; sourceX += 1) {
+      const offset = (srcWidth * sourceY + sourceX) * 4;
+      const sr = srcData[offset];
+      const sg = srcData[offset + 1];
+      const sb = srcData[offset + 2];
+      const sa = srcData[offset + 3];
       const changed =
-        previous !== undefined &&
-        (source.data[offset] !== previous.data[offset] ||
-          source.data[offset + 1] !== previous.data[offset + 1] ||
-          source.data[offset + 2] !== previous.data[offset + 2] ||
-          source.data[offset + 3] !== previous.data[offset + 3]);
+        prevData !== undefined &&
+        (sr !== prevData[offset] ||
+          sg !== prevData[offset + 1] ||
+          sb !== prevData[offset + 2] ||
+          sa !== prevData[offset + 3]);
       if (changed) changedPixels += 1;
-      const alpha = (source.data[offset + 3] ?? 255) / 255;
-      const red = Math.round((source.data[offset] ?? 0) * alpha + CARD_COLOR[0] * (1 - alpha));
-      const green = Math.round((source.data[offset + 1] ?? 0) * alpha + CARD_COLOR[1] * (1 - alpha));
-      const blue = Math.round((source.data[offset + 2] ?? 0) * alpha + CARD_COLOR[2] * (1 - alpha));
-      const color =
-        changed && highlightChanges
-          ? [
-              Math.round(red * 0.45 + CHANGE_ACCENT[0] * 0.55),
-              Math.round(green * 0.45 + CHANGE_ACCENT[1] * 0.55),
-              Math.round(blue * 0.45 + CHANGE_ACCENT[2] * 0.55),
-              255,
-            ]
-          : [red, green, blue, 255];
-      fillRectangle(
-        canvas,
-        left + sourceX * magnification,
-        top + sourceY * magnification,
-        magnification,
-        magnification,
-        color,
-      );
+      let red = sr;
+      let green = sg;
+      let blue = sb;
+      if (sa !== 255) {
+        const alpha = sa / 255;
+        const inv = 1 - alpha;
+        red = Math.round(sr * alpha + CARD_COLOR[0] * inv);
+        green = Math.round(sg * alpha + CARD_COLOR[1] * inv);
+        blue = Math.round(sb * alpha + CARD_COLOR[2] * inv);
+      }
+      if (changed && highlightChanges) {
+        red = Math.round(red * 0.45 + CHANGE_ACCENT[0] * 0.55);
+        green = Math.round(green * 0.45 + CHANGE_ACCENT[1] * 0.55);
+        blue = Math.round(blue * 0.45 + CHANGE_ACCENT[2] * 0.55);
+      }
+      const baseX = left + sourceX * magnification;
+      for (let dy = 0; dy < magnification; dy += 1) {
+        const y = baseY + dy;
+        if (y < 0 || y >= canvas.height) continue;
+        const rowOffset = y * dstStride;
+        for (let dx = 0; dx < magnification; dx += 1) {
+          const x = baseX + dx;
+          if (x < 0 || x >= canvas.width) continue;
+          const out = rowOffset + x * 4;
+          dstData[out] = red;
+          dstData[out + 1] = green;
+          dstData[out + 2] = blue;
+          dstData[out + 3] = 255;
+        }
+      }
     }
   }
   return changedPixels;
 }
 function chromaticCorrectImage(image) {
-  for (let offset = 0; offset < image.data.length; offset += 4) {
-    image.data.set(chromaticDisplayColor(image.data[offset], image.data[offset + 1], image.data[offset + 2]), offset);
+  const data = image.data;
+  for (let offset = 0; offset < data.length; offset += 4) {
+    const [r, g, b] = chromaticDisplayColor(data[offset], data[offset + 1], data[offset + 2]);
+    data[offset] = r;
+    data[offset + 1] = g;
+    data[offset + 2] = b;
   }
   return image;
 }

@@ -30,7 +30,7 @@ class ShippedSkins(unittest.TestCase):
         modretro |= {f"transparent-{tint}" for tint in ("green", "red", "smoke", "purple")}
         self.assertLessEqual(modretro, set(listed))
         self.assertEqual((listed["midnight"]["name"], listed["midnight"]["background"]), ("Midnight", "#4e4f55"))
-        self.assertEqual(listed["supply-co"]["image"].name, "skin.png")
+        self.assertEqual(listed["supply-co"]["image"].name, "skin.webp")
 
     def test_the_engine_finds_every_finish_it_lists_in_the_skin_folders(self):
         # The engine's preview and live-feed window read chromatic-<id>.<ext> as player/skins/<id>/skin.<ext>.
@@ -39,7 +39,7 @@ class ShippedSkins(unittest.TestCase):
         )
         listed = re.search(r"const DEVICE_IMAGES = \[([^\]]+)\]", module).group(1)
         for skin_id in re.findall(r'"([a-z0-9-]+)"', listed):
-            image = "skin.png" if skin_id == "supply-co" else "skin.webp"
+            image = "skin.webp"
             self.assertTrue((skins.SKINS_DIR / skin_id / image).is_file(), f"player/skins/{skin_id}/{image}")
 
     def test_every_shipped_skin_image_is_a_webp_or_png(self):
@@ -98,7 +98,7 @@ class AFolderOfSkins(unittest.TestCase):
         # A declared canvas without pixels cannot display a finish.
         empty_webp = b"WEBPVP8X" + (10).to_bytes(4, "little") + bytes(10)
         empty_webp = b"RIFF" + len(empty_webp).to_bytes(4, "little") + empty_webp
-        png = (skins.paths.SKINS_DIR / "supply-co" / "skin.png").read_bytes()
+        png = (skins.paths.ART_DIR / "cart-hermretro.png").read_bytes()
         for name, data in (
             ("skin.webp", reference[:16]),
             ("skin.webp", empty_webp),

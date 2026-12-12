@@ -65,8 +65,28 @@ function forget(where) {
   if (!leftovers.size) process.off("SIGINT", stopped).off("SIGTERM", stopped);
 }
 
-// ModRetro's options, unchanged except that the build never writes (the caller does) and reads no tsconfig.json:
-// the engine has none, and the build's temporary folder may stand below a folder that has one.
+// Deduplicate identical nested ajv@8.x installs (ajv-formats vs @modelcontextprotocol/sdk) so only one copy bundles.
+function dedupeAjvPlugin(stage) {
+  const sdkAjv = path.join(stage, "node_modules", "@modelcontextprotocol", "sdk", "node_modules", "ajv");
+  return {
+    name: "dedupe-ajv",
+    setup(build) {
+      if (!existsSync(path.join(sdkAjv, "package.json"))) return;
+      build.onResolve({ filter: /^ajv(\/.*)?$/ }, (args) => {
+        if (!args.resolveDir.includes(`${path.sep}ajv-formats`)) return null;
+        const subpath = args.path === "ajv" ? "dist/ajv.js" : args.path.slice(4);
+        const direct = path.join(sdkAjv, subpath);
+        for (const candidate of [direct, `${direct}.js`, path.join(direct, "index.js")]) {
+          if (existsSync(candidate) && !lstatSync(candidate).isDirectory()) return { path: candidate };
+        }
+        return null;
+      });
+    },
+  };
+}
+
+// ModRetro's options, unchanged except that the build never writes (the caller does), minifies the bundle, and reads
+// no tsconfig.json: the engine has none, and the build's temporary folder may stand below a folder that has one.
 function options(stage) {
   return {
     absWorkingDir: stage,
@@ -74,6 +94,7 @@ function options(stage) {
     outfile: "dist/server.js",
     allowOverwrite: true,
     bundle: true,
+    minify: true,
     platform: "node",
     format: "esm",
     target: "node22",
@@ -82,6 +103,7 @@ function options(stage) {
     sourcemap: false,
     // These dependency-free helpers resolve assets relative to their own files.
     external: [path.join(stage, "scripts", "*")],
+    plugins: [dedupeAjvPlugin(stage)],
     banner: { js: 'import { createRequire as __mcpCreateRequire } from "node:module"; const require = __mcpCreateRequire(import.meta.url);' },
     legalComments: "inline",
     logLevel: "silent",

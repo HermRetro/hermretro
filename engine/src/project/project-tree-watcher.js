@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import { lstatSync, readdirSync, watch } from "node:fs";
 import path from "node:path";
 
+const OBSERVED_TOP_FOLDERS = new Set(["project", "assets", "plugins"]);
+
 function vanishedProjectTreeEntry(error) {
   return typeof error === "object" && error !== null && (error.code === "ENOENT" || error.code === "ENOTDIR");
 }
@@ -57,10 +59,13 @@ class ProjectTreeWatcher extends EventEmitter {
       this.#forget(folder);
       return;
     }
+    const atRoot = folder === this.#root;
     for (const entry of entries) {
       const file = path.join(folder, entry.name);
       if (report) this.#report("rename", file);
-      if (entry.isDirectory() && !this.#folders.has(file)) this.#watchFolder(file, report);
+      if (entry.isDirectory() && !this.#folders.has(file) && (!atRoot || OBSERVED_TOP_FOLDERS.has(entry.name))) {
+        this.#watchFolder(file, report);
+      }
     }
   }
   // Node names an event about the folder itself by the folder's own name; such an event, or one from a folder no
@@ -82,7 +87,8 @@ class ProjectTreeWatcher extends EventEmitter {
       const known = this.#folders.get(file);
       if (known && !sameProjectTreeFolder(known, current)) this.#forget(file);
       this.#report(eventType, file);
-      if (current && !this.#folders.has(file)) this.#watchFolder(file, true);
+      const shouldRecurse = folder !== this.#root || OBSERVED_TOP_FOLDERS.has(name.toString());
+      if (current && !this.#folders.has(file) && shouldRecurse) this.#watchFolder(file, true);
     } catch (error) {
       this.#fail(error);
     }

@@ -476,13 +476,27 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
   listen(window, "pointerdown", () => remoteInput?.cancel("human_input"), true);
   listen(window, "gamepadconnected", () => remoteInput?.unknownHuman());
   listen(window, "gamepaddisconnected", () => remoteInput?.unknownHuman());
+  let poll = null;
+  const startPoll = () => {
+    if (poll === null && !disposed && !document.hidden) poll = window.setInterval(refresh, 150);
+  };
+  const stopPoll = () => {
+    if (poll !== null) {
+      window.clearInterval(poll);
+      poll = null;
+    }
+  };
   listen(document, "visibilitychange", () => {
     if (document.hidden) {
+      stopPoll();
       releaseInputs();
       cancelToolbarPointer();
+    } else {
+      refresh();
+      startPoll();
     }
   });
-  const poll = window.setInterval(refresh, 150);
+  startPoll();
   refresh();
   return {
     setAnnotations(value) {
@@ -548,7 +562,7 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
       disposed = true;
       for (const cleanup of cleanups) cleanup();
       for (const timer of timers) clearTimeout(timer);
-      window.clearInterval(poll);
+      stopPoll();
       view.destroy();
     },
   };
