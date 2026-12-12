@@ -66,12 +66,12 @@ class Rehearsal(unittest.TestCase):
         workflow = self.repo / ".github/workflows/ci.yml"
         workflow.parent.mkdir(parents=True)
         workflow.write_text(f"env:\n  HERMES_REF: {'a' * 40}\n")
-        self.old = self.commit("0.0.15", "initial")
-        self.git("tag", "v0.0.15")
+        self.old = self.commit("87.43.15", "initial")
+        self.git("tag", "v87.43.15")
         self.git("switch", "-q", "-c", "dev")
-        self.sha = self.commit("0.0.16", "feat(testing): safer releases (#1)")
+        self.sha = self.commit("87.43.16", "feat(testing): safer releases (#1)")
         self.git("push", "-q", "origin", "main", "dev", "--tags")
-        self.made = {"v0.0.15": dict(tag_name="v0.0.15", draft=False, prerelease=False, published_at="then")}
+        self.made = {"v87.43.15": dict(tag_name="v87.43.15", draft=False, prerelease=False, published_at="then")}
         self.evidence = {"qualification": dict(id=100, attempt=1, jobs={"Release ready": [1, 1]})}
         self.actions = []
 
@@ -126,7 +126,7 @@ class Rehearsal(unittest.TestCase):
             SimpleNamespace(
                 command=command,
                 rc=rc,
-                tag="v0.0.16-rc.1" if rc else "v0.0.16",
+                tag="v87.43.16-rc.1" if rc else "v87.43.16",
                 wait=False,
                 retry_infra=False,
                 hermes_python="python",
@@ -142,21 +142,20 @@ class Rehearsal(unittest.TestCase):
         self.operate("prepare")
         self.assertEqual(self.actions, ["draft"])
         self.assertEqual(release.remote.refs()[release.remote.MAIN], self.old)
-        self.assertNotIn("refs/tags/v0.0.16", release.remote.refs())
-        self.assertIn("* feat(testing): safer releases (#1)", self.made["v0.0.16"]["body"])
+        self.assertNotIn("refs/tags/v87.43.16", release.remote.refs())
+        self.assertIn("* feat(testing): safer releases (#1)", self.made["v87.43.16"]["body"])
         self.operate("publish")
         self.operate("publish")
         self.assertEqual(self.actions, ["draft", "install", "publish"])
         refs = release.remote.refs()
-        self.assertEqual(refs["refs/tags/v0.0.16"], self.sha)
+        self.assertEqual(refs["refs/tags/v87.43.16"], self.sha)
         self.assertEqual(refs[release.remote.MAIN], self.sha)
         self.assertFalse(any("release-candidates/" in key for key in refs))
 
     def test_new_dev_commit_does_not_move_a_frozen_candidate(self):
         self.operate()
-        other = self.commit("0.0.16", "fix(other): later")
+        other = self.commit("87.43.16", "fix(other): later")
         self.git("push", "-q", "origin", "dev")
-        self.git("checkout", "-q", "--detach", self.sha)
         self.operate("publish")
         refs = release.remote.refs()
         self.assertEqual(refs[release.remote.DEV], other)
@@ -166,12 +165,12 @@ class Rehearsal(unittest.TestCase):
         self.operate(rc=True)
         self.operate("publish", rc=True)
         refs = release.remote.refs()
-        self.assertEqual(refs["refs/tags/v0.0.16-rc.1"], self.sha)
+        self.assertEqual(refs["refs/tags/v87.43.16-rc.1"], self.sha)
         self.assertEqual(refs[release.remote.MAIN], self.old)
 
     def test_substituted_draft_and_changed_run_attempt_fail_before_promotion(self):
         self.operate()
-        item = self.made["v0.0.16"]
+        item = self.made["v87.43.16"]
         for key, bad in (
             ("target_commitish", self.old),
             ("prerelease", True),
@@ -193,7 +192,7 @@ class Rehearsal(unittest.TestCase):
             self.assertRaises(release.Stop),
         ):
             self.operate("publish")
-        self.assertTrue(self.made["v0.0.16"]["draft"])
+        self.assertTrue(self.made["v87.43.16"]["draft"])
         self.assertEqual(release.remote.refs()[release.remote.MAIN], self.sha)
         self.operate("publish")
         self.assertEqual(self.actions, ["draft", "install", "publish"])
@@ -203,7 +202,7 @@ class Rehearsal(unittest.TestCase):
         refs = release.remote.refs()
         tip = refs[release.remote.CONTROL]
         state = release.remote.journal(tip)
-        self.git("push", "-q", "origin", f"{self.old}:refs/tags/v0.0.16")
+        self.git("push", "-q", "origin", f"{self.old}:refs/tags/v87.43.16")
         with self.assertRaises(release.Stop):
             release.remote.promote(tip, state)
         after = release.remote.refs()
@@ -247,7 +246,7 @@ class Rehearsal(unittest.TestCase):
 
     def test_repeated_prepare_does_not_accept_a_changed_draft(self):
         self.operate()
-        self.made["v0.0.16"]["body"] = "edited"
+        self.made["v87.43.16"]["body"] = "edited"
         with self.assertRaises(release.Stop):
             self.operate("prepare")
 
@@ -277,10 +276,10 @@ class Rehearsal(unittest.TestCase):
 
     def test_recovery_restores_runtime_and_keeps_current_automation_and_version_direction(self):
         with mock.patch.object(release.recovery, "RUNTIME", ("plugin.yaml",)):
-            release.recovery.stage(self.repo, self.old, "0.0.17", release.with_version)
-        self.assertIn("version: 0.0.17", self.git("show", ":plugin.yaml"))
+            release.recovery.stage(self.repo, self.old, "87.43.17", release.with_version)
+        self.assertIn("version: 87.43.17", self.git("show", ":plugin.yaml"))
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "plugin.yaml")
-        self.assertEqual(self.git("rev-parse", "v0.0.15"), self.old)
+        self.assertEqual(self.git("rev-parse", "v87.43.15"), self.old)
 
     def test_failed_assertion_does_not_trigger_a_new_workflow(self):
         failed = dict(id=1, event="push", html_url="one", run_attempt=1, status="completed", conclusion="failure")
