@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 eb6f2e3319b155a7a0791d9b2a0efe5e658acedd0c31041eecb7c1adf9363a93
- * body: sha256 536e1ad3fad320526ea1cbd7fd5c1e8e4da91476d61318fc90d6b89fbb99e17f
+ * sources: sha256 daceda1ad0337bfe2ab156f2f6728173fdb432cfc7deb52c47c342d59d8332c9
+ * body: sha256 d7b57623346cc3ae173bfed5f499ea75192c73c48f922125d4688a194e3f8314
  */
 (() => {
   // page/shared/player/protocol.js
@@ -667,7 +667,12 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     let release = null;
     let suspendedBeforeInput = false;
     const sync = () => {
-      if (!reasons.size && !document.hidden) {
+      const held = reasons.size > 0 || document.hidden;
+      if (document.hermretroPlaybackHeld !== held) {
+        document.hermretroPlaybackHeld = held;
+        document.dispatchEvent(new CustomEvent("hermretro-playback-change"));
+      }
+      if (!held) {
         const resumed = release?.();
         release = null;
         if (resumed && suspendedBeforeInput && !player.audio.started) {

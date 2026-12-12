@@ -89,7 +89,8 @@ LAUNCHER = Path(__file__).resolve().parents[3] / "engine" / "scripts" / "start-m
 class Launcher(unittest.TestCase):
     def test_server_runs_in_the_launcher_with_the_inherited_descriptors(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp) / "runtime"
+            root.mkdir()
             shutil.copyfile(LAUNCHER.parents[1] / "package.json", root / "package.json")
             (root / "dist").mkdir()
             (root / "dist/server.js").write_text(
@@ -106,7 +107,7 @@ class Launcher(unittest.TestCase):
                     pass_fds=leases,
                     stdout=subprocess.PIPE,
                     text=True,
-                    env={**os.environ, "GB_STUDIO_RUNTIME_ROOT": tmp},
+                    env={**os.environ, "GB_STUDIO_RUNTIME_ROOT": str(root)},
                 ) as process:
                     output, _ = process.communicate(timeout=30)
                     self.assertEqual(process.returncode, 0)
