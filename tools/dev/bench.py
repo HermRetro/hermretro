@@ -24,11 +24,22 @@ from typing import NamedTuple
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 import bench_chat
+import bench_evidence
 import bench_usage
 import local_hermes as hermes
 from backend.catalog import started_kind
 from backend.system import paths
-from bench_sessions import BenchError, calls, decoded, family, made_kind, snapshot, spent, tool_result, unique
+from bench_sessions import (
+    BenchError,
+    decoded,
+    family,
+    identified_calls,
+    made_kind,
+    snapshot,
+    spent,
+    tool_result,
+    unique,
+)
 
 GAMES = Path(__file__).resolve().parent / "bench_games"
 RUNS = Path(__file__).resolve().parents[2] / "notes" / "bench"
@@ -304,7 +315,8 @@ class Report:
     skill_pages: int = 0
     described: int = 0
     presented: bool = False
-    kind: str | None = None  # gbdk or gbstudio, by the project file of the game the chat made last
+    kind: str | None = None  # the project the chat made or selected for repair
+    repair: bench_evidence.Evidence | None = None
     last_build: str = "none"
     rom: str | None = None
     playtests: list[dict] = field(default_factory=list)
@@ -346,6 +358,7 @@ def report(
     exited: float | None = None,
     exit_code: int | None = None,
     logged: list[bench_usage.ApiCall] | None = None,
+    trial: bench_evidence.Trial | None = None,
 ) -> Report:
     found = Report(session=session)
     if db.execute("SELECT 1 FROM sessions WHERE id = ?", (session,)).fetchone() is None:
@@ -373,8 +386,23 @@ def report(
     )
     found.cost += found.subagent_cost
     sessions = (*own, *theirs)
+    if trial:
+        trial.check_legacy_ids(db, sessions)
     # Stored messages, not the session's counts: those count only what is still active after a compaction.
-    for tool, content in unique(db, sessions, "tool", "tool_name, content"):
+    for slot, origin, tool_calls in unique(
+        db, sessions, "assistant", "slot, origin, tool_calls", "tool_calls IS NOT NULL"
+    ):
+        for call_id, tool, arguments in identified_calls(tool_calls):
+            if trial and tool == "chromatic_emulator_recording":
+                trial.request(origin, call_id, slot, arguments)
+            source = reads_source(arguments)
+            found.steps += tool == "chromatic_emulator_step"
+            found.source_commands += tool == "terminal" and source
+            found.source_reads += tool in SOURCE_READERS and source
+            found.restores += tool == "chromatic_emulator_checkpoint" and arguments.get("action") == "restore"
+    for slot, origin, tool, content, call_id in unique(
+        db, sessions, "tool", "slot, origin, tool_name, content, tool_call_id"
+    ):
         found.tool_calls += 1
         result = tool_result(content)
         code = error_code(tool, result)
@@ -387,20 +415,22 @@ def report(
             built = decoded(decoded(result.get("structuredContent"), dict).get("rom"), dict).get("sha256")
             found.rom = found.rom if code else built
         found.presented |= tool == "chromatic_present_game" and not code
-        if not code:
+        if trial:
+            outcome = trial.requested_stop(origin, call_id, slot) if tool == "chromatic_emulator_recording" else None
+            if not code:
+                trial.observe(
+                    slot, tool, outcome, result, found.builds, found.rom if found.last_build == "ok" else None
+                )
+        elif not code:
             found.kind = made_kind(tool, result) or found.kind
         if tool == "chromatic_playtest" and isinstance(result.get("checks"), list):
             found.playtests.append(result)
         # What came back, not what was asked: a refused or unchanged page, or an unknown or repeated name, returns none.
         found.skill_pages += tool == "skill_view" and not code and result.get("content_returned") is not False
         found.described += len(decoded(result.get("tools"), dict)) if tool == "tool_describe" else 0
-    for (tool_calls,) in unique(db, sessions, "assistant", "tool_calls", "tool_calls IS NOT NULL"):
-        for tool, arguments in calls(tool_calls):
-            source = reads_source(arguments)
-            found.steps += tool == "chromatic_emulator_step"
-            found.source_commands += tool == "terminal" and source
-            found.source_reads += tool in SOURCE_READERS and source
-            found.restores += tool == "chromatic_emulator_checkpoint" and arguments.get("action") == "restore"
+    if trial:
+        found.kind = trial.kind
+        found.repair = trial.summary(found.builds, found.last_build == "ok" and exit_code == 0)
     found.compactions = len(unique(db, sessions, "user", "id", "_compressed_summary = 1"))
     found.ended = ending(db, own[-1], row["end_reason"], found.running, exited_cleanly=exit_code == 0)
     main = db.execute(
@@ -470,6 +500,11 @@ def minutes(seconds: float) -> str:
     return f"{int(seconds // 60)}m{int(seconds % 60):02d}s"
 
 
+PLAN_ROWS = (
+    ("last playtest", lambda r: playtest(r.playtests[-1] if r.playtests else {})),
+    ("final ROM checked", lambda r: r.checked()),
+)
+
 ROWS = (
     ("wall time", lambda r: minutes(r.wall) + (" (running)" if r.running else "")),
     ("cost (estimated)", lambda r: f"${r.cost:.2f}"),
@@ -492,8 +527,7 @@ ROWS = (
     ("context per call", lambda r: f"{r.usage.mean_context() / 1000:.0f}k" if r.usage else "unknown"),
     ("peak context", lambda r: f"{r.usage.peak_context() / 1000:.0f}k" if r.usage else "unknown"),
     ("last build", lambda r: r.last_build),
-    ("last playtest", lambda r: playtest(r.playtests[-1] if r.playtests else {})),
-    ("final ROM checked", lambda r: r.checked()),
+    *PLAN_ROWS,
     ("presented", lambda r: "yes" if r.presented else "no"),
     ("game kind", lambda r: r.kind or "none"),
     ("ended normally", lambda r: r.ended),
@@ -502,7 +536,16 @@ ROWS = (
 
 def table(reports: dict[str, Report]) -> str:
     names = list(reports)
-    cells = [["", *names]] + [[label, *(value(reports[name]) for name in names)] for label, value in ROWS]
+    rows = ROWS
+    if len(names) == 1 and (repair := reports[names[0]].repair):
+        if not reports[names[0]].playtests:
+            rows = tuple(row for row in rows if row not in PLAN_ROWS)
+        rows += (
+            ("agent recordings", lambda r: repair.recordings),
+            ("final recording", lambda r: repair.final),
+            ("repeated inputs", lambda r: repair.repeated),
+        )
+    cells = [["", *names]] + [[label, *(value(reports[name]) for name in names)] for label, value in rows]
     widths = [max(len(row[column]) for row in cells) for column in range(len(cells[0]))]
     lines = ["  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip() for row in cells]
     for name in names:
@@ -520,7 +563,17 @@ def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | Non
     with snapshot(profile_home / "state.db") as db:
         found = {session[:14]: Game(session) for session in ids} if ids else run_sessions(folder, db)
         return {
-            name: report(db, game.session, drops, game.exited, game.code, logged.get(game.session))
+            name: report(
+                db,
+                game.session,
+                drops,
+                game.exited,
+                game.code,
+                logged.get(game.session),
+                bench_evidence.Trial(folder.resolve() / "game")
+                if folder and name in ("repair-gbdk", "repair-gbstudio")
+                else None,
+            )
             if game.session
             else Report(session="none found", ended="no session")
             for name, game in found.items()

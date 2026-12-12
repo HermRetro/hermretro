@@ -18,7 +18,7 @@ from backend.setup.profile import studio_profile
 from backend.setup.providers import studio_providers
 from backend.library import rpcs as library_rpcs
 from backend.setup import rpcs as setup_rpcs
-from tests.support import throwaway_deps, throwaway_profile
+from tests.support import FakeBrokerClient, throwaway_deps, throwaway_profile
 
 CTX = mock.Mock(get_config=lambda key, default=None: default)
 PROXY = {
@@ -163,6 +163,27 @@ class ProxySettingsReachDownloads(unittest.TestCase):
             provision._node("process.stdout.write('{}')", cwd=Path("/"))
         env = run.call_args.kwargs["env"]
         self.assertEqual({k: env.get(k) for k in PROXY}, PROXY)
+
+
+class DoctorReadiness(Home):
+    def test_missing_installer_does_not_trigger_repair_but_missing_play_dependencies_do(self):
+        components = [
+            {"id": name, "status": "ready"} for name in ("node", "runtime", "cli", "gbdk", "python", "pyboy", "pillow")
+        ]
+        components.append({"id": "uv", "status": "missing", "detectionEvidence": ["absent"]})
+        tasks = {"projectBuild": {"ready": True}, "play": {"ready": True}}
+        broker = FakeBrokerClient(
+            {"ok": True, "result": {"structuredContent": {"components": components, "tasks": tasks}}}
+        )
+        with mock.patch.object(hermes_host, "ensure_broker", return_value=broker):
+            doctor = setup_rpcs.rpc_doctor(CTX)
+            healthy = doctor({})
+            self.assertEqual(healthy["missing_required"], [])
+            self.assertTrue(healthy["components"][-1]["optional"])
+            self.assertEqual(healthy["components"][-1]["detail"], "")
+            components[-2]["status"] = "missing"
+            tasks["play"]["ready"] = False
+            self.assertEqual(doctor({})["missing_required"], ["pillow"])
 
 
 class FreshInstall(Home):

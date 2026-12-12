@@ -61,10 +61,10 @@ Prove the final game in one uninterrupted run from power-on on the current nativ
 `chromatic_emulator_run` with `restart:true` and `recording:{}`. No restores, memory writes or shortcuts.
 Reach the ending and wait out the fade. For endless play follow the agreed full traversal. Stop with
 `chromatic_emulator_recording {"action":"stop","outcome":"passed"}` or record failure honestly.
-Pass the stopped `recordingPath` as `finishRun` in the report even without a test plan so the recording is
-retained. A different ROM hash needs fresh proof. Use the current native ROM for the report, bindings and
-replay evidence. If the player uses different web cartridge bytes, verify that copy separately before presenting.
-Never submit the web recording against a different native hash.
+Even without a plan, set `finishRun` to the stopped `recordingPath` or, once archived, the returned
+`archivePath` (`chromatic_emulator_recording` action `retrieve`). Bind, replay and report on the current
+native ROM. A changed hash needs fresh proof. Test a different web ROM separately before presenting.
+Never submit its recording for the native build.
 
 For `docs/game/TEST-PLAN.md`, save passing steps' `recordingSpan` session, branch and action index. Bind
 each recording's checks together. F1 binds the whole stopped passing run without an action limit.
@@ -80,7 +80,9 @@ C and installed games play their own cartridge. For authored GB Studio games ver
 using [player selection](references/player.md). Never infer audio quality, physical play or user observations
 from emulator frames. A missing browser does not block a headless check.
 
-During an open stage, submit only that review without a build report. For delivery, complete the game card,
-then `chromatic_present_game` and one `chromatic_build_report`. If a replay error needs passing evidence
-or an unbound F1 needs a passing `finishRun`, report first and then present the same ROM. Never report twice.
+During an open stage, submit only that review without a build report. For delivery, complete the game card.
+If a repair lacks a cover and screenshots are allowed, pass a clear recorded gameplay PNG as `cover`
+to `chromatic_game_info`. Then call `chromatic_present_game` and one `chromatic_build_report`.
+If a replay error needs passing evidence or an unbound F1 needs a passing `finishRun`, report first
+and then present the same ROM. Never report twice.
 Use `unfinished` only for an authorized early view, the first-level review or a genuinely blocked report.

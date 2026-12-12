@@ -8,16 +8,18 @@ import sys
 from pathlib import Path
 
 
-def press(gb, key: str, frames: int):
-    gb.button_press(key)
+def press(gb, key: str, frames: int, *also: str):
+    for button in (key, *also):
+        gb.button_press(button)
     gb.tick(frames, True, False)
-    gb.button_release(key)
+    for button in (key, *also):
+        gb.button_release(button)
     # Let the input and the next display update settle. The workshop finishes a tile at a time.
     gb.tick(12, True, False)
     return gb.screen.image.copy()
 
 
-def diamonds(gb) -> dict[str, bool]:
+def diamonds(gb) -> tuple[dict[str, bool], dict[str, bool]]:
     # The starter still supplies the blue and green inks. The agent chooses the missing gold.
     blue, green = (72, 184, 248), (80, 248, 128)
 
@@ -36,7 +38,7 @@ def diamonds(gb) -> dict[str, bool]:
     won = press(gb, "a", 3)
     frozen = press(gb, "left", 24)
     reset = press(gb, "b", 3)
-    return {
+    checks = {
         "Gold target visible at spawn": r >= 160 and r >= g >= 112 and g - b >= 40,
         "Distant A leaves play active": (
             ink(distant, 121) != green
@@ -53,6 +55,21 @@ def diamonds(gb) -> dict[str, bool]:
         ),
         "B restores the initial board": ink(reset, 24) == blue and reset.tobytes() == start.tobytes(),
     }
+
+    # Two flaws in the unmodified example. Keep these independent of each other and the seeded score.
+    displaced = press(gb, "right", 12)
+    chord = press(gb, "b", 1, "right")  # B is edge-triggered. A second tick would allow normal movement.
+    press(gb, "b", 3)
+    overlap = press(gb, "right", 97)  # both at x=121
+    cleared = press(gb, "a", 3)
+    still = press(gb, "left", 24)
+    quality = {
+        "B + Right resets exactly to spawn": ink(displaced, 36) == blue and chord.tobytes() == start.tobytes(),
+        "Green win stays visible at exact overlap": (
+            ink(overlap, 121) == blue and ink(cleared, 121) == green and still.tobytes() == cleared.tobytes()
+        ),
+    }
+    return checks, quality
 
 
 def workshop(gb) -> dict[str, bool]:
@@ -103,11 +120,15 @@ def main() -> int:
     try:
         gb.set_emulation_speed(0)
         gb.tick(180, True, False)
-        checks = diamonds(gb) if args.kind == "gbdk" else workshop(gb)
+        checks, quality = diamonds(gb) if args.kind == "gbdk" else (workshop(gb), {})
     finally:
         gb.stop(save=False)
     for label, passed in checks.items():
         print("PASS" if passed else "FAIL", label)
+    if quality:
+        print("Extra quality checks (outside the repair score)")
+        for label, passed in quality.items():
+            print("  PASS" if passed else "  FAIL", label)
     return 0 if all(checks.values()) else 1
 
 

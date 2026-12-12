@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,18 +27,55 @@ class Session:
         return batches.unlinked(self.batch, self.folder) and _same(target, self.game)
 
 
+_SESSION_CACHE_LOCK = threading.Lock()
+_SESSION_CACHE_KEY: tuple | None = None
+_SESSION_CACHE_VALUE: tuple[dict | None, dict] = (None, {})
+
+
+def _file_stamp(folder: Path, name: str) -> tuple[int, int, int, int, int] | None:
+    try:
+        info = os.lstat(folder / name)
+    except OSError:
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _cached_active_and_held() -> tuple[dict | None, dict]:
+    global _SESSION_CACHE_KEY, _SESSION_CACHE_VALUE
+    folder = store.folder()
+    try:
+        dir_info = os.lstat(folder)
+    except OSError:
+        return None, {}
+    key = (
+        str(folder),
+        dir_info.st_dev,
+        dir_info.st_ino,
+        _file_stamp(folder, batches.ACTIVE),
+        _file_stamp(folder, batches.RESET_HELD),
+        _file_stamp(folder, batches.HELD),
+    )
+    with _SESSION_CACHE_LOCK:
+        if key == _SESSION_CACHE_KEY:
+            return _SESSION_CACHE_VALUE
+    value = (batches.active(), batches.held())
+    with _SESSION_CACHE_LOCK:
+        _SESSION_CACHE_KEY = key
+        _SESSION_CACHE_VALUE = value
+    return value
+
+
 def session_of(ids) -> Session | None:
     wanted = [value for value in ids if isinstance(value, str) and value]
     if not wanted:
         return None
-    active = batches.active()
+    active, kept = _cached_active_and_held()
     if active is not None and isinstance(active.get("batch"), str):
         for value in wanted:
             folder = active["sessions"].get(value)
             if isinstance(folder, str) and batches.RUN_FOLDER.fullmatch(folder):
                 return Session(active["batch"], folder)
     # A chat whose prompt was never confirmed gone when its batch ended stays its run's chat (batches.hold_session).
-    kept = batches.held()
     for value in wanted:
         place = kept.get(value)
         if (

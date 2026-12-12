@@ -36,18 +36,21 @@ def atomic_write_bytes(path: Path, data: bytes, *, replace: bool = True) -> None
     """Publish complete bytes from a private sibling file. With replace=False the first writer wins."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    replaced = False
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
         if replace:
             os.replace(temporary, path)
+            replaced = True
         else:
             try:
                 os.link(temporary, path)
             except FileExistsError:
                 pass
     finally:
-        Path(temporary).unlink(missing_ok=True)
+        if not replaced:
+            Path(temporary).unlink(missing_ok=True)
 
 
 class FileTooLarge(OSError):
@@ -90,6 +93,18 @@ def remove_tree(path: Path) -> None:
 
 def folder_bytes(path: Path) -> int:
     """Count bytes in a file or folder tree without following symlinks."""
-    if path.is_symlink() or path.is_file():
-        return path.lstat().st_size
-    return sum(child.lstat().st_size for child in path.rglob("*") if not child.is_dir() or child.is_symlink())
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        return info.st_size
+    total = 0
+    stack = [str(path)]
+    while stack:
+        current = stack.pop()
+        with os.scandir(current) as entries:
+            for entry in entries:
+                entry_info = entry.stat(follow_symlinks=False)
+                if stat.S_ISDIR(entry_info.st_mode):
+                    stack.append(entry.path)
+                else:
+                    total += entry_info.st_size
+    return total

@@ -9,9 +9,11 @@ import hashlib
 import json
 import os
 import threading
+import time
 from pathlib import Path
 from uuid import uuid4
 
+from ..system.locks import file_lock
 from .workflow import CHECKPOINT, DELIVER
 
 
@@ -23,12 +25,84 @@ ADAPTER_ERROR_NEXT_STEP = (
 )
 
 
-def save_images(result: dict, directory: Path) -> list[dict]:
-    """Store each image block content-addressed and return its record (with the original base64)."""
-    records = []
-    for block in result.get("content") or []:
-        if block.get("type") != "image" or not block.get("data"):
+# Bounded disk retention for content-addressed saved tool frames (per profile).
+FRAMES_MAX_BYTES = 512 * 1024 * 1024
+FRAMES_MAX_FILES = 5000
+_FRAMES_PRUNE_MIN_INTERVAL = 300.0
+
+
+def prune_frames(
+    directory: Path,
+    *,
+    max_bytes: int = FRAMES_MAX_BYTES,
+    max_files: int = FRAMES_MAX_FILES,
+    protected: frozenset[str] = frozenset(),
+) -> int:
+    """Evict the oldest saved frame files when ``directory`` exceeds its byte or file budget."""
+    entries: list[tuple[int, int, str]] = []
+    total_bytes = 0
+    try:
+        with os.scandir(directory) as buckets:
+            for bucket in buckets:
+                if not bucket.is_dir(follow_symlinks=False):
+                    continue
+                try:
+                    with os.scandir(bucket.path) as files:
+                        for entry in files:
+                            if entry.name.startswith("."):
+                                continue
+                            try:
+                                info = entry.stat(follow_symlinks=False)
+                            except OSError:
+                                continue
+                            total_bytes += info.st_size
+                            entries.append((info.st_mtime_ns, info.st_size, entry.path))
+                except OSError:
+                    continue
+    except OSError:
+        return 0
+    if total_bytes <= max_bytes and len(entries) <= max_files:
+        return 0
+    entries.sort(key=lambda item: item[0])
+    removed = 0
+    remaining = len(entries)
+    for _mtime, size, file_path in entries:
+        if total_bytes <= max_bytes and remaining <= max_files:
+            break
+        if file_path in protected:
             continue
+        try:
+            os.unlink(file_path)
+            total_bytes -= size
+            remaining -= 1
+            removed += 1
+        except OSError:
+            continue
+    return removed
+
+
+def save_images(result: dict, directory: Path) -> list[dict]:
+    """Serialize publication, recency and eviction across isolated turns of the same profile."""
+    images = [b for b in result.get("content") or [] if b.get("type") == "image" and b.get("data")]
+    if not images:
+        return []
+    with file_lock(directory / ".prune") as marker:
+        records = _publish_images(images, directory)
+        info = os.fstat(marker)
+        if not info.st_size or not 0 <= time.time() - info.st_mtime < _FRAMES_PRUNE_MIN_INTERVAL:
+            prune_frames(
+                directory,
+                max_bytes=FRAMES_MAX_BYTES,
+                max_files=FRAMES_MAX_FILES,
+                protected=frozenset(record["path"] for record in records),
+            )
+            os.write(marker, b"1")
+        return records
+
+
+def _publish_images(images: list[dict], directory: Path) -> list[dict]:
+    records = []
+    for block in images:
         data = base64.b64decode(block["data"])
         digest = hashlib.sha256(data).hexdigest()
         mime = block.get("mimeType") or "image/png"
@@ -42,6 +116,8 @@ def save_images(result: dict, directory: Path) -> list[dict]:
             temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
             temporary.write_bytes(data)
             temporary.replace(path)
+        else:
+            path.touch(exist_ok=True)
         records.append(
             {"path": str(path), "sha256": digest, "mimeType": mime, "bytes": len(data), "_data": block["data"]}
         )

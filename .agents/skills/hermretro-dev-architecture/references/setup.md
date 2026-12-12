@@ -155,7 +155,9 @@ gate, as in Hermes; each hardware action still asks ([Hardware](installed-games.
 ```
 
 `status` is `ready`, `missing`, `incompatible`, `broken` or `unknown`. `optional: true` marks the GB Studio
-desktop editor. On failure both methods return `{ "ok": false, "error": "message" }` instead of throwing.
+desktop editor and the uv installer. Neither appears in `missing_required`. Setup needs uv only to install
+or repair the playtesting environment. On failure both methods return `{ "ok": false, "error": "message" }`
+instead of throwing.
 
 ## `studio_profile` — params `{ create? }`
 

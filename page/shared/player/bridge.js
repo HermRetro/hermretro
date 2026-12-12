@@ -240,16 +240,17 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
 
   // The app's colours whenever the app's theme changes (Hermes marks it on the root element).
   useEffect(() => {
-    if (typeof MutationObserver !== 'function') {
+    if (!visible || !frameKey || typeof MutationObserver !== 'function') {
       return undefined
     }
 
+    paint(true)
     const observer = new MutationObserver(() => paint(true))
 
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-hermes-mode', 'data-hermes-theme'] })
 
     return () => observer.disconnect()
-  }, [])
+  }, [visible, frameKey])
 
   // Leaving the page pauses the game and its sound; coming back resumes it (the frame stays loaded).
   useEffect(syncVisibility, [visible, frameKey])

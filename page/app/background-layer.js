@@ -84,7 +84,7 @@ function browserEnv(layer) {
           markers.add(el)
         }
       }
-      const hasMarker = node => node.matches?.(selector) || node.querySelector?.(selector)
+      const hasMarker = node => node.nodeType === 1 && (node.matches?.(selector) || node.querySelector?.(selector))
       const mutations = new win.MutationObserver(records => {
         if (records.some(record => record.type === 'attributes' || [...record.addedNodes, ...record.removedNodes].some(hasMarker))) {
           collect()
@@ -162,7 +162,7 @@ export function BackgroundLayer({ ctx }) {
 
   useLayoutEffect(() => {
     if (live !== started) setStarted(live)
-  })
+  }, [live, started])
 
   return live.map(id => jsx(BackgroundSlot, { background: byId.get(id), shown: id === wanted }, id))
 }

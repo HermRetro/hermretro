@@ -7,7 +7,7 @@ Use the [setup workflow](../SKILL.md) for the smallest supported installation. T
 The plugin includes the GB Studio 4.3.2 command-line compiler and GBVM. Setup checks the bundled
 archive against its pinned SHA-256, unpacks it and verifies the version. `BUILD.json` records the source
 revisions, patches and lock digest. Setup downloads native GBDK tools and PyBoy 2.7.0 as needed.
-It reuses a working source-built CLI and leaves older caches and separate roots intact.
+It reuses a working source-built CLI and leaves source-build caches and separate roots intact.
 
 A damaged bundled archive requires plugin repair through Hermes. Report it and stop. Never fall back
 to a source build or try to reinstall the plugin as ordinary dependency setup.
@@ -23,6 +23,12 @@ Paused archive downloads keep their partial bytes separately from verified files
 supports ranges, setup requests only the remainder and checks the complete archive before use.
 Python and wheel downloads use uv's own cache. The engine ships the resolved package versions and hashes in
 `scripts/emulator-wheels.lock`. A manual pause always waits for Resume.
+
+After successful setup on Linux and macOS, the installer removes verified staging copies and
+unpacked uv tools when their checked archive is available for repair. A missing uv executable
+is normal when play works. Setup retains managed Python, the wheel cache, current archives and
+quarantine. It can reclaim verified obsolete native archives and identifiable failed downloads
+of superseded versions after 30 days without another attempt. Paused downloads are preserved.
 
 ## Read doctor results correctly
 

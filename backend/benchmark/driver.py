@@ -175,7 +175,7 @@ def _one_run(batch: dict, run: dict, gateway, announce, pause) -> str:
         if record["session"] is None or isinstance(error, GatewayRefused):  # nothing was submitted
             return _finish(batch_id, run, started, "failed", None, announce, error=str(error))
         # The answer was lost: Hermes may hold the prompt.
-        admission = _reconcile(gateway, record, text, pause, lambda: not batches.read(batch_id).get("stop"))
+        admission = _reconcile(gateway, record, text, pause, lambda: not batches.record(batch_id).get("stop"))
         if admission is None:  # Stop was asked, and Hermes holds nothing of it waiting or running
             # Looked for, not proven gone: should Hermes still run it, its chat stays under this run's rules.
             batches.hold_session(batch_id, record["session"], folder)
@@ -189,7 +189,7 @@ def _one_run(batch: dict, run: dict, gateway, announce, pause) -> str:
         pause(POLL_SECONDS)
         try:
             receipt = gateway.receipt(record["session"], admission)
-            if receipt.get("status") in LIVE and batches.read(batch_id).get("stop"):
+            if receipt.get("status") in LIVE and batches.record(batch_id).get("stop"):
                 gateway.cancel(record["session"], admission)  # each time round, until Hermes says it ended
         except GatewayError as error:
             silent += 1
@@ -424,8 +424,11 @@ def recover_locked(gateway, pause=time.sleep) -> bool:
     still running it): the batch then stays as it is."""
     active = batches.active()
     # Without active.json (the driver went before writing it), the newest batch that still says it runs.
-    running = next((batch["id"] for batch in batches.listing() if batch["state"] == "running"), None)
-    batch_id = active["batch"] if active else running
+    batch_id = (
+        active["batch"]
+        if active
+        else next((batch["id"] for batch in batches.listing() if batch["state"] == "running"), None)
+    )
     if not isinstance(batch_id, str):
         return True
     try:

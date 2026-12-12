@@ -5,8 +5,10 @@ no hidden file, no editor leftover and no Python cache folder. GB Studio's files
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import os
+import stat
 import tempfile
 from pathlib import Path
 
@@ -54,9 +56,11 @@ MAX_TEXT_BYTES = 1024 * 1024
 
 def check(root: Path) -> list[dict]:
     """Never raises: a file that cannot be read is skipped."""
+    root = Path(root)
     warnings, folders = [], set()
+    stems_cache: dict[Path, frozenset[str] | None] = {}
     try:
-        files = art_files(Path(root))
+        files = art_files(root)
     except OSError:
         return []
     for relative, path in files:
@@ -71,7 +75,7 @@ def check(root: Path) -> list[dict]:
                     "folder of the assets they make, or to art/ itself when the whole game shares them.",
                 )
             )
-        if not well_named(Path(root), parts):
+        if not well_named(root, parts, _stems_cache=stems_cache):
             warnings.append(
                 _finding("ART_NAME", relative, f"Rename {relative} in lowercase with dashes, without spaces.")
             )
@@ -81,7 +85,7 @@ def check(root: Path) -> list[dict]:
                 _finding("ART_FILE", relative, f"{relative} is not a kind of file art/ holds: keep it in scratch/.")
             )
         elif suffix in TIDY_KINDS or suffix == ".json":
-            problem = format_problem(path)
+            problem = _cached_format_problem(path)
             if problem:
                 warnings.append(_finding("ART_FORMAT", relative, f"{relative} {problem}."))
     return warnings
@@ -135,7 +139,14 @@ def art_files(root: Path) -> list[tuple[str, Path]]:
     return found
 
 
-def well_named(root: Path, parts: list[str]) -> bool:
+def _mirrored_stems(mirrored: Path) -> frozenset[str] | None:
+    try:
+        return frozenset(stem(entry.name) for entry in mirrored.iterdir() if entry.is_file())
+    except OSError:
+        return None
+
+
+def well_named(root: Path, parts: list[str], *, _stems_cache: dict[Path, frozenset[str] | None] | None = None) -> bool:
     """Whether an art file's path below ``art/`` is named the way new files are: lowercase, no spaces, words joined by
     dashes. An underscore is the name of the asset it mirrors: a folder that ``assets/`` has in the same place, or a
     file whose stem is a regular file's under ``assets/`` beside it (``art/sprites/rolling_can.mjs`` beside
@@ -150,11 +161,30 @@ def well_named(root: Path, parts: list[str]) -> bool:
         return True
     if mirrored is None:
         return False
+    if _stems_cache is not None:
+        if mirrored not in _stems_cache:
+            _stems_cache[mirrored] = _mirrored_stems(mirrored)
+        stems = _stems_cache[mirrored]
+    else:
+        stems = _mirrored_stems(mirrored)
+    return stems is not None and stem(name) in stems
+
+
+@lru_cache(maxsize=512)
+def _format_problem_for_stamp(path_str: str, _stamp: tuple[int, int, int, int, int]) -> str | None:
+    return format_problem(Path(path_str))
+
+
+def _cached_format_problem(path: Path) -> str | None:
     try:
-        entries = list(mirrored.iterdir())
+        info = path.lstat()
     except OSError:
-        return False
-    return any(entry.is_file() and stem(entry.name) == stem(name) for entry in entries)
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_TEXT_BYTES:
+        return None
+    return _format_problem_for_stamp(
+        str(path), (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    )
 
 
 def stem(name: str) -> str:
