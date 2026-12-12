@@ -117,7 +117,7 @@ a sheet's `show_<name>`), `c-pieces-map-real.test.mjs` (pictures by their `use`,
 build each piece of the `c-game-development` skill and its sample game from the skill's own files and play them
 (`c-skill-support.mjs`; `pyboy-save-sessions.py` powers a ROM off and on to show a save survives, which the engine's
 emulator cannot), while `tests/backend/hermes/test_c_game_skill.py` checks the skill's text against them without a toolchain;
-the acceptance run's stage CG1 (`tests/acceptance/c_games.py`, in its `author` part) runs them with the suite's
+the acceptance run's stage CG1 (`tests/acceptance/c_games.py`, in its `compiler` part) runs them with the suite's
 toolchain and the engine's packages from `tools/npm` (without them its fix line is `python tools/dev setup`).
 These tests are not engine files: adding one changes no manifest.
 
@@ -180,13 +180,15 @@ for the whole account), and waiting for one was most of a run's time.
   for the engine test CG1 runs) and acceptance on Linux, for pull requests that
   touch the backend, engine, player or toolchain (`ENGINE` in `tools/ci/changes.py`), though not for one that
   changes only `plugin.yaml`'s `version:` line, and for every push to `dev`, whatever it changed. `ci.yml` runs
-  the suite's three parts (`PARTS` in `tests/acceptance/broker_acceptance.py`: `author`, `repeat`, `play`) as three
+  the suite's four parts (`PARTS` in `tests/acceptance/broker_acceptance.py`: `author`, `compiler`, `repeat`, `play`) as four
   jobs side by side, each from its own broker and its own two games; the night runs the suite whole on each
   system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). The toolchain cache is keyed by what installs it, then by
   the engine's contract: a changed engine alone starts from the newest toolchain the same installer made and the
   install brings it up to date, while a new pin or setup change installs afresh. Each run's summary page, and the
   step's log, lists the suite's longest stretches (`tools/ci/acceptance_times.py`: the evidence records for each
   check the seconds since the one before it, so work two checks share lands on the first).
+  Pull requests changing the partition, workflow or suite compare the Linux check IDs with the sequential run.
+  Each job saves its IDs and durations for 30 days. Skipped acceptance checks fail CI.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a step of the Python 3.14 unit job, pull requests only):
   each test file the pull request adds or edits (a unit module, an engine test, a page test) runs up to 20 rounds
   beside two busy processes per core. No file starts after two minutes or after a failure, and a file still
@@ -218,14 +220,25 @@ for the whole account), and waiting for one was most of a run's time.
   and the engine tests run beside the first: one Intel machine took ten minutes), and a live npm advisory audit of `dev`'s engine
   runtime, engine build tools and repository tools plus `main`'s released engine runtime. The advisory job runs for a
   `workflow_dispatch` on `dev` with `nightly=true`: the schedule normally sets that input, and a maintainer can set it
-  in a manual `dev` dispatch. Pull requests and manual runs on another ref use its local policy fixtures without
-  querying the registry. About 40 minutes, most of it the Intel Mac's suite. GitHub runs the
+  in a manual `dev` dispatch. The release rehearsal queries the registry too. About 40 minutes, most of it the Intel Mac's suite. GitHub runs the
   schedule from `main`'s copy of the workflow, so the schedule only dispatches the night on `dev` (`nightly=true`),
   which then runs `dev`'s copy on `dev`'s code: a check added on `dev` runs that night. The
   Sunday night (`cold=true`) checks all three toolchains without the cache, while other nights can reuse it. An Intel
   Mac's suite gets 45 minutes, the others 30 (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
   `nightly.yml`, `integration.yml` or `.github/actions/hermes/` runs this workflow too (the check named Nightly, not
   a required one), without the macOS unit tests: the one test of those workflows before they land.
+- **Release qualification** (`release.yml`) has read-only access. A workflow pull request rehearses it, including
+  the whole Intel suite beside the three jobs (`author`, `compiler`, `repeat+play`). All acceptance IDs must match.
+  Apple Silicon runs the whole suite. A candidate also needs Linux CI with the exact upgrade baseline and either
+  successful Apple Silicon unit and engine tests from that commit or a fresh run. The gate reads the individual
+  jobs and attempts, including both Intel unit groups. It reports queue and job times and setup times where
+  available. Nightly and qualification use the same advisory audit and Hermes compatibility workflow. Both
+  systems test a single Hermes revision. CLI, Desktop and upgrade use independent homes on each runner.
+  The installed studio test (`desktop_install_check.py --studio`) creates a profile, skips providers, prepares the
+  tools, verifies setup, builds and plays the scripted game with the installed plugin, and reopens it in a fresh
+  process. It substitutes host services and a scripted chat. It does not sign into a provider or use a device.
+  For a public stable release, add `--github --expected-sha SHA`. For an RC, use `--tag TAG --expected-sha SHA`
+  to test the public tag through a detached checkout.
 - **A release** (`tools/release.py`) needs two green runs on its commit: CI's push run, and the full run, which it
   starts by hand on that commit when there is none (`gh workflow run nightly.yml --ref dev`) and waits for. So no
   release ships untested on macOS. To test a published release separately, dispatch `nightly.yml` on its version tag
@@ -474,7 +487,7 @@ import, sprite palettes and previews, `debugging.py` source-mode live state, `au
 `music_compose` and a song the sound hardware plays, `ownership.py` leases and the Desktop view, `recovery.py`
 worker and broker restarts and watched project folders that are replaced, and `update.py` the broker's replacement
 after an update (and that a broker from before it gets nothing dispatched); these stages use the same two
-games, in the `play` part. A stage belongs to one of the three parts (`author`, `repeat`, `play`). Run alone, a
+games, in the `play` part. A stage belongs to one of the four parts (`author`, `compiler`, `repeat`, `play`). Run alone, a
 part has only what `start` makes, so each must pass from there; the whole run carries the games on from one part
 to the next (`author` rebuilds both), so each must pass after the parts before it too. A new stage goes where its
 state is, and into `play` when it uses what `play`'s stages leave in game B. `authoring.py` covers the engine's authoring rules
@@ -493,7 +506,7 @@ replayed onto, the sound hardware, the game card, the pipeline gate holding `chr
 `chromatic_build_report` naming the replay as its `finishRun`. A tool or gate that joins the pipeline joins it there, as a named step of its
 own (one `@step` function and its `GP` check) or in the step that uses it. A call that never reaches its tool (a
 broker denial, an adapter error, a block, an approval request, arguments the schema refuses) fails its step's check
-with the tool, code and error, and stops the steps after it. `benchmark_run.py` (in `author`) makes a benchmark
+with the tool, code and error, and stops the steps after it. `benchmark_run.py` (in `compiler`) makes a benchmark
 run's game in C with no model, in a home and a broker of its own (the suite's broker reads the user's hermretro
 home): the run's chat creates it in the run's folder, the broker selects it for that chat by its `gbdk.json` and
 builds it, a new broker selects it again, and the run's result names its ROM and kind `gbdk`, so the page plays it
