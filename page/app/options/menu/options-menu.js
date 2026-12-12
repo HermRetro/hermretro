@@ -88,9 +88,23 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
   const screen = screens.at(-1)
 
   useEffect(() => {
-    const before = box.current.ownerDocument.activeElement
+    const panel = box.current
+    const doc = panel.ownerDocument
+    const before = doc.activeElement
+    // A picker can replace or disable its focused control without changing screens.
+    const watch = new doc.defaultView.MutationObserver(() => {
+      const active = doc.activeElement
+      if (active === doc.body || (panel.contains(active) && active.matches(':disabled'))) {
+        const target = panel.querySelector('.cs-opt-dlg-box') ?? panel
+        target.focus({ preventScroll: true })
+      }
+    })
+    watch.observe(panel, { subtree: true, childList: true, attributeFilter: ['disabled'] })
 
-    return () => before?.focus?.({ preventScroll: true })
+    return () => {
+      watch.disconnect()
+      before?.focus?.({ preventScroll: true })
+    }
   }, [])
   useEffect(() => box.current?.focus?.({ preventScroll: true }), [screens.length])
 

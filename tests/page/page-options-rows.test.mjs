@@ -227,3 +227,32 @@ test('Tab wraps through the provider selects even when the picker handles its ow
   assert.ok(document.activeElement === select)
   await unmount()
 })
+
+test('losing a picker control returns keys to Options without changing screens', async () => {
+  const screen = {
+    title: 'Providers',
+    useRows: () => ({ rows: [], below: jsx('fieldset', { children: jsx('button', { children: 'Refresh' }) }) })
+  }
+  const tab = { id: 'studio', label: 'Studio', useRows: () => ({ rows: [screenRow({ id: 'open', label: 'Providers', screen })] }) }
+  const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
+  await act(async () => node.querySelector('.cs-opt-row').click())
+  const control = node.querySelector('fieldset button')
+  const box = node.querySelector('.cs-opt-box')
+  control.focus()
+  await act(async () => { control.parentElement.disabled = true })
+  assert.ok(document.activeElement === box)
+  control.parentElement.disabled = false
+  control.focus()
+  await act(async () => control.remove())
+  assert.ok(document.activeElement === box)
+
+  const shortcut = event => event.preventDefault()
+  window.addEventListener('keydown', shortcut)
+  const key = new dom.window.KeyboardEvent('keydown', { key: '1', ctrlKey: true, bubbles: true, cancelable: true })
+  document.activeElement.dispatchEvent(key)
+  window.removeEventListener('keydown', shortcut)
+  assert.equal(key.defaultPrevented, false, 'the Build shortcut never reached window')
+  await act(async () => document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  assert.ok(node.querySelector('.cs-opt-tabs'), 'Escape goes back to the studio tab')
+  await unmount()
+})

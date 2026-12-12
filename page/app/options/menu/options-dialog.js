@@ -40,6 +40,7 @@ export function OptionsDialog({ title, onCancel, onSubmit, actions, children }) 
       className: 'cs-opt-dlg-box',
       ref: box,
       role: 'dialog',
+      tabIndex: -1,
       children: [
         jsx('h3', { children: title }),
         onSubmit
