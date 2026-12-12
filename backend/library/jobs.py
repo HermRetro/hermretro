@@ -39,10 +39,21 @@ class Job:
     def commit(self, name):
         with _lock:
             if self.cancelled:
-                raise JobError("CANCELLED", "Sharing cancelled.")
+                raise JobError(
+                    "CANCELLED",
+                    "Sharing cancelled." if self.intent["kind"] in ("publish", "export") else "Download cancelled.",
+                )
             self.committed = True
             self.current = name
         self._announce()
+
+    def download_step(self, name):
+        if name == "installing":
+            return self.commit(name)
+        with _lock:
+            if self.cancelled:
+                raise JobError("CANCELLED", "Download cancelled.")
+        self.step(name)
 
     def step(self, name: str) -> None:
         with _lock:
@@ -142,12 +153,16 @@ def _forget_ended() -> None:
 
 
 def cancel_share(request_id, game):
+    return cancel(request_id, game, ("publish", "export"))
+
+
+def cancel(request_id, game, kinds):
     with _lock:
         job = _jobs.get(request_id)
         if (
             not job
             or job.intent["game"] != game
-            or job.intent["kind"] not in ("publish", "export")
+            or job.intent["kind"] not in kinds
             or job.state != "running"
             or job.committed
         ):

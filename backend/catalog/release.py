@@ -217,7 +217,7 @@ def unpublished_changes(root: Path) -> bool | None:
 
 
 @game_card.locked
-def record_install(root: Path, *, source: dict, commit: str, mode: str, rom: dict) -> dict:
+def record_install(root: Path, *, source: dict, commit: str, mode: str, rom: dict | None) -> dict:
     """Record where an installed game came from (``install/installs.py``): ``source`` is ``Source.record()`` (``{canonical,
     url, ref, subdir}``, no credentials), ``commit`` the commit installed, ``mode`` ``game`` or ``game+source``,
     ``rom`` the ROM that was checked (``{path, sha256, published?}``, ``path`` relative to the game; ``published``
@@ -226,8 +226,10 @@ def record_install(root: Path, *, source: dict, commit: str, mode: str, rom: dic
     (``fingerprintVersion``), which tells an untouched install from one edited since."""
     if mode not in INSTALL_MODES:
         raise ValueError(f"Not an install mode: {mode!r}.")
-    checked = {"path": rom["path"], "sha256": rom["sha256"]}
-    if "published" in rom:
+    if rom is None and mode == "game":
+        raise ValueError("A game without source needs a checked ROM.")
+    checked = {"path": rom["path"], "sha256": rom["sha256"]} if rom else None
+    if rom and checked and "published" in rom:
         checked["published"] = rom["published"] is True
     record = {
         "source": dict(source),
@@ -325,6 +327,11 @@ def local_edits(root: Path) -> bool | None:
     if record.get("fingerprintVersion") != FINGERPRINT_VERSION:
         return True
     return installed_digest(root, mode=record["mode"]) != record.get("fingerprint")
+
+
+def missing_installed_rom(root: Path, record: dict | None) -> bool:
+    name = ((record or {}).get("rom") or {}).get("path")
+    return name in layout.GAME_ROMS and not (root / name).is_file()
 
 
 def installed_rom_path(root: Path) -> str | None:

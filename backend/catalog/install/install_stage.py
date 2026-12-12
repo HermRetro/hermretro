@@ -92,18 +92,17 @@ class _ArchiveOutput:
         self.stream.flush()
 
 
-def remember(source: Source, commit: str, folder: Path, card: dict, at: float, *, wait: float = 0) -> None:
-    """Keep the raw files that either install mode may see, with ``at``, when the fetch saw that commit at the tip. A
-    failure, or a cache still busy after ``wait`` seconds, only leaves the original fetch path."""
+def remember(source: Source, commit: str, folder: Path, card: dict, at: float, *, wait: float = 0) -> bool:
+    """Report whether the gateway saved the reviewed files and their tip observation for confirmation."""
     root = paths.install_review_dir()
     name = f"{_identity(card['id'])}-{uuid.uuid4().hex}.zip"
     partial = name + ".part"
     try:
         if os.path.realpath(root) in (os.path.realpath(paths.games_dir()), os.path.realpath(paths.library_dir())):
-            return
+            return False
         with changes_open(), _locked(root, create=True, wait=wait) as (directory, pending):
             if not _prune(root, directory, pending=pending, reserve=min(MAX_BYTES, MAX_ARCHIVE_BYTES)):
-                return
+                return False
             fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
             try:
                 with os.fdopen(fd, "wb") as archive:
@@ -119,11 +118,13 @@ def remember(source: Source, commit: str, folder: Path, card: dict, at: float, *
                 if before is not None:
                     _unlink(directory, before.name)
                 _schedule(root, info.st_mtime + TTL)
+                return True
             except (OSError, ValueError, RecursionError):
                 _unlink(directory, partial)
                 _unlink(directory, name)
+                return False
     except (OSError, SwapError):
-        pass
+        return False
 
 
 def restore(source: Source, commit: str, workspace: Path, *, wait: float = 0) -> tuple[Path, float] | None:
@@ -538,10 +539,18 @@ def _paths(folder: Path, rom):
         if path.name in named:
             yield path
         elif path.name in sources:
-            yield path
-            if path.is_dir():
-                for directory, folders, names in os.walk(path):
-                    yield from (Path(directory, name) for name in (*folders, *names))
+            if not path.is_dir():
+                yield path
+                continue
+            # A file's name already records its parents. Only empty directories need their own entry.
+            for directory, folders, names in os.walk(path, onerror=_raise_walk_error):
+                if not folders and not names:
+                    yield Path(directory)
+                yield from (Path(directory, name) for name in names)
+
+
+def _raise_walk_error(error):
+    raise error
 
 
 def _unpack(copy, target: Path) -> None:

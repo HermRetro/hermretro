@@ -186,12 +186,11 @@ def _undo_swap(change: Change, moved: list, swapped: list, wrote_slot: bool, fro
 
 def _keep_previous(change: Change, identity: str) -> None:
     """Step 5: retire the previous version kept so far (``W/old-slot``, removed with ``W``), then keep the version that
-    went out as the previous one, when it is one the shell can play (an update of a game whose ROM was deleted keeps
-    none: Go back would bring back a game that cannot play)."""
+    went out if it has a playable ROM or was installed as an unbuilt project."""
     slot = catalog.install_previous.slot_folder(change.games, identity)
     if slot.exists():
         os.rename(slot, change.old_slot)
-    if play.verified(change.previous) is not None:
+    if catalog.install_previous.restorable(change.previous):
         slot.parent.mkdir(parents=True, exist_ok=True)
         os.rename(change.previous, slot)
 

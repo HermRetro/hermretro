@@ -17,7 +17,7 @@ const JOBS = atom({})
 // Bumped when a job ends or the update check saw something: the shelf reads the library again.
 const STALE = atom(0)
 
-const LABELS = { install: 'Installing…', update: 'Updating…', go_back: 'Going back…', delete: 'Deleting…' }
+const LABELS = { build: 'Building…', remix: 'Copying…', install: 'Installing…', update: 'Updating…', go_back: 'Going back…', delete: 'Deleting…' }
 
 export const jobLabel = job => LABELS[job?.kind] ?? 'Working…'
 
@@ -71,7 +71,7 @@ function settle(ctx, job) {
     return
   }
 
-  if (job.state === 'failed') {
+  if (job.state === 'failed' && job.error?.code !== 'CANCELLED') {
     host.notify({ kind: 'error', message: job.error?.error || 'The change did not finish.' })
   }
 
