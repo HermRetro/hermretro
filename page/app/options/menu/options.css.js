@@ -5,9 +5,9 @@ export const OPTIONS_CSS = `
 .cs-opt-gear:hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
 .cs-opt-gear:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .cs-opt-gear[aria-pressed=true] { background: var(--ui-accent); box-shadow: none; color: var(--ui-bg-editor); }
-.cs-pad.cs-opt-open > :not(.cs-bg):not(.cs-opt) { visibility: hidden; }
-.cs-opt { inset: 0; pointer-events: none; position: absolute; }
-.cs-opt-box { -webkit-backdrop-filter: blur(10px) saturate(.8); backdrop-filter: blur(10px) saturate(.8); background: color-mix(in srgb, var(--ui-bg-editor) 72%, transparent); box-shadow: inset 0 0 0 3px var(--ui-accent), 0 0 0 4px color-mix(in srgb, var(--ui-bg-editor) 70%, transparent); margin: 34px auto 0; max-width: 820px; outline: none; padding: 30px 40px; pointer-events: auto; position: sticky; top: 92px; width: calc(100% - 48px); }
+/* The sticky header anchors the overlay. Measure its remaining height against the studio scroll area. */
+.cs-opt { background: color-mix(in srgb, black 38%, transparent); height: calc(100cqh - 100%); inset: 100% 0 auto; overflow-y: auto; overscroll-behavior: contain; padding: 34px 0; position: absolute; }
+.cs-opt-box { -webkit-backdrop-filter: blur(10px) saturate(.8); backdrop-filter: blur(10px) saturate(.8); background: color-mix(in srgb, var(--ui-bg-editor) 72%, transparent); box-shadow: inset 0 0 0 3px var(--ui-accent), 0 0 0 4px color-mix(in srgb, var(--ui-bg-editor) 70%, transparent); margin: 0 auto; max-width: 820px; outline: none; padding: 30px 40px; position: relative; width: calc(100% - 48px); }
 .cs-opt-box h2 { color: var(--ui-text-primary); font: 700 40px/1 ${DISPLAY}; margin: 0 0 6px; text-align: center; text-transform: uppercase; }
 .cs-opt-box h2 em { color: var(--ui-text-tertiary); font-style: normal; }
 .cs-opt-tabs { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin: 18px 0 24px; }

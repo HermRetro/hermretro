@@ -4,7 +4,7 @@ import { runScenario } from './harness.mjs'
 
 const SKINS = [{ id: 'hermes-midnight', name: 'Nous Black', swatch: '#15171c' }, { id: 'hermes-blue', name: 'Nous Blue', swatch: '#0053fd' }]
 
-await runScenario(async ({ act, dom, scenario, buildScenario, render, click, check, answered, settle }) => {
+await runScenario(async ({ act, dom, scenario, buildScenario, render, click, check, answered, settle, typeInto }) => {
   buildScenario({ selected: 'new' })
   scenario.optionSkins = answered({ ok: true, url: 'http://127.0.0.1:9/t/demo/index.html', skins: SKINS, skin: 'hermes-midnight' })
   scenario.games = answered({ ok: true, games: [{ id: 'plain', title: 'Plain', imageVersion: null }, { id: 'newest', title: 'Newest', imageVersion: 'b'.repeat(24) }, { id: 'older', title: 'Older', imageVersion: 'a'.repeat(24) }] })
@@ -34,16 +34,34 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   assert.equal(await press('ArrowRight'), false, 'a closed menu takes no key')
   assert.deepEqual(scenario.storage.inlinePlayer, { view: 'screen', scale: 2, finish: '', panel: true })
 
-  await act(async () => { gear().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
-  check('Settings opens Options on the Game tab, with the page out of the nav', () => {
+  const page = doc.querySelector('.cs-pad')
+  const draft = page.querySelector('.cs-b-comp textarea')
+  await typeInto(draft, 'A lunar rover')
+  const toggle = () => act(async () => { gear().click() })
+  gear().focus()
+  await toggle()
+  check('Settings opens Options on the Game tab over the active Build page', () => {
     assert.ok(menu())
     assert.equal(gear().getAttribute('aria-pressed'), 'true')
     assert.equal(doc.querySelector('.cs-opt h2').textContent, 'Options')
     assert.deepEqual(tabs(), ['Game', 'Player', 'Look', 'Chromatic', 'Studio', 'Labs'])
     assert.equal(shownTab(), 'Game')
-    assert.ok(doc.querySelector('nav[aria-label="Studio pages"] [aria-current]') === null, 'no page current')
-    assert.ok(doc.querySelector('.cs-pad').classList.contains('cs-opt-open'))
+    assert.equal(doc.querySelector('nav[aria-label="Studio pages"] [aria-current]')?.textContent, 'Build')
+    assert.ok(page.hasAttribute('inert') && page.contains(draft))
+    assert.equal(dom.window.getComputedStyle(draft).visibility, 'visible')
+    assert.ok(!menu().closest('[inert]'))
+    assert.ok(doc.activeElement === menu())
   })
+  let shortcut = false
+  const onShortcut = () => { shortcut = true }
+  dom.window.addEventListener('keydown', onShortcut)
+  await press('1')
+  dom.window.removeEventListener('keydown', onShortcut)
+  assert.equal(shortcut, false, 'page shortcuts do not receive menu keys')
+  const stops = menu().querySelectorAll('button:not(:disabled)')
+  stops[stops.length - 1].focus()
+  assert.equal(await press('Tab'), true)
+  assert.ok(doc.activeElement === stops[0], 'Tab wraps inside Options')
 
   await click('Player', doc.querySelector('.cs-opt-tabs'))
   check('the Player tab shows the inline player\'s choices', () => {
@@ -152,12 +170,22 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   await press('ArrowLeft')
 
   assert.equal(await press('Escape'), true)
-  check('Esc closes the menu and the page comes back', () => {
+  check('Esc closes the menu and leaves the draft in place', () => {
     assert.ok(menu() === null, 'no menu')
     assert.equal(gear().getAttribute('aria-pressed'), 'false')
-    assert.ok(!doc.querySelector('.cs-pad').classList.contains('cs-opt-open'))
+    assert.ok(!page.hasAttribute('inert') && draft.isConnected)
+    assert.equal(draft.value, 'A lunar rover')
+    assert.ok(doc.activeElement === gear())
     assert.equal(doc.querySelector('nav[aria-label="Studio pages"] [aria-current]')?.textContent, 'Build')
   })
+  await toggle()
+  await act(async () => { menu().querySelector('h2').click() })
+  assert.ok(menu(), 'clicks inside stay in Options')
+  await act(async () => { doc.querySelector('.cs-opt').click() })
+  assert.ok(!menu() && !page.hasAttribute('inert'), 'clicking the backdrop dismisses Options')
+  await toggle()
+  await toggle()
+  assert.ok(!menu() && !page.hasAttribute('inert'), 'Settings also closes Options')
   assert.equal(await press('ArrowLeft'), false, 'a closed menu takes no key')
   assert.equal(scenario.storage.inlinePlayer.view, 'device')
 })

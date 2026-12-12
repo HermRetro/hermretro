@@ -1,5 +1,16 @@
 import { jsx, jsxs, useEffect, useRef } from '#sdk'
 
+export function containTab(event, box) {
+  if (event.key !== 'Tab') return
+  const stops = [...box.querySelectorAll('input:not(:disabled), button:not(:disabled)')]
+  const edge = event.shiftKey ? stops[0] : stops.at(-1)
+
+  if (event.target === edge || !stops.includes(event.target)) {
+    event.preventDefault()
+    ;(event.shiftKey ? stops.at(-1) : stops[0])?.focus()
+  }
+}
+
 export function OptionsDialog({ title, onCancel, onSubmit, actions, children }) {
   const box = useRef(null)
 
@@ -12,14 +23,7 @@ export function OptionsDialog({ title, onCancel, onSubmit, actions, children }) 
 
   const keys = event => {
     if (event.key === 'Escape') onCancel()
-    if (event.key !== 'Tab') return
-    const stops = [...box.current.querySelectorAll('input:not(:disabled), button:not(:disabled)')]
-    const edge = event.shiftKey ? stops[0] : stops.at(-1)
-
-    if (event.target === edge || !stops.includes(event.target)) {
-      event.preventDefault()
-      ;(event.shiftKey ? stops.at(-1) : stops[0])?.focus()
-    }
+    containTab(event, box.current)
   }
   const buttons = jsx('div', {
     className: 'cs-opt-dlg-acts',
