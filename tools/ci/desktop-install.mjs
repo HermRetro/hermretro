@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { runScenario } from '../../tests/page/harness.mjs'
 
-const [modules, desktop, python, source] = process.argv.slice(2)
+const [modules, desktop, python, source, expected] = process.argv.slice(2)
 const home = process.env.HERMES_HOME
 assert.equal(home, path.join(process.cwd(), '.hermes'))
 const require = createRequire(import.meta.url)
@@ -34,6 +34,7 @@ assert.equal(probe.agentName, 'hermretro')
 assert.equal(probe.desktopName, 'hermretro')
 assert.match(probe.sha, /^[0-9a-f]{40}$/)
 const head = dir => execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+if (expected) assert.equal(probe.sha, expected, 'Desktop reviewed a different revision')
 if (source.startsWith('file:')) assert.equal(probe.sha, head(fileURLToPath(source)))
 console.log('Reviewed both components at', source, probe.sha)
 
@@ -99,8 +100,7 @@ await runScenario(async ({ scenario, render, check, dom }) => {
   const welcome = JSON.parse(readFileSync('welcome.json'))
   const actions = []
   scenario.byMethod['plugin.hermretro.first_run'] = params => {
-    const { action = 'status' } = params ?? {}
-    actions.push(action)
+    actions.push(params?.action ?? 'status')
     return welcome
   }
   await render()

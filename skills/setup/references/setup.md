@@ -12,6 +12,18 @@ It reuses a working source-built CLI and leaves older caches and separate roots 
 A damaged bundled archive requires plugin repair through Hermes. Report it and stop. Never fall back
 to a source build or try to reinstall the plugin as ordinary dependency setup.
 
+## First-run installation
+
+Desktop prepares GBDK and GB Studio alongside uv and the playtesting environment. After the provider
+choices and compiler checks, users can send a game request, build a ROM and open its browser preview.
+Playtesting calls that need Python wait up to 90 seconds for setup. If setup pauses or fails, use
+the install menu to resume it. A retry keeps a verified compiler and prepares only playtesting while
+the compiler files still match. The final check covers both building and playtesting.
+Paused archive downloads keep their partial bytes separately from verified files. Where the source
+supports ranges, setup requests only the remainder and checks the complete archive before use.
+Python and wheel downloads use uv's own cache. The engine ships the resolved package versions and hashes in
+`scripts/emulator-wheels.lock`. A manual pause always waits for Resume.
+
 ## Read doctor results correctly
 
 Setup planning and MCP `chromatic_toolchain_doctor` use the

@@ -474,7 +474,7 @@ function serializedError(error) {
       for (const name of ["attempt", "timeoutMs"]) {
         if (recovery[name] === undefined && Number.isSafeInteger(details[name])) recovery[name] = details[name];
       }
-      for (const name of ["quarantineConfirmed", "retryStopped"]) {
+      for (const name of ["quarantineConfirmed", "retryStopped", "transient"]) {
         if (recovery[name] === undefined && typeof details[name] === "boolean") recovery[name] = details[name];
       }
       if (
@@ -541,7 +541,9 @@ export async function applySetup(options = {}) {
   const root = await ownRoot(plan.root, packageRoot, options.boundToolchainRoot);
   const runId = randomUUID();
   const release = await acquireSetupLock(root, runId);
+  const operation = options.environment?.HERMRETRO_INSTALL_OPERATION;
   const run = {
+    ...(typeof operation === "string" && /^[a-f0-9]{16}$/u.test(operation) ? { operation } : {}),
     schemaVersion: 1,
     owner: OWNER,
     runId,
@@ -549,6 +551,7 @@ export async function applySetup(options = {}) {
     startedAt: new Date().toISOString(),
     status: "running",
     root,
+    activityVersion: 1,
     selectedComponents: plan.requestedComponents,
     components: [],
     activation: "not-selected",
@@ -583,219 +586,267 @@ export async function applySetup(options = {}) {
       arch,
       requestedTasks: tasksFor(plan.requestedComponents),
     };
-    const persist = async () => {
-      await atomicJson(path.join(root, "runs", `${runId}.json`), run);
-      await atomicJson(path.join(root, "last-run.json"), run);
+    const order = plan.components.map(({ id }) => id);
+    let writing = Promise.resolve();
+    const persist = () => {
+      run.components.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      const snapshot = structuredClone(run);
+      writing = writing.then(async () => {
+        await atomicJson(path.join(root, "runs", `${runId}.json`), snapshot);
+        await atomicJson(path.join(root, "last-run.json"), snapshot);
+      });
+      return writing;
     };
     await persist();
-    for (const component of plan.components) {
-      const id = component.id;
-      if (cancelled() || run.unsafeToRetry) {
-        run.components.push({
-          id,
-          status: "not-run",
-          reason: run.unsafeToRetry ? "Owned process exit is unconfirmed" : "cancelled",
-        });
-        continue;
-      }
-      const prerequisite = id === "cli" ? "gbdk" : id === "emulator" ? "uv" : undefined;
-      if (
-        prerequisite &&
-        run.components.some(
-          (item) => item.id === prerequisite && ["failed", "blocked", "cancelled"].includes(item.status),
-        )
-      ) {
-        run.components.push({ id, status: "blocked", reason: `${prerequisite} did not become ready` });
-        await persist();
-        continue;
-      }
-      const entry = { id, destination: targets[id], startedAt: new Date().toISOString(), status: "checking" };
-      run.components.push(entry);
-      onProgress({ phase: id, message: `Checking ${id}` });
-      const receiptPath = path.join(receiptRoot, `${id}.json`);
-      let prior;
-      try {
-        await noLinks(targets[id]);
-        prior = await jsonFile(receiptPath);
-        if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id]))
-          throw new Error(`Invalid ${id} ownership receipt; it was not replaced.`);
-        let report = await detect(reportOptions);
-        // A healthy existing emulator needs no installer-only uv installation.
-        if (id === "uv" && metadataReady(report, "emulator")) {
-          const checked = await probe(report, { probes: ["emulator-import"], signal });
-          entry.probes = checked.probeResults;
-          assertProbeCleanup(checked);
-          if (checked.probesPassed) {
-            Object.assign(entry, { status: "not-needed", reason: "Existing emulator import check passed" });
+    // Only initialize shared configuration if a component actually needs installation.
+    let environment;
+    async function installChain(ids) {
+      let emulatorCheck;
+      for (const component of plan.components.filter(({ id }) => ids.includes(id))) {
+        const id = component.id;
+        if (cancelled() || run.unsafeToRetry) {
+          run.components.push({
+            id,
+            status: "not-run",
+            reason: run.unsafeToRetry ? "Owned process exit is unconfirmed" : "cancelled",
+          });
+          continue;
+        }
+        const prerequisite = id === "cli" ? "gbdk" : id === "emulator" ? "uv" : undefined;
+        if (
+          prerequisite &&
+          run.components.some(
+            (item) => item.id === prerequisite && ["failed", "blocked", "cancelled"].includes(item.status),
+          )
+        ) {
+          run.components.push({ id, status: "blocked", reason: `${prerequisite} did not become ready` });
+          await persist();
+          continue;
+        }
+        const entry = { id, destination: targets[id], startedAt: new Date().toISOString(), status: "checking" };
+        run.components.push(entry);
+        onProgress({ phase: id, message: `Checking ${id}` });
+        const receiptPath = path.join(receiptRoot, `${id}.json`);
+        let prior;
+        try {
+          await noLinks(targets[id]);
+          prior = await jsonFile(receiptPath);
+          if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id]))
+            throw new Error(`Invalid ${id} ownership receipt; it was not replaced.`);
+          let report = await detect(reportOptions);
+          // A healthy existing emulator needs no installer-only uv installation.
+          if (id === "uv" && metadataReady(report, "emulator")) {
+            const checked = await probe(report, { probes: ["emulator-import"], signal });
+            entry.probes = checked.probeResults;
+            assertProbeCleanup(checked);
+            if (checked.probesPassed) {
+              emulatorCheck = checked;
+              Object.assign(entry, { status: "not-needed", reason: "Existing emulator import check passed" });
+              await persist();
+              continue;
+            }
+          }
+          let ready = metadataReady(report, id) && !(id === "cli" && options.buildFromSource);
+          // A receipt left by an install that did not finish names no component to reuse: what detection found may be
+          // another copy (a desktop application's CLI), or the one that install was replacing.
+          if (ready && ["installing", "prepared", "failed", "cancelled"].includes(prior?.status)) ready = false;
+          if (ready && prior?.primarySha256 && id !== "desktop") {
+            ready = await hashFile(primaryFile(id, targets[id], platform)).then(
+              (hash) => hash === prior.primarySha256,
+              () => false,
+            );
+          }
+          const namedProbe =
+            id === "cli"
+              ? "cli-version"
+              : id === "gbdk"
+                ? "gbdk-version"
+                : id === "emulator"
+                  ? "emulator-import"
+                  : undefined;
+          if (ready && namedProbe) {
+            // No emulator writes between the uv decision and this receipt and primary-file check.
+            const checked =
+              id === "emulator" && emulatorCheck
+                ? emulatorCheck
+                : await probe(report, { probes: [namedProbe], signal });
+            entry.probes = checked.probeResults;
+            assertProbeCleanup(checked);
+            ready = checked.probesPassed === true;
+          }
+          if (ready) {
+            Object.assign(entry, {
+              status: "reused",
+              evidence: namedProbe ? "metadata-and-explicit-probe" : "compatible-metadata-and-receipt",
+            });
             await persist();
             continue;
           }
-        }
-        let ready = metadataReady(report, id) && !(id === "cli" && options.buildFromSource);
-        // A receipt left by an install that did not finish names no component to reuse: what detection found may be
-        // another copy (a desktop application's CLI), or the one that install was replacing.
-        if (ready && ["installing", "prepared", "failed", "cancelled"].includes(prior?.status)) ready = false;
-        if (ready && prior?.primarySha256 && id !== "desktop") {
-          ready = await hashFile(primaryFile(id, targets[id], platform)).then(
-            (hash) => hash === prior.primarySha256,
-            () => false,
-          );
-        }
-        const namedProbe =
-          id === "cli"
-            ? "cli-version"
-            : id === "gbdk"
-              ? "gbdk-version"
-              : id === "emulator"
-                ? "emulator-import"
-                : undefined;
-        if (ready && namedProbe) {
-          const checked = await probe(report, { probes: [namedProbe], signal });
-          entry.probes = checked.probeResults;
-          assertProbeCleanup(checked);
-          ready = checked.probesPassed === true;
-        }
-        if (ready) {
-          Object.assign(entry, {
-            status: "reused",
-            evidence: namedProbe ? "metadata-and-explicit-probe" : "compatible-metadata-and-receipt",
-          });
+          if (cancelled())
+            throw Object.assign(new Error("Setup cancelled before installation."), { code: "ABORT_ERR" });
+          const occupied = await info(targets[id]);
+          if (occupied && !prior?.ownedDestination)
+            throw new Error(
+              `Refusing to repair an unowned occupied component: ${targets[id]}. Preserve it and select a new root.`,
+            );
+          // The previous component keeps working until its replacement is prepared and verified in staging; only the
+          // emulator, which is prepared in its final place, is moved aside first.
+          const preservePrevious = async () => {
+            if (!(await info(targets[id]))) return;
+            const quarantine = path.join(root, "quarantine", `${id}-${runId}`);
+            await rename(targets[id], quarantine);
+            entry.preservedPrevious = quarantine;
+          };
+          if (occupied && id === "emulator") await preservePrevious();
+          const stageRoot = path.join(root, "staging", `${id}-${runId}`);
+          await mkdir(stageRoot, { mode: 0o700 });
+          const intent = {
+            schemaVersion: 1,
+            owner: OWNER,
+            id,
+            destination: targets[id],
+            stageRoot,
+            runId,
+            ownedDestination: true,
+            status: "installing",
+          };
+          await atomicJson(receiptPath, intent);
+          Object.assign(entry, { status: "installing", stageRoot });
           await persist();
-          continue;
-        }
-        if (cancelled()) throw Object.assign(new Error("Setup cancelled before installation."), { code: "ABORT_ERR" });
-        const occupied = await info(targets[id]);
-        if (occupied && !prior?.ownedDestination)
-          throw new Error(
-            `Refusing to repair an unowned occupied component: ${targets[id]}. Preserve it and select a new root.`,
-          );
-        // The previous component keeps working until its replacement is prepared and verified in staging; only the
-        // emulator, which is prepared in its final place, is moved aside first.
-        const preservePrevious = async () => {
-          if (!(await info(targets[id]))) return;
-          const quarantine = path.join(root, "quarantine", `${id}-${runId}`);
-          await rename(targets[id], quarantine);
-          entry.preservedPrevious = quarantine;
-        };
-        if (occupied && id === "emulator") await preservePrevious();
-        const stageRoot = path.join(root, "staging", `${id}-${runId}`);
-        await mkdir(stageRoot, { mode: 0o700 });
-        const intent = {
-          schemaVersion: 1,
-          owner: OWNER,
-          id,
-          destination: targets[id],
-          stageRoot,
-          runId,
-          ownedDestination: true,
-          status: "installing",
-        };
-        await atomicJson(receiptPath, intent);
-        Object.assign(entry, { status: "installing", stageRoot });
-        await persist();
-        onProgress({ phase: id, message: `Preparing ${id} in the selected dependency root` });
-        const context = {
-          packageRoot,
-          buildFromSource: options.buildFromSource,
-          setupRoot: root,
-          toolchainRoot: path.join(root, "toolchain"),
-          nodeExecutable: process.execPath,
-          stageRoot,
-          finalPath: targets[id],
-          environment: options.environment ?? process.env,
-          platform,
-          arch,
-          signal,
-          onProgress,
-        };
-        let prepared;
-        if (options.installComponent) prepared = await options.installComponent(id, context);
-        else {
-          const { installComponent } = await import("./setup-components.mjs");
-          prepared = await installComponent(id, context);
-        }
-        if (cancelled())
-          throw Object.assign(new Error("Setup cancelled after component preparation; retained staging is recorded."), {
-            code: "ABORT_ERR",
-          });
-        if (!prepared || typeof prepared.preparedPath !== "string" || !within(root, prepared.preparedPath))
-          throw new Error("Installer returned a path outside its owned dependency root.");
-        if (prepared.promotion === "manual" || prepared.status === "downloaded-not-installed") {
-          Object.assign(entry, {
-            status: "manual-step-required",
-            preparedPath: prepared.preparedPath,
-            nextSteps: prepared.nextSteps ?? [
-              "Extract the verified optional desktop archive using the operating system. The editor was not launched.",
-            ],
-          });
+          onProgress({ phase: id, message: `Preparing ${id} in the selected dependency root` });
+          const context = {
+            packageRoot,
+            buildFromSource: options.buildFromSource,
+            setupRoot: root,
+            toolchainRoot: path.join(root, "toolchain"),
+            nodeExecutable: process.execPath,
+            stageRoot,
+            finalPath: targets[id],
+            environment: options.environment ?? process.env,
+            platform,
+            arch,
+            signal,
+            onProgress(event) {
+              onProgress(event);
+              if (entry.status !== "installing") return;
+              if (event.phase === "download-complete") entry.archiveBytes = event.bytes;
+              const { phase, bytes, total, rate } = event;
+              const stage = {
+                "extract-start": "extracting",
+                "component-prepare": "preparing",
+                downloading: "downloading",
+                retrying: "retrying",
+                verifying: "verifying",
+                python: "python",
+                packages: "packages",
+              }[phase];
+              if (!stage) return;
+              entry.activity =
+                stage === "downloading" ? { stage, bytes, total, rate, sampledAt: Date.now() } : { stage };
+              // The next awaited component write also observes any queued write failure.
+              void persist().catch(() => {});
+            },
+          };
+          let prepared;
+          if (options.installComponent) prepared = await options.installComponent(id, context);
+          else {
+            const { installComponent } = await import("./setup-components.mjs");
+            const { setupEnvironment } = await import("./setup-io.mjs");
+            environment ??= setupEnvironment(context);
+            prepared = await installComponent(id, context, await environment);
+          }
+          if (cancelled())
+            throw Object.assign(
+              new Error("Setup cancelled after component preparation; retained staging is recorded."),
+              {
+                code: "ABORT_ERR",
+              },
+            );
+          if (!prepared || typeof prepared.preparedPath !== "string" || !within(root, prepared.preparedPath))
+            throw new Error("Installer returned a path outside its owned dependency root.");
+          if (prepared.promotion === "manual" || prepared.status === "downloaded-not-installed") {
+            Object.assign(entry, {
+              status: "manual-step-required",
+              preparedPath: prepared.preparedPath,
+              nextSteps: prepared.nextSteps ?? [
+                "Extract the verified optional desktop archive using the operating system. The editor was not launched.",
+              ],
+            });
+            await atomicJson(receiptPath, {
+              ...intent,
+              status: "downloaded-not-installed",
+              provenance: prepared.provenance,
+              preparedPath: prepared.preparedPath,
+            });
+            await persist();
+            continue;
+          }
+          if (prepared.promotion === "already-final") {
+            if (prepared.preparedPath !== targets[id] || id !== "emulator")
+              throw new Error("Unexpected non-relocatable component result.");
+          } else {
+            if (!within(stageRoot, prepared.preparedPath))
+              throw new Error("Prepared component must belong to this operation's staging directory.");
+            await noLinks(path.dirname(targets[id]));
+            await mkdir(path.dirname(targets[id]), { recursive: true, mode: 0o700 });
+            if (occupied) await preservePrevious();
+            if (await info(targets[id]))
+              throw new Error("Component destination appeared during setup; it was preserved.");
+            await rename(prepared.preparedPath, targets[id]);
+          }
           await atomicJson(receiptPath, {
             ...intent,
-            status: "downloaded-not-installed",
+            status: "prepared",
+            version: prepared.version,
             provenance: prepared.provenance,
-            preparedPath: prepared.preparedPath,
+          });
+          entry.activity = { stage: "verifying" };
+          await persist();
+          report = await detect(reportOptions);
+          if (!metadataReady(report, id))
+            throw new Error(`Prepared ${id} did not pass shared metadata detection; its partial outcome is retained.`);
+          if (namedProbe) {
+            const checked = await probe(report, { probes: [namedProbe], signal });
+            entry.probes = checked.probeResults;
+            assertProbeCleanup(checked);
+            if (!checked.probesPassed) throw new Error(`Prepared ${id} failed its explicit ${namedProbe} probe.`);
+          }
+          const primarySha256 = id === "desktop" ? undefined : await hashFile(primaryFile(id, targets[id], platform));
+          const receipt = {
+            ...intent,
+            status: "ready",
+            completedAt: new Date().toISOString(),
+            version: prepared.version,
+            primarySha256,
+            provenance: prepared.provenance,
+          };
+          await atomicJson(receiptPath, receipt);
+          Object.assign(entry, {
+            status: "prepared",
+            version: prepared.version,
+            primarySha256,
+            completedAt: receipt.completedAt,
+            provenance: prepared.provenance,
           });
           await persist();
-          continue;
+        } catch (error) {
+          Object.assign(entry, {
+            status: cancelled() || error.code === "ABORT_ERR" ? "cancelled" : "failed",
+            error: serializedError(error),
+            completedAt: new Date().toISOString(),
+          });
+          if (entry.error.execution?.exitObserved === false) run.unsafeToRetry = true;
+          const current = await jsonFile(receiptPath).catch(() => undefined);
+          if (current?.runId === runId)
+            await atomicJson(receiptPath, { ...current, status: entry.status, error: entry.error });
+          await persist();
         }
-        if (prepared.promotion === "already-final") {
-          if (prepared.preparedPath !== targets[id] || id !== "emulator")
-            throw new Error("Unexpected non-relocatable component result.");
-        } else {
-          if (!within(stageRoot, prepared.preparedPath))
-            throw new Error("Prepared component must belong to this operation's staging directory.");
-          await noLinks(path.dirname(targets[id]));
-          await mkdir(path.dirname(targets[id]), { recursive: true, mode: 0o700 });
-          if (occupied) await preservePrevious();
-          if (await info(targets[id]))
-            throw new Error("Component destination appeared during setup; it was preserved.");
-          await rename(prepared.preparedPath, targets[id]);
-        }
-        await atomicJson(receiptPath, {
-          ...intent,
-          status: "prepared",
-          version: prepared.version,
-          provenance: prepared.provenance,
-        });
-        report = await detect(reportOptions);
-        if (!metadataReady(report, id))
-          throw new Error(`Prepared ${id} did not pass shared metadata detection; its partial outcome is retained.`);
-        if (namedProbe) {
-          const checked = await probe(report, { probes: [namedProbe], signal });
-          entry.probes = checked.probeResults;
-          assertProbeCleanup(checked);
-          if (!checked.probesPassed) throw new Error(`Prepared ${id} failed its explicit ${namedProbe} probe.`);
-        }
-        const primarySha256 = id === "desktop" ? undefined : await hashFile(primaryFile(id, targets[id], platform));
-        const receipt = {
-          ...intent,
-          status: "ready",
-          completedAt: new Date().toISOString(),
-          version: prepared.version,
-          primarySha256,
-          provenance: prepared.provenance,
-        };
-        await atomicJson(receiptPath, receipt);
-        Object.assign(entry, {
-          status: "prepared",
-          version: prepared.version,
-          primarySha256,
-          completedAt: receipt.completedAt,
-          provenance: prepared.provenance,
-        });
-        await persist();
-      } catch (error) {
-        Object.assign(entry, {
-          status: cancelled() || error.code === "ABORT_ERR" ? "cancelled" : "failed",
-          error: serializedError(error),
-          completedAt: new Date().toISOString(),
-        });
-        if (entry.error.execution?.exitObserved === false) run.unsafeToRetry = true;
-        const current = await jsonFile(receiptPath).catch(() => undefined);
-        if (current?.runId === runId)
-          await atomicJson(receiptPath, { ...current, status: entry.status, error: entry.error });
-        await persist();
       }
     }
+    // Even a journal failure must drain the sibling before cleanup can release the root.
+    const outcomes = await Promise.allSettled([installChain(["gbdk", "cli"]), installChain(["uv", "emulator"])]);
+    for (const outcome of outcomes) if (outcome.status === "rejected") throw outcome.reason;
+    await installChain(["desktop"]);
     run.report = await detect(reportOptions);
     const errors = run.components.filter((entry) =>
       ["failed", "blocked", "cancelled", "manual-step-required"].includes(entry.status),

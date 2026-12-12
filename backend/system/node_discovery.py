@@ -69,8 +69,7 @@ def _installed_node_version(path: str, stamp: tuple[int, ...]) -> tuple[int, ...
     return version
 
 
-def _node_candidates():
-    """Yield Node candidates in priority order so common PATH hits skip expensive recursive globs."""
+def _candidates():
     override = os.environ.get("HERMRETRO_NODE")
     if override:
         yield override
@@ -79,31 +78,23 @@ def _node_candidates():
         yield on_path
     managed = paths.setup_root() / "node"
     if managed.is_dir():
-        for p in sorted(managed.glob("**/bin/node"), reverse=True):
-            yield str(p)
+        yield from map(str, sorted(managed.glob("**/bin/node"), reverse=True))
     home = Path.home()
-    # Desktop launched from Finder may not have the shell's PATH. Hermes's tool store follows its root,
-    # including custom HERMES_HOME installations; keep the conventional location as an older install fallback.
+    # Desktop launched from Finder may not have the shell's PATH.
     for store in dict.fromkeys((paths._hermes_root() / "tools", home / ".hermes" / "tools")):
-        for p in sorted(store.glob("node-*/bin/node"), reverse=True):
-            yield str(p)
-    # Apple Silicon Homebrew before /usr/local, where an Intel (Rosetta) Homebrew keeps its Node on the same Mac.
-    for p in (
-        home / ".local/bin/node",
-        Path("/opt/homebrew/bin/node"),
-        Path("/usr/local/bin/node"),
-        Path("/usr/bin/node"),
-    ):
-        yield str(p)
-    for p in sorted((home / ".nvm/versions/node").glob("*/bin/node"), reverse=True):
-        yield str(p)
+        yield from map(str, sorted(store.glob("node-*/bin/node"), reverse=True))
+    yield str(home / ".local/bin/node")
+    yield "/opt/homebrew/bin/node"
+    yield "/usr/local/bin/node"
+    yield "/usr/bin/node"
+    yield from map(str, sorted((home / ".nvm/versions/node").glob("*/bin/node"), reverse=True))
 
 
 def find_node() -> dict:
-    """Discover Node again on refresh, but only probe the version of a new or changed executable."""
-    seen: set[str] = set()
+    """Check the first usable Node before walking the fallback installation directories."""
+    seen = set()
     best: dict | None = None
-    for candidate in _node_candidates():
+    for candidate in _candidates():
         if candidate in seen:
             continue
         seen.add(candidate)

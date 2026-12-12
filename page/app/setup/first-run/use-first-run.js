@@ -17,6 +17,20 @@ export function canDraft(data) {
     ['imported', 'empty', 'skipped'].includes(data.provider_decision)
 }
 
+// Every path that opens Build must apply the studio's provider list and initial
+// navigation together, even when the separate installer request failed.
+function buildAccess(owner, data, code) {
+  const buildReady = Boolean(canDraft(data) && data.studio_route && data.build_ready && !stepPending(data) &&
+    !['STUDIO_REQUIRED', 'RESTART_REQUIRED'].includes(code))
+  if (buildReady) recordProviders(owner, data.provider_ids)
+  return { buildReady, arrived: buildReady }
+}
+
+function sameOperation(before, current) {
+  return Boolean(before?.operation && before.operation === current.operation &&
+    before.installation === current.installation && before.session === current.session)
+}
+
 export function useFirstRun(ctx) {
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
@@ -42,6 +56,20 @@ export function useFirstRun(ctx) {
   }, [owner])
   const visited = useRef(null)
   const repaired = useRef(null)
+  const checkedBuild = useRef(null)
+  // The gateway can reopen or a provider choice can refresh the poll between
+  // an online event and this operation's terminal status.
+  const reconnect = useRef(null)
+  useEffect(() => {
+    const online = () => { reconnect.current = live.current?.data }
+    const offline = () => { reconnect.current = null }
+    window.addEventListener('online', online)
+    window.addEventListener('offline', offline)
+    return () => {
+      window.removeEventListener('online', online)
+      window.removeEventListener('offline', offline)
+    }
+  }, [])
   useEffect(() => {
     let mounted = true, timer, uncertainVerification
     const publish = state => { if (mounted) setSnapshot({ owner, revision, ...state }) }
@@ -54,19 +82,22 @@ export function useFirstRun(ctx) {
           ? { ...uncertainVerification, data: await requestAt(uncertainVerification, RPC_FIRST_RUN) }
           : await readFirstRun(owner)
         if (!mounted) return
+        live.current = binding
+        const data = binding.data
+        if (!sameOperation(reconnect.current, data)) reconnect.current = null
+        reconcilePreference(ctx, data)
         if (uncertainVerification) {
           const before = uncertainVerification.data
-          if (binding.data.state === before.state && binding.data.snapshot === before.snapshot &&
+          if (binding.data.installation === before.installation && binding.data.state === before.state &&
+              binding.data.snapshot === before.snapshot && binding.data.studio_route === before.studio_route &&
               binding.data.session === before.session && binding.data.operation === before.operation) {
-            publish({ state: 'error', data: binding.data, error: 'Studio verification could not be confirmed.' })
+            publish({ state: 'error', data, ...buildAccess(owner, data),
+              error: uncertainVerification.problem || 'Studio verification could not be confirmed.' })
             later(4000)
             return
           }
           uncertainVerification = null
         }
-        live.current = binding
-        const data = binding.data
-        reconcilePreference(ctx, data)
         const state = data.state
         if (state !== 'ready' || !data.studio_route) confirmed = null
         if (state === 'ready' && data.studio_route) {
@@ -108,7 +139,13 @@ export function useFirstRun(ctx) {
         if (!mounted) return
         if (!progress || typeof progress.state !== 'string') throw new Error('The installer could not be reached.')
         const applying = progress.state === 'running' || progress.elsewhere || progress.worker_left
-        if (!applying && state === 'repair' && !data.repair_paused && repaired.current !== data.operation) {
+        const interrupted = progress.state === 'interrupted' && progress.resumable
+        const network = progress.state === 'failed' && progress.code === 'NETWORK' && progress.retry_network &&
+          sameOperation(reconnect.current, data) && window.navigator.onLine !== false
+        const resume = data.admitted && progress.run_id === data.operation && (interrupted || network)
+        const repair = state === 'repair' && !['cancelled', 'interrupted'].includes(progress.state)
+        if (!applying && (repair || resume) && !progress.cancel_requested_at && !data.repair_paused && repaired.current !== data.operation) {
+          reconnect.current = null
           repaired.current = data.operation
           const result = await request('retry_install', { automatic: true })
           repaired.current = result.operation ?? data.operation
@@ -125,11 +162,20 @@ export function useFirstRun(ctx) {
           later(1500)
           return
         }
-        publish({ data, state: 'installing', progress, retry })
+        publish({ data, state: 'installing', progress, retry, ...buildAccess(owner, data) })
         // Image generation stays opt-in in Settings. Older setup records also need a decision before verification.
         if (canDraft(data) && data.image_decision === 'pending') {
           deferring = true
           await request('skip_image')
+          later(0)
+          return
+        }
+        // A pause or playtesting failure can precede the last provider choice.
+        if (canDraft(data) && data.studio_route && data.build_ready === false && !stepPending(data) &&
+            progress.state !== 'done' && progress.run_id === data.operation && !progress.worker_left &&
+            checkedBuild.current !== data.operation && ['gbdk', 'cli'].every(id => progress.run?.components?.[id]?.state === 'done')) {
+          await request('verify_build')
+          checkedBuild.current = data.operation
           later(0)
           return
         }
@@ -138,17 +184,20 @@ export function useFirstRun(ctx) {
           verifying = true
           await request('verify')
           later(0)
-        } else later(1500)
+        } else later(data.build_ready === false && !stepPending(data) ? 500 : 1500)
       } catch (error) {
         if (error.code === 'SETUP_CHANGED' || error.code === 'INSTALL_IN_PROGRESS') later(1500)
         else if (mounted) {
           confirmed = null
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
+          const access = buildAccess(owner, data, error.code)
           setSnapshot(previous => previous?.owner === owner && previous.revision === revision &&
-            !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session && previous.data.operation === data?.operation
-            ? previous : { owner, revision, state: 'error', error: error.message, data })
-          if (verifying && !error.answered) uncertainVerification = binding
+            !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session &&
+            previous.data.operation === data?.operation && previous.data.installation === data?.installation &&
+            previous.data.snapshot === data?.snapshot && previous.buildReady === access.buildReady
+            ? previous : { owner, revision, state: 'error', error: error.message, data, ...access })
+          if (verifying && (!error.answered || access.buildReady)) uncertainVerification = { ...binding, problem: error.message }
           if (!verifying || uncertainVerification) later(4000)
         }
       }

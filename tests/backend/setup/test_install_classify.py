@@ -78,6 +78,17 @@ PIP_FULL = {
 
 
 class Classify(unittest.TestCase):
+    def test_reconnect_uses_transient_evidence_even_without_a_generic_network_message(self):
+        for error in [
+            {"code": "COMMAND_FAILED", "execution": {"stderrTail": "dns error"}},
+            {"code": "ERR_STREAM_PREMATURE_CLOSE", "message": "Premature close", "details": {"transient": True}},
+        ]:
+            failed = {"status": "failed", "error": error}
+            found = recovery.classify(incomplete(failed), ROOT)
+            self.assertEqual(found["code"], "NETWORK")
+            self.assertTrue(found["retry_network"])
+            self.assertEqual(recovery.classify(incomplete(failed, PIP_FULL), ROOT)["code"], "NO_SPACE")
+
     def test_a_fetch_failed_download_is_a_network_failure(self):
         found = recovery.classify(incomplete(FETCH_FAILED), ROOT)
         self.assertEqual(found["code"], "NETWORK")

@@ -78,6 +78,10 @@ CI runs the same checks on Linux plus CLI and Desktop Git installs, the update f
 for a pull request when it touches `backend/`, `engine/` or the toolchain, for a push to `dev` always. macOS (Apple
 Silicon and Intel) and the newest Hermes run each night and on a release's commit, and on a pull request only when
 it changes the workflows that run them. The nightly also installs the public GitHub URL anonymously.
+Release qualification compares parallel and sequential acceptance coverage on workflow pull requests. It checks
+the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
+`desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
+`--tag TAG --expected-sha SHA` in place of `--github`.
 The unit and engine tests also run on Apple Silicon after each merge (which
 runs what, and when: `hermretro-dev-testing`, "CI tiers"). Every failure ends with a `FIX:` line.
 Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flaky failure again with

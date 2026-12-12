@@ -50,24 +50,28 @@ ROUTE = [{"buttons": ["right"], "frames": 40}, {"buttons": [], "frames": 90}]
 def check_golden_path(suite):
     root = suite.work / "golden"
     with studio_chat(suite, CHAT) as studio:
-        try:
-            create(suite, studio, root)
-            sprite = import_art(suite, studio, root)
-            song, chime = import_audio(suite, studio, root)
-            author(suite, studio, root, sprite, song, chime)
-            first = build(suite, studio, root)
-            played = play(suite, studio, first)
-            bind_plan(suite, studio, first, played)
-            finish = replay_on_rebuild(suite, studio, root, first, played)
-            check_audio(suite, studio)
-            present_unfinished(suite, studio, root, finish)
-            replay_plan(suite, studio, root)
-            present(suite, studio, root)
-            report(suite, studio, root, played, finish)
-        except Stopped:
-            pass
-        finally:
-            studio.call("chromatic_emulator_close")
+        exercise_game(suite, studio, root)
+
+
+def exercise_game(suite, studio, root):
+    try:
+        create(suite, studio, root)
+        sprite = import_art(suite, studio, root)
+        song, chime = import_audio(suite, studio, root)
+        author(suite, studio, root, sprite, song, chime)
+        first = build(suite, studio, root)
+        played = play(suite, studio, first)
+        bind_plan(suite, studio, first, played)
+        finish = replay_on_rebuild(suite, studio, root, first, played)
+        check_audio(suite, studio)
+        present_unfinished(suite, studio, root, finish)
+        replay_plan(suite, studio, root)
+        present(suite, studio, root)
+        report(suite, studio, root, played, finish)
+    except Stopped:
+        pass
+    finally:
+        studio.call("chromatic_emulator_close")
     suite.observations["golden_path_calls"] = studio.calls
 
 

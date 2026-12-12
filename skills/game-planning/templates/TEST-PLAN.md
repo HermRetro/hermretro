@@ -2,10 +2,9 @@
 
 Brief revision this plan follows: 1
 
-Each check is observable. Keep the expected behaviour and the actual result
-separate. Never reword a failing check to make it pass: fix the game, or
-supersede the check through an approved DECISIONS entry and keep it listed
-here as superseded.
+Separate observable expectations from results. Never rewrite a failing check
+to pass. Fix the game or record approval in DECISIONS and keep the check
+listed as superseded.
 
 Evidence kinds are not interchangeable: static analysis, PyBoy frames,
 browser preview (user-observed), live stream to the device (host emulation),
@@ -13,10 +12,10 @@ physical capture, flashed cartridge (human-observed).
 
 ## Checks
 
-Adapt T1 and Q1 to the game. For Q1 try a plausible mistake or shortcut
-in the main mechanic. Log what you expect and what you observe. Bind the
-passing recording. After tuning, repeat the same inputs on the final ROM
-and verify the intended route still works.
+Adapt T1 and Q1. Test the genre's likeliest shortcut in Q1. In a shooter,
+hold fire without steering through the challenge. Idling tests something else.
+Log expected and actual results. Bind the passing recording. After fixes or
+tuning, repeat the same inputs and verify the intended route on the final ROM.
 
 | ID | Given | When | Then | Evidence kind | Status |
 |---|---|---|---|---|---|
@@ -26,22 +25,19 @@ and verify the intended route still works.
 
 Status: not run / passed / failed / needs review / blocked / superseded (by Dn)
 
-ID: 1 to 4 letters, an optional hyphen, 1 to 3 digits and an optional letter
-(T1, AUD2, GATE-1, T3b); case does not matter, so T3b and T3B are one check.
-Each check is a row of this table (or a line `T1: Given ..., when ..., then ...`);
-a row with any other ID is not read as a check.
+Use 1–4 letters, optional hyphen, 1–3 digits and an optional letter
+(T1, AUD2, GATE-1, T3b). IDs ignore case. Use one row per check or a
+line like `T1: Given ..., when ..., then ...`. Other IDs are ignored.
 
-Every build report gives each check not superseded its result on that build's
-ROM: a check not played on that ROM is not run, even if it passed before.
-Bind the checks a recording passed to it in one call (`chromatic_playtest`,
-action `bind`, with `bindings`); `chromatic_playtest {}` replays every bound
-check on a new ROM.
+Report every open check on this ROM. Unplayed checks are `not run` even
+if they passed before. Bind all checks passed by one recording together
+(`chromatic_playtest`, action `bind`, with `bindings`). Replay them after
+each rebuild with `chromatic_playtest {}`.
 
 ## Routes
 
-How play reaches each played check's Given state, written before the level is
-built. It is kept out of the checks table, where a changed word makes a
-check's binding stale.
+Before building levels, write how to reach each Given state. Keep routes
+here. Changing a check's wording makes its binding stale.
 
 | Check | Route to its Given state |
 |---|---|
@@ -57,7 +53,9 @@ and what was tuned (speeds, timings, counts) and why.
 
 ## Results log
 
-Append one entry per run; do not overwrite earlier failures.
+Append each run. Keep failures. In Observed, include a final ROM frame
+number and a specific visual finding from play, e.g. “f702, the falling
+robot clears the counter.” Reuse a recorded check.
 
 | Date | Check | ROM SHA-256 / size | Inputs (held-button sets, frame counts) or user action | Observed | Result | Evidence path |
 |---|---|---|---|---|---|---|
