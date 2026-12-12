@@ -644,7 +644,7 @@ export async function copySetupTree(
   source,
   destination,
   context,
-  { sourceRoot = context.setupRoot, limits = SETUP_IO_LIMITS } = {},
+  { sourceRoot = context.setupRoot, limits = SETUP_IO_LIMITS, omitExamples = false } = {},
 ) {
   await assertOwnedPath(sourceRoot, source);
   await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
@@ -659,10 +659,14 @@ export async function copySetupTree(
     if (!entry.isDirectory() && !entry.isFile())
       throw new SetupIoError("UNSAFE_PATH", "Setup copy refuses non-file entries.", { path: current });
     if (relative) archiveName(relative);
+    if (omitExamples && relative === "examples" && entry.isDirectory()) return;
     records.push({
       relative,
       directory: entry.isDirectory(),
       size: entry.size,
+      dev: entry.dev,
+      ino: entry.ino,
+      mtimeMs: entry.mtimeMs,
       mode: entry.mode & 0o111 ? 0o755 : 0o644,
     });
     if (records.length > limits.entries) throw new SetupIoError("SIZE_LIMIT", "Setup tree has too many entries.");
@@ -676,38 +680,65 @@ export async function copySetupTree(
     }
   }
   await visit(source, "");
+  // Parents must exist before file workers start. A single-file copy has no directory record.
+  const files = [];
   for (const entry of records) {
     checkSetupAbort(context.signal);
-    const output = path.join(destination, ...entry.relative.split("/").filter(Boolean));
+    const output = path.join(destination, entry.relative);
     if (entry.directory) await ensureOwnedDirectory(context.setupRoot, output);
-    else {
-      await ensureOwnedDirectory(context.setupRoot, path.dirname(output));
-      const input = path.join(source, ...entry.relative.split("/").filter(Boolean));
-      await assertOwnedPath(sourceRoot, input);
-      const sourceFile = await open(input, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-      let outputFile;
-      try {
-        outputFile = await open(
-          output,
-          constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0),
-          entry.mode,
-        );
-        const before = await sourceFile.stat();
-        let count = 0;
-        for await (const chunk of sourceFile.createReadStream({ autoClose: false })) {
-          count += chunk.length;
-          if (count > entry.size) throw new SetupIoError("FILE_CHANGED", "Setup source changed during copy.");
-          await writeAll(outputFile, chunk);
-        }
-        const after = await sourceFile.stat();
-        if (count !== entry.size || before.mtimeMs !== after.mtimeMs || before.size !== after.size)
-          throw new SetupIoError("FILE_CHANGED", "Setup source changed during copy.");
-      } finally {
-        await sourceFile.close();
-        await outputFile?.close();
+    else files.push({ entry, output });
+  }
+  if (files.length && !files[0].entry.relative)
+    await ensureOwnedDirectory(context.setupRoot, path.dirname(destination));
+  async function copy({ entry, output }) {
+    await assertOwnedPath(context.setupRoot, path.dirname(output));
+    const input = path.join(source, ...entry.relative.split("/").filter(Boolean));
+    await assertOwnedPath(sourceRoot, input);
+    const sourceFile = await open(input, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    let outputFile;
+    try {
+      outputFile = await open(
+        output,
+        constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0),
+        entry.mode,
+      );
+      const before = await sourceFile.stat();
+      if (
+        !before.isFile() ||
+        before.dev !== entry.dev ||
+        before.ino !== entry.ino ||
+        before.size !== entry.size ||
+        before.mtimeMs !== entry.mtimeMs
+      )
+        throw new SetupIoError("FILE_CHANGED", "Setup source changed before copying.");
+      let count = 0;
+      for await (const chunk of sourceFile.createReadStream({ autoClose: false })) {
+        count += chunk.length;
+        if (count > entry.size) throw new SetupIoError("FILE_CHANGED", "Setup source changed during copy.");
+        await writeAll(outputFile, chunk);
       }
+      const after = await sourceFile.stat();
+      if (count !== entry.size || before.mtimeMs !== after.mtimeMs || before.size !== after.size)
+        throw new SetupIoError("FILE_CHANGED", "Setup source changed during copy.");
+    } finally {
+      await sourceFile.close();
+      await outputFile?.close();
     }
   }
+  let next = 0,
+    failure;
+  async function worker() {
+    try {
+      while (!failure && next < files.length) {
+        checkSetupAbort(context.signal);
+        await copy(files[next++]);
+      }
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, files.length) }, worker));
+  if (failure) throw failure;
   return { path: destination, entries: records.length, bytes: totalBytes };
 }
 

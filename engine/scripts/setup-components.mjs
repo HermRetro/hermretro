@@ -22,11 +22,14 @@ import {
   hostCandidate,
   inspectHost,
   playProbe,
+  prepareNativeImports,
   pythonAccessError,
   slimManaged,
   slimWheels,
   verifyPrivate,
 } from "./setup-python.mjs";
+import { parseResolvedRequirements, installWheels } from "./setup-wheels.mjs";
+export { parseResolvedRequirements };
 import { downloadArchive } from "./setup-download.mjs";
 import {
   SetupIoError,
@@ -286,7 +289,7 @@ export function saveSignaturePatch(source) {
   };
 }
 
-async function attachGbdk(context, preparedPath) {
+async function attachGbdk(context, preparedPath, options) {
   const compilerRoot = path.join(context.toolchainRoot, ".local", "gbdk");
   await assertOwnedPath(context.setupRoot, compilerRoot);
   if (
@@ -300,7 +303,7 @@ async function attachGbdk(context, preparedPath) {
     );
   const copiedCompiler = path.join(preparedPath, "buildTools", context.nativePlatform, "gbdk");
   await emptyPlaceholder(context, copiedCompiler);
-  await context.io.copySetupTree(compilerRoot, copiedCompiler, context);
+  await context.io.copySetupTree(compilerRoot, copiedCompiler, context, options);
 }
 
 async function bundledCli(context, release) {
@@ -326,7 +329,9 @@ async function bundledCli(context, release) {
   )
     throw new SetupIoError("SOURCE_PIN_MISMATCH", "Bundled compiler inputs differ from the setup catalog.");
   await regular(context, path.join(preparedPath, "appData", "engine", "gbvm", "include", "vm.h"));
-  await attachGbdk(context, preparedPath);
+  await context.waitForGbdk?.();
+  // Keep examples in the primary SDK. The private compiler copy needs only its tools and resources.
+  await attachGbdk(context, preparedPath, { omitExamples: true });
   return {
     preparedPath,
     provenance: {
@@ -457,48 +462,6 @@ async function ownedPython(context, filename) {
   return filename;
 }
 
-/** Validate the bundled uv lock before invoking the managed installer. */
-export function parseResolvedRequirements(source) {
-  if (source.length > 512 * 1024)
-    throw new SetupIoError("INVALID_REQUIREMENTS", "Resolved Python requirements exceed their limit.");
-  const logical = source
-    .replace(/\\\r?\n/gu, " ")
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"));
-  const seen = new Set();
-  const packages = logical.map((line) => {
-    const match = /^([A-Za-z0-9][A-Za-z0-9._-]*)==([A-Za-z0-9.+!-]+)((?:\s+--hash=sha256:[a-f0-9]{64})+)$/u.exec(line);
-    if (!match)
-      throw new SetupIoError(
-        "INVALID_REQUIREMENTS",
-        "uv resolution contains a non-pinned, non-hashed, or non-registry requirement.",
-      );
-    const name = match[1].toLowerCase().replace(/[_.]+/gu, "-");
-    if (seen.has(name))
-      throw new SetupIoError("INVALID_REQUIREMENTS", "Resolved Python requirements contain duplicate distributions.");
-    seen.add(name);
-    return {
-      name,
-      version: match[2],
-      allowedDistributionSha256: [...match[3].matchAll(/--hash=sha256:([a-f0-9]{64})/gu)].map((found) => found[1]),
-    };
-  });
-  if (!packages.length || packages.length > 128)
-    throw new SetupIoError("INVALID_REQUIREMENTS", "Resolved Python requirement count is invalid.");
-  for (const [name, version] of [
-    ["pyboy", DEPENDENCY_CATALOG.pyboy.installVersion],
-    ["pillow", DEPENDENCY_CATALOG.pillow.installVersion],
-  ])
-    if (!packages.some((entry) => entry.name === name && entry.version === version))
-      throw new SetupIoError(
-        "INCOMPATIBLE_COMPONENT",
-        "Resolved Python requirements changed a selected dependency pin.",
-        { name, version },
-      );
-  return packages;
-}
-
 async function emulator(context) {
   if (!context.finalPath || !path.isAbsolute(context.finalPath))
     throw new SetupIoError(
@@ -599,14 +562,6 @@ async function createEnvironment(context, { uvExecutable, resolved, requirements
   const pythonVersion = base.version;
   context.onProgress?.({ phase: "packages" });
   const common = ["--no-config"];
-  const registry = [
-    "--default-index",
-    "https://pypi.org/simple",
-    "--only-binary",
-    ":all:",
-    "--no-sources",
-    "--no-python-downloads",
-  ];
   await ensureOwnedDirectory(context.setupRoot, path.dirname(context.finalPath));
   await mkdir(context.finalPath, { mode: 0o700 });
   context.createdVenv = true;
@@ -624,24 +579,15 @@ async function createEnvironment(context, { uvExecutable, resolved, requirements
   );
   if (!host) await ownedPython(context, pythonExecutable);
   if (context.platform !== "win32") await verifyPrivate(context, pythonExecutable, base, command);
-  await command(
-    context,
+  const wheelSource = await installWheels(context, command, {
     uvExecutable,
-    [
-      ...common,
-      "pip",
-      "install",
-      "--python",
-      pythonExecutable,
-      "--require-hashes",
-      "--requirements",
-      resolved,
-      ...registry,
-    ],
-    { label: "Install the verified emulator wheels" },
-  );
+    pythonExecutable,
+    pythonVersion,
+    resolved,
+  });
   context.onProgress?.({ phase: "verifying" });
   const removed = await slimWheels(context, pythonVersion);
+  await prepareNativeImports(context, pythonExecutable, command);
   let detected;
   try {
     detected = JSON.parse(
@@ -698,6 +644,7 @@ async function createEnvironment(context, { uvExecutable, resolved, requirements
     pillowVersion: detected.pillow,
     requirementsSha256: hash(requirements),
     resolvedPackages: packages,
+    wheelSource,
     wheelPolicy: "Prebuilt wheels only, checked against the bundled distribution hashes for all dependencies",
     verification: [
       host ? "Hermes CPython and private venv" : "Pinned managed Python version",

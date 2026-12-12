@@ -101,7 +101,12 @@ class SeedTests(unittest.TestCase):
 
     def test_seed_only_native_downloads_and_emulator_cache(self):
         source = self.base / "other"
-        kept = ["downloads/hash-gbdk-linux64.tar.gz", "downloads/hash-uv-platform.tar.gz", "cache/uv/cache/a"]
+        kept = [
+            "downloads/hash-gbdk-linux64.tar.gz",
+            "downloads/hash-uv-platform.tar.gz",
+            "cache/uv/cache/a",
+            "cache/wheels/digest/file.whl",
+        ]
         skipped = [
             "downloads/hash-gb-studio-source.tar.gz",
             "downloads/hash-gbvm-source.tar.gz",

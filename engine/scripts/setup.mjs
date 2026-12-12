@@ -15,6 +15,7 @@ import {
   SUPPORTED_SETUP_PLATFORMS,
   UV_RELEASES,
 } from "./dependency-catalog.mjs";
+import { prefetchWheels } from "./setup-wheels.mjs";
 import { pythonAccessError } from "./setup-python.mjs";
 import { checkSetupAbort } from "./setup-io.mjs";
 import { cleanupSetup, failedPartial } from "./setup-cleanup.mjs";
@@ -607,14 +608,24 @@ export async function applySetup(options = {}) {
     let environment;
     async function reusable(id, prior) {
       if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id])) return false;
-      if (["installing", "prepared", "failed", "cancelled"].includes(prior?.status)) return false;
+      if (["installing", "prepared", "failed", "blocked", "cancelled"].includes(prior?.status)) return false;
       if (!prior?.primarySha256 || id === "desktop") return true;
       return hashFile(primaryFile(id, targets[id], platform)).then(
         (hash) => hash === prior.primarySha256,
         () => false,
       );
     }
-    async function installChain(ids) {
+    let wheels;
+    const stopWheels = new AbortController();
+    async function playChain() {
+      try {
+        await installChain(["uv", "emulator"]);
+      } finally {
+        stopWheels.abort();
+        await wheels;
+      }
+    }
+    async function installChain(ids, waitForGbdk) {
       let emulatorCheck;
       for (const component of plan.components.filter(({ id }) => ids.includes(id))) {
         const id = component.id;
@@ -648,6 +659,10 @@ export async function applySetup(options = {}) {
           if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id]))
             throw new Error(`Invalid ${id} ownership receipt; it was not replaced.`);
           let report = await detect(reportOptions);
+          if (waitForGbdk && (prior || metadataReady(report, "cli") || (await info(targets.cli)))) {
+            await waitForGbdk();
+            report = await detect(reportOptions);
+          }
           // A healthy existing emulator needs no installer-only uv installation.
           if (
             id === "uv" &&
@@ -759,6 +774,8 @@ export async function applySetup(options = {}) {
             return prepared.provenance?.interpreter ? digest.catch(pythonAccessError) : digest;
           }
           const context = {
+            waitForGbdk,
+            io: options.componentIO,
             async verifyHost(prepared) {
               verifiedHost = await verifyPrepared(prepared);
             },
@@ -809,7 +826,17 @@ export async function applySetup(options = {}) {
             const { installComponent } = await import("./setup-components.mjs");
             const { setupEnvironment } = await import("./setup-io.mjs");
             environment ??= setupEnvironment(context);
-            prepared = await installComponent(id, context, await environment);
+            const shared = await environment;
+            if (id === "uv" || id === "emulator") {
+              // The broker's minor version is only a download hint. The private interpreter is probed before use.
+              const minor = options.environment?.HERMRETRO_BROKER_PYTHON_MINOR;
+              if (context.brokerPython && minor && !wheels) {
+                const stop = signal ? AbortSignal.any([signal, stopWheels.signal]) : stopWheels.signal;
+                wheels = prefetchWheels({ ...context, signal: stop }, minor).catch(() => undefined);
+              }
+              if (id === "emulator") context.wheels = wheels;
+            }
+            prepared = await installComponent(id, context, shared);
           }
           if (cancelled())
             throw Object.assign(
@@ -870,7 +897,12 @@ export async function applySetup(options = {}) {
           await persist();
         } catch (error) {
           Object.assign(entry, {
-            status: cancelled() || error.code === "ABORT_ERR" ? "cancelled" : "failed",
+            status:
+              cancelled() || error.code === "ABORT_ERR"
+                ? "cancelled"
+                : error.code === "GBDK_NOT_READY"
+                  ? "blocked"
+                  : "failed",
             error: serializedError(error),
             completedAt: new Date().toISOString(),
           });
@@ -885,8 +917,29 @@ export async function applySetup(options = {}) {
         }
       }
     }
-    // Even a journal failure must drain the sibling before cleanup can release the root.
-    const outcomes = await Promise.allSettled([installChain(["gbdk", "cli"]), installChain(["uv", "emulator"])]);
+    // A fresh bundle can be unpacked while GBDK downloads. The CLI owns its
+    // normal stage and receipt, but attachment waits for the committed GBDK probe.
+    const parallelBuild =
+      !options.installComponent &&
+      bundledCompiler(plan.platform, options.buildFromSource) &&
+      plan.components.some((c) => c.id === "cli" && c.action === "install-or-repair") &&
+      !(await info(targets.cli)) &&
+      !(await info(path.join(receiptRoot, "cli.json")));
+    const build = installChain(parallelBuild ? ["gbdk"] : ["gbdk", "cli"]);
+    const chains = [build, playChain()];
+    if (parallelBuild) {
+      chains.push(
+        installChain(["cli"], async () => {
+          await build;
+          checkSetupAbort(signal);
+          const gbdk = run.components.find((item) => item.id === "gbdk");
+          if (run.unsafeToRetry || !["prepared", "reused"].includes(gbdk?.status))
+            throw Object.assign(new Error("GBDK did not become ready."), { code: "GBDK_NOT_READY" });
+        }),
+      );
+    }
+    // Even a journal failure must drain every sibling before cleanup releases the root.
+    const outcomes = await Promise.allSettled(chains);
     for (const outcome of outcomes) if (outcome.status === "rejected") throw outcome.reason;
     await installChain(["desktop"]);
     run.report = await detect(reportOptions);
