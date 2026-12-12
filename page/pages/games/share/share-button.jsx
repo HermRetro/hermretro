@@ -126,6 +126,7 @@ function SharePanel({ ctx, game, close, opener }) {
   const [report, setReport] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [setup, setSetup] = useState(null)
+  const [needsSignIn, setNeedsSignIn] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -172,6 +173,9 @@ function SharePanel({ ctx, game, close, opener }) {
         setReport(old => old && { ...old, review: null })
         return
       }
+      // Only a definite account result can replace the sign-in panel and its live device code.
+      if (github && answer.blocking?.some(setupProblem)) setNeedsSignIn(true)
+      else if (github && answer.github?.signedIn) setNeedsSignIn(false)
       setReport(answer)
       setConfirmed(Boolean(final && answer.review))
     } catch (reason) {
@@ -191,23 +195,22 @@ function SharePanel({ ctx, game, close, opener }) {
     setBusy(false)
     setError('')
     setConfirmed(false)
-    // A contents change invalidates the package, but the sign-in panel owns a live device code and timer.
-    setReport(old => old && {
-      ...old,
-      review: null,
-      blocking: key === 'mode' ? old.blocking?.filter(setupProblem) : [],
-      warnings: [],
-      manifest: null,
-      removed: []
-    })
+    setReport(old => old && { ...old, review: null, blocking: [], warnings: [], manifest: null, removed: [] })
     setDraft(old => ({ ...old, [key]: value, ...(key === 'account' ? { repo: undefined, copyright: undefined } : {}) }))
     if (['mode', 'format', 'account', 'bump'].includes(key)) refresh()
+  }
+
+  function signedIn() {
+    setNeedsSignIn(false)
+    setReport(old => old && { ...old, blocking: old.blocking?.filter(item => !setupProblem(item)) })
+    refresh()
   }
 
   function tab(next) {
     if (next === kind) return
     setReport(null)
     setSetup(null)
+    setNeedsSignIn(false)
     setConfirmed(false)
     setKind(next)
   }
@@ -258,7 +261,7 @@ function SharePanel({ ctx, game, close, opener }) {
   const files = report?.manifest
   const accounts = [...new Set([report?.github?.login, ...(setup?.accounts || [])].filter(Boolean))]
   const blocking = report?.blocking || []
-  const needsSetup = github && setup && (!setup.gh || !setup.git || blocking.some(setupProblem))
+  const needsSetup = github && setup && (!setup.gh || !setup.git || needsSignIn)
   const problems = needsSetup ? blocking.filter(item => !setupProblem(item)) : blocking
   const history = report?.warnings?.find(item => item.code === 'PUBLIC_HISTORY')
   const warnings = (report?.warnings || []).filter(item => item.code !== 'PUBLIC_HISTORY')
@@ -305,7 +308,7 @@ function SharePanel({ ctx, game, close, opener }) {
                   {accounts.map(login => <option key={login} value={login}>{login}</option>)}
                 </select>
               </Row> : null}
-              <GithubSetup ctx={ctx} setup={setup} install={begin} refresh={refresh} />
+              <GithubSetup ctx={ctx} setup={setup} install={begin} refresh={signedIn} />
             </> :
             report?.github?.signedIn ? <>
               {accounts.length > 1 && !confirmed ? field('Account','account',report.github.login,accounts) : <Row name="Account">@{report.github.login}</Row>}
