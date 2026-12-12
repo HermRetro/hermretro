@@ -1,0 +1,88 @@
+name: Hermes compatibility
+
+on:
+  workflow_call:
+    inputs:
+      hermes:
+        type: string
+        required: true
+      baseline:
+        type: string
+        required: true
+      public:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  latest-hermes:
+    name: Newest Hermes (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
+          fetch-depth: 0  # both the release history and origin/main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tools/npm/package-lock.json
+      - uses: ./.github/actions/hermes
+        with:
+          ref: ${{ inputs.hermes }}
+      - name: hermes plugins validate
+        run: |
+          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . || {
+            echo "FIX: mend what the validator reports above; to run it again: hermes plugins validate . with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
+            exit 1
+          }
+      - name: hermes plugins validate (the agent side, as in the hermretro profile)
+        shell: bash  # with pipefail: without it tee's success would hide the validator's failure
+        env:
+          HERMRETRO_EVERY_PROFILE: "1"
+        run: |
+          fix=""
+          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . 2>&1 | tee "$RUNNER_TEMP/validate.log" ||
+            fix="mend what the validator reports above; to run it again: HERMRETRO_EVERY_PROFILE=1 hermes plugins validate . with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
+          if grep -qE "register\(\) did not|declared (tools|hooks) .*(undeclared|not)" "$RUNNER_TEMP/validate.log"; then
+            fix="plugin.yaml provides_tools / provides_hooks must match what __init__.register adds"
+          fi
+          if [ -n "$fix" ]; then
+            echo "FIX: $fix"
+            exit 1
+          fi
+      - name: python tools/ci/hermes_api_check.py
+        run: '"$HERMES_RUNTIME_PY" -I tools/ci/hermes_api_check.py'
+      - name: python tools/ci/build_session_check.py
+        run: '"$HERMES_RUNTIME_PY" -I tools/ci/build_session_check.py'
+      # With Hermes's own Python: the scanner imports what Hermes installs (its YAML reader), not only the standard library.
+      - name: python tools/check.py scan (newest scanner)
+        run: '"$HERMES_RUNTIME_PY" tools/check.py scan --strict --hermes-source "$HERMES_SOURCE"'
+      # The first line keeps the test from passing by skipping.
+      - name: python -m unittest tests.backend.setup.test_disabled_toolsets.WhatHermesLeaves
+        run: |
+          "$HERMES_RUNTIME_PY" -I -c 'import hermes_cli' || { echo "FIX: this Python does not import Hermes, so the test would not read its toolsets: see what .github/actions/hermes built"; exit 1; }
+          "$HERMES_RUNTIME_PY" -m unittest tests.backend.setup.test_disabled_toolsets.WhatHermesLeaves || { echo "FIX: a failed assertion: bring DISABLED_TOOLSETS in backend/setup/profile/studio_settings.py in line with the toolsets of Hermes main; an error before any assertion: the test can not import this Hermes's toolsets (testing.md says what it needs)"; exit 1; }
+      # The same way: the image providers, their models and the writers are Hermes's own (backend/hermes/api_images.py).
+      - name: python -m unittest tests.backend.hermes.test_image_api
+        run: |
+          "$HERMES_RUNTIME_PY" -m unittest tests.backend.hermes.test_image_api || { echo "FIX: a failed assertion: bring backend/hermes/api_images.py in line with how this Hermes lists, judges and writes image providers (hermes_cli/tools_config.py and tools_config_providers.py); an error before any assertion: a name it imports is gone (python tools/ci/hermes_api_check.py names it)"; exit 1; }
+      - name: Install pinned Desktop tools
+        run: |
+          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
+      - name: CLI, Desktop and upgrade in separate homes
+        env:
+          BASE: ${{ inputs.baseline }}
+        run: python3 tools/ci/install_matrix.py --baseline "$BASE"
+      - name: Desktop Install from Git (public GitHub link)
+        if: github.repository == 'ThePickle31/hermretro' && inputs.public
+        run: '"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --github'

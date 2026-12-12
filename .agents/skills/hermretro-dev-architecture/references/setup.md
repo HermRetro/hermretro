@@ -8,6 +8,8 @@
 `state`, `snapshot`, `installation`, `studio_route`, `session`, `operation`, `provider_decision` and `image_decision`.
 The projection also includes `completed`, `admitted`, `profile_state`, `repair_paused` and `adoptable`: for a `conflict` whose marker and record were written for this profile before it was restored or copied to the same path, a proof fingerprint, otherwise null. `adopt` takes that `adoptable` with the displayed snapshot and session and rebinds the record, then the marker, keeping the record's settled state; any other proof answers `SETUP_CHANGED`. An adoption stopped between its two writes reads as an adoptable `conflict` again. So does a folder whose marker names the identity the record's last adoption began from (`adopted_from`): one replaced once more before that adoption ended, or one from before it. For a record that is not legacy, that marker must also carry the record's session. Explicit removal or a failed repair waits for a manual retry.
 `maintain` accepts the session, snapshot and available revision on the verified studio route. It runs the Hermes unattended updater only when maintenance is enabled and the studio is idle.
+Only `welcome` checks free space, the host and Node. Its nullable `blocker` gives a code and error.
+Consent rechecks these before saving the session. Install admission still checks space independently.
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
 the session's studio. `install` and `retry_install` name both the session and operation. Inspect progress
 and cancel a known run through `install`.
@@ -19,9 +21,14 @@ worker finishes. An owned studio with a missing plugin reports `repair_profile`:
 with the displayed snapshot and session from the installing profile, then read status again. An owned
 profile whose route is unavailable can use the same action to enable the plugin. Repair preserves the
 studio’s provider configuration and its recorded source profile.
-Changes to managed tool receipts or required files invalidate cached readiness. Verification reserves
-the toolchain throughout the probe. It returns `INSTALL_IN_PROGRESS` if a Desktop or chat install is
-active, or `VERIFY_UNAVAILABLE` if the broker cannot supply a result. Both preserve the last known health. Replay `profile` for a session whose publication reports `recover`. A stale snapshot
+After the provider and image decisions, `verify_build` accepts the current snapshot, session and admitted
+operation on the bound studio route. Once GBDK and the CLI finish, its compiler probes can share the matching
+Desktop install reservation. `build_ready` opens Build and browser previews while playtesting is pending or
+paused. Only full `verify` completes setup and returns `ready`. A refused retry preserves the previous admission.
+Changes to managed tool receipts or required files invalidate the corresponding readiness. Both checks reserve
+the toolchain throughout the probe. Full verification waits for all Desktop and chat installs. A conflicting
+install returns `INSTALL_IN_PROGRESS`. An unavailable broker result returns `VERIFY_UNAVAILABLE`. Both preserve
+the last known health. Replay `profile` for a session whose publication reports `recover`. A stale snapshot
 or operation requires another read.
 
 Every provider picker starts a visit with `manage_providers`, passing the session and snapshot: a first run's own

@@ -138,9 +138,13 @@ def rpc_doctor(ctx, *, first_run=False):
     def doctor(params, *, session_id=None, **_kwargs):
         try:
             with host.ensure_broker() as client:
-                answer = client.request(
-                    {"op": "first_run_doctor" if first_run else "doctor", "probe": bool((params or {}).get("probe"))}
-                )
+                request = {
+                    "op": "first_run_doctor" if first_run else "doctor",
+                    "probe": bool((params or {}).get("probe")),
+                }
+                if first_run and (params or {}).get("build_operation"):
+                    request["build_operation"] = params["build_operation"]
+                answer = client.request(request)
             if not answer.get("ok"):
                 denied = answer.get("denied") or {}
                 return {"ok": False, "code": denied.get("code"), "error": denied.get("message") or answer.get("error")}

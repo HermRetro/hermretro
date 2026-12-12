@@ -62,19 +62,20 @@ REMOTE_GATEWAY = "HERMES_TUI_GATEWAY_URL"
 
 
 @contextmanager
-def no_pictures(profile: str) -> Iterator[None]:
+def no_pictures(profile: str) -> Iterator[Path]:
     """While a run goes the studio generates no pictures, whose cost would differ from one run to the next: the
     gateway finds the lock held (backend/hermes/image_generation.py), in the home it names itself. Runs side by
     side each hold it."""
     try:
-        lock = paths.bench_lock(hermes.plugin_home(profile))
+        home = hermes.plugin_home(profile)
+        lock = paths.bench_lock(home)
     except hermes.GatewayError as error:
         raise BenchError(f"{error}: restart Hermes, then run again") from error
     lock.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_SH)
-        yield
+        yield home
     finally:
         os.close(fd)
 
@@ -148,12 +149,21 @@ def studio_kind(profile: str) -> str:
     return started_kind(switched if isinstance(switched, list) else [])
 
 
-def run(prompts: list[Path], profile: str, home: Path, runs: Path, checkout: Path | None, kind: str) -> Path:
+def run(
+    prompts: list[Path] | Callable[[Path, str], list[Path]],
+    profile: str,
+    home: Path,
+    runs: Path,
+    checkout: Path | None,
+    kind: str,
+) -> Path:
     cwd, why = bench_chat.workspace(profile, home, checkout)
     if why:
         print(why, flush=True)
     folder = runs / time.strftime("%Y%m%d-%H%M%S")
     folder.mkdir(parents=True)
+    if callable(prompts):  # A repair prompt names the project in its own new run folder.
+        prompts = prompts(folder, kind)
     record = {
         "started": time.time(),
         "profile": profile,

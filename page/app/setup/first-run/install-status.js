@@ -1,4 +1,5 @@
 import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
+import { formatBytes } from '#app/format.js'
 import { repairable } from './route.js'
 
 export const component = { gbdk: 'GBDK', cli: 'GB Studio', uv: 'uv', emulator: 'Python and PyBoy' }
@@ -6,6 +7,7 @@ const labels = { done: 'Ready', running: 'Installing', pending: 'Waiting', pause
 
 // A paused run can include an earlier failed tool and its blocked dependents.
 function componentState(progress, id) {
+  if (progress?.play_only && ['gbdk', 'cli'].includes(id)) return 'done'
   if (progress?.state === 'done') return 'done'
   const part = progress?.run?.components?.[id]
   if (part?.status === 'blocked') return 'blocked'
@@ -15,7 +17,34 @@ function componentState(progress, id) {
   return state
 }
 
-function statusLabel(flow, failed, percent) {
+const stages = {
+  preparing: 'Preparing', extracting: 'Extracting', retrying: 'Retrying', verifying: 'Verifying',
+  downloading: 'Downloading', python: 'Installing Python', packages: 'Installing playtesting tools'
+}
+
+export function installActivity(progress) {
+  if (!progress?.run?.staged || progress.state !== 'running') return null
+  const active = (progress.active ?? []).map(id => ({ id, ...progress.run.components[id]?.activity }))
+  const downloads = active.filter(item => item.stage === 'downloading')
+  if (downloads.length) {
+    const sum = key => downloads.reduce((total, item) => total + (item[key] ?? 0), 0)
+    const bytes = sum('bytes')
+    const total = downloads.every(item => item.total > 0) ? sum('total') : 0
+    const rate = sum('rate')
+    return {
+      label: 'Downloading ' + downloads.map(item => component[item.id]).join(' + '),
+      detail: formatBytes(bytes) + (total ? ' / ' + formatBytes(total) : '') +
+        (rate ? ' · ' + formatBytes(rate, { unit: rate < 100000 ? 'KB' : null }) + '/s' : ''),
+      percent: total ? Math.min(100, 100 * bytes / total) : null
+    }
+  }
+  const next = active.find(item => item.stage === 'retrying') ?? active[0]
+  if (!next) return { label: 'Checking game tools' }
+  const stage = stages[next.stage] ?? 'Checking'
+  return { label: next.stage === 'python' || next.stage === 'packages' ? stage : stage + ' ' + component[next.id] }
+}
+
+function statusLabel(flow, failed, percent, activity) {
   if (flow.state === 'offline') return 'Offline'
   if (flow.state === 'error') return 'Check setup'
   if (flow.retry) {
@@ -24,6 +53,7 @@ function statusLabel(flow, failed, percent) {
     return flow.progress.state === 'done' ? 'Repair needed' : 'Paused'
   }
   if (!flow.progress || flow.progress.state === 'done') return 'Verifying'
+  if (activity) return activity.label
   return percent === null ? 'Installing' : 'Installing ' + percent + '%'
 }
 
@@ -34,9 +64,10 @@ export function InstallStatus({ flow, onBuild }) {
   const ref = useRef(null)
   const { data, progress, retry } = flow
   const failed = Object.keys(component).find(id => componentState(progress, id) === 'failed')
-  const percent = Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
+  const activity = installActivity(progress)
+  const percent = progress?.run?.staged ? activity?.percent : Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
   const blocked = flow.state === 'error' || flow.state === 'offline'
-  const label = statusLabel(flow, failed, percent)
+  const label = statusLabel(flow, failed, percent, activity)
   useEffect(() => {
     if (!open) return undefined
     const close = event => {
@@ -65,10 +96,11 @@ export function InstallStatus({ flow, onBuild }) {
         jsx(Codicon, { name: open ? 'chevron-up' : 'chevron-down', size: 12 })
       ] }),
     open && jsxs('section', { 'aria-label': 'Game tools', children: [
-      jsx('progress', { max: 100, value: percent ?? undefined, 'aria-label': 'Game tools installed' }),
+      activity?.detail && jsx('span', { children: activity.detail }),
+      jsx('progress', { max: 100, value: percent ?? undefined, 'aria-label': activity?.label ?? 'Game tools installed' }),
       ...Object.entries(component).map(([id, name]) => {
         const state = componentState(progress, id)
-        return jsxs('div', { children: [name, jsx('span', { 'data-state': state, children: labels[state] })] }, id)
+        return jsxs('div', { children: [name, jsx('span', { 'data-state': state, children: (state === 'running' && stages[progress.run?.components?.[id]?.activity?.stage]) || labels[state] })] }, id)
       }),
       problem && jsx('p', { role: 'alert', children: problem }),
       blocked ? jsx('button', { type: 'button', onClick: flow.reload, children: 'Check again' }) : retry
