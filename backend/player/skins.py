@@ -157,6 +157,11 @@ def default_skin() -> str:
     return listed[0]["id"] if listed else ""
 
 
+@lru_cache(maxsize=8)
+def _folder_names(root: Path, stamp: tuple) -> frozenset[str]:
+    return frozenset(os.listdir(root))
+
+
 def image_for(skin_id: str) -> Path | None:
     if not SKIN_ID.fullmatch(skin_id):
         return None
@@ -164,6 +169,11 @@ def image_for(skin_id: str) -> Path | None:
     for root, personal in ((user, True), (bundled, False)):
         folder = root / skin_id
         try:
+            if personal:
+                info = root.stat()
+                stamp = (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns)
+                if skin_id not in _folder_names(root, stamp):
+                    continue
             if folder.is_dir() and (skin := _read(folder, personal=personal)):
                 return skin["image"]
         except OSError:

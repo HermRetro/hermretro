@@ -143,9 +143,10 @@ def _cached_annotation_snapshot(
     directory = Path(directory_str)
     files = {"device-colors.js": colors} if colors is not None else {}
     for name, *_ in stamps:
-        body = annotation_bytes(directory / name)
-        if body is not None:
-            files[name] = body
+        body = read_asset(directory / name)
+        if body is None:
+            raise OSError(f"Cannot read annotation module {name}")
+        files[name] = body
     fingerprint = "\n".join(f"{name} {digest(body)}" for name, body in files.items()).encode()
     return digest(fingerprint), files
 

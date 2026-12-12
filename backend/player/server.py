@@ -198,12 +198,15 @@ class _Handler(GuestRoutes):
         pass
 
     def log_error(self, format, *args):
+        if not self.raw_requestline and args and isinstance(args[0], TimeoutError):
+            return  # idle connection, no request to report
         # What http.server reports when it closes a connection without an answer (a read that timed out, a request
         # line it cannot use): a failure, so it is logged.
         logger.warning("hermretro player server: " + format, *args)
 
     def handle_one_request(self):
         first = self.raw_requestline is None
+        self.raw_requestline = b""
         try:
             super().handle_one_request()
         except (*PEER_DISCONNECTED, TimeoutError):

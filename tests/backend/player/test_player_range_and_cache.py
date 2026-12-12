@@ -55,6 +55,16 @@ class PlayerRangeAndCache(unittest.TestCase):
         status, _, body = _request(url, headers={"Range": "bytes=0-1", "If-Range": f'"{cid}"'})
         self.assertEqual((status, body), (200, b"new"))
 
+    def test_only_timeouts_before_the_request_line_are_quiet(self):
+        handler = object.__new__(server._Handler)
+        with mock.patch.object(server.logger, "warning") as warning:
+            handler.raw_requestline = b""
+            handler.log_error("Request timed out: %r", TimeoutError())
+            warning.assert_not_called()
+            handler.raw_requestline = b"GET / HTTP/1.1"
+            handler.log_error("Request timed out: %r", TimeoutError())
+            warning.assert_called_once()
+
     def test_skins_image_for_resolves_directly_without_full_scan(self):
         default = skins.default_skin()
         self.assertTrue(default)
