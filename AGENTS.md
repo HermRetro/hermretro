@@ -70,13 +70,15 @@ node tools/engine/bundle.mjs     # rebuild the engine's dist/server.js after edi
 python tools/engine/reconcile_schemas.py --write  # refresh engine/contract/tools.json after engine tool schema edits
 python tools/engine/package_compiler.py SETUP_ROOT OUTPUT.tar.gz  # package a fresh source build (hermretro-dev-testing)
 python tools/engine/manifest.py write   # record the engine's files after any change under engine/
+"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py  # Desktop Git install of HEAD (--github for the public URL)
 python tools/dev remote <host>   # the unit tests of this commit on another machine over ssh (macOS from Linux)
 ```
 
-CI runs the same checks on Linux plus a clean install, the update from the newest release and the real-engine run:
+CI runs the same checks on Linux plus CLI and Desktop Git installs, the update from the newest release and the real-engine run:
 for a pull request when it touches `backend/`, `engine/` or the toolchain, for a push to `dev` always. macOS (Apple
 Silicon and Intel) and the newest Hermes run each night and on a release's commit, and on a pull request only when
-it changes the workflows that run them; the unit and engine tests also run on Apple Silicon after each merge (which
+it changes the workflows that run them. The nightly also installs the public GitHub URL anonymously.
+The unit and engine tests also run on Apple Silicon after each merge (which
 runs what, and when: `hermretro-dev-testing`, "CI tiers"). Every failure ends with a `FIX:` line.
 Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flaky failure again with
 `gh run rerun <run> --failed`, never the whole run.

@@ -1,0 +1,59 @@
+import io
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tests.support import isolated_home
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools" / "ci"))
+
+import desktop_install_check as desktop
+
+
+class DesktopInstall(unittest.TestCase):
+    def setUp(self):
+        isolated_home(self)
+
+    def test_public_link_runs_anonymously_outside_the_checkout(self):
+        inherited = {
+            "GH_TOKEN": "unused",
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_ASKPASS": "unused",
+            "SSH_AUTH_SOCK": "unused",
+            "HERMRETRO_HOME": "unused",
+            "HERMRETRO_EVERY_PROFILE": "1",
+        }
+        with patch.dict(os.environ, inherited), patch.object(subprocess, "run") as run:
+            self.assertEqual(desktop.main(["--github"]), 0)
+        args, options = run.call_args
+        self.assertEqual(args[0][-1], "https://github.com/ThePickle31/hermretro")
+        work, env = options["cwd"], options["env"]
+        self.assertFalse(work.is_relative_to(ROOT))
+        self.assertEqual(env["HOME"], str(work))
+        self.assertEqual(env["HERMES_HOME"], str(work / ".hermes"))
+        self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+        self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+        self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+        self.assertFalse(inherited.keys() & env.keys())
+        self.assertEqual(options["stdin"], subprocess.DEVNULL)
+        self.assertTrue(options["check"])
+
+    def test_candidate_is_the_local_repository_even_in_a_worktree_and_failure_propagates(
+        self,
+    ):
+        def fail(command, *, cwd, **kwargs):
+            repo = cwd / "hermretro"
+            self.assertEqual(command[-1], repo.as_uri())
+            self.assertEqual(repo.resolve(), ROOT)
+            raise subprocess.CalledProcessError(1, command)
+
+        with (
+            patch.object(subprocess, "run", side_effect=fail),
+            patch("sys.stderr", new_callable=io.StringIO) as errors,
+        ):
+            self.assertEqual(desktop.main([]), 1)
+        self.assertIn("FIX:", errors.getvalue())

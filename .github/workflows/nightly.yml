@@ -108,6 +108,13 @@ jobs:
           "$HERMES_RUNTIME_PY" -m unittest tests.backend.hermes.test_image_api || { echo "FIX: a failed assertion: bring backend/hermes/api_images.py in line with how this Hermes lists, judges and writes image providers (hermes_cli/tools_config.py and tools_config_providers.py); an error before any assertion: a name it imports is gone (python tools/ci/hermes_api_check.py names it)"; exit 1; }
       - name: python tools/ci/clean_install_check.py
         run: python3 tools/ci/clean_install_check.py --hermes-python "$HERMES_RUNTIME_PY"
+      - name: Desktop Install from Git
+        run: |
+          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository tools from tools/npm/package-lock.json"; exit 1; }
+          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py
+      - name: Desktop Install from Git (public GitHub link)
+        if: github.repository == 'ThePickle31/hermretro' && github.event_name == 'workflow_dispatch' && inputs.nightly
+        run: '"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --github'
       - name: python tools/ci/clean_install_check.py --update-from
         if: github.event_name != 'workflow_dispatch' || inputs.nightly
         run: python3 tools/ci/clean_install_check.py --hermes-python "$HERMES_RUNTIME_PY" --update-from

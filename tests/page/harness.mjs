@@ -28,9 +28,9 @@ export const tabButton = (document, label) =>
 export const selectedPageTab = scope =>
   scope?.querySelector('.cs-tabs [role="tab"][aria-selected="true"]')?.textContent ?? null
 
-async function load(liveQueries) {
-  // The page under test is the built bundle: never test one that no longer matches page/.
-  const stale = staleReasons()
+async function load(liveQueries, bundle) {
+  // Check the local build against page/. An installed bundle can come from a different release.
+  const stale = bundle ? [] : staleReasons()
 
   if (stale.length) {
     console.error(`${stale.join('\n')}\nRun: node tools/bundle/bundle.mjs`)
@@ -58,7 +58,7 @@ async function load(liveQueries) {
     symlinkSync(modules, path.join(work, 'node_modules'), 'dir')
     cpSync(path.join(here, 'sdk-stub.mjs'), path.join(work, 'sdk-stub.mjs'))
     writeFileSync(path.join(work, 'plugin.mjs'),
-      readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8').replace(/(['"])@hermes\/plugin-sdk\1/g, "'./sdk-stub.mjs'"))
+      readFileSync(bundle ?? path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8').replace(/(['"])@hermes\/plugin-sdk\1/g, "'./sdk-stub.mjs'"))
     writeFileSync(path.join(work, 'run.mjs'), `
       import { JSDOM } from 'jsdom'
       import { VirtualConsole } from 'jsdom'
@@ -271,8 +271,8 @@ const completeStatus = () => status({ hardware_enabled: true, deps: { toolchain_
 // Runs one scenario file: a fresh page, then `body(env)`. Prints the checks that ran as JSON and exits 0, or
 // prints the failure and exits 1; either way the last line is '<file>: N passed, M failed'. Exits either way:
 // turns never end in these scenarios, so the page's request polling would keep the process alive.
-export async function runScenario(body, { liveQueries = [] } = {}) {
-  const { work, loaded } = await load(liveQueries)
+export async function runScenario(body, { liveQueries = [], bundle } = {}) {
+  const { work, loaded } = await load(liveQueries, bundle)
   const file = path.basename(process.argv[1] ?? 'page test')
   let code = 0
   let env = null

@@ -21,7 +21,15 @@ One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unitt
 | scan | `python tools/check.py scan` | Hermes's install scanner on exactly what a commit ships says `safe` |
 | acceptance | `[HERMRETRO_DEPS_ROOT=<folder>] python tools/check.py acceptance` | The real engine, compiler and emulator through the broker |
 | clean install | `python tools/ci/clean_install_check.py` | A throwaway Hermes home installs the commit; tools register only in `hermretro` |
+| Desktop Git install | `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py` | Desktop reviews and installs the committed tree in an empty home. Add `--github` to test the public link. |
 | update | `python tools/ci/clean_install_check.py --update-from [REF]` | A throwaway Hermes home installs a release (default: the newest `v*` tag on `origin/main`, what users have), uses it (studio profile, a library game, a New Game chat, a running broker), then `hermes plugins update`s it to the commit: no prompt, the agent side only in `hermretro`, the library read back, the studio profile's `SOUL.md` as the release shipped it replaced by the commit's, the old broker (held open until then, so it cannot idle out) replaced when its code changed and kept otherwise, each ignored leftover file judged on its own. Needs the tags (`git fetch --tags`) |
+
+The Desktop check needs the pinned repository tools (`python tools/dev setup`). Use the Hermes runtime Python
+and set `HERMES_SOURCE` to its matching hermes-agent checkout (default `~/.hermes/hermes-agent`). The check runs
+Desktop's Electron repository probe, passes the reviewed commit to the gateway installer with enable on, verifies
+Desktop's copy of the installed bundle and renders it with the page tests' SDK stand-in and the real first-run
+answer. It checks for the Setup HermRetro button. It does not launch the Electron window or run setup.
+The GitHub mode uses the bare HTTPS repository URL without local Git settings or credentials.
 
 Run the fast checks before opening a pull request; CI runs the slow ones its changes select
 (`tools/ci/changes.py`) on the exact head. Commit before `python tools/ci/clean_install_check.py`: the install checks
@@ -145,7 +153,7 @@ for the whole account), and waiting for one was most of a run's time.
   (checks that share a runner share its four cores, and the unit tests took three times as long beside the page
   tests): the unit and engine tests on Python 3.14 and again on Python 3.11, the bundle, lint and page checks, the
   install scan (apart, so no test of the change can reach the scanner), and with the oldest supported Hermes
-  `plugins validate`, the clean install and the update from the newest release.
+  `plugins validate`, CLI and Desktop Git installs and the update from the newest release.
   A pull request also updates from its `dev` base (`HEAD^1`). Job `gate` decides whether the
   run needs the real engine (for a fork, job `finish` decides: below). A change that breaks only on macOS shows it after the merge (below): for a
   change to `backend/system/`, `backend/setup/`, or to processes, locks, sockets or paths anywhere in the backend,
@@ -203,8 +211,8 @@ for the whole account), and waiting for one was most of a run's time.
   which can be the toolchain a run needs. Every push to `dev` deletes the toolchain caches newer ones replaced
   (the newest two of each system stay) and closed pull requests' caches (`tools/ci/caches.py prune`; `--dry-run`
   lists them).
-- **Nightly** (`nightly.yml`), the full run: the newest Hermes (validate, scan, clean install, update) on Linux and
-  macOS, integration on Linux, Apple Silicon and Intel macOS, the unit, bundle, engine, lint and page checks on
+- **Nightly** (`nightly.yml`), the full run: the newest Hermes (validate, scan, CLI and Desktop Git installs, update)
+  on Linux and macOS, the public GitHub link on both during the scheduled night, integration on Linux, Apple Silicon and Intel macOS, the unit, bundle, engine, lint and page checks on
   Linux, the unit and engine tests on Apple Silicon and Intel macOS (two Intel machines share the unit tests, `--unit-part 1/2` and `2/2`,
   and the engine tests run beside the first: one Intel machine took ten minutes), and a live npm advisory audit of `dev`'s engine
   runtime, engine build tools and repository tools plus `main`'s released engine runtime. The advisory job runs for a
