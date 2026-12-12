@@ -6,7 +6,7 @@ from unittest import mock
 
 from backend.library.publish import publish_git
 
-from backend.catalog.install import install_locks
+from backend.catalog.install import install_locks, install_github
 from backend.library.publish import publish_game
 from backend.catalog.publish import publish_github
 from tests.backend.library.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
@@ -37,8 +37,27 @@ class Identity(PublishBase):
     def test_output_bound_stops_a_running_download(self):
         import sys
 
+        child = "import os, signal; os.write(1, b'x' * 1024); signal.pause()"
+        with mock.patch.object(publish_github, "TIMEOUT", 3), self.assertRaises(publish_github.GitHubError) as caught:
+            publish_github._run(sys.executable, ["-c", child], False, limit=32)
+        self.assertEqual(caught.exception.code, "TOO_BIG")
+
+    def test_private_folder_link_only_retries_a_missing_commit(self):
+        source = install_github.Source("https://github.com/a/b.git", tree="feature/demo/Space")
+        first = "repos/a/b/commits/feature%2Fdemo%2FSpace?per_page=1"
+        shorter = "repos/a/b/commits/feature%2Fdemo?per_page=1"
+        self.fixture["api"][shorter] = {"status": 200, "body": {"sha": "b" * 40}}
+        with install_github.account("pixel-maker"):
+            self.fixture["api"][first] = {"status": 422, "body": {"message": "Validation Failed"}}
+            self.write_fixture()
+            with self.assertRaises(install_github.SourceError):
+                install_github.settle(source)
+            self.fixture["api"][first]["body"]["message"] = "No commit found for SHA: feature/demo/Space"
+            self.write_fixture()
+            chosen = install_github.settle(source)
+            self.assertEqual((chosen.ref, chosen.subdir), ("feature/demo", "Space"))
         with self.assertRaises(publish_github.GitHubError) as caught:
-            publish_github._run(sys.executable, ["-c", "import os; os.write(1, b'x' * 1000000)"], False, limit=32)
+            publish_github.preview(publish_github.identity(), shorter, 32)
         self.assertEqual(caught.exception.code, "TOO_BIG")
 
     def test_private_ref_lookup_preserves_http_errors(self):

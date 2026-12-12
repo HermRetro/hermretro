@@ -45,6 +45,15 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
             response = opener.open(urllib.request.Request(url, headers=headers), timeout=30)
         except urllib.error.HTTPError as error:
             with error:
+                if error.code == 422 and path.startswith("commits/"):
+                    try:
+                        details = json.loads(error.read(8192))
+                    except (ValueError, RecursionError):
+                        details = None
+                    if publish_github.missing_commit(url, details):
+                        raise SourceError(
+                            "GITHUB_ACCESS", "GitHub could not find this revision.", status=404
+                        ) from error
                 location = error.headers.get("Location", "")
                 if not (archive and error.code == 302 and location.startswith("https://codeload.github.com/")):
                     raise

@@ -256,6 +256,26 @@ class Downloads(Base):
                     install_github.settle(source)
                 read.assert_called_once()
 
+    def test_public_folder_link_only_retries_a_missing_commit(self):
+        source = install_github.Source("https://github.com/a/b.git", tree="feature/demo/Space")
+
+        def rejected(message):
+            body = io.BytesIO(json.dumps({"message": message}).encode())
+            return urllib.error.HTTPError("u", 422, "Unprocessable", {}, body)
+
+        with mock.patch.object(install_github.urllib.request, "build_opener") as opener:
+            read = opener.return_value.open
+            read.side_effect = [
+                rejected("Validation Failed"),
+                rejected("No commit found for SHA: feature/demo/Space"),
+                io.BytesIO(json.dumps({"sha": "b" * 40}).encode()),
+            ]
+            with self.assertRaises(install_github.SourceError):
+                install_github.settle(source)
+            read.assert_called_once()
+            chosen = install_github.settle(source)
+            self.assertEqual((chosen.ref, chosen.subdir), ("feature/demo", "Space"))
+
     def test_github_ref_with_slashes_and_a_project_subfolder(self):
         denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref", status=404)
         with mock.patch.object(install_github, "remote_commit", side_effect=[denied, "b" * 40]):
