@@ -60,7 +60,9 @@ class ProjectTreeWatcher extends EventEmitter {
     for (const entry of entries) {
       const file = path.join(folder, entry.name);
       if (report) this.#report("rename", file);
-      if (entry.isDirectory() && !this.#folders.has(file)) this.#watchFolder(file, report);
+      if (entry.isDirectory() && !this.#folders.has(file)) {
+        this.#watchFolder(file, report);
+      }
     }
   }
   // Node names an event about the folder itself by the folder's own name; such an event, or one from a folder no

@@ -1,9 +1,7 @@
 import { DEVICE_COLORS } from "../web-annotations/device-colors.js";
 import { DIALOG_STYLES } from "../web-annotations/dialog-styles.js";
 import { ICONS } from "../web-annotations/icons.js";
-export const DEVICE_CAPTURE_IMAGES = DEVICE_COLORS.map(
-  (color) => `assets/devices/chromatic-${color.id}.${color.id === "supply-co" ? "png" : "webp"}`,
-);
+export const DEVICE_CAPTURE_IMAGES = DEVICE_COLORS.map((color) => `assets/devices/chromatic-${color.id}.webp`);
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 const skins = DEVICE_COLORS.map(
   (color) =>

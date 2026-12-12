@@ -200,18 +200,15 @@ class AWorkerHoldsItsCopy(unittest.TestCase):
                 self.assertFalse(unused, "the running worker holds the lease")
             launcher = engine._proc
             self.assertEqual(launcher.args, [broker.node, str(copy.resolve() / "scripts/start-mcp.mjs")])
-            os.kill(launcher.pid, signal.SIGKILL)  # the launcher alone: its server lives on
+            # The launcher runs dist/server.js in-process, so one Node process holds both leases until exit.
+            os.kill(launcher.pid, signal.SIGKILL)
             launcher.wait(10)
-            with copy_lease.unused(copy) as unused:
-                self.assertFalse(unused, "the server the launcher started holds it too")
-            with copy_lease.unused(cli) as unused:
-                self.assertFalse(unused, "the server holds the CLI lease after the launcher exits")
-        # The lease goes when the last process's descriptors close. An Intel Mac has been seen to do that a
-        # moment after the process group is gone, which is all close() can wait for.
-        released = time.monotonic() + 10
-        while True:
-            with copy_lease.unused(copy) as unused, copy_lease.unused(cli) as cli_unused:
-                if (unused and cli_unused) or time.monotonic() >= released:
-                    break
-            time.sleep(0.05)
-        self.assertTrue(unused and cli_unused, "both released once the worker has exited")
+            # The lease goes when the last process's descriptors close. An Intel Mac has been seen to do that a
+            # moment after the process group is gone, which is all close() can wait for.
+            released = time.monotonic() + 10
+            while True:
+                with copy_lease.unused(copy) as unused, copy_lease.unused(cli) as cli_unused:
+                    if (unused and cli_unused) or time.monotonic() >= released:
+                        break
+                time.sleep(0.05)
+            self.assertTrue(unused and cli_unused, "both released once the worker has exited")
