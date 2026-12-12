@@ -28,6 +28,15 @@ Never create a project just to answer a question.
   review, decide the design, create the project and mark the brief approved by you. Use the full workflow.
   Never treat silence as approval or use unattended mode to authorize hardware or publishing.
 
+## Scope a new game
+
+Plan the length and progression in the list or brief. Respect short formats. For a full arcade game
+of unspecified length, suggest about 90 seconds of active play. Teach a move, vary the decision,
+then combine familiar challenges in the finale using existing assets.
+
+Distinguish goals from totals. If six of nine cells open a gate, show progress to six, then the
+actual count with an unlock cue. Keep counting extras.
+
 ## Planning session
 
 Open [review details](references/review.md) for the current card's fields. Ask only unresolved questions with
@@ -62,6 +71,8 @@ root. Load templates individually, e.g.
    on the current ROM. F1 requires one recorded run from power-on to the ending without restores or shortcuts.
    For an endless design define a full traversal of all rooms and mechanics without a dead end.
 5. Update Status and Results with the ROM hash, evidence and actual difficulty. Failed attempts stay failed.
-   A failed F1 needs its stopped recording as `finishRun`. A skipped run is `not run` with no recording. Compare recorded frames divided by 59.73 with the promised duration **before**
-   reporting. Explain a shortfall and any proposed scope change in the notes. Follow the
-   [delivery order](../game-development/references/tools/handing-over.md) and submit one accepted report.
+   A failed F1 needs its stopped recording as `finishRun`. A skipped run is `not run` with no recording.
+   Before reporting, compare play time (frames ÷ 59.73) with the agreed duration. Estimate active play
+   without menus, idle time or retries. Keep F1 intact. Explain any shortfall and proposed scope change
+   in notes. Follow the [delivery order](../game-development/references/tools/handing-over.md) and
+   submit one accepted report.
