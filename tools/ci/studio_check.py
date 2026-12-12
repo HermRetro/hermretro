@@ -93,9 +93,14 @@ def lifecycle(action, session):
 
 if __name__ == "__main__":
     expected = PROFILE if len(sys.argv) > 1 else HOME
-    if (WORK.parent != Path("/tmp").resolve() or not WORK.name.startswith("hermretro-desktop-")
-        or Path.home() != WORK or os.environ.get("HERMES_HOME") != str(expected)
-        or not AGENT.resolve().is_relative_to(WORK) or not PROFILE.resolve().is_relative_to(WORK)):
+    if (
+        WORK.parent != Path("/tmp").resolve()
+        or not WORK.name.startswith("hermretro-desktop-")
+        or Path.home() != WORK
+        or os.environ.get("HERMES_HOME") != str(expected)
+        or not AGENT.resolve().is_relative_to(WORK)
+        or not PROFILE.resolve().is_relative_to(WORK)
+    ):
         sys.exit("run through desktop_install_check.py --studio in a disposable home")
     if expected == PROFILE:
         lifecycle(*sys.argv[1:])

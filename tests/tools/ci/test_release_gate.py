@@ -1,0 +1,130 @@
+import json
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/ci"))
+import coverage_ids
+import release_gate as gate
+
+SHA = "a" * 40
+OLD = "b" * 40
+BRANCH = f"release-candidates/v1.0.1/{OLD}/{'c' * 40}/fresh/0123456789abcdef"
+
+
+def jobs(names):
+    return [
+        {"id": index, "name": name, "conclusion": "success", "run_attempt": 1, "head_sha": SHA}
+        for index, name in enumerate(sorted(names), 1)
+    ]
+
+
+class ReleaseGate(unittest.TestCase):
+    def test_branch_holds_immutable_revisions(self):
+        match = gate.CANDIDATE.fullmatch(BRANCH)
+        self.assertEqual(match.group("tag", "baseline", "hermes", "apple"), ("v1.0.1", OLD, "c" * 40, "fresh"))
+        self.assertIsNotNone(gate.CANDIDATE.fullmatch(BRANCH.replace("1.0.1", "1.0.1-rc.1").replace("fresh", "153")))
+        for broken in (BRANCH + "/other", BRANCH.replace(OLD, "main"), "dev", BRANCH.replace("fresh", "0")):
+            self.assertIsNone(gate.CANDIDATE.fullmatch(broken))
+
+    def test_every_required_job_must_be_present_once_and_successful(self):
+        names = gate.required_release("fresh")
+        self.assertIn("Audit / Dependency advisories", names)
+        self.assertIn("Apple unit and engine", names)
+        self.assertIn("Intel unit 2/2", names)
+        self.assertIn("Compatibility / Newest Hermes (macos-latest)", names)
+        self.assertIn("Installed studio", names)
+        report = jobs(names)
+        self.assertEqual(set(gate.require(report, names, SHA, 2)), names)
+        for replacement in (
+            [],
+            [*report[:1], *report[:1]],
+            *[[dict(report[0], conclusion=value)] for value in (None, "failure", "skipped", "cancelled")],
+            [dict(report[0], head_sha=OLD)],
+            [dict(report[0], run_attempt=3)],
+        ):
+            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
+                gate.require(replacement + report[1:], names, SHA, 2)
+
+    def test_push_evidence_is_bound_to_the_run_and_the_actual_previous_release(self):
+        run = dict(
+            head_sha=SHA,
+            path=".github/workflows/ci.yml",
+            event="push",
+            head_branch="dev",
+            id=15,
+            head_repository={"full_name": gate.REPOSITORY},
+            status="completed",
+            conclusion="success",
+            run_attempt=2,
+        )
+        expected = gate.required_linux(OLD)
+        with patch.object(gate, "jobs", return_value=jobs(expected)):
+
+            def evidence(data, baseline=OLD):
+                return gate.evidence(data, SHA, "ci", "push", "dev", gate.required_linux(baseline))
+
+            self.assertEqual(evidence(run)["attempt"], 2)
+            with self.assertRaises(ValueError):
+                evidence(run, SHA)
+            for key, value in (
+                ("head_sha", OLD),
+                ("event", "pull_request"),
+                ("status", "in_progress"),
+                ("head_branch", BRANCH),
+                ("path", "other.yml"),
+                ("head_repository", {"full_name": "other/repo"}),
+            ):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    evidence({**run, key: value})
+
+    def test_rehearsal_requires_the_sequential_intel_suite_and_no_prior_push(self):
+        env = {
+            "APPLE": "fresh",
+            "RESULTS": json.dumps({"sequential": {"result": "success"}}),
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_RUN_ID": "15",
+        }
+        with (
+            patch.dict(os.environ, env),
+            patch.object(gate, "timings"),
+            patch.object(gate, "jobs") as fetch,
+            patch.object(gate, "previous_checks") as previous,
+        ):
+            fetch.return_value = jobs(gate.required_release("fresh"))
+            with self.assertRaises(ValueError):
+                gate.ready(SHA, "123/merge", True)
+            fetch.return_value = jobs(gate.required_release("fresh", True))
+            gate.ready(SHA, "123/merge", True)
+            previous.assert_not_called()
+
+    def test_release_parts_match_the_gate(self):
+        for workflow, parts in (("ci", gate.LINUX), ("release", gate.INTEL)):
+            lines = (ROOT / f".github/workflows/{workflow}.yml").read_text().splitlines()
+            value = next(line.split("'", 2)[1] for line in lines if line.strip().startswith("parts:"))
+            self.assertEqual(json.loads(value), list(parts))
+        self.assertEqual([part for group in gate.INTEL for part in group.split("+")], list(gate.LINUX))
+
+
+class Coverage(unittest.TestCase):
+    def test_common_setup_can_repeat_but_a_missing_check_or_different_machine_fails(self):
+        def report(ids):
+            return {"sha": SHA, "platform": ["darwin", "x86_64"], "checks": [{"id": name} for name in ids]}
+
+        whole = report("abc")
+        coverage_ids.compare(whole, [report("ab"), report("ac")])
+        for broken in (
+            report("a"),
+            report("acd"),
+            dict(report("ac"), sha=OLD),
+            dict(report("ac"), platform=["darwin", "arm64"]),
+        ):
+            with self.subTest(broken=broken), self.assertRaises(ValueError):
+                coverage_ids.compare(whole, [report("ab"), broken])
+
+    def test_skipped_assertions_do_not_count(self):
+        with self.assertRaises(ValueError):
+            coverage_ids.record({"checks": [{"id": "1", "passed": True}], "skipped": [{"id": "2"}], "passed": True})

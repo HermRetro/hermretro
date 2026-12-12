@@ -22,6 +22,8 @@ on:
     branches: [dev]
     paths:
       - .github/workflows/nightly.yml
+      - .github/workflows/compatibility.yml
+      - .github/workflows/advisories.yml
       - .github/workflows/integration.yml
       - .github/actions/hermes/**
 
@@ -48,85 +50,41 @@ jobs:
           COLD: ${{ github.event.schedule == '17 10 * * 0' }}
         run: gh workflow run nightly.yml --ref dev -f nightly=true -f cold="$COLD"
 
-  latest-hermes:
-    name: Newest Hermes (${{ matrix.os }})
+  revisions:
+    name: Pin newest Hermes and the upgrade baseline
     if: github.event_name != 'schedule'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hermes: ${{ steps.refs.outputs.hermes }}
+      baseline: ${{ steps.refs.outputs.baseline }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
-          fetch-depth: 0  # both the release history and origin/main
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - uses: ./.github/actions/hermes
-        with:
-          ref: main
-      - name: hermes plugins validate
-        run: |
-          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . || {
-            echo "FIX: mend what the validator reports above; to run it again: hermes plugins validate . with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
-            exit 1
-          }
-      - name: hermes plugins validate (the agent side, as in the hermretro profile)
-        shell: bash  # with pipefail: without it tee's success would hide the validator's failure
-        env:
-          HERMRETRO_EVERY_PROFILE: "1"
-        run: |
-          fix=""
-          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . 2>&1 | tee "$RUNNER_TEMP/validate.log" ||
-            fix="mend what the validator reports above; to run it again: HERMRETRO_EVERY_PROFILE=1 hermes plugins validate . with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
-          if grep -qE "register\(\) did not|declared (tools|hooks) .*(undeclared|not)" "$RUNNER_TEMP/validate.log"; then
-            fix="plugin.yaml provides_tools / provides_hooks must match what __init__.register adds"
-          fi
-          if [ -n "$fix" ]; then
-            echo "FIX: $fix"
-            exit 1
-          fi
-      - name: python tools/ci/hermes_api_check.py
-        run: '"$HERMES_RUNTIME_PY" -I tools/ci/hermes_api_check.py'
-      - name: python tools/ci/build_session_check.py
-        run: '"$HERMES_RUNTIME_PY" -I tools/ci/build_session_check.py'
-      # With Hermes's own Python: the scanner imports what Hermes installs (its YAML reader), not only the standard library.
-      - name: python tools/check.py scan (newest scanner)
-        run: '"$HERMES_RUNTIME_PY" tools/check.py scan --strict --hermes-source "$HERMES_SOURCE"'
-      # The first line keeps the test from passing by skipping.
-      - name: python -m unittest tests.backend.setup.test_disabled_toolsets.WhatHermesLeaves
-        run: |
-          "$HERMES_RUNTIME_PY" -I -c 'import hermes_cli' || { echo "FIX: this Python does not import Hermes, so the test would not read its toolsets: see what .github/actions/hermes built"; exit 1; }
-          "$HERMES_RUNTIME_PY" -m unittest tests.backend.setup.test_disabled_toolsets.WhatHermesLeaves || { echo "FIX: a failed assertion: bring DISABLED_TOOLSETS in backend/setup/profile/studio_settings.py in line with the toolsets of Hermes main; an error before any assertion: the test can not import this Hermes's toolsets (testing.md says what it needs)"; exit 1; }
-      # The same way: the image providers, their models and the writers are Hermes's own (backend/hermes/api_images.py).
-      - name: python -m unittest tests.backend.hermes.test_image_api
-        run: |
-          "$HERMES_RUNTIME_PY" -m unittest tests.backend.hermes.test_image_api || { echo "FIX: a failed assertion: bring backend/hermes/api_images.py in line with how this Hermes lists, judges and writes image providers (hermes_cli/tools_config.py and tools_config_providers.py); an error before any assertion: a name it imports is gone (python tools/ci/hermes_api_check.py names it)"; exit 1; }
-      - name: python tools/ci/clean_install_check.py
-        run: python3 tools/ci/clean_install_check.py --hermes-python "$HERMES_RUNTIME_PY"
-      - name: Desktop Install from Git
-        run: |
-          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository tools from tools/npm/package-lock.json"; exit 1; }
-          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py
-      - name: Desktop Install from Git (public GitHub link)
-        if: github.repository == 'ThePickle31/hermretro' && github.event_name == 'workflow_dispatch' && inputs.nightly
-        run: '"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --github'
-      - name: python tools/ci/clean_install_check.py --update-from
-        if: github.event_name != 'workflow_dispatch' || inputs.nightly
-        run: python3 tools/ci/clean_install_check.py --hermes-python "$HERMES_RUNTIME_PY" --update-from
-      - name: Upgrade from the release before this commit
-        if: github.event_name == 'workflow_dispatch' && !inputs.nightly
+          fetch-depth: 0
+      - id: refs
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFY_TAG: ${{ github.event_name == 'workflow_dispatch' && !inputs.nightly }}
         run: |
-          baseline=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            | python3 -I tools/ci/published_baseline.py)
-          python3 tools/ci/clean_install_check.py --hermes-python "$HERMES_RUNTIME_PY" --update-from "$baseline"
+          hermes=$(git ls-remote --exit-code https://github.com/NousResearch/hermes-agent.git refs/heads/main | cut -f1)
+          baseline=$(git rev-parse origin/main)
+          if [ "$VERIFY_TAG" = true ]; then
+            baseline=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              | python3 -I tools/ci/published_baseline.py)
+          fi
+          echo "hermes=$hermes" >> "$GITHUB_OUTPUT"
+          echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+
+  latest-hermes:
+    needs: revisions
+    uses: ./.github/workflows/compatibility.yml
+    with:
+      hermes: ${{ needs.revisions.outputs.hermes }}
+      baseline: ${{ needs.revisions.outputs.baseline }}
+      public: ${{ inputs.nightly == true }}
 
   integration:
     name: Integration
@@ -164,36 +122,13 @@ jobs:
         run: python tools/check.py unit bundle engine lint page --strict
 
   dependency-advisories:
-    name: Dependency advisories
     if: github.event_name == 'workflow_dispatch' && inputs.nightly && github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: tools/npm/package-lock.json
-      - name: Resolve the released main commit
-        run: |
-          git fetch --no-tags origin main:refs/remotes/origin/main || { echo "FIX: fetch origin/main so the released runtime lock can be audited"; exit 1; }
-      - name: Install the reviewed advisory parser
-        run: |
-          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned advisory parser from tools/npm/package-lock.json"; exit 1; }
-      - name: Audit the dev and released dependency locks
-        run: |
-          node tools/ci/dependency_advisories.mjs || { status=$?; echo "FIX: inspect every dependency advisory diagnostic above"; exit "$status"; }
+    uses: ./.github/workflows/advisories.yml
 
   # An Intel runner takes about three times as long as an Apple Silicon one, and twice that on a slow one, so two
   # of them share its unit tests (tools/check/unit_shards.py deals the parts); the engine tests run beside the first.
   unit-macos:
     name: Unit tests (${{ matrix.os }}${{ matrix.part && format(' {0}', matrix.part) || '' }}, Python 3.14${{ !matrix.checks && ', with the engine tests' || '' }})
-    needs: checks
     runs-on: ${{ matrix.os }}
     if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 20
@@ -220,7 +155,7 @@ jobs:
 
   report:
     name: Report the night
-    needs: [dispatch, latest-hermes, integration, checks, dependency-advisories, unit-macos]
+    needs: [dispatch, revisions, latest-hermes, integration, checks, dependency-advisories, unit-macos]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

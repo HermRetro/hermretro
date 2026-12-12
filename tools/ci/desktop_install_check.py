@@ -47,7 +47,11 @@ def check(github: bool, expected: str | None, tag: str | None, studio: bool) -> 
             # Desktop reviews the tip of the default branch. For an RC, give it a detached public clone.
             subprocess.run(
                 ["git", "clone", "--depth=1", "--branch", tag, PUBLIC, "hermretro"],
-                check=True, env=env, cwd=work, stdin=subprocess.DEVNULL, timeout=180,
+                check=True,
+                env=env,
+                cwd=work,
+                stdin=subprocess.DEVNULL,
+                timeout=180,
             )
             source = (work / "hermretro").as_uri()
         elif not github:
@@ -69,7 +73,11 @@ def check(github: bool, expected: str | None, tag: str | None, studio: bool) -> 
             env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env["PATH"]])
             subprocess.run(
                 [sys.executable, "-I", str(HERE / "studio_check.py")],
-                cwd=work, env=env, check=True, stdin=subprocess.DEVNULL, timeout=1800,
+                cwd=work,
+                env=env,
+                check=True,
+                stdin=subprocess.DEVNULL,
+                timeout=1800,
             )
 
 
@@ -82,7 +90,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.expected_sha is not None and not re.fullmatch("[a-f0-9]{40}", args.expected_sha):
         parser.error("--expected-sha must be a full commit ID")
-    if args.tag and (args.github or not args.expected_sha or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+", args.tag)):
+    if args.tag and (
+        args.github or not args.expected_sha or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+", args.tag)
+    ):
         parser.error("--tag requires an RC tag and --expected-sha, without --github")
 
     try:

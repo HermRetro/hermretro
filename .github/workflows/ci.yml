@@ -20,6 +20,11 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: Previous stable commit for a frozen release
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -43,11 +48,25 @@ jobs:
     timeout-minutes: 2
     outputs:
       engine: ${{ steps.needs.outputs.engine }}
+      baseline: ${{ steps.base.outputs.sha }}
+      compare: ${{ steps.needs.outputs.compare }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Pin the released commit for the update job
+        id: base
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ inputs.baseline }}
+        run: |
+          if [ -z "$BASE" ]; then
+            BASE=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          fi
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "FIX: supply the full previous commit"; exit 1; }
+          echo "sha=$BASE" >> "$GITHUB_OUTPUT"
       # A pull request's checkout is its merge commit: the first parent is the base.
       # A push to dev always has the real-engine run, whatever it changed: a newer merge cancels the run before it,
       # so each run covers the commits whose runs never finished. So does a run started by hand.
@@ -57,6 +76,9 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             said=$(python3 tools/ci/changes.py HEAD^1 HEAD)
+            if ! git diff --quiet HEAD^1 HEAD -- tests/acceptance tools/check/acceptance.py tools/ci/coverage_ids.py .github/workflows/{ci,integration,release}.yml; then
+              echo "compare=true" >> "$GITHUB_OUTPUT"
+            fi
           else
             said=engine=true
           fi
@@ -293,8 +315,8 @@ jobs:
           "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py
 
   update:
-    name: Update from ${{ matrix.from.name }}
-    needs: finish
+    name: Update from ${{ needs.gate.outputs.baseline || matrix.from.name }}
+    needs: [gate, finish]
     if: ${{ !cancelled() && needs.finish.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -319,7 +341,7 @@ jobs:
           ref: ${{ env.HERMES_REF }}
       - name: python tools/ci/clean_install_check.py --update-from ${{ matrix.from.rev }}
         env:
-          FROM: ${{ matrix.from.rev }}
+          FROM: ${{ needs.gate.outputs.baseline || matrix.from.rev }}
         run: python3 tools/ci/clean_install_check.py --hermes-python "$HERMES_RUNTIME_PY" --update-from ${FROM:+"$FROM"}
 
   integration:
@@ -329,13 +351,36 @@ jobs:
     uses: ./.github/workflows/integration.yml
     with:
       systems: '["ubuntu-latest"]'
-      parts: '["author", "repeat", "play"]'
+      parts: '["author", "compiler", "repeat", "play"]'
       finished: ${{ needs.finish.result == 'success' }}
+
+  sequential:
+    name: Sequential comparison
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.gate.outputs.compare == 'true' && needs.finish.result != 'failure' }}
+    uses: ./.github/workflows/integration.yml
+    with:
+      systems: '["ubuntu-latest"]'
+      finished: ${{ needs.finish.result == 'success' }}
+
+  compare:
+    name: Compare Linux acceptance IDs
+    needs: [integration, sequential]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-ubuntu-latest-*
+      - run: python3 tools/ci/coverage_ids.py ubuntu-latest author compiler repeat play
 
   all-checks-pass:
     name: All checks pass
     if: always()
-    needs: [gate, finish, unit, page, scan, validate, install, update, integration]
+    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -353,4 +398,13 @@ jobs:
             echo "| --- | --- |"
             echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "$RESULTS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")' > /dev/null
+          echo "$RESULTS" | jq -e '
+            (if .finish.result == "success" then .finish.outputs.engine else .gate.outputs.engine end) as $engine |
+            (.gate.outputs.compare == "true") as $compare |
+            ($engine == "true" or $engine == "false") and
+            (.finish.result == "success" or .finish.result == "skipped") and
+            (.integration.result == (if $engine == "true" then "success" else "skipped" end)) and
+            (.compare.result == (if $compare then "success" else "skipped" end)) and
+            (.sequential.result == .compare.result) and
+            (del(.finish, .integration, .sequential, .compare) | all(.[]; .result == "success"))
+          ' > /dev/null || { echo "FIX: every selected check must have succeeded"; exit 1; }
