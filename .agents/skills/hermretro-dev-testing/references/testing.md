@@ -229,6 +229,8 @@ for the whole account), and waiting for one was most of a run's time.
   a required one), without the macOS unit tests: the one test of those workflows before they land.
 - **Release qualification** (`release.yml`) has read-only access. A workflow pull request rehearses it, including
   the whole Intel suite beside the three jobs (`author`, `compiler`, `repeat+play`). All acceptance IDs must match.
+  A new automatic rehearsal cancels the previous one on the same pull request. Each candidate push and manual
+  retry runs in its own group, so neither can interrupt another run.
   Apple Silicon runs the whole suite. A candidate also needs Linux CI with the exact upgrade baseline and either
   successful Apple Silicon unit and engine tests from that commit or a fresh run. The gate reads the individual
   jobs and attempts, including both Intel unit groups. It reports queue and job times and setup times where

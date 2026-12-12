@@ -78,7 +78,8 @@ CI runs the same checks on Linux plus CLI and Desktop Git installs, the update f
 for a pull request when it touches `backend/`, `engine/` or the toolchain, for a push to `dev` always. macOS (Apple
 Silicon and Intel) and the newest Hermes run each night and on a release's commit, and on a pull request only when
 it changes the workflows that run them. The nightly also installs the public GitHub URL anonymously.
-Release qualification compares parallel and sequential acceptance coverage on workflow pull requests. It checks
+A new release rehearsal cancels the previous automatic rehearsal of the same pull request. Frozen candidates
+and manual retries run independently. Qualification compares parallel and sequential acceptance coverage. It checks
 the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
 `--tag TAG --expected-sha SHA` in place of `--github`.
