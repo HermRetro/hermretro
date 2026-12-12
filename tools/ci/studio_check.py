@@ -37,11 +37,14 @@ def setup():
 
 def play():
     sys.path.insert(0, str(AGENT))
+    from backend.system import paths
     from tests.acceptance import golden_path
     from tests.acceptance.fixture import BrokerRun
     from tests.acceptance.studio import Studio, close_player
     from tests.backend.hermes.test_registration import load_plugin, plugin_module
 
+    if AGENT.resolve() != paths.PLUGIN_ROOT or not Path(golden_path.__file__).resolve().is_relative_to(AGENT.resolve()):
+        raise SystemExit("the game checks must load the installed backend and acceptance suite")
     plugin = load_plugin()
     suite = BrokerRun(WORK, "installed")
     root = HOME / "hermretro/games/golden"
@@ -57,7 +60,7 @@ def play():
 
 
 def install(status):
-    from prepare_toolchain import wait_for_completion
+    from install_progress import wait_for_completion
 
     session, operation = status["session"], status["operation"]
     started = rpc("first_run", {"action": "install", "session": session, "operation": operation})
