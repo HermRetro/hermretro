@@ -261,11 +261,15 @@ and a Hermes runtime with Desktop sources. `HERMES_SOURCE` can point at the matc
    exact merge commit and a leased `release-control` journal on origin in a single push. A new dev push cannot
    change that candidate. Another checkout reads the same journal. A candidate pins the previous stable commit,
    both Hermes revisions and the version. The workflow has only read access. The journal holds identifiers
-   and a digest of the reviewed text. Never store private information in release notes.
+   and digests of the supplied text and generated draft. Never store private information in release notes.
+   The version change must be unique on the first-parent path from main to dev. For an ambiguous change or a
+   correction after an RC or abandonment, use `start --sha FULL_COMMIT` with the reviewed dev commit.
 2. `python tools/release.py status` is read-only. `python tools/release.py prepare --wait` waits for non-PR checks,
    verifies their job lists and records the run IDs and attempts. Start also accepts `--wait`. Exit 2 means
    a PR or checks are pending. Before the draft is created, pass `--highlights`, `--actions`, `--limitations`
    or `--testing` with text for the release. The default testing section identifies the unrun interactive checks.
+   If checks are pending or no draft reached GitHub, repeat the same text options when resuming. If GitHub
+   already created the draft, plain prepare checks its digest and resumes without recreating the draft.
    Read the draft. The complete changes are linked and the feature and fix bullets feed the plugin's update view.
 3. `python tools/release.py publish TAG --hermes-python /absolute/path/to/python` (or set `HERMES_RUNTIME_PY`).
    It prepares a fresh Desktop harness from the frozen SHA, checks the draft, evidence and refs again, then
@@ -274,11 +278,14 @@ and a Hermes runtime with Desktop sources. `HERMES_SOURCE` can point at the matc
    A failure here leaves main and the tag promoted. Repeat publish with the same tag to finish the draft.
    The final read checks the published notes, target, tag, main and latest stable release before retiring the branch.
 4. A failed check blocks publication. For an explicit runner setup failure on the first attempt, `prepare --retry-infra`
-   reruns only failed jobs once. Other failures require investigation.
+   reruns only failed jobs once. Other failures require investigation. If a cancelled dev run left only
+   Release ready failing, wait for replacement Linux CI, confirm the reason and retry that job alone.
    `refresh TAG` accepts a new successful attempt of the same runs after the draft exists. Read the draft again.
-   `abandon TAG` releases a claim only before a draft or tag exists. Reconcile unexpected remote changes before
-   continuing. A code defect needs a fix through dev and fresh qualification.
-5. For a bad published release, `python tools/release.py recover GOOD_TAG` proposes a new patch through a dev PR.
+   To reject a candidate, inspect and discard any unpromoted draft before running `abandon TAG`. For a failed
+   public install after promotion, `abandon TAG` preserves the exposed tag, main and unpublished draft. A stable
+   correction must advance main by one patch. Linux CI tests upgrades from the last published stable commit.
+   Never publish a retired draft. A code defect needs a fix through dev and fresh qualification.
+5. For a bad published release or a retired stable promotion, `python tools/release.py recover GOOD_TAG` proposes a new patch through a dev PR.
    It restores the known-good runtime, committed bundles, engine and manifest while retaining current release tools
    and checks. Review the runtime diff, upgrade compatibility and any intervening data migrations. Require all
    checks and the usual release process on that higher version. Never rewrite a published release.

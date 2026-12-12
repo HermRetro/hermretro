@@ -8,7 +8,6 @@ import unittest
 from contextlib import redirect_stdout, nullcontext
 from pathlib import Path
 from unittest import mock
-from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("release", ROOT / "tools" / "release.py")
@@ -67,9 +66,12 @@ class Rehearsal(unittest.TestCase):
         workflow = self.repo / ".github/workflows/ci.yml"
         workflow.parent.mkdir(parents=True)
         workflow.write_text(f"env:\n  HERMES_REF: {'a' * 40}\n")
+        (self.repo / "__init__.py").write_text("# previous runtime")
         self.old = self.commit("87.43.15", "initial")
         self.git("tag", "v87.43.15")
         self.git("switch", "-q", "-c", "dev")
+        (self.repo / "__init__.py").write_text("# new runtime")
+        workflow.write_text(workflow.read_text() + "# new automation\n")
         self.sha = self.commit("87.43.16", "feat(testing): safer releases (#1)")
         self.git("push", "-q", "origin", "main", "dev", "--tags")
         self.made = {"v87.43.15": dict(tag_name="v87.43.15", draft=False, prerelease=False, published_at="then")}
@@ -88,11 +90,11 @@ class Rehearsal(unittest.TestCase):
                     payload = json.loads(kwargs["data"])
                     if "PATCH" in cmd:
                         self.actions.append("publish")
-                        item = next(r for r in self.made.values() if r.get("id") == 1)
+                        item = next(r for r in self.made.values() if str(r.get("id")) == cmd[4].split("/")[-1])
                         item.update(draft=False, published_at="now")
                     else:
                         self.actions.append("draft")
-                        item = dict(payload, id=1, published_at=None, html_url="draft")
+                        item = dict(payload, id=len(self.made), published_at=None, html_url="draft")
                         self.made[item["tag_name"]] = item
                     return json.dumps(item)
                 if ".tag_name" in cmd:
@@ -123,21 +125,94 @@ class Rehearsal(unittest.TestCase):
         self.git("commit", "-q", "--allow-empty", "-m", title)
         return self.git("rev-parse", "HEAD")
 
-    def operate(self, command="start", rc=False):
-        release.execute(
-            SimpleNamespace(
-                command=command,
-                rc=rc,
-                tag="v87.43.16-rc.1" if rc else "v87.43.16",
-                wait=False,
-                retry_infra=False,
-                hermes_python="python",
-                testing="",
-                limitations="",
-                actions="",
-                highlights="",
-            )
-        )
+    def operate(self, command="start", rc=False, *, tag=None, options=()):
+        argv = [command, *options]
+        if command in ("publish", "abandon", "refresh"):
+            argv.append(tag or ("v87.43.16-rc.1" if rc else "v87.43.16"))
+        elif rc:
+            argv.append("--rc")
+        release.execute(release.arguments.parse("Rehearsal", argv))
+
+    def journal(self):
+        return release.remote.journal(release.remote.refs()[release.remote.CONTROL])
+
+    def test_a_dev_merge_before_the_first_claim_does_not_replace_the_version_commit(self):
+        self.commit("87.43.16", "feat(other): newer work")
+        self.git("push", "-q", "origin", "dev")
+        self.operate()
+        self.assertEqual(self.journal()["sha"], self.sha)
+        self.assertNotIn("newer work", self.made["v87.43.16"]["body"])
+
+    def test_a_rejected_unpromoted_draft_can_be_replaced_with_a_fix(self):
+        self.operate()
+        with self.assertRaisesRegex(release.Stop, "discard"):
+            self.operate("abandon")
+        del self.made["v87.43.16"]
+        self.operate("abandon")
+        fixed = self.commit("87.43.16", "fix(game): repair setup")
+        self.git("push", "-q", "origin", "dev")
+        with self.assertRaisesRegex(release.Stop, "corrected commit"):
+            self.operate()
+        with self.assertRaisesRegex(release.Stop, "full commit"):
+            self.operate(options=["--sha", self.old])
+        self.operate(options=["--sha", fixed])
+        self.assertEqual(self.journal()["sha"], fixed)
+
+    def test_failed_public_install_can_be_superseded_without_publishing_the_broken_tag(self):
+        self.operate()
+        with (
+            mock.patch.object(release.public, "verify", side_effect=release.Stop("failed")),
+            self.assertRaises(release.Stop),
+        ):
+            self.operate("publish")
+        self.operate("abandon")
+        self.assertEqual(release.remote.refs()[release.remote.MAIN], self.sha)
+        fix = self.commit("87.43.17", "fix(game): repair install")
+        self.git("push", "-q", "origin", "dev")
+        self.operate()
+        state = self.journal()
+        self.assertEqual((state["baseline"], state["main"], state["sha"]), (self.old, self.sha, fix))
+        self.operate("publish", tag="v87.43.17")
+        self.assertEqual(release.remote.refs()[release.remote.MAIN], fix)
+        self.assertEqual(release.remote.refs()["refs/tags/v87.43.16"], self.sha)
+        self.assertTrue(self.made["v87.43.16"]["draft"])
+        self.assertEqual(release.stable(self.made), "v87.43.17")
+
+    def test_pending_checks_cannot_silently_lose_custom_notes(self):
+        options = ["--testing", "tested the demo", "--actions", "reopen the studio"]
+        with (
+            mock.patch.object(release.checks, "verified", side_effect=release.Stop("pending", 2)),
+            self.assertRaises(release.Stop),
+        ):
+            self.operate(options=options)
+        self.assertNotIn("tested the demo", json.dumps(self.journal()))
+        with self.assertRaisesRegex(release.Stop, "resupply"):
+            self.operate("prepare")
+        self.operate("prepare", options=options)
+        self.assertIn("tested the demo", self.made["v87.43.16"]["body"])
+
+    def test_lost_draft_response_recovers_the_exact_custom_text(self):
+        actual = release.run
+
+        def dropped(*cmd, **kwargs):
+            response = actual(*cmd, **kwargs)
+            if cmd[0] == "gh" and "--input" in cmd:
+                raise release.Stop("lost response")
+            return response
+
+        with (
+            mock.patch.object(release, "run", side_effect=dropped),
+            self.assertRaisesRegex(release.Stop, "lost response"),
+        ):
+            self.operate(options=["--actions", "reopen the studio"])
+        self.assertEqual(self.journal()["phase"], "drafting")
+        item = self.made["v87.43.16"]
+        with mock.patch.dict(item, body="wrong"), self.assertRaises(release.Stop):
+            self.operate("prepare")
+        self.operate("prepare")
+        self.assertEqual(self.actions, ["draft"])
+        self.assertIn("reopen the studio", item["body"])
+        self.assertEqual(self.journal()["phase"], "ready")
 
     def test_prepare_is_repeatable_and_publication_is_exactly_once(self):
         self.operate()
@@ -277,10 +352,12 @@ class Rehearsal(unittest.TestCase):
         self.operate("publish")
 
     def test_recovery_restores_runtime_and_keeps_current_automation_and_version_direction(self):
-        with mock.patch.object(release.recovery, "RUNTIME", ("plugin.yaml",)):
+        with mock.patch.object(release.recovery, "RUNTIME", ("plugin.yaml", "__init__.py")):
             release.recovery.stage(self.repo, self.old, "87.43.17", release.with_version)
         self.assertIn("version: 87.43.17", self.git("show", ":plugin.yaml"))
-        self.assertEqual(self.git("diff", "--cached", "--name-only"), "plugin.yaml")
+        self.assertEqual(self.git("show", ":__init__.py"), "# previous runtime")
+        self.assertIn("# new automation", self.git("show", ":.github/workflows/ci.yml"))
+        self.assertEqual(self.git("diff", "--cached", "--name-only").splitlines(), ["__init__.py", "plugin.yaml"])
         self.assertEqual(self.git("rev-parse", "v87.43.15"), self.old)
 
     def test_failed_assertion_does_not_trigger_a_new_workflow(self):
@@ -308,3 +385,127 @@ class Rehearsal(unittest.TestCase):
             self.assertFalse(release.checks.setup_failure(item))
             job["steps"] = []
             self.assertFalse(release.checks.setup_failure(item))
+
+
+class Qualification(unittest.TestCase):
+    """Keep the controller and job verification real. Replace GitHub and waiting at their boundaries."""
+
+    def setUp(self):
+        self.state = dict(sha="a" * 40, branch="frozen", baseline="b" * 40, apple="fresh")
+        self.push = self.workflow("ci", 1, "push", "dev")
+        self.candidate = self.workflow("release", 2, "push", "frozen")
+        self.dispatch = None
+        self.extra_jobs = []
+        for context in (
+            mock.patch.object(release.gate, "api", side_effect=self.api),
+            mock.patch.object(release.checks, "run"),
+            mock.patch.object(release.checks, "wait_for"),
+            redirect_stdout(io.StringIO()),
+        ):
+            context.__enter__()
+            self.addCleanup(context.__exit__, None, None, None)
+
+    def workflow(self, name, number, event, branch):
+        return dict(
+            id=number,
+            head_sha=self.state["sha"],
+            path=f".github/workflows/{name}.yml",
+            event=event,
+            head_branch=branch,
+            head_repository={"full_name": release.gate.REPOSITORY},
+            status="completed",
+            run_attempt=1,
+            conclusion="success",
+            html_url=f"run-{number}",
+        )
+
+    def api(self, path):
+        if path.startswith("workflows/"):
+            run = (
+                self.candidate if "release.yml" in path else self.dispatch if "workflow_dispatch" in path else self.push
+            )
+            return {"workflow_runs": [run] if run else []}
+        self.assertTrue(path.startswith("runs/"))
+        if path.startswith("runs/2/"):
+            names = release.gate.required_release("fresh")
+            if not self.extra_jobs:
+                names.add("Release ready")
+            extra = self.extra_jobs
+        else:
+            names = release.gate.required_linux(self.state["baseline"])
+            extra = []
+        jobs = [
+            dict(id=i, name=name, conclusion="success", head_sha=self.state["sha"], run_attempt=1)
+            for i, name in enumerate(sorted(names))
+        ] + extra
+        return {"jobs": jobs, "total_count": len(jobs)}
+
+    def test_green_checks_are_reused_and_pending_checks_are_not_duplicated(self):
+        self.assertEqual(release.checks.verified(self.state, False)["linux"]["id"], 1)
+        self.candidate.update(status="queued", conclusion=None)
+        with self.assertRaises(release.Stop) as stopped:
+            release.checks.verified(self.state, False)
+        self.assertEqual(stopped.exception.code, release.WAITING)
+        release.checks.run.assert_not_called()
+        release.checks.wait_for.assert_not_called()
+
+    def test_qualification_failure_blocks_green_linux(self):
+        self.candidate["conclusion"] = "failure"
+        self.extra_jobs = [dict(name="Installed studio", conclusion="failure", steps=[])]
+        with self.assertRaisesRegex(release.Stop, "qualification failed"):
+            release.checks.verified(self.state, True, retry=True)
+        release.checks.run.assert_not_called()
+
+    def test_cancelled_linux_is_replaced_before_retrying_only_the_summary(self):
+        self.push["conclusion"] = "cancelled"
+        self.candidate["conclusion"] = "failure"
+        self.extra_jobs = [dict(id=99, name="Release ready", conclusion="failure")]
+
+        def dispatch(*cmd):
+            self.dispatch = self.workflow("ci", 3, "workflow_dispatch", "frozen")
+            self.dispatch.update(status="queued", conclusion=None)
+
+        release.checks.run.side_effect = dispatch
+        release.checks.wait_for.side_effect = lambda run_id: self.dispatch.update(
+            status="completed", conclusion="success"
+        )
+        with self.assertRaisesRegex(release.Stop, "gh run rerun 2 --job 99"):
+            release.checks.verified(self.state, True)
+        release.checks.run.assert_called_once_with(
+            "gh", "workflow", "run", "ci.yml", "--ref", "frozen", "-f", f"baseline={self.state['baseline']}"
+        )
+        release.checks.wait_for.assert_called_once_with(3)
+        self.extra_jobs = []
+        self.candidate.update(conclusion="success", run_attempt=2)
+        self.assertEqual(release.checks.verified(self.state, True)["linux"]["id"], 3)
+
+    def test_recovery_also_requires_the_published_upgrade_baseline(self):
+        self.state["main"] = "c" * 40
+        with self.assertRaisesRegex(release.Stop, "waiting for Linux CI"):
+            release.checks.verified(self.state, False)
+        release.checks.run.assert_called_once_with(
+            "gh", "workflow", "run", "ci.yml", "--ref", "frozen", "-f", f"baseline={self.state['baseline']}"
+        )
+
+    def test_retry_applies_to_a_first_setup_failure_during_wait(self):
+        self.candidate.update(status="queued", conclusion=None)
+
+        def complete(run_id):
+            if self.extra_jobs:
+                self.extra_jobs = []
+                self.candidate.update(run_attempt=2, conclusion="success")
+            else:
+                self.candidate.update(status="completed", conclusion="failure")
+                self.extra_jobs = [
+                    dict(
+                        name="Installed studio",
+                        conclusion="failure",
+                        steps=[dict(name="Set up job", conclusion="failure")],
+                    )
+                ]
+
+        release.checks.wait_for.side_effect = complete
+        evidence = release.checks.verified(self.state, True, retry=True)
+        self.assertEqual(evidence["qualification"]["attempt"], 2)
+        release.checks.run.assert_called_once_with("gh", "run", "rerun", "2", "--failed")
+        self.assertEqual(release.checks.wait_for.call_args_list, [mock.call(2), mock.call(2)])

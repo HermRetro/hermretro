@@ -41,7 +41,6 @@ def propose(refs, made, previous, tag, version, with_version):
         or record["prerelease"]
         or not record["published_at"]
         or source == baseline
-        or refs.get(f"refs/tags/{previous}") != baseline
         or run("git", "merge-base", source, baseline) != source
         or run("git", "merge-base", baseline, refs[DEV]) != baseline
     ):
@@ -66,3 +65,26 @@ def propose(refs, made, previous, tag, version, with_version):
     )
     url = run("gh", "pr", "create", "--base", "dev", "--head", branch, "--title", title, "--body", body)
     raise Stop(f"review {url} and its tests before merging. Then use start", WAITING)
+
+
+def validate_retired(refs, made, retired):
+    """A rejected public tag stays immutable and may never become a published release."""
+    for tag, record in retired.items():
+        if refs.get(f"refs/tags/{tag}") != record["sha"]:
+            raise Stop(f"retired tag {tag} changed")
+        item = made.get(tag)
+        if item and (not item["draft"] or item["id"] != record["id"] or item["target_commitish"] != record["sha"]):
+            raise Stop(f"reconcile the retired draft for {tag}")
+
+
+def release_base(refs, made, previous, retired):
+    validate_retired(refs, made, retired)
+    baseline = refs.get(f"refs/tags/{previous}")
+    main = refs[MAIN]
+    if baseline == main:
+        return baseline, previous[1:]
+    # A failed public install already advanced main. Keep upgrading from the last published release.
+    for tag, record in retired.items():
+        if record["sha"] == main and not record["rc"] and record["baseline"] == baseline:
+            return baseline, tag[1:]
+    raise Stop("main and published release disagree. Reconcile the earlier release first")

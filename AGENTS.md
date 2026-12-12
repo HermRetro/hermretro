@@ -97,7 +97,9 @@ Only at the owner's request. Run `python tools/release.py start` (or `start --rc
 its checks pass. Repeat start after that merge. `prepare --wait` resumes the frozen candidate and produces a draft,
 `status` reads the journal, and `publish TAG --hermes-python /absolute/path/to/python` promotes and publishes
 the reviewed draft. Exit 2 means waiting. Only the publish step can advance main. Never retag or move main back.
-Use `recover GOOD_TAG` to propose an emergency patch through dev. See the testing guide for the checks and recovery.
+Use `abandon TAG` to retire an unpublished candidate. A rejected promotion needs a higher patch, which can be
+proposed through dev with `recover GOOD_TAG`. Use `start --sha FULL_COMMIT` to pick a reviewed correction.
+See the testing guide for the checks and recovery.
 
 ## Rules that protect users
 

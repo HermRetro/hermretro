@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 
 from .remote import Stop, run
@@ -57,3 +58,18 @@ def compose(state: dict, highlights: str, actions: str, limitations: str, testin
         ),
     ]
     return "\n\n".join(f"## {name}\n\n{body}" for name, body in sections)
+
+
+def inputs(args):
+    return {name: getattr(args, name) for name in ("highlights", "actions", "limitations", "testing")}
+
+
+def input_digest(args):
+    return digest(json.dumps(inputs(args), sort_keys=True)) if any(inputs(args).values()) else None
+
+
+def require_inputs(state: dict, args):
+    if state["input_digest"] != input_digest(args):
+        raise Stop(
+            "resupply the same --highlights, --actions, --limitations and --testing text used for this candidate"
+        )

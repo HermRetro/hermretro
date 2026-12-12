@@ -99,3 +99,28 @@ def version_pull_request(version: str) -> None:
     )
     url = run("gh", "pr", "create", "--base", BASE, "--head", branch, "--title", title, "--body", body)
     raise Stop(f"opened {url}: merge it when CI is green, then run again", WAITING)
+
+
+def candidate_sha(main: str, dev: str, version: str, requested: str | None) -> str:
+    """On a squash-merged dev, select the version change, even if another PR has since landed."""
+    if requested:
+        if (
+            not re.fullmatch(r"[a-f0-9]{40}", requested)
+            or requested not in run("git", "rev-list", "--first-parent", f"{main}..{dev}").splitlines()
+        ):
+            raise Stop("--sha must name a full commit on dev after main")
+        sha = requested
+    else:
+        changes = run(
+            "git", "log", "--first-parent", "--format=%H", "-G^version:", f"{main}..{dev}", "--", "plugin.yaml"
+        ).splitlines()
+        if len(changes) != 1:
+            raise Stop("ambiguous version change: inspect dev and use start --sha FULL_COMMIT")
+        sha = changes[0]
+        if manifest_version(run("git", "show", f"{sha}^:plugin.yaml")) != manifest_version(
+            run("git", "show", f"{main}:plugin.yaml")
+        ):
+            raise Stop("the version change does not start from main's version")
+    if manifest_version(run("git", "show", f"{sha}:plugin.yaml")) != version:
+        raise Stop(f"expected version {version} on the selected commit")
+    return sha

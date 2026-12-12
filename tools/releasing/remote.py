@@ -85,9 +85,9 @@ def tag_ref(state: dict) -> str:
 
 
 def promote(tip: str, state: dict) -> str:
-    sha, before = state["sha"], state["baseline"]
+    sha, before = state["sha"], state["main"]
     if before == sha or run("git", "merge-base", before, sha) != before:
-        raise Stop("main must fast-forward from the frozen upgrade baseline")
+        raise Stop("main must fast-forward from the frozen main commit")
     changes = [(tag_ref(state), "", sha)]
     if not state["rc"]:
         changes.append((MAIN, before, sha))
