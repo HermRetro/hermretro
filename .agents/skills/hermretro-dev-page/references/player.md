@@ -90,6 +90,7 @@ Params: none. Result:
 ```json
 { "ok": true, "games": [ {
     "id": "<sha1 of projectRoot, 12 hex>",
+    "gameIdentity": "<stable game ID, 32 hex>" | null,
     "title": "Comet Drift",
     "projectRoot": "/abs/path",
     "kind": "gbstudio" | "gbdk",

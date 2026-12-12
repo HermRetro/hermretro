@@ -97,11 +97,14 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
     assert.equal(title(), 'Options')
   })
   await enter('Remove downloaded tools')
+  const reads = () => scenario.calls.filter(call => call[1] === FIRST_RUN).length
+  const beforeRemoval = reads()
   await click('Remove', dialog())
   await settle(40)
   check('Remove runs the existing removal', () => {
     assert.ok(scenario.calls.some(call => call[1] === 'plugin.hermretro.remove_tools'))
     assert.equal(scenario.notices.at(-1).kind, 'success')
+    assert.ok(reads() >= beforeRemoval + 2, 'both the menu and the studio recheck setup')
     assert.ok(!dialog(), 'no dialog')
   })
 

@@ -32,7 +32,7 @@ export function Build({ shell }) {
     className: 'cs-b-chat cs-b-attract',
     children: [
       jsx(Background, { id: 'platformer' }),
-      jsx(BuildNewGame, { draftFocus: shell.draftFocus, picker: selected && jsx('span', {
+      jsx(BuildNewGame, { ctx: shell.ctx, draftFocus: shell.draftFocus, picker: selected && jsx('span', {
         className: 'cs-chip', children: [pick.model, pick.effort].filter(Boolean).join(' · ')
       }) })
     ]

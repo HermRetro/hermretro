@@ -1,4 +1,6 @@
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
+import { restoreWorkspace, studioWorkspace } from '#app/workspace.js'
+import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#app/returning.js'
 import { reconcilePreference } from './provider-preference.js'
 import { recordProviders } from '#app/models/selection.js'
 import { busyChats } from '#app/update/flow.js'
@@ -48,7 +50,9 @@ export function useFirstRun(ctx) {
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
   const owner = useValue(activeVisit)
+  const tools = useValue(toolChanges)
   const live = useRef(null)
+  const workspace = useRef(null)
   const [snapshot, setSnapshot] = useState(null)
   const [refresh, setRefresh] = useState(0)
   const reload = useCallback(() => setRefresh(n => n + 1), [])
@@ -74,8 +78,9 @@ export function useFirstRun(ctx) {
   // The gateway can reopen or a provider choice can refresh the poll between
   // an online event and this operation's terminal status.
   const reconnect = useRef(null)
+  const lastOperation = useRef(null)
   useEffect(() => {
-    const online = () => { reconnect.current = live.current?.data }
+    const online = () => { reconnect.current = lastOperation.current }
     const offline = () => { reconnect.current = null }
     window.addEventListener('online', online)
     window.addEventListener('offline', offline)
@@ -95,12 +100,12 @@ export function useFirstRun(ctx) {
       } else {
         lastReadySig = ''
       }
-      setSnapshot({ owner, revision, ...state })
+      setSnapshot({ owner, revision, tools, ...state })
     }
     const later = delay => {
       if (!mounted) return
       clearTimeout(timer)
-      readyScheduled = delay === 30_000
+      readyScheduled = delay === 30_000 || delay === IDLE_INTERVAL
       timer = setTimeout(tick, delay)
     }
     const onVisibility = () => {
@@ -119,10 +124,11 @@ export function useFirstRun(ctx) {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     function ready(data) {
       recordProviders(owner, data.provider_ids)
-      confirmed = { owner, revision, data }
-      publish({ data, state: 'ready', arrived: Boolean(data.session && visited.current === data.session) })
+      confirmed = { owner, revision, data, workspace: workspace.current }
+      const arrived = Boolean(data.session && visited.current === data.session)
+      publish({ data, state: 'ready', returning: arrived ? null : returningStudio(live.current), arrived })
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') readyPaused = true
-      else later(30_000)
+      else later(verifiedStudio(live.current) ? IDLE_INTERVAL : 30_000)
     }
     async function verify(binding, progress) {
       const action = progress ? 'verify_build' : 'verify'
@@ -155,7 +161,10 @@ export function useFirstRun(ctx) {
           : await readFirstRun(owner)
         if (!mounted) return
         live.current = binding
+        workspace.current = studioWorkspace(binding)
+        restoreWorkspace({ storage: ctx.storage, workspace: workspace.current })
         const data = binding.data
+        lastOperation.current = { installation: data.installation, session: data.session, operation: data.operation }
         if (!sameOperation(reconnect.current, data)) reconnect.current = null
         reconcilePreference(ctx, data)
         if (uncertainVerification) {
@@ -282,19 +291,27 @@ export function useFirstRun(ctx) {
       }
     }
     if (gateway === 'open') void tick()
+    // Keep the last operation for an online event during the outage, but wait for a new
+    // binding before mounting any installer controls or reopening the workspace.
+    else {
+      live.current = null
+      setSnapshot(null)
+    }
     return () => {
       mounted = false
       clearTimeout(timer)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [gateway, owner, revision, refresh, request])
+  }, [gateway, owner, revision, tools, refresh, request])
 
-  const current = snapshot?.owner === owner && snapshot.revision === revision
+  const current = snapshot?.owner === owner && snapshot.revision === revision && (!snapshot.returning || snapshot.tools === tools)
   const reopened = !snapshot && confirmed?.owner === owner && confirmed.revision === revision
   const state = current ? snapshot : reopened ? { data: confirmed.data, state: 'ready' } : opening
   const reconciling = !current && snapshot?.state === 'ready'
   const binding = current ? live.current : null
-  return { ...state, reconciling, state: gateway === 'open' || state.state === 'ready' ? state.state : 'offline', request, reload, restartNeeded: stale,
+  const awaiting = reopened ? verifiedStudio({ data: confirmed.data }) : reconciling && Boolean(snapshot.returning)
+  return { ...state, workspace: reopened ? confirmed.workspace : workspace.current, awaiting, reconciling,
+    state: gateway === 'open' || state.state === 'ready' ? state.state : 'offline', request, reload, restartNeeded: stale,
     binding,
     read: binding ? (method, params, timeout) => requestAt(binding, method, params, timeout) : null,
     adopt: () => requestAt(state.shown, RPC_FIRST_RUN, {

@@ -399,6 +399,7 @@ class OneIdOneGame(Base):
         layout.ensure(first)
         layout.write_state(second, layout.IDENTITY_FILE, layout.state(first, layout.IDENTITY_FILE))
         listed = {game["projectRoot"]: game for game in host.registry().library()}
+        self.assertEqual(listed[str(first)]["gameIdentity"], layout.game_identity(first))
         self.assertEqual(listed[str(first)]["duplicateId"], [str(second)])
         self.assertEqual(listed[str(second)]["duplicateId"], [str(first)])
         self.assertIsNone(listed[str(third)]["duplicateId"])

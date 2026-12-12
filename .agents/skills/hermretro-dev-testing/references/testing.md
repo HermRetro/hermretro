@@ -17,6 +17,10 @@ including automated choices, provider import, model selection, draft, enabled Se
 visible Tinker Shop player with a confirmed boot. Compare the same host and network. The sandbox model is scripted, so these times
 exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
 
+For a returning visit, leave that game open on Build and run `python tools/dev ui time-reopen`. It measures
+the navigation bar and enabled conversation box from opening HermRetro, then the Tinker Shop card from
+selecting Games, in milliseconds. It reports one visit after a browser reload and four warm visits.
+
 One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unittest; pytest is not used), or `-k <pattern>` for some of its tests. One page test file: `node tests/page/<file>.test.mjs`; a scenario on `harness.mjs` (`page-*.test.mjs`) also takes an optional node_modules folder, relative or absolute (`node tests/page/page-games.test.mjs tools/npm/node_modules`; without one it looks where `tools/bundle/node-modules.mjs` says). A scenario tests the built bundle, so after editing `page/` run `node tools/bundle/bundle.mjs` first: otherwise it stops with `desktop/plugin.js is stale (...)` and `Run: node tools/bundle/bundle.mjs`.
 
 | Check | Command | What it proves |

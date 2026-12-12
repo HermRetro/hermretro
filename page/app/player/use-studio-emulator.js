@@ -33,6 +33,7 @@ export function useStudioEmulator({
   pageLive,
   playerTarget,
   readMetadata,
+  returning,
   retainingBuild,
   retainingEmulator,
   running
@@ -55,6 +56,7 @@ export function useStudioEmulator({
   const current = buildStatus.data?.game
   const { games, shelf, demo, gameList, catalogPick, seedPlay } = useGamesShelf({
     enabled: actionsReady,
+    returning,
     showingGames: page === 'games',
     usingShelf: page === 'games' || page === 'build' || optionsOpen,
     gamesProfile,

@@ -47,6 +47,15 @@ other `tests/page/page-*.test.mjs` drives the shell through the built bundle.
 Tabs belong to a page, not to the shell: see "Adding a tab here" in that page's README.md, and
 [Adding to the page](../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page).
 
+## Returning to a studio
+
+The shell can draw its navigation from memory. A live, completed first-run response confirms the studio
+before `returning.js` reads passive status and game metadata on that route in parallel. The continuation
+keeps the current connection, profile and deletion revision. The verified operation covers historical
+installation completion. Options, Refresh, new installations and repair can still request tool checks.
+Healthy returning visits check setup, status and the visible library every 150 seconds while visible.
+Active installation, error recovery and player updates keep their own schedules.
+
 ## Studio setup
 
 On a new installation the studio shell opens the welcome screen under `setup/`. The first-run RPC owns consent, installation progress and verification across Desktop restarts.

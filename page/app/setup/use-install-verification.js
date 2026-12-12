@@ -10,6 +10,7 @@ export function useInstallVerification({ doctor, install, setPolling, studioActi
   // One key per finished run, whether or not this page ever saw it running (a reload near its end).
   const doneRun = studioActive && installState === 'done' ? `${install.data?.install?.run_id ?? ''}@${finishedAt ?? ''}` : null
   const verifiedRun = useRef(null)
+  const sawRunning = useRef(false)
   // When the tools check in flight, and the one whose answer is on screen, were asked (this page's clock).
   const doctorAsked = useRef({ fetching: false, at: 0, answerAt: 0 })
 
@@ -38,6 +39,7 @@ export function useInstallVerification({ doctor, install, setPolling, studioActi
   // The page's install finished: unless the tools check on screen (or in flight) was asked after it finished,
   // check once more for that run, so the step verifies instead of waiting on a check from before the finish.
   useEffect(() => {
+    if (installState === 'running') sawRunning.current = true
     if (!doneRun || verifiedRun.current === doneRun) {
       return
     }
@@ -49,10 +51,12 @@ export function useInstallVerification({ doctor, install, setPolling, studioActi
 
     verifiedRun.current = doneRun
 
-    if (!finishedMs || !current) {
+    const historical = !sawRunning.current && doctor.verified && doctor.verified === install.data.install.run_id
+    sawRunning.current = false
+    if (!historical && (!finishedMs || !current)) {
       void doctor.refetch?.()
     }
-  }, [doneRun, doctor.isFetching])
+  }, [doneRun, installState, doctor.isFetching])
 
   useEffect(() => {
     const toolchainOpen = toolchainStep && toolchainStep.state !== 'done' && toolchainStep.state !== 'checking'
