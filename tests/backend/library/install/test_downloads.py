@@ -134,6 +134,7 @@ class Downloads(Base):
                 copy = Path(projects.remix(game, found["commit"], self.workers, self.registry)["root"])
                 self.assertEqual((copy / "LICENSE").read_bytes(), b"Original terms")
                 self.assertNotEqual(self.card(copy)["id"], found["id"])
+                self.assertEqual(install_build.review(copy)["title"], "Space Game (remix)")
                 self.assertFalse(install_build.allowed(copy))
                 install_build.allow(copy)
                 self.assertTrue(install_build.allowed(copy))

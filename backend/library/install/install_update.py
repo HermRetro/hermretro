@@ -86,7 +86,7 @@ def update(
 ) -> dict:
     """Consent to build (``allow_build``) is for the commit installed, so an update asks for it again. The run after a
     choice installs the commit asked about from what the question's fetch kept, reading no remote; once that is no
-    longer kept, it fetches that commit again."""
+    longer kept, GitHub and local imports require a fresh preview."""
     root = Path(root)
     steps.check_params(choice=choice, commit=commit, mode=mode)
     registry = steps.registry_of(registry)

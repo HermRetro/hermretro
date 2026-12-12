@@ -72,11 +72,13 @@ def review(root: Path) -> dict:
     if not digest or not identity:
         raise ValueError("Cannot verify the project files for this build.")
     source = record["source"]
+    card = game_card.load(root)
     return {
+        "title": card.get("title") or project.project_title(root),
         "identity": identity,
         "commit": record["commit"],
         "digest": digest,
         "kind": project.game_kind(root),
-        "version": game_card.load(root).get("gameVersion"),
+        "version": card.get("gameVersion"),
         "origin": source.get("ref") if source.get("url", "").startswith("import:") else source.get("canonical"),
     }

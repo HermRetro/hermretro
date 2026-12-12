@@ -37,8 +37,8 @@ def restorable(root: Path) -> bool:
 
 def previous(root: Path) -> dict | None:
     """The previous version Go back may restore for the installed game ``root``: ``{folder, version, commit,
-    lastBuild}``, only when the slot is this game's (its id), from its source in its mode, and has a ROM the shell can
-    play. None otherwise."""
+    lastBuild}``, only for this identity and source with matching modes or a recorded mode change.
+    An intentionally unbuilt project is restorable, as is a game with a verified ROM."""
     root = Path(root)
     record, identity = release.installed(root), layout.game_identity(root)
     if record is None or identity is None:

@@ -120,10 +120,8 @@ def checked_tip(source: catalog.install_source.Source, commit: str | None) -> tu
 
 
 def fetch(source: catalog.install_source.Source, workspace: Path, commit: str | None = None) -> Fetched:
-    """Stage the raw files, from a verified review or a checked fresh clone, and read their card. The branch's tip
-    is read first (``ls-remote``) and ``at`` is when that answer came, so the update cache can order its observations.
-    A requested commit and any fresh clone must match that tip (``SOURCE_MOVED`` otherwise). An unsafe fresh tree
-    stops everything before checkout (``NOT_INSTALLABLE``)."""
+    """Restore the reviewed files for a GitHub or local confirmation. Fresh GitHub reads resolve
+    the tip before fetching a pinned archive. Git clones must still match the observed tip."""
     github = source.url.startswith(catalog.install_source.GITHUB)
     if source.local or (github and commit is not None):
         if commit and (kept := reviewed(source, workspace, commit, wait=install_stage.WAIT)) is not None:
