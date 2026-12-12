@@ -8,8 +8,8 @@ and player, pickup and hazard contrast. Inspect two consecutive busy frames from
 split a longer hold before its last frame with identical buttons and `sample:true` on both parts. Log both
 frame numbers and whether sprites flicker, disappear or obscure the HUD.
 
-For a counted gate, check rejection one short and access at the goal where reachable. Collect an
-extra if possible. Verify the HUD shows the real count and unlocked state, e.g. `7 OPEN` instead of `7/6`.
+For counted gates, verify rejection one pickup short and entry both at the goal and with an extra
+where reachable. Check the HUD shows the real count and unlock state, e.g. `7 OPEN` instead of `7/6`.
 
 Batch applicable checks into the same route. If the player can fully overlap a target, trigger it
 there and check that the result stays visible. If the game has a restart button, tap a direction
