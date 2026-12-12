@@ -71,6 +71,52 @@ class Transcript(unittest.TestCase):
             call(*args)
         return raised.exception.code
 
+    def test_multipart_text_and_reasoning_keep_a_prefix(self):
+        self.messages[-1].update(
+            content=[{"type": "text", "text": "x" * 21000}], reasoning_details=[{"summary": 'a"b' * 10000}]
+        )
+        self.end()
+        last = transcript.read(self.id, self.folder)["transcript"]["messages"][-1]
+        for section, field in (("content", "text"), ("reasoning_details", "summary")):
+            self.assertTrue(last[section][0][field].endswith("…"))
+            self.assertLessEqual(transcript._size(last[section]), transcript.MAX_WORDS)
+
+    def test_serialized_reasoning_and_text_before_type_stay_readable(self):
+        details = [{"summary": "Plan the map."}, {"type": "reasoning.encrypted", "data": "x" * 21000}]
+        self.messages[-1].update(content=[{"text": "x" * 21000, "type": "text"}], reasoning_details=json.dumps(details))
+        self.end()
+        last = transcript.read(self.id, self.folder)["transcript"]["messages"][-1]
+        self.assertEqual(json.loads(last["reasoning_details"])[0], details[0])
+        self.assertEqual(last["content"][0]["type"], "text")
+        self.assertTrue(last["content"][0]["text"].endswith("…"))
+
+    def test_serialized_reasoning_with_escapes_keeps_its_whole_summary(self):
+        details = [{"summary": "Plan the map.\n" * 1300}]
+        serialized = json.dumps(details)
+        self.assertLess(len(serialized), transcript.MAX_WORDS)
+        self.assertGreater(transcript._size(serialized), transcript.MAX_WORDS)
+        self.messages[-1]["reasoning_details"] = serialized
+        self.end()
+        last = transcript.read(self.id, self.folder)["transcript"]["messages"][-1]
+        self.assertEqual(json.loads(last["reasoning_details"]), details)
+
+    def test_formatted_tool_result_is_compacted_and_marked_cut(self):
+        formatted = json.dumps([1] * 2000, indent=2)
+        self.messages[1]["content"] = formatted
+        self.end()
+        told = transcript.read(self.id, self.folder)["transcript"]
+        shown = told["messages"][1]["content"]
+        self.assertEqual(json.loads(shown), [1] * 2000)
+        self.assertLessEqual(transcript._size(shown), transcript.MAX_SHOWN)
+        self.assertEqual(told["cut"]["0:w1"]["returned"], len(formatted))
+
+    def test_nested_previews_charge_the_returned_json(self):
+        for nested in ({f"k{i}": 0 for i in range(737)}, [1] * 2600):
+            shown, size = transcript._preview_sized({"a": nested, "b": "x" * 2000}, 8000)
+            self.assertEqual(size, transcript._size(shown))
+            self.assertLessEqual(size, 8000)
+            self.assertGreater(size, 7700)
+
     def test_an_ended_run_answers_its_messages_cut_and_its_calls_seconds(self):
         self.end()
         told = transcript.read(self.id, self.folder)["transcript"]

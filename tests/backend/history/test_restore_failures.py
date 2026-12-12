@@ -36,6 +36,19 @@ class RestoreFailures(RestoreCase):
         self.assertEqual(self.extra.read_text(), "keep me")
         self.assertEqual([record["id"] for record in snapshots.list_snapshots(self.store, self.game)], ["1000"])
 
+    def test_a_bad_copy_before_the_first_destination_stat_stops_restore(self):
+        digest = snapshots.file_digest
+
+        def corrupt(source, size, writer=None, **kwargs):
+            result = digest(source, size, writer, **kwargs)
+            if writer is not None and source.name == "extra.txt":
+                writer.seek(0)
+                writer.write(b"wrong!!")
+            return result
+
+        with mock.patch.object(snapshots, "file_digest", corrupt):
+            self.assert_refused("BACKUP_FAILED")
+
     def test_a_missing_saved_file_fails_the_count_check(self):
         (self.saved / "project" / "scene.gbsres").unlink()
         self.assert_refused("INVALID_SNAPSHOT")

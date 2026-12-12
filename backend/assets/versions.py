@@ -157,7 +157,7 @@ def _shown_in(root: Path, game_root) -> bool:
     return wanted.is_absolute() and _same_folder(wanted, root)
 
 
-def _asset_file(raw, game_root=None, *, any_game=False) -> tuple[Path, Path] | None:
+def _asset_file(raw, game_root=None, *, any_game=False, owners: AssetOwners | None = None) -> tuple[Path, Path] | None:
     raw = str(raw or "")
     if raw.startswith("file://"):
         raw = raw[len("file://") :]
@@ -171,7 +171,7 @@ def _asset_file(raw, game_root=None, *, any_game=False) -> tuple[Path, Path] | N
         return None
     if real.suffix.lower() not in ASSET_SUFFIXES or not real.is_file():
         return None
-    root = _image_root(real)
+    root = owners.image_root(real) if owners is not None else _image_root(real)
     if root is None or not (any_game or _shown_in(root, game_root)):
         return None
     return real, root
@@ -434,9 +434,15 @@ def _version_at(real: Path, folder: Path, at_ms) -> Path | None:
 
 
 def _keep_paths(values) -> None:
+    owners: AssetOwners | None = None
     for value in values:
         if isinstance(value, str) and value:
-            found = _asset_file(value, any_game=True)
+            candidate = Path(value[len("file://") :] if value.startswith("file://") else value).expanduser()
+            if not candidate.is_absolute() or candidate.suffix.lower() not in ASSET_SUFFIXES:
+                continue
+            if owners is None:
+                owners = AssetOwners()
+            found = _asset_file(value, any_game=True, owners=owners)
             if found:
                 _keep_version(*found)
 

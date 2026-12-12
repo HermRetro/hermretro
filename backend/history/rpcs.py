@@ -21,13 +21,14 @@ def rpc_builds(ctx):
         try:
             params = params if isinstance(params, dict) else {}
             game = str(params.get("game") or "")
-            if host.game_root(game) is None:
+            root = host.game_root(game)
+            if root is None:
                 return {"ok": False, "code": "NO_GAME", "error": "Only a game in your library has builds."}
             stored = params.get("stored")
             bound = host.bound_game(stored, None) if isinstance(stored, str) and stored else None
             if not bound or bound["id"] != game or bound["session"]["storedId"] != stored:
                 stored = None
-            identity = catalog.layout.game_identity(host.game_root(game))
+            identity = catalog.layout.game_identity(root)
             listed = snapshots.list_snapshots(_snapshots_dir(), game, stored=stored, identity=identity)
             if stored:
                 confirm_build_calls(host.profile_home() / "state.db", stored, listed)

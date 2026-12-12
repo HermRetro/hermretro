@@ -46,7 +46,7 @@ def previous(root: Path) -> dict | None:
         return None
     folder = slot_folder(root.parent, identity)
     kept, kept_install = layout.state(folder, layout.SLOT_FILE), release.installed(folder)
-    playable = play.verified(folder) is not None if kept_install else False
+    playable = play.verified_meta(folder) is not None if kept_install else False
     if (
         kept_install is None
         or kept.get("identity") != identity

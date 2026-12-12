@@ -152,7 +152,9 @@ def _finish(batch: str, entry: dict, gateway) -> bool | None:
         _let_go(home, set(entry["rows"]))
         try:
             parent = batches.sub(home, batches.BATCHES)
-        except StoreError:
+        except StoreError as error:
+            if error.code != "BATCH_UNKNOWN":
+                raise
             parent = None  # no batch folder at all: a factory reset emptied the store
         if parent is not None:
             try:
@@ -186,7 +188,9 @@ def _give_back(batch: str, entry: dict) -> bool:
 def _there(home: int, batch: str) -> bool:
     try:
         parent = batches.sub(home, batches.BATCHES)
-    except StoreError:
+    except StoreError as error:
+        if error.code != "BATCH_UNKNOWN":
+            raise
         return False
     try:
         os.stat(batch, dir_fd=parent, follow_symlinks=False)

@@ -165,15 +165,18 @@ def write_json(fd: int, name: str, data: dict, *, readable: bool = False) -> Non
         raise StoreError("STORE_FULL", "The benchmark's store is full: that would make a record it cannot read.")
     temporary = TEMPORARY + secrets.token_hex(16)
     handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
+    replaced = False
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as writer:
             writer.write(text)
             writer.flush()
             os.fsync(writer.fileno())
         os.replace(temporary, name, src_dir_fd=fd, dst_dir_fd=fd)
+        replaced = True
     finally:
-        with suppress(FileNotFoundError):
-            os.unlink(temporary, dir_fd=fd)
+        if not replaced:
+            with suppress(FileNotFoundError):
+                os.unlink(temporary, dir_fd=fd)
 
 
 def versioned(body, newest: int) -> bool:

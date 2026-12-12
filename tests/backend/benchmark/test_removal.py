@@ -80,6 +80,17 @@ class Removal(unittest.TestCase):
     def record(self):
         return json.loads((self.home / "benchmark" / deletions.RECORD).read_text(encoding="utf-8"))
 
+    def test_failed_removal_is_retryable_from_disk(self):
+        batch = self.make(sessions=())["id"]
+        removal.begin([batch], store.store_id(), Hermes())
+        with mock.patch.object(shutil, "rmtree", side_effect=OSError("busy")), self.assertRaises(OSError):
+            removal._finish(batch, removal._pending()[batch], Hermes())
+        self.assertIn(batch, removal._pending())
+        self.assertTrue((self.batches / batch).exists())
+        self.assertFalse(removal._round(Hermes(), self.announced.append))
+        self.assertFalse((self.batches / batch).exists())
+        self.assertNotIn(batch, removal._pending())
+
     def test_a_batch_its_runs_and_every_row_of_its_chats_go_for_good(self):
         made, other = self.make(), self.make(sessions=("s-3",))
         hermes = Hermes(rows={"s-1": {"s-1b"}, "s-2": set(), "s-3": set()})

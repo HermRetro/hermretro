@@ -18,8 +18,8 @@ Only successful builds are kept here; whether each build passed is recorded by t
   `tests/support.py` moves this folder.
 - A new snapshot can clone unchanged files of at least 4 KiB from the newest verified snapshot. Filesystems with
   copy-on-write cloning share data blocks between separate files. Smaller files and files that cannot be cloned
-  are copied from the live project. Both paths verify the staged contents and recheck the live file stamps before
-  publishing. Each snapshot remains usable on its own after pruning.
+  are copied from the live project. Builds rehash staged files whose stamps changed after copying.
+  Restore reads back the entire backup. Both paths recheck live file stamps before publishing. Each snapshot remains usable on its own after pruning.
 
 A successful ROM build's tool result carries a unique `buildRef`. The history hook adds it to the kept
 snapshot's `buildRefs`, including when unchanged files reuse an existing snapshot. It also records the
