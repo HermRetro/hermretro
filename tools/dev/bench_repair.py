@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 import bench
-from backend import catalog
+import bench_evidence
 from backend.system import paths
 from tools.check import dev_toolchain
 
@@ -87,10 +87,7 @@ def emulator() -> Path:
 
 
 def current_rom(game: Path) -> bytes:
-    last = (catalog.Registry(paths.library_dir()).entry_for(str(game)) or {}).get("lastBuild")
-    rom = catalog.pipeline.rom_state(game, last)
-    if rom["problem"] or not last or not last.get("ok"):
-        raise bench.BenchError(rom["problem"] or "No successful build for this repair trial.")
+    rom = bench_evidence.current_build(game)
     data = Path(rom["path"]).read_bytes()
     if hashlib.sha256(data).hexdigest() != rom["sha256"]:
         raise bench.BenchError("The ROM changed during scoring. Try again when the build finishes.")
@@ -105,7 +102,8 @@ def score(folder: Path) -> int:
     if kind not in BRIEFS or list(record.get("games", {})) != [name]:
         raise bench.BenchError(f"{folder} is not a repair trial")
     entry = record["games"][name]
-    print(f"Review {folder / entry['log']} and recordings for discovery and retest evidence.", flush=True)
+    print(f"Recorded inputs and outcomes: python tools/dev bench report --run {folder}", flush=True)
+    print(f"Check {folder / entry['log']} for what the agent observed.", flush=True)
     if entry["exit"] != 0:
         raise bench.BenchError("The repair chat did not finish successfully.")
     data = current_rom(folder / "game")

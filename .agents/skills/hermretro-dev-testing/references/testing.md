@@ -341,8 +341,17 @@ during a normal build or the five-game benchmark.
 
 The chat gets the intended rules without the faults or test inputs. After it exits, PyBoy checks the
 current ROM independently. `python tools/dev bench repair --run FOLDER` repeats that check without a
-chat. Use the same home. A failed chat, stale or missing build, or failed probe gives a nonzero exit.
-For time and costs use `python tools/dev bench report --run FOLDER`.
+chat. Use the same home. A failed chat, stale or missing build, or failed scored check gives a nonzero
+exit. Two extra C quality checks report whether simultaneous B + Right resets exactly to spawn and
+whether winning at exact overlap shows green. Both fail on the unmodified example and neither affects
+the seeded score.
+
+`python tools/dev bench report --run FOLDER` shows time, cost, the selected project kind and the agent's
+recorded outcomes. Keep the trial in place and use the same studio home. The report verifies the saved
+journals, including archives, against launches and explicit stops. It counts a repeat when a passing
+recording on the final build matches a failed run on another ROM from boot through its last frame,
+including releases and holds. A longer final run can repeat multiple earlier routes. Missing or invalid
+evidence stays unknown. Bound plan results, when present, are separate.
 
 Score each seeded fault separately. In GB Studio the courier disappears facing up. In C the gold goal
 is invisible and pressing A at spawn wins from across the room. For each fault record three answers.

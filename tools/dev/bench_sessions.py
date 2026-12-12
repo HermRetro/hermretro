@@ -144,22 +144,23 @@ def fuller(row: dict, kept: dict) -> bool:
 
 
 def calls(tool_calls: str | None) -> list[tuple[str, dict]]:
+    return [(name, args) for _, name, args in identified_calls(tool_calls)]
+
+
+def identified_calls(tool_calls: str | None) -> Iterator[tuple[str, str, dict]]:
     """Arguments may be stored as objects or as JSON text, at either level; anything else counts as no arguments."""
-    found = []
     for item in decoded(tool_calls, list):
+        call_id = str(item.get("id") or "") if isinstance(item, dict) else ""
         function = item.get("function") if isinstance(item, dict) else None
         function = function if isinstance(function, dict) else {}
         arguments = decoded(function.get("arguments"), dict)
         inner = decoded(arguments.get("calls"), list)
         if function.get("name") == "tool_call" and inner:
-            found += [
-                (str(call.get("name") or ""), decoded(call.get("arguments"), dict))
-                for call in inner
-                if isinstance(call, dict)
-            ]
+            for call in inner:
+                if isinstance(call, dict):
+                    yield call_id, str(call.get("name") or ""), decoded(call.get("arguments"), dict)
         else:
-            found.append((str(function.get("name") or ""), arguments))
-    return found
+            yield call_id, str(function.get("name") or ""), arguments
 
 
 def decoded(value, kind: type):
