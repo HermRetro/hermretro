@@ -8,6 +8,8 @@
 `state`, `snapshot`, `installation`, `studio_route`, `session`, `operation`, `provider_decision` and `image_decision`.
 The projection also includes `completed`, `admitted`, `profile_state`, `repair_paused` and `adoptable`: for a `conflict` whose marker and record were written for this profile before it was restored or copied to the same path, a proof fingerprint, otherwise null. `adopt` takes that `adoptable` with the displayed snapshot and session and rebinds the record, then the marker, keeping the record's settled state; any other proof answers `SETUP_CHANGED`. An adoption stopped between its two writes reads as an adoptable `conflict` again. So does a folder whose marker names the identity the record's last adoption began from (`adopted_from`): one replaced once more before that adoption ended, or one from before it. For a record that is not legacy, that marker must also carry the record's session. Explicit removal or a failed repair waits for a manual retry.
 `maintain` accepts the session, snapshot and available revision on the verified studio route. It runs the Hermes unattended updater only when maintenance is enabled and the studio is idle.
+Only `welcome` checks free space, the host and Node. Its nullable `blocker` gives a code and error.
+Consent rechecks these before saving the session. Install admission still checks space independently.
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
 the session's studio. `install` and `retry_install` name both the session and operation. Inspect progress
 and cancel a known run through `install`.

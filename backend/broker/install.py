@@ -195,6 +195,16 @@ class ToolchainInstaller:
                     if status.get("run_id") != record["operation"]:
                         stored = toolchain.recovered_install(paths.setup_root(), broker.generation) or {}
                         status = stored if stored.get("run_id") == record["operation"] else {"state": "interrupted"}
+                    if (
+                        request.get("automatic")
+                        and status.get("state") == "interrupted"
+                        and (not status.get("resumable") or status.get("run_id") != record["operation"])
+                    ):
+                        raise Denied("INSTALL_UNCONFIRMED", "Check the interrupted installation before retrying.")
+                    if request.get("automatic") and (
+                        status.get("cancel_requested_at") or status.get("state") == "cancelled"
+                    ):
+                        raise Denied("INSTALL_UNCONFIRMED", "Resume the paused installation manually.")
                     if not request.get("retry"):
                         return {"ok": True, "install": status}
                     if status.get("elsewhere"):
@@ -397,6 +407,7 @@ class ToolchainInstaller:
                     error=_prepare_failure(result, structured)[:800],
                     hint=found["hint"],
                     foreign_lock=found["foreign_lock"],
+                    retry_network=bool(found.get("retry_network")),
                 )
             else:
                 outcome = {"state": "done", "error": None, "code": None, "hint": None}

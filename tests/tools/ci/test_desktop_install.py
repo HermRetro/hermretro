@@ -63,3 +63,29 @@ class DesktopInstall(unittest.TestCase):
         ):
             self.assertEqual(desktop.main([]), 1)
         self.assertIn("FIX:", errors.getvalue())
+
+    def test_rc_uses_an_anonymous_tag_clone_and_pins_desktop_review(self):
+        sha = "a" * 40
+        with patch.object(subprocess, "run") as run:
+            self.assertEqual(desktop.main(["--tag", "v0.0.17-rc.1", "--expected-sha", sha]), 0)
+        clone, check = run.call_args_list
+        self.assertEqual(
+            clone.args[0], ["git", "clone", "--depth=1", "--branch", "v0.0.17-rc.1", desktop.PUBLIC, "hermretro"]
+        )
+        self.assertEqual(clone.kwargs["env"], check.kwargs["env"])
+        self.assertEqual(check.args[0][-2:], [(clone.kwargs["cwd"] / "hermretro").as_uri(), sha])
+
+    def test_public_probe_must_match_the_promoted_sha(self):
+        sha = "b" * 40
+        with patch.object(subprocess, "run") as run:
+            self.assertEqual(desktop.main(["--github", "--expected-sha", sha]), 0)
+        self.assertEqual(run.call_args.args[0][-2:], [desktop.PUBLIC, sha])
+
+    def test_retry_preserves_revision_and_studio_mode(self):
+        args = ["--studio", "--expected-sha", "f" * 40]
+        with (
+            patch.object(desktop, "check", side_effect=OSError("failed")),
+            patch("sys.stderr", new_callable=io.StringIO) as errors,
+        ):
+            self.assertEqual(desktop.main(args), 1)
+        self.assertIn(" ".join(args), errors.getvalue())

@@ -474,7 +474,7 @@ function serializedError(error) {
       for (const name of ["attempt", "timeoutMs"]) {
         if (recovery[name] === undefined && Number.isSafeInteger(details[name])) recovery[name] = details[name];
       }
-      for (const name of ["quarantineConfirmed", "retryStopped"]) {
+      for (const name of ["quarantineConfirmed", "retryStopped", "transient"]) {
         if (recovery[name] === undefined && typeof details[name] === "boolean") recovery[name] = details[name];
       }
       if (
@@ -551,6 +551,7 @@ export async function applySetup(options = {}) {
     startedAt: new Date().toISOString(),
     status: "running",
     root,
+    activityVersion: 1,
     selectedComponents: plan.requestedComponents,
     components: [],
     activation: "not-selected",
@@ -725,7 +726,26 @@ export async function applySetup(options = {}) {
             platform,
             arch,
             signal,
-            onProgress,
+            onProgress(event) {
+              onProgress(event);
+              if (entry.status !== "installing") return;
+              if (event.phase === "download-complete") entry.archiveBytes = event.bytes;
+              const { phase, bytes, total, rate } = event;
+              const stage = {
+                "extract-start": "extracting",
+                "component-prepare": "preparing",
+                downloading: "downloading",
+                retrying: "retrying",
+                verifying: "verifying",
+                python: "python",
+                packages: "packages",
+              }[phase];
+              if (!stage) return;
+              entry.activity =
+                stage === "downloading" ? { stage, bytes, total, rate, sampledAt: Date.now() } : { stage };
+              // The next awaited component write also observes any queued write failure.
+              void persist().catch(() => {});
+            },
           };
           let prepared;
           if (options.installComponent) prepared = await options.installComponent(id, context);
@@ -780,6 +800,8 @@ export async function applySetup(options = {}) {
             version: prepared.version,
             provenance: prepared.provenance,
           });
+          entry.activity = { stage: "verifying" };
+          await persist();
           report = await detect(reportOptions);
           if (!metadataReady(report, id))
             throw new Error(`Prepared ${id} did not pass shared metadata detection; its partial outcome is retained.`);

@@ -2,7 +2,7 @@
 """Broker acceptance run against the real engine, compiler and emulator. Nothing is mocked. It does not cover anything
 that needs Hermes itself (host-injected identity, real compaction, pixels reaching a model).
 
-    python tests/acceptance/broker_acceptance.py [author] [repeat] [play]
+    python tests/acceptance/broker_acceptance.py [author] [compiler] [repeat] [play]
 """
 
 from __future__ import annotations
@@ -155,6 +155,9 @@ def author(suite, run):
     events.check_events(suite, run.client_b)
     custom_scene_types.check(suite, run.client_b)
     golden_path.check_golden_path(suite)
+
+
+def compiler(suite, run):
     c_games.check_c_build(suite)
     c_game_broker.check(suite, run.client_b)
     c_game_playtest.check(suite)
@@ -203,7 +206,7 @@ def play(suite, run):
     update.check_legacy_broker_gets_nothing(suite, run.rom_a)
 
 
-PARTS = {"author": author, "repeat": repeat, "play": play}
+PARTS = {"author": author, "compiler": compiler, "repeat": repeat, "play": play}
 
 
 def exercise(suite, parts):

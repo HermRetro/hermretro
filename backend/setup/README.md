@@ -22,7 +22,7 @@ Shared provisioning, runtime copies, install progress and recovery, and first-ru
 - Tools (`tools.py`): `chromatic_studio_device_cli`.
 - Hooks (`hooks.py`): `pre_tool_call` — asks before downloading ModRetro's CLI (chained after the Hermes layer's hardware approvals).
 - Folder sizes: `download_bytes(root)` (`backend/toolchain/progress.py`) counts only the engine's `downloads/` and `cache/` under a
-  toolchain root (the install's progress, polled by the broker); `folder_bytes(path)` (`backend/system/safe_io.py`) counts a whole
+  toolchain root (used for older progress reports and stall detection); `folder_bytes(path)` (`backend/system/safe_io.py`) counts a whole
   file or folder tree, links not followed (what removing the tools freed).
 - Events emitted: none. Listens to: none.
 
