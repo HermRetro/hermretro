@@ -65,6 +65,7 @@ provides_tools:
   - chromatic_plan_progress
   - chromatic_plan_review
   - chromatic_game_publish
+  - chromatic_game_contribute
   - chromatic_session_status
   - chromatic_project_discover
   - chromatic_project_select

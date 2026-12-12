@@ -65,6 +65,7 @@ def paths_for(root: Path, part: str, slot: Path | None) -> list[Path]:
         moved = [root / name for name in (*layout.GAME_ROMS, *layout.DEBUG_FOLDERS, "build/web")]
     else:
         moved = [*catalog.descriptors.project_files(root), *(root / name for name in layout.source_folders(root))]
+        moved.append(root / layout.STATE_DIR / layout.BASE_ARCHIVE)
     return [path for path in (*([slot] if slot else []), *moved) if os.path.lexists(path)]
 
 

@@ -129,7 +129,7 @@ The broker never imports listeners or emits events. The gateway can emit when it
   `.agents/skills/hermretro-dev-page/references/player.md`), `chromatic_game_info` ([the game card](game-data.md)), `chromatic_playtest`
   ([replayed checks](playtesting.md)), `chromatic_build_report` ([the build card](build-workflow.md)),
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` ([planning](build-workflow.md)) and
-  `chromatic_game_publish` ([publishing](game-data.md)).
+  `chromatic_game_publish` and `chromatic_game_contribute` ([publishing and contributions](game-data.md)).
 - Skills are loaded as `skill_view("hermretro:<skill>")`:
   `setup`, `game-planning`, `authoring`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
 
@@ -156,7 +156,7 @@ Which profile the page asks is chosen by what the handler reads, not by its feat
 conversations or the plugin data folder (`host.data_dir()`, one per profile: history snapshots, asset versions) is
 called with `callStudioOnly` (the hermretro profile only: `build`, `builds`, `build_restore`, `asset`, `asset_info`,
 `asset_restore`, `assets`, and the downloaded games' `game_inspect`, `game_install`, `game_update`, `game_go_back`,
-`game_check_updates`, `game_updates`, `game_jobs`, `game_share`, `game_share_setup`, which answer `NOT_STUDIO` in any other profile; the Benchmark RPCs use `page/pages/benchmark/target.js`); the others with `callStudio` or
+`game_check_updates`, `game_updates`, `game_jobs`, `game_share`, `game_share_setup`, `game_contributions`, which answer `NOT_STUDIO` in any other profile; the Benchmark RPCs use `page/pages/benchmark/target.js`); the others with `callStudio` or
 `callBackend` (`page/app/backend.js`).
 Use the generated `RPC_<NAME>` constants through `page/app/rpc.js`. Agent tool names that trigger
 page actions live in `page/app/tools.js`.
@@ -189,6 +189,7 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `game_update` | `{ requestId, updateId, choice?, expect?, repair? }` | `{ ok, job }`: the game's update (its branch's tip), or with `repair` its Reinstall. |
 | `game_go_back` | `{ requestId, id, choice?, expect? }` | `{ ok, job }`: the previous version kept for Go back in place of the game. |
 | `game_check_updates` (previous page: `game_updates`) | `{}` | `{ ok, checking }`: starts the update check of the downloaded games that are due. |
+| `game_contributions` | `{ id, action?, local?, account?, requestId?, review?, event? }` | Status returns PRs, history, events and the current review. Only status with `local: true` accepts an optional `account` for that comparison. A failed comparison returns `comparisonError` and, when available, `comparisonCode`. The watch status can report an `error` alongside a successful file comparison. Confirm, test and refresh start jobs. Pause, resume, ack, connected and dismiss update local state. |
 | `game_share` | `{ id, kind: export or publish, action: review or confirm or cancel, requestId?, review?, ...options }` | Review returns the [package and destination](game-data.md) and a single-use review key when ready. Confirm starts a job. Cancel takes its request ID. |
 | `game_share_setup` | `{ action: status, installGit, installCli, login, loginStatus or cancelLogin, id?, requestId? }` | Status reports Git, GitHub CLI, available accounts and installer. Installation starts a job. Login returns waiting state, a temporary device code or an error. |
 | `game_jobs` | `{ ids? }` | `{ ok, jobs: [JOB] }`: the jobs this gateway knows (those named in `ids`), newest first. |

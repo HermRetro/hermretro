@@ -30,8 +30,8 @@ BROWSER_COPY = frozenset({"web_build", "web_preview"})
 BUILD_HOLD_SECONDS = DEFAULT_CALL_TIMEOUT + 300
 NOT_ALLOWED = (
     "This game was installed with its source from someone else, and building it runs its author's code on this "
-    "computer. The user has not allowed that for this version, so it plays the ROM it came with. Tell the user; do not "
-    "build it. Nothing was changed."
+    "computer. Use chromatic_game_contribute with action preview and kind build in Build chat for the user to review. "
+    "Do not build without approval. Nothing was changed."
 )
 
 
@@ -116,7 +116,7 @@ class InstalledGameGuard:
                 "NOT_INSTALLED_WITH_SOURCE",
                 "Choose a downloaded game or review the remix first.",
             )
-        broker.holds.take_hold(root, seconds=BUILD_HOLD_SECONDS)  # GAME_BUSY while anything else has it
+        broker.holds.take_hold(root, seconds=BUILD_HOLD_SECONDS, close_idle=request.get("approval") is not None)
         try:
             with catalog.game_card.folder_lock(Path(root)):
                 folder = Path(root)
@@ -137,7 +137,25 @@ class InstalledGameGuard:
                         current = catalog.install_build.review(folder)
                     except ValueError as error:
                         raise Denied("CHANGED", str(error)) from error
-                    if current != request["approval"]:
+                    approval = request["approval"]
+                    if isinstance(approval, dict) and "candidate" in approval:
+                        if approval.get("project") != current:
+                            raise Denied("CHANGED", "Review the installed version again.")
+                        candidate = Path(approval["candidate"]).resolve()
+                        area = folder.parent / catalog.install_locks.STATE
+                        if (
+                            candidate.parent.parent != area
+                            or not candidate.parent.name.startswith("publish-")
+                            or candidate.name != "candidate"
+                            or area.is_symlink()
+                        ):
+                            raise Denied("INVALID_ARGUMENTS", "Choose a reviewed contribution.")
+                        source = catalog.game_project_file(candidate)
+                        digest = catalog.freshness.source_digest(candidate)
+                        if not source or not digest or digest != approval.get("digest"):
+                            raise Denied("CHANGED", "Review the contribution again.")
+                        return self._build_once(str(candidate), source, commit=record["commit"], isolated=True)
+                    if current != approval:
                         raise Denied(
                             "CHANGED",
                             "The project changed. Review it again before building.",
@@ -150,7 +168,7 @@ class InstalledGameGuard:
         finally:
             broker.holds.release_hold(root)
 
-    def _build_once(self, root: str, project: Path, commit: str) -> dict:
+    def _build_once(self, root: str, project: Path, commit: str, *, isolated=False) -> dict:
         broker = self.broker
         sources = catalog.freshness.source_digest(Path(root))
         rom = Path(root, catalog.project.canonical_rom(Path(root)))
@@ -173,6 +191,14 @@ class InstalledGameGuard:
         sha256 = None if failed else catalog.file_sha256(rom) if rom.is_file() else None
         if sources != catalog.freshness.source_digest(Path(root)):  # nothing may change its sources while it is held
             sha256, failed = None, True
+        if isolated:
+            return {
+                "ok": True,
+                "built": sha256 is not None,
+                "sha256": sha256,
+                "commit": commit,
+                "error": None if sha256 else _error_text(result),
+            }
         broker.games.observe(
             "rom_build",
             {"outputPath": str(rom)},

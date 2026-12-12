@@ -11,6 +11,7 @@ from ..hermes.declare import Tool
 from ..catalog import freshness, game_card, layout, licence, organization, pipeline, play
 from .workflow import playtest_tools
 from .publish import publish_tools
+from .contributions import chat as contributions
 from .workflow import report_tools, stage_tools
 from ..catalog import games as library
 from ..catalog import direct_play
@@ -347,4 +348,5 @@ TOOLS = (
     *report_tools.TOOLS,
     *stage_tools.TOOLS,
     *publish_tools.TOOLS,
+    *contributions.TOOLS,
 )

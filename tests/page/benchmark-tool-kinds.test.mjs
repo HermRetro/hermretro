@@ -30,7 +30,7 @@ test('the original tool groups stay classified while future names can fall back 
       toolchain_prepare toolchain_doctor emulator_run emulator_replay emulator_step emulator_observe
       emulator_inspect emulator_audio emulator_status emulator_close emulator_review emulator_checkpoint
       emulator_recording emulator_clip emulator_debug`,
-    Other: 'studio_device_cli game_publish device_capture device setup flash play'
+    Other: 'studio_device_cli game_publish game_contribute device_capture device setup flash play'
   }
   for (const [kind, tools] of Object.entries(expected)) {
     for (const short of tools.trim().split(/\s+/)) {

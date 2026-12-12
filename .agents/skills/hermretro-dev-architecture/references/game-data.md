@@ -2,6 +2,17 @@
 
 [Shared contract and reference index](contract.md)
 
+## Contributions from downloaded source (`chromatic_game_contribute`)
+
+The main Build chat can preview a PR, an isolated revision to a PR, a patch, a build or an update after a merge.
+The studio confirms the reviewed action. The contribution ledger under the library uses the local game id and
+checks both game identity and origin. The private source archive belongs to the installation and its rollback slot.
+Only its digest and a fingerprint of files outside the selection are added to the bounded install record.
+
+The studio schedules GitHub reads for open PRs, with due times, leases and retries persisted across restarts.
+It reconciles interrupted submissions against the journaled branch and commit. Monitoring never posts, launches
+a model turn or changes the installed game. Merged entries stay in History. A reviewed sync uses the install swap.
+
 ## Publishing to GitHub (`chromatic_game_publish`)
 
 The main conversation of a registered game can preview and export offline, or check and publish to a public

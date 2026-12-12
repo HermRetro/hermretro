@@ -24,6 +24,7 @@ from .descriptors import game_project_file, project_files
 from .project import GAME_FILES, PYTHON_CACHE, SAVE_LEFTOVERS, file_sha256, game_kind, written_in_c
 
 SHARE_REVIEWS = "share-reviews"
+CONTRIBUTIONS = "contributions"
 VERSION_PARTS = ("major", "minor", "patch")
 # installed_digest's version, which an install record names.
 FINGERPRINT_VERSION = 3
@@ -267,7 +268,7 @@ def _install_record(root: Path, name: str) -> dict | None:
     return record
 
 
-def installed_digest(root: Path, *, mode: str) -> str:
+def installed_digest(root: Path, *, mode: str, exclude=()) -> str:
     """What a user's edit of an installed game changes: its game files (but a README or ``.gitignore`` nobody wrote,
     ``layout.replaceable``, the ``LICENSE`` hermretro writes itself, which a newer hermretro may rewrite, and the
     fields of ``game.json`` it records as it lays out and builds the game), every file of its project and source
@@ -301,6 +302,8 @@ def installed_digest(root: Path, *, mode: str) -> str:
             known["src"] = "refused"
     digest = hashlib.sha256(f"hermretro\0installed\0v{FINGERPRINT_VERSION}\0".encode())
     for relative in sorted([*found, *known]):
+        if relative in exclude:
+            continue
         if relative in known:
             content = known[relative]
         else:
