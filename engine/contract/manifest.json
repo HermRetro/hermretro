@@ -2,9 +2,9 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 358,
+ "file_count": 359,
  "symlink_count": 0,
- "total_bytes": 35473090,
+ "total_bytes": 35489171,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -21,9 +21,10 @@
   ".gbc": 1,
   ".gbsproj": 1,
   ".gz": 1,
+  ".lock": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "e3c1676eee7c52d3ca0f6a6d0a746edbe3fd1eb14dc2e7dcc54a9d0b55480f9f",
+ "aggregate_sha256": "25618f390a3f88653e4e7925e7d78dd9e23dc347eb36a7c617ce95e37349bf89",
  "entries": [
   {
    "path": "LICENSE",
@@ -523,6 +524,13 @@
    "sha256": "86d9a5c2459d6c08660c270ef07cffada22d05d08063d070270ec29eb5e39293"
   },
   {
+   "path": "scripts/emulator-wheels.lock",
+   "type": "file",
+   "size": 16651,
+   "mode": "0o600",
+   "sha256": "19a3da04e9da51150d8bb7c18db7a94fedbb6275a05f29b945b0cc6c32a34cc5"
+  },
+  {
    "path": "scripts/emulator_worker/__init__.py",
    "type": "file",
    "size": 79,
@@ -609,9 +617,9 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 34333,
+   "size": 33763,
    "mode": "0o644",
-   "sha256": "056261f3bb9bc32e63599332e08c7a678294ac0c6a3d59182475f4debd179f65"
+   "sha256": "5aee5f6b3e65c23569a2f19499e436ea264a344504c065737060fc3dee59cec0"
   },
   {
    "path": "scripts/setup-download.mjs",

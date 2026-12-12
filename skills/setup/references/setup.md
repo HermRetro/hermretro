@@ -21,7 +21,8 @@ the install menu to resume it. A retry keeps a verified compiler and prepares on
 the compiler files still match. The final check covers both building and playtesting.
 Paused archive downloads keep their partial bytes separately from verified files. Where the source
 supports ranges, setup requests only the remainder and checks the complete archive before use.
-Python and wheel downloads use uv's own cache. A manual pause always waits for Resume.
+Python and wheel downloads use uv's own cache. The engine ships the resolved package versions and hashes in
+`scripts/emulator-wheels.lock`. A manual pause always waits for Resume.
 
 ## Read doctor results correctly
 

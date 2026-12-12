@@ -87,6 +87,16 @@ Replace the archive, update its size and digest in `engine/scripts/dependency-ca
 `python tools/check.py finish`. Run the engine tests and acceptance with a fresh toolchain to exercise
 the packaged CLI, catalog inputs, web export and ROM builds.
 
+## Playtesting wheel lock
+
+When changing the Python, PyBoy or Pillow pin, regenerate `engine/scripts/emulator-wheels.lock` with
+the catalog's uv and managed Python in an isolated install. Use a two-line input pinning pyboy and pillow
+to the catalog versions, then run `uv --no-config pip compile INPUT --python PYTHON --generate-hashes
+--no-header --no-annotate --only-binary :all: --no-sources --no-python-downloads --default-index
+https://pypi.org/simple --output-file engine/scripts/emulator-wheels.lock`. Review all five distributions,
+check wheel availability on Linux and macOS for x64 and arm64 and run a fresh install on both systems.
+Rebuild the engine manifest with the lock.
+
 ## The engine's tests
 
 `tests/engine/` tests the engine's `src/` modules directly, one `<module>.test.mjs` per module (`entry.test.mjs` drives

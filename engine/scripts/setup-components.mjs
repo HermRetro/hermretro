@@ -436,7 +436,7 @@ async function ownedPython(context, filename) {
   return filename;
 }
 
-/** uv-generated hashes are retained per install, not misrepresented as catalog-wide pins. */
+/** Validate the bundled uv lock before invoking the managed installer. */
 export function parseResolvedRequirements(source) {
   if (source.length > 512 * 1024)
     throw new SetupIoError("INVALID_REQUIREMENTS", "Resolved Python requirements exceed their limit.");
@@ -536,13 +536,10 @@ async function emulator(context) {
     });
 
   context.onProgress?.({ phase: "packages" });
-  const input = path.join(context.stageRoot, "emulator-requirements.in");
   const resolved = path.join(context.stageRoot, "emulator-requirements.txt");
-  await writeFile(
-    input,
-    `pyboy==${DEPENDENCY_CATALOG.pyboy.installVersion}\npillow==${DEPENDENCY_CATALOG.pillow.installVersion}\n`,
-    { flag: "wx", mode: 0o600 },
-  );
+  const requirements = await readFile(path.join(context.packageRoot, "scripts", "emulator-wheels.lock"), "utf8");
+  const packages = parseResolvedRequirements(requirements);
+  await writeFile(resolved, requirements, { flag: "wx", mode: 0o600 });
   const registry = [
     "--default-index",
     "https://pypi.org/simple",
@@ -551,27 +548,6 @@ async function emulator(context) {
     "--no-sources",
     "--no-python-downloads",
   ];
-  await command(
-    context,
-    uvExecutable,
-    [
-      ...common,
-      "pip",
-      "compile",
-      input,
-      "--python",
-      managedPython,
-      "--generate-hashes",
-      "--no-header",
-      "--no-annotate",
-      "--output-file",
-      resolved,
-      ...registry,
-    ],
-    { label: "Resolve and hash the selected emulator wheels" },
-  );
-  const requirements = await ownedText(context, resolved, 512 * 1024);
-  const packages = parseResolvedRequirements(requirements);
   await ensureOwnedDirectory(context.setupRoot, path.dirname(context.finalPath));
   await command(
     context,
@@ -659,8 +635,7 @@ async function emulator(context) {
     pillowVersion: detected.pillow,
     requirementsSha256: hash(requirements),
     resolvedPackages: packages,
-    wheelPolicy:
-      "Prebuilt wheels only; per-install resolved distribution hashes, not globally pre-pinned transitives or proof of one selected wheel archive",
+    wheelPolicy: "Prebuilt wheels only, checked against the bundled distribution hashes for all dependencies",
     verification: [
       "Pinned managed Python version",
       "Hash-required wheel installation",

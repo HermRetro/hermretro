@@ -124,3 +124,13 @@ test("concurrent transfer snapshots drain before the final journal", async t => 
   assert.deepEqual(journal.components, JSON.parse(JSON.stringify(result.components)));
   assert.ok(journal.components.every(item=>item.status==="prepared"));
 });
+
+test("the bundled playtesting lock pins the catalog and all imported dependencies", async () => {
+  const {parseResolvedRequirements} = await import("../../engine/scripts/setup-components.mjs");
+  const source = await readFile(new URL("../../engine/scripts/emulator-wheels.lock",import.meta.url),"utf8");
+  const packages = parseResolvedRequirements(source);
+  assert.deepEqual(packages.map(item=>item.name).sort(),["numpy","pillow","pyboy","pysdl2","pysdl2-dll"]);
+  assert.ok(packages.every(item=>item.allowedDistributionSha256.length));
+  assert.throws(()=>parseResolvedRequirements(source.replace(/pyboy==[\d.]+/,"pyboy==0.0.1")),{code:"INCOMPATIBLE_COMPONENT"});
+  assert.throws(()=>parseResolvedRequirements(source+"other==1\n"),{code:"INVALID_REQUIREMENTS"});
+});

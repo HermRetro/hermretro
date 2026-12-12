@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 53a3dc9dde22ef61824ce77b055353c8313c7cd979ddf45b47bcfa09eb585df6
- * body: sha256 1cb18b27d9392054003a7df29e88c898cf8b5ea30eb6624d95e7e03b6ae269f3
+ * sources: sha256 834bed196c2e3adda6f1d5c7723d8ddf8257d671ce0b3b7b9289f39517436040
+ * body: sha256 eeecbb651d721ba558089f69f992f56e02fc0da05903facd0ca4e0aef5744190
  */
 var vk=Object.defineProperty;var o=(e,t)=>vk(e,"name",{value:t,configurable:!0});import{atom as me,Button as z,Codicon as j,CopyButton as qo,Dialog as kt,DialogContent as At,DialogFooter as Ot,DialogHeader as ut,DialogTitle as mt,host as O,Input as wa,ListRow as vm,MessageTextContent as Zs,
 PALETTE_AREA as wm,randomUuid as io,ROUTES_AREA as km,SandboxedFrame as Am,ScrollArea as Sm,SegmentedControl as Em,SIDEBAR_NAV_AREA as Km,Tip as St,useQuery as Ee,useQueryClient as Fe,useTheme as Cm,useValue as le}from"@hermes/plugin-sdk";
@@ -1723,10 +1723,10 @@ reload}):g&&d.provider_decision==="pending"?a(dc,{ctx:t,request:e.request,read:e
 status",children:Oy[c]??(g?"Game tools":"Setup unavailable")}),(c==="error"||s)&&a("p",{role:"alert",children:s||e.error}),g&&!e.retry&&a("p",{children:p?.state==="done"?"Verifying your studio…":"Pr\
 eparing your game tools…"}),$r(d)&&a("button",{disabled:n,onClick:o(()=>l(()=>e.request("repair_profile",{},24e4)),"onClick"),children:"Repair studio profile"}),c==="conflict"&&d.adoptable&&a("butto\
 n",{disabled:n,onClick:o(()=>l(e.adopt),"onClick"),children:"Use this profile"}),["error","offline","conflict"].includes(c)&&a("button",{onClick:e.reload,children:"Check again"})]})]}),s&&c!=="error"&&
-a("p",{role:"alert",children:s}),g&&m("footer",{className:"cs-fr-progress",children:[m("div",{children:[a("span",{role:"status",children:e.retry?p.error||"Installation paused":u?u.label:h.length?`Inst\
-alling ${h.map(b=>No[b]??b).join(" + ")}`:p.state==="done"?"Game tools installed":"Installing game tools"}),a("b",{children:u?.detail??(f===null?"":`${f}%`)}),a("progress",{max:100,value:f??void 0,"ar\
-ia-label":u?.label??"Game tools installed"})]}),e.retry?a("button",{disabled:n,onClick:o(()=>l(()=>e.request("retry_install")),"onClick"),children:"Resume install"}):p.state==="running"&&p.run_id===d.
-operation&&a("button",{disabled:n||!!p.cancel_requested_at,onClick:o(()=>l(e.cancel),"onClick"),children:"Pause"})]})]})]})}o(uu,"FirstRunScreen");var fK=new Set(["failed","cancelled","interrupted"]),Gy="Restart Hermes to finish.",Hi=o(e=>e.provider_decision==="pending"||e.image_decision==="pending","stepPending"),hK={state:"checking"},js=null;function Yi(e){
+a("p",{role:"alert",children:s}),g&&m("footer",{className:"cs-fr-progress",children:[m("div",{children:[a("span",{role:"status",children:e.retry?p.state==="cancelled"?"Paused":p.error||"Installation p\
+aused":u?u.label:h.length?`Installing ${h.map(b=>No[b]??b).join(" + ")}`:p.state==="done"?"Game tools installed":"Installing game tools"}),a("b",{children:u?.detail??(f===null?"":`${f}%`)}),a("progres\
+s",{max:100,value:f??void 0,"aria-label":u?.label??"Game tools installed"})]}),e.retry?a("button",{disabled:n,onClick:o(()=>l(()=>e.request("retry_install")),"onClick"),children:"Resume install"}):p.state===
+"running"&&p.run_id===d.operation&&a("button",{disabled:n||!!p.cancel_requested_at,onClick:o(()=>l(e.cancel),"onClick"),children:"Pause"})]})]})]})}o(uu,"FirstRunScreen");var fK=new Set(["failed","cancelled","interrupted"]),Gy="Restart Hermes to finish.",Hi=o(e=>e.provider_decision==="pending"||e.image_decision==="pending","stepPending"),hK={state:"checking"},js=null;function Yi(e){
 return["installing","repair"].includes(e?.state)&&e.profile_state==="owned"&&e.session&&!e.completed&&["imported","empty","skipped"].includes(e.provider_decision)}o(Yi,"canDraft");function mu(e,t,n){let r=!!(Yi(
 t)&&t.studio_route&&t.build_ready&&!Hi(t)&&!["STUDIO_REQUIRED","RESTART_REQUIRED"].includes(n));return r&&di(e,t.provider_ids),{buildReady:r,arrived:r}}o(mu,"buildAccess");function fu(e){let t=le(O.state.
 gateway),n=le(Lt),r=le(Pa),s=L(null),[i,l]=N(null),[c,d]=N(0),p=Me(()=>d(k=>k+1),[]),u=Me(async(k,w={},C)=>{let R=s.current;if(!R||R.owner!==r)throw new Error("Reconnect to the current studio.");let{session:M,
