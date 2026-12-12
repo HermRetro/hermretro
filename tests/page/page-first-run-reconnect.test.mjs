@@ -58,12 +58,25 @@ await runScenario(async ({ act, scenario, render, settle, click, button, nav, sh
   await click('Repair studio profile'); await settle()
   await clock.fire()
   await click('48%')
+  const draft = () => dom.window.document.querySelector('.cs-b-new textarea')
+  const original = draft()
+  assert.ok(original && button('Pause'))
   polls = 2
   await clock.fire()
-  check('a lost acknowledgement and later timeout preserve the same install', () => {
+  check('a timeout after a lost acknowledgement exposes recovery and hides stale controls', () => {
     assert.deepEqual(actions, [false, true, 'install'])
-    shows('48%'); assert.ok(button('Pause'))
-    assert.ok(dom.window.document.querySelector('.cs-b-new textarea'))
+    shows('Status timeout')
+    assert.ok(button('Check again'))
+    assert.ok(!button('Pause'))
+    assert.ok(draft() === original, 'same draft during timeout')
+  })
+  await click('Check again'); await settle()
+  check('reconnecting restores progress and controls without another install', () => {
+    assert.deepEqual(actions, [false, true, 'install'])
+    shows('48%')
+    assert.ok(button('Pause'))
+    assert.ok(!button('Check again'))
+    assert.ok(draft() === original, 'same draft after reconnect')
   })
   polls = 4
   await clock.fire()

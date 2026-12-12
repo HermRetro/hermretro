@@ -20,6 +20,15 @@ class InstallRpc(unittest.TestCase):
         self.addCleanup(deps.__exit__, None, None, None)
         self.rpc = setup_rpcs.rpc_install(None)
 
+    def test_progress_only_skips_disk_estimates_and_manifest(self):
+        with (
+            mock.patch.object(hermes_host, "try_connect", return_value=(None, BrokerNotRunning("missing socket"))),
+            mock.patch.object(recovery, "free_space", side_effect=AssertionError),
+            mock.patch.object(setup_rpcs.onboarding, "manifest", side_effect=AssertionError),
+        ):
+            answer = self.rpc({"action": "status", "progress_only": True})
+        self.assertEqual(answer, {"ok": True, "install": {"state": "idle"}})
+
     def test_with_no_broker_a_running_install_from_the_journal_reads_as_interrupted(self):
         recovery.write_journal({"state": "running", "started_at": 100.0, "broker": "gone"})
         with mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)):

@@ -37,7 +37,7 @@ export async function requestAt(binding, method, params, timeout) {
 }
 
 export async function restartNeeded(binding) {
-  return Boolean((await requestAt(binding, RPC_STATUS, { sync: false })).restart_needed)
+  return Boolean((await requestAt(binding, RPC_STATUS, { sync: false, restart_only: true })).restart_needed)
 }
 
 export async function readFirstRun(owner) {

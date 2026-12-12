@@ -52,6 +52,11 @@ once Hermes runs the new code; a linked checkout is left to the dev loop.
 
 The shell reads the passive first-run record before opening any page, behind a quiet "Checking HermRetro…" line (no Setup screen, no background). A studio this page already confirmed for the same connection, profile and route revision opens at once on a return to the page, while the record is read again; any other answer replaces it. The shell draws with the newest good status of that connection and profile (whichever chat was focused) while the focused chat's own status is read; actions still wait for their own checks (`canOpenPlayer`). The welcome screen waits for **Setup HermRetro**. While installation runs, the provider picker lists connections by profile and account. Users select providers, confirm individual plugins or sign-ins and then choose the studio model and reasoning level. Settings reopens the same picker for reconnecting or adding providers. A settled provider decision in a new studio opens the local New Game draft and the bundled Hello Color demo. The compact progress menu shows installer components and offers pause, resume and retry. First run records a pending image decision as skipped. Settings offers ready image providers and saves a selection only on request. Studio verification enables the full Build page immediately, retaining the draft and cursor, or leaves the demo running until the user returns to Build. See `page/app/setup/first-run/` for the flow and settings controls.
 
+The picker and draft can open on an owned studio while the installer status is pending. Progress controls
+wait for its reply. After imports commit, the inventory and destination model catalog refresh concurrently.
+The page briefly polls faster between GBDK and compiler completion. It can apply verified readiness directly
+for a matching route, session, snapshot and operation. Ambiguous replies require another read.
+
 ### Games
 
 - **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` answer arrives; until then, or when it fails, only the label is drawn.

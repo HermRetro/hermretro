@@ -37,7 +37,9 @@ class Connections(ProviderImportFixture):
         a, b = self.sources()["first"]
         self.assertNotEqual(a["id"], b["id"])
         self.assertNotIn("fixture", json.dumps([a, b]))
-        self.assertTrue(self.connect(b)["ok"])
+        self.assertEqual(self.connect(b, source_profile="default", profile="work")["code"], "PROVIDERS_CHANGED")
+        self.assertEqual(read_profile_env(self.target), {})
+        self.assertTrue(self.connect(b, source_profile="work", profile="hermretro")["ok"])
         self.assertTrue(self.connect(b)["ok"])
         self.assertEqual(read_profile_env(self.target), {"FIRST_API_KEY": "fixture-two"})
         self.assertEqual(self.rpc({})["provider_decision"], "pending")

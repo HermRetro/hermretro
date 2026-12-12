@@ -180,7 +180,7 @@ await runScenario(
     check('defaults use only confirmed studio models and reasoning levels', () => {
       assert.equal(saved.length, 3)
       assert.ok(!requests.some(r => r.sources?.includes('replacement')))
-      assert.equal(requests.find(r => r.sources?.includes('two-new')).profile, 'default')
+      assert.equal(requests.find(r => r.sources?.includes('two-new')).source_profile, 'default')
       shows('Model defaults')
       hides('Not imported')
       shows('High')

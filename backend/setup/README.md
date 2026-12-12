@@ -34,6 +34,11 @@ A folder replaced again before the marker was written, or one from before the re
 its marker names the folder that adoption began from (`adopted_from`) and, for a record that is not legacy, carries
 the record's session.
 
+First-run uses passive `restart_only` status reads and `progress_only` installer reads. The latter
+skip disk estimates and download metadata. Admission and verification keep their own checks.
+Fresh profiles can use the Hermes grouped settings writer before publication. Provider imports pass
+the source as `source_profile` independently of the gateway's routing profile.
+
 ## Front door
 
 `backend.setup`: none (`__all__ = []`). Shared stdlib-only toolchain exports live in `backend.toolchain`.
