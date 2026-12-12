@@ -5,7 +5,7 @@
  * The official player continues to own emulation, input, audio and saves.
  */
 import { connectAnnotations } from "./native.js";
-import { mountPlayerControls } from "./player.js";
+import { mountPlayerControls, playbackHeld } from "./player.js";
 import { connectPlayerControl } from "./remote.js";
 import { annotationTargets, targetAt, viewportRect } from "./targets.js";
 const OAM_RUNTIME = "69aa17be45fec5fde585af4f39ed850b5d64107ec094a6482f316fef2fe7c945";
@@ -257,6 +257,7 @@ function mount(canvas, api, player, reader, controls) {
       player.video.renderTexture();
     }
     snapshot = null;
+    syncSnapshot();
     targets = [];
     palettes.clear();
     compareTarget = undefined;
@@ -278,6 +279,7 @@ function mount(canvas, api, player, reader, controls) {
       player.cancelAnimationFrame();
       player.audio.pause();
       snapshot = reader.capture(player);
+      syncSnapshot();
       ownsPause = running;
       capturedTicks = player.ticks;
       border = player.video.sgbBuffer ? new Uint8Array(player.video.sgbBuffer) : undefined;
@@ -288,6 +290,7 @@ function mount(canvas, api, player, reader, controls) {
       show("");
     } catch (error) {
       snapshot = null;
+      syncSnapshot();
       ownsPause = false;
       if (running && currentPlayer() === player) player.resume();
       show("Object annotations are unavailable for this frame.");
@@ -388,9 +391,18 @@ function mount(canvas, api, player, reader, controls) {
   const resize = new ResizeObserver(reposition);
   resize.observe(canvas);
   window.addEventListener("scroll", reposition, { passive: true });
-  const interval = window.setInterval(() => {
-    if (snapshot && !current()) clear();
-  }, 100);
+  let interval = null;
+  const syncSnapshot = () => {
+    if (interval !== null) window.clearInterval(interval);
+    interval = null;
+    if (snapshot && !disposed && !playbackHeld()) {
+      interval = window.setInterval(() => {
+        if (!current()) clear();
+      }, 100);
+    }
+  };
+  document.addEventListener("visibilitychange", syncSnapshot);
+  document.addEventListener("hermretro-playback-change", syncSnapshot);
   return () => {
     if (disposed) return;
     disposed = true;
@@ -399,7 +411,8 @@ function mount(canvas, api, player, reader, controls) {
     annotations.dispose();
     reader.dispose();
     resize.disconnect();
-    window.clearInterval(interval);
+    document.removeEventListener("visibilitychange", syncSnapshot);
+    document.removeEventListener("hermretro-playback-change", syncSnapshot);
     window.removeEventListener("keydown", blockGameInput, true);
     window.removeEventListener("keyup", blockGameInput, true);
     window.removeEventListener("scroll", reposition);
@@ -463,7 +476,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   let controlsPlayer = null;
   let failedPlayer = null;
   const tryAttach = async () => {
-    if (!active || preparing) return;
+    if (!active || preparing || playbackHeld()) return;
     const player = currentPlayer();
     if (controls && player !== controlsPlayer) {
       dispose?.();
@@ -523,7 +536,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   // The official player and the host API may initialize after this module.
   let attachTimer = null;
   const startAttachPoll = () => {
-    if (attachTimer === null && active && !document.hidden) {
+    if (attachTimer === null && active && !playbackHeld()) {
       attachTimer = window.setInterval(() => {
         void tryAttach();
       }, 500);
@@ -535,13 +548,15 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
       attachTimer = null;
     }
   };
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopAttachPoll();
+  const syncAttach = () => {
+    if (playbackHeld()) stopAttachPoll();
     else {
       void tryAttach();
       startAttachPoll();
     }
-  });
+  };
+  document.addEventListener("visibilitychange", syncAttach);
+  document.addEventListener("hermretro-playback-change", syncAttach);
   startAttachPoll();
   window.addEventListener("pagehide", () => {
     active = false;
@@ -557,7 +572,7 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   window.addEventListener("pageshow", () => {
     active = true;
     failedPlayer = null;
-    void tryAttach();
+    syncAttach();
   });
   void tryAttach();
 }

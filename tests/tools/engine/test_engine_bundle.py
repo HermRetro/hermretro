@@ -76,11 +76,20 @@ class EngineBundleTests(unittest.TestCase):
         # dist/ holds only the bundle, made by the build when the engine has none yet.
         self.assertEqual(sorted(os.listdir(self.bundle.parent)), ["server.js"])
 
+    def test_default_import_preserves_node_commonjs_interop(self):
+        (self.engine / "src" / "interop.cjs").write_text(
+            'module.exports = {__esModule:true, default:"inner", name:"outer"};'
+        )
+        self.entry.write_text('import value from "./interop.cjs"; export const said = value.name;')
+        done = self.build()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.run_bundle(), "outer")
+
     def test_the_entry_is_the_engines_src_entry_js_unless_named(self):
-        (self.engine / "src" / "entry.js").write_text(ENTRY)
+        (self.engine / "src" / "entry.js").write_text(ENTRY.replace("/a/b", "/a/default"))
         done = self.node(str(TOOLS / "bundle.mjs"), "--engine", str(self.engine))
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.run_bundle(), "b:function!")
+        self.assertEqual(self.run_bundle(), "default:function!")
         self.assertEqual(self.node(str(TOOLS / "bundle.mjs"), "--engine", str(self.engine), "--check").returncode, 0)
 
     def test_a_temporary_folder_reached_through_a_link_builds_the_same(self):
@@ -133,7 +142,8 @@ class EngineBundleTests(unittest.TestCase):
 
     def test_imports_of_scripts_are_kept_as_they_are_written(self):
         # A query makes another module instance, and Node resolves a require() without an extension itself.
-        (self.engine / "scripts" / "plain.js").write_text("export const plain = 1;\n")
+        (self.engine / "scripts" / "package.json").write_text('{"type":"commonjs"}')
+        (self.engine / "scripts" / "plain.js").write_text("module.exports = 31;\n")
         (self.engine / "scripts" / "device helper.mjs").write_text("export const device = 1;\n")
         requests = ("../scripts/helper.mjs?one", "../scripts/helper.mjs?two", "../scripts/device%20helper.mjs")
         self.entry.write_text(
@@ -145,7 +155,11 @@ class EngineBundleTests(unittest.TestCase):
         text = self.bundle.read_text()
         for request in requests:
             self.assertIn(f'import"{request}";', text)
-        self.assertIn('("../scripts/plain")', text)
+        ran = self.node(
+            "--input-type=module", "-e", f"console.log((await import({json.dumps(str(self.bundle))})).plain())"
+        )
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(ran.stdout.strip(), "31")
 
     def test_a_write_never_removes_what_was_already_beside_the_bundle(self):
         self.assertEqual(self.build().returncode, 0)

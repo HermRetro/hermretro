@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 359,
  "symlink_count": 0,
- "total_bytes": 33752117,
+ "total_bytes": 33752583,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".lock": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "813c2c3269fe9f524172170bf7a9995c99bb11879a2af86f775d9183dfb9de03",
+ "aggregate_sha256": "370e6360ed9380469698c9de5349d98c607f3ef90c35d5471de69d4a23384b0b",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1902036,
+   "size": 1902180,
    "mode": "0o644",
-   "sha256": "e55002140a0e6b6ab3f900856141c76d77cddf848ce90ce3169b7b83c5ed4905"
+   "sha256": "822a491801f2b2da4979f7bddea1ba71b5e667e30a10e9122da38b13072eb100"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -561,9 +561,9 @@
   {
    "path": "scripts/emulator_worker/recording.py",
    "type": "file",
-   "size": 53739,
+   "size": 53509,
    "mode": "0o644",
-   "sha256": "4492ddd79c525abf4470c4afdb11a5e49bd11da71396b211ccff5c545a4cc6c4"
+   "sha256": "d1bdd4be42481bffb934c540fc9cc6daec88e36142a9ba7d4e7f88c824ae3bf7"
   },
   {
    "path": "scripts/emulator_worker/watch.py",
@@ -645,9 +645,9 @@
   {
    "path": "scripts/start-mcp.mjs",
    "type": "file",
-   "size": 12687,
+   "size": 11949,
    "mode": "0o644",
-   "sha256": "7666fd2038ad8f1493e888c31b60d822b5deb58822af1bb737444f29c0a997d2"
+   "sha256": "e8af93b179274eb2983e00263c6e586bd5dc29f89f495ce9d9fb3af739a215fd"
   },
   {
    "path": "src/assets/asset-common.js",
@@ -848,9 +848,9 @@
   {
    "path": "src/build/build-directories.js",
    "type": "file",
-   "size": 17610,
+   "size": 17783,
    "mode": "0o644",
-   "sha256": "f0d74e270e3dbea2228a5a2e06811c34c0a360339a0b1f881f78b1f08f86c63c"
+   "sha256": "d38f4f26d3b9e7671ef29cdf0984d765904ff8a1feacc102b28e431902a7b80c"
   },
   {
    "path": "src/build/build-paths.js",
@@ -932,9 +932,9 @@
   {
    "path": "src/build/c-sources.js",
    "type": "file",
-   "size": 4794,
+   "size": 5077,
    "mode": "0o644",
-   "sha256": "89dbc6c3b8a7170100b63a8f2a6d714916c8358be196b354784093e944264b32"
+   "sha256": "fffad83f583e670f76da7e9d60c15f0019ab5008b2e97678a632195275158c53"
   },
   {
    "path": "src/build/compiler-selection.js",
@@ -1590,9 +1590,9 @@
   {
    "path": "src/graphics/contact-sheet.js",
    "type": "file",
-   "size": 15061,
+   "size": 14983,
    "mode": "0o644",
-   "sha256": "4821dc21365dd6b7c8ebc63665318c951d56a013cc1879bbdbe720b7af3556db"
+   "sha256": "f1f108822cf8c192a95ff015d3bf0edcb588208f411641c49ac36d2adae17601"
   },
   {
    "path": "src/graphics/graphics-palette-packing.js",
@@ -1618,9 +1618,9 @@
   {
    "path": "src/graphics/palettes.js",
    "type": "file",
-   "size": 18472,
+   "size": 18568,
    "mode": "0o644",
-   "sha256": "f894cb19f51d4d4a70f6a17d90e8ad6628bee656ec7996978858c043d2fbdd81"
+   "sha256": "d7a413e9effb67f91da62c326fc733d082b81a855b8b32dc19e7fa8329d97b1d"
   },
   {
    "path": "src/graphics/player-bounds.js",
@@ -2171,9 +2171,9 @@
   {
    "path": "src/web-annotations/bridge.js",
    "type": "file",
-   "size": 21721,
+   "size": 22349,
    "mode": "0o644",
-   "sha256": "9c437d11c435e239c03ad3411b6835256b977cd13f1b6ddbcf64f3842377bc9d"
+   "sha256": "5b11379cb61b31085abeeeb852fe210b2651cc0d2fd942cedc7185aa55ea852d"
   },
   {
    "path": "src/web-annotations/canvas-recording.js",
@@ -2318,9 +2318,9 @@
   {
    "path": "src/web-annotations/player.js",
    "type": "file",
-   "size": 19803,
+   "size": 19991,
    "mode": "0o644",
-   "sha256": "d0770b8195d924a3c0bb37d6a2efa902a61220026fa201d9c59a8b107c01512d"
+   "sha256": "8a62575beb957502aac00a0243c317872db7832c62f355dc3a38c28fefffca9f"
   },
   {
    "path": "src/web-annotations/preview-game.js",

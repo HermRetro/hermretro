@@ -349,6 +349,9 @@ async function keepOnlyEngineObjects(shared) {
 const GB_STUDIO_BUILD_MODES = ["COLOR", "SGB", "BATTERYLESS", "DEBUG"];
 export function sharedBuildEnvironment(environment) {
   const output = { ...environment };
+  // GB Studio hashes the environment. Lease descriptor numbers belong only to this worker.
+  delete output.HERMRETRO_COPY_LEASE_FD;
+  delete output.HERMRETRO_CLI_LEASE_FD;
   for (const name of GB_STUDIO_BUILD_MODES) delete output[name];
   return output;
 }

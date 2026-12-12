@@ -76,21 +76,6 @@ function deleteEnvironmentAliases(environment, name, platform) {
   }
 }
 
-export function mcpLauncherSignals(platform = process.platform) {
-  return platform === "win32" ? ["SIGINT", "SIGTERM"] : ["SIGINT", "SIGTERM", "SIGHUP"];
-}
-
-// Keep the runtime and optional CLI leased even if the broker and this launcher exit before the server.
-export function mcpServerStdio(environment = process.env, platform = process.platform) {
-  const valid = (value) => /^[0-9]+$/u.test(value ?? "") && Number(value) >= 3;
-  const runtime = environment.HERMRETRO_COPY_LEASE_FD;
-  if (platform === "win32" || !valid(runtime)) return "inherit";
-  const streams = ["inherit", "inherit", "inherit", Number(runtime)];
-  const cli = environment.HERMRETRO_CLI_LEASE_FD;
-  if (valid(cli)) streams.push(Number(cli));
-  return streams;
-}
-
 /** Preserve enterprise registry/CA settings without inheriting executable hooks. */
 export function prepareMcpLauncherEnvironment({
   environment = process.env,

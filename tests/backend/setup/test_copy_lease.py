@@ -1,6 +1,5 @@
 import json
 import os
-import resource
 import shutil
 import subprocess
 import sys
@@ -88,58 +87,27 @@ LAUNCHER = Path(__file__).resolve().parents[3] / "engine" / "scripts" / "start-m
 
 @unittest.skipUnless(shutil.which("node"), "node is missing")
 class Launcher(unittest.TestCase):
-    """The engine's launcher gives the server the runtime and CLI descriptors (mcpServerStdio)."""
-
-    def stdio(self, environment: dict, platform: str = "linux"):
-        code = (
-            "const { mcpServerStdio } = await import(process.argv[2]);"
-            "process.stdout.write(JSON.stringify(mcpServerStdio(JSON.parse(process.argv[3]), process.argv[4])));"
-        )
-        # The launcher starts itself when argv[1] is its own path: here it is ".", never that.
-        done = subprocess.run(
-            ["node", "--input-type=module", "-e", code, ".", LAUNCHER.as_uri(), json.dumps(environment), platform],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        return json.loads(done.stdout)
-
-    def test_a_server_the_launcher_starts_has_the_lease(self):
-        # As start-mcp.mjs does: spawn with mcpServerStdio, and the child (the server) looks at the descriptor.
-        with tempfile.TemporaryDirectory() as folder:
-            copy = Path(folder) / "engine-2.0.2-0123456789ab"
-            copy.mkdir()
-            held = copy_lease.hold(copy)
-            # A broker with many descriptors open, under this system's limit (macOS starts a shell at 256).
-            lease = os.dup2(held, min(1234, resource.getrlimit(resource.RLIMIT_NOFILE)[0] - 1))
-            os.close(held)
-            self.addCleanup(os.close, lease)
-            code = (
-                "const { spawn } = await import('node:child_process');"
-                "const { mcpServerStdio } = await import(process.argv[2]);"
-                "const child = spawn(process.execPath, ['-e', 'console.log(require(\\'node:fs\\').fstatSync(3).ino)'],"
-                " { stdio: mcpServerStdio(process.env, process.platform) });"
-                "child.on('exit', (code) => process.exit(code));"
+    def test_server_runs_in_the_launcher_with_the_inherited_descriptors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copyfile(LAUNCHER.parents[1] / "package.json", root / "package.json")
+            (root / "dist").mkdir()
+            (root / "dist/server.js").write_text(
+                'import { fstatSync } from "node:fs";'
+                'console.log(JSON.stringify([process.pid, ...process.argv.slice(2).map(n => fstatSync(Number(n)).ino)]));'
             )
-            done = subprocess.run(
-                ["node", "--input-type=module", "-e", code, ".", LAUNCHER.as_uri()],
-                env={**os.environ, copy_lease.DESCRIPTOR_VARIABLE: str(lease)},
-                pass_fds=(lease,),
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual(int(done.stdout.strip()), os.fstat(lease).st_ino)
-
-    def test_cli_lease_is_optional_and_inherited_alongside_the_runtime(self):
-        self.assertEqual(
-            self.stdio({copy_lease.DESCRIPTOR_VARIABLE: "56", "HERMRETRO_CLI_LEASE_FD": "9"}),
-            ["inherit", "inherit", "inherit", 56, 9],
-        )
-
-    def test_without_a_lease_the_server_gets_its_streams_only(self):
-        for environment in ({}, {copy_lease.DESCRIPTOR_VARIABLE: "1"}, {copy_lease.DESCRIPTOR_VARIABLE: "five"}):
-            self.assertEqual(self.stdio(environment), "inherit", environment)
-        self.assertEqual(self.stdio({copy_lease.DESCRIPTOR_VARIABLE: "5"}, "win32"), "inherit")
+            held = copy_lease.hold(root)
+            self.addCleanup(os.close, held)
+            cli = os.dup(held)
+            self.addCleanup(os.close, cli)
+            for leases in ((), (held,), (held, cli)):
+                with subprocess.Popen(
+                    ["node", LAUNCHER, *map(str, leases)],
+                    pass_fds=leases,
+                    stdout=subprocess.PIPE,
+                    text=True,
+                    env={**os.environ, "GB_STUDIO_RUNTIME_ROOT": tmp},
+                ) as process:
+                    output, _ = process.communicate(timeout=30)
+                    self.assertEqual(process.returncode, 0)
+                    self.assertEqual(json.loads(output), [process.pid, *[os.fstat(fd).st_ino for fd in leases]])

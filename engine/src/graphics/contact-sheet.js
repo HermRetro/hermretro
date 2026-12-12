@@ -205,10 +205,7 @@ function compositeFrame(canvas, source, previous, left, top, magnification, high
 function chromaticCorrectImage(image) {
   const data = image.data;
   for (let offset = 0; offset < data.length; offset += 4) {
-    const [r, g, b] = chromaticDisplayColor(data[offset], data[offset + 1], data[offset + 2]);
-    data[offset] = r;
-    data[offset + 1] = g;
-    data[offset + 2] = b;
+    chromaticDisplayColor(data[offset], data[offset + 1], data[offset + 2], data, offset);
   }
   return image;
 }
