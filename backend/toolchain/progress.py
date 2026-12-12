@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 
 from ..system import host as host_os
@@ -154,6 +155,10 @@ def _activity(item: dict) -> dict | None:
             number = value.get(key)
             if type(number) is int and 0 <= number <= 2**53 - 1:
                 result[key] = number
+        # A sibling can still be writing the journal while this transfer stalls.
+        sampled = value.get("sampledAt")
+        if type(sampled) is not int or not 0 <= time.time() * 1000 - sampled < 3000:
+            result.pop("rate", None)
     return result
 
 

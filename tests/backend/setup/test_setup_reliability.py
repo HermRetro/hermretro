@@ -54,6 +54,27 @@ class Welcome(FirstRunFixture):
         ):
             self.assertTrue(node_discovery.find_node()["ok"])
 
+    def test_stalled_transfer_loses_only_its_own_rate(self):
+        parts = [
+            {
+                "id": name,
+                "status": "installing",
+                "activity": {
+                    "stage": "downloading",
+                    "bytes": 40,
+                    "total": 80,
+                    "rate": 25,
+                    "sampledAt": stamp,
+                },
+            }
+            for name, stamp in (("gbdk", 1000), ("uv", 4500))
+        ]
+        (self.base / "last-run.json").write_text(json.dumps({"components": parts}))
+        with mock.patch.object(progress.time, "time", return_value=5):
+            components = progress.read_run(self.base)["components"]
+        self.assertEqual(components["gbdk"]["activity"], {"stage": "downloading", "bytes": 40, "total": 80})
+        self.assertEqual(components["uv"]["activity"]["rate"], 25)
+
     def test_stage_updates_avoid_cache_scans_and_ignore_stale_operations(self):
         root = self.base
         journal = root / "last-run.json"
@@ -71,6 +92,7 @@ class Welcome(FirstRunFixture):
                                 "bytes": 42,
                                 "total": 80,
                                 "rate": 11,
+                                "sampledAt": int(time.time() * 1000),
                                 "source": "ignored",
                             },
                         },

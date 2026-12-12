@@ -37,7 +37,7 @@ const profile = identity('appProfile', 'default')
 
 export const host = {
   state: {
-    gateway: readable('open'), focusedStoredSessionId: readable('st-1'),
+    gateway: identity('gateway', 'open'), focusedStoredSessionId: readable('st-1'),
     focusedSessionId: { get: () => scenario.focusedSessionId === undefined ? 'rt-1' : scenario.focusedSessionId },
     connectionId,
     // The profile the app is on: scenario.appProfile, default 'default'.

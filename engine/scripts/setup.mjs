@@ -741,7 +741,8 @@ export async function applySetup(options = {}) {
                 packages: "packages",
               }[phase];
               if (!stage) return;
-              entry.activity = stage === "downloading" ? { stage, bytes, total, rate } : { stage };
+              entry.activity =
+                stage === "downloading" ? { stage, bytes, total, rate, sampledAt: Date.now() } : { stage };
               // The next awaited component write also observes any queued write failure.
               void persist().catch(() => {});
             },

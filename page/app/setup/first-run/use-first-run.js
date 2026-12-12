@@ -26,6 +26,11 @@ function buildAccess(owner, data, code) {
   return { buildReady, arrived: buildReady }
 }
 
+function sameOperation(before, current) {
+  return Boolean(before?.operation && before.operation === current.operation &&
+    before.installation === current.installation && before.session === current.session)
+}
+
 export function useFirstRun(ctx) {
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
@@ -52,10 +57,21 @@ export function useFirstRun(ctx) {
   const visited = useRef(null)
   const repaired = useRef(null)
   const checkedBuild = useRef(null)
+  // The gateway can reopen or a provider choice can refresh the poll between
+  // an online event and this operation's terminal status.
+  const reconnect = useRef(null)
   useEffect(() => {
-    let mounted = true, timer, uncertainVerification, reconnected = false
-    const online = () => { reconnected = true }
+    const online = () => { reconnect.current = live.current?.data }
+    const offline = () => { reconnect.current = null }
     window.addEventListener('online', online)
+    window.addEventListener('offline', offline)
+    return () => {
+      window.removeEventListener('online', online)
+      window.removeEventListener('offline', offline)
+    }
+  }, [])
+  useEffect(() => {
+    let mounted = true, timer, uncertainVerification
     const publish = state => { if (mounted) setSnapshot({ owner, revision, ...state }) }
     const later = delay => { if (mounted) timer = setTimeout(tick, delay) }
     async function tick() {
@@ -68,6 +84,7 @@ export function useFirstRun(ctx) {
         if (!mounted) return
         live.current = binding
         const data = binding.data
+        if (!sameOperation(reconnect.current, data)) reconnect.current = null
         reconcilePreference(ctx, data)
         if (uncertainVerification) {
           const before = uncertainVerification.data
@@ -123,11 +140,12 @@ export function useFirstRun(ctx) {
         if (!progress || typeof progress.state !== 'string') throw new Error('The installer could not be reached.')
         const applying = progress.state === 'running' || progress.elsewhere || progress.worker_left
         const interrupted = progress.state === 'interrupted' && progress.resumable
-        const network = progress.state === 'failed' && progress.code === 'NETWORK' && progress.retry_network && reconnected
+        const network = progress.state === 'failed' && progress.code === 'NETWORK' && progress.retry_network &&
+          sameOperation(reconnect.current, data) && window.navigator.onLine !== false
         const resume = data.admitted && progress.run_id === data.operation && (interrupted || network)
         const repair = state === 'repair' && !['cancelled', 'interrupted'].includes(progress.state)
         if (!applying && (repair || resume) && !progress.cancel_requested_at && !data.repair_paused && repaired.current !== data.operation) {
-          reconnected = false
+          reconnect.current = null
           repaired.current = data.operation
           const result = await request('retry_install', { automatic: true })
           repaired.current = result.operation ?? data.operation
@@ -185,7 +203,7 @@ export function useFirstRun(ctx) {
       }
     }
     if (gateway === 'open') void tick()
-    return () => { mounted = false; clearTimeout(timer); window.removeEventListener('online', online) }
+    return () => { mounted = false; clearTimeout(timer) }
   }, [gateway, owner, revision, refresh, request])
 
   const current = snapshot?.owner === owner && snapshot.revision === revision

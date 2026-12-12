@@ -100,6 +100,7 @@ _NETWORK = re.compile(
     r"certificate|CERT_|self.signed|socket hang up|fetch failed|network",
     re.IGNORECASE,
 )
+_TRANSIENT = re.compile(r"ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ECONNRESET|network is unreachable|dns error", re.I)
 _SPACE = re.compile(r"ENOSPC|EDQUOT|no space left|disk quota exceeded", re.IGNORECASE)
 # The engine's own error codes (scripts/setup-io.mjs, Node's system errors) for the same two causes.
 _NETWORK_CODES = frozenset(
@@ -181,22 +182,15 @@ def classify(result: dict, root: Path) -> dict:
     evidence = [_evidence(error) for error in errors]
     if structured.get("code") or structured.get("error"):
         evidence.append((str(structured.get("code") or "").upper(), str(structured.get("error") or "")[:_TAIL]))
-    for codes, pattern, code, hint in (
-        (_SPACE_CODES, _SPACE, "NO_SPACE", SPACE_HINT),
-        (_NETWORK_CODES, _NETWORK, "NETWORK", NETWORK_HINT),
-    ):
-        if any(found in codes for found, _ in evidence) or any(pattern.search(words) for _, words in evidence):
-            answer = {"code": code, "hint": hint, "foreign_lock": False}
-            if code == "NETWORK" and any(
-                isinstance(error.get("details"), dict)
-                and error["details"].get("transient") is True
-                or re.search(
-                    r"ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ECONNRESET|network is unreachable|dns error", words, re.I
-                )
-                for error, (_, words) in zip(errors, evidence, strict=False)
-            ):
-                answer["retry_network"] = True
-            return answer
+    if any(code in _SPACE_CODES or _SPACE.search(words) for code, words in evidence):
+        return {"code": "NO_SPACE", "hint": SPACE_HINT, "foreign_lock": False}
+    retry = any(
+        isinstance(error.get("details"), dict) and error["details"].get("transient") is True for error in errors
+    )
+    if retry or any(_TRANSIENT.search(words) for _, words in evidence):
+        return {"code": "NETWORK", "hint": NETWORK_HINT, "foreign_lock": False, "retry_network": True}
+    if any(code in _NETWORK_CODES or _NETWORK.search(words) for code, words in evidence):
+        return {"code": "NETWORK", "hint": NETWORK_HINT, "foreign_lock": False}
     return {"code": None, "hint": None, "foreign_lock": False}
 
 
