@@ -28,9 +28,9 @@ export const tabButton = (document, label) =>
 export const selectedPageTab = scope =>
   scope?.querySelector('.cs-tabs [role="tab"][aria-selected="true"]')?.textContent ?? null
 
-async function load(liveQueries) {
-  // The page under test is the built bundle: never test one that no longer matches page/.
-  const stale = staleReasons()
+async function load(liveQueries, activate) {
+  // Check the local build against page/. An installed bundle can come from a different release.
+  const stale = activate ? [] : staleReasons()
 
   if (stale.length) {
     console.error(`${stale.join('\n')}\nRun: node tools/bundle/bundle.mjs`)
@@ -57,8 +57,10 @@ async function load(liveQueries) {
   try {
     symlinkSync(modules, path.join(work, 'node_modules'), 'dir')
     cpSync(path.join(here, 'sdk-stub.mjs'), path.join(work, 'sdk-stub.mjs'))
-    writeFileSync(path.join(work, 'plugin.mjs'),
-      readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8').replace(/(['"])@hermes\/plugin-sdk\1/g, "'./sdk-stub.mjs'"))
+    if (!activate) {
+      const source = readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
+      writeFileSync(path.join(work, 'plugin.mjs'), source.replace(/(['"])@hermes\/plugin-sdk\1/g, "'./sdk-stub.mjs'"))
+    }
     writeFileSync(path.join(work, 'run.mjs'), `
       import { JSDOM } from 'jsdom'
       import { VirtualConsole } from 'jsdom'
@@ -96,7 +98,7 @@ async function load(liveQueries) {
           return observer.trackResult(result)
         }
       }
-      const plugin = (await import('./plugin.mjs')).default
+      const plugin = ${Boolean(activate)} ? undefined : (await import('./plugin.mjs')).default
       export { act, createRoot, dom, emit, host, plugin, scenario }
     `)
     return { work, loaded: await import(pathToFileURL(path.join(work, 'run.mjs')).href) }
@@ -106,7 +108,7 @@ async function load(liveQueries) {
   }
 }
 
-function environment({ act, createRoot, dom, emit, host, plugin, scenario }) {
+async function environment({ act, createRoot, dom, emit, host, plugin, scenario }, activate, work) {
   const registrations = []
   const settingsPages = []
   const intervals = []
@@ -118,8 +120,10 @@ function environment({ act, createRoot, dom, emit, host, plugin, scenario }) {
     os: { writeClipboard: async value => { scenario.clipboard.push(value); return true }, openExternal: async () => true, revealPath: async path => { scenario.revealed = path; return true } },
     storage: { get: (key, fallback) => scenario.storage[key] ?? fallback, set: (key, value) => { scenario.storage[key] = value } }
   }
-  plugin.register(ctx)
+  if (activate) await activate(ctx, work)
+  else plugin.register(ctx)
   const page = registrations.find(entry => entry.area === 'routes')
+  assert.ok(page, 'plugin did not register a page route')
   const root = createRoot(dom.window.document.getElementById('root'))
   const render = async () => { await act(async () => { root.render(page.render()) }) }
   const text = () => dom.window.document.body.textContent.replace(/\s+/g, ' ')
@@ -271,14 +275,14 @@ const completeStatus = () => status({ hardware_enabled: true, deps: { toolchain_
 // Runs one scenario file: a fresh page, then `body(env)`. Prints the checks that ran as JSON and exits 0, or
 // prints the failure and exits 1; either way the last line is '<file>: N passed, M failed'. Exits either way:
 // turns never end in these scenarios, so the page's request polling would keep the process alive.
-export async function runScenario(body, { liveQueries = [] } = {}) {
-  const { work, loaded } = await load(liveQueries)
+export async function runScenario(body, { liveQueries = [], activate } = {}) {
+  const { work, loaded } = await load(liveQueries, activate)
   const file = path.basename(process.argv[1] ?? 'page test')
   let code = 0
   let env = null
 
   try {
-    env = environment(loaded)
+    env = await environment(loaded, activate, work)
     await body(env)
     if (globalThis.__pageErrors) throw new Error(`${globalThis.__pageErrors} error(s) were thrown inside the page (see above)`)
     console.log(JSON.stringify({ passed: true, checks: env.checks.length, names: env.checks }, null, 1))
