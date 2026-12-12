@@ -37,6 +37,9 @@ class Engine(EngineStub):
     def list_tools(self):
         return [], []
 
+    def unconfirmed(self):
+        return False
+
     def alive(self):
         return not self.closed
 
@@ -205,6 +208,12 @@ class WithSource(Base):
         self.assertFalse(install_build.allowed(self.root))
         self.broker.installed.test_build({"root": self.real, "approval": install_build.review(self.root)})
         self.assertTrue(install_build.allowed(self.root))
+
+    def test_in_chat_approval_releases_an_idle_selection_and_preserves_the_chat(self):
+        self.refused("BUILD_NOT_ALLOWED", "st-src", "rom_build")
+        self.broker.installed.test_build({"root": self.real, "approval": install_build.review(self.root)})
+        self.assertTrue(install_build.allowed(self.root))
+        self.assertTrue(self.call("st-src", "rom_build")["ok"])
 
     def test_the_test_build_needs_consent_and_records_under_its_hold(self):
         with self.assertRaises(Denied) as refused:

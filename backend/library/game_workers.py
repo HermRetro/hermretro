@@ -19,6 +19,9 @@ class WorkersBusy(Exception):
 
 
 class BrokerWorkers:
+    def __init__(self, *, close_idle=False):
+        self.close_idle = close_idle
+
     def hold(self, root: Path) -> None:
         self._request(root, hold=True)
 
@@ -55,7 +58,9 @@ class BrokerWorkers:
             return
         try:
             with client:
-                answer = game_hold(client, str(Path(root)), hold=hold)
+                answer = game_hold(
+                    client, str(Path(root)), hold=hold, **({"close_idle": True} if hold and self.close_idle else {})
+                )
         except (host.BrokerUnavailable, ValueError) as error:
             raise WorkersBusy("BROKER", f"The hermretro broker could not be asked whether the game is open: {error}")
         if answer.get("ok") is not True:

@@ -2,6 +2,19 @@
 
 The studio gateway for games. Shared registry and project code lives in backend/catalog.
 
+## Contributing to a downloaded game
+
+The main Build chat uses `chromatic_game_contribute` (`contributions/chat.py`) to inspect or propose changes.
+The studio-only `game_contributions` RPC consumes the reviewed draft to submit, update, export or build.
+The original source is kept as a private archive alongside the install record and travels with its rollback slot.
+Legacy GitHub installations can read the pinned revision instead. The ledger in the library belongs to the
+original installation. Keep both moves the conversation to the remix and leaves the PRs behind.
+
+Each submission uses an explicit file delta on a dedicated branch, with the commit recorded before changing
+the branch. The studio checks due PRs in the background, retries outages and reconciles lost responses by reading
+GitHub. Reviews and CI results are data for the next chat turn. A merge never updates local files automatically.
+The reviewed sync uses the normal installation swap, keeps independent edits and stops for overlapping changes.
+
 ## What it adds
 
 - RPCs (`rpcs.py`): `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `build` (the player/captures/skins RPCs live in `backend/player/rpcs.py`); and, the studio profile only, `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs` (`install/install_rpcs.py`), `game_delete` (`delete_rpcs.py`) `game_share`, `game_share_setup` (`publish/share_rpcs.py`) and `device_install` (`device_rpcs.py`).

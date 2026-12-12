@@ -1,0 +1,253 @@
+"""Read the original repository and write a single reviewed delta to a dedicated branch."""
+
+import base64
+import secrets
+from urllib.parse import quote, urlencode
+
+from ...catalog import install_git, install_source, publish_github
+from ..jobs import JobError
+from . import records
+
+
+def require(ok, message="GitHub changed. Review the changes again."):
+    if not ok:
+        raise JobError("REMOTE_CHANGED", message)
+
+
+def api(account, repo, path="", *, method="GET", body=None, missing=False):
+    require(publish_github.valid_repo(repo))
+    return publish_github.request(account, "repos/" + repo + path, method=method, body=body, missing=missing)[0]
+
+
+def account_for(item):
+    acct = publish_github.identity(item["login"])
+    require(acct.id == item["user"], "Reconnect the original GitHub account.")
+    return acct
+
+
+def reference(account, repo, branch):
+    require(isinstance(branch, str) and publish_github.BRANCH.fullmatch(branch), "Choose a branch on GitHub.")
+    ref = api(account, repo, "/git/ref/heads/" + quote(branch, safe="/"), missing=True)
+    if ref is None:
+        return None
+    require(ref["ref"] == "refs/heads/" + branch and install_git.is_commit(ref["object"]["sha"]))
+    return ref["object"]["sha"]
+
+
+def check_fork(fork, info):
+    require(
+        fork["full_name"].lower() == info["fork"].lower()
+        and fork["owner"]["id"] == info["user"]
+        and fork["private"] == info["private"]
+        and (
+            fork["id"] == info["repoId"]
+            or (fork.get("source") or fork.get("parent") or {}).get("id") == info["network"]
+        ),
+        "The destination is not your fork of this game.",
+    )
+    if info.get("forkId"):
+        require(fork["id"] == info["forkId"])
+
+
+def destination(account, record, options, item=None):
+    source = install_source.from_record(record["source"])
+    require(source.url.startswith(install_source.GITHUB), "Choose a GitHub download or export a patch.")
+    repo = source.url[len(install_source.GITHUB) :].removesuffix(".git")
+    upstream = api(account, repo)
+    require(repo.lower() == upstream["full_name"].lower(), "The repository moved. Review its current location.")
+    base = item["base"] if item else options.get("branch") or source.ref or upstream["default_branch"]
+    tip = reference(account, repo, base)
+    require(tip, "This download may be a tag. Choose the author's target branch.")
+    own = upstream["owner"]["id"] == account.id
+    target = repo if own else account.login + "/" + repo.split("/", 1)[1]
+    fork = upstream if own else api(account, target, missing=True)
+    info = dict(
+        repo=repo,
+        repoId=upstream["id"],
+        private=upstream["private"],
+        login=account.login,
+        user=account.id,
+        base=base,
+        tip=tip,
+        fork=target,
+        network=(upstream.get("source") or upstream)["id"],
+        forkId=fork["id"] if fork else None,
+        subdir=source.subdir or "",
+        parent=tip,
+    )
+    if fork:
+        check_fork(fork, info)
+    else:
+        require(upstream.get("allow_forking", True), "This project does not allow forks. Export a patch instead.")
+    if item:
+        require(all(item[k] == info[k] for k in ("repoId", "forkId", "user", "base", "subdir", "private")))
+        pr = api(account, repo, "/pulls/" + str(item["number"]))
+        match(pr, item)
+        require(
+            pr["state"] == "open" and pr["head"]["sha"] == item["head"], "The PR has changed. Refresh before updating."
+        )
+        info.update(parent=item["head"], number=item["number"], branch=item["branch"])
+    return info
+
+
+def match(pr, item):
+    require(
+        pr["base"]["repo"]["id"] == item["repoId"]
+        and pr["base"]["ref"] == item["base"]
+        and pr["head"]["ref"] == item["branch"]
+        and (
+            (pr["head"].get("repo") or {}).get("id") == item["forkId"]
+            or (pr["state"] == "closed" and pr["head"].get("repo") is None)
+        )
+    )
+
+
+def check_tree(account, dest, before):
+    """Check exact previous blobs, including new paths that must be absent, even on a moved base."""
+    project = dest["fork"] if dest.get("number") else dest["repo"]
+    commit = api(account, project, "/git/commits/" + dest["parent"])
+    tree = commit["tree"]["sha"]
+    result = api(account, project, "/git/trees/" + tree + "?recursive=1")
+    require(not result.get("truncated"), "This repository is too large for automatic comparison.")
+    by_path = {entry["path"]: entry for entry in result["tree"]}
+    prefix = dest["subdir"] + "/" if dest["subdir"] else ""
+    conflicts = []
+    for name, expected in before.items():
+        entry = by_path.get(prefix + name, {})
+        if entry.get("sha") != expected or entry.get("mode", "100644") != "100644":
+            conflicts.append(name)
+    if conflicts:
+        raise JobError("CONFLICT", "Resolve the upstream edits before sending: " + ", ".join(conflicts[:10]))
+    dest["tree"] = tree
+
+
+def prepare_branch(root, data, account, plan, payload):
+    """Create immutable Git objects first. Journal the exact commit before making it visible on a branch."""
+    info = dict(plan["destination"])
+    target = info["fork"]
+    if not info["forkId"]:
+        api(account, info["repo"], "/forks", method="POST", body={})
+        fork = api(account, target, missing=True)
+        require(fork, "GitHub is preparing your fork. Preview again when it is ready.")
+        check_fork(fork, info)
+        info["forkId"] = fork["id"]
+    prefix = info["subdir"] + "/" if info["subdir"] else ""
+    entries = []
+    for name, value in payload.items():
+        sha = None
+        if value is not None:
+            blob = api(
+                account,
+                target,
+                "/git/blobs",
+                method="POST",
+                body={"content": base64.b64encode(value).decode(), "encoding": "base64"},
+            )
+            sha = blob["sha"]
+            require(sha == plan["sent"][name])
+        entries.append(dict(path=prefix + name, mode="100644", type="blob", sha=sha))
+    tree = api(account, target, "/git/trees", method="POST", body={"base_tree": info["tree"], "tree": entries})
+    commit = api(
+        account,
+        target,
+        "/git/commits",
+        method="POST",
+        body={"message": plan["title"], "tree": tree["sha"], "parents": [info["parent"]]},
+    )
+    require(install_git.is_commit(commit["sha"]))
+    info.setdefault("branch", "hermretro/" + secrets.token_hex(10))
+    data["pending"] = {**plan, **info, "head": commit["sha"]}
+    del data["pending"]["destination"]
+    records.save(root, data)
+
+
+def finish(root, data, account):
+    """Idempotent after a lost response at either the branch write or PR creation."""
+    pending = data["pending"]
+    repo, target = pending["repo"], pending["fork"]
+    upstream = api(account, repo)
+    require(upstream["id"] == pending["repoId"] and upstream["private"] == pending["private"])
+    check_fork(api(account, target), pending)
+    branch, head = pending["branch"], pending["head"]
+    current = reference(account, target, branch)
+    updating = pending.get("number")
+    if current != head:
+        require(reference(account, repo, pending["base"]) == pending["tip"], "The branch moved. Review again.")
+        if updating:
+            pr = api(account, repo, "/pulls/" + str(updating))
+            match(pr, pending)
+            require(pr["state"] == "open" and current == pending["parent"] == pr["head"]["sha"])
+            api(account, target, "/git/refs/heads/" + branch, method="PATCH", body={"sha": head, "force": False})
+        else:
+            require(current is None)
+            api(account, target, "/git/refs", method="POST", body={"ref": "refs/heads/" + branch, "sha": head})
+        require(reference(account, target, branch) == head)
+    pr = find_submission(account, pending)
+    if not pr and not updating:
+        require(reference(account, repo, pending["base"]) == pending["tip"], "The target changed. Review again.")
+        pr = api(
+            account,
+            repo,
+            "/pulls",
+            method="POST",
+            body={
+                "title": pending["title"],
+                "body": pending["body"],
+                "base": pending["base"],
+                "head": pending["login"] + ":" + branch,
+                "maintainer_can_modify": False,
+            },
+        )
+    require(pr, "GitHub is still updating the PR. Check again shortly.")
+    return settle(root, data, pr)
+
+
+def find_submission(account, pending):
+    """Only read. A missing response never authorizes a second submission."""
+    repo = pending["repo"]
+    if number := pending.get("number"):
+        pr = api(account, repo, "/pulls/" + str(number))
+        match(pr, pending)
+        require(pr["number"] == number)
+        return pr if pr["head"]["sha"] == pending["head"] else None
+    query = urlencode({"head": pending["login"] + ":" + pending["branch"], "state": "all", "base": pending["base"]})
+    existing = api(account, repo, "/pulls?" + query)
+    require(isinstance(existing, list) and len(existing) <= 1)
+    return existing[0] if existing else None
+
+
+def settle(root, data, pr):
+    pending = data["pending"]
+    match(pr, pending)
+    head = pending["head"]
+    require(pr["head"]["sha"] == head)
+    if updating := pending.get("number"):
+        item = records.lookup(data, updating)
+        item["sent"].update(pending["sent"])
+        item["local"].update(pending["local"])
+        files = {f["path"]: f for f in item["files"]}
+        for entry in pending["files"]:
+            # Avoid presenting incremental line counts as an aggregate diff.
+            files[entry["path"]] = (
+                entry if entry["path"] not in files else {"path": entry["path"], "change": "modified"}
+            )
+        item.update(
+            head=head,
+            remoteHead=head,
+            review=None,
+            checks=None,
+            commits=item["commits"] + 1,
+            files=list(files.values()),
+            tested=pending.get("tested", False),
+        )
+    else:
+        item = {**pending, "number": pr["number"], "state": "open", "commits": 1, "seen": []}
+        data["pulls"].insert(0, item)
+    item["next"] = 0
+    data.pop("pending")
+    data.pop("recheck", None)
+    if (data.get("draft") or {}).get("summary", {}).get("kind") == "recover":
+        data.pop("draft")
+    records.event(data, "updated" if updating else "opened", item, pending["title"])
+    records.save(root, data)
+    return item["number"]

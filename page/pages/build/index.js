@@ -4,6 +4,7 @@ import { notePresented } from '#app/player/inline-visit.js'
 import { ASSETS_CSS } from './assets/assets.css.js'
 import { NEW_GAME_GLASS_CSS } from './new-game-glass.css.js'
 import { BUILD_RESPONSIVE_CSS } from './build-responsive.css.js'
+import { CONTRIBUTIONS_CSS } from './contributions.css.js'
 import { BUILD_CSS } from './build.css.js'
 import { CART_SHELF_CSS } from './cart-shelf.css.js'
 import { Build } from './build-entry.js'
@@ -54,6 +55,7 @@ export const BUILD_PAGE = {
   pad: 'build',
   css: [
     BUILD_CSS,
+    CONTRIBUTIONS_CSS,
     NEW_GAME_CSS,
     TRANSCRIPT_CSS,
     WORKED_CSS,

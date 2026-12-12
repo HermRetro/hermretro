@@ -15,6 +15,7 @@ from ...catalog import game_card, layout, play
 
 # Records a change never carries: each belongs to the files it was made for (the LICENSE hermretro wrote, too).
 RECORDS = (
+    layout.BASE_ARCHIVE,
     layout.IDENTITY_FILE,
     layout.INSTALL_FILE,
     layout.IMPORTED_FILE,

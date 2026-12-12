@@ -281,9 +281,11 @@ def _shutdown_for_replacement(client: BrokerClient, *, replace: bool = False) ->
         raise BrokerUnavailable(f"The previous hermretro broker did not confirm shutdown: {error}") from error
 
 
-def game_hold(client: BrokerClient, root: str, *, hold: bool) -> dict:
+def game_hold(client: BrokerClient, root: str, *, hold: bool, close_idle=False) -> dict:
     """``{ok: True}``, or ``{ok: False, denied: {code, message}}`` (``GAME_BUSY`` while a conversation has it open)."""
-    return client.request({"op": "hold_game" if hold else "release_game", "root": root})
+    return client.request(
+        {"op": "hold_game" if hold else "release_game", "root": root, **({"closeIdle": True} if close_idle else {})}
+    )
 
 
 def test_build(client: BrokerClient, root: str, approval: dict | None = None) -> dict:

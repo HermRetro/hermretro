@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ... import catalog
+from ..contributions import baseline
 from ...system import paths
 from ...catalog import game_card, layout, release, shelf
 from ...catalog import install_build, install_check, install_git, install_stage
@@ -243,7 +244,11 @@ def finish(
         "published": report["card"].get("romSha256") is not None
         and not (source.local and report["card"].get("localRom")),
     }
-    release.record_install(game, source=source.record(), commit=commit, mode=mode, rom=rom)
+    record = release.record_install(game, source=source.record(), commit=commit, mode=mode, rom=rom)
+    if mode == "game+source":
+        record["baseArchive"] = baseline.capture(game)
+        record["otherFiles"] = release.installed_digest(game, mode=mode, exclude=set(baseline.names(game)))
+        layout.write_state(game, layout.INSTALL_FILE, record)
     if allow_build and mode == "game+source":
         install_build.allow(game)
 

@@ -39,6 +39,7 @@ STATE_DIR = game_card.RECORD_DIR
 IDENTITY_FILE = "identity.json"
 PUBLISH_FILE = "publish.json"  # release.record_publish
 PENDING_FILE = "publish-pending.json"  # release.record_pending: a push whose outcome is not known yet
+BASE_ARCHIVE = "source-base.zip"
 INSTALL_FILE = "install.json"  # release.record_install
 # install.json of the version a remix was edited from (an update's or a go back's Keep both): release.imported
 IMPORTED_FILE = "imported.json"

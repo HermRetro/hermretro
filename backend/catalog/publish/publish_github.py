@@ -245,10 +245,20 @@ def scrub(text: str, token: str | None = None) -> str:
     return _TOKENS.sub("[token]", text).strip()[:MAX_ERROR_CHARS]
 
 
-def _api(gh: str, path: str, token: str) -> tuple[int | None, dict, object]:
+def _api(gh: str, path: str, token: str, *, method="GET", body=None, etag=None) -> tuple[int | None, dict, object]:
     """``(status, headers, parsed body)`` of one GET to the REST API (``gh api --include``: gh prints the status line
     and headers before the body, also for an error status)."""
-    code, output, error = _run(gh, ["api", "--include", "--hostname", HOST, "--", path], token)
+    args = ["api", "--include", "--hostname", HOST]
+    if body is not None:
+        args.extend(["--method", method, "--input", "-"])
+    if etag:
+        args.extend(["-H", "If-None-Match: " + etag])
+    options = {}
+    if body is not None:
+        options["payload"] = json.dumps(body).encode()
+    if path.startswith("repos/") and ("git/trees/" in path or "per_page=" in path):
+        options["limit"] = 8 * MAX_OUTPUT_BYTES
+    code, output, error = _run(gh, [*args, "--", path], token, **options)
     head, _, body = output.replace("\r\n", "\n").partition("\n\n")
     lines = head.split("\n")
     match = _STATUS.match(lines[0]) if lines else None
@@ -278,7 +288,9 @@ def _unavailable(status: int | None, headers: dict, message: str) -> GitHubError
     return GitHubError("GITHUB_UNAVAILABLE", text, status=status, retry_after=retry)
 
 
-def _run(gh: str, args: list[str], token: str | None, *, local=False, managed=False) -> tuple[int, str, str]:
+def _run(
+    gh: str, args: list[str], token: str | None, *, local=False, managed=False, payload=None, limit=MAX_OUTPUT_BYTES
+) -> tuple[int, str, str]:
     """``(exit code, output, error text)`` of one ``gh`` command: no prompt, no pager, no update check, github.com,
     and with ``token`` that account alone."""
     environment = {key: value for key, value in os.environ.items() if not ((token or local) and key in TOKEN_VARIABLES)}
@@ -299,15 +311,43 @@ def _run(gh: str, args: list[str], token: str | None, *, local=False, managed=Fa
         environment["GH_TOKEN"] = token
     try:
         completed = subprocess.run(
-            [gh, *args], env=environment, stdin=subprocess.DEVNULL, capture_output=True, timeout=TIMEOUT
+            [gh, *args],
+            env=environment,
+            stdin=subprocess.DEVNULL if payload is None else None,
+            input=payload,
+            capture_output=True,
+            timeout=TIMEOUT,
         )
     except subprocess.TimeoutExpired as exc:
         raise GitHubError("GITHUB_UNAVAILABLE", f"GitHub did not answer within {TIMEOUT} seconds.") from exc
     except OSError as exc:
         raise GitHubError("GH_MISSING", f"The GitHub CLI could not run: {exc.strerror or exc}.") from exc
-    output = completed.stdout[:MAX_OUTPUT_BYTES].decode("utf-8", "replace")
+    output = completed.stdout[:limit].decode("utf-8", "replace")
     return completed.returncode, output, completed.stderr[-4000:].decode("utf-8", "replace")
 
 
 def _positive(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def request(account, endpoint, *, method="GET", body=None, missing=False, etag=None):
+    """Authenticated REST for the reviewed repository. A missing optional object differs from a failed read."""
+    gh = find_gh()
+    if not gh:
+        raise GitHubError("GH_MISSING", "Set up GitHub CLI to continue.")
+    status, headers, data = _api(gh, endpoint, account.token, method=method, body=body, etag=etag)
+    if status == 304 and etag:
+        return None, etag
+    if status == 404 and missing:
+        return None, None
+    if status == 401:
+        raise GitHubError("GH_SIGNED_OUT", "Reconnect your GitHub account.", status=status)
+    if status in (200, 201, 202) and isinstance(data, (dict, list)):
+        return data, headers.get("etag")
+    if status in (404, 409, 422):
+        raise GitHubError(
+            "REMOTE_CHANGED", "Check access, repository and branch on GitHub before retrying.", status=status
+        )
+    raise _unavailable(
+        status, headers, "GitHub did not confirm this request. Check the connection and repository permissions."
+    )

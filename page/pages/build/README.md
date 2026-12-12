@@ -186,3 +186,10 @@ page's own (`build-entry.js`; the id `chat` is taken by the conversations folder
 `page/pages/build/index.js`. The shell draws the tab bar and remembers the chosen tab
 (`app/page-view.js`); `Page({ shell })` gets the same `shell` as the page. Full steps:
 [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page).
+
+## Contributions
+
+For downloaded source, `contributions.jsx` shows current reviews and unread feedback in the game's single
+transcript. The header opens Contributions with active PRs, local changes, merged History and separately
+closed PRs. The page reads local state on reconnect and after turns. The studio handles GitHub checks and
+recovery even when this page is away. Confirmation and isolated test builds use the shared job tracker.

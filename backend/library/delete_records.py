@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 
 from ..system import paths
+from .contributions import records
 from ..system.events import emit
 from ..catalog import device_records, game_card, layout, release
 from ..catalog import install_updates
@@ -33,6 +34,7 @@ class ListenerFailed(Exception):
 
 
 def _game_deleted(identifier: str, root: Path, part: str) -> None:
+    records.forget(identifier)
     if emit("library.game_deleted", id=identifier, root=str(root), part=part):
         raise ListenerFailed(f"a listener of library.game_deleted failed for {identifier}")
 
@@ -70,7 +72,11 @@ def _game_alone(root: Path, *, edited: bool) -> None:
     record = release.installed(root)
     if record is None:
         return
-    kept = {key: value for key, value in record.items() if key not in ("buildConsent", "testBuild", "sourceDigest")}
+    kept = {
+        key: value
+        for key, value in record.items()
+        if key not in ("buildConsent", "testBuild", "sourceDigest", "baseArchive", "otherFiles")
+    }
     kept["mode"] = "game"
     kept["fingerprint"] = None if edited else release.installed_digest(root, mode="game")
     _rewrite_install(root, kept)

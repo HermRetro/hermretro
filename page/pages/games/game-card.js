@@ -54,8 +54,9 @@ function primaryAction(ctx, game, onPlay) {
 
 function changeRows(ctx, game, changes, item) {
   const install = game.install
+  const needsRom = !game.rom && ['unbuilt', 'failed'].includes(game.state)
 
-  if (changes && game.imported && !install && game.source) return [item('tools', 'Build ROM', () => changes.build(game))]
+  if (changes && game.imported && !install && game.source && needsRom) return [item('tools', 'Build ROM', () => changes.build(game))]
   if (!install || !changes) {
     return []
   }
@@ -65,7 +66,7 @@ function changeRows(ctx, game, changes, item) {
   const backLabel = [back?.version, previous].filter(Boolean).join(' · ')
   const repo = install.origin?.startsWith('https://github.com/') ? install.origin.replace(/\.git$/, '') : null
   return [
-    install.mode === 'game+source' ? item('tools', 'Build ROM', () => changes.build(game)) : null,
+    install.mode === 'game+source' && needsRom ? item('tools', 'Build ROM', () => changes.build(game)) : null,
     install.mode === 'game+source' ? item('repo-forked', 'Create remix', () => changes.remix(game)) : null,
     repo || install.local ? item('cloud-download', install.local ? 'Import another version' : install.mode === 'game' ? 'Download source' : 'Review download', () => changes.preview(game, Boolean(repo && install.mode === 'game'))) : null,
     repo ? item('github', 'View on GitHub', () => ctx.os.openExternal(repo)) : null,

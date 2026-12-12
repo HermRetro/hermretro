@@ -160,7 +160,11 @@ class GameAndSource(DeleteCase):
         slot = self.slot(self.root)
         done = self.delete(self.game, self.root, "source")
         self.assertEqual(
-            done["trashed"], [str(slot), *(str(self.root / name) for name in ("space-game.gbsproj", "project"))]
+            done["trashed"],
+            [
+                str(slot),
+                *(str(self.root / name) for name in ("space-game.gbsproj", "project", ".hermretro/source-base.zip")),
+            ],
         )
         self.assertEqual(done["deleted"], ["their-chat"])
         record = layout.state(self.root, layout.INSTALL_FILE)
