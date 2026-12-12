@@ -233,6 +233,14 @@ class Reset(unittest.TestCase):
         self.assertTrue(reset.clear("games", self.data, [])["ok"])
         self.assertFalse(pending.exists())
 
+    def test_games_reset_counts_and_clears_contribution_history_and_recovery(self):
+        folder = self.places.home / "library" / catalog.release.CONTRIBUTIONS
+        before = reset.plan(self.data)["parts"]["games"]["bytes"]
+        write(folder / "game.json", 144)
+        self.assertEqual(reset.plan(self.data)["parts"]["games"]["bytes"], before + 144)
+        self.assertTrue(reset.clear("games", self.data, [])["ok"])
+        self.assertFalse(folder.exists())
+
     def test_games_also_drop_the_update_cache(self):
         library = self.places.home / "library"
         for name in ("updates.json", "updates.lock", "updates.batch.lock"):

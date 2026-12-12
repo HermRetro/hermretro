@@ -32,7 +32,7 @@ import { PlanView } from '#pages/build/plan/plan-view.js'
 const TURN_PAGE = 40
 const atEnd = element => element.scrollHeight - element.scrollTop - element.clientHeight < 64
 
-export function Transcript({ ctx, chat, stored, game, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
+export function Transcript({ ctx, chat, contributions, stored, game, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
   const plan = useContext(PlanView)
   const items = chat?.items ?? []
   const turns = useMemo(() => deriveTurns(items), [items])
@@ -320,6 +320,7 @@ export function Transcript({ ctx, chat, stored, game, playerOpen, onPlay, onClos
                 turn.key
               )
             }),
+            contributions,
             ...waitingMessages(chat).map((item, index) =>
               jsxs(
                 'div',

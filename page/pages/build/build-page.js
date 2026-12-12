@@ -10,6 +10,7 @@ import { BuildPill, BuildsMenu } from './builds-menu.js'
 import { CartShelf } from './cart-shelf.js'
 import { openInFullChat, reopenBuildChat, stopBuildChat } from './chat/actions.js'
 import { BUILD_HELPER_PANEL } from './chat/store.js'
+import { useContributions } from './contributions.jsx'
 import { BuildComposer } from './composer/composer.js'
 import { ChatModelPicker, DraftModelPicker } from './composer/model-picker.js'
 import { HelperPanel } from './helper-panel.js'
@@ -65,6 +66,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
     title
   })
   const plan = usePlanSession({ chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send: text => send(text) })
+  const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
   const header =
     selected === 'new'
       ? jsx('header', { className: 'cs-b-head', children: switcher })
@@ -72,6 +74,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
           className: 'cs-b-head',
           children: [
             switcher,
+            contributions.header,
             plan ? plan.track : jsx(BuildPill, { builds, chat: shownChat, game }),
             plan ? null : jsx('span', { className: 'cs-grow' }),
             game && !elsewhere ? jsx(Slot, { name: 'build.gameActions', props: { ctx, game, busy: Boolean(updating || shownChat?.busy) } }) : null,
@@ -150,6 +153,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
         className: 'cs-b-col',
         children: [
           emptyState,
+          contributions.inline,
           (playerOpen || canPlayInBuild(game)) && !opening
             ? jsx('div', {
                 className: 'cs-b-her',
@@ -164,6 +168,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
   } else {
     body = jsx(Transcript, {
       chat: shownChat,
+      contributions: contributions.inline,
       ctx,
       empty: emptyState,
       game,

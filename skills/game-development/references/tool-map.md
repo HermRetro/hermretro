@@ -22,6 +22,7 @@ Open a page when you reach the step that needs it.
 | Record, replay, test | `chromatic_emulator_recording`, `chromatic_emulator_checkpoint`, `chromatic_emulator_replay`, `chromatic_playtest`, `chromatic_emulator_review`, `chromatic_emulator_clip` | [recordings and playtests](tools/recordings.md) |
 | Hand the game over | `chromatic_game_info`, `chromatic_present_game`, `chromatic_build_report` | [the game card and handing over](tools/handing-over.md) |
 | Plan with the user | `chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress` (a Plan first game's planning session) | [the game card and handing over](tools/handing-over.md) |
+| Contribute edits to a downloaded game | `chromatic_game_contribute` | [handing over](tools/handing-over.md) |
 | Export locally or publish to GitHub | `chromatic_game_publish` (only through the skill hermretro:hermretro-game-uploading) | [the game card and handing over](tools/handing-over.md) |
 | Toolchain | `chromatic_toolchain_doctor`, `chromatic_toolchain_prepare` | [the toolchain](tools/toolchain.md) |
 | The physical Chromatic | `chromatic_studio_device_cli`, `chromatic_device`, `chromatic_setup`, `chromatic_device_capture`, `chromatic_play`, `chromatic_flash` | [the physical Chromatic](tools/hardware.md) |

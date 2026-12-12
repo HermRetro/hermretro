@@ -12,6 +12,7 @@ from ..hermes.declare import hook, on_studio_start
 from ..catalog import bindings, plan_stages, release
 from . import file_guard
 from .publish import reviews
+from .contributions import monitor, chat as contributions
 from ..catalog import start_cleanup as _start_install_review_cleanup
 
 
@@ -19,6 +20,7 @@ from ..catalog import start_cleanup as _start_install_review_cleanup
 def start_install_review_cleanup() -> None:
     _start_install_review_cleanup()
     reviews.prune_expired()
+    monitor.schedule()
 
 
 PUBLISH_TOOL = "chromatic_game_publish"
@@ -116,6 +118,7 @@ def build_context(session_id=None, is_first_turn=False, **_kwargs):
                 + " "
                 + guidance
                 + report
+                + contributions.guidance(root)
             )
         }
     if kind == "pending":

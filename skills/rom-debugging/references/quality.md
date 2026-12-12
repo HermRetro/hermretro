@@ -3,9 +3,13 @@
 Predict the intended outcome from the design. Play the intended route and the most likely shortcut
 around the main challenge (Q1). If there is no shortcut, try the likeliest mistake and recovery.
 
-Inspect the final ROM's title, busy play and ending at 160×144 where applicable. Compare with the
-agreed style. Check text and counters for clipping, player, pickups and hazards against scenery, and adjacent
-frames for flicker or disappearing sprites. Log a frame number and what you saw. Reuse recorded play.
+Inspect the final ROM's title, busy play and ending at 160×144 where applicable. Check style, clipping
+and player, pickup and hazard contrast. Inspect two consecutive busy frames from the recording or
+split a longer hold before its last frame with identical buttons and `sample:true` on both parts. Log both
+frame numbers and whether sprites flicker, disappear or obscure the HUD.
+
+For counted gates, verify rejection one pickup short and entry both at the goal and with an extra
+where reachable. Check the HUD shows the real count and unlock state, e.g. `7 OPEN` instead of `7/6`.
 
 Batch applicable checks into the same route. If the player can fully overlap a target, trigger it
 there and check that the result stays visible. If the game has a restart button, tap a direction
@@ -17,9 +21,12 @@ against the design once play resumes.
 | Can a new player tell what matters? | Wait at spawn, take the wrong path, return and try the main action. | Which exit, sign, animation or sound gives the next step away? |
 | Are the controls responsive? | Tap, hold, release and reverse. Press on both sides of a landing or transition. | Count frames to the first response. Check that a held button does not skip dialogue or cause an extra action. |
 | Is danger readable? | Stand near the first hazard for a cycle. Approach it late and from the least favourable angle. | Frames between the warning and contact, room to avoid it, and whether damage has a distinct cue. |
-| Does the difficulty build? | Play the first teaching encounter, the first combination and the last challenge. | Where a mistake starts, how many retries and whether the player can learn from the miss. |
+| Does the challenge build? | Compare the opening, first combination and finale on the same run. | What new decision did each require? Where did mistakes and retries occur? |
 | Is failure fair? | Lose with a key or partial count, retry and finish. Try pausing during recovery. | No trapped spawn, double damage, stale input, lost required item, repeated reward or soft lock. |
 | Does the finish feel complete? | Watch the transition settle. Continue, restart and return to the first screen. | Legible ending, a deliberate next action and correct reset of score, camera, lives and music. |
+
+If active play in a new game falls short of the plan or the opening tactic trivializes the finale,
+vary a pattern or route within scope and retest. Avoid padding with waits, repeated rooms or inflated health.
 
 In a shooter, hold fire without steering through the challenge, then steer and fire. Idling tests
 inactivity. In a platformer, bypass a gate or revisit a pickup after damage. Compare tap and held jumps

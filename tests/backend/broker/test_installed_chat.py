@@ -32,10 +32,18 @@ class Engine(EngineStub):
     def call_tool(self, tool, arguments, timeout=None):
         if tool == "project_select":
             self.root = Path(arguments["projectPath"]).parent
-        return super().call_tool(tool, arguments, timeout)
+        result = super().call_tool(tool, arguments, timeout)
+        if tool == "session_status":
+            result["structuredContent"].update(
+                emulatorActive=False, deviceCaptureActive=False, deviceOperationActive=False, webPreviewActive=False
+            )
+        return result
 
     def list_tools(self):
         return [], []
+
+    def unconfirmed(self):
+        return False
 
     def alive(self):
         return not self.closed
@@ -205,6 +213,34 @@ class WithSource(Base):
         self.assertFalse(install_build.allowed(self.root))
         self.broker.installed.test_build({"root": self.real, "approval": install_build.review(self.root)})
         self.assertTrue(install_build.allowed(self.root))
+
+    def test_in_chat_approval_keeps_active_or_unconfirmed_workers(self):
+        self.refused("BUILD_NOT_ALLOWED", "st-src", "rom_build")
+        lane = self.broker.lanes.by_owner[(host.profile_identity(), "st-src")]
+        idle = {
+            "emulatorActive": False,
+            "deviceCaptureActive": False,
+            "deviceOperationActive": False,
+            "webPreviewActive": False,
+        }
+        for status in [{}, *[{**idle, k: True} for k in idle]]:
+            with (
+                self.subTest(status=status),
+                mock.patch.object(self.broker.controller, "worker_status", return_value=status),
+                self.assertRaises(Denied),
+            ):
+                self.broker.holds.take_hold(self.real, close_idle=True)
+            self.assertTrue(lane.engine.alive())
+        lane.recording_until = float("inf")
+        with self.assertRaises(Denied):
+            self.broker.holds.take_hold(self.real, close_idle=True)
+        self.assertTrue(lane.engine.alive())
+
+    def test_in_chat_approval_releases_an_idle_selection_and_preserves_the_chat(self):
+        self.refused("BUILD_NOT_ALLOWED", "st-src", "rom_build")
+        self.broker.installed.test_build({"root": self.real, "approval": install_build.review(self.root)})
+        self.assertTrue(install_build.allowed(self.root))
+        self.assertTrue(self.call("st-src", "rom_build")["ok"])
 
     def test_the_test_build_needs_consent_and_records_under_its_hold(self):
         with self.assertRaises(Denied) as refused:

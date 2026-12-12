@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 
 from ..system import paths
+from .contributions import records
 from ..system.events import emit
 from ..catalog import device_records, game_card, layout, release
 from ..catalog import install_updates
@@ -39,13 +40,14 @@ def _game_deleted(identifier: str, root: Path, part: str) -> None:
 
 def _steps(identifier: str, root: Path, part: str, registry, *, identity, shared: bool, edited: bool) -> list:
     """``[(what it removes, the step)]``; a step that raises failed."""
+    contributions = ("its contribution records", lambda: records.forget(identifier))
     deleted = ("its history or image versions", lambda: _game_deleted(identifier, root, part))
     if part == "everything":
         kept_by_id = [] if shared or not identity else [
             ("its update check", lambda: install_updates.forget(identity)),
             ("its Chromatic records", lambda: device_records.forget(paths.device_dir(), identity)),
         ]  # fmt: skip
-        return [("its library entry", lambda: registry.remove(identifier)), *kept_by_id, deleted]
+        return [("its library entry", lambda: registry.remove(identifier)), *kept_by_id, contributions, deleted]
     if part == "game":
         return [
             ("its builds", lambda: registry.forget_builds(str(root))),
@@ -54,6 +56,7 @@ def _steps(identifier: str, root: Path, part: str, registry, *, identity, shared
     return [
         ("its install record", lambda: _game_alone(root, edited=edited)),
         ("its chats' links", lambda: registry.forget_game_chats(identifier)),
+        contributions,
         deleted,
     ]
 
@@ -70,7 +73,11 @@ def _game_alone(root: Path, *, edited: bool) -> None:
     record = release.installed(root)
     if record is None:
         return
-    kept = {key: value for key, value in record.items() if key not in ("buildConsent", "testBuild", "sourceDigest")}
+    kept = {
+        key: value
+        for key, value in record.items()
+        if key not in ("buildConsent", "testBuild", "sourceDigest", "baseArchive", "otherFiles")
+    }
     kept["mode"] = "game"
     kept["fingerprint"] = None if edited else release.installed_digest(root, mode="game")
     _rewrite_install(root, kept)

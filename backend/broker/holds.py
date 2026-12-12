@@ -42,13 +42,15 @@ class GameHolds:
         if request.get("op") == "release_game":
             self.release_hold(root)
         else:
-            self.take_hold(root)
+            self.take_hold(root, close_idle=request.get("closeIdle") is True)
         return {"ok": True}
 
-    def take_hold(self, root: str, *, seconds: float = HOLD_SECONDS) -> None:
+    def take_hold(self, root: str, *, seconds: float = HOLD_SECONDS, close_idle=False) -> None:
         """Holds are exclusive. The worker of a conversation that no longer owns a game it had as its workspace (Stop
         editing) is closed first, once its work has settled, so it does not keep the game busy."""
         broker = self.broker
+        if close_idle:
+            self._close_idle_selection(root)
         self._close_detached(root)
         with broker.lanes.lock:
             if broker.lifecycle.retiring:  # it waits for the holds it has; a new one waits for the next broker
@@ -76,6 +78,14 @@ class GameHolds:
                 # A parked root must remain visible to refuse_held until the swap is finished.
             held[root] = time.monotonic() + seconds
         broker.trace(event="game_held", root_name=os.path.basename(root))
+
+    def _close_idle_selection(self, root):
+        """A reviewed in-chat build or sync may release an idle engine. Preserve the bound conversation."""
+        lanes = self.broker.lanes
+        with lanes.lock:
+            selected = [lane for lane in lanes.by_owner.values() if lane.selected_root == root and not lane.inflight]
+        for lane in selected:
+            self.broker.controller.close_lane_if_idle(lane, reviewed_root=root)
 
     def _close_detached(self, root: str) -> None:
         broker = self.broker

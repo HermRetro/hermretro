@@ -71,7 +71,7 @@ class Installing(CPayload):
         result = self.install(link)
         root = Path(result["root"])
         self.assertEqual((result["mode"], result["testBuildDue"]), ("game+source", True))
-        self.assertEqual(files(root), sorted([*C_FILES, "assets/engine/engine.json"]))
+        self.assertEqual(files(root), sorted([*C_FILES, "assets/engine/engine.json", ".hermretro/source-base.zip"]))
         card = self.card(root)
         self.assertEqual((card["kind"], card["format"], card["rom"]), ("gbdk", 2, "build/game.gbc"))
         self.assertEqual(project.game_kind(root), "gbdk")

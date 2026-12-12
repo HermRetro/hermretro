@@ -7,6 +7,9 @@ import { Games, InstallButton } from './games-page.js'
 import { INSTALL_CSS } from './install/install.css.js'
 import { watchJobs } from './install/use-jobs.js'
 
+export { running, startJob, useJobs, useStarted } from './install/use-jobs.js'
+export { GithubSetup } from './share/github-setup.jsx'
+
 export const GAMES_PAGE = {
   id: 'games',
   label: 'Games',
