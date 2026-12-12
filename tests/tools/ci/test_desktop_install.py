@@ -67,10 +67,10 @@ class DesktopInstall(unittest.TestCase):
     def test_rc_uses_an_anonymous_tag_clone_and_pins_desktop_review(self):
         sha = "a" * 40
         with patch.object(subprocess, "run") as run:
-            self.assertEqual(desktop.main(["--tag", "v0.0.17-rc.1", "--expected-sha", sha]), 0)
+            self.assertEqual(desktop.main(["--tag", "v87.43.17-rc.1", "--expected-sha", sha]), 0)
         clone, check = run.call_args_list
         self.assertEqual(
-            clone.args[0], ["git", "clone", "--depth=1", "--branch", "v0.0.17-rc.1", desktop.PUBLIC, "hermretro"]
+            clone.args[0], ["git", "clone", "--depth=1", "--branch", "v87.43.17-rc.1", desktop.PUBLIC, "hermretro"]
         )
         self.assertEqual(clone.kwargs["env"], check.kwargs["env"])
         self.assertEqual(check.args[0][-2:], [(clone.kwargs["cwd"] / "hermretro").as_uri(), sha])

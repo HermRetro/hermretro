@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# Only automatic rehearsals of the same PR share a group. Keep candidates and retries independent.
+concurrency:
+  group: release-qualification-${{ (github.run_attempt == 1 && github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   revisions:
     name: Candidate revisions

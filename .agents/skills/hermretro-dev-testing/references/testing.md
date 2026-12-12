@@ -239,6 +239,8 @@ for the whole account), and waiting for one was most of a run's time.
   a required one), without the macOS unit tests: the one test of those workflows before they land.
 - **Release qualification** (`release.yml`) has read-only access. A workflow pull request rehearses it, including
   the whole Intel suite beside the three jobs (`author`, `compiler`, `repeat+play`). All acceptance IDs must match.
+  A new automatic rehearsal cancels the previous one on the same pull request. Each candidate push and manual
+  retry runs in its own group, so neither can interrupt another run.
   Apple Silicon runs the whole suite. A candidate also needs Linux CI with the exact upgrade baseline and either
   successful Apple Silicon unit and engine tests from that commit or a fresh run. The gate reads the individual
   jobs and attempts, including both Intel unit groups. It reports queue and job times and setup times where
@@ -249,15 +251,63 @@ for the whole account), and waiting for one was most of a run's time.
   process. It substitutes host services and a scripted chat. It does not sign into a provider or use a device.
   For a public stable release, add `--github --expected-sha SHA`. For an RC, use `--tag TAG --expected-sha SHA`
   to test the public tag through a detached checkout.
-- **A release** (`tools/release.py`) needs two green runs on its commit: CI's push run, and the full run, which it
-  starts by hand on that commit when there is none (`gh workflow run nightly.yml --ref dev`) and waits for. So no
-  release ships untested on macOS. To test a published release separately, dispatch `nightly.yml` on its version tag
+- **A release** (`tools/release.py`) requires the Linux CI jobs and qualification on the same SHA.
+  A cancelled dev push gets a dispatch of CI on the frozen branch. The controller verifies the published
+  upgrade baseline, full workflow identities, job results and run attempts. To test a published release separately, dispatch `nightly.yml` on its version tag
   once that tag contains this workflow. A run started by hand tests the dispatched SHA and upgrades it from the
   preceding published stable release, not from itself or from a moving `dev`. Read back the run ID and verify
   `headSha` against the tag.
 
 The single required check is **All checks pass**. Its summary page lists each job's result and whether job `gate`
 (for a fork, job `finish`) said the change needs the real engine.
+
+### Preparing, publishing and recovering a release
+
+Only when the owner requests it. The owner command uses git, gh and Python. The public install needs npm, Node
+and a Hermes runtime with Desktop sources. `HERMES_SOURCE` can point at the matching Hermes checkout.
+
+1. `python tools/release.py start` opens a patch version PR when needed. Use `start --rc` for a prerelease.
+   After the version PR merges, repeat start with the same options. It claims one candidate branch on the
+   exact merge commit and a leased `release-control` journal on origin in a single push. A new dev push cannot
+   change that candidate. Another checkout reads the same journal. A candidate pins the previous stable commit,
+   both Hermes revisions and the version. The workflow has only read access. The journal holds identifiers
+   and digests of the supplied text and generated draft. Never store private information in release notes.
+   For an ordinary release the version change must be unique on the first-parent path from main to dev. For an ambiguous change or a
+   correction after an RC or abandonment, use `start --sha FULL_COMMIT` with the reviewed dev commit.
+2. `python tools/release.py status` is read-only. `python tools/release.py prepare --wait` waits for non-PR checks,
+   verifies their job lists and records the run IDs and attempts. Start also accepts `--wait`. Exit 2 means
+   a PR or checks are pending. Before the draft is created, pass `--highlights`, `--actions`, `--limitations`
+   or `--testing` with text for the release. The default testing section identifies the unrun interactive checks.
+   If checks are pending or no draft reached GitHub, repeat the same text options when resuming. If GitHub
+   already created the draft, plain prepare checks its digest and resumes without recreating the draft.
+   Read the draft. The complete changes are linked and the feature and fix bullets feed the plugin's update view.
+3. `python tools/release.py publish TAG --hermes-python /absolute/path/to/python` (or set `HERMES_RUNTIME_PY`).
+   It prepares a fresh Desktop harness from the frozen SHA, checks the draft, evidence and refs again, then
+   atomically advances main and creates the absent tag. An RC only creates its tag. An anonymous Desktop install
+   must return the expected SHA before publication. Stable verifies the public default URL, RC the public tag.
+   A failure here leaves main and the tag promoted. Repeat publish with the same tag to finish the draft.
+   The final read checks the published notes, target, tag, main and latest stable release before retiring the branch.
+4. A failed check blocks publication. For an explicit runner setup failure on the first attempt, `prepare --retry-infra`
+   reruns only failed jobs once. Other failures require investigation. If a cancelled dev run left only
+   Release ready failing, wait for replacement Linux CI, confirm the reason and retry that job alone.
+   `refresh TAG` accepts a new successful attempt of the same runs after the draft exists. Read the draft again.
+   To reject a candidate, inspect and discard any unpromoted draft before running `abandon TAG`. For a failed
+   public install after promotion, `abandon TAG` preserves the exposed tag, main and unpublished draft. A stable
+   correction must advance main by one patch. Linux CI tests upgrades from the last published stable commit.
+   Never publish a retired draft. A code defect needs a fix through dev and fresh qualification.
+5. For a bad published release or a retired stable promotion, `python tools/release.py recover GOOD_TAG` proposes a new patch through a dev PR.
+   It restores the known-good runtime, committed bundles, engine and manifest while retaining current release tools
+   and checks. Review the runtime diff, upgrade compatibility and any intervening data migrations. Require all
+   checks and the usual release process on that higher version. Never rewrite a published release.
+   An open recovery PR blocks start. Once merged, its commit takes precedence over an earlier version bump.
+   Preserve the generated source tag and SHA in the PR summary. Start checks them against the published release
+   and compares the merged runtime with that source. Only the patch version may differ. If a change slipped in
+   during review, reconcile it through dev and use `start --sha FULL_COMMIT` with the exact corrected revision.
+   The journal records the source, recovery PR, merge and any reconciliation. Upgrade tests still use the last
+   published stable release. The update view lists the verified restore and changes after it.
+
+`python -m unittest tests.tools.test_release` rehearses the remote journal and atomic ref changes against
+disposable bare repositories. The GitHub API and public Desktop installation are simulated there.
 
 ### When the night fails
 

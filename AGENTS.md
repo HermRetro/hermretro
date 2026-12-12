@@ -78,7 +78,8 @@ CI runs the same checks on Linux plus CLI and Desktop Git installs, the update f
 for a pull request when it touches `backend/`, `engine/` or the toolchain, for a push to `dev` always. macOS (Apple
 Silicon and Intel) and the newest Hermes run each night and on a release's commit, and on a pull request only when
 it changes the workflows that run them. The nightly also installs the public GitHub URL anonymously.
-Release qualification compares parallel and sequential acceptance coverage on workflow pull requests. It checks
+A new release rehearsal cancels the previous automatic rehearsal of the same pull request. Frozen candidates
+and manual retries run independently. Qualification compares parallel and sequential acceptance coverage. It checks
 the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
 `--tag TAG --expected-sha SHA` in place of `--github`.
@@ -89,6 +90,18 @@ Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flak
 
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, use `--bounded` from a shared agent session.
 It also takes named checks or `full`, and applies the same limits to test-owned Python, Node, broker and compiler processes.
+
+### Releasing
+
+Only at the owner's request. Run `python tools/release.py start` (or `start --rc`) and merge the version PR once
+its checks pass. Repeat start after that merge. `prepare --wait` resumes the frozen candidate and produces a draft,
+`status` reads the journal, and `publish TAG --hermes-python /absolute/path/to/python` promotes and publishes
+the reviewed draft. Exit 2 means waiting. Only the publish step can advance main. Never retag or move main back.
+Use `abandon TAG` to retire an unpublished candidate. A rejected promotion needs a higher patch, which can be
+proposed through dev with `recover GOOD_TAG`. Use `start --sha FULL_COMMIT` to pick a reviewed correction.
+After a recovery PR, start checks the merged runtime against the source tag, allowing the patch version change.
+Resolve any differences through dev before generating recovery notes.
+See the testing guide for the checks and recovery.
 
 ## Rules that protect users
 
