@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -99,19 +99,26 @@ class Trial:
     game: Path
     kind: str | None = None
     attempts: dict[str, Attempt] = field(default_factory=dict)
-    stops: dict[str, str] = field(default_factory=dict)
+    requests: dict[tuple[str, str], deque[tuple[int, str | None]]] = field(default_factory=dict)
     build_path: str | None = None
     latest: str | None = None
 
-    def request(self, call_id: str, args: dict) -> None:
-        # A status lookup can return the same outcome as a stop. An ambiguous call id proves neither.
-        if call_id in self.stops:
-            self.stops[call_id] = ""
-        elif call_id:
+    def request(self, origin: str, call_id: str, slot: int, args: dict) -> None:
+        # Status lookups can return the same outcome as a stop. Keep their place in the sequence too.
+        if call_id:
             outcome = args.get("outcome")
-            self.stops[call_id] = outcome if args.get("action") == "stop" and outcome in ("passed", "failed") else ""
+            stop = outcome if args.get("action") == "stop" and outcome in ("passed", "failed") else None
+            self.requests.setdefault((origin, call_id), deque()).append((slot, stop))
 
-    def observe(self, tool: str, call_id: str, result: dict, build: int, rom: str | None) -> None:
+    def requested_stop(self, origin: str, call_id: str, slot: int) -> str | None:
+        """A provider can reuse a call id. Only one request between consecutive receipts is unambiguous."""
+        pending = self.requests.get((origin, call_id))
+        preceding = []
+        while pending and pending[0][0] < slot:
+            preceding.append(pending.popleft()[1])
+        return preceding[0] if len(preceding) == 1 else None
+
+    def observe(self, tool: str, outcome: str | None, result: dict, build: int, rom: str | None) -> None:
         data = decoded(result.get("structuredContent"), dict)
         if tool == "chromatic_project_select":
             self.kind = next(
@@ -119,13 +126,15 @@ class Trial:
             )
         elif tool == "chromatic_rom_build":
             self.build_path = data.get("outputPath")
-        elif tool == "chromatic_emulator_run":
+        elif tool in ("chromatic_emulator_run", "chromatic_emulator_replay"):
             recording = decoded(data.get("recording"), dict)
             session, path = recording.get("sessionId"), recording.get("recordingPath")
             if recording:
                 self.latest = session
+            # A recorded replay supersedes the previous run but cannot establish a manual verdict.
             if (
-                self.kind
+                tool == "chromatic_emulator_run"
+                and self.kind
                 and rom
                 and isinstance(session, str)
                 and isinstance(path, str)
@@ -140,8 +149,10 @@ class Trial:
                 return
             if data.get("status") == "archived" and data.get("originalPath") == attempt.original:
                 attempt.archive = data.get("archivePath")
+            elif data.get("status") == "restored" and data.get("recordingPath") == attempt.original:
+                attempt.archive = None
             elif (
-                (outcome := self.stops.get(call_id))
+                outcome
                 and attempt.build == build
                 and data.get("recordingPath") == attempt.original
                 and data.get("outcome") == outcome
@@ -155,30 +166,37 @@ class Trial:
         runs = [(a, a.inputs(self.game)) for a in self.attempts.values()]
         counts = Counter(a.stop["outcome"] if route else "unknown" for a, route in runs)
         result = Evidence(f"{counts['passed']} passed, {counts['failed']} failed, {counts['unknown']} unknown")
-        last, inputs = runs[-1]
-        if not (self.kind and finished and inputs and last.build == builds and self.latest == last.stop["sessionId"]):
+        if not self.kind or not finished or not any(a.build == builds and route for a, route in runs):
             return result
         try:
-            if current_build(self.game)["sha256"] != last.rom:
-                return result
+            current = current_build(self.game)["sha256"]
         except (BenchError, OSError):
             return result
 
-        outcome, end = last.stop["outcome"], last.stop["totalFrames"]
-        result.final = f"{outcome} ({end} frames)"
-        if outcome == "passed":
-            before = [
-                (a.stop["totalFrames"], route)
-                for a, route in runs
-                if route and a.rom != last.rom and a.stop["outcome"] == "failed"
+        before, passed = [], []
+        for attempt, route in runs:
+            if not route:
+                continue
+            outcome, end = attempt.stop["outcome"], attempt.stop["totalFrames"]
+            if attempt.build == builds and attempt.rom == current:
+                if self.latest == attempt.stop["sessionId"]:
+                    result.final = f"{outcome} ({end} frames)"
+                if outcome == "passed":
+                    passed.append((end, route))
+            elif attempt.rom != current and outcome == "failed":
+                before.append((end, route))
+
+        # Each failed attempt counts once, even if several later traversals repeated it.
+        if before and passed:
+            matches = [
+                frames
+                for frames, route in before
+                if any(
+                    frames <= end and route == {f: b for f, b in inputs.items() if f <= frames}
+                    for end, inputs in passed
+                )
             ]
-            if before:
-                matches = [
-                    frames
-                    for frames, route in before
-                    if frames <= end and route == {f: b for f, b in inputs.items() if f <= frames}
-                ]
-                result.repeated = f"{len(matches)}/{len(before)} failed runs"
-                if matches:
-                    result.repeated += f" (longest {max(matches)} frames)"
+            result.repeated = f"{len(matches)}/{len(before)} failed runs"
+            if matches:
+                result.repeated += f" (longest {max(matches)} frames)"
         return result

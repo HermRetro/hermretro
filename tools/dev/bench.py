@@ -387,16 +387,20 @@ def report(
     found.cost += found.subagent_cost
     sessions = (*own, *theirs)
     # Stored messages, not the session's counts: those count only what is still active after a compaction.
-    for (tool_calls,) in unique(db, sessions, "assistant", "tool_calls", "tool_calls IS NOT NULL"):
+    for slot, origin, tool_calls in unique(
+        db, sessions, "assistant", "slot, origin, tool_calls", "tool_calls IS NOT NULL"
+    ):
         for call_id, tool, arguments in identified_calls(tool_calls):
             if trial and tool == "chromatic_emulator_recording":
-                trial.request(call_id, arguments)
+                trial.request(origin, call_id, slot, arguments)
             source = reads_source(arguments)
             found.steps += tool == "chromatic_emulator_step"
             found.source_commands += tool == "terminal" and source
             found.source_reads += tool in SOURCE_READERS and source
             found.restores += tool == "chromatic_emulator_checkpoint" and arguments.get("action") == "restore"
-    for tool, content, call_id in unique(db, sessions, "tool", "tool_name, content, tool_call_id"):
+    for slot, origin, tool, content, call_id in unique(
+        db, sessions, "tool", "slot, origin, tool_name, content, tool_call_id"
+    ):
         found.tool_calls += 1
         result = tool_result(content)
         code = error_code(tool, result)
@@ -409,11 +413,12 @@ def report(
             built = decoded(decoded(result.get("structuredContent"), dict).get("rom"), dict).get("sha256")
             found.rom = found.rom if code else built
         found.presented |= tool == "chromatic_present_game" and not code
-        if not code:
-            if trial:
-                trial.observe(tool, call_id, result, found.builds, found.rom if found.last_build == "ok" else None)
-            else:
-                found.kind = made_kind(tool, result) or found.kind
+        if trial:
+            outcome = trial.requested_stop(origin, call_id, slot) if tool == "chromatic_emulator_recording" else None
+            if not code:
+                trial.observe(tool, outcome, result, found.builds, found.rom if found.last_build == "ok" else None)
+        elif not code:
+            found.kind = made_kind(tool, result) or found.kind
         if tool == "chromatic_playtest" and isinstance(result.get("checks"), list):
             found.playtests.append(result)
         # What came back, not what was asked: a refused or unchanged page, or an unknown or repeated name, returns none.

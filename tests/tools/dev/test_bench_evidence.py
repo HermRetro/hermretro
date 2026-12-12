@@ -21,6 +21,7 @@ class EvidenceTest(Fixture):
         self.folder = isolated_home(self).base / "trial"
         self.game = make_c_game(self.folder, "game")
         self.rom = self.game / "build/game.gbc"
+        self.reuse_ids = False
         self.session(ended=1100, reason="cli_close")
         self.record = {"kind": "gbdk", "games": {"repair-gbdk": {"session": SESSION, "exit": 0}}}
         bench.write_record(self.folder, self.record)
@@ -28,12 +29,12 @@ class EvidenceTest(Fixture):
 
     def receipt(self, name, request=None, **data):
         tool = "chromatic_" + name
-        identifier = str(uuid.uuid4())
+        identifier = "call_0" if name == "emulator_recording" and self.reuse_ids else str(uuid.uuid4())
         if request:
             wrapped = call("tool_call", {"calls": [{"name": tool, "arguments": request}]})
             wrapped["id"] = identifier
             self.message("assistant", tool_calls=json.dumps([wrapped]))
-        self.tool(tool, {"structuredContent": data}, tool_call_id=identifier)
+        self.tool(tool, {"structuredContent": data}, tool_call_id=identifier, tool_call_uid=str(uuid.uuid4()))
 
     def build(self, data):
         self.rom.write_bytes(data)
@@ -117,6 +118,75 @@ class EvidenceTest(Fixture):
         generic = bench.reports(self.home, ids=[SESSION])[SESSION[:14]]
         self.assertIsNone(generic.repair)
         self.assertIsNone(generic.kind)
+
+    def test_recorded_replay_supersedes_a_manual_pass_but_does_not_count_as_manual(self):
+        self.build(b"game")
+        self.play()
+        replay = {"sessionId": "new", "recordingPath": str(self.game / "artifacts/replay")}
+        self.receipt("emulator_replay", romSha256=self.sha, recording=replay)
+        self.receipt(
+            "emulator_recording", {"action": "stop", "outcome": "failed"}, **replay, status="failed", outcome="failed"
+        )
+        report = self.report().repair
+        self.assertEqual(report.final, "unknown")
+        self.assertEqual(report.recordings, "1 passed, 0 failed, 0 unknown")
+
+    def test_separate_retests_count_once_each_even_when_the_final_traversal_differs(self):
+        self.build(b"original")
+        self.play("failed", buttons="left")
+        self.play("failed", buttons="right")
+        self.play("failed", buttons="up")
+        self.build(b"intermediate")
+        self.play(buttons="up")
+        self.build(b"fixed")
+        self.play(buttons="left")
+        self.play(buttons="right")
+        self.play(buttons="right")
+        self.play(buttons="a", frames=10)
+        result = self.report().repair
+        self.assertEqual(result.repeated, "2/3 failed runs (longest 5 frames)")
+        self.assertEqual(result.final, "passed (11 frames)")
+        self.play("failed", buttons="up")
+        result = self.report().repair
+        self.assertEqual(result.final, "failed (5 frames)")
+        self.assertEqual(result.repeated, "2/3 failed runs (longest 5 frames)")
+
+    def test_reused_call_id_pairs_each_stop_and_status_with_its_own_result(self):
+        self.reuse_ids = True
+        self.build(b"original")
+        self.play("failed")
+        self.build(b"fixed")
+        self.play()
+        result = self.report().repair
+        self.assertEqual(result.recordings, "1 passed, 1 failed, 0 unknown")
+        self.assertEqual(result.repeated, "1/1 failed runs (longest 5 frames)")
+
+    def test_only_an_unanswered_request_in_the_same_session_makes_the_pair_ambiguous(self):
+        self.session("child", started=1010.0, ended=1050.0, parent=SESSION, config={"_delegate_from": SESSION})
+        self.reuse_ids = True
+        self.build(b"game")
+        request = call("chromatic_emulator_recording", {"action": "status"})
+        request["id"] = "call_0"
+        self.message("assistant", session="child", tool_calls=json.dumps([request]))
+        self.play()
+        self.assertEqual(self.report().repair.final, "passed (5 frames)")
+        self.message("assistant", tool_calls=json.dumps([request]))
+        self.play()
+        self.assertEqual(self.report().repair.final, "unknown")
+
+    def test_restored_archive_uses_the_original_path_and_rechecks_its_journal(self):
+        self.build(b"game")
+        path = self.play(archived=True)
+        mapping = json.loads((path.parent / "mapping.json").read_text())
+        original = Path(mapping["originalPath"])
+        original.rename(path.parent / "original-reference")
+        path.rename(original)
+        self.receipt(
+            "emulator_recording", {"action": "restore"}, **mapping, status="restored", recordingPath=str(original)
+        )
+        self.assertEqual(self.report().repair.final, "passed (5 frames)")
+        (original / "events.jsonl").write_text("broken")
+        self.assertEqual(self.report().repair.final, "unknown")
 
     def test_shorter_route_or_different_button_is_not_a_repeat(self):
         self.build(b"original")

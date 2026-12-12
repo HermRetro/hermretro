@@ -350,8 +350,9 @@ the seeded score.
 recorded outcomes. Keep the trial in place and use the same studio home. The report verifies the saved
 journals, including archives, against launches and explicit stops. It counts a repeat when a passing
 recording on the final build matches a failed run on another ROM from boot through its last frame,
-including releases and holds. A longer final run can repeat multiple earlier routes. Missing or invalid
-evidence stays unknown. Bound plan results, when present, are separate.
+including releases and holds. Count each earlier failure once across all passing runs of that build.
+Only the latest recording determines the final verdict. A recorded replay cannot supply a manual
+verdict. Missing or invalid evidence stays unknown. Bound plan results, when present, are separate.
 
 Score each seeded fault separately. In GB Studio the courier disappears facing up. In C the gold goal
 is invisible and pressing A at spawn wins from across the room. For each fault record three answers.

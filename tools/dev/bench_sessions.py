@@ -117,13 +117,15 @@ def unique(db: sqlite3.Connection, sessions: tuple[str, ...], role: str, columns
     that sits: for a tool result the first that is not one of Hermes's shortened forms (each starts with `[`, its own
     test for a summary stub), for tool calls the longest (Hermes cuts oversized arguments short). A tool result is one
     per call occurrence (`tool_call_uid`; a provider can reuse a `tool_call_id` later), else per `tool_call_id`;
-    anything else is one per `message_uid`."""
+    anything else is one per `message_uid`. Pair calls by their first message position and session
+    (`slot`, `origin`) even if a later copy has the fullest content."""
     stored = {column for _cid, column, *_ in db.execute("PRAGMA table_info(messages)")}
     call = ("tool_call_uid, " if "tool_call_uid" in stored else "") + "tool_call_id, "
     key = f"COALESCE({call if role == 'tool' else ''}message_uid, id)"
     full = "COALESCE(content, '') LIKE '[%', LENGTH(COALESCE(tool_calls, '')) DESC, id"
     return db.execute(
         f"SELECT {columns} FROM (SELECT *, MIN(id) OVER (PARTITION BY {key}) AS slot,"
+        f" FIRST_VALUE(session_id) OVER (PARTITION BY {key} ORDER BY id) AS origin,"
         f" ROW_NUMBER() OVER (PARTITION BY {key} ORDER BY {full}) AS copy"
         f" FROM messages WHERE session_id IN ({', '.join('?' * len(sessions))}) AND role = ? AND {where})"
         " WHERE copy = 1 ORDER BY slot",
