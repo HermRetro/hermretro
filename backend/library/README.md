@@ -4,7 +4,7 @@ The studio gateway for games. Shared registry and project code lives in backend/
 
 ## What it adds
 
-- RPCs (`rpcs.py`): `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `build` (the player/captures/skins RPCs live in `backend/player/rpcs.py`); and, the studio profile only, `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_updates`, `game_jobs` (`install/install_rpcs.py`), `game_delete` (`delete_rpcs.py`) `game_share`, `game_share_setup` (`publish/share_rpcs.py`) and `device_install` (`device_rpcs.py`).
+- RPCs (`rpcs.py`): `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `build` (the player/captures/skins RPCs live in `backend/player/rpcs.py`); and, the studio profile only, `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs` (`install/install_rpcs.py`), `game_delete` (`delete_rpcs.py`) `game_share`, `game_share_setup` (`publish/share_rpcs.py`) and `device_install` (`device_rpcs.py`).
 - Tools (`tools.py`): `chromatic_present_game`, `chromatic_game_info`, `chromatic_playtest` (in `workflow/playtest_tools.py`:
   binds test-plan checks to recordings and replays them through the engine), `chromatic_build_report` (in
   `workflow/report_tools.py`, held to the game's test plan and the last playtest run by `workflow/report_plan.py` and `backend/catalog/plan_checks.py`,
@@ -44,8 +44,7 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
 
 ## Installing a game from a link
 
-`install/installs.py` installs a published game from a link and updates it, the way Hermes installs a plugin from git (written
-again here: Hermes's helpers are not plugin API). The Games page reaches it through `install/install_rpcs.py` (below), passing
+`install/installs.py` installs a reviewed game from a link or a local import. The Games page reaches it through `install/install_rpcs.py` (below), passing
 `workers=game_workers.BrokerWorkers()`.
 
 - **Links** (`install_source.resolve`): `owner/repo`, `owner/repo/sub/dir`, `owner/repo#sub/dir`, a GitHub page or
@@ -57,20 +56,22 @@ again here: Hermes's helpers are not plugin API). The Games page reaches it thro
   its branch. A source read back from an install record is checked again the same way before git sees it.
 - **Same source** is the same repository and folder in it (`Source.canonical`: no branch, user name or `.git`); the
   branch may differ, and a reinstall from another branch updates the game to the branch reviewed.
-- **git** (`install_git`) never prompts and never reads the user's git configuration, hooks, credential helpers or
-  `GIT_*` settings; every step has a timeout and its output is capped. A GitHub URL refused anonymously is tried once
-  more with the user's token (`GITHUB_TOKEN`, `GH_TOKEN`, else `gh auth token --hostname github.com`) as a one-shot
-  header in git's environment, never in its arguments or a file, with redirects off. `ls-remote` runs in a
-  temporary folder, never inside a checkout.
-- **A fetch** (`install_steps.fetch`) is shallow and partial (`--filter=blob:limit=20m`, `--no-checkout`). Its tree
+- **GitHub** (`install_github`) resolves the default branch or longest matching ref and downloads a ZIP for that
+  commit. Public requests need no Git or sign-in. After a refusal users can request an account list, then select
+  a login for this preview. The archive redirect to codeload gets no authorization header. Update checks stay anonymous.
+- **Imports** (`import_files`, `install_archive`) take sequential chunks of browser-selected files, capped at 64 MiB.
+  A ZIP or folder contains a HermRetro project. A standalone ROM gets a card with a content-based id and a local
+  checksum. A local source records a label and content revision and never enters the update queue.
+- **Git** (`install_git`) handles SSH and local test repositories with interactive prompts disabled.
+- **A Git fetch** (`install_steps.fetch`) is shallow and partial (`--filter=blob:limit=20m`, `--no-checkout`). Its tree
   is listed first (`install_git.tree`) and refused before checkout for a link, a submodule, a file over 20 MB (or left
   out by the filter), more than 5000 files or 50 MB, or two paths that are one on a Mac's disk (letter case, Unicode
   spelling); then its card is read (`NOT_INSTALLABLE` for any of these: both modes stop).
 - **A reviewed fetch**: a gateway can reuse the raw payload it inspected, or that an update's question fetched, for
-  that exact transport URL, branch, subfolder and commit. A link's confirmation, and a choice whose payload is no
-  longer cached, check the remote tip first; a choice with cached files reads no remote. It copies the archive into
-  private staging, verifies the copy's SHA-256 against its in-memory inventory and runs the usual payload checks there.
-  A cache miss uses the shallow fetch. The cache under `<hermretro home>/install-reviews/` keeps up to eight
+  that exact transport URL, branch, subfolder and commit. GitHub and local confirmations require that exact preview.
+  Failure to retain either preview or an update choice returns `PREVIEW_UNAVAILABLE`. Expiry asks for a new
+  preview. A Git confirmation checks the remote tip. The gateway copies the archive into private staging, verifies the copy's SHA-256 against its in-memory inventory and runs the usual payload checks there.
+  A Git cache miss uses the shallow fetch. The cache under `<hermretro home>/install-reviews/` keeps up to eight
   archives and 128 MiB for up to ten minutes of reuse. One gateway thread removes expired archives while idle and
   retries filesystem failures. Studio startup sweeps expired archives, interrupted writes and pending deletions. A
   copy holds a claim until staged.
@@ -92,6 +93,8 @@ again here: Hermes's helpers are not plugin API). The Games page reaches it thro
   part. The review archive keeps every entry of the winning kind's names, so its copy is checked the same way.
   Everything else (`build/web`, other build output, notes, another machine's `.hermretro/`) is left behind and
   deleted: no fetched browser code is ever served, the playable copy is made again here.
+- **Unbuilt Source** needs an explicit `sourceAvailable: true`, `romAvailable: false`, no ROM fields and a project.
+  The shelf offers no ROM repair for it. A valid unbuilt project can be restored by Go back.
 - **The check** (`install_check.check(game, mode)`, `cartridge.inspect`): a `game.json` of at most 64 KB with a game
   id and a title, a `format` this hermretro reads (`layout.FORMAT_VERSION`; newer is `NEWER_FORMAT`), a ROM at
   `build/game.gb[c]` that a Chromatic cartridge can hold (32 KiB times a power of two up to 8 MiB, matching its
@@ -105,7 +108,7 @@ again here: Hermes's helpers are not plugin API). The Games page reaches it thro
 - **`inspect(link)`** answers what the link holds (title, id, version, format, `author`, `licence`, cover, README,
   `containsCode`, `needsBuildConsent`, `plugins`, the games that already have its id with their library `id`,
   `mode`, `ref` and `commit`) with the exact `commit` and `source` (`{canonical, url, ref, subdir}`), and `modes`:
-  `{game: REPORT, "game+source": REPORT | null}` (null without an entry named like a project file), each `REPORT` `{ok, problems, size}`
+  `{game: REPORT, "game+source": REPORT | null}` (null without an entry named like a project file), each `REPORT` `{ok, problems, size, files}`
   checked on a copy of that mode's payload, so a good ROM with a broken project still installs alone. `ok` false
   (with `problems`) when the link holds no game this hermretro reads. `conflict`, for the same game from another
   source: the game the user has (`holder`: `{id, title, root}`) and, for each mode that installs, what Overwrite would
@@ -118,7 +121,7 @@ again here: Hermes's helpers are not plugin API). The Games page reaches it thro
   here from the commit installed; `allow_build=True` (also on an update, and on installing the same commit again) is
   the user's consent, and then it is built at once. The page never sends it.
 - **One id per machine**: installing a game the library has from the same source is an update, in the mode it was
-  installed in (another is `MODE_DIFFERS`); from another source it installs only as the user chose (`conflict`,
+  installed in unless a reviewed preview explicitly switches mode; from another source it installs only as the user chose (`conflict`,
   `install/install_conflict.py`; none is `ALREADY_HAVE`), once the incoming game is fetched, checked and staged. **Rename**
   makes it a game of its own (`install_swap.make_own`, as Keep both does: a new id, `remixOf`, the install record kept
   as `imported.json`) titled as the user chose (a title another library game has, letter case aside as
@@ -168,9 +171,8 @@ again here: Hermes's helpers are not plugin API). The Games page reaches it thro
   game written in C's source, handed to a compiler that is not confined to it), so it waits for the
   user's consent, `install.json`'s `buildConsent: {commit, digest, at}` for the commit installed and the digest of its
   source as installed (`sourceDigest`; an update asks again, the user's own edits since do not). A remix of it is
-  built only with the consent in its `imported.json`, by the same check. The page has no consent step: a
-  `game+source` install plays its checked ROM and can be edited in its chat, and `rom_build` stays refused
-  (`BUILD_NOT_ALLOWED`). Once allowed, `BrokerWorkers.test_build` builds it once in the broker (`test_build`), under
+  built only with the consent in its `imported.json`, by the same check. Build ROM previews the current identity, commit and build
+  input digest. The broker rechecks them under its hold and folder lock before recording approval. Once allowed, `BrokerWorkers.test_build` builds it once in the broker (`test_build`), under
   an exclusive hold and the game's folder lock, which records `testBuild: {sha256, commit, matches, t}` (`matches`:
   the ROM it was installed with, the author's `romSha256` the install checked, never what `game.json` says now) and
   an ordinary `lastBuild`, so it can be presented like a build in its chat. Builds are repeatable, so the same source
@@ -192,9 +194,9 @@ again here: Hermes's helpers are not plugin API). The Games page reaches it thro
    commit the user read. Every question, including one an edit made during the fetch asks when comparing, keeps what
    it fetched in the review cache, and the choice's run installs exactly that commit (`BAD_COMMIT` when `expect` has
    none), reading no remote, even when the branch has moved since; both wait up to ten seconds for a cache another
-   inspection is using. Once the cache no longer holds it, the run fetches that commit again (`SOURCE_MOVED` when the
-   branch moved). `keep_mine` changes nothing and fetches nothing. Then the
-   checks, in the recorded mode (a `game+source` install whose repository dropped its source is `NO_SOURCE`, and stays
+   inspection is using. A missing GitHub or local preview returns `PREVIEW_EXPIRED`. Only Git transports can
+   fetch the commit again (`SOURCE_MOVED` when the branch moved). `keep_mine` changes nothing and fetches nothing.
+   Checks use the reviewed mode when changing contents, otherwise the recorded mode (a `game+source` install whose repository dropped its source is `NO_SOURCE`, and stays
    as it is).
 4. **Reserving** (below): use the baseline's game id before reading the folder again. `GAME_BUSY` changes nothing.
 5. **Comparing**: the baseline read again under the reservation, and `expect`: any difference is `CHANGED` (a staged
@@ -210,17 +212,24 @@ it as `<name> (yours)` (`install_carry`). It drops the game's recorded build. A 
 refused (`ANOTHER_GAME`), and so is a version of the other kind (`KIND_DIFFERS`: the installed version's recorded
 `kind`, whatever the user changed since, against the incoming version's, by its project file and its card: a game
 keeps its kind), before any folder is swapped. **Reinstall** (`repair=True`) puts a deleted ROM back: when the branch is still at the
-recorded commit it installs it again in the recorded mode (skipping the "unchanged" answer) and keeps no previous
-version. When the branch moved, Reinstall rechecks the selected installation under the game and path locks.
+recorded commit, a matching reviewed payload can supply just the missing ROM. Switching branches uses the
+normal update and edit choices even if both branches point to that commit. Local imports can still restore
+from a renamed package with identical contents. The restore checks the recorded checksum and leaves edits
+and previous versions intact. A remote restore records the observed branch tip for update checks. The shelf
+and `chromatic_present_game` compare the current GB Studio build inputs with the digest recorded for the
+packaged ROM, even when the ROM was restored after an edit. The shelf reuses the digest while the paths
+and file stamps match. The emulator can still play the verified ROM. When the branch moved, Reinstall rechecks the selected installation under
+the game and path locks.
 If the installation still matches, it returns `MOVED` and records the tip so Update shows at once. If another
 action changed the selection while Reinstall staged the files, it returns `CHANGED`.
 
 **`go_back(root, workers=, choice=, expect=)`** restores the previous version (`install_previous.previous`: the slot
-must be this game's id, source and mode, with a ROM the shell can play, else `NO_PREVIOUS`; of the game's own kind,
+must match the identity, source and recorded mode transition, else `NO_PREVIOUS`; of the game's own kind,
 else `KIND_DIFFERS`): its ROM, its files and
 its build record (the slot's `lastBuild`, only while its `sha256` is the restored ROM's and its `sources` the restored
-`source_digest`). Save states are carried with the user's files (the Desktop player serves none yet). An edited game
-asks first (`expect: {baseline, previous}`): Keep mine changes nothing, Take theirs drops the edits, Keep both makes
+`source_digest`). Save states are carried with the user's files (the Desktop player serves none yet). Go back asks first when the game has edits or
+the restore would remove source or a playable ROM. The choice is bound to the baseline, previous commit,
+version, mode and playability. Keep mine changes nothing, Take theirs drops the edits, Keep both makes
 the edited copy a remix and restores the slot. The newer version is deleted: going back runs one way, and Update
 fetches it again. The Go back RPC resolves the library path under its shared lock at admission and job startup.
 A replacement holding the lock answers `GAME_BUSY`. The job can only restore the game identity it was admitted for.
@@ -246,9 +255,9 @@ leaves at most an extra copy, in `recovered/` or the slot, never a lost file. A 
 with `kept: W` whenever `W` still holds anything of the user's; `SWAP_FAILED` ("nothing was changed") only when every
 move was undone.
 
-**Replace** (an update and Take theirs keep the old version for Go back; Reinstall keeps none; Go back's `incoming`
-is the slot, moved into `W` before anything else, so the user's files carried into it are in `W`, never in a slot a
-later update deletes):
+**Replace** keeps the old version for Go back on an update or Take theirs. A full Reinstall replaces the game
+without saving a previous version. Restoring just the missing ROM skips this swap entirely. For Go back, `incoming`
+is the slot, moved into `W` first so the user's files stay in `W` until the replacement succeeds.
 
 | Step | What it does | A gateway that stops after it leaves |
 |---|---|---|
@@ -296,13 +305,13 @@ place is not taken.
 Each downloaded game keeps at most one old version at `<games>/.hermretro-installs/previous/<id>/`: the old version's
 folder itself, once the update carried the user's files out of it, with its own `install.json` and its `slot.json`.
 After Take theirs it is the user's edited copy. An update retires the one before (Keep both too); Go back consumes it;
-a version without a ROM the shell can play is not kept. It holds the old payload and nothing of the user's, so it is
-at most one more copy of the game per game. `shelf.installed_from` shows it as `previous: {version, commit}`.
+a slot requires a verified ROM or an intentionally unbuilt source project. It holds the old payload and nothing of the user's, so it is
+at most one more copy of the game per game. `shelf.installed_from` shows it as `previous: {version, commit, mode, playable}`.
 
 ### The update check (`backend/catalog/install/install_updates.py`)
 
 `<library dir>/updates.json`, by game id: `{attemptAt, seen: {canonical, ref, commit, version, at} | null}`, changed
-under `updates.lock`. `start(registry)` (the `game_updates` RPC, when the Games page opens and hourly) takes
+under `updates.lock`. `start(registry)` (the `game_check_updates` RPC, when the Games page opens and hourly) takes
 `updates.batch.lock` without waiting (held: `checking: true`, nothing started) and checks, at most 4 at a time, each
 downloaded game whose `attemptAt` is more than 15 minutes old, writing `attemptAt` as it starts (so a failed check
 counts). A check that fails writes nothing else: an outage changes nothing. A result is kept only while its
@@ -310,7 +319,7 @@ counts). A check that fails writes nothing else: an outage changes nothing. A re
 an update and a Reinstall write what their own fetch saw by the same rule, its `at` when the fetch's remote answered
 (so installing 0.0.2 never hides a 0.0.3 seen since, even by a check while the update checked out, and a reviewed update on `beta` rebinds the entry at once). For HTTPS GitHub sources a commit not seen
 before has its version read from `raw.githubusercontent.com` at exactly that commit (`install_git.remote_card`: no
-redirects, 15 s, at most 64 KB + 1 read, the token in a header only when the anonymous read is refused), kept only
+redirects, 15 s, at most 64 KB + 1 read, anonymous even after a refusal), kept only
 when its card is this game's. The shelf reads only the cache: `install.update: {available, version, remoteVersion}`
 (`available` only when a successful check saw the record's branch at another commit), null when the cache cannot be
 read. Each change is told to the page as `plugin.hermretro.updates`. The factory reset deletes the cache with the

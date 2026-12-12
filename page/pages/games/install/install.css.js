@@ -1,16 +1,9 @@
-import { DISPLAY, MONO } from '#shared/styles/tokens.js'
+import { MONO } from '#shared/styles/tokens.js'
 
 export const INSTALL_CSS = `
 .cs-dl { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 .cs-dl-head { align-items: center; display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .cs-dl-title { font: 700 13px/1 ${MONO}; letter-spacing: .1em; margin: 0; text-transform: uppercase; }
-.cs-dl-link { align-items: center; display: flex; flex: 1 1 320px; gap: 8px; max-width: 560px; min-width: 0; }
-.cs-dl-link input { background: var(--ui-bg-secondary); border: 1px solid var(--ui-stroke-secondary); border-radius: 6px; color: var(--ui-text-primary); flex: 1; font: 12.5px ${MONO}; height: 30px; min-width: 0; padding: 0 10px; }
-.cs-dl-link input:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
-.cs-dl-review { align-items: start; background: var(--ui-bg-quaternary); border-radius: 8px; display: grid; gap: 16px; grid-template-columns: auto minmax(0, 1fr); max-width: 720px; padding: 14px; }
-.cs-dl-review .cover { height: 144px; image-rendering: pixelated; width: 160px; }
-.cs-dl-review h3 { font: 700 20px/1 ${DISPLAY}; letter-spacing: .03em; margin: 0; text-transform: uppercase; }
-.cs-dl-meta { color: var(--ui-text-tertiary); font: 11.5px ${MONO}; margin: 0; }
 .cs-dl-findings { color: var(--ui-text-secondary); display: flex; flex-direction: column; font-size: 12px; gap: 4px; margin: 0; padding-left: 16px; }
 .cs-dl-findings:empty { display: none; }
 .cs-dl-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 4px; }
@@ -21,5 +14,60 @@ export const INSTALL_CSS = `
 .cs-dl-changes { display: flex; flex-direction: column; gap: 12px; max-height: 50vh; overflow-y: auto; }
 .cs-dl-changes h4 { font: 700 11px/1 ${MONO}; letter-spacing: .08em; margin: 0 0 6px; text-transform: uppercase; }
 .cs-dl-changes ul { color: var(--ui-text-secondary); display: flex; flex-direction: column; font: 12px ${MONO}; gap: 2px; margin: 0; overflow-wrap: anywhere; padding-left: 16px; }
-@container (max-width: 520px) { .cs-dl-review { grid-template-columns: 1fr; } }
+.cs-download .cs-share-body {font-size:14px;}
+.cs-download .cs-share-game {gap:24px; padding:22px 0;}
+.cs-download .cs-share-game .cs-cart {width:132px;flex:none;}
+.cs-download .cs-share-title h3 {font-size:30px;line-height:1.12;margin:0 0 6px;}
+.cs-download .cs-share-title code {font-size:12px;}
+.cs-download .cs-share-title p {font-size:14px;color:var(--ui-text-primary);line-height:1.5;margin:11px 0 0;max-width:370px;}
+.cs-download .cs-share-title .meta {margin-top:11px;font:500 12px/1.45 ${MONO};color:var(--ui-text-secondary);}
+.cs-download .cs-share-title {flex:1;min-width:0}
+.cs-download .dl-origin,.cs-download .dl-plain,.cs-download .dl-fs,.cs-download .dl-label,.cs-download .dl-browse,.cs-download .dl-buttons,.cs-download .dl-choice{display:flex;align-items:center;gap:9px}
+.cs-download .dl-origin{padding:10px 12px;margin:20px 0 0; border:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-secondary);font:12px/18px ${MONO};}
+.cs-download .dl-origin>span{flex:1}
+.cs-download .dl-origin>button,.cs-download .dl-plain {color:var(--ui-accent);background:none;border:0;padding:0;font:600 12px/1 ${MONO};}
+.cs-download .cs-share-review{position:static;background:transparent; padding:9px 0;}
+.cs-download .cs-share-review button{font-size:12px;}
+.cs-download .cs-share-review code {font-size:12px;}
+.cs-download .cs-share-row{min-height:48px;}
+.cs-download .cs-share-row .cs-share-options button{font-size:12px;padding:8px 14px;}
+.cs-download .dl-yes{color:var(--ui-green);font:600 12px/1.5 ${MONO};display:flex;align-items:center;gap:7px;}
+.cs-download .dl-fs{font:12px/1.3 ${MONO};padding:5px 0;gap:9px;}
+.cs-download .dl-fs span:first-of-type{flex:1;}
+.cs-download .dl-fs:last-of-type{margin-bottom:16px}
+.cs-download .dl-drop{border:1px dashed color-mix(in srgb,var(--ui-accent) 75%,transparent);background:color-mix(in srgb,var(--ui-accent) 5%,transparent);display:grid;justify-items:center;gap:13px;padding:36px 16px;margin:24px 0;}
+.cs-download .dl-drop h3{margin:4px 0 0;font-size:24px;}
+.cs-download .dl-drop .dl-buttons{margin-top:10px;}
+.cs-download .dl-browse {font:600 12px/1.2 ${MONO};padding:10px 16px;color:var(--ui-text-primary);background:var(--ui-bg-editor);border:1px solid var(--ui-stroke-secondary);}
+.cs-download .dl-status{display:flex;align-items:center;justify-content:center;gap:8px;font:600 12px/1.4 ${MONO};color:var(--ui-green);}
+.cs-download .dl-link-entry {padding:25px 0 4px;}
+.cs-download .dl-link-entry h3{font-size:19px;color:var(--ui-text-secondary);margin:0 0 11px}
+.cs-download .dl-link-entry .dl-origin{margin:0;border-color:var(--ui-accent);padding:12px;}
+.cs-download .dl-files{padding:0 0 10px;}
+.cs-download .dl-warn{font-size:14px;line-height:1.5;display:flex;align-items:center;gap:12px;padding:17px 0;border-top:1px solid var(--ui-stroke-secondary)}
+.cs-download .dl-warn>span{flex:1;}
+.cs-download .dl-buttons{justify-content:center;}
+.cs-download .dl-label{font:12px/1.5 ${MONO};}
+.cs-download .cs-share-actions .cs-share-primary{font-size:18px;min-width:124px;}
+.cs-download .dl-hero{text-align:center;display:grid;justify-items:center;gap:15px;padding:26px 0;}
+.cs-download .dl-hero h3{margin:0;font-size:28px;}
+.cs-download .dl-hero .cs-cart{width:150px;}
+.cs-download .dl-hero code{line-height:1;}
+.cs-download .cs-share-actions .dl-plain{color:var(--ui-accent);border:none;padding:0;}
+.cs-download .dl-buttons button{height:36px}
+.cs-download .dl-origin input { flex: 1; min-width: 0; font: inherit; background: transparent; color: inherit; border: 0; }
+.cs-download .dl-origin > button, .cs-download .dl-browse { cursor: pointer; }
+.cs-download .dl-buttons { flex-wrap: wrap; }
+.cs-download .dl-access { padding: 12px 0 22px; }
+.cs-download .dl-warn, .cs-download [role=alert] { color: var(--ui-yellow); }
+.cs-download .dl-hero .cs-cart { pointer-events: none; }
+.cs-download .dl-fs span { min-width: 0; overflow-wrap: anywhere; }
+.cs-download .dl-fs code { flex-shrink: 0; }
+.cs-download button:disabled { cursor: default; }
+@media (max-width: 530px), (max-height: 600px) {
+  .cs-download .cs-share-game .cs-cart { width: 78px; }
+  .cs-download .cs-share-game { gap: 12px; padding: 10px 0; }
+  .cs-download .cs-share-game h3 { font-size: 22px; }
+  .cs-download .cs-share-actions { flex-wrap: wrap; }
+}
 `

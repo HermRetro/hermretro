@@ -104,8 +104,10 @@ Tested so far on Linux x64 (including the Desktop install above); macOS (Apple S
   providers from other Hermes profiles while the download runs. Draft a new game or play the demo during setup.
   Open the progress menu to pause or resume. Plugin settings hold studio maintenance, image generation and optional Chromatic setup.
   The studio has three pages:
-  - **Games**: your library as cartridges, in two sections: **My games** and **Downloaded** (games installed from a
-    link). Play, install on a Chromatic (a button and its own confirm dialog, no chat), open the game's chat (a
+  - **Games**: your library as cartridges, in two sections: **My games** and **Downloaded**.
+    **Download** previews a GitHub project or imports a HermRetro ZIP, exported folder or standalone .gb or .gbc ROM.
+    Choose **Game only** to play or **Source** to include an editable project and its ROM when available.
+    Use **Build ROM** only for a project you trust. Play, install on a Chromatic (a button and its own confirm dialog, no chat), open the game's chat (a
     downloaded game without its source has none), delete it to the system trash (a downloaded game's ROM, source or
     both), or start a new game on Build.
   - **Emulator**: ModRetro's real player, served by the plugin (`backend/player/server.py`).

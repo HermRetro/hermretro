@@ -37,6 +37,10 @@ function primaryAction(ctx, game, onPlay) {
     return { icon: 'tools', label: 'Fix in chat', tone: 'outline', title: 'Puts the build error in its chat, not sent', run: () => openGameChat(ctx, game, fixPrompt(game)) }
   }
 
+  if ((game.install || game.imported) && game.state === 'unbuilt') {
+    return { icon: 'folder-opened', label: 'Open project', title: 'Open project', run: () => openGameChat(ctx, game) }
+  }
+
   if (game.state === 'unbuilt') {
     return { icon: 'play', label: 'Build in chat', title: 'Puts a build prompt in its chat, not sent', run: () => openGameChat(ctx, game, buildPrompt(game)) }
   }
@@ -48,18 +52,27 @@ function primaryAction(ctx, game, onPlay) {
   return { icon: 'play', label: 'Play', title: `Play ${game.displayTitle || game.title} on the Emulator page`, run: () => onPlay(game.id) }
 }
 
-function changeRows(game, changes, item) {
+function changeRows(ctx, game, changes, item) {
   const install = game.install
 
+  if (changes && game.imported && !install && game.source) return [item('tools', 'Build ROM', () => changes.build(game))]
   if (!install || !changes) {
     return []
   }
 
   const back = install.previous
+  const previous = back?.mode && back.mode !== install.mode ? (back.mode === 'game' ? 'Game only' : 'Source') : back?.playable === false ? 'Source only' : null
+  const backLabel = [back?.version, previous].filter(Boolean).join(' · ')
+  const repo = install.origin?.startsWith('https://github.com/') ? install.origin.replace(/\.git$/, '') : null
   return [
+    install.mode === 'game+source' ? item('tools', 'Build ROM', () => changes.build(game)) : null,
+    install.mode === 'game+source' ? item('repo-forked', 'Create remix', () => changes.remix(game)) : null,
+    repo || install.local ? item('cloud-download', install.local ? 'Import another version' : install.mode === 'game' ? 'Download source' : 'Review download', () => changes.preview(game, Boolean(repo && install.mode === 'game'))) : null,
+    repo ? item('github', 'View on GitHub', () => ctx.os.openExternal(repo)) : null,
+    repo ? item('history', 'Version history', () => ctx.os.openExternal(repo + '/commits/' + encodeURIComponent(install.branch || 'HEAD'))) : null,
     install.update?.available ? item('cloud-download', 'Update', () => changes.update(game)) : null,
-    back ? item('history', back.version ? `Go back to ${back.version}` : 'Go back', () => changes.goBack(game)) : null,
-    install.repair ? item('refresh', 'Reinstall', () => changes.reinstall(game)) : null
+    back ? item('history', backLabel ? `Go back to ${backLabel}` : 'Go back', () => changes.goBack(game)) : null,
+    install.repair ? item('refresh', 'Reinstall', () => repo || install.local ? changes.preview(game) : changes.reinstall(game)) : null
   ]
 }
 
@@ -136,7 +149,7 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
     )
 
   const rows = [
-    ...changeRows(game, changes, item),
+    ...changeRows(ctx, game, changes, item),
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
     built ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
     deviceOp?.outcome === 'unknown' && onCheck ? item('question', 'Check', () => onCheck(game)) : null,

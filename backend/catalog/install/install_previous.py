@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import freshness, game_card, layout, play, release
+from ..descriptors import game_project_file
 from .install_locks import STATE
 
 PREVIOUS = "previous"
@@ -27,28 +28,39 @@ def slot_record(root: Path, last_build: dict | None) -> dict:
     }
 
 
+def _unbuilt(root: Path, record: dict | None) -> bool:
+    return bool(record and record["mode"] == "game+source" and record.get("rom") is None and game_project_file(root))
+
+
+def restorable(root: Path) -> bool:
+    return play.verified(root) is not None or _unbuilt(root, release.installed(root))
+
+
 def previous(root: Path) -> dict | None:
     """The previous version Go back may restore for the installed game ``root``: ``{folder, version, commit,
-    lastBuild}``, only when the slot is this game's (its id), from its source in its mode, and has a ROM the shell can
-    play. None otherwise."""
+    lastBuild}``, only for this identity and source with matching modes or a recorded mode change.
+    An intentionally unbuilt project is restorable, as is a game with a verified ROM."""
     root = Path(root)
     record, identity = release.installed(root), layout.game_identity(root)
     if record is None or identity is None:
         return None
     folder = slot_folder(root.parent, identity)
     kept, kept_install = layout.state(folder, layout.SLOT_FILE), release.installed(folder)
+    playable = play.verified(folder) is not None if kept_install else False
     if (
         kept_install is None
         or kept.get("identity") != identity
         or kept.get("canonical") != record["source"].get("canonical")
         or kept.get("canonical") != kept_install["source"].get("canonical")
-        or kept.get("mode") != record["mode"]
-        or kept_install["mode"] != record["mode"]
-        or play.verified(folder) is None
+        or kept.get("mode") != kept_install["mode"]
+        or kept.get("successorMode", kept.get("mode")) != record["mode"]
+        or not (playable or _unbuilt(folder, kept_install))
     ):
         return None
     return {
         "folder": str(folder),
+        "mode": kept_install["mode"],
+        "playable": playable,
         "version": kept.get("version"),
         "commit": kept_install.get("commit"),
         "lastBuild": kept.get("lastBuild"),
@@ -56,9 +68,9 @@ def previous(root: Path) -> dict | None:
 
 
 def shown(root: Path) -> dict | None:
-    """The shelf's ``install.previous``: ``{version, commit}`` of the version Go back restores, or None."""
+    """The shelf's ``install.previous``: ``{version, commit, mode, playable}`` of the version Go back restores, or None."""
     found = previous(root)
-    return {"version": found["version"], "commit": found["commit"]} if found else None
+    return {key: found[key] for key in ("version", "commit", "mode", "playable")} if found else None
 
 
 def restored_build(root: Path, last_build) -> dict | None:

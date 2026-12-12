@@ -72,6 +72,8 @@ def choices(root: Path) -> list[dict]:
     record = release.installed(root)
     if record is None or record["mode"] != "game+source":
         return [{"part": "everything", "ok": True}]
+    if record.get("rom") is None and not any((root / name).is_file() for name in layout.GAME_ROMS):
+        return [{"part": "everything", "ok": True}]
     return [{"part": "game", "ok": True}, _source_choice(root, record), {"part": "everything", "ok": True}]
 
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from .. import game_card, layout
+from .. import freshness, game_card, layout, project
 from ..layout import INSTALL_FILE
 from ..release import imported, installed
 
@@ -18,7 +18,7 @@ from ..release import imported, installed
 def allow(root: Path) -> dict:
     record = _source_record(root)
     record["buildConsent"] = {"commit": record.get("commit"), "digest": record.get("sourceDigest"), "at": time.time()}
-    layout.write_state(root, INSTALL_FILE, record)
+    layout.write_state(root, INSTALL_FILE if installed(root) else layout.IMPORTED_FILE, record)
     return record["buildConsent"]
 
 
@@ -48,18 +48,37 @@ def record_test_build(root: Path, sha256: str | None, commit: str) -> dict:
     installed_with = (record.get("rom") or {}).get("sha256")
     matches = (sha256 == installed_with) if sha256 and isinstance(installed_with, str) else None
     record["testBuild"] = {"sha256": sha256, "commit": commit, "matches": matches, "t": time.time()}
-    layout.write_state(root, INSTALL_FILE, record)
+    layout.write_state(root, INSTALL_FILE if installed(root) else layout.IMPORTED_FILE, record)
     return record["testBuild"]
 
 
 def test_build(root: Path) -> dict | None:
-    record = installed(root)
+    record = installed(root) or imported(root)
     built = (record or {}).get("testBuild")
     return built if isinstance(built, dict) and built.get("commit") == record.get("commit") else None
 
 
 def _source_record(root: Path) -> dict:
-    record = installed(root)
+    record = installed(root) or imported(root)
     if record is None or record["mode"] != "game+source":
         raise ValueError("Only a game installed with its source is built here this way.")
     return record
+
+
+def review(root: Path) -> dict:
+    record = _source_record(root)
+    digest = freshness.source_digest(root)
+    identity = layout.game_identity(root)
+    if not digest or not identity:
+        raise ValueError("Cannot verify the project files for this build.")
+    source = record["source"]
+    card = game_card.load(root)
+    return {
+        "title": card.get("title") or project.project_title(root),
+        "identity": identity,
+        "commit": record["commit"],
+        "digest": digest,
+        "kind": project.game_kind(root),
+        "version": card.get("gameVersion"),
+        "origin": source.get("ref") if source.get("url", "").startswith("import:") else source.get("canonical"),
+    }
