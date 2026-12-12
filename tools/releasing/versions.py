@@ -61,12 +61,12 @@ def version_pull_request(version: str) -> None:
     prs = json.loads(run("gh", "pr", "list", "--head", branch, "--base", BASE, "--state", "all", "--json", "state,url"))
     if live := [pr for pr in prs if pr["state"] == "OPEN"]:
         raise Stop(f"the version pull request is {live[0]['url']}: merge it when CI is green, then run again", WAITING)
-    if closed := [pr for pr in prs if pr["state"] == "CLOSED"]:
-        raise Stop(
-            f"{closed[0]['url']} was closed without merging: reopen it, or delete the branch {branch} on "
-            f"{REMOTE}, then run again"
-        )
-    if run("git", "ls-remote", "--heads", REMOTE, branch):
+    if run("git", "ls-remote", "--heads", REMOTE, f"refs/heads/{branch}"):
+        if closed := [pr for pr in prs if pr["state"] == "CLOSED"]:
+            raise Stop(
+                f"{closed[0]['url']} was closed without merging: reopen it, or delete the branch {branch} on "
+                f"{REMOTE}, then run again"
+            )
         # An earlier run pushed the branch, then stopped before the pull request: open it if it is only the version.
         run("git", "fetch", "-q", REMOTE, branch)
         changed = run("git", "diff", "--name-only", f"{REMOTE}/{BASE}...{REMOTE}/{branch}").split()

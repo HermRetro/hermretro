@@ -267,6 +267,9 @@ Only when the owner requests it. The owner command uses git, gh and Python. The 
 and a Hermes runtime with Desktop sources. `HERMES_SOURCE` can point at the matching Hermes checkout.
 
 1. `python tools/release.py start` opens a patch version PR when needed. Use `start --rc` for a prerelease.
+   An open version PR is reused. If a version PR was closed without merging and its remote branch still
+   exists, inspect it before reopening the PR or removing the branch. Once the branch is gone, start can
+   create a replacement for the same version from dev.
    After the version PR merges, repeat start with the same options. It claims one candidate branch on the
    exact merge commit and a leased `release-control` journal on origin in a single push. A new dev push cannot
    change that candidate. Another checkout reads the same journal. A candidate pins the previous stable commit,

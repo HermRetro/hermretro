@@ -80,12 +80,19 @@ class Rehearsal(unittest.TestCase):
         self.evidence = {"qualification": dict(id=100, attempt=1, jobs={"Release ready": [1, 1]})}
         self.actions = []
         self.recovery_prs = []
+        self.version_prs = []
+        self.opened_versions = []
 
         def fake_run(*cmd, **kwargs):
             if cmd[:3] == ("git", "ls-remote", "--exit-code"):
                 return "b" * 40 + "\trefs/heads/main"
             if cmd[0] == "git":
                 return release.remote.run(*cmd, **kwargs)
+            if cmd[:3] == ("gh", "pr", "list"):
+                return json.dumps(self.version_prs)
+            if cmd[:3] == ("gh", "pr", "create"):
+                self.opened_versions.append((cmd[cmd.index("--head") + 1], cmd[cmd.index("--base") + 1]))
+                return "replacement-pr"
             if cmd[:3] == ("gh", "repo", "view"):
                 return json.dumps(dict(nameWithOwner=release.gate.REPOSITORY, defaultBranchRef={"name": "main"}))
             if cmd[:2] == ("gh", "api"):
@@ -143,6 +150,36 @@ class Rehearsal(unittest.TestCase):
 
     def journal(self):
         return release.remote.journal(release.remote.refs()[release.remote.CONTROL])
+
+    def test_closed_version_pr_with_deleted_branch_can_be_retried(self):
+        self.version_prs = [dict(state="CLOSED", url="old-pr")]
+        branch = "chore/release-87.43.17"
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/backup/{branch}")
+        with self.assertRaisesRegex(release.Stop, "replacement-pr") as stopped:
+            versions.version_pull_request("87.43.17")
+        self.assertEqual(stopped.exception.code, release.WAITING)
+        self.assertEqual(self.opened_versions, [(branch, "dev")])
+        self.assertEqual(self.git("rev-parse", f"origin/{branch}^"), self.sha)
+        self.assertEqual(self.git("diff", "--name-only", self.sha, f"origin/{branch}"), "plugin.yaml")
+        original = self.git("show", f"{self.sha}:plugin.yaml")
+        self.assertEqual(self.git("show", f"origin/{branch}:plugin.yaml"), original.replace("87.43.16", "87.43.17"))
+
+    def test_closed_version_pr_with_existing_branch_still_needs_a_decision(self):
+        self.version_prs = [dict(state="CLOSED", url="old-pr")]
+        branch = "refs/heads/chore/release-87.43.17"
+        self.git("push", "-q", "origin", f"HEAD:{branch}")
+        with self.assertRaisesRegex(release.Stop, "old-pr was closed without merging"):
+            versions.version_pull_request("87.43.17")
+        self.assertEqual(self.git("ls-remote", "origin", branch).split()[0], self.sha)
+        self.assertEqual(self.opened_versions, [])
+
+    def test_open_version_pr_takes_priority_over_closed_history(self):
+        self.version_prs = [dict(state="CLOSED", url="old-pr"), dict(state="OPEN", url="live-pr")]
+        with self.assertRaisesRegex(release.Stop, "live-pr") as stopped:
+            versions.version_pull_request("87.43.17")
+        self.assertEqual(stopped.exception.code, release.WAITING)
+        self.assertEqual(self.opened_versions, [])
+        self.assertFalse(self.git("ls-remote", "origin", "refs/heads/chore/release-87.43.17"))
 
     def test_a_dev_merge_before_the_first_claim_does_not_replace_the_version_commit(self):
         self.commit("87.43.16", "feat(other): newer work")
