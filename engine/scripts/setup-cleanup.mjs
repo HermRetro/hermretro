@@ -1,4 +1,5 @@
 /** Best-effort housekeeping inside the setup lock, after the complete journal is durable. */
+import { HOST_PYTHON } from "./python-runtime.mjs";
 import { opendir, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { bundledCompiler, GBDK_RELEASES, UV_RELEASES } from "./dependency-catalog.mjs";
@@ -92,7 +93,7 @@ async function cleanStage(run, receipt, signal) {
     if (provenance?.type !== "bundled-compiler" || provenance.sha256 !== bundle.sha256) return;
     await discard(run, path.join(stageRoot, bundle.archive), bundle.sha256, signal).catch(() => {});
   } else if (id === "emulator") {
-    if (provenance?.type !== "uv-managed-python-and-pypi-wheels") return;
+    if (!["uv-managed-python-and-pypi-wheels", HOST_PYTHON].includes(provenance?.type)) return;
     await discard(run, path.join(stageRoot, "emulator-requirements.txt"), provenance.requirementsSha256, signal).catch(
       () => {},
     );

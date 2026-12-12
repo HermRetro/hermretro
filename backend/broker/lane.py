@@ -6,6 +6,7 @@ import collections
 import hashlib
 import json
 import os
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -253,6 +254,13 @@ class LaneManager:
         selection, leases = _chosen_engine(broker.node)
         try:
             runtime = {toolchain.COPY_LEASE_VARIABLE: str(leases[0])}
+            # The broker runs under Hermes. Never discover a different interpreter on PATH.
+            if (
+                sys.platform in ("linux", "darwin")
+                and sys.implementation.name == "cpython"
+                and sys.version_info[:2] in ((3, 13), (3, 14))
+            ):
+                runtime["HERMRETRO_BROKER_PYTHON"] = os.path.realpath(sys._base_executable)
             if client_name == "chromatic-studio-install":
                 runtime["HERMRETRO_INSTALL_OPERATION"] = broker.installer.state["run_id"]
             if selection.get("cli"):

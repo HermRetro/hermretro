@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { DEPENDENCY_CATALOG, NODE_RELEASES, SUPPORTED_SETUP_PLATFORMS } from "./dependency-catalog.mjs";
+import { HOST_PYTHON, checkInterpreter } from "./python-runtime.mjs";
 import { CLI_SAVE_SIGNATURE_PATCH } from "./setup-compiler.mjs";
 import { runSetupCommand, setupSha256File } from "./setup-io.mjs";
 
@@ -196,7 +197,7 @@ function compatible(id, detected, requiredVersion) {
     case "minimum":
       return parts[0] >= Number(definition.requiredVersion);
     case "minor":
-      return `${parts[0]}.${parts[1]}` === definition.requiredVersion;
+      return `${parts[0]}.${parts[1]}` === (requiredVersion ?? definition.requiredVersion);
     case "range":
       return parts[0] === 11 || parts[0] === 12;
     default:
@@ -554,6 +555,31 @@ async function pythonMetadata(result, context) {
       /^\s*version(?:_info)?\s*=\s*(\d+\.\d+(?:\.\d+)?)(?:\.(?:alpha|beta|candidate|final)\.\d+)?[\t ]*$/imu,
     )?.[1];
     if (!detectedVersion) throw new Error("Python version is not recorded in pyvenv.cfg.");
+    const proof = await optionalObject(path.join(context.venvRoot, ".codex-setup-emulator.json"), context.venvRoot);
+    const receipt = await optionalObject(
+      path.join(context.roots.setupRoot, "receipts", "emulator.json"),
+      context.roots.setupRoot,
+    );
+    if (
+      proof?.type === HOST_PYTHON ||
+      (receipt?.destination === context.venvRoot && receipt.provenance?.type === HOST_PYTHON)
+    ) {
+      if (
+        proof?.type !== HOST_PYTHON ||
+        receipt?.destination !== context.venvRoot ||
+        !["prepared", "ready"].includes(receipt.status) ||
+        receipt.provenance?.type !== HOST_PYTHON ||
+        receipt.provenance.pythonVersion !== proof.pythonVersion ||
+        !/^3\.(13|14)\.\d+$/u.test(proof.pythonVersion) ||
+        (detectedVersion !== proof.pythonVersion &&
+          detectedVersion !== proof.pythonVersion.split(".").slice(0, 2).join("."))
+      )
+        throw new Error("The Hermes playtesting environment needs repair.");
+      checkInterpreter(result.path, proof.interpreter);
+      checkInterpreter(result.path, receipt.provenance.interpreter);
+      result.requiredVersion = proof.pythonVersion.split(".").slice(0, 2).join(".");
+      result.provenance = "Private playtesting environment using Hermes Python";
+    }
     context.pythonVersion = detectedVersion;
     detected(result, detectedVersion, `Python virtual-environment version: ${configPath}; no interpreter launched.`);
   });

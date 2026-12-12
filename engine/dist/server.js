@@ -85816,6 +85816,7 @@ var EmulatorPaths = class {
 // src/emulator/emulator-runtime.js
 import { accessSync, constants as constants27, existsSync as existsSync3, realpathSync as realpathSync10, statSync as statSync6 } from "node:fs";
 import { basename as basename2, dirname as dirname5, extname as extname2, isAbsolute as isAbsolute4, resolve as resolve6 } from "node:path";
+import { checkEmulatorPython } from "../scripts/python-runtime.mjs";
 function emulatorProjectRoot(options) {
   let projectRoot;
   const configuredRoot = options.projectRoot ?? process.env.GB_STUDIO_PROJECT_ROOT ?? process.cwd();
@@ -85881,6 +85882,7 @@ function assertRuntimeAvailable(workerPath, pythonPath, platform) {
   }
   try {
     accessSync(pythonPath, constants27.X_OK);
+    checkEmulatorPython(pythonPath);
   } catch (error62) {
     const setup = 'Prepare it with toolchain_prepare {"components":["emulator"]}. ';
     throw new EmulatorError(

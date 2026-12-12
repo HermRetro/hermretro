@@ -148,13 +148,23 @@ def tool_identity(*, build_only=False) -> dict:
         local / "gbdk/bin/lcc",
         local / "gbdk/include/gbdk/version.h",
     ]
+    stamps = [deletion_stamp(path) for path in artifacts]
     if not build_only:
-        artifacts.extend([local / "pyboy-venv/bin/python", local / "pyboy-venv/pyvenv.cfg"])
+        venv = local / "pyboy-venv"
+        python = venv / "bin/python"
+        stamps.extend(
+            deletion_stamp(path) for path in (python, venv / "pyvenv.cfg", venv / ".codex-setup-emulator.json")
+        )
+        # A Hermes update can remove or replace the base behind an unchanged venv link.
+        try:
+            stamps.append(file_identity.stamp(python.stat()))
+        except OSError:
+            stamps.append(None)
     return {
         "engine": paths.ENGINE_IDENTITY,
         "root": str(root),
         "directory": incarnation(root),
-        "artifacts": [deletion_stamp(path) for path in artifacts],
+        "artifacts": stamps,
     }
 
 

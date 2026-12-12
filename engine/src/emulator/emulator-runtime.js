@@ -1,5 +1,6 @@
 import { accessSync, constants, existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, resolve } from "node:path";
+import { checkEmulatorPython } from "../../scripts/python-runtime.mjs";
 import { enginePath } from "../engine-root.js";
 import { runtimeExecutablePaths } from "../platform.js";
 import { EmulatorError } from "./emulator-errors.js";
@@ -72,6 +73,7 @@ export function assertRuntimeAvailable(workerPath, pythonPath, platform) {
   }
   try {
     accessSync(pythonPath, constants.X_OK);
+    checkEmulatorPython(pythonPath);
   } catch (error) {
     const setup = 'Prepare it with toolchain_prepare {"components":["emulator"]}. ';
     throw new EmulatorError(
