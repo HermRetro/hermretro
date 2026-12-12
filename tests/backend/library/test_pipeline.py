@@ -7,7 +7,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.hermes import results
-from backend.catalog import finish_run, freshness, pipeline, playtest
+from backend.catalog import finish_run, freshness, pipeline, plan_checks, playtest
 from backend.library.workflow import playtest_run, playtest_tools, report_tools
 from backend.catalog import games as library
 from backend.library import tools as library_tools
@@ -102,6 +102,18 @@ class Gate(PlaytestCase):
         write_recording(self.root / "artifacts" / "playtests" / "run", outcome="passed")
         self.bind("T1")
         self.bind("F1", "artifacts/playtests/run")
+
+    def test_a_failed_gameplay_check_from_the_template_blocks_delivery_despite_a_passing_finish_run(self):
+        template = Path(__file__).resolve().parents[3] / "skills/game-planning/templates/TEST-PLAN.md"
+        plan_checks.plan_path(self.root).write_bytes(template.read_bytes())
+        self.bind_all()
+        _, problems = self.bind("Q1", toActionIndex=3)
+        self.assertEqual(problems, [])
+        self.play(FakeEngine(emulator_replay=[replayed(), replayed("failed", status="diverged"), finished()]))
+        self.assertEqual(self.kept(), {"T1": "passed", "Q1": "failed", "F1": "passed"})
+        self.assertEqual(self.gate()["reasons"], ["Q1 failed on this ROM."])
+        self.play(FakeEngine(emulator_replay=[replayed(), replayed(), finished()]))
+        self.assertIsNone(self.gate())
 
     def test_a_game_without_a_test_plan_needs_only_a_current_rom(self):
         (self.root / "docs" / "game" / "TEST-PLAN.md").unlink()

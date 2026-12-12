@@ -1,7 +1,12 @@
 # Playtest for clarity and difficulty
 
-Start with one question, a short route and what success would look like. Use both a deliberate player
-and an impatient one. Preserve the planned tests and compare the same situation after tuning.
+Choose a risk in the main mechanic or the behaviour being changed. Predict what should happen from the
+agreed design, then play both the intended route and a plausible mistake or shortcut in the emulator.
+
+Inspect actual 160×144 frames of the title, busy gameplay and ending as applicable. Compare them with
+the agreed style. Check text and counters for clipping, distinguish the player, hazards and pickups
+against the scenery, and step through motion for flicker or disappearing sprites. Keep a frame or
+frame number and a specific observation.
 
 | Question | Try | Useful evidence |
 | --- | --- | --- |
@@ -12,11 +17,15 @@ and an impatient one. Preserve the planned tests and compare the same situation 
 | Is failure fair? | Lose with a key or partial count, retry and finish. Try pausing during recovery. | No trapped spawn, double damage, stale input, lost required item, repeated reward or soft lock. |
 | Does the finish feel complete? | Watch the transition settle. Continue, restart and return to the first screen. | Legible ending, a deliberate next action and correct reset of score, camera, lives and music. |
 
-For a platformer, try a short hop as well as a full jump. For a shooter, stop firing briefly and check
-whether a safe lane remains visible. For a puzzle, try the last irreversible move in the wrong order.
-Test only mechanics the brief calls for.
+Match the test to the design. Compare a tap with a held jump against the intended fixed or variable
+height. In a shooter, hold fire without steering, then try steering and firing. For a puzzle,
+try the last irreversible move in the wrong order and check recovery.
 
-When a problem appears, capture a before frame, the input and an after frame. Fix one cause and replay.
+For each problem keep the starting state, held buttons, frame counts and before/after frames. Fix one
+cause and rebuild. On the final ROM repeat the exact sequence and check the intended route. Preserve
+the failure and log the new result. A different input tests a different case. With a plan, bind the
+passing check and [replay it](plan-replay.md) alongside F1. Report any gaps honestly.
+
 An automated route can establish timing and reachability. It cannot establish enjoyment. Ask a human
 one concrete question when feedback is in scope, for example “Where did you first feel lost?”
 In an unattended run, separate what you observed from what still needs a player.

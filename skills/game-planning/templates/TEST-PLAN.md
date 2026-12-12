@@ -13,9 +13,15 @@ physical capture, flashed cartridge (human-observed).
 
 ## Checks
 
+Adapt T1 and Q1 to the game. For Q1 try a plausible mistake or shortcut
+in the main mechanic. Log what you expect and what you observe. Bind the
+passing recording. After tuning, repeat the same inputs on the final ROM
+and verify the intended route still works.
+
 | ID | Given | When | Then | Evidence kind | Status |
 |---|---|---|---|---|---|
 | T1 | Example: 2 of 3 seeds collected | the player walks into the gate | the locked dialogue appears and the gate stays closed | PyBoy frames | not run |
+| Q1 | the first seed collected | leave, return and walk over the same spot | the counter stays at 1 of 3 | PyBoy frames | not run |
 | F1 | power-on of the exact ROM the user gets | the game is played to its ending in one run, with no checkpoint restores, state loads or memory writes | the ending shows | PyBoy frames (one recording from a fresh boot, named as the report's finishRun) | not run |
 
 Status: not run / passed / failed / needs review / blocked / superseded (by Dn)
@@ -40,6 +46,7 @@ check's binding stale.
 | Check | Route to its Given state |
 |---|---|
 | T1 | Example: take the seeds in the first two rooms, leave the one on the ledge, walk east to the gate |
+| Q1 | Pick up the first seed in the starting room |
 
 ## Difficulty
 
