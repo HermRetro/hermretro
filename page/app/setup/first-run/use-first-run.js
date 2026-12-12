@@ -271,12 +271,11 @@ export function useFirstRun(ctx) {
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
           const access = buildAccess(owner, data, error.code)
-          setSnapshot(previous => previous?.owner === owner && previous.revision === revision &&
-            !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session &&
-            previous.data.operation === data?.operation && previous.data.installation === data?.installation &&
-            previous.data.snapshot === data?.snapshot && Boolean(previous.buildReady) === access.buildReady &&
-            previous.data.provider_decision === data?.provider_decision && previous.data.image_decision === data?.image_decision
-            ? { ...previous, data, error: error.message } : { owner, revision, state: 'error', error: error.message, data, ...access })
+          // Keep the active picker mounted, but discard stale progress and controls. Draft and
+          // demo continuity follow the last confirmed studio data even in the error state.
+          const picking = !verifying && !deferring && data?.state === 'installing' &&
+            data.profile_state === 'owned' && data.provider_decision === 'pending'
+          publish({ state: picking ? 'installing' : 'error', error: error.message, data, ...access })
           if (verifying && (!error.answered || access.buildReady)) uncertainVerification = { ...binding, problem: error.message }
           if (!verifying || uncertainVerification) later(4000)
         }

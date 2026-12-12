@@ -50,7 +50,10 @@ export async function timeSetup(page, sandbox) {
   mark('submit')
   await app.locator('.cs-b-new').waitFor({ state: 'hidden' })
   mark('conversation')
-  await app.locator('.cs-rp-stage[data-shown="true"] iframe[title^="Tinker Shop in "]').waitFor({ timeout: 180_000 })
+  // The stage also reveals a stalled frame after a timeout. Require a boot acknowledgement
+  // from the same inline player before counting that visible frame as playable.
+  const player = app.locator('.cs-ip[aria-label="Play Tinker Shop"]:has(.cs-ip-bar button[aria-label="Pause"]:enabled)')
+  await player.locator('.cs-rp-stage[data-shown="true"] iframe[title^="Tinker Shop in "]').waitFor({ timeout: 180_000 })
   mark('playable')
   return { milliseconds: stamps }
 }

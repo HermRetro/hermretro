@@ -41,6 +41,7 @@ class StateFilesTest(unittest.TestCase):
                 "games",
                 "emulator",
                 "first-run",
+                "timed-setup",
                 "library-error",
                 "turn-error",
                 "plan",

@@ -71,6 +71,7 @@ USED = (
     ("hermes_cli.default_soul", "DEFAULT_SOUL_MD"),
     ("hermes_cli.profiles", "_bootstrap_profile_dir"),
     ("hermes_cli.profiles", "seed_profile_skills"),
+    ("hermes_cli.profiles", "NO_BUNDLED_SKILLS_MARKER"),
     ("hermes_cli.profiles_initialization", "finish_profile_layout"),
     ("hermes_cli.profile_provision", "inherit_launch_model"),
     ("hermes_cli.profile_provision", "mirror_launch_credentials"),

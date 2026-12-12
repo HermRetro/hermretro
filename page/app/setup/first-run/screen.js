@@ -73,6 +73,10 @@ export function FirstRunScreen({ flow, ctx }) {
           ] })
         ] }),
         error && state !== 'error' && jsx('p', { role: 'alert', children: error }),
+        installing && flow.error && jsxs('footer', { className: 'cs-fr-progress', children: [
+          jsx('div', { role: 'alert', children: flow.error }),
+          jsx('button', { type: 'button', onClick: flow.reload, children: 'Check again' })
+        ] }),
         installing && progress && jsxs('footer', { className: 'cs-fr-progress', children: [
           jsxs('div', { children: [
             jsx('span', { role: 'status', children: flow.retry ? progress.state === 'cancelled' ? 'Paused' : progress.error || 'Installation paused' : activity ? activity.label : parts.length ? `Installing ${parts.map(id => component[id] ?? id).join(' + ')}` : progress.state === 'done' ? 'Game tools installed' : 'Installing game tools' }),

@@ -49,6 +49,12 @@ await runScenario(async ({ scenario, act, root, render, settle, button, click, c
     assert.equal(actions.filter(action => action === 'retry_install').length, 1)
   })
   scenario.byMethod['plugin.hermretro.install'] = () => { throw new Error('Gateway disconnected') }
+  await clock.fire()
+  check('losing contact hides controls from the previous successful read', () => {
+    shows('Gateway disconnected')
+    assert.ok(button('Check again'))
+    assert.ok(!button('Pause'))
+  })
   await mount()
   await click('Check setup')
   check('an unavailable progress read stays recoverable', () => { shows('Gateway disconnected'); assert.ok(button('Check again')); assert.ok(nav()) })
