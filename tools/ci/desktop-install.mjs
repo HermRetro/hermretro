@@ -99,7 +99,8 @@ await runScenario(async ({ scenario, render, check, dom }) => {
   const welcome = JSON.parse(readFileSync('welcome.json'))
   const actions = []
   scenario.byMethod['plugin.hermretro.first_run'] = params => {
-    actions.push(params?.action ?? 'status')
+    const { action = 'status' } = params ?? {}
+    actions.push(action)
     return welcome
   }
   await render()
