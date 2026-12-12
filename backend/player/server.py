@@ -189,6 +189,7 @@ class _Handler(GuestRoutes):
     sys_version = ""
     protocol_version = "HTTP/1.1"
     disable_nagle_algorithm = True  # HTTP headers and body are separate writes on each keep-alive connection.
+    timeout = 30  # Release idle HTTP/1.1 keep-alive threads instead of parking them indefinitely.
     pin: str | None = None  # the ROM a pinned frame was opened on (_route)
     direct_pin: str | None = None  # a native build's ROM and player settings
     raw_requestline: bytes | None = None  # http.server sets it on reading each request line
@@ -205,7 +206,7 @@ class _Handler(GuestRoutes):
         first = self.raw_requestline is None
         try:
             super().handle_one_request()
-        except PEER_DISCONNECTED:
+        except (*PEER_DISCONNECTED, TimeoutError):
             self.close_connection = True
             return
         if first and not self.raw_requestline:
@@ -534,7 +535,7 @@ class _Handler(GuestRoutes):
                 return self._text(404, "This capture is unavailable.")
             if stream is None:
                 return self._json(200, {"id": cid, "media": name})
-            return self._stream(stream, mime)
+            return self._stream(stream, mime, etag=f'"{cid}"', allow_range=True)
 
     def _capture_post(self, player: PlayerServer, identifier: str, length: int):
         asked = pauses()

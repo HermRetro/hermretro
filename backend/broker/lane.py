@@ -483,6 +483,7 @@ class LaneManager:
         engine = lane.engine
         if engine is not None:
             engine.close()
+            lane.last_frame = None
             self.broker.trace(event="worker_closed", owner_key=lane.key, reason=reason)
 
     def release_root(self, lane: Lane) -> None:

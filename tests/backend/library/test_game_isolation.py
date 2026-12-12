@@ -117,7 +117,13 @@ class TwoGamesAtOnce(unittest.TestCase):
         ):
             self.assertEqual(hermes_host.chat_project("legacy-chat", "legacy-run"), str(self.root_a))
         ask.assert_called_once_with(
-            {"op": "activity", "profile": PROFILE, "ids": ["legacy-chat", "legacy-run"], "limit": 1}
+            {
+                "op": "activity",
+                "profile": PROFILE,
+                "ids": ["legacy-chat", "legacy-run"],
+                "limit": 1,
+                "include_frame": False,
+            }
         )
 
     def test_another_chat_never_becomes_a_bound_games_chat_link(self):

@@ -178,7 +178,9 @@ def _broker_activity(ids: list[str]) -> dict:
         return {}
     try:
         with client:
-            return client.request({"op": "activity", "profile": profile_identity(), "ids": ids, "limit": 1})
+            return client.request(
+                {"op": "activity", "profile": profile_identity(), "ids": ids, "limit": 1, "include_frame": False}
+            )
     except (BrokerUnavailable, ValueError):
         return {}
 

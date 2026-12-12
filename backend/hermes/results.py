@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -23,9 +24,74 @@ ADAPTER_ERROR_NEXT_STEP = (
 )
 
 
+# Bounded disk retention for content-addressed saved tool frames (per profile).
+FRAMES_MAX_BYTES = 512 * 1024 * 1024
+FRAMES_MAX_FILES = 5000
+_FRAMES_PRUNE_EVERY = 64
+_FRAMES_PRUNE_MIN_INTERVAL = 300.0
+_frames_prune_lock = threading.Lock()
+_frames_writes: dict[str, tuple[int, float]] = {}
+
+
+def prune_frames(directory: Path, *, max_bytes: int = FRAMES_MAX_BYTES, max_files: int = FRAMES_MAX_FILES) -> int:
+    """Evict the oldest saved frame files when ``directory`` exceeds its byte or file budget."""
+    entries: list[tuple[int, int, str]] = []
+    total_bytes = 0
+    try:
+        with os.scandir(directory) as buckets:
+            for bucket in buckets:
+                if not bucket.is_dir(follow_symlinks=False):
+                    continue
+                try:
+                    with os.scandir(bucket.path) as files:
+                        for entry in files:
+                            if entry.name.startswith("."):
+                                continue
+                            try:
+                                info = entry.stat(follow_symlinks=False)
+                            except OSError:
+                                continue
+                            total_bytes += info.st_size
+                            entries.append((info.st_mtime_ns, info.st_size, entry.path))
+                except OSError:
+                    continue
+    except OSError:
+        return 0
+    if total_bytes <= max_bytes and len(entries) <= max_files:
+        return 0
+    entries.sort(key=lambda item: item[0])
+    removed = 0
+    remaining = len(entries)
+    for _mtime, size, file_path in entries:
+        if total_bytes <= max_bytes and remaining <= max_files:
+            break
+        try:
+            os.unlink(file_path)
+            total_bytes -= size
+            remaining -= 1
+            removed += 1
+        except OSError:
+            continue
+    return removed
+
+
+def _maybe_prune_frames(directory: Path) -> None:
+    key = str(directory)
+    now = time.monotonic()
+    with _frames_prune_lock:
+        count, last_pruned = _frames_writes.get(key, (0, 0.0))
+        count += 1
+        if count < _FRAMES_PRUNE_EVERY or (last_pruned and now - last_pruned < _FRAMES_PRUNE_MIN_INTERVAL):
+            _frames_writes[key] = (count, last_pruned)
+            return
+        _frames_writes[key] = (0, now)
+    prune_frames(directory)
+
+
 def save_images(result: dict, directory: Path) -> list[dict]:
     """Store each image block content-addressed and return its record (with the original base64)."""
     records = []
+    wrote = False
     for block in result.get("content") or []:
         if block.get("type") != "image" or not block.get("data"):
             continue
@@ -42,9 +108,12 @@ def save_images(result: dict, directory: Path) -> list[dict]:
             temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
             temporary.write_bytes(data)
             temporary.replace(path)
+            wrote = True
         records.append(
             {"path": str(path), "sha256": digest, "mimeType": mime, "bytes": len(data), "_data": block["data"]}
         )
+    if wrote:
+        _maybe_prune_frames(directory)
     return records
 
 

@@ -1,10 +1,11 @@
 import ctypes
+from functools import cache
 import os
 import sys
 
 
-def rename_unoccupied(source: str, target: str, *, source_dir: int, target_dir: int) -> None:
-    """An empty destination directory also counts as occupied."""
+@cache
+def _rename_fn():
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform == "darwin":
         rename, flag = libc.renameatx_np, 0x4  # RENAME_EXCL
@@ -12,6 +13,12 @@ def rename_unoccupied(source: str, target: str, *, source_dir: int, target_dir: 
         rename, flag = libc.renameat2, 1  # RENAME_NOREPLACE
     rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
     rename.restype = ctypes.c_int
+    return rename, flag
+
+
+def rename_unoccupied(source: str, target: str, *, source_dir: int, target_dir: int) -> None:
+    """An empty destination directory also counts as occupied."""
+    rename, flag = _rename_fn()
     if rename(source_dir, os.fsencode(source), target_dir, os.fsencode(target), flag):
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error), target)

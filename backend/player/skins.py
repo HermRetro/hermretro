@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import logging
+import os
 import re
+import stat
 from pathlib import Path
 
 from ..system import paths
@@ -85,14 +88,53 @@ def _roots() -> tuple[Path, Path]:
     return SKINS_DIR, _user_dir()
 
 
-def skins() -> list[dict]:
-    """Every usable skin, in order: ``{id, name, edition, background, ink, order, image}``."""
+def _skin_folder_stamp(folder: Path) -> tuple | None:
+    try:
+        info = folder.lstat()
+    except OSError:
+        return None
+    if not stat.S_ISDIR(info.st_mode):
+        return None
+    parts: list[tuple] = [(folder.name, info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns)]
+    for suffix in (*IMAGE_TYPES, ".json"):
+        path = folder / f"skin{suffix}"
+        try:
+            finfo = path.lstat()
+            parts.append(
+                (suffix, finfo.st_mode, finfo.st_dev, finfo.st_ino, finfo.st_size, finfo.st_mtime_ns, finfo.st_ctime_ns)
+            )
+        except OSError:
+            parts.append((suffix, None))
+    return tuple(parts)
+
+
+def _roots_stamp(roots: tuple[Path, Path]) -> tuple:
+    result = []
+    for root in roots:
+        try:
+            with os.scandir(root) as entries:
+                names = sorted(entry.name for entry in entries)
+        except OSError:
+            result.append((str(root), None))
+            continue
+        folders = []
+        for name in names:
+            stamp = _skin_folder_stamp(root / name)
+            if stamp is not None:
+                folders.append(stamp)
+        result.append((str(root), tuple(folders)))
+    return tuple(result)
+
+
+@lru_cache(maxsize=8)
+def _cached_skins(roots: tuple[Path, Path], _stamp: tuple) -> tuple[dict, ...]:
     found = {}
-    for root in _roots():
+    bundled = roots[0]
+    for root in roots:
         try:
             for folder in root.iterdir():
                 try:
-                    if folder.is_dir() and (skin := _read(folder, personal=root != SKINS_DIR)):
+                    if folder.is_dir() and (skin := _read(folder, personal=root != bundled)):
                         found[skin["id"]] = skin
                 except OSError as error:
                     logger.warning("hermretro: cannot read skin %s: %s", folder.name, error)
@@ -100,7 +142,13 @@ def skins() -> list[dict]:
             continue
         except OSError as error:
             logger.warning("hermretro: cannot read skins in %s: %s", root, error)
-    return sorted(found.values(), key=lambda skin: (skin["order"], skin["id"]))
+    return tuple(sorted(found.values(), key=lambda skin: (skin["order"], skin["id"])))
+
+
+def skins() -> list[dict]:
+    """Every usable skin, in order: ``{id, name, edition, background, ink, order, image}``."""
+    roots = _roots()
+    return [dict(skin) for skin in _cached_skins(roots, _roots_stamp(roots))]
 
 
 def default_skin() -> str:
@@ -110,7 +158,17 @@ def default_skin() -> str:
 
 
 def image_for(skin_id: str) -> Path | None:
-    return next((skin["image"] for skin in skins() if skin["id"] == skin_id), None)
+    if not SKIN_ID.fullmatch(skin_id):
+        return None
+    bundled, user = _roots()
+    for root, personal in ((user, True), (bundled, False)):
+        folder = root / skin_id
+        try:
+            if folder.is_dir() and (skin := _read(folder, personal=personal)):
+                return skin["image"]
+        except OSError:
+            continue
+    return None
 
 
 def page_skins() -> list[dict]:

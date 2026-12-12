@@ -15,6 +15,7 @@ import os
 import secrets
 import threading
 import time
+import weakref
 from pathlib import Path
 
 from .. import catalog
@@ -56,6 +57,16 @@ __all__ = [
 ]
 
 
+def _close_trace_ref(ref: list) -> None:
+    handle = ref[0]
+    ref[0] = None
+    if handle is not None:
+        try:
+            handle.close()
+        except OSError:
+            pass
+
+
 def _env_seconds(name: str, default: float) -> float:
     try:
         return float(os.environ.get(name, default))
@@ -88,6 +99,10 @@ class Broker:
         self.games = catalog.Registry(paths.library_dir_for(state_dir))
         self.trace_path = state_dir / "trace.jsonl"
         self.trace_lock = threading.Lock()
+        self._trace_ref: list = [None]
+        self._trace_finalizer = weakref.finalize(self, _close_trace_ref, self._trace_ref)
+        self._trace_bytes = 0
+        self._trace_ino: int | None = None
         self._compose(paths.device_dir_for(state_dir))
         self.device_flash.recover()
 
@@ -113,14 +128,46 @@ class Broker:
     def trace(self, **record) -> None:
         record["t"] = round(time.time(), 3)
         record["broker_generation"] = self.generation
+        line = json.dumps(record, separators=(",", ":")) + "\n"
+        encoded = line.encode("utf-8")
         try:
             with self.trace_lock:
-                if self.trace_path.exists() and self.trace_path.stat().st_size > 5 * 1024 * 1024:
+                handle = self._trace_ref[0]
+                if handle is not None:
+                    try:
+                        if self.trace_path.stat().st_ino != self._trace_ino:
+                            self._close_trace_locked()
+                            handle = None
+                    except OSError:
+                        self._close_trace_locked()
+                        handle = None
+                if handle is not None and self._trace_bytes > 5 * 1024 * 1024:
+                    self._close_trace_locked()
+                    handle = None
                     self.trace_path.replace(self.trace_path.with_suffix(".jsonl.1"))
-                with self.trace_path.open("a") as handle:
-                    handle.write(json.dumps(record, separators=(",", ":")) + "\n")
+                if handle is None:
+                    if self.trace_path.exists() and self.trace_path.stat().st_size > 5 * 1024 * 1024:
+                        self.trace_path.replace(self.trace_path.with_suffix(".jsonl.1"))
+                    handle = self.trace_path.open("ab")
+                    self._trace_ref[0] = handle
+                    info = os.fstat(handle.fileno())
+                    self._trace_ino = info.st_ino
+                    self._trace_bytes = info.st_size
+                handle.write(encoded)
+                handle.flush()
+                self._trace_bytes += len(encoded)
         except OSError:
-            pass
+            with self.trace_lock:
+                self._close_trace_locked()
+
+    def _close_trace_locked(self) -> None:
+        self._trace_ino = None
+        self._trace_bytes = 0
+        _close_trace_ref(self._trace_ref)
+
+    def close_trace(self) -> None:
+        with self.trace_lock:
+            self._close_trace_locked()
 
     @staticmethod
     def owner_of(request: dict) -> tuple[str, str]:

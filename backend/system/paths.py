@@ -141,11 +141,14 @@ def write_json_atomic(path: Path, data, indent: int = 2) -> None:
     """A reader in another process sees the old file or the new one, never half of it. The folder must exist."""
     path = Path(path)
     temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    replaced = False
     try:
         temporary.write_text(json.dumps(data, indent=indent) + "\n", encoding="utf-8")
         os.replace(temporary, path)
+        replaced = True
     finally:
-        temporary.unlink(missing_ok=True)
+        if not replaced:
+            temporary.unlink(missing_ok=True)
 
 
 def default_runtime_dir() -> Path:

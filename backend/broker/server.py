@@ -63,7 +63,9 @@ class Handler(socketserver.StreamRequestHandler):
                             "node": broker.node,
                             "install_start_deadline": True,
                             "install_start_monotonic": True,
-                            "temp_ok": host_os.engine_temp_ready(sanitized_environment()),
+                            "temp_ok": True
+                            if request.get("check_temp") is False
+                            else host_os.engine_temp_ready(sanitized_environment()),
                         }
                     else:
                         admitted = broker.lifecycle.admit(request)  # counted until its answer is written (below)
@@ -147,15 +149,13 @@ def main() -> int:
         signal.signal(sig, lambda *_: broker.lifecycle.stopping.set())
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        ticks = 0
-        while not broker.lifecycle.stopping.wait(0.25):
-            ticks += 1
-            if ticks % 120 == 0:
-                broker.controller.housekeeping()
+        while not broker.lifecycle.stopping.wait(30.0):
+            broker.controller.housekeeping()
     finally:
         server.shutdown()
         broker.controller.close_all()
         socket_path.unlink(missing_ok=True)
         (state_dir / "broker.token").unlink(missing_ok=True)
         broker.trace(event="broker_stopped", pid=os.getpid())
+        broker.close_trace()
     return 0
