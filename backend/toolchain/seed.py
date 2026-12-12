@@ -36,7 +36,7 @@ def seed_toolchain_cache(source: Path | None = None) -> dict:
     def unused(directory: str, names: list[str]) -> set[str]:
         # Keep the emulator cache and native archives. Source builds also left large Yarn caches here.
         if Path(directory) == source / "cache":
-            return set(names) - {"uv"}
+            return set(names) - {"uv", "wheels"}
         if Path(directory) == source / "downloads":
             return {name for name in names if not name.partition("-")[2].startswith(("gbdk-", "uv-"))}
         return set()

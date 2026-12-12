@@ -56,7 +56,7 @@ MANIFEST = (
 COMPONENTS = ("gbdk", "cli", "uv", "emulator")  # the engine's install order
 # Full installation including retained offline repair files, rounded up on Linux x64.
 DISK_BYTES = 360_000_000
-HOST_DISK_BYTES = 285_000_000
+HOST_DISK_BYTES = 210_000_000
 WHEEL_BYTES = 35_000_000
 
 DONE = frozenset({"prepared", "reused", "not-needed"})

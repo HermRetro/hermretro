@@ -2,29 +2,29 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 362,
+ "file_count": 364,
  "symlink_count": 0,
- "total_bytes": 33777279,
+ "total_bytes": 33794611,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
-  ".mjs": 13,
+  ".mjs": 14,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
   ".png": 5,
   ".br": 2,
   ".c": 2,
+  ".tsv": 2,
   ".RUNTIME": 1,
   ".gbc": 1,
   ".gbsproj": 1,
   ".gz": 1,
-  ".lock": 1,
-  ".tsv": 1
+  ".lock": 1
  },
- "aggregate_sha256": "a538d03656a9b6af2001cf965e23d5ea3a48eb224f983d3c3cb6fc8f5e50b01d",
+ "aggregate_sha256": "892b1e978a702656bbc94fe3307034aad7b09df1730706a86846924d0966b346",
  "entries": [
   {
    "path": "LICENSE",
@@ -531,6 +531,13 @@
    "sha256": "19a3da04e9da51150d8bb7c18db7a94fedbb6275a05f29b945b0cc6c32a34cc5"
   },
   {
+   "path": "scripts/emulator-wheels.tsv",
+   "type": "file",
+   "size": 6745,
+   "mode": "0o644",
+   "sha256": "49db6f0ea046cd4e9f5671e320b24d2602a6c7af58fd1d7559a82ca306134161"
+  },
+  {
    "path": "scripts/emulator_worker/__init__.py",
    "type": "file",
    "size": 79,
@@ -631,37 +638,44 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 36212,
+   "size": 34510,
    "mode": "0o644",
-   "sha256": "c2c4d2c217835369bfe92548ea5e9d5ceb6d987aba2434db24720c939fff759f"
+   "sha256": "af7d93e8a127db05d18d6cbe75b74b8120324a427e858e6651fdb6a8709609c6"
   },
   {
    "path": "scripts/setup-download.mjs",
    "type": "file",
-   "size": 12262,
+   "size": 12586,
    "mode": "0o644",
-   "sha256": "57e11ec67f7f0cac48b048b53615cee021be3eec08c3d3742e8bcd7db1c7654b"
+   "sha256": "f3c252ca677eb0f1acfdaf55c3fa08b8c7902e3fbf6b6526eb9f426c9e093bab"
   },
   {
    "path": "scripts/setup-io.mjs",
    "type": "file",
-   "size": 44695,
+   "size": 45749,
    "mode": "0o644",
-   "sha256": "39ee825ae6237308387de35aa44c00507ead77527a291148c2392b80c6d575a4"
+   "sha256": "05b939f1e8b5026fcd72a5c46d872bcd53869c6406f92dbe3afbf67b049feca1"
   },
   {
    "path": "scripts/setup-python.mjs",
    "type": "file",
-   "size": 7112,
+   "size": 8855,
    "mode": "0o644",
-   "sha256": "7ea80141dd01c4631b168e2fb7626a5a818246ef22d6c1e157debb1220cbb0d3"
+   "sha256": "c8ac427f0d5ed1504d97366ec3bb71ee5b193d5dbabb5f97734a7b5be4019e64"
+  },
+  {
+   "path": "scripts/setup-wheels.mjs",
+   "type": "file",
+   "size": 6869,
+   "mode": "0o644",
+   "sha256": "abe36289eeb824ac184a518740460dd59f71ffd570765dd602ba8a073f645600"
   },
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 46621,
+   "size": 48920,
    "mode": "0o644",
-   "sha256": "8ac7f98041d5114560c567f29c2edb5cee747f0caebeb9ed924ba532f7cca72f"
+   "sha256": "a9f12d5c8df20cfa58628d20650e2bfb2ad69de0de368c854f7ba71648fbde67"
   },
   {
    "path": "scripts/start-mcp.mjs",

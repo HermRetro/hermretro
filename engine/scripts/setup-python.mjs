@@ -1,5 +1,6 @@
 /** Python selection and verification for the locked emulator installer. */
 import { readFile, realpath, rm } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { assertOwnedPath, checkSetupAbort, metadata, SetupIoError } from "./setup-io.mjs";
 import { checkInterpreter, interpreterIdentity } from "./python-runtime.mjs";
@@ -12,6 +13,43 @@ print(json.dumps(dict(
     executable=os.path.realpath(sys._base_executable), prefix=os.path.realpath(sys.prefix),
     base=os.path.realpath(sys.base_prefix))))
 `;
+
+// First loads of PyBoy’s many native extensions dominate fresh macOS installs.
+// Divide just the pinned wheel's extensions among isolated, short-lived loaders.
+// Nothing here establishes readiness. The ordinary headless probe still runs.
+const loadExtensions = `
+import ctypes, importlib.metadata, sys, sysconfig
+from pathlib import Path
+root = Path(sysconfig.get_path("platlib")).resolve()
+suffix = sysconfig.get_config_var("EXT_SUFFIX")
+wheel = importlib.metadata.distribution("pyboy")
+files = sorted(str(f) for f in wheel.files if f.parts[0] == "pyboy" and f.name.endswith(suffix))
+for name in files[int(sys.argv[1])::int(sys.argv[2])]:
+    module = root / name
+    if module.resolve(strict=True) == module and module.is_relative_to(root / "pyboy"):
+        ctypes.CDLL(str(module))
+`;
+
+export async function prepareNativeImports(context, python, command) {
+  if (context.platform !== "darwin") return;
+  checkSetupAbort(context.signal);
+  const workers = Math.min(8, availableParallelism());
+  if (workers < 2) return;
+  const tasks = [["import numpy, PIL.Image, sdl2"]];
+  for (let i = 0; i < workers - 1; i++) tasks.push([loadExtensions, String(i), String(workers - 1)]);
+  const results = await Promise.allSettled(
+    tasks.map(async (args) =>
+      command(context, python, ["-I", "-B", "-c", ...args], {
+        label: "Prepare native playtesting imports",
+        timeoutMs: 8000,
+      }),
+    ),
+  );
+  // A helper can fail harmlessly, but an unconfirmed exit forbids moving this venv or retrying.
+  for (const result of results)
+    if (result.status === "rejected" && result.reason?.details?.exitObserved === false) throw result.reason;
+  checkSetupAbort(context.signal);
+}
 
 // A blank 32 KiB ROM with a valid header checksum exercises a real frame without a project or device.
 export const playProbe = `

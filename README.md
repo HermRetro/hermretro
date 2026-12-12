@@ -23,11 +23,12 @@ hermretro needs Hermes 1.0 or later.
 ### What to expect
 
 - **Size.** On Linux x64, reusing Hermes Python brings the game tools to about 62 MB of downloads
-  and 285 MB installed. With a separate managed Python, allow about 135 MB of downloads and 360 MB installed. Allow
+  and 210 MB installed with compressed wheels. If uv caches unpacked packages, allow about 285 MB installed.
+  With a separate managed Python, allow about 135 MB of downloads and 360 MB installed. Allow
   750 MB of free space for setup. The tools live in `~/.hermes/hermretro/.cache/`
   (see [where your downloads live](#where-your-games-and-downloads-live)).
-- **Time.** The plugin includes the prebuilt GB Studio compiler. A fresh game tools install took about 15 seconds
-  on a Linux desktop and 30 seconds on an Apple Silicon MacBook in our tests. Times vary with your machine and
+- **Time.** The plugin includes the prebuilt GB Studio compiler. A fresh game tools install took about 5 seconds
+  on a Linux desktop and 7 seconds on an Apple Silicon MacBook in our tests. Times vary with your machine and
   connection. You can leave the page while setup runs. Setup checks and reuses compatible tools.
 - **Node.js.** The tools need Node.js 22 or newer. Hermes installs its own Node.js and hermretro uses it, so this is
   normally already met; the download list says "Node.js not found" when it is not.
@@ -141,7 +142,7 @@ home, shared by every profile: `~/.hermes/hermretro/` (or `hermretro/` inside `$
 |---|---|
 | `games/` | The games you make. `chromatic_project_create` puts a new game here unless you name another folder |
 | `library/` | The Games shelf: which projects it lists, their thumbnails and chats |
-| `.cache/` | Game tools (GB Studio, GBDK, the emulator, about 285–360 MB on Linux x64) and ModRetro's CLI (`engine-<digest>/`); safe to delete, setup downloads them again |
+| `.cache/` | Game tools (GB Studio, GBDK, the emulator, about 210–360 MB on Linux x64) and ModRetro's CLI (`engine-<digest>/`); safe to delete, setup downloads them again |
 | `run/` | The background broker's socket, logs and lock |
 
 Removing or updating the plugin leaves this folder alone, so your games stay. A full `hermes uninstall`
