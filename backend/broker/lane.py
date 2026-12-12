@@ -323,7 +323,7 @@ class LaneManager:
         one does not, the engine keeps the old preview, still bound to the previous build, although
         the files behind it are already new: that player can no longer install to a Chromatic, and
         every later attempt fails the same way. So a failed replacement is followed by one clean
-        close and reopen; if that fails too, the result says the player is stale."""
+        close and reopen. Only a failed close leaves the old player stale."""
         broker = self.broker
         previous = lane.preview_url
         started = time.time()
