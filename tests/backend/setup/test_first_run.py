@@ -72,6 +72,66 @@ class FirstRunFixture(StudioFixture):
 
 
 class FirstRun(FirstRunFixture):
+    def fresh_profile(self, writer):
+        start = self.begin()
+        with (
+            mock.patch.object(
+                studio_profile.hermes_api,
+                "prepare_profile",
+                side_effect=lambda target, *, inherit_providers, **kw: self.prepare_profile(target, **kw),
+            ),
+            mock.patch.object(studio_profile.hermes_api, "seed_profile_config", side_effect=writer),
+        ):
+            first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
+        return start
+
+    def test_grouped_defaults_before_any_repair(self):
+        def write(target, defaults):
+            self.assertFalse(self.target.exists())
+            for key, value in defaults.items():
+                studio_profile.hermes_api.write_profile_config_key(target, key, value)
+            return True
+
+        start = self.fresh_profile(write)
+        config = self.read_config(self.target)
+        self.assertEqual([args for _, args in self.commands], [("plugins", "enable", paths.PLUGIN_ID)])
+        self.assertEqual(config["agent"], {"disabled_toolsets": list(studio_profile.DISABLED_TOOLSETS)})
+        self.assertEqual(config["approvals"]["mode"], "smart")
+        self.assertIs(config["curator"]["enabled"], False)
+        self.assertIs(config["auxiliary"]["background_review"]["enabled"], False)
+        self.assertIs(config["memory"]["memory_enabled"], False)
+        self.assertIs(config["memory"]["user_profile_enabled"], False)
+        self.assertEqual(config["compression"]["threshold_tokens"], 300000)
+        self.assertEqual(config["terminal"]["cwd"], str(self.target / studio_profile.WORKSPACE))
+        marker = json.loads((self.target / studio_profile.MARKER).read_text())
+        self.assertEqual(marker["setup_session"], start["session"])
+
+    def test_failed_grouped_write_does_not_publish(self):
+        with self.assertRaisesRegex(OSError, "failed write"):
+            self.fresh_profile(OSError("failed write"))
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.notifications)
+
+    def test_managed_defaults_fall_back_to_cli_before_writing(self):
+        managed = mock.Mock()
+        backend = mock.Mock()
+        defaults = {"approvals.mode": "smart"}
+        with mock.patch.dict(
+            "sys.modules",
+            {
+                "hermes_cli": SimpleNamespace(managed_scope=managed),
+                "hermes_cli.config_backend": backend,
+            },
+        ):
+            for scoped, locked in ((True, False), (False, True)):
+                managed.is_key_managed.return_value = scoped
+                backend.get_config_backend.return_value.locked.return_value = locked
+                self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
+            backend.write_config_keys.assert_not_called()
+            backend.get_config_backend.return_value.locked.return_value = False
+            self.assertTrue(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
+            backend.write_config_keys.assert_called_once_with(self.target / "config.yaml", defaults)
+
     def test_status_has_no_side_effects_and_begin_is_replayable(self):
         opened = self.rpc({})
         self.assertEqual(opened["state"], "welcome")
@@ -115,6 +175,9 @@ class FirstRun(FirstRunFixture):
         self.enable_verification()
         self.assertEqual(self.rpc({"action": "verify", **args})["code"], "IMAGE_PENDING")
         self.assertTrue(self.rpc({"action": "skip_image", **args})["ok"])
+        self.doctor.reset_mock()
+        self.assertEqual(self.rpc({"action": "verify", "operation": "other", **args})["code"], "SETUP_CHANGED")
+        self.doctor.assert_not_called()
         self.assertEqual(self.rpc({"action": "verify", **args})["state"], "ready")
         self.assertEqual(self.rpc({})["state"], "ready")
         paths.setup_root().rename(self.base / "old-tools")

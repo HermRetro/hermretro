@@ -55,6 +55,21 @@ def compaction_cap_due(compression) -> bool:
     return isinstance(cap, int) and not isinstance(cap, bool) and cap in OLDER_COMPACT_AT
 
 
+def seed_defaults(staging: Path, workspace: Path) -> bool:
+    """First-run settings, before publication. prepare_profile has already opted out of bundled skills."""
+    config = hermes_api.read_profile_config(staging)
+    defaults = {
+        "agent.disabled_toolsets": list(DISABLED_TOOLSETS),
+        "auxiliary.background_review.enabled": False,
+        "curator.enabled": False,
+        "approvals.mode": "smart",
+        "terminal.cwd": str(workspace),
+    }
+    if compaction_cap_due(config.get("compression")):
+        defaults["compression.threshold_tokens"] = COMPACT_AT_TOKENS
+    return hermes_api.seed_profile_config(staging, defaults)
+
+
 def refresh_compaction_cap(profile_home: Path) -> bool:
     """So the profile gets each release's cap however the plugin was updated, as ``studio_profile.refresh_soul`` does
     the SOUL."""

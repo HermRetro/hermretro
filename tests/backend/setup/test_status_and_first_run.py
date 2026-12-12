@@ -197,6 +197,17 @@ class FreshInstall(Home):
 
 
 class UpdatedOnDisk(Home):
+    def test_restart_only_checks_both_identities_without_profile_or_tool_discovery(self):
+        status = setup_rpcs.rpc_status(CTX)
+        params = {"sync": False, "restart_only": True}
+        with mock.patch.object(setup_rpcs.node_discovery, "find_node", side_effect=AssertionError):
+            self.assertEqual(status(params), {"ok": True, "restart_needed": False})
+            with mock.patch.object(fingerprint, "code_fingerprint", return_value="changed"):
+                self.assertTrue(status(params)["restart_needed"])
+            with mock.patch.object(paths, "ENGINE_IDENTITY", "old"):
+                self.assertTrue(status(params)["restart_needed"])
+        self.sync.assert_not_called()
+
     def test_status_says_when_hermes_must_restart(self):
         status = setup_rpcs.rpc_status(CTX)
         self.assertFalse(status({})["restart_needed"])

@@ -4,7 +4,7 @@ import { recordProviders } from '#app/models/selection.js'
 import { busyChats } from '#app/update/flow.js'
 import { activeVisit, routeRevisions } from '#app/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#app/rpc.js'
-import { readFirstRun, requestAt, restartNeeded } from './route.js'
+import { bindingCurrent, readFirstRun, requestAt, restartNeeded } from './route.js'
 
 const terminal = new Set(['failed', 'cancelled', 'interrupted'])
 const RESTART = 'Restart Hermes to finish.'
@@ -29,6 +29,19 @@ function buildAccess(owner, data, code) {
 function sameOperation(before, current) {
   return Boolean(before?.operation && before.operation === current.operation &&
     before.installation === current.installation && before.session === current.session)
+}
+
+// Speed up only the brief interval between SDK completion and compiler verification.
+function nextDelay(data, progress, burst) {
+  if (stepPending(data) || data.build_ready !== false) return 1500
+  if (burst.operation !== data.operation) Object.assign(burst, { operation: data.operation, remaining: 10 })
+  const parts = progress.run?.components
+  if (progress.run?.staged && progress.run_id === data.operation && progress.state === 'running' &&
+      parts?.gbdk?.state === 'done' && parts.cli?.state === 'running' && burst.remaining > 0) {
+    burst.remaining--
+    return 100
+  }
+  return 500
 }
 
 export function useFirstRun(ctx) {
@@ -57,6 +70,7 @@ export function useFirstRun(ctx) {
   const visited = useRef(null)
   const repaired = useRef(null)
   const checkedBuild = useRef(null)
+  const burst = useRef({})
   // The gateway can reopen or a provider choice can refresh the poll between
   // an online event and this operation's terminal status.
   const reconnect = useRef(null)
@@ -103,6 +117,34 @@ export function useFirstRun(ctx) {
       later(0)
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+    function ready(data) {
+      recordProviders(owner, data.provider_ids)
+      confirmed = { owner, revision, data }
+      publish({ data, state: 'ready', arrived: Boolean(data.session && visited.current === data.session) })
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') readyPaused = true
+      else later(30_000)
+    }
+    async function verify(binding, progress) {
+      const action = progress ? 'verify_build' : 'verify'
+      const data = await request(action)
+      if (!mounted) return
+      // Only the same studio's complete acknowledgement can replace another route and status read.
+      if (data?.studio_route && bindingCurrent(binding) && sameOperation(binding.data, data) &&
+          binding.data.snapshot === data.snapshot && !stepPending(data)) {
+        if (!progress && data.completed && data.state === 'ready') {
+          live.current = { ...binding, data }
+          ready(data)
+          return
+        }
+        if (progress?.state === 'running' && data.build_ready && data.state === 'installing') {
+          live.current = { ...binding, data }
+          publish({ data, state: data.state, progress, ...buildAccess(owner, data) })
+          later(500)
+          return
+        }
+      }
+      later(0)
+    }
     async function tick() {
       readyScheduled = false
       let verifying = false, deferring = false
@@ -131,14 +173,7 @@ export function useFirstRun(ctx) {
         const state = data.state
         if (state !== 'ready' || !data.studio_route) confirmed = null
         if (state === 'ready' && data.studio_route) {
-          recordProviders(owner, data.provider_ids)
-          confirmed = { owner, revision, data }
-          publish({ data, state, arrived: Boolean(data.session && visited.current === data.session) })
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-            readyPaused = true
-          } else {
-            later(30_000)
-          }
+          ready(data)
           return
         }
         if (['welcome', 'conflict', 'legacy', 'repair_profile'].includes(state)) {
@@ -163,13 +198,24 @@ export function useFirstRun(ctx) {
           publish({ data, state: 'connect' })
           if (data.studio_route) {
             verifying = true
-            await request('verify')
-          }
-          later(data.studio_route ? 0 : 1800)
+            await verify(binding)
+          } else later(1800)
           return
         }
         if (!['installing', 'repair'].includes(state)) throw new Error('Reconnect to the updated HermRetro plugin.')
-        let progress = (await requestAt(binding, RPC_INSTALL, { action: 'status' })).install
+        // Discovery and the local draft need only an owned profile. Do not wait for the broker
+        // to start, and never carry install controls across an operation or route change.
+        if (state === 'installing' && data.profile_state === 'owned' && !data.completed && !data.build_ready &&
+            (data.provider_decision === 'pending' || canDraft(data))) {
+          setSnapshot(previous => {
+            if (previous?.owner === owner && previous.revision === revision && previous.state === state &&
+                sameOperation(previous.data, data) && previous.data.snapshot === data.snapshot &&
+                previous.data.provider_decision === data.provider_decision && previous.data.image_decision === data.image_decision &&
+                !previous.buildReady) return previous
+            return { owner, revision, state, data }
+          })
+        }
+        let progress = (await requestAt(binding, RPC_INSTALL, { action: 'status', progress_only: true })).install
         if (!mounted) return
         if (!progress || typeof progress.state !== 'string') throw new Error('The installer could not be reached.')
         const applying = progress.state === 'running' || progress.elsewhere || progress.worker_left
@@ -208,17 +254,15 @@ export function useFirstRun(ctx) {
         if (canDraft(data) && data.studio_route && data.build_ready === false && !stepPending(data) &&
             progress.state !== 'done' && progress.run_id === data.operation && !progress.worker_left &&
             checkedBuild.current !== data.operation && ['gbdk', 'cli'].every(id => progress.run?.components?.[id]?.state === 'done')) {
-          await request('verify_build')
-          checkedBuild.current = data.operation
-          later(0)
+          await verify(binding, progress)
+          if (mounted) checkedBuild.current = data.operation
           return
         }
         if (retry) { later(4000); return }
         if (progress.state === 'done' && data.studio_route && !stepPending(data) && !applying) {
           verifying = true
-          await request('verify')
-          later(0)
-        } else later(data.build_ready === false && !stepPending(data) ? 500 : 1500)
+          await verify(binding)
+        } else later(nextDelay(data, progress, burst.current))
       } catch (error) {
         if (error.code === 'SETUP_CHANGED' || error.code === 'INSTALL_IN_PROGRESS') later(1500)
         else if (mounted) {
@@ -230,8 +274,9 @@ export function useFirstRun(ctx) {
           setSnapshot(previous => previous?.owner === owner && previous.revision === revision &&
             !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session &&
             previous.data.operation === data?.operation && previous.data.installation === data?.installation &&
-            previous.data.snapshot === data?.snapshot && previous.buildReady === access.buildReady
-            ? previous : { owner, revision, state: 'error', error: error.message, data, ...access })
+            previous.data.snapshot === data?.snapshot && Boolean(previous.buildReady) === access.buildReady &&
+            previous.data.provider_decision === data?.provider_decision && previous.data.image_decision === data?.image_decision
+            ? { ...previous, data, error: error.message } : { owner, revision, state: 'error', error: error.message, data, ...access })
           if (verifying && (!error.answered || access.buildReady)) uncertainVerification = { ...binding, problem: error.message }
           if (!verifying || uncertainVerification) later(4000)
         }

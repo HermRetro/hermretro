@@ -371,6 +371,25 @@ def provider_env_keys() -> set[str]:
     return names
 
 
+def seed_profile_config(staging: Path, defaults: dict) -> bool:
+    """Use Hermes's grouped writer only on an unpublished, file-backed profile.
+    An older Hermes or a managed key needs the CLI's own checks and diagnostics.
+    """
+    try:
+        from hermes_cli import managed_scope
+        from hermes_cli.config_backend import get_config_backend, write_config_keys
+    except ImportError:
+        return False
+    backend = get_config_backend()
+    if any(managed_scope.is_key_managed(key) or backend.locked(staging, key) for key in defaults):
+        return False
+    config = staging / "config.yaml"
+    if config.is_symlink():
+        raise ValueError("Expected a private studio configuration.")
+    write_config_keys(config, defaults)
+    return True
+
+
 def prepare_profile(staging: Path, *, description: str, soul: str, inherit_providers: bool = True) -> None:
     """Build a private profile with the same model and sign-in setup as Hermes's profiles.create."""
     from hermes_cli.config_backend import supports_file_tooling
@@ -385,6 +404,12 @@ def prepare_profile(staging: Path, *, description: str, soul: str, inherit_provi
     else:
         _bootstrap_profile_dir(staging, None, seed_model=False)
     finish_profile_layout(staging, no_skills=True, clone_all=False, description=description, soul=soul)
+    if not inherit_providers:
+        from hermes_cli.profiles import NO_BUNDLED_SKILLS_MARKER
+
+        marker = staging / NO_BUNDLED_SKILLS_MARKER
+        if marker.is_symlink() or not marker.is_file():
+            raise ValueError("Hermes could not mark the studio as opted out of bundled skills.")
     seed_profile_skills(staging, quiet=True)
     if not inherit_providers:
         return

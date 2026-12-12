@@ -12,7 +12,10 @@ Only `welcome` checks free space, the host and Node. Its nullable `blocker` give
 Consent rechecks these before saving the session. Install admission still checks space independently.
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
 the session's studio. `install` and `retry_install` name both the session and operation. Inspect progress
-and cancel a known run through `install`.
+and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
+the manifest, root and free space. A supplied verification operation must match the recorded install.
+When creating a fresh studio, Hermes activates the plugin and writes typed defaults to the unpublished
+profile. Managed keys and older config backends use the usual CLI. Repairs keep the existing settings policy.
 `verify` on the bound studio route probes project build and play before returning `ready`. A completed
 studio on another route reports `connect`. A failed probe persists `repair` across reloads, including
 for an incomplete studio. The caller can run `retry_install` after a finished install fails verification.
@@ -69,7 +72,7 @@ A successful browser reply completes the import. Root-shared OAuth remains under
 A private Codex grant cannot be imported independently of its owner.
 
 The current page sends `connections: true` with discovery to get saved connections, account and plugin labels,
-and `skipped_profiles`. It confirms one source at a time with `stage: true` and its source `profile`. Each success
+and `skipped_profiles`. It confirms one source at a time with `stage: true` and `source_profile` (Desktop reserves `profile` for routing). Each success
 commits its own journal and connection together. The visit remains open and skipping preserves these successes.
 `enable_provider_plugin` takes one confirmed source and requires rediscovery after enabling. Match the opaque
 `plugin_source` across scans. When only the account label still matches, ask again. For native sign-ins,
@@ -98,7 +101,11 @@ answered (`SETUP_CHANGED` otherwise; a skip already recorded may be sent again).
 answers `IMAGE_UNAVAILABLE`, as does a write when the studio's `.env` or `config.yaml` is a link; skipping still
 works.
 
-## `status` — params `{ sync?: boolean }`
+## `status` — params `{ sync?: boolean, restart_only?: boolean }`
+
+With `restart_only: true` the response contains just `ok` and `restart_needed`. Both the loaded
+fingerprint and engine identity are checked. Older gateways receive `sync: false` alongside it.
+
 
 ```json
 {

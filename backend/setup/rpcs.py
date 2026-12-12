@@ -67,6 +67,11 @@ def rpc_first_run(ctx):
 def rpc_status(ctx):
     def status(params, **_kwargs):
         try:
+            restart = (
+                fingerprint.code_fingerprint() != LOADED_FINGERPRINT or paths.engine_identity() != paths.ENGINE_IDENTITY
+            )
+            if (params or {}).get("restart_only") is True:
+                return {"ok": True, "restart_needed": restart}
             node = node_discovery.find_node()
             answer = {
                 "ok": True,
@@ -96,8 +101,7 @@ def rpc_status(ctx):
                 "env_flags": sorted(flags.from_environment()),
                 "profile": studio_profile.describe(host.profile_home()),
                 # The files changed since it loaded them, or it loaded them across a change to the engine.
-                "restart_needed": fingerprint.code_fingerprint() != LOADED_FINGERPRINT
-                or paths.engine_identity() != paths.ENGINE_IDENTITY,
+                "restart_needed": restart,
             }
             # Each look at Setup brings the studio profile up to date with the installing profile's providers; a
             # caller that only reads (`sync: false`, the benchmark's check) writes nothing.
@@ -265,12 +269,9 @@ def rpc_install(ctx):
                 else {}
             )
             root = paths.setup_root()
-            answer = {
-                "ok": True,
-                "manifest": onboarding.manifest(),
-                "root": str(root),
-                "space": recovery.free_space(root),
-            }
+            answer = {"ok": True}
+            if action != "status" or params.get("progress_only") is not True:
+                answer.update(manifest=onboarding.manifest(), root=str(root), space=recovery.free_space(root))
             if starting:
                 answer["admission"] = admission
                 if boot_id is None or not _admission_pending(admission, boot_id, time.monotonic()):

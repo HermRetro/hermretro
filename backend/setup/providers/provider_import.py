@@ -276,7 +276,10 @@ def _choose(target, params, grant=None):
         warnings = [] if extended else None
         try:
             found = inventory.scan(
-                target, record["provider_salt"], warnings=warnings, profile=params.get("profile") if stage else None
+                target,
+                record["provider_salt"],
+                warnings=warnings,
+                profile=params.get("source_profile", params.get("profile")) if stage else None,
             )
         except store.FirstRunError:
             raise

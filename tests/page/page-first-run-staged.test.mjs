@@ -8,10 +8,12 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
   const clock = holdTimers(500)
   let operation = 'one', state = 'running', build = false, verified = false, compiler = false
   const actions = []
+  let statusReads = 0
   const submitted = () => scenario.calls.some(call => ['session.create', 'prompt.submit'].includes(call.at(-1)))
   let failure = null
   scenario.byMethod['plugin.hermretro.first_run'] = params => {
     if (params.action) actions.push(params.action)
+    else statusReads++
     if (params.action === 'verify_build') {
       assert.equal(params.operation, operation)
       build = true
@@ -43,11 +45,13 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
   await settle()
   await typeInto(field(), idea)
   assert.ok(doc.querySelector('.cs-b-send').disabled)
+  const beforeCompiler = statusReads
   compiler = true
   await clock.fire()
   await settle(80)
   check('compiler verification opens the same draft while the emulator installs', () => {
     assert.deepEqual(actions, ['verify_build'])
+    assert.equal(statusReads, beforeCompiler + 1, 'no extra status round trip after verification')
     assert.equal(field().value, idea)
     assert.equal(doc.querySelector('.cs-b-send').disabled, false)
     shows('Installing 55%')

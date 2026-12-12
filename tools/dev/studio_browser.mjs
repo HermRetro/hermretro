@@ -3,6 +3,7 @@
 // It signs in with a one-use link from `hermes webapp --no-open` (never a window: the browser is headless and nothing
 // is opened on the desktop). `python tools/dev ui <verb>` then posts {verb, ...} to /do with the token in
 // x-studio-token.
+import { timeSetup } from './time_setup.mjs'
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
@@ -173,6 +174,7 @@ async function shot({ name, full, target, widths, themes }) {
 }
 
 const VERBS = {
+  'time-setup': () => timeSetup(page, sandbox),
   shot,
   text: async ({ target }) => ({ text: await (target ? await find(target) : page.locator('body')).ariaSnapshot() }),
   go: async ({ page: name }) => {

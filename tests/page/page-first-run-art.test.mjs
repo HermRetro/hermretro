@@ -14,7 +14,7 @@ await runScenario(async ({ act, check, dom, render, scenario, settle }) => {
   scenario.requestProfileHook = (target, method, params = {}) => {
     assert.equal(target, route)
     if (method === 'plugin.hermretro.status') {
-      assert.deepEqual(params, { sync: false })
+      assert.deepEqual(params, { sync: false, restart_only: true })
       return { ok: true, restart_needed: false }
     }
     if (method === PAGE_ART) return new Promise(resolve => { answer = resolve })
