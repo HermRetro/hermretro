@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
 from ..system import host as host_os
+from .python_runtime import broker_python
 
 # What the engine's managed setup installs for ["build", "emulator"]. Versions are the pins in
 # engine/scripts/dependency-catalog.mjs (tests/backend/setup/test_onboarding.py keeps them in
@@ -52,7 +54,10 @@ MANIFEST = (
     },
 )
 COMPONENTS = ("gbdk", "cli", "uv", "emulator")  # the engine's install order
-DISK_BYTES = 470_000_000  # measured on linux-x64 after a full install
+# Full installation including retained offline repair files, rounded up on Linux x64.
+DISK_BYTES = 360_000_000
+HOST_DISK_BYTES = 285_000_000
+WHEEL_BYTES = 35_000_000
 
 DONE = frozenset({"prepared", "reused", "not-needed"})
 RUNNING = frozenset({"checking", "installing"})
@@ -69,10 +74,18 @@ def host_target() -> str:
 def manifest() -> dict:
     exact = host_target() == MEASURED_ON
     items = [{**item, "approx": bool(item.get("approx")) or not exact} for item in MANIFEST]
+    reuse = broker_python()
+    if reuse:
+        emulator = next(item for item in items if item["id"] == "emulator")
+        emulator.update(
+            version=f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro} · 2.7.0 · 12.3.0",
+            source="Hermes Python · pypi.org",
+            bytes=WHEEL_BYTES,
+        )
     return {
         "items": items,
-        "bytes": sum(item["bytes"] for item in MANIFEST),
-        "disk_bytes": DISK_BYTES,
+        "bytes": sum(item["bytes"] for item in items),
+        "disk_bytes": HOST_DISK_BYTES if reuse else DISK_BYTES,
         "measured_on": MEASURED_ON,
         "exact": exact,
     }
@@ -210,7 +223,7 @@ def progress(state: dict, root: Path) -> dict:
         run = None
     answer["run"] = run
     sizes = {name: 0 for name in COMPONENTS}
-    for item in MANIFEST:
+    for item in manifest()["items"]:
         sizes[item["component"]] += item["bytes"]
     total = sum(sizes.values())
     components = (run or {}).get("components") or {}

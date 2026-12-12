@@ -31,7 +31,12 @@ class Manifest(unittest.TestCase):
         self.assertEqual(items["uv"]["version"], pin("uv"))
         self.assertEqual(items["gbstudio"]["bytes"], 0)
         self.assertEqual(set(items), {"gbdk", "gbstudio", "uv", "emulator"})
-        self.assertEqual(onboarding.manifest()["bytes"], 135_145_617)
+        with mock.patch.object(onboarding, "broker_python", return_value=None):
+            self.assertEqual(onboarding.manifest()["bytes"], 135_145_617)
+            self.assertEqual(onboarding.manifest()["disk_bytes"], 360_000_000)
+        with mock.patch.object(onboarding, "broker_python", return_value="/hermes/bin/python"):
+            self.assertEqual(onboarding.manifest()["bytes"], 62_145_617)
+            self.assertEqual(onboarding.manifest()["disk_bytes"], 285_000_000)
         for part in (pin("python"), pin("pyboy"), pin("pillow")):
             self.assertIn(part, items["emulator"]["version"])
 
@@ -76,7 +81,7 @@ class Progress(unittest.TestCase):
         started = time.time()
         state = {"state": "running", "started_at": started, "baseline_bytes": 0}
         sizes = {
-            name: sum(i["bytes"] for i in onboarding.MANIFEST if i["component"] == name)
+            name: sum(i["bytes"] for i in onboarding.manifest()["items"] if i["component"] == name)
             for name in onboarding.COMPONENTS
         }
         write_run(

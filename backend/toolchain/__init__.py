@@ -14,6 +14,7 @@ from .first_run_store import (
 )
 from .prepared_copies import prune_prepared_copies, select_engine
 from .progress import download_bytes, progress as install_progress
+from .python_runtime import broker_python
 from .recovery import (
     activity_mark,
     classify,
@@ -34,6 +35,7 @@ __all__ = [
     "COPY_LEASE_VARIABLE",
     "FirstRunError",
     "activity_mark",
+    "broker_python",
     "classify",
     "copy_lease",
     "download_bytes",

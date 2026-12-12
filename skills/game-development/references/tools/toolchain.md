@@ -26,7 +26,7 @@ against pinned SHA-256 digests. It never installs plugins or device drivers.
 - **Use it:** when `chromatic_toolchain_doctor` (or a build) reports missing dependencies for the task the user asked
   for; that request already covers the setup, so add no approval step. `components`: `["build"]` to build or preview
   a game, `["emulator"]` to play an existing ROM, both to build and playtest. On Linux x64 a first install of both groups
-  downloads about 135 MB and can take minutes. Tell the user once and do not call it again meanwhile. Then verify with the doctor's probes and
+  downloads about 62 MB with compatible Hermes Python or about 135 MB with managed Python. Tell the user once and do not call it again meanwhile. Then verify with the doctor's probes and
   continue the original build or preview. Never install these tools another way (setup scripts, `pip`, `npm`, a
   manual download): a manual install is not recognised.
 - **Results:** `success` with `stage` `ready`: continue the original task. `incomplete`: finished components are

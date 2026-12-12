@@ -25,7 +25,12 @@ After the provider and image decisions, `verify_build` accepts the current snaps
 operation on the bound studio route. Once GBDK and the CLI finish, its compiler probes can share the matching
 Desktop install reservation. `build_ready` opens Build and browser previews while playtesting is pending or
 paused. Only full `verify` completes setup and returns `ready`. A refused retry preserves the previous admission.
-Changes to managed tool receipts or required files invalidate the corresponding readiness. Both checks reserve
+Changes to managed tool receipts or required files invalidate the corresponding readiness.
+Full verification also tracks the target of the playtesting interpreter link. The broker supplies
+its base CPython executable to setup on supported hosts. The engine checks that candidate before
+creating a private environment and falls back to managed Python when necessary. Build evidence
+is independent of the interpreter. The manifest estimates the compatible host path when available.
+Disk admission still reserves room for the managed fallback. Both checks reserve
 the toolchain throughout the probe. Full verification waits for all Desktop and chat installs. A conflicting
 install returns `INSTALL_IN_PROGRESS`. An unavailable broker result returns `VERIFY_UNAVAILABLE`. Both preserve
 the last known health. Replay `profile` for a session whose publication reports `recover`. A stale snapshot
