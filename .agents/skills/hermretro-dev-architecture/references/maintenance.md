@@ -50,8 +50,13 @@ fresh idle result before changing the plugin. A busy reply prevents the action. 
 ```
 
 `manifest` lists every download (pins from the engine's dependency catalog, sizes measured on `measured_on`).
-`run` is read from the engine's own `last-run.json`; `fraction` combines finished components with bytes arriving
-in the toolchain's `downloads/` and `cache/` folders. While it runs, a chat's `chromatic_toolchain_prepare` is
+`run` is read from the engine's own `last-run.json`; `fraction` is an estimate for older clients.
+For staged runs use each running component's `activity.stage` and optional transfer `bytes`, `total` and
+`rate` (bytes per second). Unknown lengths and non-download work have no percentage. Only pinned archives
+have known transfer counts. Older journals fall back to folder growth.
+An interrupted, matching operation with `resumable` can retry once when no worker, lock or cancellation
+remains. A transient network failure with `retry_network` can retry on reconnection. Both use the
+same saved automatic repair limit. While it runs, a chat's `chromatic_toolchain_prepare` is
 refused with `OPERATION_IN_PROGRESS` (and the other way round; `elsewhere` is true while a chat holds that lock), and
 the broker neither retires nor idles out. `code` names a known cause (`NETWORK`, `NO_SPACE`, `SETUP_LOCKED`,
 `SETUP_LOCK_KEPT`, `WORKER_STILL_RUNNING`, `STALLED`, `CANCELLED`, `INTERRUPTED`, or the engine's stage) and `hint` its

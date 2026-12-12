@@ -10,7 +10,7 @@ Checks: unit (Python unit tests), bundle (generated files match page/), engine (
 its modules build, and the engine's tests in tests/engine/ pass), lint (ESLint over page/: the boundaries between pages and a few correctness rules; ruff over the
 Python: likely bugs, then one formatting for everyone, from .dev/py, made by python tools/py/setup.py), page (page
 tests in jsdom), scan (Hermes's install scanner on exactly what a commit would ship: must be "safe"), acceptance
-(real engine, compiler and emulator; needs a toolchain: tools/ci/prepare_toolchain.py; --part author, repeat or play
+(real engine, compiler and emulator; needs a toolchain: tools/ci/prepare_toolchain.py; --part author, compiler, repeat or play
 runs that part of it alone). --unit-part K/N runs one machine's part of the unit tests, where N machines share them.
 
 Every failure ends with a line starting "FIX:". In GitHub Actions the results also go to the run summary.
@@ -123,7 +123,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hermes-source")
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--bounded", action="store_true", help="limit a local Linux run in its own systemd scope")
-    parser.add_argument("--part", action="append", default=[], help="acceptance: author, repeat or play (default all)")
+    parser.add_argument(
+        "--part", action="append", default=[], help="acceptance: author, compiler, repeat or play (default all)"
+    )
     parser.add_argument("--unit-part", type=unit_part, metavar="K/N", help="unit: machine K's part, of N sharing them")
     args = parser.parse_args(argv)
     if args.bounded:

@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, link } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { downloadArchive } from "../../engine/scripts/setup-download.mjs";
+
+const bytes = "game-tools";
+const release = {url:"https://github.com/example/tools",archive:"tools.tgz",sha256:createHash("sha256").update(bytes).digest("hex")};
+const range = (body, value = "bytes 4-9/10") => new Response(body,{status:206,headers:{"content-range":value}});
+async function fixture(t, prefix) {
+  const setupRoot = await realpath(await mkdtemp(path.join(tmpdir(),"resume-")));
+  t.after(() => rm(setupRoot,{recursive:true,force:true}));
+  const partial = path.join(setupRoot,"partial",release.sha256);
+  if (prefix) {
+    await mkdir(path.dirname(partial));
+    await writeFile(partial,prefix);
+  }
+  const events = [], requests = [];
+  const controller = new AbortController();
+  function run(reply,options={}) {
+    return downloadArchive(release,{setupRoot,signal:controller.signal,onProgress:event=>events.push(event)},{
+      backoffMs:0, fetchImpl:async(url,{headers})=>{
+        requests.push(headers.Range);
+        return reply(requests.length,url);
+      },...options
+    });
+  }
+  return {partial,controller,run,events,requests};
+}
+
+test("resume a persisted prefix and verify the entire result once before cache reuse",async t=>{
+  const {run,requests,events} = await fixture(t,"game");
+  const answer = await run(()=>range("-tools"));
+  assert.equal(await readFile(answer.path,"utf8"),bytes);
+  assert.equal((await run(()=>assert.fail())).reused,true);
+  assert.deepEqual(requests,["bytes=4-"]);
+  assert.deepEqual(events.find(e=>e.phase==="downloading"),{phase:"downloading",attempt:1,bytes:4,total:10,rate:0});
+});
+
+test("a complete partial needs no download after interruption",async t=>{
+  const {run} = await fixture(t,bytes);
+  assert.equal((await run(()=>assert.fail())).sha256,release.sha256);
+});
+
+for (const [name,first] of [
+  ["ignored",()=>new Response(bytes)],
+  ["not satisfiable",()=>new Response("",{status:416})],
+  ["wrong start",()=>range("wrong","bytes 5-9/10")],
+  ["wrong end",()=>range("wrong","bytes 4-8/10")],
+]) test("restart on a range that is "+name,async t=>{
+  const {run,requests}=await fixture(t,"game");
+  const result = await run(n=>n===1?first():new Response(bytes));
+  assert.equal(await readFile(result.path,"utf8"),bytes);
+  assert.deepEqual(requests,name==="ignored"?["bytes=4-"]:["bytes=4-",undefined]);
+});
+
+test("early EOF retries only the missing suffix",async t=>{
+  const {run,requests}=await fixture(t);
+  const result = await run(n=>n===1?new Response("game",{headers:{"content-length":"10"}}):range("-tools"));
+  assert.equal(result.bytes,10);
+  assert.deepEqual(requests,[undefined,"bytes=4-"]);
+});
+
+test("a bad prefix cannot poison a fresh transfer",async t=>{
+  const {run,requests} = await fixture(t,"xxxx");
+  const result = await run(n=>n===1?range("-tools"):new Response(bytes));
+  assert.equal(result.quarantined.length,1);
+  assert.deepEqual(requests,["bytes=4-",undefined]);
+});
+
+test("bounded retries for transient responses, no retries for permanent failures or fresh corrupt files",async t=>{
+  const {run,requests} = await fixture(t);
+  await assert.rejects(run(()=>new Response("",{status:503})),{code:"DOWNLOAD_FAILED"});
+  assert.equal(requests.length,3);
+  await assert.rejects(run(()=>new Response("",{status:403})),{code:"DOWNLOAD_FAILED"});
+  await assert.rejects(run(()=>new Response("corrupt")),{code:"CHECKSUM_MISMATCH"});
+  await assert.rejects(run(()=>new Response(bytes),{maximumBytes:4}),{code:"SIZE_LIMIT"});
+  assert.equal(requests.length,6);
+});
+
+test("abort during backoff retains the prefix", {timeout:3000},async t=>{
+  const {run,controller,partial,requests} = await fixture(t,"game");
+  await assert.rejects(run(()=>{
+    setImmediate(()=>controller.abort());
+    return new Response("",{status:503});
+  },{backoffMs:10000}),{code:"ABORT_ERR"});
+  assert.equal(requests.length,1);
+  assert.equal(await readFile(partial,"utf8"),"game");
+});
+
+test("shared files are never opened for appending", async t=>{
+  const {run,partial} = await fixture(t,"game");
+  await link(partial,partial+".other");
+  await assert.rejects(run(()=>assert.fail()),{code:"UNSAFE_PATH"});
+  assert.equal(await readFile(partial,"utf8"),"game");
+});
+
+test("an abort during transfer keeps written bytes for a later operation", {timeout:5000}, async t=>{
+  const {run,controller,partial} = await fixture(t);
+  // Stream enough data to apply backpressure before aborting. A pending read
+  // must be cancelled and all completed writes must survive the abort.
+  let chunks = 0;
+  await assert.rejects(run(()=>new Response(new ReadableStream({
+    pull(stream) {
+      if (++chunks === 16) controller.abort();
+      else stream.enqueue(new Uint8Array(65536).fill(65));
+    },
+  }))),{code:"ABORT_ERR"});
+  const written = await readFile(partial);
+  assert.ok(written.length > 0 && written.every(byte=>byte===65));
+});

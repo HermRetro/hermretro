@@ -21,7 +21,8 @@
                     findings and answers (--pass N), or say where it stands (status)
   bench VERB        the benchmark: every game in tools/dev/bench_games/ made at once by a one-shot chat in the
                     studio profile (run, which waits for them all), what each cost (report), and each game against
-                    an earlier run's (compare: exit 1 when one got clearly worse, 2 when one could not be judged)
+                    an earlier run's (compare: exit 1 when one got clearly worse, 2 when one could not be judged).
+                    repair runs one seeded prototype and checks its ROM. repair --run FOLDER only checks it again.
 
 Standard library only; Linux and macOS.
 """
@@ -43,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bench
 import bench_compare
+import bench_repair
 import local_hermes as hermes
 import mockup
 import remote
@@ -336,6 +338,9 @@ def cmd_review(args) -> int:
 def cmd_bench(args) -> int:
     root = hermes.hermes_root()
     profile = root / "profiles" / hermes.STUDIO
+    repair = args.verb == "repair"
+    if repair and args.folder is not None:
+        return bench_repair.score(Path(args.folder).resolve())
     if args.verb == "report":
         if args.games:
             raise bench.BenchError("bench report takes no games (--run FOLDER or --sessions ID ...)")
@@ -352,16 +357,24 @@ def cmd_bench(args) -> int:
         text, code = bench_compare.compare(profile, folder, against)
         print(text)
         return code
-    if args.folder or args.sessions or args.against:
+    if not repair and (args.folder or args.sessions or args.against):
         raise bench.BenchError("--run and --sessions are for bench report, --run and --against for bench compare")
-    prompts = bench.games(args.games)  # a bad name ends it before the gateway is asked or reloaded
+    if repair:
+        bench_repair.emulator()  # fail before spending a model call
+        prompts, runs = bench_repair.prepare, bench.RUNS.with_name("bench-repair")
+    else:
+        prompts, runs = bench.games(args.games), bench.RUNS
     for needed in ("hermes", "node"):  # node asks the gateway which code it runs
         if shutil.which(needed) is None:
             raise bench.BenchError(f"needs {needed} on PATH")
     bench.current_gateway(root, hermes.STUDIO, TOP, lambda: reload_profiles(root, hermes.loading_profiles(root)))
     bench.no_other_copy_games(TOP)
-    with bench.no_pictures(hermes.STUDIO):
-        folder = bench.run(prompts, hermes.STUDIO, profile, bench.RUNS, TOP, bench.studio_kind(hermes.STUDIO))
+    with bench.no_pictures(hermes.STUDIO) as plugin_home:
+        if repair and plugin_home.resolve() != bench.paths.hermretro_home().resolve():
+            raise bench.BenchError("The studio uses another HermRetro home. Use its home for the repair trial.")
+        folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, bench.studio_kind(hermes.STUDIO))
+    if repair:
+        return bench_repair.score(folder)
     try:
         print(bench.table(bench.reports(profile, folder)))
     except (bench.BenchError, sqlite3.Error) as error:
@@ -434,6 +447,10 @@ def parser() -> argparse.ArgumentParser:
     verbs = benchmark.add_subparsers(dest="verb", required=True)
     for verb in ("run", "report", "compare"):
         verbs.add_parser(verb, parents=[shared])
+    repair = verbs.add_parser(
+        "repair", description="Run one real chat on a seeded copy in the studio's current engine."
+    )
+    repair.add_argument("--run", dest="folder", help="score this existing repair run without a chat")
     benchmark.set_defaults(run=cmd_bench)
     return top
 

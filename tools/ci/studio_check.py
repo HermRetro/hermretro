@@ -1,0 +1,134 @@
+"""Drive one installed studio through setup, build, play, rebuild and a new gateway in its disposable home."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from update_inside import module, rpc
+
+WORK = Path.cwd()
+HOME = WORK / ".hermes"
+PROFILE = HOME / "profiles/hermretro"
+AGENT = HOME / "plugins/hermretro"
+
+
+def setup():
+    welcome = json.loads(Path("welcome.json").read_text())
+    started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
+    session = started["session"]
+    created = rpc("first_run", {"action": "profile", "session": session})
+    if created["profile_state"] != "owned" or not session:
+        raise SystemExit("the installed plugin did not create its studio")
+    params = {"session": session, "snapshot": created["snapshot"]}
+    visit = rpc("first_run", {**params, "action": "manage_providers"})
+    rpc("first_run", {**params, "action": "skip_providers", "visit": visit["visit"]})
+    rpc("first_run", {**params, "action": "skip_image"})
+    env = {**os.environ, "HERMES_HOME": str(PROFILE)}
+    for action in ("play", "reopen"):
+        subprocess.run([sys.executable, "-I", __file__, action, session], env=env, check=True)
+
+
+def play():
+    sys.path.insert(0, str(AGENT))
+    from backend.system import paths
+    from tests.acceptance import golden_path
+    from tests.acceptance.fixture import BrokerRun
+    from tests.acceptance.studio import Studio, close_player
+    from tests.backend.hermes.test_registration import load_plugin, plugin_module
+
+    if AGENT.resolve() != paths.PLUGIN_ROOT or not Path(golden_path.__file__).resolve().is_relative_to(AGENT.resolve()):
+        raise SystemExit("the game checks must load the installed backend and acceptance suite")
+    plugin = load_plugin()
+    suite = BrokerRun(WORK, "installed")
+    root = HOME / "hermretro/games/golden"
+    root.parent.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    try:
+        golden_path.exercise_game(suite, Studio(plugin, golden_path.CHAT), root)
+        if not suite.checks or not all(item["passed"] for item in suite.checks) or suite.checks[-1]["id"] != "GP10":
+            raise SystemExit(f"installed game failed: {[item for item in suite.checks if not item['passed']]}")
+        print(f"Installed studio built, played and rebuilt in {time.monotonic() - started:.1f}s", flush=True)
+    finally:
+        close_player(plugin_module(plugin, "backend.player.server"))
+
+
+def install(status):
+    from install_progress import wait_for_completion
+
+    session, operation = status["session"], status["operation"]
+    started = rpc("first_run", {"action": "install", "session": session, "operation": operation})
+    if not operation or started["install"]["run_id"] != operation:
+        raise SystemExit("setup started a different download")
+
+    def progress():
+        result = rpc("install", {"action": "status"})
+        current = result["install"]
+        if current.get("run_id") != operation or current.get("state") not in ("running", "done"):
+            raise SystemExit(f"unexpected first-run operation: {current}")
+        if current.get("state") == "done" and (current.get("elsewhere") or current.get("worker_left")):
+            raise SystemExit("installer still running after completion")
+        return result
+
+    if wait_for_completion(progress, module("paths").setup_root()):
+        raise SystemExit("first-run installation did not finish")
+    final = rpc("first_run")
+    if not final["admitted"] or final["operation"] != operation or final["session"] != session:
+        raise SystemExit("first-run installation was never admitted")
+
+
+def lifecycle(action, session):
+    status = rpc("first_run")
+    if status["session"] != session or not status["studio_route"]:
+        raise SystemExit("lost the new studio's session or loaded the wrong plugin")
+    try:
+        if action == "play":
+            install(status)
+            status = rpc("first_run", {"action": "verify", "session": session, "snapshot": status["snapshot"]})
+        if status["state"] != "ready" or not status["completed"]:
+            raise SystemExit(f"setup did not stay ready: {status['state']}")
+        if action == "play":
+            play()
+        saved = rpc("games")["games"]
+        if len(saved) != 1:
+            raise SystemExit("expected exactly one saved game")
+        game = saved[0]["id"]
+        entry = module("host").registry().get(game)
+        rom = Path(entry["lastBuild"]["rom"])
+        digest = hashlib.sha256(rom.read_bytes()).hexdigest()
+        if entry["chat"]["conversationId"] != "golden-chat" or digest != entry["lastBuild"]["sha256"]:
+            raise SystemExit("the chat or playable ROM did not survive")
+        path = Path("saved.json")
+        identity = [game, digest, status["installation"]]
+        if action == "play":
+            path.write_text(json.dumps(identity))
+        elif json.loads(path.read_text()) != identity:
+            raise SystemExit("the library changed after restarting")
+    finally:
+        client, _ = module("client").try_connect(module("paths").runtime_dir())
+        if client:
+            with client:
+                client.request({"op": "shutdown", "force": True})
+
+
+if __name__ == "__main__":
+    expected = PROFILE if len(sys.argv) > 1 else HOME
+    if (
+        WORK.parent != Path("/tmp").resolve()
+        or not WORK.name.startswith("hermretro-desktop-")
+        or Path.home() != WORK
+        or os.environ.get("HERMES_HOME") != str(expected)
+        or not AGENT.resolve().is_relative_to(WORK)
+        or not PROFILE.resolve().is_relative_to(WORK)
+    ):
+        sys.exit("run through desktop_install_check.py --studio in a disposable home")
+    if expected == PROFILE:
+        lifecycle(*sys.argv[1:])
+    else:
+        setup()
