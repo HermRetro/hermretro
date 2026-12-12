@@ -17,13 +17,13 @@ When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageV
 `games.css.js`) for an image that shows the title screen. Build's New Game shelf uses the same button through
 `Cartridge`.
 
-**Downloaded** (`install/`): installing and updating games from a link, below My games. `install/downloaded.js` is the
-section (its heading and the link field, always shown; the review card; the downloaded games' cards and a card for each
-install still running, which has no folder yet; the choice dialog; a visually hidden `aria-live` region announcing what each change is doing).
-`install/link-box.js` reads a link (`game_inspect`, waiting up to 11 minutes; only the answer to the latest Read, for the link
-still in the field, is kept). `install/review-card.js` shows what it holds and starts `game_install` (with `holder` for a
-game already installed from the same source: `Update`, or `Installed` at that very commit; a link that moved since it
-was read disables both until Read). For the same game from another source (`conflict`), either install opens
+**Download** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
+a local package from `install/import.jsx` (file picker or drop, sent in chunks). Only the latest selection can update
+the dialog. `install/details.jsx` shows the cartridge, per-mode files and size. Game only is the default for a new
+playable game. Source includes a ROM when available. A project without a ROM opens on Build and needs a separate
+Build ROM approval to compile. Installed projects can be copied into My games as independent remixes.
+The Downloaded shelf in `install/downloaded.js` includes running jobs after reload or dismissal and announces changes.
+A reviewed update sends the existing holder to `game_install`. For the same game from another source (`conflict`), either install opens
 `install/conflict-dialog.js`: Overwrite, Rename or Skip. Overwrite reads the Delete plan of the game the user has
 (`game_delete`) and asks again with what it changes (Deleted: the files and its chats; Replaced; Added), then installs
 with `conflict` `{ choice: 'overwrite', holder, revision }`; Rename asks the title, starting from the one `conflict.rename`
@@ -83,7 +83,7 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 
 **Uses from other pages:** none.
 
-**Tests:** Downloaded in `tests/page/page-games-install.test.mjs` (every state with its labels, the late Read reply,
+**Tests:** Downloaded in `tests/page/page-games-install.test.mjs` (every state with its labels, the late preview reply,
 jobs, the choice, the lost answer), `tests/page/page-games-install-reload.test.mjs` (a reload during an install) and
 `tests/page/page-games-install-studio.test.mjs` (the studio profile only). The Games card is covered in two files: `tests/page/page-games.test.mjs` (the cards' states, the split
 Play/Fix button, the arrow menu with its contributed items, and New Game navigation) and

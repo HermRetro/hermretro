@@ -22,14 +22,18 @@ class BrokerWorkers:
     def hold(self, root: Path) -> None:
         self._request(root, hold=True)
 
-    def test_build(self, root: Path) -> dict:
+    def test_build(self, root: Path, approval: dict | None = None) -> dict:
         try:
             client = host.ensure_broker()
         except (host.BrokerUnavailable, OSError) as error:
             raise WorkersBusy("BROKER", f"The hermretro broker could not build the game: {error}")
         try:
             with client:
-                answer = test_build(client, str(Path(root)))
+                answer = test_build(
+                    client,
+                    str(Path(root)),
+                    **({"approval": approval} if approval is not None else {}),
+                )
         except (host.BrokerUnavailable, ValueError) as error:
             raise WorkersBusy("BROKER", f"The hermretro broker could not build the game: {error}")
         if answer.get("ok") is not True:

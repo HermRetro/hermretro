@@ -58,7 +58,7 @@ export function ChoiceDialog({ ctx, jobs, games }) {
     children: jsxs(DialogContent, {
       className: 'cs-dl-choice',
       children: [
-        jsx(DialogHeader, { children: jsx(DialogTitle, { children: 'You edited this game' }) }),
+        jsx(DialogHeader, { children: jsx(DialogTitle, { children: job?.expect?.mode === 'game' ? 'Replace your source with Game only?' : 'You edited this game' }) }),
         jsx(DialogFooter, {
           children: CHOICES.map(([choice, label]) =>
             jsx(Button, { onClick: () => void choose(choice), size: 'sm', variant: choice === 'keep_mine' ? 'outline' : 'default', children: label }, choice)

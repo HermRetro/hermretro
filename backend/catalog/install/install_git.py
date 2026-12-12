@@ -1,7 +1,4 @@
-"""The rules follow Hermes's own install from git (its helpers are not plugin API, so they are written again here). A
-clone is anonymous first, and only one GitHub refused is retried with the user's GitHub token, sent as a one-shot header
-in git's environment (never in its arguments, the URL or a file) with redirects off.
-"""
+"""Noninteractive Git transport for SSH and local fixtures. No account lookup during update checks."""
 
 from __future__ import annotations
 
@@ -27,18 +24,6 @@ MAX_TREE_ENTRIES = 20_000
 RAW = "https://raw.githubusercontent.com/"
 CARD_TIMEOUT = 15
 _COMMIT_CHARS = frozenset("0123456789abcdef")
-# What git prints when a remote wants credentials it was not given (GitHub answers a private repository it will not
-# show with "not found").
-_AUTH_REFUSED = (
-    "could not read username",
-    "could not read password",
-    "authentication failed",
-    "terminal prompts disabled",
-    "repository not found",
-    "returned error: 401",
-    "returned error: 403",
-    "returned error: 404",
-)
 # Configuration every command runs with, whatever the repository's own says.
 SAFE_CONFIG = (
     "-c", "core.hooksPath=" + os.devnull,
@@ -87,20 +72,9 @@ def run_git(args: list[str], *, cwd: Path, timeout: int = QUICK_TIMEOUT, url: st
     git = shutil.which("git")
     if git is None:
         raise SourceError("NO_GIT", "git is not installed; install it to install games from a link.")
-    error = ""
-    for attempt in range(2 if url.startswith(GITHUB) else 1):
-        extra = {}
-        if attempt:
-            token = _github_token()
-            if token is None:
-                break
-            extra = token_config(token)
-        code, output, message = run_command([git, *SAFE_CONFIG, *args], cwd, git_environment(extra), timeout)
-        if code == 0:
-            return output
-        error = message
-        if not any(sign in error.lower() for sign in _AUTH_REFUSED):
-            break
+    code, output, error = run_command([git, *SAFE_CONFIG, *args], cwd, git_environment(), timeout)
+    if code == 0:
+        return output
     raise SourceError("GIT", error or "git failed.")
 
 
@@ -281,7 +255,14 @@ def remote_commit(source: Source) -> str:
     """Read without cloning, outside any checkout."""
     with tempfile.TemporaryDirectory(prefix="hermretro-refs-") as outside:
         output = run_git(
-            ["ls-remote", "--", source.url, f"refs/heads/{source.ref}", f"refs/tags/{source.ref}"],
+            [
+                "ls-remote",
+                "--",
+                source.url,
+                f"refs/heads/{source.ref}",
+                f"refs/tags/{source.ref}",
+                f"refs/tags/{source.ref}^{{}}",
+            ],
             cwd=Path(outside),
             url=source.url,
         )
@@ -307,9 +288,7 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def remote_card(source: Source, commit: str, *, opener=None) -> bytes | None:
-    """Read before anything parses it (at most 64 KB + 1), with no git and no redirects. Refused anonymously, it is
-    asked once more with the user's GitHub token in a header, as ``run_git`` does. None for any other source and on
-    any failure."""
+    """Anonymous, bounded version lookup at exactly the observed revision, without redirects."""
     if not source.url.startswith(GITHUB) or not is_commit(commit):
         return None
     repository = source.url[len(GITHUB) :].removesuffix("/").removesuffix(".git")
@@ -318,19 +297,8 @@ def remote_card(source: Source, commit: str, *, opener=None) -> bytes | None:
     path = "/".join(part for part in (source.subdir, "game.json") if part)
     url = f"{RAW}{repository}/{commit}/{urllib.parse.quote(path)}"
     opener = opener or urllib.request.build_opener(_NoRedirects)
-    token = None
-    for attempt in range(2):
-        if attempt:
-            token = _github_token()
-            if token is None:
-                return None
-        request = urllib.request.Request(url, headers={"Authorization": f"token {token}"} if token else {})
-        try:
-            with opener.open(request, timeout=CARD_TIMEOUT) as response:
-                return response.read(MAX_CARD_BYTES + 1)
-        except urllib.error.HTTPError as error:
-            if error.code not in (401, 403, 404):
-                return None
-        except (OSError, ValueError):
-            return None
-    return None
+    try:
+        with opener.open(urllib.request.Request(url), timeout=CARD_TIMEOUT) as response:
+            return response.read(MAX_CARD_BYTES + 1)
+    except (OSError, ValueError):
+        return None

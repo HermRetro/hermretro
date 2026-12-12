@@ -106,15 +106,43 @@ class InstalledGameGuard:
         if not isinstance(root, str) or not os.path.isabs(root):
             raise Denied("INVALID_ARGUMENTS", "test_build takes the game's absolute folder.")
         root = os.path.realpath(root)
-        project = catalog.game_project_file(Path(root))
-        if broker.games.game_for_root(root) is None or catalog.release.installed(Path(root)) is None or project is None:
-            raise Denied("NOT_INSTALLED_WITH_SOURCE", "test_build builds a library game installed with its source.")
+        if broker.games.game_for_root(root) is None or (
+            request.get("approval") is None and catalog.release.installed(Path(root)) is None
+        ):
+            raise Denied(
+                "NOT_INSTALLED_WITH_SOURCE",
+                "Choose a downloaded game or review the remix first.",
+            )
         broker.holds.take_hold(root, seconds=BUILD_HOLD_SECONDS)  # GAME_BUSY while anything else has it
         try:
             with catalog.game_card.folder_lock(Path(root)):
+                folder = Path(root)
+                project = catalog.game_project_file(folder)
+                record = catalog.release.installed(folder) or catalog.release.imported(folder)
+                if (
+                    broker.games.game_for_root(root) is None
+                    or not record
+                    or project is None
+                    or record["mode"] != "game+source"
+                ):
+                    raise Denied(
+                        "NOT_INSTALLED_WITH_SOURCE",
+                        "test_build builds a library game installed with its source.",
+                    )
+                if request.get("approval") is not None:
+                    try:
+                        current = catalog.install_build.review(folder)
+                    except ValueError as error:
+                        raise Denied("CHANGED", str(error)) from error
+                    if current != request["approval"]:
+                        raise Denied(
+                            "CHANGED",
+                            "The project changed. Review it again before building.",
+                        )
+                    catalog.install_build.allow(folder)
                 if not catalog.install_build.allowed(Path(root)):
                     raise Denied("BUILD_NOT_ALLOWED", NOT_ALLOWED)
-                commit = (catalog.release.installed(Path(root)) or {}).get("commit")
+                commit = record.get("commit")
                 return self._build_once(root, project, commit)
         finally:
             broker.holds.release_hold(root)

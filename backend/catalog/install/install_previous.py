@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import freshness, game_card, layout, play, release
+from ..descriptors import game_project_file
 from .install_locks import STATE
 
 PREVIOUS = "previous"
@@ -27,6 +28,13 @@ def slot_record(root: Path, last_build: dict | None) -> dict:
     }
 
 
+def restorable(root: Path) -> bool:
+    record = release.installed(root)
+    return play.verified(root) is not None or bool(
+        record and record["mode"] == "game+source" and record.get("rom") is None and game_project_file(root)
+    )
+
+
 def previous(root: Path) -> dict | None:
     """The previous version Go back may restore for the installed game ``root``: ``{folder, version, commit,
     lastBuild}``, only when the slot is this game's (its id), from its source in its mode, and has a ROM the shell can
@@ -42,9 +50,9 @@ def previous(root: Path) -> dict | None:
         or kept.get("identity") != identity
         or kept.get("canonical") != record["source"].get("canonical")
         or kept.get("canonical") != kept_install["source"].get("canonical")
-        or kept.get("mode") != record["mode"]
-        or kept_install["mode"] != record["mode"]
-        or play.verified(folder) is None
+        or kept.get("mode") != kept_install["mode"]
+        or kept.get("successorMode", kept.get("mode")) != record["mode"]
+        or not restorable(folder)
     ):
         return None
     return {

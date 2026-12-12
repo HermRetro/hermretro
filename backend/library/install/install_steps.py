@@ -42,6 +42,10 @@ def quiet(_step: str) -> None:
 
 def settled(link, allow_local: bool) -> catalog.install_source.Source:
     source = guard(lambda: catalog.install_source.resolve(link, allow_local=allow_local))
+    if source.local:
+        return source
+    if source.url.startswith(catalog.install_source.GITHUB):
+        return guard(lambda: catalog.install_github.settle(source))
     return guard(lambda: install_git.settle(source))
 
 
@@ -104,7 +108,12 @@ class Fetched:
 
 def checked_tip(source: catalog.install_source.Source, commit: str | None) -> tuple[str, float]:
     """Observe the tip and refuse a reviewed commit the source has moved past."""
-    seen = guard(lambda: install_git.remote_commit(source))
+    if source.local:
+        if commit is None:
+            raise InstallError("PREVIEW_EXPIRED", "Choose the local game again.")
+        return commit, time.time()
+    transport = catalog.install_github if source.url.startswith(catalog.install_source.GITHUB) else install_git
+    seen = guard(lambda: transport.remote_commit(source))
     at = time.time()
     if commit is not None and seen != commit:
         raise InstallError("SOURCE_MOVED", "The game changed since it was read; read it again.", commit=seen)
@@ -116,7 +125,24 @@ def fetch(source: catalog.install_source.Source, workspace: Path, commit: str | 
     is read first (``ls-remote``) and ``at`` is when that answer came, so the update cache can order its observations.
     A requested commit and any fresh clone must match that tip (``SOURCE_MOVED`` otherwise). An unsafe fresh tree
     stops everything before checkout (``NOT_INSTALLABLE``)."""
+    github = source.url.startswith(catalog.install_source.GITHUB)
+    if source.local or (github and commit is not None):
+        if commit and (kept := reviewed(source, workspace, commit, wait=install_stage.WAIT)) is not None:
+            return kept
+        raise InstallError("PREVIEW_EXPIRED", "The preview expired. Preview the game again.")
     seen, at = checked_tip(source, commit)
+    if github:
+        folder = workspace / "github"
+        guard(lambda: catalog.install_github.download(source, seen, folder))
+        card, problems = install_check.read_card(folder)
+        if problems:
+            raise InstallError(
+                "NOT_INSTALLABLE",
+                "This repository does not contain a HermRetro game.",
+                problems=problems,
+                commit=seen,
+            )
+        return Fetched(folder, source, seen, card, at)
     if commit is not None and (kept := reviewed(source, workspace, commit)) is not None:
         return Fetched(kept.folder, source, seen, kept.card, at)
     checkout = workspace / "clone"
@@ -153,11 +179,11 @@ def reviewed(source: catalog.install_source.Source, workspace: Path, commit: str
     return None if problems else Fetched(folder, source, commit, card, at)
 
 
-def payload(folder: Path, game: Path, mode: str | None, *, move=os.rename) -> dict:
+def payload(folder: Path, game: Path, mode: str | None, *, move=os.rename, local=False) -> dict:
     taken, problems = install_check.take_payload(folder, game, mode, move=move)
     if mode == "game+source" and any(problem["code"] == "NO_SOURCE" for problem in problems):
         raise InstallError("NO_SOURCE", "This game's link has no source to install with it. Nothing was changed.")
-    report = install_check.check(game, taken) if not problems else {"ok": False, "problems": problems}
+    report = install_check.check(game, taken, local=local) if not problems else {"ok": False, "problems": problems}
     if not report["ok"]:
         raise InstallError("NOT_INSTALLABLE", "This game cannot be installed.", problems=report["problems"])
     return report
@@ -203,10 +229,11 @@ def finish(
     ``rom.published``: its author's card named the checked ROM's SHA-256) and, for a game with its source the user
     allowed to build, that consent (for this commit)."""
     layout.ensure(game, installing=True)
-    rom = {
+    rom = report["rom"] and {
         "path": report["rom"]["path"],
         "sha256": report["rom"]["sha256"],
-        "published": report["card"].get("romSha256") is not None,
+        "published": report["card"].get("romSha256") is not None
+        and not (source.local and report["card"].get("localRom")),
     }
     release.record_install(game, source=source.record(), commit=commit, mode=mode, rom=rom)
     if allow_build and mode == "game+source":
@@ -234,6 +261,7 @@ def done(root: Path, mode: str, commit: str | None, *, changed: bool) -> dict:
     return {
         "ok": True,
         "root": str(root),
+        "id": catalog.game_id(root),
         "title": game_card.load(root).get("title"),
         "mode": mode,
         "commit": commit,

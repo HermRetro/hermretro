@@ -76,6 +76,7 @@ def update(
     source=None,
     expect: dict | None = None,
     repair: bool = False,
+    reviewed_mode: bool = False,
     mode: str | None = None,
     registry=None,
     allow_build: bool = False,
@@ -97,15 +98,24 @@ def update(
             if base["edited"] and choice == "keep_mine"
             else None
         )
-    if mode is not None and mode != base["mode"]:
+    selected = mode or base["mode"]
+    switching = selected != base["mode"]
+    if switching and not (reviewed_mode and commit and source is not None):
         raise InstallError("MODE_DIFFERS", f"This game is installed as {base['mode']}; it updates as it was installed.")
+    removing = switching and selected == "game"
     if expect is not None:
         _bound(expect, base, choice)
+        if expect.get("mode", base["mode"]) != selected:
+            raise _changed()
         source, commit = expect.get("source"), expect.get("commit")
         steps.check_commit(commit)
     source = steps.settled(source if source is not None else record["source"], allow_local)
+    if source.canonical != base["canonical"]:
+        raise _changed()
     if fetched is not None and (fetched.source, fetched.commit) != (source, commit):
         fetched = None
+    if removing and choice == "keep_mine":
+        return steps.done(root, base["mode"], base["commit"], changed=False)
     if kept is not None:
         return kept
     step("fetching")
@@ -120,15 +130,22 @@ def update(
         )
         incoming = fetched or reviewed or steps.fetch(source, staging, commit)
         head, card = incoming.commit, incoming.card
-        at = steps.checked_tip(source, head)[1] if fetched is not None else incoming.at
+        at = (
+            steps.checked_tip(source, head)[1]
+            if fetched is not None and not source.url.startswith(catalog.install_source.GITHUB)
+            else incoming.at
+        )
         seen = _seen(source, head, card, at)
         if card["id"] != base["identity"]:
             raise InstallError(
                 "ANOTHER_GAME", "The source now holds a different game; it was not installed over this one."
             )
         _same_kind(_kind(record), steps.payload_kind(incoming.folder, card))
-        if base["edited"] and choice is None:
-            return _kept(_ask(root, {"baseline": base, "source": source.record(), "commit": head}), incoming, at)
+        target = {"source": source.record(), "commit": head}
+        if switching:
+            target["mode"] = selected
+        if (base["edited"] or removing) and choice is None:
+            return _kept(_ask(root, {"baseline": base, **target}), incoming, at)
         if repair and head != base["commit"]:
             with _current(root, base) as current:
                 selected = _selection(root, registry, current)
@@ -136,8 +153,13 @@ def update(
                     raise _changed()
                 install_updates.observe(root, seen)
             raise InstallError("MOVED", "This version is no longer at its link. Update it instead.", commit=head)
-        target = {"source": source.record(), "commit": head}
-        if not repair and head == base["commit"] and not base["edited"] and target["source"] == record["source"]:
+        if (
+            not repair
+            and not switching
+            and head == base["commit"]
+            and not base["edited"]
+            and target["source"] == record["source"]
+        ):
             with _current(root, base):
                 asked = _compare(root, registry, base, target)
                 if asked is not None:
@@ -146,28 +168,35 @@ def update(
                     install_build.allow(root)
                 install_updates.observe(root, seen)
                 unchanged = steps.done(root, base["mode"], head, changed=False)
-            return steps.built(unchanged, workers)  # the same commit, now allowed: built once
+            return steps.built(unchanged, workers) if allow_build else unchanged
         step("checking")
         game = staging / "game"
         taken = steps.Taken(shutil.move if fetched is not None else os.rename)
-        report = steps.payload(incoming.folder, game, base["mode"], move=taken)
-        steps.finish(game, source, head, report, base["mode"], allow_build)
+        report = steps.payload(incoming.folder, game, selected, move=taken, local=source.local)
+        if not report["rom"] and catalog.play.verified(root) and not reviewed_mode:
+            raise InstallError(
+                "REVIEW_REQUIRED",
+                "The new version has no ROM. Preview it before updating.",
+            )
+        steps.finish(game, source, head, report, selected, allow_build)
         step("installing")
         with _current(root, base), steps.entered(install_swap.hold(root, workers)), game_card.folder_lock(root):
             asked = _compare(root, registry, base, target)
             if asked is not None:
                 taken.back()
                 return _kept(asked, incoming, at)
-            if base["edited"] and choice == "keep_both":
+            if (base["edited"] or removing) and choice == "keep_both":
                 swapped = guard(lambda: install_swap.keep_both(root, registry, staged=game))
             else:
                 slot = None if repair else install_previous.slot_record(root, _last_build(registry, root))
+                if switching and slot:
+                    slot["successorMode"] = selected
                 swapped = guard(lambda: install_swap.replace(root, game, registry, slot=slot))
             install_updates.observe(root, seen)
-            done = {**steps.done(root, base["mode"], head, changed=True), **swapped}
+            done = {**steps.done(root, selected, head, changed=True), **swapped}
     finally:
         steps.clean(staging)
-    return steps.built(done, workers)
+    return steps.built(done, workers) if allow_build else done
 
 
 @steps.holding_off_reset

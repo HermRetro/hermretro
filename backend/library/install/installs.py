@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from ... import catalog
@@ -30,42 +31,70 @@ def inspect(link, *, registry: Registry | None = None, allow_local: bool = False
             if error.code != "NOT_INSTALLABLE":
                 raise
             return {"ok": False, "source": source.record(), "commit": error.details.get("commit"), **error.details}
-        folder, commit, card = fetched.folder, fetched.commit, fetched.card
-        alone = _review(folder, workspace / "game", "game")
-        project = bool(catalog.descriptors.project_entries(folder)[0])
-        with_source = _review(folder, workspace / "game+source", "game+source") if project else None
-        reported = (with_source or alone)[1]
-        plugins = with_source[1].get("plugins", []) if with_source else []
-        registry = steps.registry_of(registry)
-        holders = _holders(registry, card["id"], source)
-        reviews = {"game": alone, "game+source": with_source}
-        found = {
-            "ok": True,
-            "source": source.record(),
-            "commit": commit,
-            "title": card.get("title"),
-            "id": card.get("id"),
-            "version": card.get("gameVersion"),
-            "format": card.get("format", 1),
-            "author": card.get("author") if isinstance(card.get("author"), str) else None,
-            "licence": licence.chosen(card),
-            "mode": "game+source" if project else "game",
-            "modes": {"game": alone[0], "game+source": with_source[0] if with_source else None},
-            "containsCode": bool(plugins)
-            or (project and not catalog.project.written_in_c(folder) and (folder / "assets" / "engine").is_dir()),
-            "rom": alone[1].get("rom") or reported.get("rom"),
-            "cover": _cover_url(folder),
-            "readme": _readme(folder),
-            "problems": [],
-            "warnings": reported.get("warnings", []),
-            "needsBuildConsent": project,
-            "plugins": plugins,
-            "alreadyInstalled": holders,
-            "conflict": _conflict(holders, reviews, workspace, source, commit, card, registry),
-        }
-        if any(review is not None and review[0]["ok"] for review in reviews.values()):
-            install_stage.remember(source, commit, folder, card, fetched.at)
-        return found
+        return _inspect(fetched, workspace, registry)
+
+
+def inspect_files(files, *, directory: bool, registry: Registry) -> dict:
+    with tempfile.TemporaryDirectory(prefix="hermretro-import-") as temp:
+        workspace = Path(temp)
+        folder = workspace / "raw"
+        source, commit = steps.guard(lambda: catalog.install_archive.prepare(files, folder, directory=directory))
+        card, _ = install_check.read_card(folder)
+        return _inspect(
+            steps.Fetched(folder, source, commit, card, time.time()),
+            workspace,
+            registry,
+        )
+
+
+def _inspect(fetched, workspace, registry):
+    source = fetched.source
+    folder, commit, card = fetched.folder, fetched.commit, fetched.card
+    alone = _review(folder, workspace / "game", "game", source.local)
+    project = bool(catalog.descriptors.project_entries(folder)[0])
+    with_source = _review(folder, workspace / "game+source", "game+source", source.local) if project else None
+    reported = (with_source or alone)[1]
+    plugins = with_source[1].get("plugins", []) if with_source else []
+    registry = steps.registry_of(registry)
+    holders = _holders(registry, card["id"], source)
+    reviews = {"game": alone, "game+source": with_source}
+    found = {
+        "ok": True,
+        "source": source.record(),
+        "commit": commit,
+        "title": card.get("title"),
+        "id": card.get("id"),
+        "version": card.get("gameVersion"),
+        "format": card.get("format", 1),
+        "author": card.get("author") if isinstance(card.get("author"), str) else None,
+        "licence": licence.chosen(card),
+        "description": next(
+            (card[key] for key in ("description", "tagline") if isinstance(card.get(key), str) and card[key]),
+            None,
+        ),
+        "kind": catalog.project.game_kind(folder) if project else card.get("kind"),
+        "project": catalog.game_project_file(folder).name if catalog.game_project_file(folder) else None,
+        "local": source.local,
+        "mode": "game+source" if project else "game",
+        "modes": {
+            "game": alone[0],
+            "game+source": with_source[0] if with_source else None,
+        },
+        "containsCode": bool(plugins)
+        or (project and not catalog.project.written_in_c(folder) and (folder / "assets" / "engine").is_dir()),
+        "rom": alone[1].get("rom") or reported.get("rom"),
+        "cover": _cover_url(folder),
+        "readme": _readme(folder),
+        "problems": [],
+        "warnings": reported.get("warnings", []),
+        "needsBuildConsent": project,
+        "plugins": plugins,
+        "alreadyInstalled": holders,
+        "conflict": _conflict(holders, reviews, workspace, source, commit, card, registry),
+    }
+    if any(review is not None and review[0]["ok"] for review in reviews.values()):
+        install_stage.remember(source, commit, folder, card, fetched.at)
+    return found
 
 
 def _conflict(
@@ -88,12 +117,25 @@ def _conflict(
     }
 
 
-def _review(folder: Path, game: Path, mode: str) -> tuple[dict, dict]:
+def _review(folder: Path, game: Path, mode: str, local: bool) -> tuple[dict, dict]:
     """Made on a copy of its payload: the checkout stays as it is for the other mode."""
     taken, problems = install_check.take_payload(folder, game, mode, move=steps.copy)
-    report = install_check.check(game, taken) if not problems else {"ok": False, "problems": problems}
-    size = install_check.payload_bytes(game) if game.is_dir() else 0
-    return {"ok": report["ok"], "problems": report["problems"], "size": size}, report
+    report = install_check.check(game, taken, local=local) if not problems else {"ok": False, "problems": problems}
+    files = (
+        [
+            {"path": path.relative_to(game).as_posix(), "size": path.stat().st_size}
+            for path in sorted(game.rglob("*"))
+            if path.is_file()
+        ]
+        if report["ok"]
+        else []
+    )
+    return {
+        "ok": report["ok"],
+        "problems": report["problems"],
+        "files": files,
+        "size": sum(item["size"] for item in files),
+    }, report
 
 
 @steps.holding_off_reset
@@ -146,14 +188,14 @@ def install(
             holder = install_conflict.holder_of(conflict, holders) if holders else None
             step("checking")
             game = staging / "game"
-            report = steps.payload(folder, game, mode)
+            report = steps.payload(folder, game, mode, local=source.local)
             steps.finish(game, source, head, report, report["mode"], allow_build)
             title, settled = card["title"], {}
+            step("installing")
             if holder is not None:
                 title, settled = install_conflict.settle(
                     game, conflict, holder, registry=registry, games=games, step=step
                 )
-            step("installing")
             with catalog.install_locks.games_lock(games):
                 root = guard(lambda: catalog.install_locks.unique_folder(games, title))
                 os.rename(game, root)
@@ -161,7 +203,7 @@ def install(
             done = {**steps.done(root, report["mode"], head, changed=True), **settled}
     finally:
         steps.clean(staging)
-    return steps.built(done, workers)
+    return steps.built(done, workers) if allow_build else done
 
 
 def update(root: Path, *, workers, **options) -> dict:

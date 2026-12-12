@@ -202,12 +202,13 @@ class RemoteCard(unittest.TestCase):
         self.assertEqual(url, f"https://raw.githubusercontent.com/someone/space-game/{'a' * 40}/games/space/game.json")
         self.assertEqual((headers, timeout), ({}, install_git.CARD_TIMEOUT))
 
-    def test_a_refused_read_is_asked_once_more_with_the_users_token(self):
+    def test_an_update_check_never_uses_the_users_account(self):
         refused = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
         opener = Opener(refused, b"{}")
-        with mock.patch.object(install_git, "_github_token", return_value="tok"):
-            self.assertEqual(install_git.remote_card(self.source, "a" * 40, opener=opener), b"{}")
-        self.assertEqual(opener.requests[1][1], {"Authorization": "token tok"})
+        with mock.patch.object(install_git, "_github_token", return_value="tok") as account:
+            self.assertIsNone(install_git.remote_card(self.source, "a" * 40, opener=opener))
+        self.assertEqual(len(opener.requests), 1)
+        account.assert_not_called()
 
     def test_no_version_for_ssh_and_local_sources_or_any_failure(self):
         opener = Opener()

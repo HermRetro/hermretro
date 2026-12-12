@@ -191,7 +191,7 @@ def _keep_previous(change: Change, identity: str) -> None:
     slot = catalog.install_previous.slot_folder(change.games, identity)
     if slot.exists():
         os.rename(slot, change.old_slot)
-    if play.verified(change.previous) is not None:
+    if catalog.install_previous.restorable(change.previous):
         slot.parent.mkdir(parents=True, exist_ok=True)
         os.rename(change.previous, slot)
 

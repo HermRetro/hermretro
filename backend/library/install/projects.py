@@ -1,0 +1,67 @@
+"""Explicit actions on a downloaded project's source."""
+
+from __future__ import annotations
+
+import os
+
+from ... import catalog
+from ...catalog import game_card, install_build, install_locks, layout
+from ...system import paths
+from .. import game_workers
+from ..publish import publish_copy
+from . import install_steps as steps
+from . import install_swap
+from .install_steps import InstallError
+
+
+def review(root):
+    with game_card.folder_lock(root):
+        try:
+            return install_build.review(root)
+        except ValueError as error:
+            raise InstallError("NO_SOURCE", str(error)) from error
+
+
+@steps.holding_off_reset
+def build(root, approval, workers):
+    with steps.entered(install_locks.root_lock(catalog.game_id(root))):
+        try:
+            result = workers.test_build(root, approval=approval)
+        except game_workers.WorkersBusy as error:
+            raise InstallError(error.code, error.message) from error
+        if not result.get("built"):
+            raise InstallError(
+                "BUILD_FAILED",
+                result.get("error") or "The build did not produce a ROM.",
+            )
+        return {"ok": True, "id": catalog.game_id(root), **result}
+
+
+@steps.holding_off_reset
+def remix(root, commit, workers, registry):
+    games = paths.games_dir(create=True)
+    staging = steps.staging(games)
+    try:
+        game = staging / "game"
+        with (
+            steps.entered(install_swap.reserve(root, workers)),
+            game_card.folder_lock(root),
+        ):
+            record = steps.record_of(root)
+            if record.get("commit") != commit or record["mode"] != "game+source":
+                raise InstallError("CHANGED", "Check the installed version before creating a remix.")
+            problems, _ = publish_copy.snapshot(root, game)
+            if problems or not catalog.game_project_file(game):
+                raise InstallError("COPY_FAILED", "Could not copy the project.", problems=problems)
+            record.pop("buildConsent", None)
+            record.pop("testBuild", None)
+            layout.write_state(game, layout.INSTALL_FILE, record)
+            title = game_card.load(root)["title"][: game_card.LIMITS["title"][1] - 8].rstrip() + " (remix)"
+            install_swap.make_own(game, title)
+        with install_locks.games_lock(games):
+            target = steps.guard(lambda: install_locks.unique_folder(games, title))
+            os.rename(game, target)
+        registry.upsert(str(target))
+        return steps.done(target, "game+source", commit, changed=True)
+    finally:
+        steps.clean(staging)

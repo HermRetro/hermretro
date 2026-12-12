@@ -47,20 +47,12 @@ class Environment(unittest.TestCase):
             install_git.run_git(["ls-remote", url], cwd=Path("/"), url=url)
         return calls
 
-    def test_a_refused_github_fetch_retries_once_with_the_token_in_the_environment_only(self):
+    def test_a_refused_fetch_remains_anonymous_even_with_a_signed_in_account(self):
         calls = self.run_refused("fatal: could not read Username for 'https://github.com'", token="tok123")
-        self.assertEqual(len(calls), 2)
-        (_, first), (argv, second) = calls
+        self.assertEqual(len(calls), 1)
+        argv, env = calls[0]
         self.assertNotIn("tok123", " ".join(argv))
-        values = {
-            second[f"GIT_CONFIG_KEY_{i}"]: second[f"GIT_CONFIG_VALUE_{i}"]
-            for i in range(int(second["GIT_CONFIG_COUNT"]))
-        }
-        self.assertTrue(values[f"http.{GH}.extraheader"].startswith("AUTHORIZATION: basic "))
-        self.assertEqual(values["http.followRedirects"], "false")
-        self.assertNotIn(
-            f"http.{GH}.extraheader", {first[f"GIT_CONFIG_KEY_{i}"] for i in range(int(first["GIT_CONFIG_COUNT"]))}
-        )
+        self.assertNotIn(f"http.{GH}.extraheader", env.values())
 
     def test_other_failures_are_not_retried(self):
         self.assertEqual(len(self.run_refused("fatal: unable to connect", token="tok")), 1)

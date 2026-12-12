@@ -131,9 +131,9 @@ class ReviewStage(Base):
         read = self.inspect(link)
         check = install_check.check
 
-        def checked(game, mode):
+        def checked(game, mode, **kwargs):
             self.assertEqual((game.parent.parent, mode), (self.games, "game"))
-            return check(game, mode)
+            return check(game, mode, **kwargs)
 
         with (
             mock.patch.object(install_git, "fetch") as clone,

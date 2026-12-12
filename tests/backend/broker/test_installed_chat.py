@@ -190,6 +190,16 @@ class WithSource(Base):
         self.assertTrue(self.call("st-made", "web_build")["ok"])
         self.assertTrue(made)
 
+    def test_build_approval_is_checked_again_under_the_hold(self):
+        approval = install_build.review(self.root)
+        (self.root / "project" / "extra.gbsres").write_text("{}")
+        with self.assertRaises(Denied) as refused:
+            self.broker.installed.test_build({"root": self.real, "approval": approval})
+        self.assertEqual(refused.exception.code, "CHANGED")
+        self.assertFalse(install_build.allowed(self.root))
+        self.broker.installed.test_build({"root": self.real, "approval": install_build.review(self.root)})
+        self.assertTrue(install_build.allowed(self.root))
+
     def test_the_test_build_needs_consent_and_records_under_its_hold(self):
         with self.assertRaises(Denied) as refused:
             self.broker.installed.test_build({"root": self.real})
