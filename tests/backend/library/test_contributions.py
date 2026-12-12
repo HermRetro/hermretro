@@ -317,6 +317,92 @@ class Contributions(CPayload):
         self.assertEqual(self.file.read_bytes(), merged)
         self.assertTrue(sync.install_previous.previous(self.root))
 
+    def test_sync_includes_independent_merged_revisions_on_the_same_branch(self):
+        _, speed, _ = self.adopt_remote_revision()
+        sound_path = "src/sprites/hero.h"
+        sound = self.root / sound_path
+        original = sound.read_bytes()
+        submitted = b"extern int sound;"
+        reviewed = b"extern int volume;"
+        sound.write_bytes(submitted)
+        with records.locked(self.root) as data:
+            first = records.lookup(data, 42)
+            first["state"] = "merged"
+            second = dict(
+                first,
+                number=43,
+                local={sound_path: publish_git.blob_id(submitted)},
+                sent={sound_path: publish_git.blob_id(reviewed)},
+                external=[sound_path],
+            )
+            data["pulls"].append(second)
+            records.save(self.root, data)
+
+        def download(source, commit, folder):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(speed)
+            (folder / sound_path).write_bytes(reviewed)
+
+        with (
+            patch.object(sync.install_github, "download", download),
+            patch.object(sync.host, "registry", return_value=self.registry),
+            patch.object(sync.game_workers, "BrokerWorkers", return_value=self.workers),
+        ):
+            for field, value in (
+                ("repoId", 55),
+                ("base", "beta"),
+                ("subdir", "other"),
+                ("installation", HEAD),
+                ("state", "open"),
+            ):
+                with records.locked(self.root) as data:
+                    records.lookup(data, 43)[field] = value
+                    records.save(self.root, data)
+                with self.subTest(field=field), self.assertRaisesRegex(JobError, "overlapping"):
+                    self.draft(kind="sync", number=42)
+                with records.locked(self.root) as data:
+                    records.lookup(data, 43)[field] = second[field]
+                    records.save(self.root, data)
+            sound.write_bytes(original)
+            with self.assertRaisesRegex(JobError, "overlapping"):
+                self.draft(kind="sync", number=42)
+            sound.write_bytes(submitted)
+            for number in (42, 43):
+                key = self.draft(kind="sync", number=number)
+                files = service.view(self.root)["draft"]["summary"]["files"]
+                self.assertEqual({entry["path"] for entry in files}, {FILE, sound_path})
+            service.confirm(self.root, key)
+        self.assertEqual(self.file.read_bytes(), speed)
+        self.assertEqual(sound.read_bytes(), reviewed)
+
+    def test_sync_keeps_later_local_edit_when_review_restored_the_original_file(self):
+        _, speed, _ = self.adopt_remote_revision()
+        name = "src/sprites/hero.h"
+        path = self.root / name
+        with records.locked(self.root) as data:
+            item = records.lookup(data, 42)
+            item["state"] = "merged"
+            item["local"][name] = publish_git.blob_id(b"extern int sound;")
+            item["sent"][name] = publish_git.blob_id(path.read_bytes())
+            item["external"].append(name)
+            records.save(self.root, data)
+        path.write_bytes(b"extern int later;")
+
+        def download(source, commit, folder):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(speed)
+
+        with (
+            patch.object(sync.install_github, "download", download),
+            patch.object(sync.host, "registry", return_value=self.registry),
+            patch.object(sync.game_workers, "BrokerWorkers", return_value=self.workers),
+        ):
+            key = self.draft(kind="sync", number=42)
+            self.assertEqual(service.view(self.root)["draft"]["summary"]["preserved"], [name])
+            service.confirm(self.root, key)
+        self.assertEqual(path.read_bytes(), b"extern int later;")
+        self.assertEqual(self.file.read_bytes(), speed)
+
     def test_interrupted_submission_uses_existing_pr(self):
         self.remote.lost = True
         with self.assertRaises(ConnectionError):

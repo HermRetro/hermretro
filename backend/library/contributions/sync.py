@@ -19,22 +19,41 @@ from ..jobs import JobError
 from . import baseline, changes, github, records
 
 
-def conflict(paths):
-    raise JobError("CONFLICT", "Keep both versions and resolve overlapping files first: " + ", ".join(paths[:12]))
+def reviewed_snapshots(data, target, commit, incoming):
+    """The branch tip may contain several independent merges since this download."""
+    hashes = baseline.blobs(incoming)
+    snapshots = {}
+    for pull in data["pulls"]:
+        if pull["state"] != "merged" or pull["installation"] != commit:
+            continue
+        if any(pull[key] != target[key] for key in ("repoId", "base", "subdir")):
+            continue
+        for path, sent in pull["sent"].items():
+            if path in pull["local"] and hashes.get(path) == sent and not changes.shared_path(data, pull, path):
+                snapshots[path] = pull["local"][path]
+    return snapshots
 
 
-def reapply(base, local, incoming):
+def reapply(base, local, incoming, snapshots=None):
     delta = {}
     conflicts = []
-    for path in baseline.difference(base, local):
+    snapshots = snapshots or {}
+    # Include deliberate local reverts, even when the file now matches the download.
+    paths = set(baseline.difference(base, local)) | snapshots.keys()
+    local_hashes = baseline.blobs({path: local[path] for path in snapshots if path in local})
+    for path in sorted(paths):
         if local.get(path) == incoming.get(path):
+            continue
+        if path in snapshots and local_hashes.get(path) == snapshots[path]:
             continue
         if incoming.get(path) != base.get(path):
             conflicts.append(path)
         else:
             delta[path] = local.get(path)
     if conflicts:
-        conflict(conflicts)
+        raise JobError(
+            "CONFLICT", "Keep both versions and resolve overlapping files first: " + ", ".join(conflicts[:12])
+        )
     return delta
 
 
@@ -89,24 +108,8 @@ def prepare(root, data, options, work):
         )
     incoming = baseline.current(staged)
     changes.require(install_previous.restorable(root), "Restore the missing ROM first to keep a rollback copy.")
-    # A reviewed GitHub revision or isolated fix can replace the exact submitted local snapshot.
-    # Paths introduced only on GitHub have no such snapshot and use the normal three-way comparison.
-    hashes, local_hashes = baseline.blobs(incoming), baseline.blobs(live)
-    for name, sent in item["sent"].items():
-        if (
-            item["installation"] == source_record["commit"]
-            and not changes.shared_path(data, item, name)
-            and hashes.get(name) == sent
-            and name in item["local"]
-            and local_hashes.get(name) != sent
-        ):
-            if local_hashes.get(name) != item["local"][name]:
-                conflict([name])
-            if name in live:
-                before[name] = live[name]
-            else:
-                before.pop(name, None)
-    delta = reapply(before, live, incoming)
+    snapshots = reviewed_snapshots(data, item, source_record["commit"], incoming)
+    delta = reapply(before, live, incoming, snapshots)
     changes.materialize(staged, delta)
     return {
         "kind": "sync",

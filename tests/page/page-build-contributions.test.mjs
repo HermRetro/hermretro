@@ -26,7 +26,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   }
   const read = scenario.byMethod['plugin.hermretro.game_contributions']
   scenario.contributions = () => answered(read({ id: game.id }))
-  scenario.contributionFiles = answered(read({ id: game.id, local: true }))
+  scenario.contributionFiles = answered({ ...read({ id: game.id, local: true }), error: 'Watch interrupted' })
   const chat = await mount(page)
   await settle(80)
   check('review and current feedback appear inline with no automatic submission', () => {
@@ -47,6 +47,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
     assert.match(modal.textContent, /Could not refresh this closed PR/)
     assert.doesNotMatch(modal.textContent, /Reconnecting/)
     assert.match(modal.textContent, /src\/unsent.c/)
+    assert.doesNotMatch(modal.textContent, /Watch interrupted/)
     const history = [...modal.querySelectorAll('details')].find(d => d.querySelector('summary').textContent === 'History (1)')
     assert.ok(history && !history.open)
     assert.match(history.textContent, /Light the pier/)
@@ -67,7 +68,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
     assert.equal(params.local, true)
     assert.equal(params.id, game.id)
     comparisons.push(params.account)
-    return { ok: true, files: ['art/title.png'] }
+    return { ok: true, error: 'Watch interrupted', files: ['art/title.png'] }
   }
   const reopened = await mount(page)
   await settle(80)

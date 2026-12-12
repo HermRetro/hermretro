@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 53cf7c93c96f359db73673c0a354e563daa87abafc8c818a60a2ee0c25967bca
- * body: sha256 c647cfabf99a09f29e0f0b324584e607a3c28fa48df21f4c615a9257ef84684d
+ * sources: sha256 bb766c5ca790c8592adc35c7f02b11c0744f24ab9447f0986f5c3533722bad35
+ * body: sha256 a89e4c71627a88461dfb979851d255f6e4a3dc3cb5a5f64a4d24238ed1b63155
  */
 var Hk=Object.defineProperty;var o=(e,t)=>Hk(e,"name",{value:t,configurable:!0});import{atom as xe,Button as U,Codicon as O,CopyButton as Xo,Dialog as ct,DialogContent as dt,DialogFooter as zt,DialogHeader as ot,DialogTitle as st,host as G,Input as Ra,ListRow as Tm,MessageTextContent as ii,
 PALETTE_AREA as Im,randomUuid as Vn,ROUTES_AREA as Dm,SandboxedFrame as Om,ScrollArea as Gm,SegmentedControl as Lm,SIDEBAR_NAV_AREA as Fm,Tip as Ct,useQuery as Se,useQueryClient as ze,useTheme as zm,useValue as ce}from"@hermes/plugin-sdk";
@@ -1065,10 +1065,10 @@ children:"Test build"}):null,i(U,{size:"sm",disabled:n,onClick:()=>{t("confirm")
 {queryKey:[q,"contributionSetup"],queryFn:o(()=>Be(un,{action:"status"}),"queryFn"),refetchOnMount:"always"});return n.isError||n.data?.error?i("p",{role:"alert",children:n.data?.error||"Could not che\
 ck GitHub."}):n.data?m("section",{className:"cs-pr-card",children:[n.data.accounts?.length?i("code",{children:n.data.accounts.join(" · ")}):null,i(Oi,{ctx:e,setup:{...n.data,git:!0},install:t,refresh:()=>{
 t("connected")}}),i(U,{size:"sm",variant:"ghost",onClick:()=>{t("connected")},children:"Done"})]}):null}o(mE,"Connect");function fE({game:e,local:t}){let[n,r]=N([]),[s,a]=N(null),[l,c]=N(!1),d=s||t.data,
-u=d?.comparisonError||d?.error||(t.isError?"Comparison unavailable":null);async function p(h){c(!0);try{if(h)a(await Be(bo,{id:e.id,local:!0,account:h}));else{let f=await Be(Zn,{action:"accounts"});f?.
-accounts?.length?r(f.accounts):a({error:f?.error||"No signed-in GitHub accounts found."})}}catch(f){a({error:Ve(f,"compare game files")})}finally{c(!1)}}return o(p,"compare"),u?m(We,{children:[i("stro\
-ng",{children:u}),t.data?.comparisonCode==="GITHUB_ACCESS"?i("div",{className:"cs-pr-line",children:n.length?n.map(h=>m(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p(h)},children:["@",h]},h)):
-i(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p()},children:"Use GitHub account"})}):null]}):d?.files?.length?m("details",{children:[m("summary",{children:["On this computer (",d.files.length,
+u=d?.ok?d.comparisonError:d?.error||(t.isError?"Comparison unavailable":null);async function p(h){c(!0);try{if(h)a(await Be(bo,{id:e.id,local:!0,account:h}));else{let f=await Be(Zn,{action:"accounts"});
+f?.accounts?.length?r(f.accounts):a({error:f?.error||"No signed-in GitHub accounts found."})}}catch(f){a({error:Ve(f,"compare game files")})}finally{c(!1)}}return o(p,"compare"),u?m(We,{children:[i("s\
+trong",{children:u}),t.data?.comparisonCode==="GITHUB_ACCESS"?i("div",{className:"cs-pr-line",children:n.length?n.map(h=>m(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p(h)},children:["@",h]},
+h)):i(U,{size:"sm",variant:"ghost",disabled:l,onClick:()=>{p()},children:"Use GitHub account"})}):null]}):d?.files?.length?m("details",{children:[m("summary",{children:["On this computer (",d.files.length,
 ")"]}),d.files.map(h=>i("code",{children:h},h))]}):null}o(fE,"Comparison");function Nb({ctx:e,game:t,data:n,refresh:r,unread:s,busy:a,modal:l=!1,local:c}){let d=Bo(e,"contributions",[t]),u=Gn(e),[p,h]=N(
 ()=>Object.keys(u||{}).find(E=>u[E].params.id===t.id&&[bo,un].includes(u[E].method))),[f,g]=N(""),[b,x]=N(!1),y=d[p],A=b||!!(p&&(!y||et(y)));I(()=>{!p||et(y)||!y&&u?.[p]||(y||g("Connection interrupted\
 . Check the latest status."),y?.state==="failed"&&g(y.error?.error||"Try again."),h(null),r())},[p,y,u]);async function v(E){x(!0),g("");try{if(["confirm","test","refresh","installCli"].includes(E)){let B=E===

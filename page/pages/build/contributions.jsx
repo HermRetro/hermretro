@@ -105,7 +105,7 @@ function Comparison({ game, local }) {
   const [reply, setReply] = useState(null)
   const [pending, setPending] = useState(false)
   const result = reply || local.data
-  const error = result?.comparisonError || result?.error || (local.isError ? 'Comparison unavailable' : null)
+  const error = result?.ok ? result.comparisonError : result?.error || (local.isError ? 'Comparison unavailable' : null)
 
   async function compare(account) {
     setPending(true)
