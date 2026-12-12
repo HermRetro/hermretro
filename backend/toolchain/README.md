@@ -29,7 +29,7 @@ the Hermes-side Setup page RPCs, tools, hooks, profile management, and factory r
 `COPY_LEASE_VARIABLE`, `prune_prepared_copies`, `first_run_admission`, `first_run_needs_repair`, `save_first_run`,
 `FirstRunError`, `write_journal`, `read_journal`, `recovered_install`, `classify`, `explain`, `foreign_lock_hint`,
 `free_space`, `settled`, `lock_path`, `lock_started`, `worker_left`, `activity_mark`, and the submodules
-`copy_lease`, `first_run_store`, `prepared_copies`, `progress`, `provision`, `python_runtime`, `recovery`, `seed`. Standard library
+`copy_lease`, `first_run_store`, `prepared_copies`, `progress`, `provision`, `recovery`, `seed`. Standard library
 only (`backend.system` only; never imports `backend.hermes`, `backend.setup`, or any Hermes-side module).
 
 ## Tests
