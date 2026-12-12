@@ -179,10 +179,20 @@ async function uv(context) {
       expected: release.version,
       detected: versionOutput,
     });
+  const uvx = path.join(preparedPath, "uvx");
+  const uvxSha256 =
+    context.platform !== "win32" && (await present(uvx))?.isFile()
+      ? (await context.io.setupSha256File(uvx)).sha256
+      : undefined;
   return {
     preparedPath,
     version: release.version,
-    provenance: { type: "official-release", ...archive.provenance, verification: ["SHA-256", "uv --version"] },
+    provenance: {
+      type: "official-release",
+      ...archive.provenance,
+      uvxSha256,
+      verification: ["SHA-256", "uv --version"],
+    },
     files: [{ path: filename, ...(await context.io.setupSha256File(executable)) }],
   };
 }

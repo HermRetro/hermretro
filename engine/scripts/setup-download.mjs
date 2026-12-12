@@ -264,6 +264,7 @@ async function transfer({ context, release, partial, prefix, fetchImpl, signal, 
     const opened = await handle.stat();
     if (!opened.isFile() || opened.nlink !== 1 || (offset && opened.size !== offset))
       throw new SetupIoError("FILE_CHANGED", "The partial download changed while opening.");
+    if (flags & constants.O_EXCL) context.onPartialCreated?.(opened);
     if (!offset && opened.size) await handle.truncate(0);
     let bytes = offset;
     const started = performance.now();
