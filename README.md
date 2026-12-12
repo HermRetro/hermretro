@@ -22,7 +22,8 @@ hermretro needs Hermes 1.0 or later.
 
 ### What to expect
 
-- **Size.** On Linux x64 the game tools download about 135 MB and use about 470 MB once installed. Allow
+- **Size.** On Linux x64, reusing Hermes Python brings the game tools to about 62 MB of downloads
+  and 285 MB installed. With a separate managed Python, allow about 135 MB of downloads and 360 MB installed. Allow
   750 MB of free space for setup. The tools live in `~/.hermes/hermretro/.cache/`
   (see [where your downloads live](#where-your-games-and-downloads-live)).
 - **Time.** The plugin includes the prebuilt GB Studio compiler. A fresh game tools install took about 15 seconds
@@ -140,7 +141,7 @@ home, shared by every profile: `~/.hermes/hermretro/` (or `hermretro/` inside `$
 |---|---|
 | `games/` | The games you make. `chromatic_project_create` puts a new game here unless you name another folder |
 | `library/` | The Games shelf: which projects it lists, their thumbnails and chats |
-| `.cache/` | Game tools (GB Studio, GBDK, the emulator, about 470 MB on Linux x64) and ModRetro's CLI (`engine-<digest>/`); safe to delete, setup downloads them again |
+| `.cache/` | Game tools (GB Studio, GBDK, the emulator, about 285–360 MB on Linux x64) and ModRetro's CLI (`engine-<digest>/`); safe to delete, setup downloads them again |
 | `run/` | The background broker's socket, logs and lock |
 
 Removing or updating the plugin leaves this folder alone, so your games stay. A full `hermes uninstall`

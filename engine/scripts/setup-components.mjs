@@ -1,6 +1,6 @@
 /** Explicit, individually selected installers. The caller owns consent, locking and promotion. */
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, readFile, readdir, realpath, rename, rmdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, realpath, rename, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   DEPENDENCY_CATALOG,
@@ -16,6 +16,17 @@ import {
   patchWindowsCliConstants,
   patchedSaveSignatureSource,
 } from "./setup-compiler.mjs";
+import { HOST_PYTHON, interpreterIdentity } from "./python-runtime.mjs";
+import {
+  canFallback,
+  hostCandidate,
+  inspectHost,
+  playProbe,
+  pythonAccessError,
+  slimManaged,
+  slimWheels,
+  verifyPrivate,
+} from "./setup-python.mjs";
 import { downloadArchive } from "./setup-download.mjs";
 import {
   SetupIoError,
@@ -516,6 +527,39 @@ async function emulator(context) {
       "INCOMPATIBLE_COMPONENT",
       "Install the pinned uv component before the direct-play emulator.",
     );
+  const resolved = path.join(context.stageRoot, "emulator-requirements.txt");
+  const requirements = await readFile(path.join(context.packageRoot, "scripts", "emulator-wheels.lock"), "utf8");
+  const packages = parseResolvedRequirements(requirements);
+  await writeFile(resolved, requirements, { flag: "wx", mode: 0o600 });
+  const inputs = { uvExecutable, resolved, requirements, packages };
+  const candidate = hostCandidate(context);
+  if (candidate) {
+    const attempt = { ...context, env: { ...context.env, UV_PYTHON_PREFERENCE: "only-system" } };
+    try {
+      const host = await inspectHost(attempt, candidate, command);
+      const prepared = await createEnvironment(attempt, inputs, host);
+      await context.verifyHost?.(prepared);
+      return prepared;
+    } catch (error) {
+      if (!canFallback(error, context.signal)) throw error;
+      checkSetupAbort(context.signal);
+      let preserved;
+      if (attempt.createdVenv && (await present(context.finalPath))) {
+        await assertOwnedPath(context.setupRoot, context.finalPath);
+        preserved = path.join(context.setupRoot, "quarantine", path.basename(context.stageRoot) + "-host");
+        await assertOwnedPath(context.setupRoot, preserved, { allowMissing: true });
+        if (await present(preserved))
+          throw new SetupIoError("DESTINATION_EXISTS", "Cannot preserve the failed Python environment.");
+        await rename(context.finalPath, preserved);
+      }
+      await context.onHostFallback?.({ code: error.code, preserved });
+    }
+  }
+  return createEnvironment(context, inputs);
+}
+
+async function installManaged(context, uvExecutable) {
+  const previous = await readdir(path.join(context.setupRoot, "python"));
   const common = ["--no-config"];
   context.onProgress?.({ phase: "python" });
   const managedInstall = ["python", "install", "--no-bin", "--no-registry", DEPENDENCY_CATALOG.python.installVersion];
@@ -535,7 +579,7 @@ async function emulator(context) {
     throw new SetupIoError("UNSAFE_PYTHON", "uv did not select Python from the explicitly owned managed installation.");
   const managedPython = await ownedPython(context, discovered);
   const pythonVersion = output(
-    await command(context, managedPython, ["-I", "-c", "import platform; print(platform.python_version())"], {
+    await command(context, managedPython, ["-I", "-B", "-c", "import platform; print(platform.python_version())"], {
       label: "Verify the selected CPython version",
     }),
   );
@@ -545,11 +589,16 @@ async function emulator(context) {
       detected: pythonVersion,
     });
 
+  const removed = await slimManaged(context, managedPython, previous);
+  return { identity: interpreterIdentity(managedPython), version: pythonVersion, removed, managedPython };
+}
+
+async function createEnvironment(context, { uvExecutable, resolved, requirements, packages }, host) {
+  const base = host ?? (await installManaged(context, uvExecutable));
+  const executable = base.managedPython ?? base.identity.executable;
+  const pythonVersion = base.version;
   context.onProgress?.({ phase: "packages" });
-  const resolved = path.join(context.stageRoot, "emulator-requirements.txt");
-  const requirements = await readFile(path.join(context.packageRoot, "scripts", "emulator-wheels.lock"), "utf8");
-  const packages = parseResolvedRequirements(requirements);
-  await writeFile(resolved, requirements, { flag: "wx", mode: 0o600 });
+  const common = ["--no-config"];
   const registry = [
     "--default-index",
     "https://pypi.org/simple",
@@ -559,21 +608,22 @@ async function emulator(context) {
     "--no-python-downloads",
   ];
   await ensureOwnedDirectory(context.setupRoot, path.dirname(context.finalPath));
+  await mkdir(context.finalPath, { mode: 0o700 });
+  context.createdVenv = true;
   await command(
     context,
     uvExecutable,
-    [...common, "venv", "--no-project", "--no-python-downloads", "--python", managedPython, context.finalPath],
+    [...common, "venv", "--no-project", "--no-python-downloads", "--python", executable, context.finalPath],
     { label: "Create the final-path direct-play environment" },
   );
   await assertOwnedPath(context.setupRoot, context.finalPath);
-  const pythonExecutable = await ownedPython(
-    context,
-    path.join(
-      context.finalPath,
-      context.platform === "win32" ? "Scripts" : "bin",
-      context.platform === "win32" ? "python.exe" : "python",
-    ),
+
+  const pythonExecutable = path.join(
+    context.finalPath,
+    context.platform === "win32" ? "Scripts/python.exe" : "bin/python",
   );
+  if (!host) await ownedPython(context, pythonExecutable);
+  if (context.platform !== "win32") await verifyPrivate(context, pythonExecutable, base, command);
   await command(
     context,
     uvExecutable,
@@ -591,13 +641,14 @@ async function emulator(context) {
     { label: "Install the verified emulator wheels" },
   );
   context.onProgress?.({ phase: "verifying" });
-  const probe =
-    "import importlib.metadata as m,json,platform,sys; import pyboy; from PIL import Image; print(json.dumps({'python':platform.python_version(),'pyboy':m.version('pyboy'),'pillow':m.version('pillow'),'prefix':sys.prefix,'basePrefix':sys.base_prefix,'distributions':sorted([{'name':d.metadata['Name'],'version':d.version} for d in m.distributions()],key=lambda d:d['name'].lower())}))";
+  const removed = await slimWheels(context, pythonVersion);
   let detected;
   try {
     detected = JSON.parse(
       output(
-        await command(context, pythonExecutable, ["-I", "-c", probe], { label: "Verify direct-play Python imports" }),
+        await command(context, pythonExecutable, ["-I", "-B", "-c", playProbe], {
+          label: "Verify direct-play Python imports",
+        }).catch(pythonAccessError),
       ),
     );
   } catch (error) {
@@ -611,7 +662,7 @@ async function emulator(context) {
     );
   }
   if (
-    detected.python !== DEPENDENCY_CATALOG.python.installVersion ||
+    detected.python !== pythonVersion ||
     detected.pyboy !== DEPENDENCY_CATALOG.pyboy.installVersion ||
     detected.pillow !== DEPENDENCY_CATALOG.pillow.installVersion ||
     path.resolve(detected.prefix ?? "") !== path.resolve(context.finalPath) ||
@@ -634,12 +685,14 @@ async function emulator(context) {
   const retainedRequirements = path.join(context.finalPath, ".codex-setup-requirements.txt");
   await writeFile(retainedRequirements, requirements, { flag: "wx", mode: 0o600 });
   const provenance = {
-    type: "uv-managed-python-and-pypi-wheels",
+    type: host ? HOST_PYTHON : "uv-managed-python-and-pypi-wheels",
+    ...(host ? { interpreter: host.identity } : { managedPython: executable }),
+    trimmed: { managed: base.removed ?? [], wheels: removed },
     uvVersion: DEPENDENCY_CATALOG.uv.installVersion,
     uv: await context.io.setupSha256File(uvExecutable),
     pythonVersion,
-    managedPython,
-    pythonExecutableSha256: (await context.io.setupSha256File(await realpath(managedPython))).sha256,
+    pythonExecutableSha256: (await context.io.setupSha256File(base.identity.executable).catch(pythonAccessError))
+      .sha256,
     registry: "https://pypi.org/simple",
     pyboyVersion: detected.pyboy,
     pillowVersion: detected.pillow,
@@ -647,7 +700,8 @@ async function emulator(context) {
     resolvedPackages: packages,
     wheelPolicy: "Prebuilt wheels only, checked against the bundled distribution hashes for all dependencies",
     verification: [
-      "Pinned managed Python version",
+      host ? "Hermes CPython and private venv" : "Pinned managed Python version",
+      "Headless PyBoy frame",
       "Hash-required wheel installation",
       "Python/PyBoy/Pillow imports and environment prefix",
     ],

@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 360,
+ "file_count": 362,
  "symlink_count": 0,
- "total_bytes": 33763214,
+ "total_bytes": 33777279,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
-  ".mjs": 11,
+  ".mjs": 13,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -24,7 +24,7 @@
   ".lock": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "05a6f1f3c3335039b3c7265160b61b103c9550005f19a642d67406053e09da17",
+ "aggregate_sha256": "a538d03656a9b6af2001cf965e23d5ea3a48eb224f983d3c3cb6fc8f5e50b01d",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1902180,
+   "size": 1902257,
    "mode": "0o644",
-   "sha256": "822a491801f2b2da4979f7bddea1ba71b5e667e30a10e9122da38b13072eb100"
+   "sha256": "cbfd4d825b0174b261887b58d32b9cdc53963c2f3bb443d0cfb20717e1ce5162"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -519,9 +519,9 @@
   {
    "path": "scripts/dependency-doctor.mjs",
    "type": "file",
-   "size": 40428,
+   "size": 41208,
    "mode": "0o644",
-   "sha256": "86d9a5c2459d6c08660c270ef07cffada22d05d08063d070270ec29eb5e39293"
+   "sha256": "49719a85c398067534794c9240a924c503fd6c1a7b83b4e42424f444a2297cb8"
   },
   {
    "path": "scripts/emulator-wheels.lock",
@@ -594,6 +594,13 @@
    "sha256": "641fb559ce6f3c90b5b54ffaacfd9a1b74a3f59db26bb5f377b09f14913620ba"
   },
   {
+   "path": "scripts/python-runtime.mjs",
+   "type": "file",
+   "size": 2426,
+   "mode": "0o644",
+   "sha256": "9feaee45397923cac6cfa15f19dec9ca61f6209695f9573b40ca82fa9b333f0a"
+  },
+  {
    "path": "scripts/runtime-package-lock.json",
    "type": "file",
    "size": 42089,
@@ -610,9 +617,9 @@
   {
    "path": "scripts/setup-cleanup.mjs",
    "type": "file",
-   "size": 9227,
+   "size": 9301,
    "mode": "0o644",
-   "sha256": "1dcb5003aa714e42b2816f58b959147cd735c8ff9a14746f6fa0f7b292913a21"
+   "sha256": "2de7cd15e04261156061be763b8b7ee2d273a16e948f515f3a0093473e68dc7c"
   },
   {
    "path": "scripts/setup-compiler.mjs",
@@ -624,9 +631,9 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 34010,
+   "size": 36212,
    "mode": "0o644",
-   "sha256": "8355fdee8ea883100cdd55f11d9dabd4bb67e393a28c71271bd274f8e54169ae"
+   "sha256": "c2c4d2c217835369bfe92548ea5e9d5ceb6d987aba2434db24720c939fff759f"
   },
   {
    "path": "scripts/setup-download.mjs",
@@ -643,11 +650,18 @@
    "sha256": "39ee825ae6237308387de35aa44c00507ead77527a291148c2392b80c6d575a4"
   },
   {
+   "path": "scripts/setup-python.mjs",
+   "type": "file",
+   "size": 7112,
+   "mode": "0o644",
+   "sha256": "7ea80141dd01c4631b168e2fb7626a5a818246ef22d6c1e157debb1220cbb0d3"
+  },
+  {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 45336,
+   "size": 46621,
    "mode": "0o644",
-   "sha256": "21570fe0a56f048ecdf54bb220e5beb9471c50f9576822428709706ff2a48fb6"
+   "sha256": "8ac7f98041d5114560c567f29c2edb5cee747f0caebeb9ed924ba532f7cca72f"
   },
   {
    "path": "scripts/start-mcp.mjs",
@@ -1464,9 +1478,9 @@
   {
    "path": "src/emulator/emulator-runtime.js",
    "type": "file",
-   "size": 3694,
+   "size": 3803,
    "mode": "0o644",
-   "sha256": "e0d936a9246fb3dc40eb5b05b31eb72dd7fa5312b900a9b3987c78ca2eb6b0a5"
+   "sha256": "2b9dfec38211d9c9197eed729ed3ddc49d2ebae84f0d73bb9e4c109acdacbb70"
   },
   {
    "path": "src/emulator/emulator-session.js",

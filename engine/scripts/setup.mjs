@@ -15,6 +15,8 @@ import {
   SUPPORTED_SETUP_PLATFORMS,
   UV_RELEASES,
 } from "./dependency-catalog.mjs";
+import { pythonAccessError } from "./setup-python.mjs";
+import { checkSetupAbort } from "./setup-io.mjs";
 import { cleanupSetup, failedPartial } from "./setup-cleanup.mjs";
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -290,7 +292,7 @@ function destinations(root, platform, arch) {
   };
 }
 
-function sourcesFor(id, target, buildFromSource) {
+function sourcesFor(id, target, buildFromSource, brokerPython) {
   if (id === "gbdk") return [GBDK_RELEASES[target]].filter(Boolean);
   if (id === "cli") {
     const bundled = bundledCompiler(target, buildFromSource);
@@ -299,6 +301,7 @@ function sourcesFor(id, target, buildFromSource) {
   if (id === "uv") return [UV_RELEASES[target]].filter(Boolean);
   if (id === "desktop") return [DESKTOP_RELEASES[target]].filter(Boolean);
   return [
+    ...(brokerPython ? [{ source: "Hermes CPython", version: "3.13 or 3.14" }] : []),
     { source: DEPENDENCY_CATALOG.python.source, version: DEPENDENCY_CATALOG.python.installVersion },
     {
       source: "https://pypi.org/simple",
@@ -360,6 +363,7 @@ export async function planSetup(options = {}) {
   const target = `${platform}-${arch}`;
   const targets = destinations(root, platform, arch);
   const supported = SUPPORTED_SETUP_PLATFORMS.includes(target);
+  const brokerPython = platform !== "win32" && options.environment?.HERMRETRO_BROKER_PYTHON;
   const components = componentOrder(groups).map((id) => {
     const ready = id === "uv" && metadataReady(report, "emulator") ? true : metadataReady(report, id);
     return {
@@ -373,9 +377,9 @@ export async function planSetup(options = {}) {
       destination: targets[id],
       version:
         id === "emulator"
-          ? `Python ${DEPENDENCY_CATALOG.python.installVersion}; PyBoy ${DEPENDENCY_CATALOG.pyboy.installVersion}; Pillow ${DEPENDENCY_CATALOG.pillow.installVersion}`
+          ? `${brokerPython ? "Hermes CPython 3.13/3.14 or " : ""}Python ${DEPENDENCY_CATALOG.python.installVersion}; PyBoy ${DEPENDENCY_CATALOG.pyboy.installVersion}; Pillow ${DEPENDENCY_CATALOG.pillow.installVersion}`
           : DEPENDENCY_CATALOG[id].installVersion,
-      sources: sourcesFor(id, target, options.buildFromSource),
+      sources: sourcesFor(id, target, options.buildFromSource, brokerPython),
     };
   });
   return {
@@ -724,7 +728,45 @@ export async function applySetup(options = {}) {
           if (id === "uv" || id === "gbdk") entry.archiveSha256 = component.sources[0].sha256;
           await persist();
           onProgress({ phase: id, message: `Preparing ${id} in the selected dependency root` });
+          let verifiedHost;
+          async function verifyPrepared(prepared) {
+            checkSetupAbort(signal);
+            await atomicJson(receiptPath, {
+              ...intent,
+              status: "prepared",
+              version: prepared.version,
+              provenance: prepared.provenance,
+            });
+            entry.activity = { stage: "verifying" };
+            await persist();
+            report = await detect(reportOptions);
+            if (!metadataReady(report, id))
+              throw Object.assign(
+                new Error(`Prepared ${id} did not pass shared metadata detection; its partial outcome is retained.`),
+                { code: "COMPONENT_PROBE_FAILED" },
+              );
+            if (namedProbe) {
+              const checked = await probe(report, { probes: [namedProbe], signal });
+              entry.probes = checked.probeResults;
+              assertProbeCleanup(checked);
+              if (!checked.probesPassed)
+                throw Object.assign(new Error(`Prepared ${id} failed its explicit ${namedProbe} probe.`), {
+                  code: "COMPONENT_PROBE_FAILED",
+                });
+            }
+            if (id === "desktop") return;
+            const digest = hashFile(primaryFile(id, targets[id], platform));
+            return prepared.provenance?.interpreter ? digest.catch(pythonAccessError) : digest;
+          }
           const context = {
+            async verifyHost(prepared) {
+              verifiedHost = await verifyPrepared(prepared);
+            },
+            async onHostFallback(failure) {
+              entry.hostFallback = failure;
+              await atomicJson(receiptPath, intent);
+              await persist();
+            },
             packageRoot,
             buildFromSource: options.buildFromSource,
             setupRoot: root,
@@ -733,6 +775,7 @@ export async function applySetup(options = {}) {
             stageRoot,
             finalPath: targets[id],
             environment: options.environment ?? process.env,
+            brokerPython: options.environment?.HERMRETRO_BROKER_PYTHON,
             platform,
             arch,
             signal,
@@ -807,24 +850,7 @@ export async function applySetup(options = {}) {
               throw new Error("Component destination appeared during setup; it was preserved.");
             await rename(prepared.preparedPath, targets[id]);
           }
-          await atomicJson(receiptPath, {
-            ...intent,
-            status: "prepared",
-            version: prepared.version,
-            provenance: prepared.provenance,
-          });
-          entry.activity = { stage: "verifying" };
-          await persist();
-          report = await detect(reportOptions);
-          if (!metadataReady(report, id))
-            throw new Error(`Prepared ${id} did not pass shared metadata detection; its partial outcome is retained.`);
-          if (namedProbe) {
-            const checked = await probe(report, { probes: [namedProbe], signal });
-            entry.probes = checked.probeResults;
-            assertProbeCleanup(checked);
-            if (!checked.probesPassed) throw new Error(`Prepared ${id} failed its explicit ${namedProbe} probe.`);
-          }
-          const primarySha256 = id === "desktop" ? undefined : await hashFile(primaryFile(id, targets[id], platform));
+          const primarySha256 = verifiedHost ?? (await verifyPrepared(prepared));
           const receipt = {
             ...intent,
             status: "ready",

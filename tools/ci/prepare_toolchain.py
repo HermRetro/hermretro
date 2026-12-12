@@ -3,7 +3,7 @@
     python tools/ci/prepare_toolchain.py                                # on a developer machine, or in CI
     HERMRETRO_DEPS_ROOT=<folder> python tools/ci/prepare_toolchain.py   # into a folder of your choosing
 
-Downloads about 135 MB the first time; does nothing when it is already installed. The install runs in a broker of its
+The first install downloads about 62 MB with compatible host Python or 135 MB with managed Python. The install runs in a broker of its
 own, in a new private folder: a broker that is already running (the one an installed hermretro's chats use) is never
 reused, replaced or stopped.
 """

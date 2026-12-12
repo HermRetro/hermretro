@@ -21,7 +21,7 @@ const status = (extra = {}) => ({
 const COMPONENTS = [
   ['cli', 'GB Studio CLI', '4.3.2'],
   ['gbdk', 'GBDK compiler', '4.5.0'],
-  ['python', 'Python (emulator)', '3.13'],
+  ['python', 'Python (emulator)', '3.14', '3.14.9'],
   ['pyboy', 'PyBoy emulator', '2.7.0'],
   ['pillow', 'Pillow imaging', '>=11,<13', '12.3.0'],
   ['desktop', 'GB Studio desktop editor', '4.3.2', null, true]
@@ -63,11 +63,11 @@ const demoPlayer = answered({ url: new URL('player/index.html#demo', location.hr
 const notLoaded = { isError: true, isFetching: false, error: Object.assign(new Error('unknown method'), { code: -32601 }) }
 
 // What the backend's install RPC reports (sizes as measured on linux-x64).
-const MANIFEST = { bytes: 135_145_617, disk_bytes: 470_000_000, measured_on: 'linux-x64', exact: true, items: [
+const MANIFEST = { bytes: 62_145_617, disk_bytes: 285_000_000, measured_on: 'linux-x64', exact: true, items: [
   { id: 'gbdk', component: 'gbdk', name: 'GBDK compiler', version: '4.5.0', source: 'github.com/gbdk-2020/gbdk-2020', bytes: 6_870_728, purpose: 'Compiles C for the Game Boy CPU' },
   { id: 'gbstudio', component: 'cli', name: 'GB Studio CLI', version: '4.3.2', source: 'Bundled with GBVM', bytes: 0, purpose: 'Builds your game into a ROM' },
   { id: 'uv', component: 'uv', name: 'uv', version: '0.12.6', source: 'github.com/astral-sh/uv', bytes: 20_274_889, purpose: 'Installs the Python parts' },
-  { id: 'emulator', component: 'emulator', name: 'Python, PyBoy and Pillow', version: '3.13.12 · 2.7.0 · 12.3.0', source: 'python-build-standalone · pypi.org', bytes: 108_000_000, approx: true, purpose: 'The emulator Hermes playtests with' }] }
+  { id: 'emulator', component: 'emulator', name: 'Python, PyBoy and Pillow', version: '3.14.9 · 2.7.0 · 12.3.0', source: 'Hermes Python · pypi.org', bytes: 35_000_000, approx: true, purpose: 'The emulator Hermes playtests with' }] }
 const installed = install => answered({ ok: true, manifest: MANIFEST, root: '~/.hermes/hermretro/.cache/toolchain', install })
 const RUNNING = { state: 'running', started_at: 1, fraction: 0.0508, downloaded_bytes: 6_870_728, current: 'cli', run: { components: {
   gbdk: { state: 'done', version: '4.5.0', checks: [{ file: 'gbdk-linux64.tar.gz', sha256: 'd7857a5f6d135ee4', reused: false }] },

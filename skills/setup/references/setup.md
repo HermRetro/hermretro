@@ -21,6 +21,11 @@ the install menu to resume it. A retry keeps a verified compiler and prepares on
 the compiler files still match. The final check covers both building and playtesting.
 Paused archive downloads keep their partial bytes separately from verified files. Where the source
 supports ranges, setup requests only the remainder and checks the complete archive before use.
+Setup can use the CPython 3.13 or 3.14 interpreter running Hermes on Linux and macOS. It installs
+the playtesting packages in a private environment with system packages disabled. It checks the
+interpreter, pinned wheels and a headless frame before accepting the environment. An incompatible
+or unavailable interpreter falls back to managed Python 3.13.12. A changed interpreter can trigger
+repair. Setup keeps working installations and trims development and test files only in new ones.
 Python and wheel downloads use uv's own cache. The engine ships the resolved package versions and hashes in
 `scripts/emulator-wheels.lock`. A manual pause always waits for Resume.
 
