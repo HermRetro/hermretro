@@ -230,19 +230,21 @@ class Downloads(Base):
         opener = mock.Mock()
         opener.open.side_effect = [redirect, io.BytesIO(b"archive"), io.BytesIO(b"public")]
         with (
-            mock.patch.object(
-                install_github.publish_github, "identity", return_value=mock.Mock(login="player", token="fixture")
-            ),
+            mock.patch.object(install_github.publish_github, "identity", return_value=mock.Mock(login="player")),
+            mock.patch.object(install_github.publish_github, "preview", return_value=b"private") as preview,
             mock.patch.object(install_github.urllib.request, "build_opener", return_value=opener),
         ):
             with install_github.account("player") as login:
                 install_github.publish_github.identity.assert_called_once_with("player")
                 self.assertEqual(login, "player")
-                self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"archive")
+                self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"private")
+                preview.assert_called_once()
+                opener.open.assert_not_called()
+            self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"archive")
             self.assertEqual(install_github._read(source, ""), b"public")
         self.assertEqual(
             [call.args[0].get_header("Authorization") for call in opener.open.call_args_list],
-            ["Bearer fixture", None, None],
+            [None, None, None],
         )
 
     def test_github_ref_with_slashes_and_a_project_subfolder(self):

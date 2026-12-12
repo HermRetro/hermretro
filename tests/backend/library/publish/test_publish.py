@@ -59,7 +59,8 @@ class FirstPublish(PublishBase):
         self.publish()
         api = [call for call in self.gh_calls() if call["args"][:1] == ["api"]]
         self.assertTrue(api)
-        self.assertTrue(all(call["token"] == TOKEN and call["other"] is None for call in api))
+        self.assertEqual(api, self.gh_calls())
+        self.assertTrue(all(call["token"] is None and call["other"] is None for call in api))
         self.assertTrue(all(call["prompt"] == "1" and call["host"] == "github.com" for call in self.gh_calls()))
         for path in self.root.rglob("*"):
             if path.is_file():
@@ -254,7 +255,7 @@ class Refusals(PublishBase):
             checked = self.call(action="check")
         self.assertEqual(checked["github"]["installed"], False)
         self.assertIn("GH_MISSING", codes(checked))
-        self.fixture["token"] = None
+        self.fixture["api"]["user"] = {"status": 401}
         self.write_fixture()
         checked = self.call(action="check")
         self.assertIn("GH_SIGNED_OUT", codes(checked))

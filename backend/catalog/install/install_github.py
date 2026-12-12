@@ -22,7 +22,7 @@ def account(login: str):
         identity = publish_github.identity(login)
     except publish_github.GitHubError as error:
         raise SourceError(error.code, error.message) from error
-    state = _account.set(identity.token)
+    state = _account.set(identity)
     try:
         yield identity.login
     finally:
@@ -33,10 +33,13 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
     repo = source.url[len(GITHUB) :].removesuffix(".git")
     url = f"https://api.github.com/repos/{repo}" + ("/" + path if path else "")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "HermRetro"}
-    if token := _account.get():
-        headers["Authorization"] = "Bearer " + token
-    opener = urllib.request.build_opener(install_git._NoRedirects)
     limit = install_archive.MAX_ARCHIVE if archive else 2 * 1024 * 1024
+    if viewer := _account.get():
+        try:
+            return publish_github.preview(viewer, url.removeprefix("https://api.github.com/"), limit)
+        except publish_github.GitHubError as error:
+            raise SourceError(error.code, error.message) from error
+    opener = urllib.request.build_opener(install_git._NoRedirects)
     try:
         try:
             response = opener.open(urllib.request.Request(url, headers=headers), timeout=30)

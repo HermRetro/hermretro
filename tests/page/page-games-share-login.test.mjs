@@ -9,25 +9,22 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
 
-  const clock = holdTimers(1500)
+  holdTimers()
   const actions = []
   const shareActions = []
-  const pendingReview = Promise.withResolvers()
   let signedIn = false
   let refreshGate
   let unavailable = true
   scenario.byMethod['plugin.hermretro.game_share_setup'] = ({ action }) => {
-    if (action === 'status') return { ok: true, git: true, gh: true, accounts: [] }
+    if (action === 'status') return { ok: true, git: true, gh: true, accounts: [], loginCommand: "/tools/gh auth login --hostname github.com --web" }
     actions.push(action)
-    if (action === 'cancelLogin' || signedIn) return { ok: true, waiting: false }
-    return { ok: true, waiting: true, userCode: 'TEST-CODE' }
+    throw new Error('Unexpected login action')
   }
   scenario.byMethod['plugin.hermretro.game_share'] = async ({ action, kind, mode }) => {
     shareActions.push(action)
     const manifest = [{ path: 'build/game.gbc', size: 32768 }]
     if (mode === 'source') manifest.push({ path: 'src/main.c', size: 123 })
     if (kind === 'export') return { ok: true, manifest }
-    if (mode === 'game') await pendingReview.promise
     if (unavailable) return {
       ok: false, manifest, github: { signedIn: false },
       blocking: [{ code: 'GITHUB_UNAVAILABLE', message: 'GitHub did not say who is signed in.', status: 503 }]
@@ -53,63 +50,26 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   await settle()
   check('an unavailable account check alone does not request sign-in', () => {
     assert.match(panel.textContent, /GitHub did not say who is signed in/)
-    assert.doesNotMatch(panel.textContent, /Sign in with GitHub CLI/)
+    assert.doesNotMatch(panel.textContent, /Check GitHub sign-in/)
   })
   unavailable = false
   await click('Review upload', panel)
   await settle()
-  await click('Sign in with GitHub CLI', panel)
-  await settle()
-  assert.match(panel.textContent, /TEST-CODE/)
+  check('only the CLI sign-in command is offered', () => {
+    assert.match(panel.textContent, /\/tools\/gh auth login --hostname github.com --web/)
+    assert.deepEqual(actions, [])
+  })
   await click('Game only', panel)
   await settle()
-  check('changing contents keeps the code and cancellation available during the new review', () => {
-    assert.match(panel.textContent, /TEST-CODE/)
-    assert.match(panel.textContent, /Cancel sign-in/)
-    assert.doesNotMatch(panel.textContent, /Review files|Review upload/)
-  })
-  await act(async () => pendingReview.resolve())
-  await settle()
-  await clock.fire()
-  check('the new file list appears and the same sign-in keeps polling', () => {
-    assert.match(panel.textContent, /Review files \(1\)/)
-    assert.match(panel.textContent, /TEST-CODE/)
-    assert.deepEqual(actions, ['login', 'loginStatus'])
-  })
   unavailable = true
-  await click('Source', panel)
-  await settle()
-  await clock.fire()
-  check('an inconclusive account check shows the error alongside the same active sign-in', () => {
-    assert.match(panel.textContent, /GitHub did not say who is signed in/)
-    assert.match(panel.textContent, /TEST-CODE/)
-    assert.match(panel.textContent, /Cancel sign-in/)
-    assert.match(panel.textContent, /Review files \(2\)/)
-    assert.deepEqual(actions, ['login', 'loginStatus', 'loginStatus'])
-  })
-  await click('Cancel sign-in', panel)
-  await settle()
-  await clock.fire()
-  check('cancel after changing contents stops sign-in polling', () => {
-    assert.deepEqual(actions, ['login', 'loginStatus', 'loginStatus', 'cancelLogin'])
-    assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in/)
-  })
-
-  unavailable = false
-  await click('Check again', panel)
-  await settle()
-  await click('Sign in with GitHub CLI', panel)
-  await settle()
-  unavailable = true
-  await click('Game only', panel)
-  await settle()
   const reviewsBeforeCompletion = shareActions.length
   signedIn = true
-  await clock.fire()
+  await click('Check GitHub sign-in', panel)
+  await settle()
   check('a completed sign-in does not prompt a second login while GitHub is unavailable', () => {
     assert.equal(shareActions.length, reviewsBeforeCompletion + 1)
     assert.match(panel.textContent, /GitHub did not say who is signed in/)
-    assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|Sign in with GitHub CLI/)
+    assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|Check GitHub sign-in/)
   })
   unavailable = false
   await click('Review upload', panel)
@@ -120,7 +80,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     assert.match(panel.textContent, /Review files \(1\)/)
     assert.match(panel.textContent, /Review upload/)
     assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in/)
-    assert.deepEqual(actions.slice(4), ['login', 'loginStatus'])
+    assert.deepEqual(actions, [])
     assert.deepEqual([...new Set(shareActions)], ['review'])
   })
 
@@ -129,13 +89,12 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   await settle()
   await click('GitHub', panel)
   await settle()
-  await click('Sign in with GitHub CLI', panel)
-  await settle()
   await click('Source', panel)
   await settle()
   refreshGate = Promise.withResolvers()
   signedIn = true
-  await clock.fire()
+  await click('Check GitHub sign-in', panel)
+  await settle()
   check('the sign-in refresh clears only the old account problem while the review is pending', () => {
     assert.doesNotMatch(panel.textContent, /not signed in|TEST-CODE|Cancel sign-in/)
     assert.match(panel.textContent, /The game has no README/)
@@ -148,7 +107,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     assert.match(panel.textContent, /Review files \(2\)/)
     assert.match(panel.textContent, /Review upload/)
     assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|not signed in|no README/)
-    assert.deepEqual(actions.slice(6), ['login', 'loginStatus'])
+    assert.deepEqual(actions, [])
     assert.deepEqual([...new Set(shareActions)], ['review'])
   })
 })

@@ -30,12 +30,6 @@ args = sys.argv[1:]
 with open(os.environ["FAKE_GH"] + ".log", "a") as log:
     log.write(json.dumps({{"args": args, "token": os.environ.get("GH_TOKEN"), "other": os.environ.get("GITHUB_TOKEN"),
                           "prompt": os.environ.get("GH_PROMPT_DISABLED"), "host": os.environ.get("GH_HOST")}}) + "\\n")
-if args[:2] == ["auth", "token"]:
-    if fixture.get("token"):
-        print(fixture["token"])
-        sys.exit(0)
-    print("no oauth token found for github.com", file=sys.stderr)
-    sys.exit(1)
 if args[:1] == ["api"]:
     answer = fixture["api"].get(args[-1], {{"status": 404, "body": {{"message": "Not Found"}}}})
     if answer.get("broken"):
@@ -80,7 +74,7 @@ class PublishBase(unittest.TestCase):
         gh.write_text(FAKE_GH.format(python=sys.executable))
         gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
         self.fixture_file = self.bin / "gh.json"
-        self.fixture = {"token": TOKEN, "api": {"user": {"status": 200, "body": dict(ACCOUNT)}}}
+        self.fixture = {"api": {"user": {"status": 200, "body": dict(ACCOUNT, node_id="user-4242")}}}
         self.write_fixture()
         self.enterContext(mock.patch.dict(os.environ, {"FAKE_GH": str(self.fixture_file)}))
         # Only the fake: a gh installed on this machine is never run.

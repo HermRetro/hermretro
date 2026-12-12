@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import os
 import shutil
 import subprocess
@@ -40,7 +39,7 @@ def is_commit(value) -> bool:
     return isinstance(value, str) and len(value) == 40 and set(value) <= _COMMIT_CHARS
 
 
-def git_environment(extra: dict | None = None) -> dict:
+def git_environment() -> dict:
     """The environment for every git command here: no prompts (terminal, credential manager, ssh), none of the
     user's git configuration (global or system) or ``GIT_*`` settings, no lazy fetch of a filtered file."""
     environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -61,10 +60,6 @@ def git_environment(extra: dict | None = None) -> dict:
             "GIT_CONFIG_VALUE_0": "true",
         }
     )
-    for key, value in (extra or {}).items():
-        index = int(environment["GIT_CONFIG_COUNT"])
-        environment.update({f"GIT_CONFIG_KEY_{index}": key, f"GIT_CONFIG_VALUE_{index}": value})
-        environment["GIT_CONFIG_COUNT"] = str(index + 1)
     return environment
 
 
@@ -76,13 +71,6 @@ def run_git(args: list[str], *, cwd: Path, timeout: int = QUICK_TIMEOUT, url: st
     if code == 0:
         return output
     raise SourceError("GIT", error or "git failed.")
-
-
-def token_config(token: str) -> dict:
-    """The git configuration that sends ``token`` to GitHub as a one-shot header (``git_environment``'s ``extra``: it
-    reaches git through its environment, never its arguments, the URL or a file), with redirects off."""
-    pair = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-    return {f"http.{GITHUB}.extraheader": f"AUTHORIZATION: basic {pair}", "http.followRedirects": "false"}
 
 
 def run_command(

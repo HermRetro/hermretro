@@ -1,17 +1,15 @@
-"""Opt-in GitHub CLI installation and sign-in. Existing CLI configuration stays untouched."""
+"""Opt-in GitHub CLI installation. Existing CLI configuration stays untouched."""
 
 from __future__ import annotations
 
 import hashlib
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
-import threading
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -104,67 +102,3 @@ def install():
 
 def config():
     return root() / "config"
-
-
-class Login:
-    """Only the official CLI handles the browser flow. Never forward its output to logs or chat."""
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.process = None
-        self.user_code = None
-        self.error = None
-
-    def start(self, gh):
-        with self.lock:
-            if self.process:
-                return
-            root().mkdir(parents=True, exist_ok=True)
-            temp = tempfile.TemporaryDirectory(dir=root())
-            env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
-            env.update(GH_CONFIG_DIR=temp.name, GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1", GH_BROWSER="true")
-            self.error = self.user_code = None
-            self.process = subprocess.Popen(
-                [gh, "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web", "--skip-ssh-key"],
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-            )
-            threading.Thread(target=self._finish, args=(self.process, temp), daemon=True).start()
-
-    def _finish(self, process, temp):
-        error = "Sign-in did not finish. Try again."
-        try:
-            with temp, process.stdout:
-                for line in process.stdout:
-                    match = re.search(r"one-time code:\s*([A-Z0-9]{4}-[A-Z0-9]{4})", line)
-                    if match:
-                        with self.lock:
-                            self.user_code = match[1]
-                if process.wait() == 0:
-                    hosts = Path(temp.name) / "hosts.yml"
-                    # gh can fall back to file storage. Never retain that configuration.
-                    if b"oauth_token:" in hosts.read_bytes():
-                        error = "Unlock your system keyring and sign in again."
-                    else:
-                        config().mkdir(mode=0o700, exist_ok=True)
-                        os.replace(hosts, config() / "hosts.yml")
-                        error = None
-        except OSError:
-            pass
-        finally:
-            with self.lock:
-                self.process = self.user_code = None
-                self.error = error
-
-    def state(self, cancel=False):
-        with self.lock:
-            if cancel and self.process:
-                self.process.terminate()
-            return {"waiting": bool(self.process), "userCode": self.user_code, "error": self.error}
-
-
-login = Login()

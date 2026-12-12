@@ -1,10 +1,4 @@
-"""``gh`` is the only network access here. Every call is bounded (a timeout, capped output), never prompts and goes
-to ``github.com`` only. ``identity`` reads the active credential once (``gh auth token --hostname github.com``) and
-passes it as ``GH_TOKEN`` to every later call of the same publish (the ``GITHUB_TOKEN`` and enterprise variables
-taken out), so the account it describes is the account that pushes. Of the account it keeps only ``id``, ``login``
-and ``name``. A failure is ``GitHubError`` with its code, the HTTP status and, when GitHub says it, the seconds to
-wait; its text never holds the token.
-"""
+"""GitHub CLI owns authentication. Bind each operation to a reviewed public identity and CLI configuration."""
 
 from __future__ import annotations
 
@@ -12,8 +6,9 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from . import github_setup
 
@@ -51,12 +46,11 @@ class GitHubError(Exception):
 
 @dataclass(frozen=True)
 class Identity:
-    """The account a publish goes out as: its token (never shown), id, login and display name."""
-
-    token: str = field(repr=False)
     id: int
     login: str
     name: str
+    node_id: str | None
+    managed: bool
 
     @property
     def email(self) -> str:
@@ -72,39 +66,56 @@ def find_gh() -> str | None:
     return github_setup.find_gh()
 
 
-def identity(login: str | None = None) -> Identity:
-    """The signed-in account: ``GH_MISSING`` without ``gh``, ``GH_SIGNED_OUT`` without a usable sign-in."""
-    gh = find_gh()
-    if gh is None:
-        raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
-    selected = login
-    args = ["auth", "token", "--hostname", HOST]
-    if login:
-        if not isinstance(login, str) or not LOGIN.fullmatch(login):
-            raise GitHubError("GH_SIGNED_OUT", "Choose a signed-in GitHub account.")
-        args.extend(["--user", login])
-    code, output, _error = _run(gh, args, None, **({"local": True} if login else {}))
-    if (code or not output.strip()) and (github_setup.config() / "hosts.yml").is_file():
-        code, output, _error = _run(gh, args, None, local=True, managed=True)
-    token = output.strip()
-    if code != 0 or not token or len(token) > 1024 or any(char.isspace() for char in token):
-        raise GitHubError("GH_SIGNED_OUT", "The GitHub CLI is not signed in to github.com.")
-    status, _headers, data = _api(gh, "user", token)
-    if status == 401 and not selected and (github_setup.config() / "hosts.yml").is_file():
-        code, output, _error = _run(gh, args, None, local=True, managed=True)
-        if not code and output.strip():
-            token = output.strip()
-            status, _headers, data = _api(gh, "user", token)
+def _viewer(gh, managed):
+    status, headers, data = _api(gh, "user", managed)
     if status == 401:
-        raise GitHubError("GH_SIGNED_OUT", "GitHub refused the CLI's sign-in; sign in again.", status=status)
+        raise GitHubError("GH_SIGNED_OUT", "Sign in to github.com with GitHub CLI.", status=status)
     if status != 200 or not isinstance(data, dict):
-        raise _unavailable(status, _headers, "GitHub did not say who is signed in.")
+        raise _unavailable(status, headers, "GitHub did not say who is signed in.")
     login, number = data.get("login"), data.get("id")
-    if not (isinstance(login, str) and LOGIN.match(login)) or not _positive(number):
-        raise GitHubError("GITHUB_UNAVAILABLE", "GitHub answered an account this cannot read.", status=status)
-    if selected and login.lower() != selected.lower():
-        raise GitHubError("GH_SIGNED_OUT", "GitHub did not confirm the selected account.")
-    return Identity(token=token, id=number, login=login, name=clean_name(data.get("name")) or login)
+    if not isinstance(login, str) or not LOGIN.fullmatch(login) or not _positive(number):
+        raise GitHubError("GITHUB_UNAVAILABLE", "GitHub did not confirm the account.", status=status)
+    return Identity(number, login, clean_name(data.get("name")) or login, data.get("node_id"), managed)
+
+
+def _configs():
+    yield False
+    # Previously installed studios can have a separate CLI configuration. Only gh opens it.
+    if github_setup.config().is_dir():
+        yield True
+
+
+def identity(login: str | None = None) -> Identity:
+    gh = find_gh()
+    if not gh:
+        raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
+    if login is not None and (not isinstance(login, str) or not LOGIN.fullmatch(login)):
+        raise GitHubError("GH_SIGNED_OUT", "Choose an active GitHub account.")
+    failure = None
+    for managed in _configs():
+        try:
+            viewer = _viewer(gh, managed)
+        except GitHubError as error:
+            if error.code != "GH_SIGNED_OUT":
+                raise
+            failure = error
+            continue
+        if not login or viewer.login.lower() == login.lower():
+            return viewer
+    if login:
+        raise GitHubError("OTHER_ACCOUNT", f"Activate @{login} in GitHub CLI and try again.")
+    raise failure
+
+
+def checked_cli(account: Identity) -> str:
+    """Recheck the same configuration. Never search for a replacement during an operation."""
+    gh = find_gh()
+    if not gh:
+        raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
+    current = _viewer(gh, account.managed)
+    if (current.id, current.login.lower()) != (account.id, account.login.lower()):
+        raise GitHubError("OTHER_ACCOUNT", "The active GitHub account changed. Review again.")
+    return gh
 
 
 def repository(account: Identity, repo: str, *, expected_id=None) -> dict:
@@ -112,19 +123,18 @@ def repository(account: Identity, repo: str, *, expected_id=None) -> dict:
     ``{state: found, id, fullName, url, defaultBranch, canPush, owner, ownerType, public}`` (``fullName`` its canonical
     name, ``owner`` its owner's login, ``ownerType`` ``User`` or ``Organization``), or ``{state: unknown, status,
     retryAfter?}`` when GitHub did not say (a 403, a rate limit, a timeout): never taken for missing."""
-    gh = find_gh()
-    if gh is None:
-        raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
+    gh = checked_cli(account)
     try:
         if not valid_repo(repo):
             raise GitHubError("INVALID_ARGUMENTS", "Invalid repository name.")
-        status, headers, data = _api(gh, f"repos/{repo}", account.token)
+        status, headers, data = _api(gh, f"repos/{repo}", account.managed)
         if _positive(expected_id) and (
             status == 404 or (status == 200 and isinstance(data, dict) and data.get("id") != expected_id)
         ):
-            alternate = _api(gh, f"repositories/{expected_id}", account.token)
+            alternate = _api(gh, f"repositories/{expected_id}", account.managed)
             if alternate[0] != 404:
                 status, headers, data = alternate
+        checked_cli(account)
     except GitHubError as error:
         if error.code != "GITHUB_UNAVAILABLE":
             raise
@@ -157,61 +167,44 @@ def repository(account: Identity, repo: str, *, expected_id=None) -> dict:
 
 
 def create(account: Identity, repo: str) -> int:
-    gh = find_gh()
-    if not gh or not valid_repo(repo) or repo.split("/")[0].lower() != account.login.lower():
+    if not valid_repo(repo) or repo.split("/")[0].lower() != account.login.lower():
         raise GitHubError("OTHER_ACCOUNT", "Choose your own repository.")
-    code, out, _ = _run(
-        gh,
-        [
-            "api",
-            "--hostname",
-            HOST,
-            "--method",
-            "POST",
-            "-f",
-            "name=" + repo.split("/")[1],
-            "-F",
-            "private=false",
-            "--",
-            "user/repos",
-        ],
-        account.token,
-    )
+    if not isinstance(account.node_id, str) or not account.node_id:
+        raise GitHubError("OTHER_ACCOUNT", "GitHub did not confirm the repository owner.")
+    # Bind ownership in the mutation itself. A switch after preflight must never redirect creation.
+    body = {
+        "query": """mutation($input: CreateRepositoryInput!) {
+          createRepository(input: $input) { repository { databaseId nameWithOwner visibility owner { id } } }
+        }""",
+        "variables": {"input": {"ownerId": account.node_id, "name": repo.split("/")[1], "visibility": "PUBLIC"}},
+    }
+    status, _, data = _api(checked_cli(account), "graphql", account.managed, method="POST", body=body)
     try:
-        data = json.loads(out)
-    except ValueError:
-        data = None
-    if (
-        code
-        or not isinstance(data, dict)
-        or not _positive(data.get("id"))
-        or not valid_repo(data.get("full_name"))
-        or data["full_name"].lower() != repo.lower()
-        or data.get("private") is not False
-    ):
-        raise GitHubError("CREATE_UNKNOWN", "Check whether GitHub created the repository before trying again.")
-    return data["id"]
+        created = data["data"]["createRepository"]["repository"]
+        if (
+            status == 200
+            and not data.get("errors")
+            and _positive(created["databaseId"])
+            and created["owner"]["id"] == account.node_id
+            and created["visibility"] == "PUBLIC"
+            and created["nameWithOwner"].lower() == repo.lower()
+        ):
+            return created["databaseId"]
+    except (KeyError, TypeError, AttributeError):
+        pass
+    raise GitHubError("CREATE_UNKNOWN", "Check whether GitHub created the repository before trying again.")
 
 
 def accounts() -> list[str]:
     gh = find_gh()
-    if not gh:
-        return []
-    args = [
-        "auth",
-        "status",
-        "--hostname",
-        HOST,
-        "--json",
-        "hosts",
-        "--jq",
-        '.hosts["github.com"][] | select(.state=="success") | .login',
-    ]
-    _, out, _ = _run(gh, args, None, local=True)
-    if (github_setup.config() / "hosts.yml").is_file():
-        _, managed, _ = _run(gh, args, None, local=True, managed=True)
-        out += "\n" + managed
-    return list(dict.fromkeys(name for name in out.splitlines() if LOGIN.fullmatch(name)))
+    names = []
+    if gh:
+        for managed in _configs():
+            try:
+                names.append(_viewer(gh, managed).login)
+            except GitHubError:
+                continue
+    return list(dict.fromkeys(names))
 
 
 def valid_repo(repo) -> bool:
@@ -238,17 +231,16 @@ def clean_name(value) -> str | None:
     return text
 
 
-def scrub(text: str, token: str | None = None) -> str:
-    """``text`` without the token or anything shaped like a GitHub token, shortened."""
-    if token:
-        text = text.replace(token, "[token]")
+def scrub(text: str) -> str:
     return _TOKENS.sub("[token]", text).strip()[:MAX_ERROR_CHARS]
 
 
-def _api(gh: str, path: str, token: str, *, method="GET", body=None, etag=None) -> tuple[int | None, dict, object]:
+def _api(gh: str, path: str, managed: bool, *, method="GET", body=None, etag=None) -> tuple[int | None, dict, object]:
     """``(status, headers, parsed body)`` of one GET to the REST API (``gh api --include``: gh prints the status line
     and headers before the body, also for an error status)."""
     args = ["api", "--include", "--hostname", HOST]
+    if path == "user":
+        args.extend(["--jq", "{id,login,name,node_id}"])
     if body is not None:
         args.extend(["--method", method, "--input", "-"])
     if etag:
@@ -258,14 +250,15 @@ def _api(gh: str, path: str, token: str, *, method="GET", body=None, etag=None) 
         options["payload"] = json.dumps(body).encode()
     if path.startswith("repos/") and ("git/trees/" in path or "per_page=" in path):
         options["limit"] = 8 * MAX_OUTPUT_BYTES
-    code, output, error = _run(gh, [*args, "--", path], token, **options)
+    code, raw, error = _run(gh, [*args, "--", path], managed, **options)
+    output = raw.decode("utf-8", "replace")
     head, _, body = output.replace("\r\n", "\n").partition("\n\n")
     lines = head.split("\n")
     match = _STATUS.match(lines[0]) if lines else None
     if match is None:
         if code != 0 and "auth login" in error:
             raise GitHubError("GH_SIGNED_OUT", "The GitHub CLI is not signed in to github.com.")
-        raise GitHubError("GITHUB_UNAVAILABLE", "GitHub could not be reached: " + (scrub(error, token) or "no answer."))
+        raise GitHubError("GITHUB_UNAVAILABLE", "GitHub could not be reached.")
     headers = {}
     for line in lines[1:]:
         name, _, value = line.partition(":")
@@ -288,12 +281,9 @@ def _unavailable(status: int | None, headers: dict, message: str) -> GitHubError
     return GitHubError("GITHUB_UNAVAILABLE", text, status=status, retry_after=retry)
 
 
-def _run(
-    gh: str, args: list[str], token: str | None, *, local=False, managed=False, payload=None, limit=MAX_OUTPUT_BYTES
-) -> tuple[int, str, str]:
-    """``(exit code, output, error text)`` of one ``gh`` command: no prompt, no pager, no update check, github.com,
-    and with ``token`` that account alone."""
-    environment = {key: value for key, value in os.environ.items() if not ((token or local) and key in TOKEN_VARIABLES)}
+def environment_for(managed, environment):
+    for key in (*TOKEN_VARIABLES, "GH_DEBUG", "DEBUG"):
+        environment.pop(key, None)
     environment.update(
         {
             "GH_HOST": HOST,
@@ -307,23 +297,41 @@ def _run(
     )
     if managed:
         environment["GH_CONFIG_DIR"] = str(github_setup.config())
-    if token:
-        environment["GH_TOKEN"] = token
+    return environment
+
+
+def _run(gh, args, managed, *, payload=None, limit=MAX_OUTPUT_BYTES):
+    """Only gh authenticates. Never relay its diagnostic output to the page."""
     try:
-        completed = subprocess.run(
-            [gh, *args],
-            env=environment,
-            stdin=subprocess.DEVNULL if payload is None else None,
-            input=payload,
-            capture_output=True,
-            timeout=TIMEOUT,
-        )
+        with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
+            completed = subprocess.run(
+                [gh, *args],
+                env=environment_for(managed, os.environ.copy()),
+                stdin=subprocess.DEVNULL if payload is None else None,
+                input=payload,
+                stdout=output,
+                stderr=errors,
+                timeout=TIMEOUT,
+            )
+            output.seek(0)
+            data = output.read(limit + 1)
+            if len(data) > limit:
+                raise GitHubError("TOO_BIG", "GitHub returned too much data.")
+            errors.seek(0)
+            return completed.returncode, data, errors.read(4000).decode("utf-8", "replace")
     except subprocess.TimeoutExpired as exc:
         raise GitHubError("GITHUB_UNAVAILABLE", f"GitHub did not answer within {TIMEOUT} seconds.") from exc
     except OSError as exc:
-        raise GitHubError("GH_MISSING", f"The GitHub CLI could not run: {exc.strerror or exc}.") from exc
-    output = completed.stdout[:limit].decode("utf-8", "replace")
-    return completed.returncode, output, completed.stderr[-4000:].decode("utf-8", "replace")
+        raise GitHubError("GH_MISSING", "The GitHub CLI could not run.") from exc
+
+
+def preview(account, endpoint, limit):
+    gh = checked_cli(account)
+    code, data, _ = _run(gh, ["api", "--hostname", HOST, "--", endpoint], account.managed, limit=limit)
+    if code:
+        raise GitHubError("GITHUB_ACCESS", "GitHub could not open this link. Check the link or account access.")
+    checked_cli(account)
+    return data
 
 
 def _positive(value) -> bool:
@@ -332,10 +340,9 @@ def _positive(value) -> bool:
 
 def request(account, endpoint, *, method="GET", body=None, missing=False, etag=None):
     """Authenticated REST for the reviewed repository. A missing optional object differs from a failed read."""
-    gh = find_gh()
-    if not gh:
-        raise GitHubError("GH_MISSING", "Set up GitHub CLI to continue.")
-    status, headers, data = _api(gh, endpoint, account.token, method=method, body=body, etag=etag)
+    gh = checked_cli(account)
+    status, headers, data = _api(gh, endpoint, account.managed, method=method, body=body, etag=etag)
+    checked_cli(account)
     if status == 304 and etag:
         return None, etag
     if status == 404 and missing:
