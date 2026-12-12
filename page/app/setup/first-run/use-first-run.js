@@ -1,4 +1,6 @@
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
+import { restoreWorkspace, studioWorkspace } from '#app/workspace.js'
+import { IDLE_INTERVAL, returningStudio, verifiedStudio } from '#app/returning.js'
 import { reconcilePreference } from './provider-preference.js'
 import { recordProviders } from '#app/models/selection.js'
 import { busyChats } from '#app/update/flow.js'
@@ -49,6 +51,7 @@ export function useFirstRun(ctx) {
   const revision = useValue(routeRevisions)
   const owner = useValue(activeVisit)
   const live = useRef(null)
+  const workspace = useRef(null)
   const [snapshot, setSnapshot] = useState(null)
   const [refresh, setRefresh] = useState(0)
   const reload = useCallback(() => setRefresh(n => n + 1), [])
@@ -100,7 +103,7 @@ export function useFirstRun(ctx) {
     const later = delay => {
       if (!mounted) return
       clearTimeout(timer)
-      readyScheduled = delay === 30_000
+      readyScheduled = delay === 30_000 || delay === IDLE_INTERVAL
       timer = setTimeout(tick, delay)
     }
     const onVisibility = () => {
@@ -119,10 +122,11 @@ export function useFirstRun(ctx) {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     function ready(data) {
       recordProviders(owner, data.provider_ids)
-      confirmed = { owner, revision, data }
-      publish({ data, state: 'ready', arrived: Boolean(data.session && visited.current === data.session) })
+      confirmed = { owner, revision, data, workspace: workspace.current }
+      const arrived = Boolean(data.session && visited.current === data.session)
+      publish({ data, state: 'ready', returning: arrived ? null : returningStudio(live.current), arrived })
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') readyPaused = true
-      else later(30_000)
+      else later(verifiedStudio(live.current) ? IDLE_INTERVAL : 30_000)
     }
     async function verify(binding, progress) {
       const action = progress ? 'verify_build' : 'verify'
@@ -155,6 +159,8 @@ export function useFirstRun(ctx) {
           : await readFirstRun(owner)
         if (!mounted) return
         live.current = binding
+        workspace.current = studioWorkspace(binding)
+        restoreWorkspace({ storage: ctx.storage, workspace: workspace.current })
         const data = binding.data
         if (!sameOperation(reconnect.current, data)) reconnect.current = null
         reconcilePreference(ctx, data)
@@ -282,6 +288,10 @@ export function useFirstRun(ctx) {
       }
     }
     if (gateway === 'open') void tick()
+    else {
+      live.current = null
+      setSnapshot(previous => previous?.returning ? null : previous)
+    }
     return () => {
       mounted = false
       clearTimeout(timer)
@@ -294,7 +304,9 @@ export function useFirstRun(ctx) {
   const state = current ? snapshot : reopened ? { data: confirmed.data, state: 'ready' } : opening
   const reconciling = !current && snapshot?.state === 'ready'
   const binding = current ? live.current : null
-  return { ...state, reconciling, state: gateway === 'open' || state.state === 'ready' ? state.state : 'offline', request, reload, restartNeeded: stale,
+  const awaiting = reopened ? verifiedStudio({ data: confirmed.data }) : reconciling && Boolean(snapshot.returning)
+  return { ...state, workspace: reopened ? confirmed.workspace : workspace.current, awaiting, reconciling,
+    state: gateway === 'open' || state.state === 'ready' ? state.state : 'offline', request, reload, restartNeeded: stale,
     binding,
     read: binding ? (method, params, timeout) => requestAt(binding, method, params, timeout) : null,
     adopt: () => requestAt(state.shown, RPC_FIRST_RUN, {

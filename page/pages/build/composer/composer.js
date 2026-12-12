@@ -2,15 +2,10 @@ import { Button, Codicon, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, us
 import { attachmentKey, mergeAttachments } from '#pages/build/chat/attachments.js'
 import { BUILD_INJECT } from '#pages/build/chat/store.js'
 import { AGENT } from '#app/ids.js'
-import { moveKeptState, useKeptState } from '#shared/ui/kept-state.js'
+import { useMessageDraft } from './draft.js'
 import { AttachmentChip } from './attachment-chip.js'
 import { later } from './later.js'
 import { MENTION_AT, MentionPicker, useProjectAssets } from './mentions.js'
-
-export function moveBuildDraft(from, to) {
-  moveKeptState(`draft:${from}`, `draft:${to}`)
-  moveKeptState(`attached:${from}`, `attached:${to}`)
-}
 
 export function attachToBuild(stored, attachments, text = '') {
   const all = BUILD_INJECT.get()
@@ -19,10 +14,9 @@ export function attachToBuild(stored, attachments, text = '') {
   BUILD_INJECT.set({ ...all, [stored]: { seq: (current?.seq ?? 0) + 1, text, attach: attachments } })
 }
 
-/** What is typed and attached but not sent is kept under `draftKey`, and never follows into another conversation. */
-export function BuildComposer({ busy, disabled, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, fresh = false, ask = null, review = null, draftKey = null }) {
-  const [text, setText] = useKeptState(draftKey && `draft:${draftKey}`, '')
-  const [attachments, setAttachments] = useKeptState(draftKey && `attached:${draftKey}`, [])
+/** What is typed and attached but not sent is kept with this game or chat, and never follows into another conversation. */
+export function BuildComposer({ busy, disabled, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
+  const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game?.id)
   const [mention, setMention] = useState(null)
   const [pick, setPick] = useState(0)
   const inject = useValue(BUILD_INJECT)[stored ?? ''] ?? null
@@ -114,16 +108,8 @@ export function BuildComposer({ busy, disabled, placeholder, onSend, onStop, sto
       return
     }
 
-    // A first edit may be refused before the transcript takes over, including retries. Keep its draft until then.
-    if (fresh && !(await onSend(value, attachments))) {
-      return
-    }
-    setText('')
-    setAttachments([])
     setMention(null)
-    if (!fresh) {
-      void onSend(value, attachments)
-    }
+    await submit(onSend)
   }
 
   if (ask) {

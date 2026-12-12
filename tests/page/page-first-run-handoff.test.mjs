@@ -17,14 +17,15 @@ await runScenario(async ({ scenario, buildScenario, mount, page, answered, check
   scenario.byMethod['plugin.hermretro.install'] = () => ({ ok: true, install: { state, run_id: 'one' } })
   const first = await mount(page)
   await settle()
-  assert.equal(scenario.storage.buildSelected, 'new')
+  const key = Object.keys(scenario.storage).find(name => name.startsWith('buildSelected:'))
+  assert.equal(scenario.storage[key], 'new')
   await first.close()
 
-  scenario.storage.buildSelected = game.id
+  scenario.storage[key] = game.id
   const studio = await mount(page)
   await settle()
   check('reopening a paused studio restores the game selected since the first handoff', () => {
-    assert.equal(scenario.storage.buildSelected, game.id)
+    assert.equal(scenario.storage[key], game.id)
     assert.match(studio.node.textContent, /Frog Post/)
   })
   state = 'done'
@@ -32,7 +33,7 @@ await runScenario(async ({ scenario, buildScenario, mount, page, answered, check
   await settle()
   check('full verification respects that game selection too', () => {
     assert.ok(verified)
-    assert.equal(scenario.storage.buildSelected, game.id)
+    assert.equal(scenario.storage[key], game.id)
     assert.match(studio.node.textContent, /Frog Post/)
   })
   await studio.close()

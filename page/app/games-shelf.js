@@ -1,9 +1,16 @@
 import { useQuery, useState } from '#sdk'
-import { readGamesShelf } from './backend.js'
+import { currentRouting } from './routing.js'
+import { IDLE_INTERVAL } from './returning.js'
+import { fetchWhileCurrent, readGamesShelf } from './backend.js'
 import { DEMO_GAME, DEMO_ID, ID } from './ids.js'
 
-export function useGamesShelf({ enabled, showingGames, usingShelf, gamesProfile, metadataScope, readMetadata, selectedId }) {
-  const key = [ID, 'games', gamesProfile, metadataScope]
+export function useGamesShelf({ enabled, returning, showingGames, usingShelf, gamesProfile, metadataScope, readMetadata, selectedId }) {
+  // A confirmed studio can serve read-only game metadata while its status is still in flight.
+  const key = returning ? [ID, 'games', returning.profile, returning.scope, returning.key] : [ID, 'games', gamesProfile, metadataScope]
+  const discovery = currentRouting()
+  const read = (query, load) => returning
+    ? fetchWhileCurrent(query, () => returning.current(discovery), () => load(returning.request))
+    : readMetadata(query, load)
   const scope = JSON.stringify(key)
   // The seed can survive an unanswered status read, without changing the mounted player's selection.
   const [seed, setSeed] = useState(null)
@@ -11,8 +18,8 @@ export function useGamesShelf({ enabled, showingGames, usingShelf, gamesProfile,
     setSeed(null)
   }
   const rules = active => ({
-    enabled: enabled && active,
-    refetchInterval: active ? 30_000 : false,
+    enabled: (enabled || Boolean(returning)) && active,
+    refetchInterval: active ? query => returning && query.state?.data && !query.state.error ? IDLE_INTERVAL : 30_000 : false,
     refetchOnWindowFocus: active,
     staleTime: 2_000,
     retry: false
@@ -20,13 +27,13 @@ export function useGamesShelf({ enabled, showingGames, usingShelf, gamesProfile,
   const catalog = useQuery({
     ...rules(showingGames),
     queryKey: [...key, 'catalog'],
-    queryFn: query => readMetadata(query, request => readGamesShelf(request, { catalog: true }))
+    queryFn: query => read(query, request => readGamesShelf(request, { catalog: true }))
   })
   // The two reads list the same games in the same order, so either shows at once while the other is read.
   const games = useQuery({
     ...rules(usingShelf && !showingGames),
     queryKey: key,
-    queryFn: query => readMetadata(query, readGamesShelf),
+    queryFn: query => read(query, readGamesShelf),
     placeholderData: () => catalog.data
   })
   const shown = !catalog.data && games.data ? { ...catalog, data: games.data } : catalog
