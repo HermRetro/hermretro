@@ -118,10 +118,11 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   const putAway = Boolean(seen && ((latest && seen.version === latest) || (updateTarget && seen.target === updateTarget) || (!latest && !updateTarget && seen.version === null)))
   // Files on disk newer than what Hermes runs, in a copy Hermes installed (a linked checkout has the dev loop).
   const outside = running && stale && Boolean(installedIn) && !installedIn.linked
+  const needsBusyPoll = (ready && state.phase === 'idle' && (!putAway || open || Boolean(state.queued) || Boolean(status.data?.auto_update))) || state.phase === 'partial' || outside
   const building = useQuery({
     queryKey: [ID, 'update-busy'],
     queryFn: async () => busyChats(await studioReloadTarget(studioExists)),
-    enabled: running && ((ready && state.phase === 'idle') || state.phase === 'partial' || outside),
+    enabled: running && needsBusyPoll,
     refetchInterval: BUSY_EVERY_MS,
     retry: false
   })

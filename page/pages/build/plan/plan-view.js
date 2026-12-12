@@ -1,6 +1,7 @@
 import { createContext } from '#sdk'
 
-export const PlanView = createContext({ aside: null, quiet: false, tail: null })
+export const PlanQuiet = createContext(false)
+export const PlanView = createContext({ aside: null, tail: null })
 
 export const PLAN_STEPS = [
   ['questions', 'Questions'],

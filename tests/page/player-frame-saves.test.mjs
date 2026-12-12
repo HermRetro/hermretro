@@ -166,3 +166,31 @@ test('Restart waits, the game held, until the RAM it reloads from is kept; leavi
   dom.window.dispatchEvent(new dom.window.Event('pagehide'))
   assert.deepEqual(posted.at(-1), { url: './codex-save?revision=r1', body: [7], keepalive: true })
 })
+
+test('an identical write retries after a transient failure', async () => {
+  const { answer, posted } = frame({ save: '', saveRevision: 'r0' }, [500])
+  localStorage.setItem('extram', '[4]')
+  await answer()
+  localStorage.setItem('extram', '[4]')
+  assert.deepEqual(posted.map(post => post.body), [[4], [4]])
+  await answer()
+})
+
+test('a flush joins the queued retry and a conflict cancels it', async () => {
+  for (const status of [500, 409]) {
+    const { answer, posted, saves } = frame({ save: '', saveRevision: 'r0' }, [status])
+    localStorage.setItem('extram', '[4]')
+    localStorage.setItem('extram', '[4]')
+    await answer()
+    assert.equal(posted.length, status === 409 ? 1 : 2)
+    const kept = saves.flush()
+    if (status !== 409) {
+      let finished = false
+      void kept.then(() => { finished = true })
+      await settled()
+      assert.equal(finished, false)
+      await answer()
+    }
+    assert.equal(await kept, true)
+  }
+})

@@ -5,6 +5,11 @@ import { canvas, makeSprites } from './sprites.js'
 import { drawHud, smallText } from './hud.js'
 
 const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+const BLOCK_RIVETS = [[3, 3], [T - 4, 3], [3, T - 4], [T - 4, T - 4]]
+const USED_RIVETS = [[4, 4], [T - 5, 4], [4, T - 5], [T - 5, T - 5]]
+const COIN_FRAMES = [0, 0, 1, 2, 3]
+const SPLASH_OFFSETS = [-6, -2, 2, 6]
+const DIRT_SPECKS = [[3, 4], [13, 3], [20, 10], [7, 13], [16, 18], [4, 20], [10, 8], [20, 21], [12, 22]]
 
 export const DRAW = {
   attach(cv, name) {
@@ -52,11 +57,27 @@ export const DRAW = {
       if (p.moon) { const mx = Math.round(W * 0.84), my = Math.round(Math.min(40, H * 0.14)); b.fillStyle = p.moon; for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) if (x * x + y * y <= 81 && (x + 4) ** 2 + (y - 2) ** 2 > 40) b.fillRect(mx + x, my + y, 1, 1) }
     }
     this.stars = []
-    if (p.stars) { const n = Math.round(W * H / 1500); for (let i = 0; i < n; i++) { const r = this.rng(); this.stars.push({ x: Math.floor(this.rng() * W), y: Math.floor(this.rng() * H * 0.6), lvl: r < 0.7 ? 0 : 1, tw: this.rng() < 0.12, per: 420 + Math.floor(this.rng() * 480), ph: Math.floor(this.rng() * 900), glint: r > 0.96 }) } }
+    const staticStars = []
+    if (p.stars) {
+      const n = Math.round(W * H / 1500)
+      for (let i = 0; i < n; i++) {
+        const r = this.rng()
+        const star = { x: Math.floor(this.rng() * W), y: Math.floor(this.rng() * H * 0.6), lvl: r < 0.7 ? 0 : 1, tw: this.rng() < 0.12, per: 420 + Math.floor(this.rng() * 480), ph: Math.floor(this.rng() * 900), glint: r > 0.96 }
+        if (star.tw) this.stars.push(star)
+        else staticStars.push(star)
+      }
+    }
     const gy = L.groundY
     const hill = (amp, base, f1, f2, ph, col) => { b.fillStyle = col; for (let x = 0; x < W; x++) { const h = Math.round(base + amp * (0.5 + 0.5 * Math.sin(x * f1 + ph)) + amp * 0.35 * Math.sin(x * f2 + ph * 2)); b.fillRect(x, gy - h, 1, h) } }
     hill(Math.min(40, H * 0.16), 18, 0.017, 0.053, 1.3, p.hill[0])
     hill(Math.min(22, H * 0.09), 6, 0.031, 0.081, 4.1, p.hill[1])
+    if (staticStars.length) {
+      const dimStar = p.sky[Math.min(p.sky.length - 1, 1)]
+      for (const s of staticStars) {
+        b.fillStyle = s.lvl ? p.cloud[1] : dimStar
+        b.fillRect(s.x, s.y, 1, 1)
+      }
+    }
     const tl = this.tiles = canvas(W, H), t = tl.getContext('2d')
     const isSolidTop = v => v === 1 || v === 2 || v === 3 || v === 4 || v === 6 || v === 7 || v === 8
     for (const d of L.decos) if (d.type === 'tree') this.drawTree(t, d.x, d.y)
@@ -77,11 +98,11 @@ export const DRAW = {
   render() {
     const x = this.ctx, L = this.L, p = this.p, sp = this.spr, f = this.frame
     x.imageSmoothingEnabled = false
-    x.clearRect(0, 0, this.W, this.H)
     x.drawImage(this.bg, 0, 0)
+    const dimStar = p.sky[Math.min(p.sky.length - 1, 1)]
     for (const s of this.stars) {
-      const ph = s.tw ? (f + s.ph) % s.per : 999, up = ph < 48
-      x.fillStyle = up ? (ph > 16 && ph < 32 ? '#ffffff' : p.cloud[0]) : (s.lvl ? p.cloud[1] : p.sky[Math.min(p.sky.length - 1, 1)])
+      const ph = (f + s.ph) % s.per, up = ph < 48
+      x.fillStyle = up ? (ph > 16 && ph < 32 ? '#ffffff' : p.cloud[0]) : (s.lvl ? p.cloud[1] : dimStar)
       x.fillRect(s.x, s.y, 1, 1)
       if (up && s.glint && ph > 20 && ph < 28) { x.fillStyle = p.cloud[1]; x.fillRect(s.x - 1, s.y, 1, 1); x.fillRect(s.x + 1, s.y, 1, 1); x.fillRect(s.x, s.y - 1, 1, 1); x.fillRect(s.x, s.y + 1, 1, 1) }
     }
@@ -101,12 +122,12 @@ export const DRAW = {
         this.px(x, p.block[3], b.x, by, T, T); this.px(x, p.block[0], b.x + 1, by + 1, T - 2, T - 2)
         this.px(x, p.block[2], b.x + 1, by + 1, T - 2, 1); this.px(x, p.block[2], b.x + 1, by + 1, 1, T - 2)
         this.px(x, p.block[1], b.x + 1, by + T - 2, T - 2, 1); this.px(x, p.block[1], b.x + T - 2, by + 1, 1, T - 2)
-        for (const [a, c] of [[3, 3], [T - 4, 3], [3, T - 4], [T - 4, T - 4]]) this.px(x, p.block[3], b.x + a, by + c, 1, 1)
+        for (const [a, c] of BLOCK_RIVETS) this.px(x, p.block[3], b.x + a, by + c, 1, 1)
         const shimmer = (f >> 4) % 6 === 0
         x.drawImage(shimmer ? sp.qHi : sp.q, b.x + 7, by + 5)
       } else {
         this.px(x, p.used[1], b.x, by, T, T); this.px(x, p.used[0], b.x + 1, by + 1, T - 2, T - 2)
-        for (const [a, c] of [[4, 4], [T - 5, 4], [4, T - 5], [T - 5, T - 5]]) this.px(x, p.used[1], b.x + a, by + c, 2, 2)
+        for (const [a, c] of USED_RIVETS) this.px(x, p.used[1], b.x + a, by + c, 2, 2)
       }
     }
     for (const pit of L.pits) {
@@ -120,7 +141,7 @@ export const DRAW = {
     for (const c of this.coins) {
       if (!c.on) continue
       if (c.loose && c.life < 120 && (f & 4)) continue
-      const fr = [0, 0, 1, 2, 3][((f + (c.x * 7 + c.y * 3)) >> 3) % 5]
+      const fr = COIN_FRAMES[((f + (c.x * 7 + c.y * 3)) >> 3) % 5]
       x.drawImage(sp.coin[fr], Math.round(c.x), Math.round(c.y))
     }
     for (const e of this.enemies) {
@@ -162,7 +183,7 @@ export const DRAW = {
       if (pt.type === 'spark') x.drawImage(sp.spark[Math.min(2, Math.floor(pt.t / 6))], Math.round(pt.x), Math.round(pt.y))
       else if (pt.type === 'text') x.drawImage(smallText(pt.s, p.hud[1]), Math.round(pt.x), Math.round(pt.y))
       else if (pt.type === 'dust') { x.fillStyle = p.cloud[0]; const s = pt.t < 7 ? 2 : 1; x.fillRect(Math.round(pt.x), Math.round(pt.y) - s, s, s) } else if (pt.type === 'coinpop') x.drawImage(sp.coin[(pt.t >> 2) % 4], Math.round(pt.x), Math.round(pt.y))
-      else if (pt.type === 'splash') { x.fillStyle = p.water[1]; for (const k of [-6, -2, 2, 6]) x.fillRect(Math.round(pt.x + k * pt.t * 0.15), Math.round(pt.y - 10 * Math.sin(pt.t / pt.life * Math.PI) * (1 - Math.abs(k) / 10)), 1, 2) }
+      else if (pt.type === 'splash') { x.fillStyle = p.water[1]; for (const k of SPLASH_OFFSETS) x.fillRect(Math.round(pt.x + k * pt.t * 0.15), Math.round(pt.y - 10 * Math.sin(pt.t / pt.life * Math.PI) * (1 - Math.abs(k) / 10)), 1, 2) }
     }
     if (!this.arriving) drawHud(this, x)
   },
@@ -184,8 +205,7 @@ export const DRAW = {
     const p = this.p
     this.px(t, p.dirt[0], x, y, T, T)
     if (openB) { this.px(t, p.dirt[2], x, y + T - 2, T, 2); for (let i = 1; i < T; i += 3) this.px(t, p.dirt[2], x + i, y + T, 1, 1 + (i % 2)) }
-    const specks = [[3, 4], [13, 3], [20, 10], [7, 13], [16, 18], [4, 20], [10, 8], [20, 21], [12, 22]]
-    for (const [a, b] of specks) { this.px(t, p.dirt[1], x + a, y + b, 2, 1); this.px(t, p.dirt[2], x + a, y + b + 1, 1, 1) }
+    for (const [a, b] of DIRT_SPECKS) { this.px(t, p.dirt[1], x + a, y + b, 2, 1); this.px(t, p.dirt[2], x + a, y + b + 1, 1, 1) }
     if (openL) this.px(t, p.dirt[2], x, y, 1, T)
     if (openR) this.px(t, p.dirt[2], x + T - 1, y, 1, T)
   },

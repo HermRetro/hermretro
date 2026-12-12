@@ -1,4 +1,4 @@
-import { atom, host, useLayoutEffect, useQueryClient, useRef, useValue } from '#sdk'
+import { atom, host, useCallback, useLayoutEffect, useQueryClient, useRef, useValue } from '#sdk'
 import { fetchWhileCurrent, STATUS_QUERY } from '#app/backend.js'
 import { currentRouting, routeStillPresent, routingVisit } from '#app/routing.js'
 import { LIVE_PLAYER } from '#shared/player/live.js'
@@ -89,7 +89,13 @@ export function usePlayerContinuity({ backend, canOpenPlayer, status, page, buil
   const stillCurrent = () => Boolean(current && owner === routingVisit() && previous.current?.token === current.token
     && routeStillPresent(current.owner, current.route, current.revision))
   const onServingBackend = () => playerBackend(owner, currentRouting().selection).key === current.key
-  const canUseBackend = () => available.current && stillCurrent() && canOpenPlayer() && onServingBackend()
+  const latestCheck = useRef(null)
+  useLayoutEffect(() => {
+    latestCheck.current = () => available.current && stillCurrent() && canOpenPlayer() && onServingBackend()
+  })
+  const token = current?.token
+  const canUseBackend = useCallback(() => Boolean(token && owner === routingVisit()
+    && token === previous.current?.token && latestCheck.current?.()), [owner, token])
   // Query invalidation can run before React sees either a provisional selection or its confirmed status.
   const metadataCurrent = () => {
     if (!stillCurrent() || !sameMetadataBackend(current, previous.current)) return false
