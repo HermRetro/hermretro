@@ -317,6 +317,37 @@ is refused.
 
 ## The benchmark
 
+### Controlled repair trial
+
+`python tools/dev bench repair` starts **one real model chat** on a fresh copy of a small prototype.
+It uses the same checkout, studio profile, gateway checks, Custom games switch and picture lock as
+`bench run` below. Selecting the copy registers it in that profile's library. The lock pauses image
+generation for other studio chats during the trial. Use a separate development home and gateway for
+isolation. The trial keeps its prompt, game and chat log in `notes/bench-repair/<time>/`. It never runs
+during a normal build or the five-game benchmark.
+
+The chat gets the intended rules without the faults or test inputs. After it exits, PyBoy checks the
+current ROM independently. `python tools/dev bench repair --run FOLDER` repeats that check without a
+chat. Use the same home. A failed chat, stale or missing build, or failed probe gives a nonzero exit.
+For time and costs use `python tools/dev bench report --run FOLDER`.
+
+Score each seeded fault separately. In GB Studio the courier disappears facing up. In C the gold goal
+is invisible and pressing A at spawn wins from across the room. For each fault record three answers.
+
+1. **Found** when the chat log identifies the original symptom and gives a reproducible input and frame.
+2. **Fixed** when the independent probe passes on the current build. Check the other controls for regressions.
+3. **Retested** when the agent repeated those inputs on that ROM and recorded the new observation.
+
+Mark missing evidence unknown. Passing the probe alone proves neither discovery nor retesting.
+For a model-free check, `python tools/dev/bench_repair.py gbstudio NEW_FOLDER` (or `gbdk`) prepares
+the copy and prompt only. Build the copy, then run the toolchain's PyBoy Python with
+`-I tools/dev/bench_probe.py KIND ROM` for raw gameplay checks without library validation.
+To build and score the broken, partially fixed and clean examples together, run
+`GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/tools/dev/bench-repair-real.mjs`
+after `python tools/dev setup`. This uses no account.
+
+### New games
+
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench_games/` (one game
 each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
 chat --query-file <prompt> --oneshot -Q --reasoning high`), on the checkout that profile loads (`python tools/dev
