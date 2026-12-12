@@ -55,7 +55,7 @@ export function InstallStatus({ flow, onBuild }) {
   const paused = progress?.state === 'cancelled'
   const failure = failed && progress.run.components[failed].error
   const problem = error || flow.error || (retry && (failure || (!paused && progress.error)))
-  if ((flow.state === 'ready' || flow.buildReady) && onBuild) return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
+  if (flow.state === 'ready' && onBuild) return jsx('button', { className: 'cs-fr-chip', onClick: onBuild, children: 'Open New Game' })
   return jsxs('div', { className: 'cs-fr-install', ref, onKeyDown: event => {
     if (event.key === 'Escape') { setOpen(false); ref.current?.firstElementChild?.focus() }
   }, children: [

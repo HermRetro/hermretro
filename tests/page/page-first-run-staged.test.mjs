@@ -8,13 +8,19 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
   const clock = holdTimers(500)
   let operation = 'one', state = 'running', build = false, verified = false, compiler = false
   const actions = []
+  const submitted = () => scenario.calls.some(call => ['session.create', 'prompt.submit'].includes(call.at(-1)))
+  let failure = null
   scenario.byMethod['plugin.hermretro.first_run'] = params => {
     if (params.action) actions.push(params.action)
     if (params.action === 'verify_build') {
       assert.equal(params.operation, operation)
       build = true
     }
-    if (params.action === 'verify') verified = true
+    if (params.action === 'verify') {
+      if (failure === 'lost') throw new Error('Lost reply')
+      if (failure) return { ok: false, code: 'VERIFY_UNAVAILABLE', error: 'Check unavailable' }
+      verified = true
+    }
     if (params.action === 'retry_install') {
       operation = 'two'
       state = 'running'
@@ -45,7 +51,8 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
     assert.equal(field().value, idea)
     assert.equal(doc.querySelector('.cs-b-send').disabled, false)
     shows('Installing 55%')
-    assert.ok(!scenario.calls.some(call => ['plugin.hermretro.doctor', 'chat.send'].includes(call[1])))
+    assert.ok(!scenario.calls.some(call => call.includes('plugin.hermretro.doctor')))
+    assert.ok(!submitted())
   })
   const original = field()
   state = 'failed'
@@ -60,13 +67,29 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, cli
     assert.deepEqual(actions, ['verify_build', 'retry_install'])
   })
   state = 'done'
+  failure = 'unavailable'
   await clock.fire()
+  await settle()
+  await click('Check setup')
+  shows('Check unavailable')
+  assert.ok(field() === original, 'a failed check leaves Build mounted')
+  failure = 'lost'
+  await click('Check again')
+  await settle()
+  await clock.fire()
+  check('reconciling a lost reply preserves the same enabled composer', () => {
+    assert.ok(field() === original, 'same composer after lost reply')
+    assert.equal(doc.querySelector('.cs-b-send').disabled, false)
+    shows('Lost reply')
+  })
+  failure = null
+  await click('Check again')
   await settle(60)
   check('final verification keeps the composer mounted without submitting', () => {
     assert.ok(field() === original, 'composer remains mounted')
     assert.equal(field().value, idea)
-    assert.deepEqual(actions, ['verify_build', 'retry_install', 'verify'])
-    assert.ok(!scenario.calls.some(call => call.includes('chat.send')))
+    assert.deepEqual(actions, ['verify_build', 'retry_install', 'verify', 'verify', 'verify'])
+    assert.ok(!submitted())
     assert.ok(!doc.querySelector('.cs-fr-install'))
   })
 })

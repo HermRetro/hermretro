@@ -137,7 +137,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   const draftFocus = useRef(null)
   const demo = !!demoSession && demoSession.session === flow.data?.session && demoSession.installation === flow.data.installation &&
     demoSession.owner === flow.binding?.owner && demoSession.revision === flow.binding.revision
-  // A transient status failure keeps the last verified data for this binding. Only the local demo stays usable.
+  // Keep the demo running through both verification steps until the user leaves it.
   const preparing = (canDraft(flow.data) && (!flow.buildReady || demo)) || (demo && flow.data.state === 'ready' && flow.data.studio_route) ||
     (flow.arrived && backend === 'checking')
   useEffect(() => {
@@ -186,14 +186,18 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   goRef.current = go
   useEffect(() => lendGo((id, selection) => goRef.current(id, selection)), [])
 
-  // A completed first installation always lands on the existing New Game composer.
+  // Both verification steps can land on Build. Respect later game selections across visits.
   const landed = useRef(null)
   useLayoutEffect(() => {
-    if (flow.arrived && landed.current !== flow.data.session) {
-      landed.current = flow.data.session
-      goRef.current('build', 'new')
-    }
-  }, [flow.arrived, flow.data?.session])
+    if (!flow.arrived) return
+    const key = 'buildHandoff:' + flow.data.installation
+    const session = flow.data.session
+    if (landed.current === key + session || stored(ctx, key) === session) return
+    landed.current = key + session
+    remember(ctx, 'buildSelected', 'new')
+    remember(ctx, key, session)
+    goRef.current('build', 'new')
+  }, [ctx, flow.arrived, flow.data?.installation, flow.data?.session])
 
   const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
 

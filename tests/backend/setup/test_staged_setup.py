@@ -1,5 +1,9 @@
+from unittest import mock
+
+from backend.broker.lane import Denied
 from backend.system import paths
 from backend.toolchain import first_run_store as store
+from tests.backend.broker.test_install_recovery import bare_broker
 from tests.backend.setup.test_first_run import FirstRunFixture
 
 
@@ -17,6 +21,23 @@ class StagedSetup(FirstRunFixture):
 
     def probe(self):
         return self.rpc({"action": "verify_build", **self.args})
+
+    def test_no_space_on_retry_preserves_admission_and_compiler(self):
+        self.choices()
+        self.assertTrue(self.probe()["build_ready"])
+        installer = bare_broker(None).installer
+        installer.state = {"state": "failed", "run_id": self.args["operation"]}
+        before = store.read()
+        space = {"enough": False, "free_bytes": 0, "needed_bytes": 1000000}
+        with (
+            mock.patch("backend.broker.install.toolchain.free_space", return_value=space),
+            self.assertRaises(Denied) as refused,
+        ):
+            installer.first_run_install({**self.args, "retry": True})
+        self.assertEqual(refused.exception.code, "NO_SPACE")
+        self.assertEqual(store.read(), before)
+        self.assertTrue(self.rpc({})["build_ready"])
+        self.assertEqual(installer.first_run_install(self.args)["install"]["state"], "failed")
 
     def test_partial_verification_requires_choices_and_bound_operation(self):
         self.assertEqual(self.probe()["code"], "SETUP_CHANGED")

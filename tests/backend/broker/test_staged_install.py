@@ -7,7 +7,7 @@ from unittest import mock
 from backend.broker.dispatch import needs_playtesting
 from backend.broker.lane import Denied
 from backend.system import paths
-from backend.toolchain import first_run_store as store, progress
+from backend.toolchain import first_run_store as store, progress, recovery
 from tests.backend.broker.test_install_ownership import BlockedEngine
 from tests.backend.broker.test_install_recovery import bare_broker
 from tests.support import isolated_home
@@ -26,7 +26,7 @@ class StagedInstall(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.addCleanup(self.engine.release.set)
 
-    def journal(self, operation):
+    def journal(self, operation, emulator="installing"):
         (self.root / "last-run.json").write_text(
             json.dumps(
                 {
@@ -35,7 +35,8 @@ class StagedInstall(unittest.TestCase):
                     "components": [
                         {"id": "cli", "status": "reused"},
                         {"id": "gbdk", "status": "prepared"},
-                        {"id": "uv", "status": "installing"},
+                        {"id": "uv", "status": "prepared"},
+                        {"id": "emulator", "status": emulator},
                     ],
                 }
             )
@@ -68,9 +69,10 @@ class StagedInstall(unittest.TestCase):
         self.assertEqual(self.engine.call_tool.call_args.args[1], {"components": ["emulator"]})
 
     def test_playtesting_wait_rechecks_run_and_does_not_hold_lock(self):
-        for outcome in ("done", "failed", "cancelled", "replaced"):
+        for outcome in ("done", "failed", "cancelled", "replaced", "build-failed"):
             with self.subTest(outcome=outcome), ThreadPoolExecutor(1) as pool:
-                self.installer.state = {"state": "running"}
+                self.installer.state = {"state": "running", "run_id": "current", "correlated": True}
+                self.journal("current", "reused" if outcome == "build-failed" else "installing")
                 finished = self.installer.finished = threading.Event()
                 entered = threading.Event()
                 wait = finished.wait
@@ -83,16 +85,17 @@ class StagedInstall(unittest.TestCase):
                 result = pool.submit(self.installer.wait_for_playtesting, 2)
                 self.assertTrue(entered.wait(1))
                 with self.installer.lock:
-                    self.installer.state["state"] = outcome
+                    self.installer.state["state"] = "failed" if outcome == "build-failed" else outcome
                     if outcome == "replaced":
                         self.installer.state["state"] = "done"
                         self.installer.finished = threading.Event()
                     finished.set()
-                if outcome == "done":
+                if outcome in ("done", "build-failed"):
                     result.result()
                 else:
                     self.assertIsInstance(result.exception(), Denied)
         self.installer.state["state"] = "running"
+        self.installer.finished = threading.Event()
         with self.assertRaises(Denied):
             self.installer.wait_for_playtesting(0)
 
@@ -104,6 +107,17 @@ class StagedInstall(unittest.TestCase):
         with self.assertRaises(Denied) as raised:
             self.installer.wait_for_playtesting()
         self.assertEqual(raised.exception.code, "PLAYTEST_UNAVAILABLE")
+
+    def test_recovered_failure_checks_the_emulator_outcome(self):
+        for state in ("cancelled", "failed", "running"):
+            with self.subTest(state=state):
+                recovery.write_journal({"state": state, "broker": "old", "run_id": "current", "correlated": True})
+                self.journal("current", "failed")
+                with self.assertRaises(Denied) as raised:
+                    self.installer.wait_for_playtesting(0)
+                self.assertEqual(raised.exception.code, "PLAYTEST_UNAVAILABLE")
+                self.journal("current", "prepared")
+                self.installer.wait_for_playtesting(0)
 
     def test_only_calls_that_start_python_wait(self):
         for name in ("emulator_run", "emulator_replay"):

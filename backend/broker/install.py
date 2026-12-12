@@ -154,25 +154,32 @@ class ToolchainInstaller:
                 if self.state.get("state") != "running":
                     self.prepare_lock.release()
 
+    def _check_playtesting(self, state):
+        """A failed build does not undo a successful emulator install, even after a restart."""
+        if state.get("state") not in ("cancelled", "failed", "interrupted"):
+            return
+        run = toolchain.progress.read_run(paths.setup_root()) or {}
+        if not run.get("operation") or run["operation"] != state.get("run_id"):
+            return
+        if run["components"].get("emulator", {}).get("state") != "done":
+            raise Denied("PLAYTEST_UNAVAILABLE", "Resume playtesting setup in HermRetro, then retry.")
+
     def wait_for_playtesting(self, timeout=90):
         """Wait without taking the project, recording or engine locks."""
         with self.lock:
-            if self.state.get("state") != "running":
-                if self.state.get("state") in ("cancelled", "failed"):
-                    run = toolchain.progress.read_run(paths.setup_root()) or {}
-                    if (
-                        run.get("operation")
-                        and run["operation"] == self.state.get("run_id")
-                        and run["components"].get("emulator", {}).get("state") != "done"
-                    ):
-                        raise Denied("PLAYTEST_UNAVAILABLE", "Resume playtesting setup in HermRetro, then retry.")
+            state = self.state
+            if state.get("state") == "idle":
+                state = toolchain.recovered_install(paths.setup_root(), self.broker.generation) or state
+            if state.get("state") != "running":
+                self._check_playtesting(state)
                 return
-            finished = self.finished
+            finished, operation = self.finished, state.get("run_id")
         if not finished.wait(timeout):
             raise Denied("INSTALL_IN_PROGRESS", "Playtesting is still installing. Retry the playtest when it finishes.")
         with self.lock:
-            if self.finished is not finished or self.state.get("state") != "done":
-                raise Denied("PLAYTEST_UNAVAILABLE", "Finish or resume playtesting setup in HermRetro, then retry.")
+            if self.finished is not finished or self.state.get("run_id") != operation:
+                raise Denied("PLAYTEST_UNAVAILABLE", "Playtesting setup changed. Check its status, then retry.")
+            self._check_playtesting(self.state)
 
     def first_run_install(self, request: dict) -> dict:
         broker = self.broker
@@ -195,8 +202,8 @@ class ToolchainInstaller:
                     repair = status["state"] == "done" and toolchain.first_run_needs_repair(record)
                     if not repair and status["state"] not in ("failed", "cancelled", "interrupted"):
                         raise Denied("INSTALL_UNCONFIRMED", "Check the current install before retrying.")
-                    record.update(operation=secrets.token_hex(8), admitted=False)
-                    toolchain.save_first_run(record)
+                    # Publish the new operation only with admission, after preflight succeeds.
+                    record = {**record, "operation": secrets.token_hex(8), "admitted": False}
                 result = self.start_install(first_run=record)
                 return {"ok": True, "operation": record["operation"], "install": result}
         except toolchain.FirstRunError as error:

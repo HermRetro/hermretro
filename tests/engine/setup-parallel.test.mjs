@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,7 +9,7 @@ const operation = "aa55aa55aa55aa55";
 const ids = ["gbdk", "cli", "uv", "emulator"];
 
 async function fixture(t) {
-  const root = await mkdtemp(path.join(tmpdir(), "staged-setup-"));
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "staged-setup-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const finished = new Set();
   const controller = new AbortController();

@@ -17,6 +17,10 @@ export function canDraft(data) {
     ['imported', 'empty', 'skipped'].includes(data.provider_decision)
 }
 
+function canBuild(data) {
+  return Boolean(canDraft(data) && data.studio_route && data.build_ready && !stepPending(data))
+}
+
 export function useFirstRun(ctx) {
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
@@ -55,17 +59,19 @@ export function useFirstRun(ctx) {
           ? { ...uncertainVerification, data: await requestAt(uncertainVerification, RPC_FIRST_RUN) }
           : await readFirstRun(owner)
         if (!mounted) return
+        live.current = binding
         if (uncertainVerification) {
           const before = uncertainVerification.data
-          if (binding.data.state === before.state && binding.data.snapshot === before.snapshot &&
+          if (binding.data.installation === before.installation && binding.data.state === before.state &&
+              binding.data.snapshot === before.snapshot && binding.data.studio_route === before.studio_route &&
               binding.data.session === before.session && binding.data.operation === before.operation) {
-            publish({ state: 'error', data: binding.data, error: 'Studio verification could not be confirmed.' })
+            publish({ state: 'error', data: binding.data, buildReady: canBuild(binding.data),
+              error: uncertainVerification.problem || 'Studio verification could not be confirmed.' })
             later(4000)
             return
           }
           uncertainVerification = null
         }
-        live.current = binding
         const data = binding.data
         reconcilePreference(ctx, data)
         const state = data.state
@@ -126,7 +132,7 @@ export function useFirstRun(ctx) {
           later(1500)
           return
         }
-        const buildReady = canDraft(data) && data.studio_route && data.build_ready && !stepPending(data)
+        const buildReady = canBuild(data)
         if (buildReady) recordProviders(owner, data.provider_ids)
         publish({ data, state: 'installing', progress, retry, buildReady, arrived: buildReady })
         // Image generation stays opt-in in Settings. Older setup records also need a decision before verification.
@@ -157,10 +163,13 @@ export function useFirstRun(ctx) {
           confirmed = null
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
+          const buildReady = canBuild(data) && !['STUDIO_REQUIRED', 'RESTART_REQUIRED'].includes(error.code)
           setSnapshot(previous => previous?.owner === owner && previous.revision === revision &&
-            !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session && previous.data.operation === data?.operation
-            ? previous : { owner, revision, state: 'error', error: error.message, data })
-          if (verifying && !error.answered) uncertainVerification = binding
+            !verifying && !deferring && previous.state === 'installing' && previous.data.session === data?.session &&
+            previous.data.operation === data?.operation && previous.data.installation === data?.installation &&
+            previous.data.snapshot === data?.snapshot && previous.buildReady === buildReady
+            ? previous : { owner, revision, state: 'error', error: error.message, data, buildReady })
+          if (verifying && (!error.answered || buildReady)) uncertainVerification = { ...binding, problem: error.message }
           if (!verifying || uncertainVerification) later(4000)
         }
       }
