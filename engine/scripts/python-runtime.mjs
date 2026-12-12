@@ -41,13 +41,16 @@ function readMetadata(marker) {
   return JSON.parse(readFileSync(marker, "utf8"));
 }
 
+export function emulatorReceipt(venv) {
+  const root = path.resolve(venv, "../../..");
+  if (venv === path.join(root, "toolchain", ".local", "pyboy-venv"))
+    return { root, filename: path.join(root, "receipts", "emulator.json") };
+}
+
 export function checkEmulatorPython(filename) {
   const venv = path.dirname(path.dirname(filename));
   if (path.basename(venv) !== "pyboy-venv") return;
-  const root = path.resolve(venv, "../../..");
-  const receipt =
-    venv === path.join(root, "toolchain", ".local", "pyboy-venv")
-      ? readMetadata(path.join(root, "receipts", "emulator.json"))
-      : undefined;
+  const location = emulatorReceipt(venv);
+  const receipt = location && readMetadata(location.filename);
   boundPythonVersion(filename, readMetadata(path.join(venv, ".codex-setup-emulator.json")), receipt);
 }

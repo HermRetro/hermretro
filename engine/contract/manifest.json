@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 362,
  "symlink_count": 0,
- "total_bytes": 33776398,
+ "total_bytes": 33777279,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".lock": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "4bc1d1ef0fc5984cba0ddec4ce235d5fbb9374bbe953a97babd7a1660689d4ae",
+ "aggregate_sha256": "a538d03656a9b6af2001cf965e23d5ea3a48eb224f983d3c3cb6fc8f5e50b01d",
  "entries": [
   {
    "path": "LICENSE",
@@ -519,9 +519,9 @@
   {
    "path": "scripts/dependency-doctor.mjs",
    "type": "file",
-   "size": 41196,
+   "size": 41208,
    "mode": "0o644",
-   "sha256": "a8059b0f72fc04690ed2f582e964d56ddb2babe66e641b84c7e35b6570ec634d"
+   "sha256": "49719a85c398067534794c9240a924c503fd6c1a7b83b4e42424f444a2297cb8"
   },
   {
    "path": "scripts/emulator-wheels.lock",
@@ -596,9 +596,9 @@
   {
    "path": "scripts/python-runtime.mjs",
    "type": "file",
-   "size": 2302,
+   "size": 2426,
    "mode": "0o644",
-   "sha256": "089c6519521fec9091426cfec5dfa99c7cabcefe7ced404593ad1a2eba9d3ea0"
+   "sha256": "9feaee45397923cac6cfa15f19dec9ca61f6209695f9573b40ca82fa9b333f0a"
   },
   {
    "path": "scripts/runtime-package-lock.json",
@@ -631,9 +631,9 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 36134,
+   "size": 36212,
    "mode": "0o644",
-   "sha256": "dc6d4d35396724bfa9c2ecf27ab90cb15248c46c7617ea95e5c12a941539c22d"
+   "sha256": "c2c4d2c217835369bfe92548ea5e9d5ceb6d987aba2434db24720c939fff759f"
   },
   {
    "path": "scripts/setup-download.mjs",
@@ -652,16 +652,16 @@
   {
    "path": "scripts/setup-python.mjs",
    "type": "file",
-   "size": 6610,
+   "size": 7112,
    "mode": "0o644",
-   "sha256": "3d9ce0ced527401e28862c84b6e16c40c159a364beb2ea1d745b3095ce6ce99f"
+   "sha256": "7ea80141dd01c4631b168e2fb7626a5a818246ef22d6c1e157debb1220cbb0d3"
   },
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 46456,
+   "size": 46621,
    "mode": "0o644",
-   "sha256": "9bb4459b35486713c70522acbe1f94592e368c5983a083fb5316d63accd63ea2"
+   "sha256": "8ac7f98041d5114560c567f29c2edb5cee747f0caebeb9ed924ba532f7cca72f"
   },
   {
    "path": "scripts/start-mcp.mjs",

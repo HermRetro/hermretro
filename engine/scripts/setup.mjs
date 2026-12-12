@@ -15,6 +15,7 @@ import {
   SUPPORTED_SETUP_PLATFORMS,
   UV_RELEASES,
 } from "./dependency-catalog.mjs";
+import { pythonAccessError } from "./setup-python.mjs";
 import { checkSetupAbort } from "./setup-io.mjs";
 import { cleanupSetup, failedPartial } from "./setup-cleanup.mjs";
 
@@ -753,7 +754,9 @@ export async function applySetup(options = {}) {
                   code: "COMPONENT_PROBE_FAILED",
                 });
             }
-            return id === "desktop" ? undefined : await hashFile(primaryFile(id, targets[id], platform));
+            if (id === "desktop") return;
+            const digest = hashFile(primaryFile(id, targets[id], platform));
+            return prepared.provenance?.interpreter ? digest.catch(pythonAccessError) : digest;
           }
           const context = {
             async verifyHost(prepared) {

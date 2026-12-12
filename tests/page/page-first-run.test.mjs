@@ -38,7 +38,7 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
   check('fresh install is opt-in and a cached Build cannot appear', () => {
     assert.deepEqual(methods, ['status'])
     assert.equal(nav(), null)
-    shows('Game tools'); shows('62 MB'); shows('285 MB')
+    shows('Game tools'); shows('62.1 MB'); shows('285 MB')
     assert.ok(!scenario.calls.some(call => ['plugin.hermretro.doctor', 'plugin.hermretro.install'].includes(call[1])))
   })
   let release

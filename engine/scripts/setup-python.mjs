@@ -52,11 +52,19 @@ export function canFallback(error, signal) {
   );
 }
 
+// Only interpreter launches and executable reads use this handler. Other setup I/O errors stay terminal.
+export function pythonAccessError(error) {
+  if (error instanceof SetupIoError && (error.details?.exitObserved !== true || error.details.pid)) throw error;
+  if (["ENOENT", "ENOTDIR", "EACCES", "ENOEXEC", "EPERM", "ETXTBSY"].includes(error.code))
+    throw new SetupIoError("HOST_UNAVAILABLE", "The selected Python is no longer available.", {}, error);
+  throw error;
+}
+
 async function inspectPython(context, executable, command) {
   const result = await command(context, executable, ["-I", "-B", "-c", inspect], {
     label: "Check playtesting interpreter and environment",
     timeoutMs: 15000,
-  });
+  }).catch(pythonAccessError);
   try {
     return JSON.parse(result.stdout);
   } catch (error) {

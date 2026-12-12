@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { DEPENDENCY_CATALOG, NODE_RELEASES, SUPPORTED_SETUP_PLATFORMS } from "./dependency-catalog.mjs";
-import { boundPythonVersion } from "./python-runtime.mjs";
+import { boundPythonVersion, emulatorReceipt } from "./python-runtime.mjs";
 import { CLI_SAVE_SIGNATURE_PATCH } from "./setup-compiler.mjs";
 import { runSetupCommand, setupSha256File } from "./setup-io.mjs";
 
@@ -556,10 +556,8 @@ async function pythonMetadata(result, context) {
     )?.[1];
     if (!detectedVersion) throw new Error("Python version is not recorded in pyvenv.cfg.");
     const proof = await optionalObject(path.join(context.venvRoot, ".codex-setup-emulator.json"), context.venvRoot);
-    const receipt = await optionalObject(
-      path.join(context.roots.setupRoot, "receipts", "emulator.json"),
-      context.roots.setupRoot,
-    );
+    const location = emulatorReceipt(context.venvRoot);
+    const receipt = location && (await optionalObject(location.filename, location.root));
     const version = boundPythonVersion(result.path, proof, receipt);
     if (version) {
       const minor = version.split(".").slice(0, 2).join(".");

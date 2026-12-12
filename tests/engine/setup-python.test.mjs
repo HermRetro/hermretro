@@ -7,7 +7,7 @@ import test from "node:test";
 import { detectDependencies } from "../../engine/scripts/dependency-doctor.mjs";
 import { checkEmulatorPython, HOST_PYTHON } from "../../engine/scripts/python-runtime.mjs";
 import { installComponent, parseResolvedRequirements } from "../../engine/scripts/setup-components.mjs";
-import { SetupIoError } from "../../engine/scripts/setup-io.mjs";
+import { runSetupCommand as launch, SetupIoError } from "../../engine/scripts/setup-io.mjs";
 import { canFallback, hostCandidate, slimManaged } from "../../engine/scripts/setup-python.mjs";
 import { applySetup } from "../../engine/scripts/setup.mjs";
 
@@ -35,7 +35,7 @@ async function fixture(t, options = {}) {
   await put(host);
   let selected, checked, distributions;
 
-  async function runSetupCommand(executable, args, { env }) {
+  async function runSetupCommand(executable, args, { env, cwd }) {
     const hostAttempt = env.UV_PYTHON_PREFERENCE === "only-system";
     const base = hostAttempt ? host : managed;
     const version = hostAttempt ? (options.version ?? "3.14.9") : "3.13.12";
@@ -75,6 +75,11 @@ async function fixture(t, options = {}) {
     assert.deepEqual(args.slice(0, 3), ["-I", "-B", "-c"]);
     if (executable === managed) return { stdout: version };
     if (args[3].includes("game.tick")) {
+      if (hostAttempt && options.loss === "spawn") {
+        await rename(host, host + ".old");
+        return launch(executable, args, { cwd, env });
+      }
+      if (hostAttempt && options.loss === "hash") await rename(host, host + ".old");
       return {
         stdout: JSON.stringify({
           python: version,
@@ -113,10 +118,11 @@ async function fixture(t, options = {}) {
           status: existsSync(id === "uv" ? uv : python) ? "ready" : "missing",
         })),
       }),
-      probe: async (_, { probes }) => ({
-        probesPassed: !(options.late && probes.includes("emulator-import") && selected === host),
-        probeResults: [],
-      }),
+      probe: async (_, { probes }) => {
+        const verifyingHost = probes.includes("emulator-import") && selected === host;
+        if (verifyingHost && options.loss === "final") await rename(host, host + ".old");
+        return { probesPassed: !(options.late && verifyingHost), probeResults: [] };
+      },
       installComponent: async (id, context) => {
         if (id === "uv") {
           const preparedPath = path.join(context.stageRoot, "uv-bin");
@@ -144,6 +150,16 @@ test("Hermes Python binds the private interpreter to both prepared and ready rec
   assert.ok(existsSync(path.join(f.venv, "lib/python3.14/site-packages/numpy/__init__.py")));
   assert.equal(await f.status(), "ready");
   checkEmulatorPython(f.python);
+  for (const binding of [
+    { GB_STUDIO_TOOLCHAIN_ROOT: path.join(f.root, "toolchain") },
+    { GB_STUDIO_PYTHON: f.python },
+  ]) {
+    const report = await detectDependencies({
+      environment: { HOME: path.dirname(f.root), ...binding },
+      tasks: ["play"],
+    });
+    assert.equal(report.components.find((item) => item.id === "python").status, "ready");
+  }
   const record = JSON.parse(await readFile(f.receipt));
   await put(f.receipt, JSON.stringify({ ...record, status: "prepared" }));
   assert.equal(await f.status(), "ready");
@@ -207,3 +223,37 @@ test("cancellation and unsupported host selections never cause a host retry", ()
   assert.equal(hostCandidate({ platform: "linux", brokerPython: "python3" }), undefined);
   assert.equal(hostCandidate({ platform: "win32", brokerPython: process.execPath }), undefined);
 });
+
+test("a failed fallback preserves both attempts and stops after one managed install", async (t) => {
+  const f = await fixture(t, { failure: new SetupIoError("COMMAND_FAILED", "wheel install failed") });
+  const result = await f.run();
+  const last = result.components.at(-1);
+  assert.equal(last.status, "failed");
+  assert.equal(last.error.code, "COMMAND_FAILED");
+  assert.equal(last.hostFallback.code, "COMMAND_FAILED");
+  assert.deepEqual(f.installs, [f.host, f.managed]);
+  assert.equal(await realpath(path.join(last.hostFallback.preserved, "bin/python")), f.host);
+  assert.equal(await realpath(f.python), f.managed);
+  assert.equal(JSON.parse(await readFile(f.receipt)).status, "failed");
+});
+
+test("pausing wheel installation retains the partial environment without falling back", async (t) => {
+  const f = await fixture(t, { failure: new SetupIoError("ABORT_ERR", "cancelled") });
+  const last = (await f.run()).components.at(-1);
+  assert.equal(last.status, "cancelled");
+  assert.equal(last.hostFallback, undefined);
+  assert.deepEqual(f.installs, [f.host]);
+  assert.equal(await realpath(f.python), f.host);
+});
+
+for (const loss of ["spawn", "hash", "final"]) {
+  test("losing the host Python during " + loss + " retries with managed Python", async (t) => {
+    const f = await fixture(t, { loss });
+    const result = await f.run();
+    const last = result.components.at(-1);
+    assert.equal(result.status, "complete", JSON.stringify(last.error));
+    assert.deepEqual(f.installs, [f.host, f.managed]);
+    assert.equal(last.hostFallback.code, "HOST_UNAVAILABLE");
+    assert.equal(last.provenance.type, managedType);
+  });
+}

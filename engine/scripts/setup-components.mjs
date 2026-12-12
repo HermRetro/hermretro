@@ -22,6 +22,7 @@ import {
   hostCandidate,
   inspectHost,
   playProbe,
+  pythonAccessError,
   slimManaged,
   slimWheels,
   verifyPrivate,
@@ -647,7 +648,7 @@ async function createEnvironment(context, { uvExecutable, resolved, requirements
       output(
         await command(context, pythonExecutable, ["-I", "-B", "-c", playProbe], {
           label: "Verify direct-play Python imports",
-        }),
+        }).catch(pythonAccessError),
       ),
     );
   } catch (error) {
@@ -690,7 +691,8 @@ async function createEnvironment(context, { uvExecutable, resolved, requirements
     uvVersion: DEPENDENCY_CATALOG.uv.installVersion,
     uv: await context.io.setupSha256File(uvExecutable),
     pythonVersion,
-    pythonExecutableSha256: (await context.io.setupSha256File(base.identity.executable)).sha256,
+    pythonExecutableSha256: (await context.io.setupSha256File(base.identity.executable).catch(pythonAccessError))
+      .sha256,
     registry: "https://pypi.org/simple",
     pyboyVersion: detected.pyboy,
     pillowVersion: detected.pillow,
