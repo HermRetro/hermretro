@@ -5,6 +5,9 @@ export const OPTIONS_CSS = `
 .cs-opt-gear:hover { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
 .cs-opt-gear:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .cs-opt-gear[aria-pressed=true] { background: var(--ui-accent); box-shadow: none; color: var(--ui-bg-editor); }
+/* The SDK scrolls its viewport, the standalone preview scrolls the root. */
+.cs-opt-lock, .cs-opt-lock > [data-slot="scroll-area-viewport"] { overflow-y: hidden !important; }
+.cs-opt-lock > [data-slot="scroll-area-scrollbar"] { display: none; }
 /* The sticky header anchors the overlay. Measure its remaining height against the studio scroll area. */
 .cs-opt { background: color-mix(in srgb, black 38%, transparent); height: calc(100cqh - 100%); inset: 100% 0 auto; overflow-y: auto; overscroll-behavior: contain; padding: 34px 0; position: absolute; }
 .cs-opt-box { -webkit-backdrop-filter: blur(10px) saturate(.8); backdrop-filter: blur(10px) saturate(.8); background: color-mix(in srgb, var(--ui-bg-editor) 72%, transparent); box-shadow: inset 0 0 0 3px var(--ui-accent), 0 0 0 4px color-mix(in srgb, var(--ui-bg-editor) 70%, transparent); margin: 0 auto; max-width: 820px; outline: none; padding: 30px 40px; position: relative; width: calc(100% - 48px); }

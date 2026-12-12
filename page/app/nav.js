@@ -16,6 +16,12 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = nul
 
   return jsxs('header', {
     className: 'cs-top',
+    onClickCapture: event => {
+      if (options?.menu && !event.target.closest('.cs-opt, .cs-opt-gear')) {
+        event.stopPropagation()
+        options.toggle()
+      }
+    },
     children: [
       jsxs('div', {
         className: 'cs-top-start',

@@ -121,7 +121,6 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
   const press = event => {
     // Page shortcuts listen on window, even when the page itself is inert.
     event.stopPropagation()
-    containTab(event, box.current)
     clicked.current = false
     pointing.current = false
 
@@ -150,6 +149,10 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
       onClickCapture: event => { clicked.current = event.detail > 0 },
       onFocus: event => { pointerFocus.current = pointing.current ? event.target : null },
       onKeyDown: press,
+      // Embedded pickers handle their own keys. Only a nested dialog owns Tab.
+      onKeyDownCapture: event => {
+        if (!event.target.closest('.cs-opt-dlg-slot')) containTab(event, event.currentTarget)
+      },
       onPointerDown: () => { pointing.current = true },
       ref: box,
       role: 'dialog',

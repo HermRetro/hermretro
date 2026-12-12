@@ -2,7 +2,7 @@ import { jsx, jsxs, useEffect, useRef } from '#sdk'
 
 export function containTab(event, box) {
   if (event.key !== 'Tab') return
-  const stops = [...box.querySelectorAll('input:not(:disabled), button:not(:disabled)')]
+  const stops = [...box.querySelectorAll(':is(input, button, select):not(:disabled)')]
   const edge = event.shiftKey ? stops[0] : stops.at(-1)
 
   if (event.target === edge || !stops.includes(event.target)) {

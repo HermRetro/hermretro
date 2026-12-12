@@ -181,7 +181,7 @@ export function Codicon({ name, size = 16, spinning }) {
   })
 }
 
-export const ScrollArea = ({ children, style }) => jsx('div', { style: { ...style, overflow: 'auto' }, children })
+export const ScrollArea = ({ children, className, style }) => jsx('div', { className, style: { ...style, overflow: 'auto' }, children })
 export const Tip = ({ children }) => children
 // The preview paints one mode per load (entry.mjs, ?mode=dark): read it off the root the way the app marks it.
 export const useTheme = () => {

@@ -210,6 +210,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
   const { pageLive, frameRef, readMetadata, retainingBuild, actionsReady, canUseBackend, canHandoff, canMovePlayer } = continuity
   const [optionsOpen, setOptionsOpen] = useState(false)
   const optionsFor = String(useValue(activeVisit).id)
+  const showingOptions = !gated && optionsOpen
   const reset = useReset(ctx)
   const claudeSignIn = useClaudeSignIn({ canUseBackend, ready: actionsReady, scope: continuity.metadataScope, onSignedIn: refresh })
   const deviceSoftware = useSendPrompt(ctx, DEVICE_CLI_PROMPT, studioChat(status.data?.doctorTarget?.route ?? null, canOpenPlayer))
@@ -304,7 +305,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
       : null
 
   return jsx(ScrollArea, {
-    className: 'h-full',
+    className: showingOptions ? 'h-full cs-opt-lock' : 'h-full',
     style: { height: '100%', containerType: 'size' },
     children: jsxs('div', {
       className: 'cs-page',
@@ -352,7 +353,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
           'div',
           {
             className: pad ? `cs-pad ${pad}` : 'cs-pad',
-            inert: (!gated && optionsOpen) || undefined,
+            inert: showingOptions || undefined,
             children: [
               jsx(BackgroundLayer, { ctx }, 'background'),
               broken ? jsx(RepairBanner, { step: broken, profile: status.data?.profile, signIn: claudeSignIn }, 'repair') : null,

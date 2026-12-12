@@ -176,7 +176,7 @@ const el = (tag, extra = {}) => props =>
 export const Button = el('button', { type: 'button' })
 export const CopyButton = el('button', { type: 'button', 'data-copy': '' })
 export const Codicon = props => jsx('i', { 'data-icon': props.name })
-export const ScrollArea = el('div')
+export const ScrollArea = props => jsx('div', props)
 export const Tip = props => props.children
 // The theme on screen: scenario.theme ('light' or 'dark', default dark).
 export const useTheme = () => ({ renderedMode: scenario.theme ?? 'dark', resolvedMode: scenario.theme ?? 'dark' })
