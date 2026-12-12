@@ -1,6 +1,4 @@
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
-import { reconcilePreference } from './provider-preference.js'
-import { recordProviders } from '#app/models/selection.js'
 import { busyChats } from '#app/update/flow.js'
 import { activeVisit, routeRevisions } from '#app/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#app/rpc.js'
@@ -17,12 +15,9 @@ export function canDraft(data) {
     ['imported', 'empty', 'skipped'].includes(data.provider_decision)
 }
 
-// Every path that opens Build must apply the studio's provider list and initial
-// navigation together, even when the separate installer request failed.
-function buildAccess(owner, data, code) {
+function buildAccess(data, code) {
   const buildReady = Boolean(canDraft(data) && data.studio_route && data.build_ready && !stepPending(data) &&
     !['STUDIO_REQUIRED', 'RESTART_REQUIRED'].includes(code))
-  if (buildReady) recordProviders(owner, data.provider_ids)
   return { buildReady, arrived: buildReady }
 }
 
@@ -44,7 +39,7 @@ function nextDelay(data, progress, burst) {
   return 500
 }
 
-export function useFirstRun(ctx) {
+export function useFirstRun() {
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
   const owner = useValue(activeVisit)
@@ -118,7 +113,6 @@ export function useFirstRun(ctx) {
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     function ready(data) {
-      recordProviders(owner, data.provider_ids)
       confirmed = { owner, revision, data }
       publish({ data, state: 'ready', arrived: Boolean(data.session && visited.current === data.session) })
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') readyPaused = true
@@ -138,7 +132,7 @@ export function useFirstRun(ctx) {
         }
         if (progress?.state === 'running' && data.build_ready && data.state === 'installing') {
           live.current = { ...binding, data }
-          publish({ data, state: data.state, progress, ...buildAccess(owner, data) })
+          publish({ data, state: data.state, progress, ...buildAccess(data) })
           later(500)
           return
         }
@@ -157,13 +151,12 @@ export function useFirstRun(ctx) {
         live.current = binding
         const data = binding.data
         if (!sameOperation(reconnect.current, data)) reconnect.current = null
-        reconcilePreference(ctx, data)
         if (uncertainVerification) {
           const before = uncertainVerification.data
           if (binding.data.installation === before.installation && binding.data.state === before.state &&
               binding.data.snapshot === before.snapshot && binding.data.studio_route === before.studio_route &&
               binding.data.session === before.session && binding.data.operation === before.operation) {
-            publish({ state: 'error', data, ...buildAccess(owner, data),
+            publish({ state: 'error', data, ...buildAccess(data),
               error: uncertainVerification.problem || 'Studio verification could not be confirmed.' })
             later(4000)
             return
@@ -242,7 +235,7 @@ export function useFirstRun(ctx) {
           later(1500)
           return
         }
-        publish({ data, state: 'installing', progress, retry, ...buildAccess(owner, data) })
+        publish({ data, state: 'installing', progress, retry, ...buildAccess(data) })
         // Image generation stays opt-in in Settings. Older setup records also need a decision before verification.
         if (canDraft(data) && data.image_decision === 'pending') {
           deferring = true
@@ -270,7 +263,7 @@ export function useFirstRun(ctx) {
           lastReadySig = ''
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
-          const access = buildAccess(owner, data, error.code)
+          const access = buildAccess(data, error.code)
           // Keep the active picker mounted, but discard stale progress and controls. Draft and
           // demo continuity follow the last confirmed studio data even in the error state.
           const picking = !verifying && !deferring && data?.state === 'installing' &&

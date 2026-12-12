@@ -39,11 +39,8 @@ class FirstRunFixture(StudioFixture):
             mock.patch.object(
                 studio_profile.hermes_api,
                 "prepare_profile",
-                side_effect=lambda target, *, inherit_providers, **kwargs: (
-                    self.prepare_profile(target, **kwargs) if inherit_providers is False else self.fail()
-                ),
+                side_effect=self.prepare_profile,
             ) as prepare,
-            mock.patch.object(studio_profile.provider_sync, "sync", side_effect=AssertionError("implicit sync")),
         ):
             first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
             first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
@@ -51,9 +48,8 @@ class FirstRunFixture(StudioFixture):
             self.finish()  # Build and update repair honor the profile's provider policy too.
         return start
 
-    def skip_providers(self, args):
-        visit = self.rpc({"action": "manage_providers", **args})["visit"]
-        return self.rpc({"action": "skip_providers", "visit": visit, **args})
+    def finish_models(self, args):
+        return self.rpc({"action": "finish_models", "operation": self.rpc({})["operation"], **args})
 
     def enable_verification(self):
         paths.setup_root().mkdir(parents=True, exist_ok=True)
@@ -78,7 +74,7 @@ class FirstRun(FirstRunFixture):
             mock.patch.object(
                 studio_profile.hermes_api,
                 "prepare_profile",
-                side_effect=lambda target, *, inherit_providers, **kw: self.prepare_profile(target, **kw),
+                side_effect=self.prepare_profile,
             ),
             mock.patch.object(studio_profile.hermes_api, "seed_profile_config", side_effect=writer),
         ):
@@ -132,6 +128,27 @@ class FirstRun(FirstRunFixture):
             self.assertTrue(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
             backend.write_config_keys.assert_called_once_with(self.target / "config.yaml", defaults)
 
+    def test_old_pending_setup_is_settled_without_replaying_an_import(self):
+        record = store.new(self.target, "before", legacy=False)
+        record.update(
+            completed=True,
+            image_decision="pending",
+            provider_before="legacy",
+            provider_visit="old",
+            provider_import={"connections": ["old"]},
+            profile=None,
+            deletion=None,
+            deletion_path=str(self.target),
+        )
+        store.record_path().parent.mkdir(parents=True, exist_ok=True)
+        store.save(record)
+        current = store.read()
+        self.assertEqual(current["provider_decision"], "legacy")
+        self.assertEqual(current["image_decision"], "skipped")
+        self.assertTrue(current["completed"])
+        self.assertNotIn("provider_import", current)
+        self.assertNotIn("provider_visit", current)
+
     def test_status_has_no_side_effects_and_begin_is_replayable(self):
         opened = self.rpc({})
         self.assertEqual(opened["state"], "welcome")
@@ -171,10 +188,8 @@ class FirstRun(FirstRunFixture):
         self.assertEqual(self.rpc({})["state"], "installing")
         args = {"session": start["session"], "snapshot": self.rpc({})["snapshot"]}
         self.assertEqual(self.rpc({"action": "verify", **args})["code"], "STUDIO_REQUIRED")
-        self.assertTrue(self.skip_providers(args)["ok"])
+        self.assertTrue(self.finish_models(args)["ok"])
         self.enable_verification()
-        self.assertEqual(self.rpc({"action": "verify", **args})["code"], "IMAGE_PENDING")
-        self.assertTrue(self.rpc({"action": "skip_image", **args})["ok"])
         self.doctor.reset_mock()
         self.assertEqual(self.rpc({"action": "verify", "operation": "other", **args})["code"], "SETUP_CHANGED")
         self.doctor.assert_not_called()
@@ -329,8 +344,7 @@ class FirstRun(FirstRunFixture):
         start = self.create_selected_studio()
         self.enable_verification()
         args = {"session": start["session"], "snapshot": self.rpc({})["snapshot"]}
-        self.assertTrue(self.skip_providers(args)["ok"])
-        self.assertTrue(self.rpc({"action": "skip_image", **args})["ok"])
+        self.assertTrue(self.finish_models(args)["ok"])
         self.doctor.return_value["ready"]["play"] = False
         self.doctor.return_value["components"][-1]["status"] = "broken"
         self.assertEqual(self.rpc({"action": "verify", **args})["state"], "repair")
@@ -393,8 +407,6 @@ class FirstRun(FirstRunFixture):
         with (
             mock.patch.object(studio_profile, "run_hermes", self.run_command),
             mock.patch.object(host, "data_dir", return_value=caller / "data" / "hermretro"),
-            mock.patch.object(studio_profile, "link_providers", side_effect=AssertionError("unexpected link")),
-            mock.patch.object(studio_profile.provider_sync, "sync", side_effect=AssertionError("unexpected sync")),
         ):
             self.commands.clear()
             self.assertEqual(self.rpc({**repair, "snapshot": "stale"})["code"], "SETUP_CHANGED")

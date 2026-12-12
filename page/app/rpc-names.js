@@ -61,7 +61,6 @@ export const RPC_NAMES = Object.freeze({
   reset_plan: `plugin.${ID}.reset_plan`,
   skins_folder: `plugin.${ID}.skins_folder`,
   status: `plugin.${ID}.status`,
-  studio_claude_sign_in: `plugin.${ID}.studio_claude_sign_in`,
   studio_profile: `plugin.${ID}.studio_profile`,
 })
 
@@ -122,5 +121,4 @@ export const RPC_RESET = RPC_NAMES.reset // backend/setup/reset/rpcs.py
 export const RPC_RESET_PLAN = RPC_NAMES.reset_plan // backend/setup/reset/rpcs.py
 export const RPC_SKINS_FOLDER = RPC_NAMES.skins_folder // backend/player/rpcs.py
 export const RPC_STATUS = RPC_NAMES.status // backend/setup/rpcs.py
-export const RPC_STUDIO_CLAUDE_SIGN_IN = RPC_NAMES.studio_claude_sign_in // backend/setup/rpcs.py
 export const RPC_STUDIO_PROFILE = RPC_NAMES.studio_profile // backend/setup/rpcs.py

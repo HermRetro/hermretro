@@ -2,14 +2,13 @@ import { host, useMemo, useQuery, useQueryClient, useValue } from '#sdk'
 import { callStudioOnly, fetchWhileCurrent } from '#app/backend.js'
 import { ID } from '#app/ids.js'
 import { ambientConnection, ambientStudioRevision, routeRevisions, routingVisit, studioTarget } from '#app/routing.js'
-import { selectedCatalog, selectedProviders } from './selection.js'
 import { catalogRead } from './catalog.js'
 
 const answering = () => studioTarget()?.route?.connectionId ?? ambientConnection()
 
 /** `needed: false` reads nothing (the picker's draft before New Game). */
 export function useModelOptions(runtime, needed = true, more = {}) {
-  const selection = useValue(selectedProviders)
+  const owner = routingVisit()
   const gateway = useValue(host.state.gateway)
   useValue(routeRevisions)
   useValue(ambientStudioRevision)
@@ -19,6 +18,8 @@ export function useModelOptions(runtime, needed = true, more = {}) {
 
   const query = useQuery({
     ...read,
+    // A remembered model can smooth an open chat’s picker but cannot authorize a new session.
+    select: runtime ? read.select : data => data.latest ?? data.answer,
     queryFn: query => fetchWhileCurrent(query, () => answering() === source, read.queryFn),
     enabled: needed && gateway === 'open' && Boolean(target),
     staleTime: 5 * 60_000,
@@ -26,7 +27,10 @@ export function useModelOptions(runtime, needed = true, more = {}) {
     retry: 1,
     ...more
   })
-  const data = useMemo(() => runtime ? query.data : selectedCatalog(query.isError || query.isPending ? null : query.data, selection),
-    [runtime, query.data, query.isError, query.isPending, selection])
-  return !runtime && selection?.owner === routingVisit() ? { ...query, data } : query
+  const data = useMemo(() => {
+    if (runtime) return query.data
+    if (query.isError || query.isPending || !query.data || !target) return null
+    return { ...query.data, owner }
+  }, [runtime, query.data, query.isError, query.isPending, target, owner])
+  return { ...query, data }
 }

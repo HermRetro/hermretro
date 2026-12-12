@@ -15,7 +15,6 @@ from backend.system import host as host_os
 from backend.system import fingerprint, node_discovery, paths
 from backend.toolchain import provision
 from backend.setup.profile import studio_profile
-from backend.setup.providers import studio_providers
 from backend.library import rpcs as library_rpcs
 from backend.setup import rpcs as setup_rpcs
 from tests.support import FakeBrokerClient, throwaway_deps, throwaway_profile
@@ -49,7 +48,6 @@ class Home(unittest.TestCase):
             mock.patch.object(studio_profile, "describe", return_value={}),
         ):
             self.enterContext(patch)
-        self.sync = self.enterContext(mock.patch.object(studio_providers, "sync_soon"))
 
 
 class NodeIsAskedOnce(unittest.TestCase):
@@ -206,7 +204,6 @@ class UpdatedOnDisk(Home):
                 self.assertTrue(status(params)["restart_needed"])
             with mock.patch.object(paths, "ENGINE_IDENTITY", "old"):
                 self.assertTrue(status(params)["restart_needed"])
-        self.sync.assert_not_called()
 
     def test_status_says_when_hermes_must_restart(self):
         status = setup_rpcs.rpc_status(CTX)
@@ -224,10 +221,8 @@ class UpdatedOnDisk(Home):
         with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "level_editor"}):
             self.assertEqual(setup_rpcs.rpc_status(CTX)({})["flags"], ["level_editor"])
 
-    def test_a_status_that_only_reads_syncs_no_providers(self):
+    def test_status_ignores_legacy_sync_flag(self):
         status = setup_rpcs.rpc_status(CTX)
         looked = status({"sync": False})
         self.assertEqual((looked["plugin"]["root"], looked["restart_needed"]), (str(paths.PLUGIN_ROOT), False))
-        self.sync.assert_not_called()
         status({})
-        self.sync.assert_called_once_with(self.base / "profile")  # the page's look brings the providers up to date

@@ -8,7 +8,7 @@ import { useModelOptions } from './options.js'
 const KEY = 'buildModel'
 const PICKED = atom({ saves: 0, unsaved: null })
 
-function saved(ctx) {
+export function savedDraftModel(ctx) {
   const value = stored(ctx, KEY)
 
   return value && typeof value === 'object' ? value : {}
@@ -43,11 +43,12 @@ export const effortReady = (pick, options) => Boolean(pick.model && pick.provide
 export function useDraftPick(ctx, needed) {
   const { unsaved } = useValue(PICKED)
   const options = useModelOptions(null, needed)
-  const pick = unsaved ?? saved(ctx)
-  const route = [pick, options.data].find(value => allowedDraft(options.data, value))
+  const pick = unsaved ?? savedDraftModel(ctx)
+  const candidate = pick.provider || pick.model ? pick : options.data
+  const route = allowedDraft(options.data, candidate) ? candidate : null
   const providers = signedInProviders(options.data)
   const caps = modelCaps(providers, route?.provider, route?.model)
-  const shown = withEffort({ ...(options.data?.resolved && route !== pick ? {} : pick), model: route?.model, provider: route?.provider }, caps)
+  const shown = withEffort({ ...(route !== pick ? {} : pick), model: route?.model, provider: route?.provider }, caps)
   const update = next => {
     if ((next.effort ?? '') !== (shown.effort ?? '') && !effortReady(next, options)) {
       return

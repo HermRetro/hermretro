@@ -16,8 +16,7 @@ class StagedSetup(FirstRunFixture):
         store.save({**store.read(), "admitted": True})
 
     def choices(self):
-        self.assertTrue(self.skip_providers(self.args)["ok"])
-        self.assertTrue(self.rpc({"action": "skip_image", **self.args})["ok"])
+        self.assertTrue(self.finish_models(self.args)["ok"])
 
     def probe(self):
         return self.rpc({"action": "verify_build", **self.args})

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import secrets
 import stat
 from pathlib import Path
 
@@ -12,7 +11,6 @@ from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import first_run_store as store, progress, recovery
 from . import maintenance
 from .profile import first_run_adopt, first_run_profile, profile_publication, studio_profile
-from .providers import image_setup, provider_import
 
 
 def _target() -> Path:
@@ -158,8 +156,6 @@ def _view(route, target, profile, record):
         "session": record["session"] if record else None,
         "operation": record["operation"] if record else None,
         "provider_decision": store.provider_decision(record) if record else None,
-        "provider_finish": record.get("provider_finish") if record else None,
-        "provider_ids": list(record.get("connections", {})) if record and record.get("selected_providers") else None,
         "image_decision": record.get("image_decision") if record else None,
         "adoptable": first_run_adopt.proof(record, profile) if state == "conflict" else None,
         "manifest": progress.manifest(),
@@ -293,13 +289,11 @@ def _handle(route, params, doctor, ensure_broker):
             return studio_profile._finish_locked(
                 host.profile_home(),
                 pinned,
-                None,
                 studio_profile.commands_in_profile(
                     studio_profile.studio_dir().parent, profiles, studio_profile.run_hermes
                 ),
                 False,
                 profiles,
-                sync_providers=False,
             )
     if action == "adopt":
         with profile_publication.profiles_directory(target) as (pinned, profiles):
@@ -332,51 +326,27 @@ def _handle(route, params, doctor, ensure_broker):
             denied.get("code") or "INSTALL_UNAVAILABLE",
             denied.get("message") or "Check the current install before retrying.",
         )
-    if action == "manage_providers":
-        with profile_publication.profiles_directory(target) as (target, profiles):
+    if action == "finish_models":
+        # Model preferences stay in the page. Acknowledge only this setup session, including a skip.
+        with profile_publication.profiles_directory(target) as (pinned, profiles):
             profile_publication.lock_profiles(profiles)
             with store.locked():
                 current = store.required(params.get("session"))
-                profile = _profile(target)
-                if not current["completed"] and current["provider_decision"] != "pending":
-                    raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
+                live = _profile(pinned)
                 if (
-                    (current["completed"] and not _studio_route(route, target, profile))
-                    or params.get("snapshot") != profile["snapshot"]
-                    or not _names(current, profile)
+                    current["profile_path"] != str(pinned)
+                    or live["state"] != "owned"
+                    or live["snapshot"] != params.get("snapshot")
+                    or live.get("setup_session") != current["session"]
+                    or not _names(current, live)
+                    or current["completed"]
+                    or current["operation"] != params.get("operation")
+                    or current["provider_decision"] != "pending"
                 ):
-                    raise store.FirstRunError("STUDIO_REQUIRED", "Reconnect to the current HermRetro studio.")
-                marker = first_run_profile.marker_at(target)
-                if marker.get("setup_session") != current["session"]:
-                    if current["provider_decision"] != "legacy":
-                        raise store.FirstRunError("SETUP_CHANGED", "The studio profile changed.")
-                    marker.update(
-                        setup_session=current["session"], incarnation=profile["profile"], from_profile=STUDIO_PROFILE
-                    )
-                    paths.write_json_atomic(target / studio_profile.MARKER, marker)
-                if store.provider_decision(current) != "pending":
-                    current["provider_before"] = store.provider_decision(current)
-                current.update(provider_decision="pending", provider_visit=secrets.token_hex(16))
-                current.pop("provider_request", None)
-                current.pop("provider_request_visit", None)
-                # Keep the last committed preference receipt across rescans, even if this reply is lost.
+                    raise store.FirstRunError("SETUP_CHANGED", "The studio changed. Read its current status.")
+                current["provider_decision"] = "skipped"
                 store.save(current)
-        return {**_view(route, target, _profile(target), current), "visit": current["provider_visit"]}
-    if action in (
-        "discover_providers",
-        "import_providers",
-        "provider_sign_in",
-        "enable_provider_plugin",
-        "finish_providers",
-    ):
-        return provider_import.handle(target, params)
-    if action in ("image_options", "image_models", "image_key", "image_select", "skip_image"):
-        return image_setup.handle(target, params, profile, _studio_route(route, target, profile))
-    if action == "skip_providers":
-        if params.get("snapshot") != profile["snapshot"] or profile["state"] != "owned":
-            raise store.FirstRunError("SETUP_CHANGED", "The studio changed. Read its current status.")
-        provider_import.skip(target, params)
-        return _view(route, target, _profile(target), store.read())
+        return _view(route, target, _profile(target), current)
     if action not in ("verify", "verify_build"):
         raise store.FirstRunError("UNKNOWN_ACTION", "Unknown first-run action.")
     if params.get("snapshot") != profile["snapshot"]:

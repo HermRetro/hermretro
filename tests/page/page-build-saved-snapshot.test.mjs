@@ -23,6 +23,7 @@ await runScenario(async ({ buildScenario, scenario, page, click, settle, mount, 
     calls.push(['restore', params])
     return { ok: true, restored: snapshot, backup: '52', changed: 2, removed: 1 }
   }
+  scenario.models = { data: { provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] } }
   scenario.byMethod['session.create'] = params => {
     calls.push(['create', params])
     return { session_id: 'rt-frog', stored_session_id: 'st-frog', info: { model: params.model, provider: params.provider }, messages: [] }

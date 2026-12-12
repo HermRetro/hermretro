@@ -6,14 +6,13 @@ import wordmark from '#shared/art/setup-wordmark.png'
 import { component, installActivity } from './install-status.js'
 import { LegacyGateway } from './legacy-gateway.js'
 import { repairable } from './route.js'
-import { ProviderPicker } from './providers.js'
+import { ProviderPicker } from './providers.jsx'
 import { Working } from '#shared/ui/working.js'
 import { FIRST_RUN_CSS } from './first-run.css.js'
 
 const steps = [
   ['Studio profile', 'Create the hermretro profile in Hermes with its game-making skills.'],
   ['Game tools', 'GB Studio, GBVM and GBDK build your games. uv installs Python, PyBoy and Pillow for playtesting.'],
-  ['Model providers', 'Choose connections from your other Hermes profiles, or skip this step.']
 ]
 const message = {
   profile: 'Preparing the studio profile…', checking: 'Checking HermRetro…', connect: 'Connecting to the studio…',
@@ -62,7 +61,7 @@ export function FirstRunScreen({ flow, ctx }) {
           jsx('img', { src: cartridge, alt: '', className: 'cs-fr-cart' }),
           state === 'welcome' ? jsx(Welcome, { manifest: data.manifest, blocker: data.blocker, busy, begin: () => act(() => flow.request('begin')) }) :
           state === 'legacy' ? jsx(LegacyGateway, { binding: flow.binding, reload: flow.reload }) :
-          installing && data.provider_decision === 'pending' ? jsx(ProviderPicker, { ctx, request: flow.request, read: flow.read, restartNeeded: flow.restartNeeded, onDone: flow.reload }, data.session) :
+          installing && data.provider_decision === 'pending' ? jsx(ProviderPicker, { ctx, request: flow.request, binding: flow.binding, onDone: flow.reload }, data.session) :
           jsxs('section', { className: 'cs-fr-state', children: [
             jsx('h2', { role: 'status', children: message[state] ?? (installing ? 'Game tools' : 'Setup unavailable') }),
             (state === 'error' || error) && jsx('p', { role: 'alert', children: error || flow.error }),

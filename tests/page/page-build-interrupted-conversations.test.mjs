@@ -22,7 +22,8 @@ await runScenario(async ({ act, answered, buildScenario, button, check, click, e
   // Replace a conversation removed from Hermes when the next message is sent.
   showConversation('st-gone')
   const replacement = { session_id: 'rt-new-1', stored_session_id: 'st-new-1', messages: [] }
-  scenario.byMethod['session.create'] = () => replacement
+  scenario.models = { data: { provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] } }
+  scenario.byMethod['session.create'] = info => ({ ...replacement, info })
   scenario.byMethod['session.resume'] = params => { if (params.session_id === 'st-gone') throw Object.assign(new Error('session not found'), { code: 4007 }); return plainResume(params) }
   const removed = await mount(page)
   await settle()

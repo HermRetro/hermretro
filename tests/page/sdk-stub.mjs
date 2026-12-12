@@ -210,3 +210,5 @@ export const SegmentedControl = props =>
       jsx('button', { 'aria-pressed': option.id === props.value, disabled: props.disabled, onClick: () => props.onChange(option.id), type: 'button', children: option.label }, option.id)
     )
   })
+
+export const ToolsetConfigPanel = props => jsx('div', { 'data-toolset': props.toolset, 'data-profile': props.profile.profile })

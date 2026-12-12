@@ -17,7 +17,7 @@ await runScenario(async ({ buildScenario, scenario, page, act, mount, settle, ty
   const old = { provider: 'old', model: 'script' }
   scenario.storage.buildModel = old
   scenario.models = answered({ ...old, providers: ['old', 'chosen'].map(slug => ({
-    slug, name: slug.toUpperCase(), authenticated: true, models: ['script']
+    slug, name: slug.toUpperCase(), authenticated: slug !== 'old', models: ['script']
   })) })
   const created = []
   scenario.byMethod['session.create'] = params => {
@@ -33,7 +33,7 @@ await runScenario(async ({ buildScenario, scenario, page, act, mount, settle, ty
   await typeInto(view.node.querySelector('textarea[aria-label="Your game idea"]'), 'A tower on the moon')
   await press('.cs-b-new .cs-b-send')
   await settle()
-  check('the first failed install read cannot route a game to an unselected saved model', () => {
+  check('the first failed install read cannot route a game to an unavailable saved model', () => {
     assert.deepEqual(created, [])
   })
   await press('.cs-b-mp-chip')

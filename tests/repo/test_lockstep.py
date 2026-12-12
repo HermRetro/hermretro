@@ -252,7 +252,6 @@ class LockStep(unittest.TestCase):
             is_api = source.parent == ROOT / "backend" / "hermes" and source.name in (
                 "api.py",
                 "api_chats.py",
-                "api_images.py",
             )
             for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
                 if not is_api and re.match(rf"\s*(from|import) {hermes_modules}", line):
@@ -264,7 +263,7 @@ class LockStep(unittest.TestCase):
         self.assertEqual(
             outside,
             [],
-            "import Hermes only in backend/hermes/api.py, api_chats.py or api_images.py (and list the name in USED)",
+            "import Hermes only in backend/hermes/api.py or api_chats.py (and list the name in USED)",
         )
         self.assertEqual(
             sqlite_outside,

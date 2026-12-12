@@ -54,6 +54,24 @@ def read() -> dict | None:
         and record.get("image_decision") in (None, "pending", "skipped", "set")
     ):
         raise FirstRunError("STATE_UNAVAILABLE", "The first-run record could not be read.")
+    # Older installs could be interrupted in the provider or image settings.
+    # Keep the ownership distinction for legacy profiles. Never replay a transfer.
+    if record.get("image_decision") == "pending":
+        record["image_decision"] = "skipped"
+    if "provider_before" in record:
+        record["provider_decision"] = record.pop("provider_before")
+    for field in (
+        "provider_import",
+        "provider_visit",
+        "last_stage",
+        "provider_finish",
+        "provider_salt",
+        "provider_request",
+        "provider_request_visit",
+        "connections",
+        "selected_providers",
+    ):
+        record.pop(field, None)
     return record
 
 
@@ -90,7 +108,7 @@ def new(profile_path: Path, snapshot: str, *, legacy: bool) -> dict:
         "operation": secrets.token_hex(8),
         "admitted": False,
         "provider_decision": "legacy" if legacy else "pending",
-        "image_decision": None if legacy else "pending",
+        "image_decision": None if legacy else "skipped",
         "verified": None,
         "completed": False,
     }
@@ -108,12 +126,6 @@ def provider_decision(record: dict) -> str:
     if decision == "pending" and record["completed"] and "provider_visit" not in record:
         return "skipped"
     return decision
-
-
-def check_visit(record: dict, params: dict) -> None:
-    visit = params.get("visit")
-    if not isinstance(visit, str) or visit != record.get("provider_visit"):
-        raise FirstRunError("PROVIDERS_REOPENED", "Model providers were opened again. Refresh to continue.")
 
 
 def incarnation(path: Path) -> list[int] | None:

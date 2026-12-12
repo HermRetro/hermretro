@@ -417,8 +417,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   nothing; a row that keeps models though its answer listed only some of them (`total_models` over the list's
   length) is marked `partial`; a failed read is not asked again.
   During setup the studio may first appear after the installing profile. The picker reads the confirmed studio
-  route directly, checks its setup session and asks again after five seconds. This keeps earlier account lists
-  out of a new import. A restricted New Game requires an authenticated model from its selected providers.
+  route directly and checks its setup session. New Game requires an authenticated model from the current
+  studio catalog. A stale preference cannot select another provider automatically.
   A reply names its model when it differs from the message before.
 - **Tool steps** in `transcript/step-words.js` use `#app/tool-words.js` for backend tool labels and hidden steps.
   Change `Tool.step_words` on the declaration and rebuild. The transcript owns the engine and Hermes labels.
