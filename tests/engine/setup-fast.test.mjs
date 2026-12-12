@@ -218,7 +218,7 @@ test("offline wheel repair accepts only a verified archive and never starts a do
   assert.ok(!existsSync(result.path));
 });
 
-test("early wheel downloads overlap, drain after failure and repair without a broker hint", async (t) => {
+test("parallel wheels drain on failure and repair offline", { timeout: 5000 }, async (t) => {
   const root = await fixture(t);
   const context = { setupRoot: root, packageRoot: root, platform: "linux", arch: "x64" };
   await mkdir(path.join(root, "cache", "uv"), { recursive: true });
@@ -247,10 +247,11 @@ test("early wheel downloads overlap, drain after failure and repair without a br
       return new Promise((_, reject) =>
         signal.addEventListener(
           "abort",
-          () => {
-            drained = true;
-            reject(signal.reason);
-          },
+          () =>
+            setImmediate(() => {
+              drained = true;
+              reject(signal.reason);
+            }),
           { once: true },
         ),
       );
