@@ -84,13 +84,20 @@ def claim(tip, refs, made, args, prior):
     if dev == main or run("git", "merge-base", main, dev) != main:
         raise Stop("dev has no releasable changes or no longer descends from main")
     version = next_patch(current_version)
+    restore = recovery.restore_merge(version, main, dev)
     if manifest_version(manifest(dev)) == current_version:
         if args.sha or notes.input_digest(args):
             raise Stop("start the version PR first, then supply --sha or release text after it merges")
         version_pull_request(version)
     if manifest_version(manifest(dev)) != version:
         raise Stop("the release must be exactly one patch after main")
-    sha = candidate_sha(main, dev, version, args.sha)
+    requested = args.sha or (restore["sha"] if restore else None)
+    sha = candidate_sha(main, dev, version, requested)
+    # A rejected promotion may already have restored the runtime since the last published release.
+    if not restore and prior.get("baseline") == baseline:
+        restore = prior.get("restore")
+    if restore and run("git", "merge-base", restore["sha"], sha) != restore["sha"]:
+        raise Stop("the requested candidate predates the recovery merge")
     if not args.sha and prior and (prior["phase"] == "abandoned" or prior["rc"]) and dev != sha:
         raise Stop("name the corrected commit with start --sha FULL_COMMIT")
     current, before = manifest(sha), manifest(baseline)
@@ -111,6 +118,7 @@ def claim(tip, refs, made, args, prior):
         phase="checking",
         main=main,
         retired=retired,
+        restore=restore,
         input_digest=notes.input_digest(args),
         tag=tag,
         rc=rc,

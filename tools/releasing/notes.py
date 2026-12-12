@@ -25,7 +25,13 @@ def requirement(manifest: str) -> str:
 
 def compose(state: dict, highlights: str, actions: str, limitations: str, testing: str) -> str:
     groups = {"feat": [], "fix": []}
-    titles = run("git", "log", "--first-parent", "--format=%s", f"{state['baseline']}..{state['sha']}")
+    start = state["baseline"]
+    if restore := state.get("restore"):
+        start = restore["sha"]
+        groups["fix"].append(
+            f"fix(runtime): restore the studio and game tools from an earlier release (#{restore['pr']})"
+        )
+    titles = run("git", "log", "--first-parent", "--format=%s", f"{start}..{state['sha']}")
     for title in titles.splitlines():
         match = CHANGE.fullmatch(title)
         if match and match[2] not in ("dev", "ci", "test", "tests", "docs", "release"):

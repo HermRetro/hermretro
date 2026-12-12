@@ -77,6 +77,7 @@ class Rehearsal(unittest.TestCase):
         self.made = {"v87.43.15": dict(tag_name="v87.43.15", draft=False, prerelease=False, published_at="then")}
         self.evidence = {"qualification": dict(id=100, attempt=1, jobs={"Release ready": [1, 1]})}
         self.actions = []
+        self.recovery_prs = []
 
         def fake_run(*cmd, **kwargs):
             if cmd[:3] == ("git", "ls-remote", "--exit-code"):
@@ -86,6 +87,10 @@ class Rehearsal(unittest.TestCase):
             if cmd[:3] == ("gh", "repo", "view"):
                 return json.dumps(dict(nameWithOwner=release.gate.REPOSITORY, defaultBranchRef={"name": "main"}))
             if cmd[:2] == ("gh", "api"):
+                if "/pulls?" in cmd[-1]:
+                    self.assertIn("base=dev", cmd[-1])
+                    self.assertIn("head={owner}:fix/recover-", cmd[-1])
+                    return json.dumps([self.recovery_prs])
                 if "--input" in cmd:
                     payload = json.loads(kwargs["data"])
                     if "PATCH" in cmd:
@@ -105,6 +110,7 @@ class Rehearsal(unittest.TestCase):
         for context in (
             mock.patch.object(release, "run", fake_run),
             mock.patch.object(versions, "run", fake_run),
+            mock.patch.object(release.recovery, "run", fake_run),
             mock.patch.object(release.checks, "apple_source", return_value="fresh"),
             mock.patch.object(
                 release.checks, "verified", side_effect=lambda *args: json.loads(json.dumps(self.evidence))
@@ -177,6 +183,62 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(release.remote.refs()["refs/tags/v87.43.16"], self.sha)
         self.assertTrue(self.made["v87.43.16"]["draft"])
         self.assertEqual(release.stable(self.made), "v87.43.17")
+
+    def merge_restore(self, version):
+        with mock.patch.object(release.recovery, "RUNTIME", ("plugin.yaml", "__init__.py")):
+            release.recovery.stage(self.repo, self.old, version, release.with_version)
+        merge = self.commit(version, "fix(release): restore an earlier runtime (#7)")
+        self.recovery_prs.append(dict(number=7, state="closed", merged_at="now", merge_commit_sha=merge))
+        self.git("push", "-q", "origin", "dev")
+        return merge
+
+    def test_recovery_freezes_the_restore_even_if_the_patch_number_was_already_merged(self):
+        self.operate()
+        self.operate("publish")
+        bump = self.commit("87.43.17", "chore(release): version 87.43.17")
+        restored = self.merge_restore("87.43.17")
+        self.commit("87.43.17", "feat(game): later work")
+        self.git("push", "-q", "origin", "dev")
+        with self.assertRaisesRegex(release.Stop, "predates the recovery"):
+            self.operate(options=["--sha", bump])
+        self.operate()
+        state = self.journal()
+        self.assertEqual(state["sha"], restored)
+        self.assertEqual(self.git("show", f"{state['sha']}:__init__.py"), "# previous runtime")
+        self.assertNotIn("later work", self.made["v87.43.17"]["body"])
+
+    def test_recovery_notes_start_at_the_restore_while_upgrades_start_at_the_published_release(self):
+        self.operate()
+        with (
+            mock.patch.object(release.public, "verify", side_effect=release.Stop("failed")),
+            self.assertRaises(release.Stop),
+        ):
+            self.operate("publish")
+        self.operate("abandon")
+        self.commit("87.43.16", "fix(game): superseded repair")
+        restored = self.merge_restore("87.43.17")
+        correction = self.commit("87.43.17", "fix(game): keep this repair")
+        self.git("push", "-q", "origin", "dev")
+        self.operate(options=["--sha", correction, "--highlights", "Studio recovery"])
+        state = self.journal()
+        self.assertEqual(state["baseline"], self.old)
+        self.assertEqual(state["restore"]["sha"], restored)
+        body = self.made["v87.43.17"]["body"]
+        self.assertIn("Studio recovery", body)
+        self.assertIn("* fix(runtime): restore", body)
+        self.assertIn("(#7)", body)
+        self.assertIn("* fix(game): keep this repair", body)
+        self.assertNotIn("safer releases", body)
+        self.assertNotIn("superseded repair", body)
+        self.assertIn("upgrade from v87.43.15", body)
+
+    def test_unmerged_recovery_blocks_release_and_a_closed_unmerged_pr_does_not_count(self):
+        self.recovery_prs.append(dict(number=7, state="open", merged_at=None, merge_commit_sha=self.sha))
+        with self.assertRaisesRegex(release.Stop, "recovery PR"):
+            self.operate()
+        self.recovery_prs[0]["state"] = "closed"
+        self.operate()
+        self.assertIsNone(self.journal()["restore"])
 
     def test_pending_checks_cannot_silently_lose_custom_notes(self):
         options = ["--testing", "tested the demo", "--actions", "reopen the studio"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -28,6 +29,26 @@ def stage(tree: Path, source: str, version: str, with_version):
     manifest = tree / "plugin.yaml"
     manifest.write_text(with_version(manifest.read_text(), version))
     run("git", "-C", str(tree), "add", "plugin.yaml")
+
+
+def restore_merge(version: str, main: str, dev: str) -> dict | None:
+    """Use the recovery PR identity even if its squash title or version line changed."""
+    endpoint = f"repos/{{owner}}/{{repo}}/pulls?state=all&base=dev&head={{owner}}:fix/recover-{version}"
+    pages = json.loads(run("gh", "api", "--paginate", "--slurp", endpoint))
+    merged = {}
+    for page in pages:
+        for pr in page:
+            if pr["state"] == "open":
+                raise Stop(f"finish recovery PR #{pr['number']} before starting a release", WAITING)
+            if pr["merged_at"]:
+                merged[pr["merge_commit_sha"]] = pr["number"]
+    if not merged:
+        return None
+    commits = run("git", "rev-list", "--first-parent", f"{main}..{dev}").splitlines()
+    if not merged.keys() <= set(commits):
+        raise Stop("recovery merge is outside the fetched dev history. Reconcile the recovery PR before starting")
+    sha = next(commit for commit in commits if commit in merged)
+    return {"sha": sha, "pr": merged[sha]}
 
 
 def propose(refs, made, previous, tag, version, with_version):

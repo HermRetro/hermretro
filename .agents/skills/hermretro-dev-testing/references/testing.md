@@ -262,7 +262,7 @@ and a Hermes runtime with Desktop sources. `HERMES_SOURCE` can point at the matc
    change that candidate. Another checkout reads the same journal. A candidate pins the previous stable commit,
    both Hermes revisions and the version. The workflow has only read access. The journal holds identifiers
    and digests of the supplied text and generated draft. Never store private information in release notes.
-   The version change must be unique on the first-parent path from main to dev. For an ambiguous change or a
+   For an ordinary release the version change must be unique on the first-parent path from main to dev. For an ambiguous change or a
    correction after an RC or abandonment, use `start --sha FULL_COMMIT` with the reviewed dev commit.
 2. `python tools/release.py status` is read-only. `python tools/release.py prepare --wait` waits for non-PR checks,
    verifies their job lists and records the run IDs and attempts. Start also accepts `--wait`. Exit 2 means
@@ -289,6 +289,10 @@ and a Hermes runtime with Desktop sources. `HERMES_SOURCE` can point at the matc
    It restores the known-good runtime, committed bundles, engine and manifest while retaining current release tools
    and checks. Review the runtime diff, upgrade compatibility and any intervening data migrations. Require all
    checks and the usual release process on that higher version. Never rewrite a published release.
+   An open recovery PR blocks start. Once merged, its commit takes precedence over an earlier version bump.
+   A reviewed later correction can be selected with `start --sha FULL_COMMIT`. The journal records the restore
+   PR and commit. Upgrade tests still use the last published stable release. The update view lists the restore
+   and changes after it, omitting features and fixes that the restore removed.
 
 `python -m unittest tests.tools.test_release` rehearses the remote journal and atomic ref changes against
 disposable bare repositories. The GitHub API and public Desktop installation are simulated there.
