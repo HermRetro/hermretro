@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 357,
  "symlink_count": 0,
- "total_bytes": 33728620,
+ "total_bytes": 33728101,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -23,7 +23,7 @@
   ".gz": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "e5fc84d405a366cbfd74a78a5b21047cfd2f5c4c82103806789030ffa1dd208d",
+ "aggregate_sha256": "d17e6967377b0feb0240d7c9fe033f73a03e3b1c3b006330d4db2a8790434caa",
  "entries": [
   {
    "path": "LICENSE",
@@ -77,9 +77,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1902168,
+   "size": 1902036,
    "mode": "0o644",
-   "sha256": "b67f49ca7401122cd6afcb2932695eb43b12f63542c5c5611af4e41a515a5798"
+   "sha256": "e55002140a0e6b6ab3f900856141c76d77cddf848ce90ce3169b7b83c5ed4905"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -567,9 +567,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 61850,
+   "size": 61744,
    "mode": "0o644",
-   "sha256": "0c4c8b8f8c319c241282a3ccf216f78ba7fbd27ddac732a034c175aa87b07dfc"
+   "sha256": "5d8ccb3de12de352e83ce227be4e39dae58eb5d7a65c30077f24e546e40c750f"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -1883,9 +1883,9 @@
   {
    "path": "src/project/project-tree-watcher.js",
    "type": "file",
-   "size": 5445,
+   "size": 5164,
    "mode": "0o644",
-   "sha256": "f204fd6554252f27668dddc6f3c0278b3aa550faf0bc294168b4f1f63023326c"
+   "sha256": "3c0da01bca50e060744c6933ff86fb9d3e51d34a21cf8f92c8ffbd6481dd222a"
   },
   {
    "path": "src/project/project.js",
