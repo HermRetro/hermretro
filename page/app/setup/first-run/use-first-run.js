@@ -44,6 +44,7 @@ export function useFirstRun() {
   const revision = useValue(routeRevisions)
   const owner = useValue(activeVisit)
   const live = useRef(null)
+  const [choice, setChoice] = useState(null)
   const [snapshot, setSnapshot] = useState(null)
   const [refresh, setRefresh] = useState(0)
   const reload = useCallback(() => setRefresh(n => n + 1), [])
@@ -289,6 +290,8 @@ export function useFirstRun() {
   const binding = current ? live.current : null
   return { ...state, reconciling, state: gateway === 'open' || state.state === 'ready' ? state.state : 'offline', request, reload, restartNeeded: stale,
     binding,
+    selectModel: pick => setChoice({ owner, session: state.data.session, pick }),
+    setupModel: choice?.owner === owner && choice.session === state.data?.session ? choice.pick : null,
     read: binding ? (method, params, timeout) => requestAt(binding, method, params, timeout) : null,
     adopt: () => requestAt(state.shown, RPC_FIRST_RUN, {
       action: 'adopt', session: state.data.session, snapshot: state.data.snapshot, adoptable: state.data.adoptable

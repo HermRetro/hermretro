@@ -1,6 +1,6 @@
 // `model.options` lists providers without calling a model: nothing is billed to find out.
 import { Button, Codicon, host, jsx, jsxs } from '#sdk'
-import { ambientConnection } from '#app/routing.js'
+import { studioConnection } from '#app/routing.js'
 import { AGENT, STUDIO_PROFILE, providerSettings } from '#app/ids.js'
 import { useModelOptions } from '#app/models/options.js'
 
@@ -32,7 +32,7 @@ export function ProviderNotice() {
         ]
       }),
       jsxs(Button, {
-        onClick: () => host.navigate?.(providerSettings('accounts', undefined, ambientConnection())),
+        onClick: () => host.navigate?.(providerSettings('accounts', undefined, studioConnection())),
         size: 'sm',
         variant: 'outline',
         children: [jsx(Codicon, { name: 'settings-gear', size: 14 }), 'Open provider settings']

@@ -228,10 +228,22 @@ class UpdatedOnDisk(Home):
         link.symlink_to(self.base / "my-provider")
         settings = studio / "config.yaml"
         settings.write_text("model: studio\n")
-        with mock.patch("threading.Thread.start", side_effect=AssertionError("background sync")):
+        (plugins / paths.PLUGIN_ID).mkdir()
+        (plugins / paths.PLUGIN_ID / "plugin.yaml").touch()
+        marker = studio / studio_profile.MARKER
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text('{"from_profile":"default"}')
+        self.assertTrue(studio_profile.is_finished(studio))
+        with (
+            mock.patch.object(studio_profile, "studio_dir", return_value=studio),
+            mock.patch.object(studio_profile.hermes_api, "profile_is_deleted", return_value=False),
+            mock.patch.object(studio_profile.hermes_api, "profile_has_identity", return_value=True) as lookup,
+            mock.patch("threading.Thread.start", side_effect=AssertionError("background sync")),
+        ):
             for params in ({"sync": False}, {}, {"sync": True}):
                 looked = status(params)
+                lookup.assert_not_called()
                 self.assertEqual((looked["plugin"]["root"], looked["restart_needed"]), (str(paths.PLUGIN_ROOT), False))
                 self.assertEqual(settings.read_text(), "model: studio\n")
                 self.assertEqual(link.readlink(), self.base / "my-provider")
-                self.assertEqual(set(studio.iterdir()), {plugins, settings})
+                self.assertEqual(set(studio.iterdir()), {plugins, settings, studio / "plugin-data"})

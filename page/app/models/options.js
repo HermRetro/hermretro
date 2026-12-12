@@ -1,10 +1,8 @@
 import { host, useMemo, useQuery, useQueryClient, useValue } from '#sdk'
 import { callStudioOnly, fetchWhileCurrent } from '#app/backend.js'
 import { ID } from '#app/ids.js'
-import { activeVisit, ambientConnection, ambientStudioRevision, routeRevisions, routingVisit, studioTarget } from '#app/routing.js'
+import { activeVisit, ambientStudioRevision, routeRevisions, routingVisit, studioConnection, studioTarget } from '#app/routing.js'
 import { catalogRead } from './catalog.js'
-
-const answering = () => studioTarget()?.route?.connectionId ?? ambientConnection()
 
 /** `needed: false` reads nothing (the picker's draft before New Game). */
 export function useModelOptions(runtime, needed = true, more = {}) {
@@ -13,10 +11,10 @@ export function useModelOptions(runtime, needed = true, more = {}) {
   const revision = useValue(routeRevisions)
   const studio = useValue(ambientStudioRevision)
   const target = studioTarget()
-  const source = answering()
+  const source = studioConnection()
   const key = [ID, 'models', source, runtime ?? 'profile']
   if (!runtime) key.push(owner.id, revision, studio)
-  const current = () => answering() === source && (runtime || (routingVisit() === owner && routeRevisions.get() === revision && ambientStudioRevision.get() === studio))
+  const current = () => studioConnection() === source && (runtime || (routingVisit() === owner && routeRevisions.get() === revision && ambientStudioRevision.get() === studio))
   const read = catalogRead(useQueryClient(), key, () => source, () => callStudioOnly('model.options', runtime ? { session_id: runtime } : {}, 30_000, { spawnPriority: 'foreground' }))
 
   const query = useQuery({
@@ -33,7 +31,7 @@ export function useModelOptions(runtime, needed = true, more = {}) {
   const data = useMemo(() => {
     if (runtime) return query.data
     if (query.isError || query.isPending || !query.data || !target) return null
-    return { ...query.data, owner, revision, studio }
-  }, [runtime, query.data, query.isError, query.isPending, target, owner, revision, studio])
+    return { ...query.data, owner, revision, studio, source }
+  }, [runtime, query.data, query.isError, query.isPending, target, owner, revision, studio, source])
   return { ...query, data }
 }

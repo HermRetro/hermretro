@@ -48,8 +48,8 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   await typeInto(field(), idea)
   await click('Plan first')
   await key('keydown', 'Enter', field())
-  check('early Build keeps the selected model, saves the draft and cannot submit', () => {
-    shows('Example 1 · high')
+  check('after Skip early Build hides the previous studio’s model, saves the draft and cannot submit', () => {
+    hides('Example 1')
     assert.ok(doc.querySelector('.cs-b-send').disabled)
     assert.ok([...doc.querySelectorAll('.cs-seg button')].find(b => b.textContent === 'Games').disabled)
     assert.deepEqual(scenario.storage.buildNewGame, { idea, plan: true })

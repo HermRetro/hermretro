@@ -6,7 +6,7 @@ import { bindingCurrent, restartNeeded, RESTART_TO_LOAD, studioModels } from './
 import { ProviderDefaults } from './provider-defaults.jsx'
 
 /** The installing profile may drive setup, but only the studio can supply models. */
-export function ProviderPicker({ ctx, binding, request, onDone }) {
+export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
   const [catalog, setCatalog] = useState(null)
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -50,6 +50,7 @@ export function ProviderPicker({ ctx, binding, request, onDone }) {
     setSaving(true)
     setError('')
     try {
+      selectModel?.(pick)
       if (pick) saveDraftModel(ctx, pick)
       if (request) await request('finish_models', { session, operation: binding.data.operation, snapshot: binding.data.snapshot })
       if (attempt !== cycle.current || !bindingCurrent(binding)) return

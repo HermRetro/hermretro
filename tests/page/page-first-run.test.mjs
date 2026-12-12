@@ -56,9 +56,12 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
   await click('Refresh models')
   await settle()
   shows('Studio Relay')
-  install = 'done'
   await click('Use for new games')
   await settle()
+  await clock.fire()
+  await settle()
+  check('early Build shows the model selected during this setup', () => shows('relay-model'))
+  install = 'done'
   await clock.fire()
   await settle()
   check('only a model preference is saved and setup verifies', () => {

@@ -1,7 +1,6 @@
 // Its own file, not index.js, so a tab can import it.
 import { jsx, jsxs, useMemo } from '#sdk'
 import { Background } from '#app/background.js'
-import { stored } from '#shared/storage.js'
 import { BuildNewGame } from './new-game.js'
 import { chatless } from '#app/chat-insert.js'
 import { studioTarget } from '#app/routing.js'
@@ -26,7 +25,7 @@ function blockRetainedKeys(event) {
 
 export function Build({ shell }) {
   if (!shell.preparing) return jsx(ConnectedBuild, { shell })
-  const pick = stored(shell.ctx, 'buildModel')
+  const pick = shell.setupModel
   const selected = pick?.model && pick.provider
   return jsx('div', { className: 'cs-b', children: jsxs('div', {
     className: 'cs-b-chat cs-b-attract',

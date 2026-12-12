@@ -61,7 +61,7 @@ export function FirstRunScreen({ flow, ctx }) {
           jsx('img', { src: cartridge, alt: '', className: 'cs-fr-cart' }),
           state === 'welcome' ? jsx(Welcome, { manifest: data.manifest, blocker: data.blocker, busy, begin: () => act(() => flow.request('begin')) }) :
           state === 'legacy' ? jsx(LegacyGateway, { binding: flow.binding, reload: flow.reload }) :
-          installing && data.provider_decision === 'pending' ? jsx(ProviderPicker, { ctx, request: flow.request, binding: flow.binding, onDone: flow.reload }, data.session) :
+          installing && data.provider_decision === 'pending' ? jsx(ProviderPicker, { ctx, request: flow.request, selectModel: flow.selectModel, binding: flow.binding, onDone: flow.reload }, data.session) :
           jsxs('section', { className: 'cs-fr-state', children: [
             jsx('h2', { role: 'status', children: message[state] ?? (installing ? 'Game tools' : 'Setup unavailable') }),
             (state === 'error' || error) && jsx('p', { role: 'alert', children: error || flow.error }),

@@ -1,4 +1,4 @@
-import { ambientStudioRevision, routeRevisions, routingVisit } from '#app/routing.js'
+import { ambientStudioRevision, routeRevisions, routingVisit, studioConnection, studioTarget } from '#app/routing.js'
 
 export function confirmedProvider(rows, id) {
   const exact = rows.find(row => row.slug === id)
@@ -16,7 +16,7 @@ export function allowedDraft(catalog, pick) {
 }
 
 export function requireDraftRoute(catalog, pick) {
-  if (catalog?.owner !== routingVisit() || catalog.revision !== routeRevisions.get() ||
+  if (!studioTarget() || catalog?.owner !== routingVisit() || catalog.source !== studioConnection() || catalog.revision !== routeRevisions.get() ||
       catalog.studio !== ambientStudioRevision.get() || !allowedDraft(catalog, pick)) {
     throw new Error('Choose an available studio model.')
   }

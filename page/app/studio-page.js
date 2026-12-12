@@ -230,6 +230,7 @@ function StudioContents({ ctx, backendState, setPolling, flow }) {
     ambientStudio: Boolean(isAmbientStudio),
     draftFocus,
     preparing: preparing ? flow.data : null,
+    setupModel: flow.setupModel,
     ctx,
     page,
     go,
