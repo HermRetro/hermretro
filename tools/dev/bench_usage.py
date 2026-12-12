@@ -16,8 +16,9 @@ import json
 import re
 import sqlite3
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
@@ -35,6 +36,7 @@ API_CALL = re.compile(
 )
 UNLOGGED = -1  # the input or output of a call whose provider returned no usage (Hermes logs `in=? out=?`)
 CACHE_READ, CACHE_WRITE = re.compile(r" cache=(\d+)/"), re.compile(r" write=(\d+)")
+LARGE_CACHE_DROP = 20_000  # tokens of previously cached input now outside both logged cache bands
 SYSTEM = "system prompt and tool schemas"
 CARRIED = "compaction summary and kept messages"
 MODEL = "the model's own text and thinking"
@@ -274,6 +276,16 @@ class Queue:
         return self.logged[self.next - 1]
 
 
+def cache_drops(logged: list[ApiCall]) -> list[tuple[int, ApiCall]]:
+    """Keep the session position because a resumed process restarts the call count."""
+    return [
+        (position, call)
+        for position, (previous, call) in enumerate(pairwise(logged), start=2)
+        if call.number == previous.number + 1
+        and min(previous.read, call.input) - call.read - call.write >= LARGE_CACHE_DROP
+    ]
+
+
 def where_it_went(found: Usage | None, why: str | None = None, shown: int = 10) -> list[str]:
     if found is None:
         return [f"  where it went: unknown ({why or 'not split'})"]
@@ -284,4 +296,13 @@ def where_it_went(found: Usage | None, why: str | None = None, shown: int = 10) 
         lines.append(
             f"    {name}: {made}{source.entered / 1000:.0f}k tokens in, ${source.cost:.2f} ({source.cost / total:.0%})"
         )
+    if drops := cache_drops(found.calls):
+        uncached = sum(call.input - call.read - call.write for _, call in drops)
+        counts = Counter(call.number for call in found.calls)
+        numbers = ", ".join(
+            f"#{call.number} ({position} of {len(found.calls)})" if counts[call.number] > 1 else f"#{call.number}"
+            for position, call in drops[:10]
+        )
+        more = f" and {len(drops) - 10} more" if len(drops) > 10 else ""
+        lines.append(f"  large cache drops at {numbers}{more} ({uncached:,} uncached input tokens on those calls)")
     return lines
