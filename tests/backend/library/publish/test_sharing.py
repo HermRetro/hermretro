@@ -12,6 +12,7 @@ from unittest import mock
 
 from backend.catalog import game_card, github_setup, install_check, layout, publish_github, release
 from backend.library import hooks, jobs
+from backend.library.install import installs
 from backend.library.publish import publish_git, reviews, share_rpcs
 from tests.backend.library.publish.publish_fakes import CHAT, REPO, PublishBase
 from tests.support import git, record_build
@@ -49,6 +50,21 @@ class Sharing(PublishBase):
                 self.assertEqual(self.call(action="export", review=check["review"])["code"], "REVIEW_REQUIRED")
                 self.assertFalse(self.preview(format=fmt)["ok"])
         self.assertEqual(before, self.folder_bytes())
+
+    def test_the_download_dialog_reads_an_export_in_all_three_package_states(self):
+        for index, (mode, playable) in enumerate((("game", True), ("source", True), ("source", False))):
+            if not playable:
+                (self.root / "build/game.gbc").unlink()
+                (self.root / "cover.png").unlink()
+            check = self.preview(format="zip", mode=mode, name=f"game-{index}")
+            self.assertTrue(check["ok"], check)
+            out = self.call(action="export", review=check["review"])
+            package = Path(out["path"])
+            review = installs.inspect_files({package.name: package.read_bytes()}, directory=False, registry=None)
+            report = review["modes"]["game" if mode == "game" else "game+source"]
+            self.assertTrue(report["ok"], report)
+            self.assertEqual(review["modes"]["game"]["ok"], playable)
+            self.assertEqual({file["path"] for file in report["files"]}, {file["path"] for file in check["manifest"]})
 
     def test_unfinished_project_without_docs_and_rom(self):
         (self.root / "README.md").unlink()

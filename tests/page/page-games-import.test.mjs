@@ -26,7 +26,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
     if (params.action === 'chunk') return { ok: true }
     if (params.action === 'files') return draft
     if (params.action === 'buildPreview') return { ok: true, approval }
-    if (params.account) return { ...draft, local: false, source: { url: 'https://github.com/a/b', ref: 'main' } }
+    if (params.account) return { ...draft, local: false, account: 'player', source: { url: 'https://github.com/a/b', ref: 'main' } }
     return { ok: false, code: 'GITHUB_ACCESS', error: 'Check account access.' }
   }
   scenario.byMethod['plugin.hermretro.game_install'] = params => {
@@ -42,7 +42,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   await settle()
   check('account access applies to the requested preview', () => {
     assert.deepEqual(sent[1], { link: 'a/b', account: true })
-    assert.match(modal().textContent, /This preview/)
+    assert.match(modal().textContent, /@player/)
   })
   await click('Import', modal())
   const input = modal().querySelector('input[accept]')

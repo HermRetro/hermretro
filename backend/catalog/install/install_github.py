@@ -9,6 +9,7 @@ import urllib.request
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from ..publish import publish_github
 from . import install_archive, install_git
 from .install_source import GITHUB, Source, SourceError, _check_ref
 
@@ -16,13 +17,14 @@ _account = ContextVar("download_account", default=None)
 
 
 @contextmanager
-def account(enabled: bool):
-    token = install_git._github_token() if enabled else None
-    if enabled and not token:
-        raise SourceError("NO_ACCOUNT", "Sign in with GitHub CLI first, or import a ZIP.")
-    state = _account.set(token)
+def account():
     try:
-        yield
+        identity = publish_github.identity()
+    except publish_github.GitHubError as error:
+        raise SourceError(error.code, error.message) from error
+    state = _account.set(identity.token)
+    try:
+        yield identity.login
     finally:
         _account.reset(state)
 

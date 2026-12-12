@@ -117,27 +117,6 @@ def run_command(
     return completed.returncode, data.decode("utf-8", "replace"), message
 
 
-def _github_token() -> str | None:
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token:
-        return token.strip() or None
-    gh = shutil.which("gh")
-    if gh is None:
-        return None
-    try:
-        result = subprocess.run(
-            [gh, "auth", "token", "--hostname", "github.com"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    token = result.stdout.strip()
-    return token if result.returncode == 0 and token and len(token) < 512 and " " not in token else None
-
-
 def fetch(source: Source, destination: Path) -> str:
     if not source.ref:
         raise SourceError("NO_BRANCH", "The source has no branch yet.")
@@ -300,5 +279,8 @@ def remote_card(source: Source, commit: str, *, opener=None) -> bytes | None:
     try:
         with opener.open(urllib.request.Request(url), timeout=CARD_TIMEOUT) as response:
             return response.read(MAX_CARD_BYTES + 1)
+    except urllib.error.HTTPError as error:
+        error.close()
+        return None
     except (OSError, ValueError):
         return None

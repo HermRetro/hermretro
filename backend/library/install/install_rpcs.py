@@ -44,8 +44,8 @@ def rpc_game_inspect(params: dict) -> dict:
         source = install_steps.guard(lambda: catalog.install_source.resolve(link))
         if not source.url.startswith(catalog.install_source.GITHUB):
             return bad("Choose a GitHub HTTPS link.")
-        with install_steps.entered(catalog.install_github.account(True)):
-            return installs.inspect(link.strip(), registry=host.registry())
+        with install_steps.entered(catalog.install_github.account()) as login:
+            return {**installs.inspect(link.strip(), registry=host.registry()), "account": login}
     return installs.inspect(link.strip(), registry=host.registry())
 
 

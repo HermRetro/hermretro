@@ -106,8 +106,11 @@ class InstalledGameGuard:
         if not isinstance(root, str) or not os.path.isabs(root):
             raise Denied("INVALID_ARGUMENTS", "test_build takes the game's absolute folder.")
         root = os.path.realpath(root)
-        if broker.games.game_for_root(root) is None or (
-            request.get("approval") is None and catalog.release.installed(Path(root)) is None
+        if broker.games.game_for_root(root) is None:
+            raise Denied("NOT_INSTALLED_WITH_SOURCE", "Choose a game in the library.")
+        installed = catalog.release.installed(Path(root))
+        if (installed is None and request.get("approval") is None) or (
+            installed and installed["mode"] != "game+source"
         ):
             raise Denied(
                 "NOT_INSTALLED_WITH_SOURCE",

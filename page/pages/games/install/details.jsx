@@ -77,7 +77,7 @@ export function PackageDetails({ answer, mode, setMode, edit, account, busy }) {
     <Row name="ROM">{rom ? <div className="dl-label"><Codicon name="check" size={15}/>{rom.path} · {size(rom.sizeBytes)}</div> : <code>Not built</code>}</Row>
     {mode === SOURCE && answer.project ? <Row name="Project"><code>{answer.project}</code></Row> : null}
     {!local ? <Row name={github ? 'GitHub account access' : 'Connection'}>
-      <div className="dl-yes"><Codicon name="shield" size={15}/>{github ? (account ? 'This preview' : 'None') : 'SSH'}</div>
+      <div className="dl-yes"><Codicon name="shield" size={15}/>{github ? (account ? '@' + answer.account : 'None') : 'SSH'}</div>
     </Row> : null}
     {answer.containsCode && mode === SOURCE ? <div className="dl-warn" title={answer.plugins?.join('\n')}>Contains code</div> : null}
     <Files report={report}/>

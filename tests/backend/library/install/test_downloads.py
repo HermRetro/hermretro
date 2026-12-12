@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import urllib.error
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -159,7 +160,7 @@ class Downloads(Base):
                     archive,
                 ],
             ) as read,
-            mock.patch.object(install_github.install_git, "_github_token") as account,
+            mock.patch.object(install_github.publish_github, "identity") as account,
         ):
             found = self.inspect("somebody/space")
             game = self.accept(found)
@@ -182,3 +183,47 @@ class Downloads(Base):
             job.download_step("installing")
             with self.assertRaises(jobs.JobError):
                 jobs.cancel(job.id, "space", ("install",))
+
+    def test_account_is_scoped_to_the_preview_and_the_redirect_is_anonymous(self):
+        source = install_github.Source("https://github.com/a/b.git", "main")
+        redirect = urllib.error.HTTPError(
+            "u", 302, "redirect", {"Location": "https://codeload.github.com/a/b/zip/x"}, None
+        )
+        opener = mock.Mock()
+        opener.open.side_effect = [redirect, io.BytesIO(b"archive"), io.BytesIO(b"public")]
+        with (
+            mock.patch.object(
+                install_github.publish_github, "identity", return_value=mock.Mock(login="player", token="fixture")
+            ),
+            mock.patch.object(install_github.urllib.request, "build_opener", return_value=opener),
+        ):
+            with install_github.account() as login:
+                self.assertEqual(login, "player")
+                self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"archive")
+            self.assertEqual(install_github._read(source, ""), b"public")
+        self.assertEqual(
+            [call.args[0].get_header("Authorization") for call in opener.open.call_args_list],
+            ["Bearer fixture", None, None],
+        )
+
+    def test_github_ref_with_slashes_and_a_project_subfolder(self):
+        denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref")
+        with mock.patch.object(install_github, "remote_commit", side_effect=[denied, "b" * 40]):
+            chosen = install_github.settle(
+                install_github.Source("https://github.com/a/b.git", tree="feature/demo/Space")
+            )
+        self.assertEqual((chosen.ref, chosen.subdir), ("feature/demo", "Space"))
+
+    def test_switching_away_from_source_offers_to_keep_it(self):
+        found = self.preview(self.files(), True)
+        root = self.accept(found, "game+source")
+        args = {"source": found["source"], "commit": found["commit"], "mode": "game", "reviewed_mode": True}
+        asked = self.update(root, **args)
+        self.assertTrue(asked["needsChoice"])
+        self.assertEqual(asked["expect"]["mode"], "game")
+        self.update(root, **args, choice="keep_both", expect=asked["expect"])
+        self.assertEqual(release.installed(root)["mode"], "game")
+        self.assertFalse((root / "space-game.gbsproj").exists())
+        self.assertEqual(len(self.visible()), 2)
+        other = next(self.games / name for name in self.visible() if self.games / name != root)
+        self.assertTrue((other / "space-game.gbsproj").exists())

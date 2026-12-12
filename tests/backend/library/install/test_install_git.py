@@ -41,7 +41,7 @@ class Environment(unittest.TestCase):
         with (
             mock.patch.object(install_git.subprocess, "run", side_effect=run),
             mock.patch.object(install_git.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}"),
-            mock.patch.object(install_git, "_github_token", return_value=environment.get("token")),
+            mock.patch.dict(os.environ, {"GH_TOKEN": environment.get("token", "")}),
             self.assertRaises(SourceError),
         ):
             install_git.run_git(["ls-remote", url], cwd=Path("/"), url=url)
@@ -58,18 +58,7 @@ class Environment(unittest.TestCase):
         self.assertEqual(len(self.run_refused("fatal: unable to connect", token="tok")), 1)
         self.assertEqual(len(self.run_refused("fatal: repository not found")), 1)  # no token to try
 
-    def test_the_token_comes_only_for_github(self):
-        with (
-            mock.patch.dict(os.environ, {}, clear=False),
-            mock.patch.object(install_git.shutil, "which", return_value="/usr/bin/gh"),
-            mock.patch.object(
-                install_git.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="tok\n")
-            ) as gh,
-        ):
-            os.environ.pop("GITHUB_TOKEN", None)
-            os.environ.pop("GH_TOKEN", None)
-            self.assertEqual(install_git._github_token(), "tok")
-        self.assertEqual(gh.call_args.args[0][1:], ["auth", "token", "--hostname", "github.com"])
+    def test_non_github_links_never_request_an_account(self):
         for url in ("https://gitlab.com/o/r.git", "https://github.com.example.org/o/r.git", "git@github.com:o/r.git"):
             with self.subTest(url):
                 calls = self.run_refused("fatal: Authentication failed", url=url, token="tok123")

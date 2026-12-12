@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 3588593b64e804f038fd8f1264a338ad765dda79093dc927711e4c9dc2c6c21d
- * body: sha256 c17662508815ec7efb6ad230b50db7f3ee7801282e110f90b9202ef6d0b7cfbb
+ * sources: sha256 03d5f4246b41f83be63dca6ec1896dbd55982d5711913d7bfe8ed2ff97db3e40
+ * body: sha256 54f84a80138b2ad207c648fedee56e3c1c246469baee37092a7fc2bc4a01f604
  */
 var Mk=Object.defineProperty;var o=(e,t)=>Mk(e,"name",{value:t,configurable:!0});import{atom as xe,Button as j,Codicon as O,CopyButton as Yo,Dialog as ft,DialogContent as mt,DialogFooter as Dt,DialogHeader as it,DialogTitle as at,host as D,Input as Aa,ListRow as Ef,MessageTextContent as ni,
 PALETTE_AREA as Cf,randomUuid as Wn,ROUTES_AREA as Kf,SandboxedFrame as Nf,ScrollArea as Bf,SegmentedControl as Rf,SIDEBAR_NAV_AREA as Mf,Tip as At,useQuery as Ce,useQueryClient as je,useTheme as Pf,useValue as ce}from"@hermes/plugin-sdk";
@@ -2943,7 +2943,7 @@ e.commit.slice(0,7)]}),a("button",{onClick:r,disabled:i,children:p?"Change":"Edi
 "game"?"Game only":"Source"}):a("div",{className:"cs-share-options",role:"group","aria-label":"Contents",children:m.map(x=>a("button",{disabled:i,"aria-pressed":t===x,onClick:()=>n(x),children:x==="ga\
 me"?"Game only":"Source"},x))})}):null,a(Io,{name:"ROM",children:d?f("div",{className:"dl-label",children:[a(O,{name:"check",size:15}),d.path," · ",Ec(d.sizeBytes)]}):a("code",{children:"Not built"})}),
 t===pr&&e.project?a(Io,{name:"Project",children:a("code",{children:e.project})}):null,p?null:a(Io,{name:b?"GitHub account access":"Connection",children:f("div",{className:"dl-yes",children:[a(O,{name:"\
-shield",size:15}),b?s?"This preview":"None":"SSH"]})}),e.containsCode&&t===pr?a("div",{className:"dl-warn",title:e.plugins?.join(`
+shield",size:15}),b?s?"@"+e.account:"None":"SSH"]})}),e.containsCode&&t===pr?a("div",{className:"dl-warn",title:e.plugins?.join(`
 `),children:"Contains code"}):null,a(gK,{report:u}),g.length?a("ul",{className:"cs-dl-findings",children:g.map(x=>a("li",{children:x},x))}):null]})}o(Z0,"PackageDetails");function ew({answer:e,mode:t,
 result:n}){let r=t===pr;return f("div",{className:"dl-hero",children:[a(J0,{game:e}),a("h3",{children:n.title||e.title}),a("code",{children:Du([Q0(e),r?Ou(e):V0(e),Ec(e.modes[t].size)])}),f("div",{className:"\
 dl-status",children:[a(O,{name:"check",size:16}),e.rom?r?"Ready to play · Source included":"Ready to play":"Source only · No ROM"]})]})}o(ew,"Ready");function tw({game:e,approval:t}){return f(Qe,{children:[

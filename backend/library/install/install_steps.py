@@ -59,8 +59,7 @@ def guard(step):
 @contextmanager
 def entered(manager):
     with ExitStack() as stack:
-        guard(lambda: stack.enter_context(manager))
-        yield
+        yield guard(lambda: stack.enter_context(manager))
 
 
 def holding_off_reset(change):
