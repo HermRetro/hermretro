@@ -81,6 +81,15 @@ class Transcript(unittest.TestCase):
             self.assertTrue(last[section][0][field].endswith("…"))
             self.assertLessEqual(transcript._size(last[section]), transcript.MAX_WORDS)
 
+    def test_serialized_reasoning_and_text_before_type_stay_readable(self):
+        details = [{"summary": "Plan the map."}, {"type": "reasoning.encrypted", "data": "x" * 21000}]
+        self.messages[-1].update(content=[{"text": "x" * 21000, "type": "text"}], reasoning_details=json.dumps(details))
+        self.end()
+        last = transcript.read(self.id, self.folder)["transcript"]["messages"][-1]
+        self.assertEqual(json.loads(last["reasoning_details"])[0], details[0])
+        self.assertEqual(last["content"][0]["type"], "text")
+        self.assertTrue(last["content"][0]["text"].endswith("…"))
+
     def test_formatted_tool_result_is_compacted_and_marked_cut(self):
         formatted = json.dumps([1] * 2000, indent=2)
         self.messages[1]["content"] = formatted

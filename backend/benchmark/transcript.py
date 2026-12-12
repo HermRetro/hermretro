@@ -74,6 +74,9 @@ def _preview_sized(value, room: int, longest: int = MAX_PART, *, member: bool = 
     mapping = isinstance(value, dict)
     shown = {} if mapping else []
     used = 2  # braces or brackets
+    # The reader needs the discriminator even if a large text field came first.
+    if mapping and "type" in value:
+        value = {"type": value["type"], **value}
     for key, item in value.items() if mapping else enumerate(value):
         overhead = (2 if shown else 0) + (_size(key) + 2 if mapping else 0)
         available = room - used - overhead
@@ -178,7 +181,7 @@ def _shown(message: dict, calls: list[tuple[str, dict]], answered: str | None, c
     for key in WORDS if answered is None else WORDS[:-1]:
         if key in shown:
             value = shown[key]
-            if isinstance(value, str):
+            if isinstance(value, str) and key != "reasoning_details":
                 shown[key] = value if len(value) <= MAX_WORDS else value[:MAX_WORDS] + "…"
             else:
                 shown[key] = _preview(value, MAX_WORDS, MAX_WORDS)
