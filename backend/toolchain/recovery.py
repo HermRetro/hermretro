@@ -22,6 +22,9 @@ _KEPT = (
     "hint",
     "broker",
     "run_id",
+    "correlated",
+    "play_only",
+    "downloaded_bytes",
     "cancel_requested_at",
     "worker_pgid",
 )

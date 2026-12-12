@@ -88,7 +88,10 @@ class BrokerControl:
             arguments = {"tasks": ["authoring", "projectBuild", "cBuild", "play", "desktop"]}
             if request.get("probe"):
                 arguments["probes"] = ["cli-version", "gbdk-version", "emulator-import"]
-            with broker.installer.verification_guard() if op == "first_run_doctor" else nullcontext():
+            operation = request.get("build_operation") if op == "first_run_doctor" else None
+            if operation is not None:
+                arguments = {"tasks": ["projectBuild", "cBuild"], "probes": ["cli-version", "gbdk-version"]}
+            with broker.installer.verification_guard(operation) if op == "first_run_doctor" else nullcontext():
                 engine = broker.lanes.new_engine("chromatic-studio-doctor")
                 try:
                     result = engine.call_tool("toolchain_doctor", arguments, timeout=180)
