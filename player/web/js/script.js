@@ -986,12 +986,14 @@ class Gamepad {
 
   // Event handler for when a gamepad is connected
   eventConnected(event) {
-    this.startGamepad(navigator.getGamepads()[event.gamepad.index]);
+    if (this.gp.apiID === undefined) this.startGamepad(event.gamepad);
   }
 
   // Event handler for when a gamepad is disconnected
   eventDisconnected(event) {
+    if (this.gp.apiID !== event.gamepad.index) return;
     this.releaseGamepad();
+    this.checkAlreadyConnected();
   }
 
   // Register event connection handlers for gamepads
@@ -999,7 +1001,6 @@ class Gamepad {
     // gamepad related vars
     this.gp = {
       apiID: undefined,
-      timerID: undefined,
       keybinds: undefined,
       axes: { last: undefined, cur: [], changed: [] },
       buttons: { last: undefined, cur: [], changed: [] },

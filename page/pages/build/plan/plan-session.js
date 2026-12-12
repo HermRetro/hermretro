@@ -68,13 +68,13 @@ function usePlan(target, busy, steps) {
     return () => clearTimeout(timer)
   }, [key, busy, steps])
 
-  return [plan?.key === key && plan.all ? plan : null, load, () => active.current === selection]
+  return [plan?.key === key && plan.all ? plan : null, load]
 }
 
 export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing, onLibraryChanged, hardwareOn }) {
   const target = game ? (game.stages ? { game: game.id } : null) : pending?.stages ? { stored: pending.storedId } : null
   const busy = Boolean(chat?.busy)
-  const [found, load, selected] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0)
+  const [found, load] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0)
   const [work, setWork] = useState(false)
   const [pick, setPick] = useState(null)
   const [notes, setNotes] = useState({})
@@ -120,7 +120,6 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
   const approve = async rest => {
     const answer = await buildRpc({ action: 'approve', ...target, pick, rest, review: plan.review, stage: shown }).catch(() => null)
 
-    if (!selected()) return
     if (!answer?.ok) {
       host.notify({ kind: 'error', message: answer?.error ?? 'Could not approve it.' })
     } else {

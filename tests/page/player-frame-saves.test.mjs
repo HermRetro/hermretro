@@ -181,9 +181,9 @@ test('a flush joins the queued retry and a conflict cancels it', async () => {
     const { answer, posted, saves } = frame({ save: '', saveRevision: 'r0' }, [status])
     localStorage.setItem('extram', '[4]')
     localStorage.setItem('extram', '[4]')
-    const kept = saves.flush()
     await answer()
     assert.equal(posted.length, status === 409 ? 1 : 2)
+    const kept = saves.flush()
     if (status !== 409) await answer()
     assert.equal(await kept, true)
   }
