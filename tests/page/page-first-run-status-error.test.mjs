@@ -53,5 +53,21 @@ await runScenario(async ({ buildScenario, scenario, page, act, mount, settle, ty
     assert.ok(!view.node.querySelector('.cs-b-new'))
     assert.deepEqual(created, ['chosen'])
   })
+  await act(async () => { scenario.gateway = 'closed' })
+  const installing = scenario.firstRun
+  scenario.firstRun = { ok: false, code: 'STATE_UNAVAILABLE', error: 'Setup unavailable' }
+  await act(async () => { scenario.gateway = 'open' })
+  await settle()
+  check('an unavailable setup record cannot reopen Build from the disconnected gateway', () => {
+    assert.ok(!view.node.querySelector('.cs-b-body'))
+    assert.ok(!view.node.querySelector('nav[aria-label="Studio pages"]'))
+  })
+  scenario.firstRun = installing
+  await clock.fire()
+  await settle()
+  check('a new setup confirmation restores the conversation', () => {
+    assert.ok(view.node.querySelector('.cs-b-body'))
+    assert.equal(scenario.storage[selected], 'pending:started')
+  })
   await view.close()
 })

@@ -78,8 +78,9 @@ export function useFirstRun(ctx) {
   // The gateway can reopen or a provider choice can refresh the poll between
   // an online event and this operation's terminal status.
   const reconnect = useRef(null)
+  const lastOperation = useRef(null)
   useEffect(() => {
-    const online = () => { reconnect.current = live.current?.data }
+    const online = () => { reconnect.current = lastOperation.current }
     const offline = () => { reconnect.current = null }
     window.addEventListener('online', online)
     window.addEventListener('offline', offline)
@@ -163,6 +164,7 @@ export function useFirstRun(ctx) {
         workspace.current = studioWorkspace(binding)
         restoreWorkspace({ storage: ctx.storage, workspace: workspace.current })
         const data = binding.data
+        lastOperation.current = { installation: data.installation, session: data.session, operation: data.operation }
         if (!sameOperation(reconnect.current, data)) reconnect.current = null
         reconcilePreference(ctx, data)
         if (uncertainVerification) {
@@ -291,7 +293,10 @@ export function useFirstRun(ctx) {
     if (gateway === 'open') void tick()
     // Keep the last operation for an online event during the outage, but wait for a new
     // binding before mounting any installer controls or reopening the workspace.
-    else setSnapshot(null)
+    else {
+      live.current = null
+      setSnapshot(null)
+    }
     return () => {
       mounted = false
       clearTimeout(timer)

@@ -30,7 +30,11 @@ await runScenario(async ({ act, buildScenario, check, complete, mount, page, sce
     assert.equal(reads(), 1)
   })
   await select('Games')
-  check('the library renders cards', () => assert.ok(view.node.querySelector('.cs-gcard')))
+  check('the library renders all 500 games', () => {
+    const titles = [...view.node.querySelectorAll('.cs-gcard .info h3')].map(node => node.textContent)
+    assert.equal(titles.filter(title => title.startsWith('Workshop ')).length, games.length)
+    assert.ok(titles.includes('Workshop 499'))
+  })
   await select('Build')
   check('switching pages reuses this visit’s model catalog', () => assert.equal(reads(), 1))
   await view.close()

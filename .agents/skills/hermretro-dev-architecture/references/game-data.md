@@ -194,7 +194,8 @@ One entry of the `games` RPC's `games[]` (`describe` in `backend/catalog/shelf.p
 
 | Field | What it holds |
 |---|---|
-| id, title, displayTitle | The game's id, its project's title, and the card's title when set (else `title`) |
+| gameIdentity | Stable 32-hex game ID or null. Build pairs it with the folder ID for an unsent draft before a conversation exists. |
+| id, title, displayTitle | The game's path-based id, its project's title, and the card's title when set (else `title`) |
 | projectRoot, kind | The project folder; `gbstudio` (it has a `.gbsproj`) or `gbdk` (a game written in C, with its `gbdk.json`, or a folder with neither) |
 | state, error | `ready`, `changed` (sources newer than the ROM, GB Studio inputs that differ from the digest for the packaged ROM even after restoration, or a C ROM that differs from the recorded build of the current source per `pipeline.rom_state`), `unbuilt`, `failed`, `romChanged` (a game without its source), or `unchecked` (a native build deferred by the Games catalog); `error` only when `failed` |
 | rom | `{ path, sha256, size, builtAt }` of the game's ROM (`build/game.gbc` or `build/game.gb`, the newer); for a game last built before it had one, the last recorded build's ROM, else the newest in `build/`, else the web export's; or null. A game the bundled player plays has only `build/game.gb[c]`: null without them |
