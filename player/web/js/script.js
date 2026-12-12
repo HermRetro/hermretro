@@ -852,63 +852,14 @@ class Gamepad {
     }
   }
 
-  cacheValues(gamepad) {
-    // Read Buttons
-    for (let k = 0; k < gamepad.buttons.length; k++) {
-      // .value is for analog, .pressed is for boolean buttons
-      this.gp.buttons.cur[k] =
-        gamepad.buttons[k].value > 0 || gamepad.buttons[k].pressed == true;
-
-      // Update state changed if not on first input pass
-      if (this.gp.buttons.last !== undefined) {
-        this.gp.buttons.changed[k] =
-          this.gp.buttons.cur[k] != this.gp.buttons.last[k];
-      }
+  pressed(gamepad, binding) {
+    const index = binding.gp_button;
+    if (binding.type === "axis") {
+      const axis = gamepad.axes[index >> 1];
+      return index % 2 ? axis > 0 : axis < 0;
     }
-
-    // Read Axes
-    for (let k = 0; k < gamepad.axes.length; k++) {
-      // Decode each dpad axis into two buttons, one for each direction
-      this.gp.axes.cur[k * 2] = gamepad.axes[k] < 0;
-      this.gp.axes.cur[k * 2 + 1] = gamepad.axes[k] > 0;
-
-      // Update state changed if not on first input pass
-      if (this.gp.axes.last !== undefined) {
-        this.gp.axes.changed[k * 2] =
-          this.gp.axes.cur[k * 2] != this.gp.axes.last[k * 2];
-        this.gp.axes.changed[k * 2 + 1] =
-          this.gp.axes.cur[k * 2 + 1] != this.gp.axes.last[k * 2 + 1];
-      }
-    }
-
-    // Save current state for comparison on next input
-    this.gp.axes.last = this.gp.axes.cur.slice(0);
-    this.gp.buttons.last = this.gp.buttons.cur.slice(0);
-  }
-
-  handleButton(keyBind) {
-    let buttonCache;
-
-    // Select button / axis cache based on key bind type
-    if (keyBind.type === "button") {
-      buttonCache = this.gp.buttons;
-    } else if (keyBind.type === "axis") {
-      buttonCache = this.gp.axes;
-    }
-
-    // Make sure the button exists in the cache array
-    if (keyBind.gp_button < buttonCache.changed.length) {
-      // Send the button state if it's changed
-      if (buttonCache.changed[keyBind.gp_button]) {
-        if (buttonCache.cur[keyBind.gp_button]) {
-          // Gamepad Button Down
-          keyBind.gp_bind(true);
-        } else {
-          // Gamepad Button Up
-          keyBind.gp_bind(false);
-        }
-      }
-    }
+    const button = gamepad.buttons[index];
+    return Boolean(button && (button.value > 0 || button.pressed));
   }
 
   getCurrent() {
@@ -929,17 +880,17 @@ class Gamepad {
   update() {
     let gamepad = this.getCurrent();
 
-    if (gamepad !== undefined) {
-      // Cache gamepad input values
-      this.cacheValues(gamepad);
-
-      // Loop through buttons and send changes if needed
-      for (let i = 0; i < this.gp.keybinds.length; i++) {
-        this.handleButton(this.gp.keybinds[i]);
-      }
-    } else {
-      // Gamepad is no longer present, disconnect
+    if (!gamepad) {
       this.releaseGamepad();
+      this.checkAlreadyConnected();
+      return;
+    }
+    for (const binding of this.gp.keybinds) {
+      const pressed = this.pressed(gamepad, binding);
+      if (pressed !== Boolean(binding.pressed)) {
+        binding.pressed = pressed;
+        binding.gp_bind(pressed);
+      }
     }
   }
 
@@ -958,9 +909,9 @@ class Gamepad {
   }
 
   releaseGamepad() {
-    // Clear previous button history and controller info
-    this.gp.axes.last = undefined;
-    this.gp.buttons.last = undefined;
+    for (const binding of this.gp.keybinds ?? []) {
+      if (binding.pressed) binding.gp_bind(false);
+    }
     this.gp.keybinds = undefined;
 
     this.gp.apiID = undefined;
@@ -1002,8 +953,6 @@ class Gamepad {
     this.gp = {
       apiID: undefined,
       keybinds: undefined,
-      axes: { last: undefined, cur: [], changed: [] },
-      buttons: { last: undefined, cur: [], changed: [] },
     };
 
     // Check for previously attached gamepads that might

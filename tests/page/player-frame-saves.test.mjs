@@ -184,7 +184,13 @@ test('a flush joins the queued retry and a conflict cancels it', async () => {
     await answer()
     assert.equal(posted.length, status === 409 ? 1 : 2)
     const kept = saves.flush()
-    if (status !== 409) await answer()
+    if (status !== 409) {
+      let finished = false
+      void kept.then(() => { finished = true })
+      await settled()
+      assert.equal(finished, false)
+      await answer()
+    }
     assert.equal(await kept, true)
   }
 })
