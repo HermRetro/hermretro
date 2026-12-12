@@ -1,0 +1,68 @@
+"""Restore a known-good runtime on dev through a reviewed forward patch. Never rewrite a published tag."""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+from .remote import DEV, MAIN, WAITING, Stop, run
+
+# Keep the current checks, release process and contributor rules. Restore generated files with their sources.
+RUNTIME = (
+    "__init__.py",
+    "art",
+    "backend",
+    "desktop",
+    "engine",
+    "page",
+    "player",
+    "plugin.yaml",
+    "profile",
+    "skills",
+    "THIRD_PARTY_NOTICES.md",
+)
+
+
+def stage(tree: Path, source: str, version: str, with_version):
+    run("git", "-C", str(tree), "restore", "--source", source, "--staged", "--worktree", "--", *RUNTIME)
+    manifest = tree / "plugin.yaml"
+    manifest.write_text(with_version(manifest.read_text(), version))
+    run("git", "-C", str(tree), "add", "plugin.yaml")
+
+
+def propose(refs, made, previous, tag, version, with_version):
+    source = refs.get(f"refs/tags/{tag}")
+    record = made.get(tag)
+    baseline = refs[MAIN]
+    if (
+        not source
+        or not record
+        or record["draft"]
+        or record["prerelease"]
+        or not record["published_at"]
+        or source == baseline
+        or refs.get(f"refs/tags/{previous}") != baseline
+        or run("git", "merge-base", source, baseline) != source
+        or run("git", "merge-base", baseline, refs[DEV]) != baseline
+    ):
+        raise Stop("recovery requires an earlier published stable ancestor of the current release")
+    branch = f"fix/recover-{version}"
+    if run("git", "ls-remote", "--heads", "origin", branch):
+        raise Stop(f"inspect the existing {branch} recovery before continuing")
+    title = f"fix(release): restore the {tag} runtime as {version}"
+    with tempfile.TemporaryDirectory(prefix="hermretro-recovery-") as folder:
+        tree = Path(folder) / "tree"
+        run("git", "worktree", "add", "-q", "--detach", str(tree), refs[DEV])
+        try:
+            stage(tree, source, version, with_version)
+            run("git", "-C", str(tree), "commit", "-qm", title)
+            run("git", "-C", str(tree), "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        finally:
+            run("git", "worktree", "remove", str(tree))
+    body = (
+        f"## Summary\n\nRestore the runtime from {tag} ({source}) as {version}. Keep the current tests and release tools."
+        f"\n\n## Why\n\nRecover from {previous} while preserving existing tags and main history."
+        "\n\n## Testing\n\nReview the restored files and require CI, upgrade and full qualification before release."
+    )
+    url = run("gh", "pr", "create", "--base", "dev", "--head", branch, "--title", title, "--body", body)
+    raise Stop(f"review {url} and its tests before merging. Then use start", WAITING)

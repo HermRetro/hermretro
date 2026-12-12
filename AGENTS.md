@@ -90,6 +90,14 @@ Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flak
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, use `--bounded` from a shared agent session.
 It also takes named checks or `full`, and applies the same limits to test-owned Python, Node, broker and compiler processes.
 
+### Releasing
+
+Only at the owner's request. Run `python tools/release.py start` (or `start --rc`) and merge the version PR once
+its checks pass. Repeat start after that merge. `prepare --wait` resumes the frozen candidate and produces a draft,
+`status` reads the journal, and `publish TAG --hermes-python /absolute/path/to/python` promotes and publishes
+the reviewed draft. Exit 2 means waiting. Only the publish step can advance main. Never retag or move main back.
+Use `recover GOOD_TAG` to propose an emergency patch through dev. See the testing guide for the checks and recovery.
+
 ## Rules that protect users
 
 1. **Generated files.** Never edit `desktop/plugin.js`, `player/frame-shim.js`, `page/app/rpc-names.js`, `page/app/tool-words.js`

@@ -1,18 +1,14 @@
-"""python tools/release.py [--rc] [--publish VERSION]: make a release, only when the owner asks for one.
+"""Owner release command. Start once, prepare or resume, read the draft, then publish its exact tag.
 
-Run it again after each step; it picks up where things are:
+    python tools/release.py start [--rc] [--wait]
+    python tools/release.py status
+    python tools/release.py refresh TAG      # accept successful reruns of the original checks
+    python tools/release.py abandon TAG      # only before the draft
+    python tools/release.py recover GOOD_TAG # propose a new patch PR after a bad release
+    python tools/release.py prepare [--wait] [--highlights TEXT] [--actions TEXT] [--limitations TEXT] [--testing TEXT]
+    python tools/release.py publish vX.Y.Z --hermes-python PATH
 
-  1. When `dev` still says the last released version, it opens the version pull request
-     (chore/release-X.Y.Z, only plugin.yaml's `version:` line) and stops: merge it when CI is green, then run again.
-  2. It waits for two runs on `dev`'s head to pass (exit 2 while they run): CI's own after the merge, on Linux, and
-     the full run, nightly.yml on that commit: Linux, Apple Silicon and Intel macOS and the newest Hermes, about 40
-     minutes. It starts the full run when the commit has none.
-  3. A release fast-forwards `main` to that commit (never for --rc), tags it vX.Y.Z (or vX.Y.Z-rc.N) and pushes the tag.
-  4. It makes the GitHub release as a draft, its notes generated from the pull request titles since the last
-     stable release (grouped by .github/release.yml), and prints its address.
-
-`--publish vX.Y.Z` publishes that draft once the owner has read it (published releases cannot change).
-Versions are patch-only. Exit codes: 0 done, 1 failed, 2 waiting (run again later). Standard library, git and gh.
+Exit 2 means waiting for a version pull request or checks. Only publish can advance main.
 """
 
 from __future__ import annotations
@@ -20,32 +16,22 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ci import release_gate as gate
+from releasing import checks, notes, public, recovery, remote
+from releasing.remote import WAITING, Stop, run
+
 REMOTE, BASE, MAIN = "origin", "dev", "main"
 VERSION_LINE = re.compile(r"^version:[ \t]*[\"']?([^\"'\s#]+)[\"']?.*$", re.MULTILINE)
 STABLE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 RC_TAG = re.compile(r"^v(\d+\.\d+\.\d+)-rc\.(\d+)$")
-WAITING = 2
-FULL_RUN = "nightly.yml"
-
-
-class Stop(Exception):
-    def __init__(self, message: str, code: int = 1):
-        super().__init__(message)
-        self.code = code
-
-
-def run(*command: str, env: dict | None = None) -> str:
-    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, env=env)
-    if done.returncode:
-        raise Stop(f"{' '.join(command)} failed: {(done.stderr or done.stdout).strip()}")
-    return done.stdout.strip()
 
 
 def manifest_version(text: str) -> str:
@@ -89,24 +75,6 @@ def next_rc(tags: list[str], version: str) -> str:
     return f"v{version}-rc.{int(latest.rsplit('.', 1)[1]) + 1 if latest else 1}"
 
 
-def remote_tags() -> dict[str, str]:
-    """A tag only made here (its push failed) does not count."""
-    found: dict[str, str] = {}
-    for line in run("git", "ls-remote", "--tags", REMOTE, "v*").splitlines():
-        sha, ref = line.split("\t")
-        name = ref.removeprefix("refs/tags/")
-        if name.endswith("^{}"):
-            found[name[:-3]] = sha  # an annotated tag's commit
-        else:
-            found.setdefault(name, sha)
-    return found
-
-
-def github_releases() -> dict[str, bool]:
-    listed = json.loads(run("gh", "release", "list", "--limit", "200", "--json", "tagName,isDraft"))
-    return {item["tagName"]: not item["isDraft"] for item in listed}
-
-
 def version_pull_request(version: str) -> None:
     branch = f"chore/release-{version}"
     prs = json.loads(run("gh", "pr", "list", "--head", branch, "--base", BASE, "--state", "all", "--json", "state,url"))
@@ -122,7 +90,13 @@ def version_pull_request(version: str) -> None:
         run("git", "fetch", "-q", REMOTE, branch)
         changed = run("git", "diff", "--name-only", f"{REMOTE}/{BASE}...{REMOTE}/{branch}").split()
         said = manifest_version(run("git", "show", f"{REMOTE}/{branch}:plugin.yaml"))
-        if changed != ["plugin.yaml"] or said != version:
+        parent = run("git", "merge-base", f"{REMOTE}/{BASE}", f"{REMOTE}/{branch}")
+        expected = with_version(run("git", "show", f"{parent}:plugin.yaml"), version)
+        if (
+            changed != ["plugin.yaml"]
+            or said != version
+            or run("git", "show", f"{REMOTE}/{branch}:plugin.yaml") != expected
+        ):
             raise Stop(
                 f"{REMOTE}/{branch} changes {changed} to version {said}, not only the version line to {version}: "
                 "delete that branch, then run again"
@@ -130,118 +104,337 @@ def version_pull_request(version: str) -> None:
     else:
         with tempfile.TemporaryDirectory(prefix="hermretro-release-") as folder:
             tree = Path(folder) / "tree"
-            run("git", "worktree", "add", "-q", "-B", branch, str(tree), f"{REMOTE}/{BASE}")
+            run("git", "worktree", "add", "-q", "--detach", str(tree), f"{REMOTE}/{BASE}")
             try:
                 manifest = tree / "plugin.yaml"
                 manifest.write_text(with_version(manifest.read_text(encoding="utf-8"), version), encoding="utf-8")
                 run("git", "-C", str(tree), "commit", "-q", "-am", f"chore(release): version {version}")
-                run("git", "-C", str(tree), "push", "-q", "-u", REMOTE, branch)
+                run("git", "-C", str(tree), "push", "-q", REMOTE, f"HEAD:refs/heads/{branch}")
             finally:
-                run("git", "worktree", "remove", "--force", str(tree))
+                run("git", "worktree", "remove", str(tree))
     title, body = (
         f"chore(release): version {version}",
-        f"## Summary\n\nVersion {version}: only plugin.yaml's `version:` line.\n",
+        f"## Summary\n\nSet the plugin version to {version}.\n\n## Why\n\nPrepare the next release.\n\n## Testing\n\nCI checks the version change. Full qualification follows the merge.",
     )
     url = run("gh", "pr", "create", "--base", BASE, "--head", branch, "--title", title, "--body", body)
     raise Stop(f"opened {url}: merge it when CI is green, then run again", WAITING)
 
 
-def run_state(workflow: str, event: str, sha: str) -> str:
-    fields = ["--workflow", workflow, "--event", event, "--json", "status,conclusion"]
-    runs = json.loads(run("gh", "run", "list", "--commit", sha, *fields))
-    if not runs:
-        return "missing"
-    if runs[0]["status"] != "completed":
-        return "pending"
-    return "success" if runs[0]["conclusion"] == "success" else "failure"
+def releases() -> dict[str, dict]:
+    pages = json.loads(run("gh", "api", "--paginate", "--slurp", "repos/{owner}/{repo}/releases?per_page=100"))
+    result = {}
+    for page in pages:
+        for item in page:
+            tag = item["tag_name"]
+            if tag in result:
+                raise Stop(f"more than one release for {tag}")
+            result[tag] = item
+    return result
 
 
-def ci_state(sha: str) -> str:
-    state = run_state("ci.yml", "push", sha)
-    return "pending" if state == "missing" else state
+def stable(made: dict) -> str:
+    last = last_stable(
+        [name for name, r in made.items() if not r["draft"] and not r["prerelease"] and r["published_at"]]
+    )
+    if not last:
+        raise Stop("no published stable release to upgrade from")
+    return f"v{last}"
 
 
-def full_state(sha: str, branch: str) -> str:
-    """The night's own run on the same commit counts: it is the same workflow."""
-    state = run_state(FULL_RUN, "workflow_dispatch", sha)
-    if state != "missing":
-        return state
-    run("gh", "workflow", "run", FULL_RUN, "--ref", branch)
-    print(f"started the full run ({FULL_RUN}) on {branch}")
-    return "pending"
+def manifest(sha: str) -> str:
+    return run("git", "show", f"{sha}:plugin.yaml")
 
 
-def tested(sha: str, branch: str) -> None:
-    """Both are asked first, so the full run starts while CI still runs."""
-    states = {"CI": ci_state(sha), f"the full run ({FULL_RUN})": full_state(sha, branch)}
-    if all(state == "success" for state in states.values()):
-        return
-    said = ", ".join(f"{name} is {state}" for name, state in states.items())
-    if "failure" in states.values():
-        raise Stop(
-            f"on {sha[:12]} {said}: read it with gh run view <run> --log-failed, run a flaky failure again with "
-            "gh run rerun <run> --failed, then run again"
+def claim(tip, refs, made, rc: bool):
+    previous = stable(made)
+    sha, baseline = refs[remote.DEV], refs[remote.MAIN]
+    if refs.get(f"refs/tags/{previous}") != baseline or manifest_version(manifest(baseline)) != previous[1:]:
+        raise Stop("main, manifest and published release disagree. Reconcile the earlier release first")
+    tags = {key.removeprefix("refs/tags/") for key in refs if key.startswith("refs/tags/v")}
+    unfinished = [
+        name
+        for name in tags | made.keys()
+        if (STABLE_TAG.fullmatch(name) or RC_TAG.fullmatch(name))
+        and (name not in made or made[name]["draft"] or name not in tags)
+    ]
+    if unfinished or any(key.startswith("refs/heads/release-candidates/") for key in refs):
+        raise Stop(f"unreconciled candidate, tag or draft: {unfinished}")
+    if sha == baseline or run("git", "merge-base", baseline, sha) != baseline:
+        raise Stop("dev has no releasable changes or no longer descends from main")
+    current, before = manifest(sha), manifest(baseline)
+    version = manifest_version(current)
+    if version == previous[1:]:
+        version_pull_request(next_patch(version))
+    if version != next_patch(previous[1:]):
+        raise Stop("the release must be exactly one patch after the published version")
+    tag = next_rc(list(tags), version) if rc else f"v{version}"
+    hermes = run(
+        "git", "ls-remote", "--exit-code", "https://github.com/NousResearch/hermes-agent.git", "refs/heads/main"
+    ).split()[0]
+    apple = checks.apple_source(sha)
+    branch = f"release-candidates/{tag}/{baseline}/{hermes}/{apple}/{secrets.token_hex(8)}"
+    if not gate.CANDIDATE.fullmatch(branch):
+        raise Stop("invalid candidate revisions")
+    pinned = run("git", "show", f"{sha}:.github/workflows/ci.yml")
+    minimum = re.search(r"^  HERMES_REF: ([a-f0-9]{40})$", pinned, re.M)
+    if not minimum:
+        raise Stop("CI has no pinned minimum Hermes commit")
+    state = dict(
+        phase="checking",
+        tag=tag,
+        rc=rc,
+        sha=sha,
+        previous=previous,
+        baseline=baseline,
+        requires=notes.requirement(current),
+        previous_requires=notes.requirement(before),
+        branch=branch,
+        apple=apple,
+        hermes=hermes,
+        minimum=minimum[1],
+    )
+    return remote.transition(tip, state, (remote.candidate_ref(state), "", sha)), state
+
+
+def verify_refs(tip: str, state: dict, refs: dict):
+    sha, tag, before = state["sha"], state["tag"], state["baseline"]
+    branch = gate.CANDIDATE.fullmatch(state["branch"])
+    if (
+        not branch
+        or any(state[name] != value for name, value in branch.groupdict().items())
+        or state["rc"] != bool(RC_TAG.fullmatch(tag))
+    ):
+        raise Stop("the candidate does not match the journal")
+    promoted = state["phase"] in ("promoted", "published")
+    if (
+        refs.get(remote.CONTROL) != tip
+        or refs.get(f"refs/tags/{state['previous']}") != before
+        or refs.get(remote.tag_ref(state)) != (sha if promoted else None)
+        or refs[remote.MAIN] != (sha if promoted and not state["rc"] else before)
+        or refs.get(remote.candidate_ref(state)) != (None if state["phase"] in ("published", "abandoned") else sha)
+    ):
+        raise Stop("the release journal, candidate, baseline, tag or main changed")
+    if (
+        manifest_version(manifest(sha)) != tag[1:].split("-")[0]
+        or sha == before
+        or run("git", "merge-base", before, sha) != before
+        or run("git", "merge-base", sha, refs[remote.DEV]) != sha
+    ):
+        raise Stop("the candidate version or ancestry changed")
+
+
+def check_draft(item: dict, state: dict, *, published=False):
+    if (
+        item["tag_name"] != state["tag"]
+        or item["target_commitish"] != state["sha"]
+        or item["prerelease"] != state["rc"]
+        or item["draft"] == published
+        or item["id"] != state["release_id"]
+        or notes.digest(item["body"] or "") != state["notes_digest"]
+        or bool(item["published_at"]) != published
+    ):
+        raise Stop("unexpected release ID, tag, target, type, publication state or notes")
+
+
+def draft(tip, state, args):
+    state["evidence"] = checks.verified(state, args.wait, args.retry_infra)
+    body = notes.compose(state, args.highlights, args.actions, args.limitations, args.testing)
+    state["notes_digest"] = notes.digest(body)
+    verify_refs(tip, state, remote.refs())
+    made = releases()
+    if stable(made) != state["previous"]:
+        raise Stop("the published upgrade baseline changed")
+    item = made.get(state["tag"])
+    if not item:
+        payload = dict(
+            tag_name=state["tag"],
+            name=state["tag"],
+            target_commitish=state["sha"],
+            draft=True,
+            prerelease=state["rc"],
+            body=body,
         )
-    raise Stop(f"on {sha[:12]} {said}", WAITING)
+        item = json.loads(run("gh", "api", "repos/{owner}/{repo}/releases", "--input", "-", data=json.dumps(payload)))
+    state.update(phase="ready", release_id=item["id"])
+    check_draft(item, state)
+    remote.transition(tip, state)
+    print(f"Read {item['html_url']} before publishing\n{body}")
 
 
-def release(rc: bool) -> int:
-    run("git", "fetch", "-q", REMOTE, BASE, MAIN)
-    tags, made = remote_tags(), github_releases()
-    published = last_stable([tag for tag, done in made.items() if done])
-    dev, main = run("git", "rev-parse", f"{REMOTE}/{BASE}"), run("git", "rev-parse", f"{REMOTE}/{MAIN}")
-    version = manifest_version(run("git", "show", f"{dev}:plugin.yaml"))
-    if published and parse(version) <= parse(published):
-        version_pull_request(next_patch(published))
-    if rc:
-        # An unpublished candidate is finished, not replaced by a new number.
-        latest = last_rc(list(tags), version)
-        tag = latest if latest and not made.get(latest) else next_rc(list(tags), version)
+def promote_and_verify(tip, state, runtime, script, item, made):
+    if state["phase"] == "ready":
+        check_draft(item, state)
+        if stable(made) != state["previous"] or checks.qualify(state) != state["evidence"]:
+            raise Stop("the baseline or qualified runs changed. Prepare fresh evidence first")
+        verify_refs(tip, state, remote.refs())
+        tip = remote.promote(tip, state)
+        state["phase"] = "promoted"
+    verify_refs(tip, state, remote.refs())
+    check_draft(item, state)
+    public.verify(state, runtime, script)
+    if checks.qualify(state) != state["evidence"]:
+        raise Stop("the qualified jobs changed after promotion")
+    made = releases()
+    if stable(made) != state["previous"]:
+        raise Stop("the upgrade baseline changed after promotion")
+    check_draft(made[state["tag"]], state)
+    verify_refs(tip, state, remote.refs())
+    run(
+        "gh",
+        "api",
+        "-X",
+        "PATCH",
+        f"repos/{{owner}}/{{repo}}/releases/{state['release_id']}",
+        "--input",
+        "-",
+        data=json.dumps({"draft": False, "make_latest": "false" if state["rc"] else "true"}),
+    )
+    return tip
+
+
+def publish(tip, state, runtime):
+    if state["phase"] not in ("ready", "promoted"):
+        raise Stop("prepare and read this candidate's draft first")
+    made = releases()
+    item = made[state["tag"]]
+    if item["draft"]:
+        with public.prepared(state, runtime) as script:
+            tip = promote_and_verify(tip, state, runtime, script, item, made)
+    elif state["phase"] != "promoted":
+        raise Stop("publication without a matching promotion")
+    made = releases()
+    check_draft(made[state["tag"]], state, published=True)
+    expected = state["previous"] if state["rc"] else state["tag"]
+    latest = run("gh", "api", "repos/{owner}/{repo}/releases/latest", "--jq", ".tag_name")
+    if stable(made) != expected or latest != expected:
+        raise Stop(f"the latest published stable release should be {expected}")
+    verify_refs(tip, state, remote.refs())
+    state["phase"] = "published"
+    tip = remote.transition(tip, state, (remote.candidate_ref(state), state["sha"], ""))
+    verify_refs(tip, state, remote.refs())
+    print(made[state["tag"]]["html_url"])
+
+
+def refresh(tip, state):
+    item = releases()[state["tag"]]
+    check_draft(item, state)
+    evidence = checks.qualify(state)
+    for name, old in state["evidence"].items():
+        new = evidence[name]
+        if new["id"] != old["id"] or new["attempt"] < old["attempt"]:
+            raise Stop(f"cannot replace the recorded {name} run or use an older attempt")
+    verify_refs(tip, state, remote.refs())
+    state["evidence"] = evidence
+    remote.transition(tip, state)
+    print(f"Review the new attempts and draft again before publishing: {item['html_url']}")
+
+
+def execute(args):
+    if args.command == "status":
+        refs = remote.refs()
+        state = remote.journal(refs.get(remote.CONTROL), observe=True)
+        if not state:
+            print("No release in progress")
+            return
+        print(json.dumps(state, indent=2))
+        if state["phase"] == "checking":
+            checks.pending(state, dispatch=False)
+        return
+    repo = json.loads(run("gh", "repo", "view", "--json", "nameWithOwner,defaultBranchRef"))
+    if repo["nameWithOwner"] != gate.REPOSITORY or repo["defaultBranchRef"]["name"] != MAIN:
+        raise Stop("expected the hermretro repository with default branch main")
+    run("git", "fetch", "-q", "--no-tags", REMOTE, BASE, MAIN)
+    refs = remote.refs()
+    tip = refs.get(remote.CONTROL)
+    state = remote.journal(tip)
+    if state:
+        verify_refs(tip, state, refs)
+    if args.command == "recover":
+        if state and state["phase"] not in ("published", "abandoned"):
+            raise Stop("reconcile the active release before proposing recovery")
+        if not STABLE_TAG.fullmatch(args.tag):
+            raise Stop("recovery requires a stable tag")
+        made = releases()
+        previous = stable(made)
+        recovery.propose(refs, made, previous, args.tag, next_patch(previous[1:]), with_version)
+        return
+    if not state or state["phase"] in ("published", "abandoned"):
+        if args.command != "start":
+            if state and state["phase"] == "published" and args.tag == state["tag"]:
+                check_draft(releases()[state["tag"]], state, published=True)
+                print(f"{args.tag} already published")
+                return
+            raise Stop("no pending release. Use start for a new release")
+        tip, state = claim(tip, refs, releases(), args.rc)
+    elif args.command == "start" and state["rc"] != args.rc:
+        raise Stop(f"finish {state['tag']} before starting another release")
+    if args.command in ("publish", "abandon", "refresh") and args.tag != state["tag"]:
+        raise Stop(f"the frozen release is {state['tag']}")
+    if args.command == "refresh":
+        if state["phase"] not in ("ready", "promoted"):
+            raise Stop("refresh requires an existing draft")
+        refresh(tip, state)
+        return
+    if args.command == "abandon":
+        if state["phase"] != "checking" or state["tag"] in releases():
+            raise Stop("only an unpromoted candidate without a draft may be abandoned")
+        remote.transition(tip, {**state, "phase": "abandoned"}, (remote.candidate_ref(state), state["sha"], ""))
+        return
+    if args.command == "publish":
+        publish(tip, state, args.hermes_python)
+    elif state["phase"] == "checking":
+        draft(tip, state, args)
+    elif state["phase"] == "ready":
+        item = releases()[state["tag"]]
+        check_draft(item, state)
+        if checks.qualify(state) != state["evidence"]:
+            raise Stop("a qualification attempt changed. Reconcile its evidence before publishing")
+        print(f"{item['html_url']}\n{item['body']}")
     else:
-        tag = f"v{version}"
-    sha = tags.get(tag)
-    if sha is None:
-        # main moves only at a release: when it already says this version, an earlier run moved it and stopped.
-        sha = main if not rc and manifest_version(run("git", "show", f"{main}:plugin.yaml")) == version else dev
-        tested(sha, MAIN if sha == main else BASE)
-        if not rc and main != sha:
-            if run("git", "merge-base", main, sha) != main:
-                raise Stop(f"{MAIN} is not an ancestor of {sha[:12]}: it can only fast-forward")
-            # The release is the one push to main (the git hooks some agents run under allow it only here).
-            run("git", "push", "-q", REMOTE, f"{sha}:refs/heads/{MAIN}", env={**os.environ, "HERMES_RELEASE": "1"})
-            print(f"{MAIN} -> {sha[:12]}")
-        run("git", "tag", "-f", tag, sha)  # replaces a tag an earlier run made here but could not push
-        run("git", "push", "-q", REMOTE, f"refs/tags/{tag}", env={**os.environ, "HERMES_RELEASE": "1"})
-        print(f"tagged {tag} at {sha[:12]}")
-    if tag in made:
-        state = "published" if made[tag] else f"a draft: read it, then python tools/release.py --publish {tag}"
-        print(f"release {tag} is {state}")
-        return 0
-    notes = ["--notes-start-tag", f"v{published}"] if published else []
-    kind = ["--prerelease"] if rc else []
-    url = run("gh", "release", "create", tag, "--verify-tag", "--generate-notes", *notes, "--draft", *kind)
-    print(
-        f"draft {tag}: {url}\nput the checklist's result in its notes, read it, then: python tools/release.py --publish {tag}"
-    )
-    return 0
+        print(f"Resume with publish {state['tag']}")
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="python tools/release.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "command", choices=("start", "prepare", "status", "publish", "abandon", "recover", "refresh"), nargs="?"
     )
-    parser.add_argument("--rc", action="store_true", help="a release candidate: tag dev's head, main stays")
-    parser.add_argument("--publish", metavar="VERSION", help="publish the draft vX.Y.Z")
+    parser.add_argument("tag", nargs="?")
+    parser.add_argument("--publish", dest="legacy_tag", metavar="TAG")
+    parser.add_argument("--rc", action="store_true")
+    parser.add_argument("--wait", action="store_true")
+    parser.add_argument("--retry-infra", action="store_true", help="retry failed runner setup once")
+    parser.add_argument("--hermes-python", default=os.environ.get("HERMES_RUNTIME_PY"))
+    for name in ("highlights", "limitations", "actions", "testing"):
+        parser.add_argument(f"--{name}", default="")
     args = parser.parse_args(argv)
+    if args.legacy_tag:
+        if args.command or args.tag:
+            parser.error("pass only one publish command")
+        args.command, args.tag = "publish", args.legacy_tag
+    if not args.command:
+        args.command = "start"
+    if args.command in ("publish", "abandon", "recover", "refresh"):
+        if not args.tag:
+            parser.error("name the exact release tag")
+        args.tag = "v" + args.tag.removeprefix("v")
+    elif args.tag:
+        parser.error("this command takes no tag")
+    if args.rc and args.command != "start":
+        parser.error("choose --rc when starting the candidate")
     try:
-        if args.publish:
-            tag = args.publish if args.publish.startswith("v") else f"v{args.publish}"
-            print(run("gh", "release", "edit", tag, "--draft=false"))
-            return 0
-        return release(args.rc)
+        if args.command == "status":
+            execute(args)
+        else:
+            with remote.locked():
+                execute(args)
+        return 0
     except Stop as stop:
-        print(stop, file=sys.stderr if stop.code == 1 else sys.stdout)
+        print(stop, file=sys.stdout if stop.code == WAITING else sys.stderr)
         return stop.code
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"Release stopped: {exc}. Inspect status before resuming.", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
