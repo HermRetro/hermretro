@@ -323,7 +323,7 @@ class LaneManager:
         one does not, the engine keeps the old preview, still bound to the previous build, although
         the files behind it are already new: that player can no longer install to a Chromatic, and
         every later attempt fails the same way. So a failed replacement is followed by one clean
-        close and reopen; if that fails too, the result says the player is stale."""
+        close and reopen. Only a failed close leaves the old player stale."""
         broker = self.broker
         previous = lane.preview_url
         started = time.time()
@@ -340,10 +340,11 @@ class LaneManager:
             except EngineError:
                 closed_ok = False
             if closed_ok:
+                lane.preview_url = None
                 preview, error = self._open_preview(engine)
         if error is not None:
             broker.trace(event="player_refresh_failed", owner_key=lane.key, error=error[:200], final=True)
-            return {"ready": False, "error": error, "stale": previous is not None}
+            return {"ready": False, "error": error, "stale": lane.preview_url is not None}
         lane.remember("web_preview", "runtime", preview, time.time() - started)
         url = preview["structuredContent"]["url"]
         moved = previous is not None and url != previous
@@ -485,6 +486,7 @@ class LaneManager:
         engine = lane.engine
         if engine is not None:
             engine.close()
+            lane.last_frame = None
             self.broker.trace(event="worker_closed", owner_key=lane.key, reason=reason)
 
     def release_root(self, lane: Lane) -> None:
@@ -506,6 +508,7 @@ class LaneManager:
         with self.lock:
             if root != lane.selected_root:
                 self.release_root(lane)
+                lane.preview_url = None
                 lane.selected_root = root
             lane.selected_project_path = data.get("projectPath") if root else None
             lane.selection_pending = False

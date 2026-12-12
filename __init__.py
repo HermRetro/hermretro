@@ -21,14 +21,15 @@ if not _UNSUPPORTED:
 def register(ctx):
     if _UNSUPPORTED:
         raise RuntimeError(_UNSUPPORTED)
-    declared = declare.collect(f"{__name__}.backend", FEATURES)
+    profile = ctx.profile_name
+    studio = profiles.is_studio(profile)
+    declared = declare.collect(f"{__name__}.backend", FEATURES, include_agent=studio)
     # The page's RPCs answer in every profile the plugin is on: the profile it was installed into sets up
     # the hermretro profile and the shared library. Everything an agent sees (tools, skills, hooks, the
     # prompt section) exists only in the hermretro profile.
     for name, factory in declared.rpcs:
         ctx.register_rpc(name, factory(ctx))
-    profile = ctx.profile_name
-    if profiles.is_studio(profile):
+    if studio:
         _register_agent(ctx, declared)
     if profile == profiles.STUDIO_PROFILE:  # never another profile, even one opted in for development
         for start in declared.studio_start:

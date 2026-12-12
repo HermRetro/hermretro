@@ -124,6 +124,14 @@ class PlayerAssetCache(unittest.TestCase):
             self.assertIsNone(colors)
         self.assertEqual(assets.annotation_snapshot(modules, colors)[1], {"bridge.js": b"export {}"})
 
+    def test_transient_module_failure_does_not_cache_an_incomplete_graph(self):
+        folder = self.home.base / "modules"
+        folder.mkdir()
+        (folder / "bridge.js").write_bytes(b"export {}")
+        with mock.patch.object(assets, "read_asset", side_effect=OSError("busy")), self.assertRaises(OSError):
+            assets.annotation_snapshot(folder, None)
+        self.assertEqual(assets.annotation_snapshot(folder, None)[1], {"bridge.js": b"export {}"})
+
     def test_annotation_read_closes_descriptor_when_the_stream_cannot_open(self):
         path = self.web / "js/script.js"
         open_fd, opened = os.open, []
