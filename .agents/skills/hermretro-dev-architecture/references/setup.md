@@ -21,6 +21,16 @@ worker finishes. An owned studio with a missing plugin reports `repair_profile`:
 with the displayed snapshot and session from the installing profile, then read status again. An owned
 profile whose route is unavailable can use the same action to enable the plugin. Repair preserves the
 studio’s provider configuration and its recorded source profile.
+On fresh installations the bundled compiler unpacks into its own stage while GBDK downloads. It waits
+for verified GBDK before copying the SDK without its examples, probing the CLI or promoting it.
+Source builds and existing installations keep their original order. Alongside uv setup, the broker's
+Python minor version can select wheel URLs from `engine/scripts/emulator-wheels.tsv`. These must match
+the hashes in `emulator-wheels.lock`. Keep both files together when updating the pins. The engine
+retains compressed archives in `cache/wheels` for repair. uv checks compatibility and hashes in the
+private environment and can fall back to its normal index and cache. On macOS, short-lived processes
+load native extensions concurrently before the independent frame probe. Setup drains all work before
+releasing its lock. An unconfirmed child exit prevents both release and interpreter fallback.
+
 After the provider and image decisions, `verify_build` accepts the current snapshot, session and admitted
 operation on the bound studio route. Once GBDK and the CLI finish, its compiler probes can share the matching
 Desktop install reservation. `build_ready` opens Build and browser previews while playtesting is pending or

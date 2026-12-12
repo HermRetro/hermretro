@@ -6,6 +6,7 @@ import collections
 import hashlib
 import json
 import os
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -255,6 +256,7 @@ class LaneManager:
             runtime = {toolchain.COPY_LEASE_VARIABLE: str(leases[0])}
             if python := toolchain.broker_python():
                 runtime["HERMRETRO_BROKER_PYTHON"] = python
+                runtime["HERMRETRO_BROKER_PYTHON_MINOR"] = f"{sys.version_info.major}.{sys.version_info.minor}"
             if client_name == "chromatic-studio-install":
                 runtime["HERMRETRO_INSTALL_OPERATION"] = broker.installer.state["run_id"]
             if selection.get("cli"):

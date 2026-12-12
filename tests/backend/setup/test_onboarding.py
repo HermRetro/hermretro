@@ -36,7 +36,7 @@ class Manifest(unittest.TestCase):
             self.assertEqual(onboarding.manifest()["disk_bytes"], 360_000_000)
         with mock.patch.object(onboarding, "broker_python", return_value="/hermes/bin/python"):
             self.assertEqual(onboarding.manifest()["bytes"], 62_145_617)
-            self.assertEqual(onboarding.manifest()["disk_bytes"], 285_000_000)
+            self.assertEqual(onboarding.manifest()["disk_bytes"], 210_000_000)
         for part in (pin("python"), pin("pyboy"), pin("pillow")):
             self.assertIn(part, items["emulator"]["version"])
 

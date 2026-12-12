@@ -23,6 +23,7 @@ const HTTPS_HOSTS = new Set([
   "release-assets.githubusercontent.com",
   "registry.npmjs.org",
   "nodejs.org",
+  "files.pythonhosted.org",
 ]);
 function trustedUrl(value) {
   const selected = new URL(value);
@@ -60,6 +61,7 @@ export async function downloadArchive(
     timeoutMs = 20 * 60_000,
     maximumBytes = SETUP_IO_LIMITS.archiveBytes,
     attempts = 3,
+    cacheOnly = false,
     backoffMs = 750,
   } = {},
 ) {
@@ -71,8 +73,13 @@ export async function downloadArchive(
   )
     throw new SetupIoError("INVALID_RELEASE", "Setup download requires a pinned SHA-256 and safe archive basename.");
   trustedUrl(release.url);
-  const cache = await ensureOwnedDirectory(context.setupRoot, path.join(context.setupRoot, "downloads"));
-  const destination = path.join(cache, release.sha256 + "-" + release.archive);
+  // uv needs the original wheel basename to identify its package and platform tags.
+  const wheel = release.archive.endsWith(".whl");
+  const cache = await ensureOwnedDirectory(
+    context.setupRoot,
+    wheel ? path.join(context.setupRoot, "cache", "wheels", release.sha256) : path.join(context.setupRoot, "downloads"),
+  );
+  const destination = path.join(cache, wheel ? release.archive : release.sha256 + "-" + release.archive);
   await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
   const quarantined = [];
   if (await metadata(destination)) {
@@ -110,6 +117,7 @@ export async function downloadArchive(
       );
     }
   }
+  if (cacheOnly) return;
   const pending = await ensureOwnedDirectory(context.setupRoot, path.join(context.setupRoot, "partial"));
   const partial = path.join(pending, release.sha256);
   const limit = Math.min(Math.max(attempts, 1), 3);

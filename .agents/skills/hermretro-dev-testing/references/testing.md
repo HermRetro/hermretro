@@ -95,7 +95,9 @@ to the catalog versions, then run `uv --no-config pip compile INPUT --python PYT
 --no-header --no-annotate --only-binary :all: --no-sources --no-python-downloads --default-index
 https://pypi.org/simple --output-file engine/scripts/emulator-wheels.lock`. Review all five distributions,
 check wheel availability on Linux and macOS for x64 and arm64 and run a fresh install on both systems.
-Rebuild the engine manifest with the lock.
+Refresh `engine/scripts/emulator-wheels.tsv` with the PyPI package paths and matching lock hashes
+for CPython 3.13 and 3.14 on each platform and architecture. Use `*` for wheels shared by both Python
+versions. Run `tests/engine/setup-fast.test.mjs` and rebuild the engine manifest with both files.
 
 ## The engine's tests
 
