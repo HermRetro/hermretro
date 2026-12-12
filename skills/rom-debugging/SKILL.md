@@ -28,12 +28,12 @@ file_path="references/plan-replay.md")` for a specific reference. Use the owning
 
 ## Direct play and regression checks
 
-Boot and observe. Then hold right, add A for two frames and release everything in a single step.
+Boot and observe. Sample frames 11 and 12 of a rightward move, add A for two frames and release.
 
 ```text
 chromatic_emulator_run {"romPath":"<absolute ROM outputPath returned by the build>","restart":true,"initialFrames":120}
 chromatic_emulator_observe {}
-chromatic_emulator_step {"inputs":[{"buttons":["right"],"frames":12,"sample":true},{"buttons":["right","a"],"frames":2},{"buttons":[],"frames":1}]}
+chromatic_emulator_step {"inputs":[{"buttons":["right"],"frames":11,"sample":true},{"buttons":["right"],"frames":1,"sample":true},{"buttons":["right","a"],"frames":2},{"buttons":[],"frames":1}]}
 ```
 
 Each input gives the full held set. Repeated buttons stay held. Use `[]` to release, advancing at least
@@ -43,9 +43,9 @@ retry, lost progress and whether the goal is readable. Watch a dangerous pattern
 
 Before testing a new game, changed mechanic or bug fix, open [playtest questions](references/quality.md).
 Test the genre's likeliest shortcut. After fixes or tuning, repeat each failing sequence exactly and
-play the intended route on the final ROM. Bind passing checks. Log expected and actual results plus a
-frame number and specific visual finding in the plan. Without a plan use `tested` and report gaps in
-`untested`. Check changed art for contrast and clipping in play.
+play the intended route on the final ROM. Bind passing checks. Log expected and actual results in
+the plan. For visual checks, name both consecutive frames and what stayed visible or disappeared.
+Without a plan use `tested` and report gaps in `untested`. Check changed art for contrast and clipping in play.
 
 - **GB Studio**. Use [stepped play](references/stepped-playtesting.md) for scene, variable and script state.
   Match source artifacts to the running build. Use [diagnostics](references/emulation-and-regression.md)

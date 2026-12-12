@@ -46,16 +46,16 @@ here. Changing a check's wording makes its binding stale.
 
 ## Difficulty
 
-From the F1 run on the final ROM: time to finish, deaths or retries and where,
-and what was tuned (speeds, timings, counts) and why.
+From the final F1 run, log time to finish, estimated active play versus target,
+where deaths or retries occurred, what the finale added and tuning changes with reasons.
 
 -
 
 ## Results log
 
-Append each run. Keep failures. In Observed, include a final ROM frame
-number and a specific visual finding from play, e.g. “f702, the falling
-robot clears the counter.” Reuse a recorded check.
+Append each run. Keep failures. Reuse a final ROM check for a visual observation
+on consecutive frames, e.g. “f702–703, the robot clears the counter on both.”
+For counted gates, log the display and outcome around the unlock threshold.
 
 | Date | Check | ROM SHA-256 / size | Inputs (held-button sets, frame counts) or user action | Observed | Result | Evidence path |
 |---|---|---|---|---|---|---|
