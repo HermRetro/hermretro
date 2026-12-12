@@ -50,7 +50,7 @@ def recovery(data):
 
 
 def issue(root, data, session, options, plan):
-    summary = {k: v for k, v in plan.items() if k not in {"local", "sent", "localDigest", "tree"}}
+    summary = {k: v for k, v in plan.items() if k not in {"local", "sent", "split", "localDigest", "tree"}}
     key = reviews.issue(scope(root, session), options, summary, plan)
     data["draft"] = {
         "session": session,
@@ -229,6 +229,7 @@ def view(root, *, include_files=False, login=None):
             public["files"] = local(root, data, login)
         except (catalog.install_source.SourceError, JobError, OSError) as error:
             public["files"] = None
+            public["comparisonCode"] = getattr(error, "code", None)
             public["comparisonError"] = getattr(error, "message", None) or "Original source unavailable."
     return {"ok": True, **public}
 

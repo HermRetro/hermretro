@@ -2,7 +2,7 @@ import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useE
 import { callStudioOnly, studioError } from '#app/backend.js'
 import { useGameImage } from '#app/game-image.js'
 import { ID } from '#app/ids.js'
-import { RPC_GAME_CONTRIBUTIONS, RPC_GAME_SHARE_SETUP } from '#app/rpc.js'
+import { RPC_GAME_CONTRIBUTIONS, RPC_GAME_INSPECT, RPC_GAME_SHARE_SETUP } from '#app/rpc.js'
 import { ExternalLink, revealOrCopy } from '#shared/ui/links.js'
 import { GithubSetup, running, startJob, useJobs, useStarted } from '#pages/games/index.js'
 
@@ -45,7 +45,7 @@ function PullCard({ ctx, game, pull: p }) {
         {p.review === 'approved' ? 'Approved' : p.review === 'changes' ? <strong>Changes requested</strong> : null}
         {p.checks ? <span>Checks {p.checks}</span> : null}
         {p.error ? <strong>Reconnecting…</strong> : null}
-      </> : null}
+      </> : p.state === 'closed' && p.error ? <strong>{p.error}</strong> : null}
     </div>
     {p.feedback?.length ? <details><summary>Feedback ({p.feedback.length})</summary>
       {p.feedback.map(note => <p key={note.id}><b>@{note.author}</b> {note.path} {note.text || note.state}</p>)}
@@ -99,7 +99,43 @@ function Connect({ ctx, act }) {
   </section>
 }
 
-function Contributions({ ctx, game, data, refresh, unread, busy, modal = false }) {
+function Comparison({ game, local }) {
+  // Only explicit clicks use an account. Query retries and reconnects stay anonymous.
+  const [accounts, setAccounts] = useState([])
+  const [reply, setReply] = useState(null)
+  const [pending, setPending] = useState(false)
+  const result = reply || local.data
+  const error = result?.comparisonError || result?.error || (local.isError ? 'Comparison unavailable' : null)
+
+  async function compare(account) {
+    setPending(true)
+    try {
+      if (account) {
+        setReply(await callStudioOnly(RPC_GAME_CONTRIBUTIONS, { id: game.id, local: true, account }))
+      } else {
+        const response = await callStudioOnly(RPC_GAME_INSPECT, { action: 'accounts' })
+        if (response?.accounts?.length) setAccounts(response.accounts)
+        else setReply({ error: response?.error || 'No signed-in GitHub accounts found.' })
+      }
+    } catch (reason) {
+      setReply({ error: studioError(reason, 'compare game files') })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (error) return <>
+    <strong>{error}</strong>
+    {local.data?.comparisonCode === 'GITHUB_ACCESS' ? <div className="cs-pr-line">
+      {accounts.length ? accounts.map(login =>
+        <Button key={login} size="sm" variant="ghost" disabled={pending} onClick={() => void compare(login)}>@{login}</Button>
+      ) : <Button size="sm" variant="ghost" disabled={pending} onClick={() => void compare()}>Use GitHub account</Button>}
+    </div> : null}
+  </>
+  return result?.files?.length ? <details><summary>On this computer ({result.files.length})</summary>{result.files.map(p => <code key={p}>{p}</code>)}</details> : null
+}
+
+function Contributions({ ctx, game, data, refresh, unread, busy, modal = false, local }) {
   const jobs = useJobs(ctx, 'contributions', [game])
   const started = useStarted(ctx)
   const [request, setRequest] = useState(() => Object.keys(started || {}).find(id =>
@@ -167,7 +203,7 @@ function Contributions({ ctx, game, data, refresh, unread, busy, modal = false }
     </div>
   }
   return <div className="cs-pr cs-share-body">
-    {!data.pulls.length && !data.files?.length ? <h3>No pull requests</h3> : null}
+    {!data.pulls.length && !local.data?.files?.length ? <h3>No pull requests</h3> : null}
     {status}
     {!open.length && closed.length ? <Button size="sm" variant="ghost" disabled={waiting} onClick={() => void act('refresh')}>Refresh</Button> : null}
     {data.error ? <strong>{data.error}</strong> : null}
@@ -181,8 +217,7 @@ function Contributions({ ctx, game, data, refresh, unread, busy, modal = false }
       <h3>Open ({open.length})</h3>
       {open.map(card)}
     </> : null}
-    {data.comparisonError ? <strong>{data.comparisonError}</strong> : null}
-    {data.files?.length ? <details><summary>On this computer ({data.files.length})</summary>{data.files.map(p => <code key={p}>{p}</code>)}</details> : null}
+    <Comparison key={local.dataUpdatedAt} game={game} local={local} />
     {data.patch ? <Button size="sm" variant="link" onClick={() => void revealOrCopy(ctx, data.patch.path, 'Patch path copied.')}>Show patch in folder</Button> : null}
     {merged.length ? <details key="merged"><summary>History ({merged.length})</summary>{merged.map(card)}</details> : null}
     {closed.length ? <details key="closed"><summary>Closed ({closed.length})</summary>{closed.map(card)}</details> : null}
@@ -228,7 +263,7 @@ export function useContributions(ctx, game, stored, busy) {
       <Dialog open={modal} onOpenChange={value => setShown(value ? game.id : null)}>
         {modal ? <DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay">
           <DialogHeader><DialogTitle>Contributions</DialogTitle></DialogHeader>
-          <Contributions key={key} {...props} modal data={{ ...data, files: local.data?.files, comparisonError: local.data?.comparisonError || local.data?.error || (local.isError ? "Comparison unavailable" : null) }} />
+          <Contributions key={key} {...props} modal local={local} />
         </DialogContent> : null}
       </Dialog>
     </> : null,

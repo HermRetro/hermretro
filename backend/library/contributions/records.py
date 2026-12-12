@@ -68,10 +68,11 @@ def lookup(data, number):
 
 
 def summary(data):
-    result = {k: data.get(k) for k in ("paused", "events", "ack", "checked", "error", "setup")}
+    result = {k: data.get(k) for k in ("paused", "events", "ack", "checked", "setup")}
+    result["error"] = next((p["error"] for p in data["pulls"] if p["state"] == "open" and p.get("error")), None)
     result["pending"] = (data.get("pending") or {}).get("title")
     result["pulls"] = [
-        {k: v for k, v in p.items() if k not in {"seen", "local", "sent", "cache", "source", "blobs"}}
+        {k: v for k, v in p.items() if k not in {"seen", "local", "sent", "split", "cache", "source", "blobs"}}
         for p in data["pulls"]
     ]
     return result

@@ -14,7 +14,10 @@ def rpc_game_contributions(params):
     root = game_root(game)
     action = params.get("action", "status")
     if action == "status":
-        return service.view(root, include_files=params.get("local") is True)
+        login = params.get("account")
+        if "account" in params and (not isinstance(login, str) or not login.strip() or params.get("local") is not True):
+            raise JobError("BAD_ACCOUNT", "Choose a GitHub account for the comparison.")
+        return service.view(root, include_files=params.get("local") is True, login=login)
     if action in ("pause", "resume", "ack", "dismiss", "connected"):
         return service.change(root, action, event=params.get("event"), key=params.get("review"))
     if action not in ("confirm", "test", "refresh"):

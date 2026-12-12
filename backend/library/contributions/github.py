@@ -277,10 +277,16 @@ def settle(root, data, pr):
     else:
         item = {**pending, "number": pr["number"], "state": "open", "commits": 1, "seen": []}
         data["pulls"].insert(0, item)
+    split = set(pending.get("split", ()))
+    for owner in data["pulls"]:
+        if owner is item or (owner["installation"] == pending["installation"] and owner["state"] != "closed"):
+            shared = split.intersection(owner["sent"])
+            if shared:
+                owner["split"] = sorted(shared.union(owner.get("split", ())))
     item["next"] = 0
     data.pop("pending")
     data.pop("recheck", None)
-    if (data.get("draft") or {}).get("summary", {}).get("kind") == "recover":
+    if (data.get("draft") or {}).get("summary", {}).get("kind") in ("recover", "retire"):
         data.pop("draft")
     records.event(data, "updated" if updating else "opened", item, pending["title"])
     records.save(root, data)

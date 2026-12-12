@@ -14,21 +14,23 @@ def require(ok, message):
         raise JobError("REVIEW_CHANGED", message)
 
 
+def other_submissions(data, commit, number=None):
+    return [
+        p for p in data["pulls"] if p["number"] != number and p["state"] != "closed" and p["installation"] == commit
+    ]
+
+
 def reserved(data, record):
     """Remember which local edits went out, including changes merged since the last download."""
     return {
-        name: sha
-        for item in reversed(data["pulls"])
-        if item["state"] != "closed" and item["installation"] == record["commit"]
-        for name, sha in item["local"].items()
+        name: sha for item in reversed(other_submissions(data, record["commit"])) for name, sha in item["local"].items()
     }
 
 
 def shared_path(data, item, name):
     """A local snapshot of a split file cannot stand in for one PR's version, even after the other closes."""
-    return any(
-        other["number"] != item["number"] and other["installation"] == item["installation"] and name in other["sent"]
-        for other in data["pulls"]
+    return name in item.get("split", ()) or any(
+        name in other["sent"] for other in other_submissions(data, item["installation"], item["number"])
     )
 
 
@@ -212,7 +214,14 @@ def prepare(root, data, options, work):
         # An isolated revision never consumes later work on this computer.
         for name in delta:
             local[name] = item["local"].get(name, publish_git.blob_id(base[name]) if name in base else None)
+    # Journal overlap before submission. A sibling can close during recovery or stay behind on sync.
+    split = {
+        name
+        for other in other_submissions(data, record["commit"], number)
+        for name in delta.keys() & other["sent"].keys()
+    }
     plan = {
+        "split": sorted(split),
         "title": title,
         "body": body,
         "kind": mode,

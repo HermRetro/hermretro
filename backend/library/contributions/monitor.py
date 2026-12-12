@@ -209,11 +209,15 @@ def refresh(root, *, force=False):
                     delay = max(
                         getattr(problem, "retry_after", 0) or 0, min(MAX_BACKOFF, 30 * 2 ** min(7, failures - 1))
                     )
-                    message = getattr(problem, "message", None) or "GitHub sync interrupted. Retrying automatically."
+                    fallback = (
+                        "GitHub sync interrupted. Retrying automatically."
+                        if live["state"] == "open"
+                        else "Could not refresh this closed PR."
+                    )
+                    message = getattr(problem, "message", None) or fallback
                     if live.get("error") != message:
                         records.event(data, "offline", live, message)
                     live.update(error=message, failures=failures, next=now + delay)
-            data["error"] = next((p["error"] for p in data["pulls"] if p.get("error")), None)
             records.save(root, data)
     if force:
         schedule()

@@ -19,6 +19,10 @@ from ..jobs import JobError
 from . import baseline, changes, github, records
 
 
+def conflict(paths):
+    raise JobError("CONFLICT", "Keep both versions and resolve overlapping files first: " + ", ".join(paths[:12]))
+
+
 def reapply(base, local, incoming):
     delta = {}
     conflicts = []
@@ -30,9 +34,7 @@ def reapply(base, local, incoming):
         else:
             delta[path] = local.get(path)
     if conflicts:
-        raise JobError(
-            "CONFLICT", "Keep both versions and resolve overlapping files first: " + ", ".join(conflicts[:12])
-        )
+        conflict(conflicts)
     return delta
 
 
@@ -87,17 +89,19 @@ def prepare(root, data, options, work):
         )
     incoming = baseline.current(staged)
     changes.require(install_previous.restorable(root), "Restore the missing ROM first to keep a rollback copy.")
-    # An isolated review fix can differ from what the player originally submitted.
-    # Accept that fix only if both the merged content and the untouched local copy match.
+    # A reviewed GitHub revision or isolated fix can replace the exact submitted local snapshot.
+    # Paths introduced only on GitHub have no such snapshot and use the normal three-way comparison.
     hashes, local_hashes = baseline.blobs(incoming), baseline.blobs(live)
     for name, sent in item["sent"].items():
         if (
             item["installation"] == source_record["commit"]
             and not changes.shared_path(data, item, name)
             and hashes.get(name) == sent
-            and name not in item.get("external", [])
-            and local_hashes.get(name) == item["local"].get(name)
+            and name in item["local"]
+            and local_hashes.get(name) != sent
         ):
+            if local_hashes.get(name) != item["local"][name]:
+                conflict([name])
             if name in live:
                 before[name] = live[name]
             else:

@@ -27,6 +27,7 @@ class Remote:
         self.refs = {(REPO, "main"): BASE}
         self.repo = dict(full_name=REPO, owner={"id": 1}, id=1, private=False, default_branch="main")
         self.fork = dict(full_name=FORK, owner={"id": 2}, id=2, private=False, source=self.repo)
+        self.number = 42
         self.pull = None
         self.writes = []
         self.lost = False
@@ -62,7 +63,7 @@ class Remote:
             return [self.pull] if self.pull else []
         if path == "/pulls":
             self.pull = dict(
-                number=42,
+                number=self.number,
                 title=body["title"],
                 state="open",
                 commits=1,
@@ -74,7 +75,7 @@ class Remote:
             if self.lost:
                 raise ConnectionError
             return self.pull
-        if path == "/pulls/42":
+        if path == f"/pulls/{self.number}":
             return self.pull
         if path.startswith("/issues/42/comments"):
             return self.comments
@@ -226,7 +227,7 @@ class Contributions(CPayload):
         self.assertNotIn("draft", view)
         self.assertFalse(self.remote.writes)
 
-    def test_reviewed_adoption_uses_the_new_branch_without_modifying_local_edits(self):
+    def adopt_remote_revision(self):
         self.submit()
         local = self.file.read_bytes()
         external = b"int speed = 4;"
@@ -264,6 +265,11 @@ class Contributions(CPayload):
         self.assertEqual(item["sent"][FILE], publish_git.blob_id(external))
         self.assertEqual(item["local"][FILE], publish_git.blob_id(local))
 
+        return local, external, new
+
+    def test_reviewed_adoption_uses_the_new_branch_without_modifying_local_edits(self):
+        local, external, new = self.adopt_remote_revision()
+
         def checkout(record, folder, commit, login):
             self.assertEqual(commit, new)
             shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
@@ -278,6 +284,38 @@ class Contributions(CPayload):
             service.confirm(self.root, key)
         self.assertEqual(dict(self.remote.writes)["/git/commits"]["parents"], [new])
         self.assertEqual(self.file.read_bytes(), local)
+
+        self.sync_adopted(b"int speed = 5;")
+
+    def test_sync_adopted_revision_requires_the_original_local_snapshot(self):
+        _, external, _ = self.adopt_remote_revision()
+        self.sync_adopted(external)
+
+    def sync_adopted(self, merged):
+        local = self.file.read_bytes()
+        self.remote.pull.update(state="closed", merged=True, merged_at="2026-01-02T00:00:00Z")
+        monitor.refresh(self.root, force=True)
+
+        def download(source, commit, folder):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(merged)
+
+        with (
+            patch.object(sync.install_github, "download", download),
+            patch.object(sync.host, "registry", return_value=self.registry),
+            patch.object(sync.game_workers, "BrokerWorkers", return_value=self.workers),
+        ):
+            for later in (local + b"int later;", (self.repo / FILE).read_bytes()):
+                self.file.write_bytes(later)
+                with self.assertRaisesRegex(JobError, "overlapping"):
+                    self.draft(kind="sync", number=42)
+                self.assertEqual(self.file.read_bytes(), later)
+            self.file.write_bytes(local)
+            key = self.draft(kind="sync", number=42)
+            self.assertEqual(self.file.read_bytes(), local)
+            service.confirm(self.root, key)
+        self.assertEqual(self.file.read_bytes(), merged)
+        self.assertTrue(sync.install_previous.previous(self.root))
 
     def test_interrupted_submission_uses_existing_pr(self):
         self.remote.lost = True
@@ -294,11 +332,13 @@ class Contributions(CPayload):
         with self.assertRaises(ConnectionError):
             self.submit()
         writes = list(self.remote.writes)
+        self.draft(kind="retire")
         self.assertIn(self.root, list(records.roots()))
         monitor.refresh(self.root)
         view = service.view(self.root)
         self.assertEqual([p["number"] for p in view["pulls"]], [42])
         self.assertFalse(view["pending"])
+        self.assertNotIn("draft", view)
         self.assertEqual(writes, self.remote.writes)
 
     def test_outage_backoff_deduplicated_feedback_then_merge(self):
@@ -409,6 +449,90 @@ class Contributions(CPayload):
             self.draft(kind="sync", number=43)
         self.assertEqual(self.file.read_bytes(), local)
 
+    def test_split_snapshot_survives_closure_then_sync_of_an_unrelated_pr(self):
+        original = (self.repo / FILE).read_text()
+        speed = "int speed = 1;"
+        self.file.write_text(original + speed)
+        self.submit()
+        merged = original + "int sound = 1;"
+        local = merged + speed
+        self.file.write_text(local)
+        self.remote.number = 43
+        self.remote.pull = None
+        key = self.draft(edits=[dict(path=FILE, before=original, after=merged)])
+        service.confirm(self.root, key)
+        with records.locked(self.root) as data:
+            first = records.lookup(data, 42)
+            first["state"] = "closed"
+            data["pulls"].append(dict(first, number=44, state="merged", sent={}, local={}))
+            records.save(self.root, data)
+
+        def download(source, commit, folder):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / "src/extra.c").write_text("int extra;")
+            if commit != BASE:
+                (folder / FILE).write_text(merged)
+
+        with (
+            patch.object(sync.install_github, "download", download),
+            patch.object(sync.host, "registry", return_value=self.registry),
+            patch.object(sync.game_workers, "BrokerWorkers", return_value=self.workers),
+        ):
+            service.confirm(self.root, self.draft(kind="sync", number=44))
+            self.assertEqual(self.file.read_text(), local)
+            with records.locked(self.root) as data:
+                second = records.lookup(data, 43)
+                self.assertEqual(second["installation"], BASE)
+                self.assertEqual(second["split"], [FILE])
+                second["state"] = "merged"
+                records.save(self.root, data)
+            self.remote.refs[REPO, "main"] = "d" * 40
+            with self.assertRaisesRegex(JobError, "overlapping"):
+                self.draft(kind="sync", number=43)
+        self.assertEqual(self.file.read_text(), local)
+
+    def test_whole_image_update_after_an_unrelated_closed_submission(self):
+        name = "assets/hero.png"
+        image = self.root / name
+        image.write_bytes(b"\x89PNG\x00first")
+        service.confirm(self.root, self.draft(files=[name]))
+        self.remote.pull.update(state="closed", merged=False)
+        monitor.refresh(self.root)
+        self.remote.pull = None
+        self.remote.number = 43
+        image.write_bytes(b"\x89PNG\x00replacement")
+        service.confirm(self.root, self.draft(files=[name]))
+        item = records.lookup(records.read(self.root), 43)
+        self.assertEqual(item["local"], item["sent"])
+        self.assertEqual(item["split"], [])
+        before = image.read_bytes()
+        self.remote.files[name] = publish_git.blob_id(before)
+        image.write_bytes(b"\x89PNG\x00revision")
+
+        def checkout(record, folder, commit, login):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / name).write_bytes(before)
+
+        with patch.object(baseline, "checkout", checkout):
+            service.confirm(self.root, self.draft(number=43, files=[name]))
+        updated = records.lookup(records.read(self.root), 43)
+        self.assertEqual(updated["sent"][name], publish_git.blob_id(image.read_bytes()))
+
+    def test_closed_refresh_failure_does_not_mark_open_pr_offline(self):
+        self.submit()
+        with records.locked(self.root) as data:
+            data["pulls"].append(dict(data["pulls"][0], number=43, state="closed"))
+            records.save(self.root, data)
+        healthy = monitor.inspect(records.read(self.root)["pulls"][0])
+        with patch.object(monitor, "inspect", side_effect=[healthy, ConnectionError()]):
+            monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertIsNone(view["error"])
+        self.assertIn("closed PR", records.lookup(view, 43)["error"])
+        with patch.object(monitor, "inspect", side_effect=[healthy, {"state": "closed"}]):
+            monitor.refresh(self.root, force=True)
+        self.assertIsNone(records.lookup(service.view(self.root), 43)["error"])
+
     def test_retiring_unknown_result_is_local_and_preserves_the_receipt(self):
         self.remote.lost = True
         with self.assertRaises(ConnectionError):
@@ -453,6 +577,20 @@ class Contributions(CPayload):
             service.view(self.root)
             remote.assert_not_called()
             self.assertEqual(service.view(self.root, include_files=True)["files"], [FILE])
+        with (
+            patch.object(contribution_rpcs, "game_root", return_value=self.root),
+            patch.object(sync.install_github, "account") as account,
+            patch.object(
+                sync.install_github, "download", side_effect=install_source.SourceError("GITHUB_ACCESS", "Private")
+            ) as remote,
+        ):
+            request = {"id": "a" * 12, "local": True}
+            rpc = contribution_rpcs.rpc_game_contributions.__wrapped__
+            self.assertEqual(rpc(request)["comparisonCode"], "GITHUB_ACCESS")
+            account.assert_not_called()
+            remote.side_effect = download
+            self.assertEqual(rpc({**request, "account": "reader"})["files"], [FILE])
+            account.assert_called_once_with("reader")
         with patch.object(sync.install_github, "download", side_effect=OSError):
             view = service.view(self.root, include_files=True)
             self.assertIsNone(view["files"])

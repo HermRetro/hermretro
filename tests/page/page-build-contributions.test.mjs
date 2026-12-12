@@ -11,7 +11,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   const open = { number: 42, repo: 'author/light', base: 'main', title: 'Slow the beam', state: 'open',
     files: [{ change: 'modified', path: 'src/light.c', added: 2, removed: 1 }], commits: 1, tested: true }
   const merged = { ...open, number: 41, title: 'Light the pier', state: 'merged', mergedAt: '2026-01-02T00:00:00Z' }
-  const closed = { ...open, number: 40, title: 'Too fast', state: 'closed' }
+  const closed = { ...open, number: 40, title: 'Too fast', state: 'closed', error: 'Could not refresh this closed PR.' }
   const events = [{ kind: 'opened', id: 'one', number: 42 }, { kind: 'comment', id: 'two', number: 42, text: '@author · Try eight seconds' }]
   let draft = { key: 'pinned', summary: { kind: 'pr', title: 'Add lightning', destination: { repo: open.repo, base: 'main', login: 'player', fork: 'player/light' }, files: open.files } }
   const writes = []
@@ -44,6 +44,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   const modal = dom.window.document.querySelector('.cs-share')
   check('open, local work, collapsed merge history and closed PRs stay separate', () => {
     assert.match(modal.textContent, /Watching/)
+    assert.match(modal.textContent, /Could not refresh this closed PR/)
+    assert.doesNotMatch(modal.textContent, /Reconnecting/)
     assert.match(modal.textContent, /src\/unsent.c/)
     const history = [...modal.querySelectorAll('details')].find(d => d.querySelector('summary').textContent === 'History (1)')
     assert.ok(history && !history.open)
@@ -53,7 +55,20 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   })
   await chat.close()
   scenario.contributions = answered({ ok: true, events, pulls: [merged, closed] })
-  scenario.contributionFiles = answered({ ok: true, files: null, comparisonError: 'Original source unavailable.' })
+  scenario.contributionFiles = answered({ ok: true, files: null, comparisonCode: 'GITHUB_ACCESS', comparisonError: 'Original source unavailable.' })
+  const comparisons = []
+  scenario.byMethod['plugin.hermretro.game_inspect'] = params => {
+    assert.equal(params.action, 'accounts')
+    comparisons.push('choose')
+    return { ok: true, accounts: ['reader', 'designer'] }
+  }
+  scenario.byMethod['plugin.hermretro.game_contributions'] = params => {
+    if (!params.account) return read(params)
+    assert.equal(params.local, true)
+    assert.equal(params.id, game.id)
+    comparisons.push(params.account)
+    return { ok: true, files: ['art/title.png'] }
+  }
   const reopened = await mount(page)
   await settle(80)
   check('no merged or closed contribution stays pinned after reconnect', () => {
@@ -66,6 +81,17 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
     assert.match(history.textContent, /Refresh/)
     assert.match(history.textContent, /Original source unavailable/)
     assert.doesNotMatch(history.textContent, /Watching/)
+  })
+  assert.deepEqual(comparisons, [])
+  await click('Use GitHub account', history)
+  await settle()
+  assert.deepEqual(comparisons, ['choose'])
+  await click('@designer', history)
+  await settle()
+  check('the selected GitHub account is used only for an explicit comparison', () => {
+    assert.deepEqual(comparisons, ['choose', 'designer'])
+    assert.match(history.textContent, /art\/title.png/)
+    assert.doesNotMatch(history.textContent, /Original source unavailable/)
   })
   await reopened.close()
 })
