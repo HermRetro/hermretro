@@ -11,7 +11,7 @@ from backend.library.contributions import contribution_rpcs, baseline, changes, 
 from backend.library.jobs import JobError
 from backend.library.publish import publish_git
 from tests.backend.library.install.test_c_install import CPayload
-from tests.support import make_game_repo
+from tests.support import git, make_game_repo
 
 BASE = "a" * 40
 HEAD = "b" * 40
@@ -708,7 +708,8 @@ class Contributions(CPayload):
 
     def test_mixed_case_descriptor_stays_in_the_offline_archive(self):
         repo, link = self.c_repo(name="upper")
-        (repo / "gbdk.json").rename(repo / "GBDK.json")
+        # Stage the case-only change explicitly on case-insensitive filesystems.
+        git(repo, "mv", "-f", "gbdk.json", "GBDK.json")
         root = Path(self.install(self.committed(repo))["root"])
         original = baseline.original(root, release.installed(root), self.home.base / "upper")
         self.assertIn("GBDK.json", original)
