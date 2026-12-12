@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 357,
  "symlink_count": 0,
- "total_bytes": 35465194,
+ "total_bytes": 35467700,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -23,7 +23,7 @@
   ".gz": 1,
   ".tsv": 1
  },
- "aggregate_sha256": "15c30233b7a8aa41b0c8e029e3d7b2c5858b7bbed000082e7f09e36225c7d3cc",
+ "aggregate_sha256": "2bc63c58f624e039e17c7913c440597eea57bcefd341d34ca1682561475a541a",
  "entries": [
   {
    "path": "LICENSE",
@@ -609,23 +609,23 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 34090,
+   "size": 34156,
    "mode": "0o644",
-   "sha256": "e7dab5ea28f24e18f0a154119caee569cb496eaa816ef118cb271d13a08c497a"
+   "sha256": "f944b98ecadabf46cba9ade03e67d21618201c293df55f9e3e6dd215c036cbf9"
   },
   {
    "path": "scripts/setup-io.mjs",
    "type": "file",
-   "size": 52102,
+   "size": 52665,
    "mode": "0o644",
-   "sha256": "c00683b2d328452f02195f00de244ca7f2086a7ceda2388d7b9ba1ec5edd1b03"
+   "sha256": "da1e00296f8b2f8fa5230c650dca62ab8a73eea76de1dde2428977efce5bf0c1"
   },
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 41342,
+   "size": 43219,
    "mode": "0o644",
-   "sha256": "f44ef0254a7c4052d6516eceb9041dc3d2b4b768d2bda27eb035d4ff86a9d928"
+   "sha256": "3ee68f5e0fa8a9ff23193cd69410d26bd2af49d0d848fdce59665ad5ab3f3496"
   },
   {
    "path": "scripts/start-mcp.mjs",

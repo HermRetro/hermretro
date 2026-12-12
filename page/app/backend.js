@@ -277,7 +277,7 @@ function lastStatus(client, profile, connectionId) {
   return newest?.status === 'success' && newest.data?.ok ? newest.data : undefined
 }
 
-export function useBackend({ fast, pollDoctor, enabled = true }) {
+export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true }) {
   const client = useQueryClient()
   useEffect(() => { statusClient = client }, [client])
   const gateway = useValue(host.state.gateway)
@@ -314,7 +314,7 @@ export function useBackend({ fast, pollDoctor, enabled = true }) {
 
   const doctor = useQuery({
     ...doctorQueryOptions(status.data, profile),
-    enabled: enabled && connected && statusOk && !status.isError && targetReady,
+    enabled: enabled && checkTools && connected && statusOk && !status.isError && targetReady,
     refetchInterval: pollDoctor ? 8_000 : false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false

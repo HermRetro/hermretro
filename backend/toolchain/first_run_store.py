@@ -137,24 +137,30 @@ def names(record: dict, target: Path, deletion_path: Path | None = None) -> bool
     )
 
 
-def tool_identity() -> dict:
+def tool_identity(*, build_only=False) -> dict:
     """Cheap evidence for the last executable probe. A component install replaces its receipt and payload."""
     root = paths.setup_root().resolve()
     local = root / "toolchain" / ".local"
+    receipts = ("cli", "gbdk") if build_only else ("cli", "emulator", "gbdk", "uv")
     artifacts = [
-        *(root / "receipts" / f"{name}.json" for name in ("cli", "emulator", "gbdk", "uv")),
+        *(root / "receipts" / f"{name}.json" for name in receipts),
         local / "vendor/gb-studio/out/cli/gb-studio-cli.js",
         local / "gbdk/bin/lcc",
         local / "gbdk/include/gbdk/version.h",
-        local / "pyboy-venv/bin/python",
-        local / "pyboy-venv/pyvenv.cfg",
     ]
+    if not build_only:
+        artifacts.extend([local / "pyboy-venv/bin/python", local / "pyboy-venv/pyvenv.cfg"])
     return {
         "engine": paths.ENGINE_IDENTITY,
         "root": str(root),
         "directory": incarnation(root),
         "artifacts": [deletion_stamp(path) for path in artifacts],
     }
+
+
+def build_ready(record: dict) -> bool:
+    checked = record.get("build_verified")
+    return isinstance(checked, dict) and _same_tools(checked, tool_identity(build_only=True))
 
 
 def needs_repair(record: dict) -> bool:
