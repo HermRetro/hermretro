@@ -67,8 +67,8 @@ export function batterySave({ save, saveRevision }, hold) {
     return running
   }
 
-  /** Holds the game until `resume` (or the frame goes), so the RAM it keeps is the game's last, and resolves whether
-   *  that RAM is kept. */
+  /** Keep the last RAM while held. A persisted pageshow releases the pagehide hold.
+   *  The explicit save hold lasts until resume. */
   const flush = (reason = SAVING) => {
     hold(reason, true)
 
