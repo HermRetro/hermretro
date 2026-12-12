@@ -19,6 +19,9 @@ choices and compiler checks, users can send a game request, build a ROM and open
 Playtesting calls that need Python wait up to 90 seconds for setup. If setup pauses or fails, use
 the install menu to resume it. A retry keeps a verified compiler and prepares only playtesting while
 the compiler files still match. The final check covers both building and playtesting.
+Paused archive downloads keep their partial bytes separately from verified files. Where the source
+supports ranges, setup requests only the remainder and checks the complete archive before use.
+Python and wheel downloads use uv's own cache. A manual pause always waits for Resume.
 
 ## Read doctor results correctly
 

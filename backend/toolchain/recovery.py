@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..system import paths
-from .progress import download_bytes
+
 
 JOURNAL_NAME = "page-install.json"
 TERMINAL = frozenset({"done", "failed", "cancelled", "interrupted"})
@@ -23,6 +23,7 @@ _KEPT = (
     "broker",
     "run_id",
     "correlated",
+    "retry_network",
     "play_only",
     "downloaded_bytes",
     "cancel_requested_at",
@@ -74,6 +75,14 @@ def recovered(root: Path, current_broker: str | None) -> dict | None:
         journal.update(
             state="interrupted",
             code="INTERRUPTED",
+            resumable=bool(
+                journal.get("correlated")
+                and journal.get("run_id")
+                and journal.get("broker")
+                and not locked
+                and not journal.get("cancel_requested_at")
+                and not worker_left(journal)
+            ),
             error="The install stopped when hermretro's background process ended (for example when Hermes quit).",
             hint=(
                 f"The engine's setup lock is still at {lock_path(root)}. Check that the owner recorded in its "
@@ -96,6 +105,7 @@ _SPACE = re.compile(r"ENOSPC|EDQUOT|no space left|disk quota exceeded", re.IGNOR
 _NETWORK_CODES = frozenset(
     {
         "DOWNLOAD_FAILED",
+        "SHORT_DOWNLOAD",
         "DOWNLOAD_TIMEOUT",
         "ENOTFOUND",
         "EAI_AGAIN",
@@ -167,7 +177,8 @@ def classify(result: dict, root: Path) -> dict:
         return {"code": "SETUP_LOCKED", "hint": foreign_lock_hint(root), "foreign_lock": True}
     if str(structured.get("code") or "") == "SETUP_LOCKED":  # the lock appeared between the plan and the apply
         return {"code": "SETUP_LOCKED", "hint": foreign_lock_hint(root), "foreign_lock": True}
-    evidence = [_evidence(error) for error in _errors(structured)]
+    errors = _errors(structured)
+    evidence = [_evidence(error) for error in errors]
     if structured.get("code") or structured.get("error"):
         evidence.append((str(structured.get("code") or "").upper(), str(structured.get("error") or "")[:_TAIL]))
     for codes, pattern, code, hint in (
@@ -175,7 +186,17 @@ def classify(result: dict, root: Path) -> dict:
         (_NETWORK_CODES, _NETWORK, "NETWORK", NETWORK_HINT),
     ):
         if any(found in codes for found, _ in evidence) or any(pattern.search(words) for _, words in evidence):
-            return {"code": code, "hint": hint, "foreign_lock": False}
+            answer = {"code": code, "hint": hint, "foreign_lock": False}
+            if code == "NETWORK" and any(
+                isinstance(error.get("details"), dict)
+                and error["details"].get("transient") is True
+                or re.search(
+                    r"ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ECONNRESET|network is unreachable|dns error", words, re.I
+                )
+                for error, (_, words) in zip(errors, evidence, strict=False)
+            ):
+                answer["retry_network"] = True
+            return answer
     return {"code": None, "hint": None, "foreign_lock": False}
 
 
@@ -199,7 +220,23 @@ def _reusable(root: Path) -> bool:
                     continue
     except OSError:
         pass
-    return download_bytes(Path(root)) > 0
+    # Stop at the first reusable file. Interrupted transfers are outside these folders.
+    pending = [root / "downloads", root / "cache"]
+    while pending:
+        try:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+                    elif (
+                        entry.is_file(follow_symlinks=False)
+                        and not entry.name.endswith(".partial")
+                        and entry.stat(follow_symlinks=False).st_size
+                    ):
+                        return True
+        except OSError:
+            continue
+    return False
 
 
 def free_space(root: Path) -> dict:

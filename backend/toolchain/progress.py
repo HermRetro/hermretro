@@ -136,6 +136,27 @@ def _checks(component: dict) -> list[dict]:
     return found
 
 
+def _activity(item: dict) -> dict | None:
+    value = item.get("activity")
+    if not isinstance(value, dict) or value.get("stage") not in (
+        "preparing",
+        "extracting",
+        "verifying",
+        "downloading",
+        "retrying",
+        "python",
+        "packages",
+    ):
+        return None
+    result = {"stage": value["stage"]}
+    if value["stage"] == "downloading":
+        for key in ("bytes", "total", "rate"):
+            number = value.get(key)
+            if type(number) is int and 0 <= number <= 2**53 - 1:
+                result[key] = number
+    return result
+
+
 def read_run(root: Path, since: float | None = None) -> dict | None:
     try:
         path = root / "last-run.json"
@@ -162,9 +183,14 @@ def read_run(root: Path, since: float | None = None) -> dict | None:
             "reused": raw in ("reused", "not-needed"),
             "error": str(error or item.get("reason") or "")[:400] or None,
             "checks": _checks(item),
+            "activity": _activity(item) if state == "running" else None,
+            "archive_bytes": item.get("archiveBytes")
+            if type(item.get("archiveBytes")) is int and 0 <= item["archiveBytes"] < 2**53
+            else 0,
         }
     return {
         "operation": run.get("operation"),
+        "staged": run.get("activityVersion") == 1,
         "run_id": run.get("runId"),
         "status": run.get("status"),
         "components": components,
@@ -182,14 +208,27 @@ def progress(state: dict, root: Path) -> dict:
     for item in MANIFEST:
         sizes[item["component"]] += item["bytes"]
     total = sum(sizes.values())
+    components = (run or {}).get("components") or {}
     grown = state.get("downloaded_bytes")
+    if run and run["staged"]:
+        # uv does not report transfer lengths. Cache growth includes uncompressed wheels.
+        grown = sum(
+            max(item["archive_bytes"], (item.get("activity") or {}).get("bytes", 0)) for item in components.values()
+        )
     if grown is None:
         grown = max(0, download_bytes(root) - int(state.get("baseline_bytes") or 0)) if started else 0
     answer["downloaded_bytes"] = grown
-    components = (run or {}).get("components") or {}
     finished = sum(sizes[name] for name in COMPONENTS if components.get(name, {}).get("state") == "done")
     active = [name for name in COMPONENTS if components.get(name, {}).get("state") == "running"]
     partial = min(sum(sizes[name] for name in active), max(0, grown - finished))
+    if run and run["staged"]:
+        partial = sum(
+            min(
+                sizes[name],
+                max(components[name]["archive_bytes"], (components[name]["activity"] or {}).get("bytes", 0)),
+            )
+            for name in active
+        )
     fraction = 1.0 if state.get("state") == "done" else min(0.99, (finished + partial) / total) if total else 0.0
     answer["fraction"] = round(fraction, 4)
     answer["active"] = active

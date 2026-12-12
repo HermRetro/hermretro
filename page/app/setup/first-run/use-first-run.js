@@ -53,7 +53,9 @@ export function useFirstRun(ctx) {
   const repaired = useRef(null)
   const checkedBuild = useRef(null)
   useEffect(() => {
-    let mounted = true, timer, uncertainVerification
+    let mounted = true, timer, uncertainVerification, reconnected = false
+    const online = () => { reconnected = true }
+    window.addEventListener('online', online)
     const publish = state => { if (mounted) setSnapshot({ owner, revision, ...state }) }
     const later = delay => { if (mounted) timer = setTimeout(tick, delay) }
     async function tick() {
@@ -120,7 +122,12 @@ export function useFirstRun(ctx) {
         if (!mounted) return
         if (!progress || typeof progress.state !== 'string') throw new Error('The installer could not be reached.')
         const applying = progress.state === 'running' || progress.elsewhere || progress.worker_left
-        if (!applying && state === 'repair' && !data.repair_paused && repaired.current !== data.operation) {
+        const interrupted = progress.state === 'interrupted' && progress.resumable
+        const network = progress.state === 'failed' && progress.code === 'NETWORK' && progress.retry_network && reconnected
+        const resume = data.admitted && progress.run_id === data.operation && (interrupted || network)
+        const repair = state === 'repair' && !['cancelled', 'interrupted'].includes(progress.state)
+        if (!applying && (repair || resume) && !progress.cancel_requested_at && !data.repair_paused && repaired.current !== data.operation) {
+          reconnected = false
           repaired.current = data.operation
           const result = await request('retry_install', { automatic: true })
           repaired.current = result.operation ?? data.operation
@@ -178,7 +185,7 @@ export function useFirstRun(ctx) {
       }
     }
     if (gateway === 'open') void tick()
-    return () => { mounted = false; clearTimeout(timer) }
+    return () => { mounted = false; clearTimeout(timer); window.removeEventListener('online', online) }
   }, [gateway, owner, revision, refresh, request])
 
   const current = snapshot?.owner === owner && snapshot.revision === revision

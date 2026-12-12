@@ -16,12 +16,12 @@ import {
   patchWindowsCliConstants,
   patchedSaveSignatureSource,
 } from "./setup-compiler.mjs";
+import { downloadArchive } from "./setup-download.mjs";
 import {
   SetupIoError,
   assertOwnedPath,
   checkSetupAbort,
   copySetupTree,
-  downloadArchive,
   ensureOwnedDirectory,
   extractArchive,
   makeSetupExecutable,
@@ -507,6 +507,7 @@ async function emulator(context) {
       "Install the pinned uv component before the direct-play emulator.",
     );
   const common = ["--no-config"];
+  context.onProgress?.({ phase: "python" });
   const managedInstall = ["python", "install", "--no-bin", "--no-registry", DEPENDENCY_CATALOG.python.installVersion];
   await command(context, uvExecutable, [...common, ...managedInstall], {
     label: "Install the selected managed CPython",
@@ -534,6 +535,7 @@ async function emulator(context) {
       detected: pythonVersion,
     });
 
+  context.onProgress?.({ phase: "packages" });
   const input = path.join(context.stageRoot, "emulator-requirements.in");
   const resolved = path.join(context.stageRoot, "emulator-requirements.txt");
   await writeFile(
@@ -602,6 +604,7 @@ async function emulator(context) {
     ],
     { label: "Install the verified emulator wheels" },
   );
+  context.onProgress?.({ phase: "verifying" });
   const probe =
     "import importlib.metadata as m,json,platform,sys; import pyboy; from PIL import Image; print(json.dumps({'python':platform.python_version(),'pyboy':m.version('pyboy'),'pillow':m.version('pillow'),'prefix':sys.prefix,'basePrefix':sys.base_prefix,'distributions':sorted([{'name':d.metadata['Name'],'version':d.version} for d in m.distributions()],key=lambda d:d['name'].lower())}))";
   let detected;

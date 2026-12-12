@@ -100,3 +100,16 @@ class StagedSetup(FirstRunFixture):
         self.doctor.side_effect = replace_operation
         self.assertEqual(self.probe()["code"], "SETUP_CHANGED")
         self.assertFalse(self.rpc({})["build_ready"])
+
+    def test_receipt_replaced_during_compiler_check_revokes_access(self):
+        self.choices()
+
+        def replace_receipt(_params):
+            receipts = paths.setup_root() / "receipts"
+            receipts.mkdir(exist_ok=True)
+            (receipts / "gbdk.json").write_text("{}")
+            return self.doctor.return_value
+
+        self.doctor.side_effect = replace_receipt
+        self.assertEqual(self.probe()["code"], "SETUP_CHANGED")
+        self.assertFalse(self.rpc({})["build_ready"])
