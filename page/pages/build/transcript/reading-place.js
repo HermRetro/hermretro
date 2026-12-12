@@ -64,23 +64,6 @@ export function readingPlace(element) {
 // view began (negative when the turn began inside the view). A turn's parts come and go, so the place is the turn's.
 const places = new Map()
 
-/** Nothing while they follow its end. */
-export function keepPlace(stored, element, following) {
-  if (following) {
-    places.delete(stored)
-    return
-  }
-
-  const { top } = element.getBoundingClientRect()
-  const found = firstVisibleTurn(element.querySelectorAll('[data-turn]'), top)
-
-  if (stored && found) {
-    places.set(stored, { turn: found.node.dataset.turn, into: top - found.box.top })
-  } else {
-    places.delete(stored)
-  }
-}
-
 /** Updates both the kept reading anchor and saved turn position in one DOM scan. */
 export function trackScrollPlace(stored, element, following) {
   if (following) {

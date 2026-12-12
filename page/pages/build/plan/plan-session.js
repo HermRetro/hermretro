@@ -1,4 +1,4 @@
-import { host, jsx, useEffect, useMemo, useRef, useState } from '#sdk'
+import { host, jsx, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { buildRpc } from '#pages/build/binding.js'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
@@ -21,11 +21,17 @@ const BUSY_PLAN_DEBOUNCE_MS = 150
 function usePlan(target, busy, steps) {
   const [plan, setPlan] = useState(null)
   const key = target ? JSON.stringify(target) : null
-  const seq = useRef(0)
+  const selection = useMemo(() => ({ key, seq: 0 }), [key])
+  const active = useRef(null)
+  useLayoutEffect(() => {
+    active.current = selection
+    return () => { active.current = null }
+  }, [selection])
   const lastSig = useRef('')
   const prev = useRef({ key: null, busy: false })
   const load = () => {
-    const id = ++seq.current
+    if (active.current !== selection) return Promise.resolve()
+    const id = ++selection.seq
 
     if (!key) {
       lastSig.current = ''
@@ -35,7 +41,7 @@ function usePlan(target, busy, steps) {
 
     return buildRpc({ action: 'plan', ...JSON.parse(key) })
       .then(answer => {
-        if (id !== seq.current) {
+        if (active.current !== selection || id !== selection.seq) {
           return
         }
         const next = answer?.ok ? { key, ...answer.plan } : null
@@ -62,13 +68,13 @@ function usePlan(target, busy, steps) {
     return () => clearTimeout(timer)
   }, [key, busy, steps])
 
-  return [plan?.key === key && plan.all ? plan : null, load]
+  return [plan?.key === key && plan.all ? plan : null, load, () => active.current === selection]
 }
 
 export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing, onLibraryChanged, hardwareOn }) {
   const target = game ? (game.stages ? { game: game.id } : null) : pending?.stages ? { stored: pending.storedId } : null
   const busy = Boolean(chat?.busy)
-  const [found, load] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0)
+  const [found, load, selected] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0)
   const [work, setWork] = useState(false)
   const [pick, setPick] = useState(null)
   const [notes, setNotes] = useState({})
@@ -105,7 +111,7 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
     }
     return tail ? jsx(PlanTail, { children: tail }, plan.building ? 'build' : shown) : null
   }, [plan, busy, plan?.building ? chat : null, ctx, game, hardwareOn, onPlay, reviewing, playing, tuning, notes, pick, since, shown])
-  const view = useMemo(() => ({ aside, quiet: !work, tail: tailNode }), [aside, work, tailNode])
+  const view = useMemo(() => ({ aside, tail: tailNode }), [aside, tailNode])
 
   if (!plan) {
     return null
@@ -114,6 +120,7 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
   const approve = async rest => {
     const answer = await buildRpc({ action: 'approve', ...target, pick, rest, review: plan.review, stage: shown }).catch(() => null)
 
+    if (!selected()) return
     if (!answer?.ok) {
       host.notify({ kind: 'error', message: answer?.error ?? 'Could not approve it.' })
     } else {
@@ -142,6 +149,7 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
       : null,
     sheet: jsx(PlanSheet, { plan }),
     track: jsx(PlanTrack, { onWork: () => setWork(!work), plan, work }),
+    quiet: !work,
     view
   }
 }

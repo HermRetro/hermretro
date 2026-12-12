@@ -26,18 +26,11 @@ export function AssetThumb({ asset, onOpen, size = 'sm', fresh = false }) {
   })
 }
 
-/** Without the backend's tiles (an older backend) the sheet's first frame, still with the green cleared. */
-function SpriteImage({ loaded, animate = false }) {
-  const ref = useRef(null)
-  const image = useImage(loaded.dataUrl, loaded)
-  const sprite = loaded.sprite
-  const moving = sprite.moving?.frames?.length > 1 ? sprite.moving : null
-  const frames = animate && moving ? moving.frames : null
+export function useSpriteTick(moving, frameMs) {
   const [frame, setFrame] = useState(0)
-  const frameMs = spriteFrameMs(sprite.animSpeed)
 
   useEffect(() => {
-    if (!frames) {
+    if (!moving) {
       return undefined
     }
 
@@ -55,7 +48,7 @@ function SpriteImage({ loaded, animate = false }) {
         return
       }
       if (id === null) {
-        id = setInterval(() => setFrame(value => (value + 1) % frames.length), frameMs)
+        id = setInterval(() => setFrame(value => value + 1), frameMs)
       }
     }
 
@@ -68,8 +61,19 @@ function SpriteImage({ loaded, animate = false }) {
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
       motion?.removeEventListener?.('change', sync)
     }
-  }, [frames?.length, frameMs])
+  }, [moving, frameMs])
 
+  return frame
+}
+
+/** Without the backend's tiles (an older backend) the sheet's first frame, still with the green cleared. */
+function SpriteImage({ loaded, animate = false }) {
+  const ref = useRef(null)
+  const image = useImage(loaded.dataUrl, loaded)
+  const sprite = loaded.sprite
+  const moving = sprite.moving?.frames?.length > 1 ? sprite.moving : null
+  const frames = animate && moving ? moving.frames : null
+  const frame = useSpriteTick(Boolean(frames), spriteFrameMs(sprite.animSpeed))
   const tiles = frames ? frames[frame % frames.length] : sprite.standing?.tiles
   const flip = frames ? Boolean(moving.flip) : Boolean(sprite.standing?.flip)
   const width = sprite.canvasWidth ?? sprite.frameWidth ?? 16

@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 52d78a10ba6306cac14a17474628ddc271205cdf88f043999555bdc40c8f7601
- * body: sha256 50bc36d36c9247c9c26f698423287d18cdcc06b821b96da73777d03acae68982
+ * sources: sha256 3ae05747c4aa63c7cf8a6878a9f8bcad80c3ac970e98c1f68e36729814cf64bf
+ * body: sha256 20c24811edd0dc3752d1e8069f44f195cc078f634238fdc9f02d294b7706c226
  */
 (() => {
   // page/shared/player/protocol.js
@@ -722,6 +722,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     let wanted = held;
     let wantedBytes = null;
     let refused = false;
+    let retry = false;
     let running = null;
     let vm = null;
     const send = async (value, bytes) => {
@@ -741,26 +742,32 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       }
     };
     const run = async () => {
-      while (!refused && wanted !== held) {
-        if (!await send(wanted, wantedBytes)) {
-          break;
+      try {
+        while (!refused && wanted !== held) {
+          retry = false;
+          if (!await send(wanted, wantedBytes) && !retry) break;
         }
+        return refused || wanted === held;
+      } finally {
+        running = null;
       }
-      return refused || wanted === held;
     };
     const drain = () => {
-      running ??= run().finally(() => {
-        running = null;
-      });
-      return running;
+      if (running) {
+        retry = true;
+      } else if (!refused && wanted !== held) {
+        running = run();
+      }
+      return running ?? Promise.resolve(true);
     };
     const flush = () => {
+      const pending = running;
       hold3(SAVING, true);
       if (vm?.extRamUpdated) {
         vm.extRamUpdated = false;
         vm.updateExtRam();
       }
-      return drain();
+      return !pending && running ? running : drain();
     };
     const resume = () => hold3(SAVING, false);
     addEventListener(RUNTIME_READY2, ({ detail }) => {
@@ -787,6 +794,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       seed: held,
       write(value) {
         if (value === wanted) {
+          void drain();
           return;
         }
         const parsed = JSON.parse(value);

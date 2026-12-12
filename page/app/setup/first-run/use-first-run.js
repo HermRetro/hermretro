@@ -71,7 +71,7 @@ export function useFirstRun(ctx) {
     }
   }, [])
   useEffect(() => {
-    let mounted = true, timer, uncertainVerification, readyPaused = false, lastReadySig = ''
+    let mounted = true, timer, uncertainVerification, readyPaused = false, readyScheduled = false, lastReadySig = ''
     const publish = state => {
       if (!mounted) return
       if (state.state === 'ready') {
@@ -86,15 +86,25 @@ export function useFirstRun(ctx) {
     const later = delay => {
       if (!mounted) return
       clearTimeout(timer)
+      readyScheduled = delay === 30_000
       timer = setTimeout(tick, delay)
     }
     const onVisibility = () => {
-      if (!mounted || !readyPaused || document.visibilityState === 'hidden') return
+      if (!mounted) return
+      if (document.visibilityState === 'hidden') {
+        if (readyScheduled) {
+          clearTimeout(timer)
+          readyPaused = true
+        }
+        return
+      }
+      if (!readyPaused) return
       readyPaused = false
       later(0)
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     async function tick() {
+      readyScheduled = false
       let verifying = false, deferring = false
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.

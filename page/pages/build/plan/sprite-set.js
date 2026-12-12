@@ -1,6 +1,6 @@
-import { jsx, useContext, useEffect, useMemo, useState } from '#sdk'
+import { jsx, useContext, useMemo, useState } from '#sdk'
 import { useAsset } from '#pages/build/assets/cache.js'
-import { useImage } from '#pages/build/assets/images.js'
+import { useImage, useSpriteTick } from '#pages/build/assets/images.js'
 import { spriteAnimations, spriteFrameMs } from '#pages/build/assets/sprite.js'
 import { useAssetInfo } from '#pages/build/viewer/info.js'
 import { OpenAsset } from '#pages/build/viewer/open-asset.js'
@@ -23,42 +23,7 @@ export function SpriteSet({ asset, awake }) {
   const sprite = info?.sprite ?? null
   const states = useMemo(() => spriteStates(spriteAnimations(sprite)), [sprite])
   const moving = awake && states.some(state => Object.values(state.byDirection).some(animation => animation.frames.length > 1))
-  const [tick, setTick] = useState(0)
-
-  useEffect(() => {
-    if (!moving) {
-      return undefined
-    }
-
-    const motion = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null
-    const interval = spriteFrameMs(sprite?.animSpeed)
-    let id = null
-    const stop = () => {
-      if (id !== null) {
-        clearInterval(id)
-        id = null
-      }
-    }
-    const sync = () => {
-      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || motion?.matches) {
-        stop()
-        return
-      }
-      if (id === null) {
-        id = setInterval(() => setTick(value => value + 1), interval)
-      }
-    }
-
-    sync()
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync)
-    motion?.addEventListener?.('change', sync)
-
-    return () => {
-      stop()
-      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
-      motion?.removeEventListener?.('change', sync)
-    }
-  }, [moving, sprite?.animSpeed])
+  const tick = useSpriteTick(moving, spriteFrameMs(sprite?.animSpeed))
 
   return jsx('div', {
     className: 'cs-b-pm-states',

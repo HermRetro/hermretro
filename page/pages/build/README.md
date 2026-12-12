@@ -142,7 +142,7 @@ gains a step) and approves with its `approve` action, then sends `Approved: <sta
 | The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js`, `plan/art-rail.js`, `plan/sprite-row.js`, `plan/sprite-set.js`, `plan/state-tile.js`, `plan/art-tile.js` | inside the stage's card |
 | The build's progress and the finished card | `plan/build-progress.js` | the end of the transcript |
 
-`PlanView` (`plan/plan-view.js`) is the context the transcript and the player read: `quiet` hides each finished turn's
+`PlanView` (`plan/plan-view.js`) is the context the transcript and the player read. `PlanQuiet` hides each finished turn's
 Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and `aside` (the first level's tuning) puts
 the in-chat player's controls and that card beside a smaller screen. Styles: `plan/plan.css.js` (`.cs-b-pm-*`), the Art card's
 `plan/art-card.css.js`.

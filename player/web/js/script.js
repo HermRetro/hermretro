@@ -72,7 +72,6 @@ const REWIND_FRAMES_PER_BASE_STATE = 45;
 const REWIND_BUFFER_CAPACITY = 4 * 1024 * 1024;
 const REWIND_FACTOR = 1.5;
 const REWIND_UPDATE_MS = 16;
-const GAMEPAD_POLLING_INTERVAL = 1000 / 60 / 4; // When activated, poll for gamepad input about ~4 times per gameboy frame (~240 times second)
 const GAMEPAD_KEYMAP_STANDARD_STR = "standard"; // Try to use "standard" HTML5 mapping config if available
 
 const $ = document.querySelector.bind(document);
@@ -119,7 +118,7 @@ class VM {
   }
 
   syncExtRamTimer() {
-    const active = !this.paused_ && document.visibilityState !== "hidden";
+    const active = emulator && !emulator.isPaused && !this.paused_ && document.visibilityState !== "hidden";
     if (active && this.extRamTimer === null) {
       this.extRamTimer = setInterval(() => {
         if (this.extRamUpdated) {
@@ -344,12 +343,15 @@ class Emulator {
   }
 
   requestAnimationFrame() {
+    const starting = this.rafCancelToken == null;
     this.rafCancelToken = requestAnimationFrame(this.boundRafCallback);
+    if (starting) vm.syncExtRamTimer();
   }
 
   cancelAnimationFrame() {
     cancelAnimationFrame(this.rafCancelToken);
     this.rafCancelToken = null;
+    vm.syncExtRamTimer();
   }
 
   run() {
@@ -976,7 +978,7 @@ class Gamepad {
       if (gamepads[idx] !== undefined && gamepads[idx] !== null) {
         if (gamepads[idx].connected === true) {
           this.startGamepad(gamepads[idx]);
-          break;
+          if (this.gp.apiID !== undefined) break;
         }
       }
     }
