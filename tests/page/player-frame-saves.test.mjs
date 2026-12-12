@@ -87,6 +87,22 @@ test('a save past what a closing frame sends still goes, and a frame of no libra
   assert.deepEqual(memory.posted, [])
 })
 
+test('restoring a library frame releases only the pagehide hold', async () => {
+  const { dom, held, saves } = frame({ save: '', saveRevision: 'r0' })
+  const navigate = () => dom.window.dispatchEvent(new dom.window.Event('pagehide'))
+  const back = () => dom.window.dispatchEvent(new dom.window.PageTransitionEvent('pageshow', { persisted: true }))
+  navigate()
+  assert.equal(held.size, 1)
+  back()
+  assert.equal(held.size, 0)
+  await saves.flush()
+  navigate()
+  back()
+  assert.equal(held.size, 1)
+  saves.resume()
+  assert.equal(held.size, 0)
+})
+
 /** The player's RAM as `vm` (the engine bootstrap's handoff) writes it, marked changed. */
 function runtime(dom, ram) {
   const vm = { extRamUpdated: true, updateExtRam: () => localStorage.setItem('extram', JSON.stringify(ram())) }

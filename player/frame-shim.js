@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 daceda1ad0337bfe2ab156f2f6728173fdb432cfc7deb52c47c342d59d8332c9
- * body: sha256 d7b57623346cc3ae173bfed5f499ea75192c73c48f922125d4688a194e3f8314
+ * sources: sha256 ff2925d60b472eb20ed9afdf9ebb25bf4d9fa9fb792eac0d1728d60b3c8f6c6f
+ * body: sha256 8e8846cc7631b30cb4b5a643cdf2c14677bb7ae769390f06f5d0517ef65510e2
  */
 (() => {
   // page/shared/player/protocol.js
@@ -668,10 +668,6 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     let suspendedBeforeInput = false;
     const sync = () => {
       const held = reasons.size > 0 || document.hidden;
-      if (document.hermretroPlaybackHeld !== held) {
-        document.hermretroPlaybackHeld = held;
-        document.dispatchEvent(new CustomEvent("hermretro-playback-change"));
-      }
       if (!held) {
         const resumed = release?.();
         release = null;
@@ -687,6 +683,10 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
           void audioContext.suspend().catch(() => {
           });
         }
+      }
+      if (document.hermretroPlaybackHeld !== held) {
+        document.hermretroPlaybackHeld = held;
+        document.dispatchEvent(new CustomEvent("hermretro-playback-change"));
       }
     };
     addEventListener(RUNTIME_READY, ({ detail }) => {
@@ -718,6 +718,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   var RUNTIME_READY2 = "hermretro-player-runtime";
   var RESTART = '.codex-game-view [data-action="restart"]';
   var SAVING = "battery-save";
+  var HIDDEN = "pagehide";
   function batterySave({ save, saveRevision }, hold3) {
     if (save === void 0) {
       return null;
@@ -758,8 +759,8 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       });
       return running;
     };
-    const flush = () => {
-      hold3(SAVING, true);
+    const flush = (reason = SAVING) => {
+      hold3(reason, true);
       if (vm?.extRamUpdated) {
         vm.extRamUpdated = false;
         vm.updateExtRam();
@@ -770,7 +771,10 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     addEventListener(RUNTIME_READY2, ({ detail }) => {
       vm = detail.vm;
     }, { once: true });
-    addEventListener("pagehide", flush);
+    addEventListener("pagehide", () => void flush(HIDDEN));
+    addEventListener("pageshow", (event) => {
+      if (event.persisted) hold3(HIDDEN, false);
+    });
     let restarting = false;
     document.addEventListener("click", (event) => {
       const restart = event.target?.closest?.(RESTART);

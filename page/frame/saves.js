@@ -10,6 +10,7 @@ const KEEPALIVE_BYTES = 64 * 1024
 const RUNTIME_READY = 'hermretro-player-runtime'
 const RESTART = '.codex-game-view [data-action="restart"]'
 const SAVING = 'battery-save'
+const HIDDEN = 'pagehide'
 
 /** `save` (base64, empty without one) at `saveRevision`, from the shim's script tag; null for a frame that keeps none.
  *  `hold(reason, held)`: the frame's playback hold (playback.js). */
@@ -68,8 +69,8 @@ export function batterySave({ save, saveRevision }, hold) {
 
   /** Holds the game until `resume` (or the frame goes), so the RAM it keeps is the game's last, and resolves whether
    *  that RAM is kept. */
-  const flush = () => {
-    hold(SAVING, true)
+  const flush = (reason = SAVING) => {
+    hold(reason, true)
 
     if (vm?.extRamUpdated) {
       vm.extRamUpdated = false
@@ -84,7 +85,10 @@ export function batterySave({ save, saveRevision }, hold) {
   addEventListener(RUNTIME_READY, ({ detail }) => {
     vm = detail.vm
   }, { once: true })
-  addEventListener('pagehide', flush)
+  addEventListener('pagehide', () => void flush(HIDDEN))
+  addEventListener('pageshow', event => {
+    if (event.persisted) hold(HIDDEN, false)
+  })
 
   // The player's Restart takes the RAM once more and reloads the frame at once: it goes ahead once the RAM is kept, the
   // game held so that last take is the same. A Restart that did not reload, or a failed save, lets the game run on.

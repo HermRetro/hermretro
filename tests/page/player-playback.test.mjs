@@ -34,17 +34,17 @@ function runtime(t) {
   return { context, document, hold, player, start: () => Emulator.start(), setHeld }
 }
 
-test('polling stays suspended until every hold is released', t => {
-  const { document, hold, start } = runtime(t)
+test('the combined hold signal follows playback through the final release', t => {
+  const { document, hold, player, start } = runtime(t)
   const changes = []
-  document.addEventListener('hermretro-playback-change', () => changes.push(document.hermretroPlaybackHeld))
+  document.addEventListener('hermretro-playback-change', () => changes.push([document.hermretroPlaybackHeld, player.isPaused]))
   hold('page', true)
   start()
   hold('save', true)
   hold('page', false)
-  assert.deepEqual(changes, [true])
+  assert.deepEqual(changes, [[true, false]])
   hold('save', false)
-  assert.deepEqual(changes, [true, false])
+  assert.deepEqual(changes, [[true, false], [false, false]])
 })
 
 test('a hold received before start freezes the new player and its audio', t => {
