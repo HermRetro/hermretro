@@ -28,7 +28,7 @@ class PlayerRangeAndCache(unittest.TestCase):
         self.home = isolated_home(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name) / "game"
+        self.root = Path(self.tmp.name).resolve() / "game"
         self.root.mkdir()
         (self.root / "game.gbsproj").write_text("{}")
         self.gid = catalog.games.game_id(self.root)

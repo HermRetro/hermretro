@@ -1,5 +1,8 @@
 from unittest import mock
 import os
+import sys
+import subprocess
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,14 +41,28 @@ class FramesPruneAndDeclare(unittest.TestCase):
             root = Path(tmp)
             first, second = save("YQ==", "Yg==")
             os.utime(first["path"], (1, 1))
+            future = time.time() + 3600
+            os.utime(second["path"], (future, future))
             os.utime(root / ".prune", (1, 1))
             records = save("YQ==", "Yw==")
             self.assertEqual([Path(r["path"]).read_bytes() for r in records], [b"a", b"c"])
             self.assertFalse(Path(second["path"]).exists())
             self.assertGreater(Path(first["path"]).stat().st_mtime, 1)
-            with mock.patch.object(results, "prune_frames") as prune:
-                save("ZA==")
-                prune.assert_not_called()
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    "-c",
+                    "from pathlib import Path; import sys; from backend.hermes import results; "
+                    "results.FRAMES_MAX_FILES = 1; "
+                    "results.save_images({'content':[{'type':'image','data':'ZA=='}]}, Path(sys.argv[1]))",
+                    tmp,
+                ],
+                cwd=Path(__file__).resolve().parents[3],
+                check=True,
+                timeout=30,
+            )
+            self.assertEqual(len(list(root.glob("*/*.png"))), 3)
 
     def test_collect_without_agent_skips_tools_hooks_skills_and_sections(self):
         declared = declare.collect("backend", FEATURES, include_agent=False)

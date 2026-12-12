@@ -344,7 +344,7 @@ class LaneManager:
                 preview, error = self._open_preview(engine)
         if error is not None:
             broker.trace(event="player_refresh_failed", owner_key=lane.key, error=error[:200], final=True)
-            return {"ready": False, "error": error, "stale": previous is not None}
+            return {"ready": False, "error": error, "stale": lane.preview_url is not None}
         lane.remember("web_preview", "runtime", preview, time.time() - started)
         url = preview["structuredContent"]["url"]
         moved = previous is not None and url != previous

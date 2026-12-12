@@ -325,6 +325,7 @@ class LivePlayer(unittest.TestCase):
         a.preview_url = "http://127.0.0.1:1/old/"
         player = broker.lanes.refresh_player(a, ScriptedEngine(FAILED, CLOSED, FAILED))
         self.assertFalse(player["ready"])
+        self.assertFalse(player["stale"])
         self.assertIsNone(a.preview_url)
 
     def test_if_it_cannot_be_closed_either_the_player_is_reported_stale(self):
