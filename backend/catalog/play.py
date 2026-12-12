@@ -9,9 +9,11 @@ most a cartridge's size) and those very bytes are hashed and served.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import hashlib
 import os
 import stat
+import threading
 from pathlib import Path
 
 from . import freshness, layout, release
@@ -58,14 +60,19 @@ def keep_rom(root: Path, record: dict) -> None:
     layout.write_state(root, KEPT_ROM_FILE, record)
 
 
-def read_rom(root: Path, relative: str) -> bytes | None:
-    """The bytes of the game's ROM ``relative`` (``build/game.gb[c]``), read once: a regular file inside the game's own
-    folder, reached through no link, at most ``MAX_ROM_BYTES``. None otherwise."""
+def _safe_rom_path(root: Path, relative: str) -> Path | None:
     if relative not in GAME_ROMS:
         return None
     base = Path(os.path.realpath(root))
     path = base / relative
-    if os.path.realpath(path) != str(path):  # a link anywhere on the way
+    return path if os.path.realpath(path) == str(path) else None
+
+
+def read_rom(root: Path, relative: str) -> bytes | None:
+    """The bytes of the game's ROM ``relative`` (``build/game.gb[c]``), read once: a regular file inside the game's own
+    folder, reached through no link, at most ``MAX_ROM_BYTES``. None otherwise."""
+    path = _safe_rom_path(root, relative)
+    if path is None:
         return None
     try:
         handle = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
@@ -80,6 +87,74 @@ def read_rom(root: Path, relative: str) -> bytes | None:
         return data if len(data) <= MAX_ROM_BYTES else None
     finally:
         os.close(handle)
+
+
+_ROM_META_LOCK = threading.Lock()
+_ROM_META_CACHE: OrderedDict[tuple[str, int, int, int, int, int], tuple[str, int]] = OrderedDict()
+_ROM_META_MAX = 512
+
+
+def _rom_meta(root: Path, relative: str) -> tuple[str, int, float] | None:
+    """Stamp-cached ``(sha256, size, mtime)`` for a verified regular ROM without loading bytes on cache hit."""
+    path = _safe_rom_path(root, relative)
+    if path is None:
+        return None
+    try:
+        info = path.lstat()
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_ROM_BYTES:
+        return None
+    key = (str(path), info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    with _ROM_META_LOCK:
+        cached = _ROM_META_CACHE.get(key)
+        if cached is not None:
+            _ROM_META_CACHE.move_to_end(key)
+            return cached[0], cached[1], info.st_mtime
+    data = read_rom(root, relative)
+    if data is None:
+        return None
+    try:
+        after = path.lstat()
+    except OSError:
+        after = None
+    sha256 = hashlib.sha256(data).hexdigest()
+    if (
+        after is not None
+        and (
+            after.st_dev,
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+            after.st_ctime_ns,
+        )
+        == key[1:]
+    ):
+        with _ROM_META_LOCK:
+            _ROM_META_CACHE[key] = (sha256, len(data))
+            _ROM_META_CACHE.move_to_end(key)
+            while len(_ROM_META_CACHE) > _ROM_META_MAX:
+                _ROM_META_CACHE.popitem(last=False)
+    return sha256, len(data), info.st_mtime
+
+
+def verified_meta(root: Path) -> dict | None:
+    """Like ``verified``, returning ``{relative, size, sha256, builtAt}`` without retaining ROM bytes in memory."""
+    checked = rom_only_record(root)
+    if checked is not None:
+        candidates = [checked["path"]]
+    else:
+        present = [name for name in GAME_ROMS if (Path(root) / name).is_file()]
+        candidates = sorted(present, key=lambda name: (Path(root) / name).stat().st_mtime, reverse=True)[:1]
+    for relative in candidates:
+        meta = _rom_meta(root, relative)
+        if meta is None:
+            continue
+        sha256, size, built_at = meta
+        if checked is not None and sha256 != checked["sha256"]:
+            return None
+        return {"relative": relative, "size": size, "sha256": sha256, "builtAt": built_at}
+    return None
 
 
 def verified(root: Path) -> dict | None:
@@ -118,7 +193,7 @@ def playable_freshness(
     recorded build by digest alone (``pipeline.rom_state``, which presenting checks next), never by file times."""
     if not plays_in_shell(root):
         return freshness.export_freshness(root, last_build, last_web_export, sources)
-    found = verified(root)
+    found = verified_meta(root)
     if found is None:
         return False, no_shell_rom(root), None
     if (
@@ -132,7 +207,7 @@ def playable_freshness(
 
 def playable_intact(root: Path) -> bool:
     """Whether the game has a playable copy of some build (``freshness.intact_export``; its ROM, for the shell)."""
-    return verified(root) is not None if plays_in_shell(root) else freshness.intact_export(root)
+    return verified_meta(root) is not None if plays_in_shell(root) else freshness.intact_export(root)
 
 
 def shell_artifacts(root: Path, artifacts: dict) -> dict:
@@ -142,12 +217,12 @@ def shell_artifacts(root: Path, artifacts: dict) -> dict:
     that plays its web export."""
     if not plays_in_shell(root):
         return artifacts
-    found = verified(root)
+    found = verified_meta(root)
     rom = (
         {
             "path": str(Path(root) / found["relative"]),
             "sha256": found["sha256"],
-            "size": len(found["bytes"]),
+            "size": found["size"],
             "builtAt": int(found["builtAt"]),
         }
         if found

@@ -145,7 +145,9 @@ def describe(
         artifacts, state = {"rom": None, "webExport": False, "web": None}, "unchecked"
     else:
         artifacts, built = artifacts_for(root, last, shelf_listing=True)
-        state = build_state(root, last, artifacts, built)
+        # Direct-play shelf verification already proved sources match the last build's sourceRevision.
+        walk = not bool((artifacts.get("web") or {}).get("buildId"))
+        state = build_state(root, last, artifacts, built, walk=walk)
     game = game_details(entry, identifier, root, artifacts, state)
     if summary:
         artwork = image_version(root, thumb_path, has_card=bool(game_card.load(root)))

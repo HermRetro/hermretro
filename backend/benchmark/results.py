@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from collections.abc import Callable
+from functools import lru_cache
 from pathlib import Path
 
 from .. import catalog, player
@@ -30,11 +32,11 @@ def _origin(batch: str, folder: str) -> dict:
     return {"benchmark": store.place_id(), "batch": batch, "run": folder}
 
 
-def _kept(record, registry, origin: dict) -> bool:
+def _kept(record, entries: dict, origin: dict) -> bool:
     """The library's id is its folder's, and another game may since have taken a deleted copy's folder: the game
     there must say it was kept from this run."""
     game = record.get("game") if isinstance(record, dict) else None
-    entry = registry.get(game) if isinstance(game, str) else None
+    entry = entries.get(game) if isinstance(game, str) else None
     return bool(entry) and catalog.keep.kept_from(Path(entry["projectRoot"])) == origin
 
 
@@ -121,12 +123,12 @@ def _live(batch: str, folder: str, session: str, usage: Callable[[str], dict | N
 def view(batch: str, usage: Callable[[str], dict | None] | None = None) -> dict:
     body = batches.detail(batch)
     unsettled = _unsettled()
-    registry = catalog.Registry(paths.library_dir())
+    entries = catalog.Registry(paths.library_dir()).load()["games"]
     for run in body["runs"]:
         record, result = run.pop("run"), run["result"]
         run["started"] = record.get("started") if isinstance(record, dict) else None
         run["rating"] = stars(run.pop("rating"))
-        run["kept"] = _kept(run.pop("kept"), registry, _origin(body["id"], run["folder"]))
+        run["kept"] = _kept(run.pop("kept"), entries, _origin(body["id"], run["folder"]))
         session = record.get("session") if isinstance(record, dict) else None
         run["chat"] = (
             session if isinstance(session, str) and settled(body["id"], run["folder"], result, unsettled) else None
@@ -146,10 +148,15 @@ def view(batch: str, usage: Callable[[str], dict | None] | None = None) -> dict:
     return body
 
 
+@lru_cache(maxsize=64)
+def _cached_cover_image(_sha: str, data: bytes) -> str | None:
+    return catalog.game_cover.cover_image(data)
+
+
 def cover(batch: str, folder: str) -> str | None:
     """None unless it is a cover the shelf would show (the library's own check, on the bytes answered)."""
     data = _bytes(batch, folder, catalog.game_cover.COVER_FILE, most=catalog.game_cover.MAX_COVER_BYTES)
-    return catalog.game_cover.cover_image(data) if data is not None else None
+    return _cached_cover_image(hashlib.sha256(data).hexdigest(), data) if data is not None else None
 
 
 def play(batch: str, folder: str) -> dict:

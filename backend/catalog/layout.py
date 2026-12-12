@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import os
 import re
@@ -349,16 +350,21 @@ def replaceable(path: Path) -> bool:
     return text.split("\n", 1)[0] in MARKERS or (path.name == "README.md" and text in _template_files("README.md"))
 
 
-def _template_files(name: str) -> frozenset[str]:
-    """The ``name`` files (``README.md``, ``LICENSE``) of the engine's project templates, which every new game starts
-    with."""
+@lru_cache(maxsize=8)
+def _cached_template_files(engine_root: str, name: str) -> frozenset[str]:
     texts = set()
-    for template_file in (paths.ENGINE_ROOT / "examples").glob(f"*/{name}"):
+    for template_file in (Path(engine_root) / "examples").glob(f"*/{name}"):
         try:
-            texts.add(shelf_reads.read_text(template_file))
+            texts.add(template_file.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n"))
         except OSError:
             continue
     return frozenset(texts)
+
+
+def _template_files(name: str) -> frozenset[str]:
+    """The ``name`` files (``README.md``, ``LICENSE``) of the engine's project templates, which every new game starts
+    with."""
+    return _cached_template_files(str(paths.ENGINE_ROOT), name)
 
 
 def _template_text(path: Path, info: os.stat_result | None = None) -> str | None:
@@ -378,11 +384,14 @@ def write_text(path: Path, text: str) -> bool:
     except (OSError, ValueError):
         pass
     temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+    replaced = False
     try:
         temporary.write_text(text, encoding="utf-8")
         os.replace(temporary, path)
+        replaced = True
     finally:
-        temporary.unlink(missing_ok=True)
+        if not replaced:
+            temporary.unlink(missing_ok=True)
     return True
 
 
@@ -428,8 +437,14 @@ def check(root: Path) -> dict:
         entries = sorted(os.listdir(root))
     except OSError:
         entries = []
+    sources = (
+        C_SOURCE_FOLDERS
+        if (descriptor is not None and descriptor.name.lower() == C_PROJECT_FILE)
+        else source_folders(root)
+    )
+    descriptor_name = descriptor.name if descriptor is not None else None
     for name in entries:
-        if kind_of(root, name) == "local" and name not in LOCAL_FOLDERS:
+        if name not in GAME_FILES and name not in sources and name != descriptor_name and name not in LOCAL_FOLDERS:
             warnings.append(_finding("UNKNOWN_ENTRY", name, f"{name} is not part of the game layout; it stays local."))
     if descriptor is not None:
         warnings += organization.check(root)  # how its art/ is organized

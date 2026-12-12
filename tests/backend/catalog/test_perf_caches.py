@@ -1,0 +1,83 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from backend.catalog import bindings, project, shelf_reads, store
+from backend.history import snapshots
+from backend.runs import batches
+from tests.support import isolated_home
+
+
+class CatalogAndStoragePerfCaches(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+
+    def test_hash_cache_evicts_lru_without_clearing_all_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            files = []
+            for idx in range(5):
+                p = Path(tmp) / f"f{idx}.txt"
+                p.write_text(f"payload-{idx}")
+                files.append(p)
+            with mock.patch.object(project, "_HASH_CACHE_MAX", 3):
+                with project._hash_lock:
+                    project._hash_cache.clear()
+                for p in files[:3]:
+                    project.file_sha256(p)
+                # Touch f0 so f1 becomes LRU.
+                project.file_sha256(files[0])
+                project.file_sha256(files[3])
+                with project._hash_lock:
+                    cached_paths = {key[0] for key in project._hash_cache}
+                self.assertEqual(len(cached_paths), 3)
+                self.assertIn(str(files[0]), cached_paths)
+                self.assertNotIn(str(files[1]), cached_paths)
+
+    def test_shelf_reads_record_text_hits_cache_across_separate_opens(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "record.json"
+            p.write_text('{"ok": true}\n')
+            with shelf_reads.reading(True):
+                first = shelf_reads.record_text(p, 1024)
+                with mock.patch.object(shelf_reads, "_regular_text", side_effect=AssertionError("expected cache hit")):
+                    second = shelf_reads.record_text(p, 1024)
+            self.assertEqual(first, second)
+
+    def test_chat_kind_skips_exclusive_lock_for_already_recorded_chat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reg = store.RegistryStore(Path(tmp))
+            first = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "gbstudio", max_kept=10)
+            self.assertEqual(first, "gbstudio")
+            with mock.patch.object(reg, "locked", side_effect=AssertionError("should not lock on fast path")):
+                second = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "gbdk", max_kept=10)
+            self.assertEqual(second, "gbstudio")
+
+    def test_snapshots_persist_digests_and_incremental_tool_counts_update(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "snaps"
+            root = Path(tmp) / "game"
+            root.mkdir()
+            (root / "a.txt").write_bytes(b"hello world" * 1000)
+            taken = snapshots.take(base, "game1", root, now_ms=1000)
+            self.assertTrue(taken["created"])
+            meta = json.loads((base / "game1" / "1000" / "snapshot.json").read_text())
+            self.assertIn("digests", meta)
+            self.assertIn("a.txt", meta["digests"])
+
+            batch = batches.create(
+                "req-1",
+                {"id": "p1", "title": "Prompt", "text": "Make a game"},
+                [{"provider": "p", "model": "m"}],
+                "medium",
+                50,
+                kind="gbstudio",
+            )
+            folder = batch["runs"][0]["folder"]
+            batches.write_run(batch["id"], folder, batches.RUN, {"started": 1})
+            batches.append_event(batch["id"], folder, {"tool": "t1", "status": "ok"})
+            self.assertEqual(batches.tool_counts(batch["id"], folder), ({"t1": 1}, 0))
+            batches.append_event(batch["id"], folder, {"tool": "t1", "status": "error"})
+            batches.append_event(batch["id"], folder, {"tool": "t2", "status": "ok"})
+            self.assertEqual(batches.tool_counts(batch["id"], folder), ({"t1": 2, "t2": 1}, 1))

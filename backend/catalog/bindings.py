@@ -165,6 +165,16 @@ def _keep_newest(records: dict, most: int) -> None:
 def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int) -> str | None:
     """What a chat with no game and no New Game record makes: the kind ``kind()`` names the first time it is asked,
     kept for that chat in ``chatKinds``. None for a chat that has a game or a New Game record."""
+    # Unlocked fast path: already bound or already recorded chats never need the exclusive games.lock.
+    try:
+        fast = registry.load()
+        if _binding_in(fast, profile, {stored})[0] is not None:
+            return None
+        existing = _kept_in(fast, profile, {stored})
+        if existing is not None:
+            return new_game_kind(existing)
+    except OSError:
+        pass
     with registry.locked():
         data = registry.load()
         if _binding_in(data, profile, {stored})[0] is not None:

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import os
+from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
-from functools import lru_cache
 from pathlib import Path
 from stat import S_ISREG
+import threading
 
 _active = ContextVar("shelf_reads", default=False)
 _MAX_TEXT_BYTES = 16 * 1024
@@ -49,7 +50,25 @@ def _regular_text(path: Path, limit: int, revision: tuple[int, ...], directory: 
     return value.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
-_cached_text = lru_cache(maxsize=1024)(_regular_text)
+_TEXT_CACHE_LOCK = threading.Lock()
+_TEXT_CACHE: OrderedDict[tuple[Path, int, tuple[int, ...]], str] = OrderedDict()
+_TEXT_CACHE_MAX = 1024
+
+
+def _cached_text(path: Path, limit: int, revision: tuple[int, ...], directory: int | None = None) -> str:
+    key = (path, limit, revision)
+    with _TEXT_CACHE_LOCK:
+        cached = _TEXT_CACHE.get(key)
+        if cached is not None:
+            _TEXT_CACHE.move_to_end(key)
+            return cached
+    text = _regular_text(path, limit, revision, directory)
+    with _TEXT_CACHE_LOCK:
+        _TEXT_CACHE[key] = text
+        _TEXT_CACHE.move_to_end(key)
+        while len(_TEXT_CACHE) > _TEXT_CACHE_MAX:
+            _TEXT_CACHE.popitem(last=False)
+    return text
 
 
 def read_text(path: Path, info: os.stat_result | None = None) -> str:

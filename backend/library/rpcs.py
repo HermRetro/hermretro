@@ -189,7 +189,7 @@ def rpc_game_build_status(ctx):
             entry = entries[identifier]
             last = shelf.last_build(entry)
             with shelf_reads.reading(summary):
-                artifacts, built = shelf.artifacts_for(root, last, require_web_rom=True)
+                artifacts, built = shelf.artifacts_for(root, last, require_web_rom=True, shelf_listing=summary)
                 state = shelf.build_state(root, last, artifacts, built, walk=False)
                 game = {
                     **shelf.game_details(entry, identifier, root, artifacts, state),
@@ -287,10 +287,17 @@ def rpc_presentations(ctx):
             here = host.profile_identity()
             listed = []
             registry = host.registry()
-            for item in registry.presentations(since)[-20:]:
+            snapshot = registry.load()
+            entries = snapshot["games"]
+            presentations_list = [
+                item
+                for item in snapshot["presentations"]
+                if since is None or catalog.project.timestamp(item.get("t")) > since
+            ]
+            for item in presentations_list[-20:]:
                 owner = item.get("profile")
                 ids = [value for value in (item.get("sessionId"), item.get("conversationId")) if value]
-                kind, bound = registry.binding_for(owner, ids) if ids else (None, None)
+                kind, bound = registry.binding_for(owner, ids, snapshot=snapshot) if ids else (None, None)
                 shown = {
                     "gameId": item["gameId"],
                     "title": item.get("title"),
@@ -299,7 +306,9 @@ def rpc_presentations(ctx):
                     "profile": _profile_name(owner) if owner else None,
                     "thisProfile": owner == here if owner else None,
                 }
-                if _has_chat(item["gameId"]):  # a game without its source is shown with no chat to open
+                entry = entries.get(item["gameId"])
+                game_root = shelf.registered_root(entry) if entry is not None else None
+                if game_root is not None and ownership.chat_allowed(game_root):
                     shown["sessionId"] = item.get("sessionId")
                     shown["conversationId"] = item.get("conversationId")
                     shown["buildConversation"] = kind == "game" and bound.get("id") == item["gameId"]

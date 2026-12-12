@@ -18,6 +18,7 @@ from pathlib import Path
 from .. import catalog
 from ..system.locks import file_lock, history_lock
 from ..system.host import clone_file, ignores_case, supports_file_clone
+from . import clone_source
 from .build_refs import build_history, public_snapshot, record_build
 from .restore_files import (
     Digest,
@@ -301,7 +302,7 @@ def _saved_files_unchanged(folder: Path, previous: SavedSnapshot) -> bool:
     return True
 
 
-def _clone_snapshot_file(previous: SavedSnapshot, relative: str, target: Path) -> bool:
+def _clone_snapshot_file(previous: SavedSnapshot, relative: str, target: Path, expected: Digest) -> bool:
     source = previous.files[relative]
     stamp, _ = previous.stamps[relative]
     try:
@@ -313,9 +314,24 @@ def _clone_snapshot_file(previous: SavedSnapshot, relative: str, target: Path) -
         if not stat.S_ISREG(info.st_mode) or file_stamp(info) != stamp or not clone_file(handle.fileno(), target):
             return False
         if file_stamp(os.fstat(handle.fileno())) == stamp:
-            return True
-    target.unlink()
+            try:
+                if file_digest(target, expected[0]) == expected:
+                    return True
+            except OSError:
+                pass
+    target.unlink(missing_ok=True)
     return False
+
+
+def _clone_candidates(source: Path, game: str, identity: str | None) -> SavedSnapshot | None:
+    meta = _read_meta(source)
+    if meta is None or meta.get("game") != game or meta.get("reason") not in REASONS or other_game(meta, identity):
+        return None
+    if meta.get("digests") is not None and meta.get("stamps") is not None:
+        return clone_source.clone_candidates(
+            source, meta, files_dir_name=FILES, walk_fn=walk, fingerprint_fn=_fingerprint, snapshot_cls=SavedSnapshot
+        )
+    return _read_previous(source, game, identity)
 
 
 def _take_locked(
@@ -379,9 +395,11 @@ def _take_locked(
             and any(size >= MIN_CLONE_BYTES for size, _ in digests.values())
             and supports_file_clone(partial)
         ):
-            previous = previous or _read_previous(folder / newest, game, identity)
+            previous = previous or _clone_candidates(folder / newest, game, identity)
         else:
             previous = None
+        cloned: set[str] = set()
+        staged_stamps: dict[str, list[int]] = {}
         for relative, source in files.items():
             target = partial / FILES / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -390,13 +408,16 @@ def _take_locked(
                 previous is not None
                 and expected[0] >= MIN_CLONE_BYTES
                 and expected == previous.digests.get(relative)
-                and _clone_snapshot_file(previous, relative, target)
+                and _clone_snapshot_file(previous, relative, target, expected)
             ):
+                cloned.add(relative)
+                staged_stamps[relative] = list(file_stamp(target.lstat()))
                 continue
             with target.open("xb") as writer:
                 stamp = observed[relative][0]
                 if file_digest(source, expected[0], writer, expected_stamp=stamp) != expected:
                     raise OSError(f"{relative} changed during the snapshot operation")
+            staged_stamps[relative] = list(file_stamp(target.lstat()))
         meta = {
             "at": at,
             "game": game,
@@ -405,6 +426,8 @@ def _take_locked(
             "bytes": total,
             "reason": reason,
             "fingerprint": fingerprint,
+            "digests": {rel: [size, sha] for rel, (size, sha) in digests.items()},
+            "stamps": staged_stamps,
             "builds": [],
         }
         if from_id:
@@ -417,8 +440,17 @@ def _take_locked(
         staged = walk(partial / FILES, stored=True)
         # Compare the names enumerated on the destination filesystem. Looking up each source name
         # separately could succeed through a case-insensitive alias to a different destination entry.
-        if staged.keys() != files.keys() or _measure(staged)[1] != digests:
+        if staged.keys() != files.keys():
             raise OSError("The staged snapshot does not match the project files")
+        if reason == "backup":
+            if _measure(staged)[1] != digests:
+                raise OSError("The staged snapshot does not match the project files")
+        else:
+            changed_staged = {
+                rel: path for rel, path in staged.items() if list(file_stamp(path.lstat())) != staged_stamps[rel]
+            }
+            if changed_staged and _measure(changed_staged)[1] != {rel: digests[rel] for rel in changed_staged}:
+                raise OSError("The staged snapshot does not match the project files")
         _check_tree(root, files, observed, live=live)
         if directory_id(partial.lstat()) != stage_id or directory_id((partial / FILES).lstat()) != files_id:
             raise OSError("The staged snapshot folder changed")

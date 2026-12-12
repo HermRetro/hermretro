@@ -44,7 +44,7 @@ def previous(root: Path) -> dict | None:
         or kept.get("canonical") != kept_install["source"].get("canonical")
         or kept.get("mode") != record["mode"]
         or kept_install["mode"] != record["mode"]
-        or play.verified(folder) is None
+        or play.verified_meta(folder) is None
     ):
         return None
     return {

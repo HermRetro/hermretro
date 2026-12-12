@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextvars
 import logging
 import os
+import secrets
 import shutil
 import threading
 from collections.abc import Callable, Iterator
@@ -144,6 +145,7 @@ def _finish(batch: str, entry: dict, gateway) -> bool | None:
     if not gone:
         logger.warning("benchmark: the chats of the deleted batch %s are not all gone yet", batch)
         return False
+    staged_name: str | None = None
     with store.locked(change=True) as home:
         assert home is not None
         record = deletions.read(home)
@@ -156,7 +158,9 @@ def _finish(batch: str, entry: dict, gateway) -> bool | None:
             parent = None  # no batch folder at all: a factory reset emptied the store
         if parent is not None:
             try:
-                shutil.rmtree(batch, dir_fd=parent)
+                candidate = f".removing-{batch}-{secrets.token_hex(6)}"
+                os.rename(batch, candidate, src_dir_fd=parent, dst_dir_fd=parent)
+                staged_name = candidate
             except FileNotFoundError:
                 pass
             finally:
@@ -164,6 +168,22 @@ def _finish(batch: str, entry: dict, gateway) -> bool | None:
         record["pending"].pop(batch)
         record["gone"].append(batch)
         deletions.write(home, record)
+    if staged_name is not None:
+        home_fd = store.open_folder(create=False)
+        if home_fd is not None:
+            try:
+                parent = batches.sub(home_fd, batches.BATCHES)
+            except StoreError:
+                parent = None
+            finally:
+                os.close(home_fd)
+            if parent is not None:
+                try:
+                    shutil.rmtree(staged_name, dir_fd=parent)
+                except FileNotFoundError:
+                    pass
+                finally:
+                    os.close(parent)
     return True
 
 

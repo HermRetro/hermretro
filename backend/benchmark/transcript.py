@@ -35,7 +35,7 @@ def _text(text: str, room: int) -> str:
     return text if len(text) <= room else text[:room] + "…"
 
 
-def _preview(value, room: int, longest: int = MAX_PART):
+def _preview_sized(value, room: int, longest: int = MAX_PART) -> tuple[object, int]:
     if isinstance(value, str):
         parsed = None
         if len(value) > longest:
@@ -44,22 +44,36 @@ def _preview(value, room: int, longest: int = MAX_PART):
             except ValueError:
                 pass
         if isinstance(parsed, dict | list):
-            shown = _preview(parsed, room, longest)
-            return value if shown == parsed else json.dumps(shown, ensure_ascii=False)
-        return _text(value, min(longest, room))
+            shown, _ = _preview_sized(parsed, room, longest)
+            out = value if shown == parsed else json.dumps(shown, ensure_ascii=False)
+            return out, _size(out)
+        out = _text(value, min(longest, room))
+        return out, _size(out)
     if not isinstance(value, dict | list):
-        return value
-    shown, used = {} if isinstance(value, dict) else [], 0
-    for key, item in value.items() if isinstance(value, dict) else enumerate(value):
+        return value, _size(value)
+    if isinstance(value, dict):
+        shown: dict = {}
+        used = 0
+        for key, item in value.items():
+            if used >= room:
+                break
+            part, part_size = _preview_sized(item, room - used, longest)
+            used += part_size + _size(key) + 1
+            shown[key] = part
+        return shown, used + 2
+    shown_list: list = []
+    used = 0
+    for index, item in enumerate(value):
         if used >= room:
             break
-        part = _preview(item, room - used, longest)
-        used += _size(part) + _size(key) + 1
-        if isinstance(shown, dict):
-            shown[key] = part
-        else:
-            shown.append(part)
-    return shown
+        part, part_size = _preview_sized(item, room - used, longest)
+        used += part_size + _size(index) + 1
+        shown_list.append(part)
+    return shown_list, used + 2
+
+
+def _preview(value, room: int, longest: int = MAX_PART):
+    return _preview_sized(value, room, longest)[0]
 
 
 def _calls(message: dict) -> list[dict]:
