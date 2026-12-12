@@ -90,6 +90,16 @@ class Transcript(unittest.TestCase):
         self.assertEqual(last["content"][0]["type"], "text")
         self.assertTrue(last["content"][0]["text"].endswith("…"))
 
+    def test_serialized_reasoning_with_escapes_keeps_its_whole_summary(self):
+        details = [{"summary": "Plan the map.\n" * 1300}]
+        serialized = json.dumps(details)
+        self.assertLess(len(serialized), transcript.MAX_WORDS)
+        self.assertGreater(transcript._size(serialized), transcript.MAX_WORDS)
+        self.messages[-1]["reasoning_details"] = serialized
+        self.end()
+        last = transcript.read(self.id, self.folder)["transcript"]["messages"][-1]
+        self.assertEqual(json.loads(last["reasoning_details"]), details)
+
     def test_formatted_tool_result_is_compacted_and_marked_cut(self):
         formatted = json.dumps([1] * 2000, indent=2)
         self.messages[1]["content"] = formatted

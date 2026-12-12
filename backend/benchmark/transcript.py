@@ -181,7 +181,7 @@ def _shown(message: dict, calls: list[tuple[str, dict]], answered: str | None, c
     for key in WORDS if answered is None else WORDS[:-1]:
         if key in shown:
             value = shown[key]
-            if isinstance(value, str) and key != "reasoning_details":
+            if isinstance(value, str) and (key != "reasoning_details" or len(value) <= MAX_WORDS):
                 shown[key] = value if len(value) <= MAX_WORDS else value[:MAX_WORDS] + "…"
             else:
                 shown[key] = _preview(value, MAX_WORDS, MAX_WORDS)
