@@ -39,7 +39,7 @@ def required_release(apple: str, compare=False) -> set[str]:
 def required_linux(baseline: str) -> set[str]:
     return {
         "What the change needs",
-        "Unit and engine tests (Python 3.11)",
+        "Unit tests (Python 3.11)",
         "Unit and engine tests (Python 3.14)",
         "Bundle, lint and page",
         "Install scan",
