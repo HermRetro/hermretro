@@ -16,7 +16,7 @@ export function allowedDraft(catalog, pick) {
 }
 
 export function requireDraftRoute(catalog, pick) {
-  if (!studioTarget() || catalog?.owner !== routingVisit() || catalog.source !== studioConnection() || catalog.revision !== routeRevisions.get() ||
+  if (!studioTarget() || !catalog?.latest() || catalog.owner !== routingVisit() || catalog.source !== studioConnection() || catalog.revision !== routeRevisions.get() ||
       catalog.studio !== ambientStudioRevision.get() || !allowedDraft(catalog, pick)) {
     throw new Error('Choose an available studio model.')
   }

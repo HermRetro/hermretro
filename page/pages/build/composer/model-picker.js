@@ -164,7 +164,10 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
         'aria-haspopup': 'dialog',
         className: `cs-b-mp-chip${open ? ' open' : ''}${signedOut ? ' warn' : ''}`,
         disabled,
-        onClick: () => setOpen(!open),
+        onClick: () => {
+          if (!open && options?.data && !options.isFetching) void options.refetch?.({ cancelRefetch: false })
+          setOpen(!open)
+        },
         title: shown.model ? `${shown.model} · ${current?.name ?? shown.provider ?? ''}` : 'Model and effort',
         type: 'button',
         children: [
@@ -225,7 +228,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
 }
 
 export function ChatModelPicker({ ctx, stored, chat, disabled }) {
-  const options = useModelOptions(chat?.runtime ?? null)
+  const options = useModelOptions(chat?.runtime ?? null, Boolean(chat?.runtime))
 
   return jsx(ModelPicker, {
     ctx,

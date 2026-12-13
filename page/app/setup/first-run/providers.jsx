@@ -1,6 +1,7 @@
 import { host, useEffect, useQueryClient, useRef, useState } from '#sdk'
 import { ID, providerSettings } from '#app/ids.js'
 import { savedDraftModel, saveDraftModel, signedInProviders } from '#app/models/default.js'
+import { useModelReturn } from '#app/models/options.js'
 import { ambientConnection } from '#app/routing.js'
 import { bindingCurrent, restartNeeded, RESTART_TO_LOAD, studioModels } from './route.js'
 import { ProviderDefaults } from './provider-defaults.jsx'
@@ -40,6 +41,7 @@ export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
       if (read === cycle.current) setBusy(false)
     }
   }
+  useModelReturn(!busy && !saving && !restart && ready, () => load(true))
   useEffect(() => {
     void load(false)
     return () => { cycle.current++ }
@@ -51,7 +53,10 @@ export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
     setError('')
     try {
       selectModel?.(pick)
-      if (pick) saveDraftModel(ctx, pick)
+      if (pick) {
+        saveDraftModel(ctx, pick)
+        if (settings) void client.invalidateQueries({ queryKey: [ID, 'models', binding.route?.connectionId ?? ambientConnection()] })
+      }
       if (request) await request('finish_models', { session, operation: binding.data.operation, snapshot: binding.data.snapshot })
       if (attempt !== cycle.current || !bindingCurrent(binding)) return
       onDone()

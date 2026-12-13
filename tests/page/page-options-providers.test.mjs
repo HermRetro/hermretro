@@ -9,9 +9,11 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
 
   const first = { ...scenario.firstRun, state: 'ready', image_decision: 'set', snapshot: 's1', operation: 'op1' }
   scenario.firstRun = first
+  let connected = true
   const lookups = []
   scenario.byMethod['model.options'] = params => {
     lookups.push(params)
+    if (!connected) return { providers: [] }
     const slug = params.refresh ? 'new-plugin' : 'earlier'
     return { providers: [{ slug, authenticated: true, models: ['one'] }, { slug: 'inactive', authenticated: false, models: ['two'] }] }
   }
@@ -32,6 +34,20 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   })
   await click('Manage in Hermes')
   check('the handoff names the studio', () => assert.match(scenario.navigations.at(-1), /agentProfile=hermretro/))
+  Object.defineProperty(doc, 'visibilityState', { value: 'visible' })
+  const focus = async () => {
+    await act(async () => { dom.window.dispatchEvent(new dom.window.Event('focus')) })
+    await settle()
+  }
+  connected = false
+  await focus()
+  check('returning from sign-out clears unavailable choices', () => {
+    assert.ok(!provider())
+    assert.match(doc.body.textContent, /No studio models available/)
+  })
+  connected = true
+  await focus()
+  check('returning from sign-in restores the available plugin', () => assert.equal(provider().value, 'new-plugin'))
   await click('Use for new games')
   await settle()
   check('only model names are stored', () => assert.deepEqual(scenario.storage.buildModel, {provider: 'new-plugin', model: 'one'}))

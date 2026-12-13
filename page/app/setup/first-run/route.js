@@ -1,7 +1,8 @@
 import { host } from '#sdk'
 import { describeRequestError } from '#app/backend.js'
 import { STUDIO_PROFILE } from '#app/ids.js'
-import { routeProfile, routeStillPresent, routingVisit, routeRevisions } from '#app/routing.js'
+import { verifiedStudio } from '#app/returning.js'
+import { currentRouting, routeProfile, routeStillPresent, routingVisit, routeRevisions } from '#app/routing.js'
 import { RPC_FIRST_RUN, RPC_STATUS } from '#app/rpc.js'
 
 export const RESTART_TO_LOAD = 'Restart Hermes to load the updated plugin.'
@@ -39,15 +40,39 @@ export async function restartNeeded(binding) {
   return Boolean((await requestAt(binding, RPC_STATUS, { sync: false, restart_only: true })).restart_needed)
 }
 
-export async function readFirstRun(owner) {
+// Reopening a recently verified studio can ask both profiles at once. A descriptor
+// only names the destination. Neither remembered data nor one live reply is sufficient.
+function returningProbe(local, previous) {
+  const { owner, revision } = local
+  const route = previous?.route
+  const discovery = currentRouting()
+  if (!route?.connectionId || route.connectionId !== (owner.connectionId ?? 'local') ||
+      previous.owner !== owner || previous.revision !== revision || !verifiedStudio(previous) ||
+      discovery.selection?.route !== route) return null
+  const binding = { owner, revision, route }
+  return requestAt(binding, RPC_FIRST_RUN, {}, 5_000).then(data => {
+    if (!bindingCurrent(binding) || discovery !== currentRouting() || discovery.selection?.route !== route ||
+        revision !== routeRevisions.get() || !verifiedStudio({ route, data })) return null
+    return { ...binding, data }
+  }).catch(() => null)
+}
+
+export async function readFirstRun(owner, previous) {
   const revision = routeRevisions.get()
   const local = { owner, revision, route: null }
+  const probe = returningProbe(local, previous)
   let ambient
   try {
     ambient = await requestAt(local, RPC_FIRST_RUN)
     if (ambient.studio_route || ['welcome', 'conflict'].includes(ambient.state)) return { ...local, data: ambient }
   } catch (error) {
     if (!describeRequestError(error).notLoaded) throw error
+  }
+  if (probe && ambient?.state === 'connect' && ambient.completed && ambient.profile_state === 'owned') {
+    const studio = await probe
+    if (studio && bindingCurrent(studio) && currentRouting().selection?.route === studio.route &&
+        ['installation', 'session', 'operation', 'snapshot'].every(key =>
+          ambient[key] === studio.data[key] && ambient[key] === previous.data[key])) return studio
   }
   const routes = typeof host.profileRoutes === 'function' ? await host.profileRoutes() : []
   const candidates = (routes ?? []).filter(route => !route?.connectionId || route.connectionId === (owner.connectionId ?? 'local'))
