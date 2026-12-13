@@ -1,0 +1,240 @@
+"""Offline rehearsal of slow runners, corrupt restores, retries and incomplete releases."""
+
+import io
+import json
+import os
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from tests.acceptance import progress, repeatable
+from tests.support import isolated_home
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/ci"))
+import coverage_ids
+import performance
+import toolchain_cache
+
+
+def job(name="Intel unit 1/2", status="success", start="00:01:00", end="00:02:00"):
+    return dict(
+        id=1,
+        name=name,
+        head_sha="abc",
+        conclusion=status,
+        steps=[],
+        created_at="2026-01-01T00:00:00Z",
+        started_at=f"2026-01-01T{start}Z",
+        completed_at=f"2026-01-01T{end}Z",
+    )
+
+
+class Rehearsal(unittest.TestCase):
+    def test_retry_copied_jobs_and_a_real_recovery(self):
+        original = job()
+        failure = job("Intel / acceptance", "failure")
+        retry = job("Intel / acceptance", start="00:05:00", end="00:30:00")
+        copied = dict(original, id=30, created_at="2026-01-01T00:03:00Z")
+        rows = performance.executions({1: [original, failure], 2: [copied, retry]})
+        self.assertEqual([r["status"] for r in rows], ["success", "failure", "recovered"])
+        self.assertEqual(rows[0]["queue"], 60)
+        self.assertIsNone(performance.executions({2: [copied]})[0]["queue"])
+        performance.assess(rows, {retry["name"]: [200, 201, 900]}, {})
+        self.assertEqual(rows[-1]["median"], 201)
+        self.assertEqual(rows[-1]["flags"], ["over budget", "regression", "passed on retry"])
+        self.assertEqual(performance.timeline(rows, original["created_at"])[-1]["attempt"], 2)
+
+    def test_history_excludes_retries_failures_and_other_repositories(self):
+        repo = "owner/repo"
+        runs = [
+            dict(
+                id=i,
+                head_repository={"full_name": repo},
+                run_attempt=1,
+                conclusion="success",
+            )
+            for i in range(1, 6)
+        ]
+        runs[0]["run_attempt"] = 2
+        runs[1]["conclusion"] = "failure"
+        runs[2]["head_repository"] = None
+        failed = dict(job(status="failure"), steps=[dict(name="Set up job", conclusion="failure")])
+        with (
+            patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REPOSITORY=repo),
+            patch.object(performance, "api", return_value={"workflow_runs": runs}),
+            patch.object(
+                performance,
+                "attempt_jobs",
+                side_effect=lambda n, _: [failed if n == 2 else job()],
+            ),
+        ):
+            samples, incidents = performance.baseline("ci", 5)
+        self.assertEqual(samples, {job()["name"]: [60]})
+        rows = performance.executions({1: [failed]})
+        performance.assess(rows, samples, incidents)
+        self.assertIsNone(rows[0]["median"])
+        self.assertIn("repeated infrastructure failure", rows[0]["flags"])
+
+    def test_attempt_pages_and_escaped_report(self):
+        with patch.object(
+            performance,
+            "api",
+            side_effect=[
+                {"total_count": 2, "jobs": [job("<script>")]},
+                {"total_count": 2, "jobs": [job()]},
+            ],
+        ):
+            rows = performance.executions({1: performance.attempt_jobs(1, 1)})
+        self.assertEqual(len(rows), 2)
+        performance.assess(rows, {}, {})
+        with redirect_stdout(io.StringIO()):
+            report = performance.render(rows, job()["created_at"])
+        self.assertNotIn("<script>", report)
+        self.assertIn("&lt;script&gt;", report)
+
+    def test_earlier_coverage_requires_the_original_success_on_the_same_sha(self):
+        name = "Intel / Broker acceptance (macos-15-intel, repeat)"
+        original = job(name)
+        copied = dict(original, id=99)
+
+        def producer(history):
+            return coverage_ids.producers(history, "macos-15-intel", ["repeat"], "abc")
+
+        self.assertEqual(producer({1: [original], 2: [copied]}), {"repeat": 1})
+        self.assertEqual(producer({1: [original], 2: [job(name, start="00:01:10")]}), {"repeat": 2})
+        for broken in (
+            [],
+            [original, original],
+            [dict(original, head_sha="def")],
+            [dict(original, conclusion="failure")],
+        ):
+            with self.assertRaises(ValueError):
+                producer({1: broken})
+
+    @patch.dict(os.environ, GITHUB_RUN_ID="42", GITHUB_SHA="abc")
+    def test_equal_incomplete_suites_and_wrong_attempts_cannot_pass(self):
+        manifest = json.loads((ROOT / "tools/ci/acceptance_ids.json").read_text())
+        ids = manifest["startup"].split() + manifest["repeat"].split()
+        report = dict(
+            run="42",
+            sha="abc",
+            platform=["darwin", "x86_64"],
+            part="repeat",
+            attempt=1,
+            groups=["repeat"],
+            checks=[{"id": i} for i in ids],
+        )
+
+        def verify(data):
+            coverage_ids.validate(data, "macos-15-intel", "repeat", 1)
+
+        verify(report)
+        for changes in (
+            dict(run="43"),
+            dict(attempt=2),
+            dict(part="author"),
+            dict(groups=["author"]),
+            dict(sha="def"),
+            dict(checks=report["checks"][:-1]),
+            dict(checks=report["checks"] * 2),
+        ):
+            with self.assertRaises(ValueError):
+                verify({**report, **changes})
+
+
+class Compile(unittest.TestCase):
+    def setUp(self):
+        self.root = isolated_home(self).base
+        self.log = progress.Progress(self.root)
+        self.log.intel = True
+        self.enterContext(patch.dict(os.environ, GITHUB_RUN_ATTEMPT="1"))
+
+    def test_prior_output_never_authorizes_a_failed_build(self):
+        path = self.root / "old.gb"
+        path.write_bytes(b"previous")
+        result = {
+            "outputPath": str(path),
+            "rom": {"sha256": repeatable.sha256(path)},
+            "success": False,
+        }
+        with (
+            patch.dict(os.environ, HERMRETRO_STOP_DEPENDENTS="false"),
+            patch.object(repeatable, "sha256") as digest,
+        ):
+            self.assertEqual(repeatable.current_rom(result, self.root, "outputPath"), (None, None))
+            digest.assert_not_called()
+        with patch.dict(os.environ, HERMRETRO_STOP_DEPENDENTS="true"):
+            with self.assertRaisesRegex(AssertionError, "incomplete"):
+                repeatable.current_rom(result, self.root, "outputPath")
+            result["success"] = True
+            self.assertEqual(repeatable.current_rom(result, self.root, "outputPath")[0], str(path))
+            path.write_bytes(b"different")
+            with self.assertRaisesRegex(AssertionError, "identity"):
+                repeatable.current_rom(result, self.root, "outputPath")
+
+    def test_successful_cold_samples_only_and_explicit_timeouts_win(self):
+        reply = {"success": True, "cached": False, "stderr": "private details"}
+        call = Mock(return_value={"result": {"structuredContent": reply}})
+        measure = self.log.observe(call)
+
+        def invoke(**extra):
+            measure(None, None, "web_build", dict(force=True, **extra))
+            return call.call_args.args[3].get("timeoutMs")
+
+        self.assertEqual(invoke(timeoutMs=600000), 600000)
+        self.assertEqual(invoke(timeoutMs=1000), 1000)
+        with patch.dict(reply, cached=True):
+            self.assertEqual(invoke(), 240000)
+        with patch.dict(reply, success=False, diagnostics=[{"code": "BUILD_TIMEOUT"}]):
+            invoke()
+        with patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2"):
+            invoke()
+        self.assertFalse(self.log.samples)
+        for _ in range(3):
+            invoke()
+        self.assertEqual(self.log.limit(), 180000)
+        self.log.samples.extend([80000] * 7)
+        self.assertEqual(self.log.limit(), 240000)
+        self.log.samples.extend([400000] * 4)
+        self.assertEqual(self.log.limit(), 300000)
+        self.log.intel = False
+        self.assertIsNone(invoke())
+        self.assertIn("timeout", self.log.path.read_text())
+        self.assertNotIn("private details", self.log.path.read_text())
+        self.assertEqual(
+            progress.outcome({"execution": {"child": {"stopReason": "timeout"}}}),
+            "timeout",
+        )
+
+    def test_corrupt_install_is_never_prepared(self):
+        folder = self.root / "hermretro-deps"
+        tool = folder / "toolchain" / "compiler"
+        tool.parent.mkdir(parents=True)
+        tool.write_bytes(b"first")
+        link = tool.with_name("link")
+        link.symlink_to("compiler")
+        env = dict(
+            HERMRETRO_DEPS_ROOT=str(folder),
+            RUNNER_TEMP=str(self.root),
+            TOOLCHAIN_CACHE_ID="v2",
+            CACHE_HIT="true",
+            GITHUB_STEP_SUMMARY=str(self.root / "summary"),
+            GITHUB_ENV=str(self.root / "env"),
+            GITHUB_OUTPUT=str(self.root / "out"),
+        )
+        with patch.dict(os.environ, env):
+            toolchain_cache.main("seal")
+            self.assertTrue(toolchain_cache.check(folder, "v2"))
+            self.assertFalse(toolchain_cache.check(folder, "old"))
+            tool.write_bytes(b"other")
+            self.assertFalse(toolchain_cache.check(folder, "v2"))
+            tool.write_bytes(b"first")
+            tool.chmod(0o755)
+            self.assertFalse(toolchain_cache.check(folder, "v2"))
+            with redirect_stdout(io.StringIO()):
+                toolchain_cache.main("verify")
+            self.assertIn("hermretro-cold", Path(env["GITHUB_ENV"]).read_text())
+            self.assertIn("rejected", Path(env["GITHUB_OUTPUT"]).read_text())

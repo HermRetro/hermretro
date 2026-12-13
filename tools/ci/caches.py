@@ -7,8 +7,7 @@ toolchain cache is about 0.5 GB for each system, and every new key saves another
 out the one a run needs and that run installs the toolchain afresh. Two kinds go:
 
 - The older toolchain caches of `dev` and `main`: the newest two of each system on each branch stay. A run restores
-  its exact key or, through `restore-keys`, the newest the same installer made (`integration.yml`), so an older one
-  of the same installer is never read again. The two are the newest whatever installer made them: a pull request
+  its exact installer and runtime key. The two are the newest whatever installer made them: a pull request
   that goes back to an earlier installer finds no cache and installs afresh.
 - Every cache of a closed pull request. A pull request's runs save caches only that pull request can read
   (`refs/pull/<n>/merge`).
@@ -31,7 +30,7 @@ from typing import NamedTuple
 
 BRANCHES = ("refs/heads/dev", "refs/heads/main")
 PULL = re.compile(r"refs/pull/(\d+)/merge")
-# integration.yml's key: toolchain-v1-<OS>-<arch>-<installer hash>-<contract hash> (one hash before the two split).
+# v2 has one combined digest. Also recognize older keys with a separate contract hash.
 TOOLCHAIN = re.compile(r"toolchain-v\d+-([A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9a-f]+(?:-[0-9a-f]+)?")
 KEEP = 2
 

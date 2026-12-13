@@ -24,7 +24,8 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: "24"
-        cache: npm
+        package-manager-cache: false
+        cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
         cache-dependency-path: tools/npm/package-lock.json
     # The repository unit tests use tools/npm's pinned packages. The engine's build tools let
     # tests/tools/engine/test_engine_bundle.py build a small engine, and the engine check builds and tests
@@ -37,7 +38,7 @@ runs:
     # fresh checkout does not have: by file size, an Intel runner's processes ended between 115 and 327 seconds.
     # So a system's times are kept in a cache: each week's first passing run on dev that recorded any saves them
     # (Python 3.11 records none and deals by another Python's), and a run reads the newest. Only dev and pull
-    # requests into it can read dev's cache: a run started by hand on another branch or a tag deals by file size.
+    # requests into it can read dev's cache: split runs use committed weights when this cache is missing.
     - name: Recorded times' cache key
       id: times
       shell: bash

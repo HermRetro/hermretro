@@ -6,12 +6,14 @@ needs (the suite's time on a CI runner is close to its limit)."""
 
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
 
 from tests.acceptance.checkpoints import signature_bytes
 from tests.acceptance.fixture import structured
+from tests.acceptance.progress import compiled, outcome
 from tests.support import encode_png
 
 WINDOWS = sys.platform == "win32"
@@ -45,30 +47,27 @@ def build(client, root: Path) -> dict:
     """A ROM build of the project at root, refused when its ROM lands anywhere else."""
     refused = select(client, root)
     built = refused or structured(client.call(OWNER_R, "rom_build", {}))
-    rom = built.get("outputPath")
-    if rom and not Path(rom).resolve().is_relative_to(root.resolve()):
-        built = {"error": f"built {rom}, not in {root}"}
-        rom = None
-    return {"sha256": sha256(rom), "signature": signature_bytes(rom), **built}
+    rom, digest = current_rom(built, root, "outputPath")
+    return {**built, "success": bool(digest), "sha256": digest, "signature": signature_bytes(rom)}
 
 
-def compiled(built: dict) -> dict | None:
-    """How many of GB Studio's engine files and of the game's generated ones (``src/data``) a build compiled, from
-    its log (GB Studio's verbose "Compiling: " lines)."""
-    log = built.get("logPath")
-    if not log or not Path(log).is_file():
-        return None
-    lines = [line for line in Path(log).read_text(errors="replace").splitlines() if line.startswith("Compiling: ")]
-    game = sum(line.startswith("Compiling: src/data/") for line in lines)
-    return {"engine": len(lines) - game, "game": game}
+def current_rom(built, root, key):
+    # A failed build may deliberately preserve yesterday's output at the same path.
+    path = built.get(key)
+    if built.get("success") is True and path and Path(path).resolve().is_relative_to(root.resolve()):
+        digest = sha256(path)
+        identity = built.get("rom") if key == "outputPath" else (built.get("exportIdentity") or {}).get("rom")
+        if digest and identity and digest == identity.get("sha256"):
+            return path, digest
+    if os.getenv("HERMRETRO_STOP_DEPENDENTS") == "true":
+        reason = outcome(built) if not built.get("success") else "invalid ROM identity"
+        raise AssertionError(f"repeatability prerequisite failed ({reason}), remaining checks incomplete")
+    return None, None
 
 
 def web_rom(client, root: Path) -> str | None:
-    if select(client, root):
-        return None
-    built = structured(client.call(OWNER_R, "web_build", {"force": True}))
-    rom = built.get("romPath")
-    return sha256(rom) if rom and Path(rom).resolve().is_relative_to(root.resolve()) else None
+    built = select(client, root) or structured(client.call(OWNER_R, "web_build", {"force": True}))
+    return current_rom(built, root, "romPath")[1]
 
 
 def check_swapped_constants(suite, client, copy: Path):

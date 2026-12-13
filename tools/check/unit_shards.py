@@ -1,5 +1,5 @@
 """A module never runs in two shards, so a module that patches process-wide state is as alone in its shard as in a
-single process. The parts of `--unit-part K/N` are dealt by file size alone, which every machine reads the same, so a
+single process. The parts of `--unit-part K/N` are dealt by committed weights and file size, which every machine reads the same, so a
 module runs on exactly one of them whatever times each has recorded.
 """
 
@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -48,8 +49,16 @@ def groups(root: Path, modules: list[str], *, times: dict[str, float], cpus: int
     return deal(weights(root, modules, times), shard_count(cpus)) if modules else []
 
 
+def committed(root: Path, modules: list[str]) -> dict[str, float]:
+    # Only the long tail warrants a pinned weight. For the rest estimate 0.1 s per 10 KB.
+    pinned = load(root / "tools/check/unit_weights.json")
+    return {
+        name: pinned.get(name, (root / (name.replace(".", "/") + ".py")).stat().st_size / 100_000) for name in modules
+    }
+
+
 def part_modules(root: Path, modules: list[str], number: int, count: int) -> list[str]:
-    parts = deal(weights(root, modules, {}), count)
+    parts = deal(committed(root, modules), count)
     return parts[number - 1] if number <= len(parts) else []
 
 
@@ -159,7 +168,17 @@ def run_suite(root: Path, run: Callable, temp_base: str, part: tuple[int, int] |
     modules = unit_home.test_modules(root)
     if part:
         modules = part_modules(root, modules, *part)
-    shards = groups(root, modules, times=load(times), cpus=os.cpu_count())
+    intel = sys.platform == "darwin" and platform.machine() == "x86_64" and os.getenv("GITHUB_ACTIONS") == "true"
+    # Leave room for compiler, broker and server children on shared Intel hosts.
+    cpus = os.cpu_count()
+    if intel:
+        cpus = min(3, max(1, (cpus or 2) - 1))
+    estimates = {**committed(root, modules), **load(times)} if part else load(times)
+    separate = [m for m in modules if intel and m == "tests.tools.ci.test_flake_gate"]
+    shards = groups(root, [m for m in modules if m not in separate], times=estimates, cpus=cpus)
+    concurrent = len(shards)
+    if separate:
+        shards.append(separate)
     durations = ["--durations", "0"] if sys.version_info >= (3, 12) else []
     started = time.monotonic()
     with contextlib.ExitStack() as stack:
@@ -174,8 +193,10 @@ def run_suite(root: Path, run: Callable, temp_base: str, part: tuple[int, int] |
             env = unit_home.unit_env(home, bytecode, tmp)
             return run([sys.executable, "-B", "-m", "unittest", *shards[index], *durations], env=env)
 
-        with ThreadPoolExecutor(max_workers=max(1, len(shards))) as pool:
-            results = list(pool.map(one, range(len(shards))))
+        with ThreadPoolExecutor(max_workers=max(1, concurrent)) as pool:
+            results = list(pool.map(one, range(concurrent)))
+        if separate:
+            results.append(one(concurrent))
         wall = time.monotonic() - started
         if failed := [result for result in results if result.returncode]:
             said = "\n".join(

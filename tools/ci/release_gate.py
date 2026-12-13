@@ -7,14 +7,13 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime
 
 CANDIDATE = re.compile(
     r"release-candidates/(?P<tag>v[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[0-9]+)?)/(?P<baseline>[a-f0-9]{40})/"
     r"(?P<hermes>[a-f0-9]{40})/(?P<apple>fresh|[1-9][0-9]*)/[a-f0-9]{16}"
 )
 APPLE = "Unit and engine tests (macos-latest, Python 3.14)"
-INTEL = ("author", "compiler", "repeat+play")
+INTEL = ("repeat", "author", "compiler+play")
 LINUX = ("author", "compiler", "repeat", "play")
 REPOSITORY = "ThePickle31/hermretro"
 
@@ -122,33 +121,6 @@ def previous_checks(sha: str, branch: str, baseline: str, apple: str) -> dict:
     return checks
 
 
-def seconds(start, end):
-    return round((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds())
-
-
-def timings(items: list[dict]) -> None:
-    print("| Job | Queued (s) | Setup (s) | Runtime incl. setup (s) |\n| --- | ---: | ---: | ---: |")
-    for item in items:
-        start = item["started_at"]
-        if not start or not item["completed_at"] or item["conclusion"] == "skipped":
-            continue
-        work = next(
-            (
-                step["started_at"]
-                for step in item["steps"]
-                if step["started_at"]
-                and step["name"].startswith(
-                    ("python tools/check.py", "CLI, Desktop", "Setup, build", "hermes plugins validate")
-                )
-            ),
-            None,
-        )
-        setup = seconds(start, work) if work else "—"
-        print(
-            f"| {item['name']} | {seconds(item['created_at'], start)} | {setup} | {seconds(start, item['completed_at'])} |"
-        )
-
-
 def revisions(branch: str, rehearsal: bool):
     def git(*args):
         return subprocess.check_output(["git", *args], text=True).strip()
@@ -184,7 +156,6 @@ def ready(sha: str, branch: str, rehearsal: bool):
         if info["result"] != ("skipped" if key in skipped else "success"):
             raise ValueError(f"{key}: {info['result']}")
     items = jobs(int(os.environ["GITHUB_RUN_ID"]))
-    timings(items)
     # Pull requests check out the synthetic merge, but the Jobs API records the contributor's head.
     job_sha = os.environ["JOB_SHA"] if rehearsal else sha
     require(items, required_release(apple, rehearsal), job_sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))

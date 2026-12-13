@@ -22,6 +22,10 @@ on:
         description: JSON list of the suite's parts, each a job ("" = the whole suite in one)
         type: string
         default: '[""]'
+      qualification:
+        description: Stop an incomplete prerequisite chain in a release shard
+        type: boolean
+        default: false
       finished:
         description: Test a fork's change as ci.yml's job `finish` finished it
         type: boolean
@@ -55,59 +59,37 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: tools/npm/package-lock.json
-      # The installed toolchain (about 2.4 GB per system), keyed by what installs it (the engine's setup scripts
-      # and the backend's side of the install), then by the engine's contract. A new pin or setup change installs
-      # afresh: an older toolchain can pass the installer's checks with the old pin in it. A changed engine
-      # alone (its manifest, in the contract) starts from the newest toolchain the same installer made
-      # (restore-keys) and the install brings it up to date: most engine changes leave the toolchain as it is, and
-      # installing it afresh for each took minutes of every run. Saved only from dev and main after an install, so
-      # pull requests never crowd the cache (they restore dev's; main's runs restore main's). Bump v1 to throw a
-      # bad cache away.
-      - name: Toolchain cache key
-        id: key
-        run: |
-          installer="toolchain-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/scripts/**', 'backend/toolchain/**/*.py') }}-"
-          echo "installer=$installer" >> "$GITHUB_OUTPUT"
-          echo "key=${installer}${{ hashFiles('engine/contract/**') }}" >> "$GITHUB_OUTPUT"
-      - id: toolchain
-        if: inputs.restore
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          package-manager-cache: false
+      - uses: ./.github/actions/toolchain
         with:
-          path: ~/.hermes/hermretro/.cache/toolchain
-          key: ${{ steps.key.outputs.key }}
-          restore-keys: ${{ steps.key.outputs.installer }}
-      - name: python tools/ci/prepare_toolchain.py
-        run: python tools/ci/prepare_toolchain.py
-      - if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && steps.toolchain.outputs.cache-hit != 'true'
-        continue-on-error: true  # the key may already exist on this branch (a cold nightly)
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.hermes/hermretro/.cache/toolchain
-          key: ${{ steps.key.outputs.key }}
+          restore: ${{ inputs.restore }}
+          save: ${{ !matrix.part || matrix.part == 'author' }}
       # The engine's tests that CG1 runs (tests/acceptance/c_games.py) load zod, pngjs and the MCP SDK from
       # tools/npm's pinned packages (tests/engine/resolve.mjs).
       - name: Install the Node dev tools
+        if: "!matrix.part || contains(matrix.part, 'compiler')"
         shell: bash
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository tools from tools/npm/package-lock.json"; exit 1; }
       - name: python tools/check.py acceptance
         env:
           PART: ${{ matrix.part }}
+          HERMRETRO_STOP_DEPENDENTS: ${{ inputs.qualification }}
         shell: bash
         run: |
           args=()
           for name in ${PART//+/ }; do args+=(--part "$name"); done
           python tools/check.py acceptance --strict "${args[@]}"
       - name: Record every acceptance ID
+        env:
+          EXPECTED_PART: ${{ matrix.part || 'whole' }}
+          EXPECTED_SYSTEM: ${{ matrix.os }}
         run: python tools/ci/coverage_ids.py record
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-${{ matrix.os }}-${{ matrix.part || 'whole' }}
+          name: coverage-${{ matrix.os }}-${{ matrix.part || 'whole' }}-attempt-${{ github.run_attempt }}
           path: notes/evidence/coverage.json
           retention-days: 30
-          overwrite: true
       # Also in this step's log, which `gh run view --log` can read (the summary page only a browser can).
       - name: python tools/ci/acceptance_times.py
         if: ${{ !cancelled() }}
@@ -115,15 +97,16 @@ jobs:
         run: |
           python tools/ci/acceptance_times.py | tee -a "$GITHUB_STEP_SUMMARY" ||
             echo "::warning::The acceptance times were not written. FIX: python tools/ci/acceptance_times.py, and read its error"
-      - name: Keep the evidence of a failed or cancelled run
-        if: ${{ !success() }}
+      - name: Keep incremental evidence from every attempt
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: acceptance-${{ matrix.os }}${{ matrix.part && format('-{0}', matrix.part) || '' }}
-          path: |
-            notes/evidence/
-            /tmp/hermretro-prepare-*/*.jsonl
-            /tmp/hermretro-prepare-*/*.log
-            ~/.hermes/hermretro/.cache/toolchain/last-run.json
+          name: progress-${{ matrix.os }}-${{ matrix.part || 'whole' }}-attempt-${{ github.run_attempt }}
+          path: notes/evidence/progress.jsonl
           if-no-files-found: ignore
           retention-days: 14
+      - name: Compare cold compiler concurrency
+        if: success() && !inputs.restore && matrix.os == 'macos-15-intel'
+        timeout-minutes: 15
+        continue-on-error: true
+        run: python tools/ci/compiler_benchmark.py

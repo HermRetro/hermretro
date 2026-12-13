@@ -51,6 +51,7 @@ class BrokerRun:
         self.checks: list[dict] = []
         self.skipped: list[dict] = []
         self.observations: dict = {}
+        self.progress = None
         self.checked = time.monotonic()
 
     def check(self, check_id: str, title: str, passed: bool, **detail) -> None:
@@ -61,7 +62,16 @@ class BrokerRun:
         self.checks.append(
             {"id": check_id, "title": title, "passed": bool(passed), "seconds": seconds, "detail": detail}
         )
+        if self.progress:
+            self.progress.emit("check", id=check_id, passed=bool(passed), seconds=seconds)
         print(("PASS " if passed else "FAIL ") + check_id + " " + title, flush=True)
+
+        if (
+            not passed
+            and os.getenv("HERMRETRO_STOP_DEPENDENTS") == "true"
+            and check_id in {"O3", "H1", "H2", "H9", "H10", "H3", "H4"}
+        ):
+            raise AssertionError(f"{check_id} failed, dependent sequence incomplete")
 
     def skip(self, check_id: str, title: str, why: str) -> None:
         """A check this machine cannot run: recorded as not proven, never as passed."""

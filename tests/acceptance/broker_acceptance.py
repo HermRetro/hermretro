@@ -52,6 +52,7 @@ from tests.acceptance import (
     watches,
 )
 from tests.acceptance.fixture import HANDOFF, RUN_SECONDS, BrokerRun
+from tests.acceptance.progress import Progress
 
 
 def check_election(suite, connections):
@@ -213,7 +214,10 @@ def exercise(suite, parts):
     with ExitStack() as connections:
         started = start(suite, connections)
         for part in parts:
+            suite.progress.part = part
+            suite.progress.emit("begin")
             PARTS[part](suite, started)
+            suite.progress.emit("end")
 
 
 def run(parts=tuple(PARTS)) -> int:
@@ -232,10 +236,16 @@ def run(parts=tuple(PARTS)) -> int:
         ),
     ):
         suite = BrokerRun(Path(work), name)
+        suite.progress = Progress()
+        suite.observations["parts"] = list(parts)
         try:
-            with mock.patch("backend.broker.client.spawn_broker", suite.spawn_broker):
+            with (
+                mock.patch("backend.broker.client.spawn_broker", suite.spawn_broker),
+                mock.patch.object(BrokerClient, "call", suite.progress.observe(BrokerClient.call)),
+            ):
                 exercise(suite, parts)
             passed = all(check["passed"] for check in suite.checks)
+            suite.progress.emit("finished", passed=passed)
             evidence = suite.write_evidence(passed)
             count = sum(check["passed"] for check in suite.checks)
             print(
@@ -251,6 +261,7 @@ def run(parts=tuple(PARTS)) -> int:
             )
             return 0 if passed else 1
         except Exception:
+            suite.progress.emit("incomplete")
             crashed = traceback.format_exc()
             print(crashed, file=sys.stderr, flush=True)
             suite.write_evidence(False, crashed)

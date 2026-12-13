@@ -52,7 +52,14 @@ def check_acceptance(args) -> str:
     rerun = f"cd {shlex.quote(str(ROOT))} && {' '.join(folders)} python {shlex.join(suite)}"
     (ROOT / "notes" / "evidence" / "broker-acceptance.json").unlink(missing_ok=True)
     try:
-        result = run([sys.executable, *suite], env=env, timeout=ACCEPTANCE_MINUTES * 60)
+        command = [sys.executable, *suite]
+        if env.get("GITHUB_ACTIONS") == "true":
+            # Forward the suite's structured progress immediately. Keep stdout for the verdict.
+            result = subprocess.run(
+                command, cwd=ROOT, text=True, stdout=subprocess.PIPE, env=env, timeout=ACCEPTANCE_MINUTES * 60
+            )
+        else:
+            result = run(command, env=env, timeout=ACCEPTANCE_MINUTES * 60)
     except subprocess.TimeoutExpired as stopped:
         printed = "\n".join(
             tail(output if isinstance(output, str) else (output or b"").decode(errors="replace"), 15)
@@ -72,6 +79,6 @@ def check_acceptance(args) -> str:
                 if not item.get("passed"):
                     details.append(f"{item['id']}: {json.dumps(item.get('detail'), default=str)[:600]}")
         raise AssertionError(
-            "\n".join(failed + details) + "\n" + tail(result.stderr, 15) + f"\nFIX: {rerun} and read its output"
+            "\n".join(failed + details) + "\n" + tail(result.stderr or "", 15) + f"\nFIX: {rerun} and read its output"
         )
     return f"{passed} passed"

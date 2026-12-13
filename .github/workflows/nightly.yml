@@ -25,6 +25,11 @@ on:
       - .github/workflows/compatibility.yml
       - .github/workflows/advisories.yml
       - .github/workflows/integration.yml
+      - .github/actions/toolchain/**
+      - tools/ci/toolchain_cache.py
+      - tools/ci/compiler_benchmark.py
+      - tools/ci/performance.py
+      - .github/workflows/performance.yml
       - .github/actions/hermes/**
 
 permissions:
@@ -109,7 +114,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          cache: npm
+          package-manager-cache: false
+          cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
           cache-dependency-path: tools/npm/package-lock.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -229,3 +235,13 @@ jobs:
               exit 1
             fi
           fi
+
+  performance:
+    needs: [revisions, latest-hermes, integration, checks, dependency-advisories, unit-macos]
+    if: always() && github.event_name != 'schedule'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/performance.yml
+    with:
+      workflow: nightly
