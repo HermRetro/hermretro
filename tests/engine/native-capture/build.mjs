@@ -44,6 +44,18 @@ export async function build(folder, universal, target = "synthetic") {
   return { executable, sha256 };
 }
 
+export async function inspector(folder) {
+  const executable = path.join(folder, "inspect");
+  const source = path.resolve(fixture, "../../../tools/engine/InspectCapture.swift");
+  const arch = process.arch === "arm64" ? "arm64" : "x86_64";
+  await run("xcrun", ["swiftc", "-target", arch + "-apple-macosx13.0", "-parse-as-library", source, "-o", executable],
+    { timeout: 90000 });
+  return async (filename, mode) => {
+    const { stdout } = await run(executable, [filename, mode], { timeout: 180000, maxBuffer: 65536 });
+    return JSON.parse(stdout);
+  };
+}
+
 export async function decoder(folder) {
   const executable = path.join(folder, "decode");
   await run("xcrun", ["swiftc", "-target", (process.arch === "arm64" ? "arm64" : "x86_64") + "-apple-macosx13.0", "-parse-as-library", path.join(fixture, "Decode.swift"), "-o", executable],

@@ -101,3 +101,25 @@ A stalled input, interruption or selected device change shuts down both inputs. 
 gets a partial receipt for recovery. Shutdown joins outstanding encoder work before reporting release.
 No hardware is opened by the automated suite. Live comparison, both Mac architectures and full-duration
 capture remain required before changing which helper ships.
+
+### Manual Mac comparison
+
+Run only on a Mac with a connected Chromatic, a configured Hermes runtime and a dedicated hardware-enabled
+HermRetro profile. Keep the same player, scene, cable and audio mode throughout. In a local interactive
+terminal at the repository root after development setup, use an explicit player, mode and duration in seconds.
+
+```sh
+HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 paired 8
+```
+
+Set `HERMES_HOME` to the dedicated profile and `HERMES_RUNTIME_PY` to its Hermes runtime Python before
+running. The script checks the profile, builds a temporary candidate and compares it with the pinned
+helper. Each connection and recording requires a fresh Hermes approval. Use `video` for Video Only.
+The hardware target is never launched by the automated suite. Review the printed private directory
+before removing the files. Keep recordings local.
+
+Check the decoded frame rate, resolution, audio channels, audio end offset, drops and preview gaps.
+Compare callback-to-publication timing only when both helpers report it. Connection acknowledgement
+can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
+the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
+matching binary digests cannot establish readiness to switch.

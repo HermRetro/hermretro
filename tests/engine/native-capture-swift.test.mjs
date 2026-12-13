@@ -14,7 +14,7 @@ import {
   nativeClockSchema, nativeFatalSchema, nativeFrameReleaseSchema, nativeImageSchema, nativeInventorySchema, nativeStatusSchema,
 } from "../../engine/src/device-capture/native-protocol.js";
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
-import { build, decoder } from "./native-capture/build.mjs";
+import { build, decoder, inspector } from "./native-capture/build.mjs";
 
 async function launch(binary, helpers) {
   const bus = new EventEmitter();
@@ -190,6 +190,7 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
   }
   await interruptionChecks(binary, helpers);
   const decode = await decoder(root);
+  const inspect = await inspector(root);
   const session = await launch(binary, helpers);
   const { helper, status, events, next, files } = session;
   assert.equal((await status("permission_status")).permissions.video, "authorized");
@@ -238,6 +239,18 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
     const file = await files.verifiedFile(clip);
     await file.handle.close();
     await decode(file.path, clip.videoSamples, clip.audioSamples > 0);
+    const report = await inspect(file.path, clip.audioSamples ? "paired" : "video");
+    assert.deepEqual([report.width, report.height], [1280, 1152]);
+    assert.equal(report.video.samples, clip.videoSamples);
+    if (clip.audioSamples) {
+      assert.equal(report.sampleRate, 48000);
+      assert.equal(report.channels, 1);
+      assert.ok(report.audioPeak > 0.1);
+      assert.ok(Math.abs(report.audioEndOffsetMs) < 25);
+    } else {
+      assert.equal(report.audio, undefined);
+      await assert.rejects(inspect(file.path, "paired"));
+    }
   }
 
   for (const reason of ["disconnect", "close", "eof"]) {
