@@ -29,7 +29,7 @@ await runScenario(async ({ buildScenario, scenario, page, click, settle, mount, 
     return { session_id: 'rt-frog', stored_session_id: 'st-frog', info: { model: params.model, provider: params.provider }, messages: [] }
   }
   scenario.byMethod['plugin.hermretro.build'] = params => {
-    calls.push(['bind', params])
+    calls.push([params.action, params])
     return { ok: true }
   }
   scenario.byMethod['prompt.submit'] = params => {
@@ -63,11 +63,11 @@ await runScenario(async ({ buildScenario, scenario, page, click, settle, mount, 
   await settle(25)
   check('a successful restore creates and binds a conversation for the rebuild', () => {
     const operations = calls.filter(([step]) => step !== 'builds')
-    assert.deepEqual(operations.map(([step]) => step), ['restore', 'create', 'bind', 'submit'])
+    assert.deepEqual(operations.map(([step]) => step), ['restore', 'prepare', 'create', 'bind', 'submit'])
     assert.deepEqual(operations[0][1], { game, id: snapshot })
-    assert.deepEqual(operations[2][1], { action: 'bind', game, stored: 'st-frog' })
-    assert.equal(operations[3][1].session_id, 'rt-frog')
-    assert.ok(operations[3][1].text.includes(`saved snapshot from ${date} (snapshot ${snapshot})`))
+    assert.deepEqual(operations[3][1], { action: 'bind', game, stored: 'st-frog' })
+    assert.equal(operations[4][1].session_id, 'rt-frog')
+    assert.ok(operations[4][1].text.includes(`saved snapshot from ${date} (snapshot ${snapshot})`))
   })
   await view.close()
 })

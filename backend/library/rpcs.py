@@ -319,6 +319,7 @@ def rpc_presentations(ctx):
 def rpc_build(ctx):
     """The Build page's game ↔ conversation binding. Params use ``stored`` (a stored session id), never
     ``session_id``: the gateway would authorize that as a live session and refuse the whole call.
+      {action: "prepare"}                        wait out an active Hermes plugin install before session creation
       {action: "start", stored, name?, plan?}     a New Game conversation, before its project exists
       {action: "bind", game, stored, replace?}    give a game its conversation (replace: the removed one's id)
       {action: "cancel", stored}                  forget a New Game conversation that made nothing
@@ -329,9 +330,19 @@ def rpc_build(ctx):
     def build(params, **_kwargs):
         params = params if isinstance(params, dict) else {}
         action = params.get("action")
-        stored = params.get("stored")
-        here = host.profile_identity()
         try:
+            # Plugin RPCs run off the gateway loop. Hold no library lock while Hermes reloads.
+            if action == "prepare":
+                ready, waited = hermes_api.wait_for_plugin_install()
+                if not ready:
+                    return {
+                        "ok": False,
+                        "code": "INSTALLING",
+                        "error": "Hermes is still installing plugins. Try again.",
+                    }
+                return {"ok": True, "waited": waited}
+            stored = params.get("stored")
+            here = host.profile_identity()
             registry = host.registry()
             if action == "start":
                 record = registry.build_start(

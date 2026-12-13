@@ -20,8 +20,8 @@ Everything an outside contributor, or their agent, needs:
    them is fine and never needed.
 3. **Check it if you can:** `python tools/dev setup` once, `python tools/check.py finish`, then
    `python tools/check.py`, and mend what fails by its `FIX:` line (Python 3.11 or newer and Node.js 22 or newer;
-   no Hermes). CI runs the same checks on the pull request, so a change sent without them, a docs fix say, is
-   welcome too.
+   no Hermes). On a Mac the synthetic capture test also needs macOS 13 or newer and Xcode's Swift compiler.
+   CI runs the checks on the pull request, so a change sent without them, a docs fix say, is welcome too.
 4. **Open the pull request into `dev`** (`gh pr create --base dev`), its body under three headings: `## Summary`,
    `## Why`, `## Testing` (what was run or tried, and on which system; "not tested" is an answer). One concern per
    pull request. If it conflicts later, merge `dev` into the branch, taking `dev`'s copy of a generated file.

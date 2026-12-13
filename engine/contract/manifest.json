@@ -2,15 +2,16 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 364,
+ "file_count": 374,
  "symlink_count": 0,
- "total_bytes": 33794611,
+ "total_bytes": 33833419,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
   ".mjs": 14,
+  ".swift": 9,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -22,9 +23,10 @@
   ".gbc": 1,
   ".gbsproj": 1,
   ".gz": 1,
-  ".lock": 1
+  ".lock": 1,
+  ".plist": 1
  },
- "aggregate_sha256": "892b1e978a702656bbc94fe3307034aad7b09df1730706a86846924d0966b346",
+ "aggregate_sha256": "60d2a26fcb1bdc8bdccc3446e75dfe1435015204401dfc266fe99f4763b7189a",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +80,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1902257,
+   "size": 1902403,
    "mode": "0o644",
-   "sha256": "cbfd4d825b0174b261887b58d32b9cdc53963c2f3bb443d0cfb20717e1ce5162"
+   "sha256": "e62d50d60ed3019736461313d5b7ed989a02494ee03bcd448a4c08c6ade6aaf1"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -442,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 5153,
+   "size": 9604,
    "mode": "0o644",
-   "sha256": "325902c1ddc5cd564299ba0f19710b5a52dc1a3a896f95d149a2f18a3fb65f3a"
+   "sha256": "66157c933d8123d453ca6cd71b6ba0b07630383821e7b281ef74b85fe83c8761"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -482,11 +484,81 @@
    "sha256": "5f9ed0e95ccefd318207ff12ce7a2fd7523a8d3f0578b548f8c2c2ab441d19a7"
   },
   {
+   "path": "native/capture/macos/hardware/DeviceDiscovery.swift",
+   "type": "file",
+   "size": 5289,
+   "mode": "0o644",
+   "sha256": "b46f04f48aabde899fbd8c367d11d70dad016a92e8a74989bf62f8c66e20a0ca"
+  },
+  {
+   "path": "native/capture/macos/hardware/Info.plist",
+   "type": "file",
+   "size": 387,
+   "mode": "0o644",
+   "sha256": "fc9441aac0c8b5d47b13b761e2a8ec72cfecdd43ac1306b23bdb866ec7ea0528"
+  },
+  {
+   "path": "native/capture/macos/hardware/Main.swift",
+   "type": "file",
+   "size": 299,
+   "mode": "0o644",
+   "sha256": "5a3c9df777a72715f922e188fa98638f5d251770598837a0ff986305b733d62b"
+  },
+  {
    "path": "native/capture/macos/manifest.json",
    "type": "file",
    "size": 145,
    "mode": "0o644",
    "sha256": "17fa39b21b1de990beb1d26869c31a761a3bf5ca1ad4c38cdd309a42c37549f4"
+  },
+  {
+   "path": "native/capture/macos/src/DeviceIdentity.swift",
+   "type": "file",
+   "size": 677,
+   "mode": "0o644",
+   "sha256": "1e41adfc2b99d3328eae93acbbb88e3cc04bdc2bccf397a598e0c7dadaff7a7b"
+  },
+  {
+   "path": "native/capture/macos/src/Inventory.swift",
+   "type": "file",
+   "size": 4177,
+   "mode": "0o644",
+   "sha256": "3539cbb7a80364ba5f256c32bb854b5c81be78b9f68947077a7b95c2c845d917"
+  },
+  {
+   "path": "native/capture/macos/src/Movie.swift",
+   "type": "file",
+   "size": 3861,
+   "mode": "0o644",
+   "sha256": "b08e945147a698871c56b5f0279b7431fdf43a6ce02e1e1f663985c896b1d02a"
+  },
+  {
+   "path": "native/capture/macos/src/Protocol.swift",
+   "type": "file",
+   "size": 5172,
+   "mode": "0o644",
+   "sha256": "ee4088556c96e9e360faa7dccd8750783d545511cf3a7a01a95890c5ae1b1d26"
+  },
+  {
+   "path": "native/capture/macos/src/Recording.swift",
+   "type": "file",
+   "size": 3294,
+   "mode": "0o644",
+   "sha256": "1f7a546c64cda20f992f9918ab5fc6b867c96e78d7ca452d6b8235668dedcb2b"
+  },
+  {
+   "path": "native/capture/macos/src/Session.swift",
+   "type": "file",
+   "size": 7246,
+   "mode": "0o644",
+   "sha256": "cb5b0fd75b11d3368606f4ed04180231d6c85d221217a95c072718d5d38bbcb3"
+  },
+  {
+   "path": "native/capture/macos/src/SessionFiles.swift",
+   "type": "file",
+   "size": 2490,
+   "mode": "0o644",
+   "sha256": "68b3a2acfb59895d2ab5c74adbb93b03b12722c889b2ce399f9f032c97817406"
   },
   {
    "path": "package.json",
@@ -582,9 +654,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 61744,
+   "size": 62290,
    "mode": "0o644",
-   "sha256": "5d8ccb3de12de352e83ce227be4e39dae58eb5d7a65c30077f24e546e40c750f"
+   "sha256": "9ca599ec9f17d8f702643b492fb97bca6b54ddcb5d2d736152631e56d977bd05"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -1373,16 +1445,16 @@
   {
    "path": "src/device-capture/native-client-view.js",
    "type": "file",
-   "size": 8211,
+   "size": 8566,
    "mode": "0o644",
-   "sha256": "e63c65e1de7435a4d5ef523a470bcf5e862c5b330aaa34e3012eaa3ce0de322b"
+   "sha256": "963c74124336828d834592f420adec4d51b0711c237f29b99e4b7c52a06b1764"
   },
   {
    "path": "src/device-capture/native-client.js",
    "type": "file",
-   "size": 19391,
+   "size": 19650,
    "mode": "0o644",
-   "sha256": "856c68bd6d0af6dcba865a7551c010b5de86edd5039b164a7a1e7e589466fe1b"
+   "sha256": "2886094c8e147e41765e9db1aa4bea57ee2a25fd7712252caf48556500d8c17e"
   },
   {
    "path": "src/device-capture/native-entry.js",
@@ -1415,9 +1487,9 @@
   {
    "path": "src/device-capture/native-page.js",
    "type": "file",
-   "size": 3243,
+   "size": 3402,
    "mode": "0o644",
-   "sha256": "8eda7edee361d24787e6530e4f5fd68e422aa135b22479f2de1a0c452f099f38"
+   "sha256": "3d4a095fe5bbbb33c6e0bfa635536ad093abe8f94d9e364ed5d9678a08ec69d0"
   },
   {
    "path": "src/device-capture/native-protocol.js",

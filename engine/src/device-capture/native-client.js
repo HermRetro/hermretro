@@ -8,7 +8,7 @@ import { FrameFeed } from "./native-client-feed.js";
 import { CaptureNotices } from "./native-client-notices.js";
 import { mountSettings } from "./native-client-settings.js";
 import { StageTraceRecorder } from "./native-client-stage-trace.js";
-import { matchingAudio, mountCaptureView, renderControls } from "./native-client-view.js";
+import { matchingAudio, mountCaptureView, renderControls, wantsAudio } from "./native-client-view.js";
 const identityErrorMessage = "The device video could not be verified. Reconnect your Chromatic.";
 /** Whether the status `next` settles `request`, a control whose reply was lost: it shows what the control did. */
 function requestResolved(request, next) {
@@ -228,6 +228,9 @@ export function mountNativeCapture(root, options = {}) {
       : videos.length === 1
         ? videos[0].deviceId
         : "";
+    if (value.observation?.connection === "connected" && value.audioSupported) {
+      element("capture-mode").value = value.observation.selection?.audioDeviceId ? "audio" : "video";
+    }
     state = value;
     traces.follow(state, disposed);
     connectionMessage = "";
@@ -332,7 +335,7 @@ export function mountNativeCapture(root, options = {}) {
       return;
     pendingEnable = true;
     void (async () => {
-      await request("enable", { audio: true });
+      await request("enable", { audio: wantsAudio(element, state) });
       if (state.enabled && !disposed) {
         await request("list_devices");
         if (state.devices?.videoDevices.length === 1) {
@@ -348,6 +351,7 @@ export function mountNativeCapture(root, options = {}) {
         render();
       });
   });
+  element("capture-mode").addEventListener("change", render);
   camera.addEventListener("change", () => render());
   async function connectSelected() {
     const video = state.devices?.videoDevices.find((d) => d.deviceId === camera.value),
@@ -355,7 +359,7 @@ export function mountNativeCapture(root, options = {}) {
     if (!state.devices || (state.devicesListedAt !== undefined && Date.now() - state.devicesListedAt >= 60000))
       throw new Error("Refresh devices and use the exact selection from the current list.");
     if (!video) throw new Error("Select a Chromatic from the current device list.");
-    if (state.audioSupported !== false && matches.length !== 1)
+    if (wantsAudio(element, state) && matches.length !== 1)
       throw new Error("Matching USB audio could not be resolved. Check the connection and refresh devices.");
     const sound = matches[0];
     return request("connect", {
@@ -363,7 +367,7 @@ export function mountNativeCapture(root, options = {}) {
       selection: {
         videoId: video.deviceId,
         videoLabel: video.label,
-        ...(state.audioSupported !== false && sound ? { audioId: sound.deviceId, audioLabel: sound.label } : {}),
+        ...(wantsAudio(element, state) && sound ? { audioId: sound.deviceId, audioLabel: sound.label } : {}),
       },
     });
   }
@@ -384,7 +388,7 @@ export function mountNativeCapture(root, options = {}) {
       run(() => request("stop_recording"));
   });
   element("empty-settings").addEventListener("click", () => {
-    if (state.permissionRequired !== false && !state.enabled) {
+    if (state.permissionRequired !== false) {
       settings.open();
       return;
     }

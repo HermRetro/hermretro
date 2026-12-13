@@ -69,6 +69,10 @@ the profile's session database (`null` when unknown).
 
 ### `build` RPC
 
+Before creating a conversation, `{action: "prepare"}` returns `{ok, waited}` or `INSTALLING` on timeout.
+[Preparation](../../hermretro-dev-architecture/references/build-workflow.md#before-a-build-conversation)
+runs before a session exists. A retry after timeout rechecks the model even if the installer has since exited.
+
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
 `{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Plan first: the record gets a
 planning session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
@@ -78,7 +82,7 @@ replace?}` → `{ok, game, session}` (`replace` is the stored id of the conversa
 removed, and the swap happens only while the game is still bound to exactly that one; omit it otherwise);
 `{action: "cancel", stored}` → `{ok, cancelled}`; `{action: "unbind", game, stored}` → `{ok, unbound}`
 (only when `stored` is the game's current conversation, so a stale page cannot drop a newer one). Failures are `{ok: false, code, error}` with
-`code` one of `INVALID` (also for a `replace` that is not a nonempty string, such as `true`), `NO_GAME`,
+`code` one of `INSTALLING`, `INVALID` (also for a `replace` that is not a nonempty string, such as `true`), `NO_GAME`,
 `BOUND` (the session belongs to another game), `HAS_CONVERSATION` (the game has another session and
 `replace` was not set), `STALE` (the game is no longer bound to the conversation `replace` names: another
 page replaced or freed it first) and `OTHER_PROFILE` (`replace` never takes another profile's conversation).

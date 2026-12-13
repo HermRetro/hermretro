@@ -9,7 +9,26 @@ from tests.acceptance.fixture import OWNER_B, move_scene_on_map, structured
 SMALL = {"maxBytes": 4 * 1024 * 1024}
 
 # A standalone GBDK program: no GB Studio build, so no symbols of its own.
-GBDK_SOURCE = "#include <gb/gb.h>\n\nvoid main(void) {\n    DISPLAY_ON;\n    while (1) vsync();\n}\n"
+# Distinct window rows expose even a one-pixel shift on the first frame after a restore.
+GBDK_SOURCE = """#include <gb/gb.h>
+
+const uint8_t stripes[] = {
+    0xff, 0xff, 0, 0, 0xff, 0xff, 0, 0,
+    0xff, 0xff, 0, 0, 0xff, 0xff, 0, 0
+};
+const uint8_t tile[] = {1};
+
+void main(void) {
+    DISPLAY_OFF;
+    set_win_data(1, 1, stripes);
+    set_win_tiles(0, 0, 1, 1, tile);
+    move_win(7, 136);
+    SHOW_BKG;
+    SHOW_WIN;
+    DISPLAY_ON;
+    while (1) vsync();
+}
+"""
 
 
 def refused(response) -> bool:
@@ -151,6 +170,48 @@ def check_unverified_symbols(suite, client_b, rom_b, cross: dict):
         and "romUnstampedSha256" not in metadata,
         build=gbdk.get("stderr") or gbdk.get("success"),
         checkpoint=sorted(metadata) or saved.get("error"),
+    )
+    check_window_replay(suite, client_b, rom, "M28", "GBDK striped window")
+
+
+def check_window_replay(suite, client_b, rom, check_id, scene):
+    """Compare the very next frame with uninterrupted play, then replay the restored branch from boot."""
+
+    def call(tool, **params):
+        return structured(client_b.call(OWNER_B, tool, params))
+
+    saved = call("emulator_checkpoint", action="save")
+    frame = saved["frame"]
+
+    def next_frame():
+        result = call("emulator_step", buttons=["right"], frames=1, detail="full")
+        return result["samples"][-1]["sha256"]
+
+    expected = next_frame()
+    restores = []
+    for _ in range(2):
+        # The outgoing session holds Right. Both branches must restart with a neutral controller.
+        state = call("emulator_checkpoint", action="restore", checkpointId=saved["checkpointId"])
+        restores.append((state["frame"], state["activeButtons"], state["sampledButtons"], next_frame()))
+    branch = state["recording"]["branchId"]
+    onward = call("emulator_step", buttons=[], frames=2)
+    result = call(
+        "emulator_replay", romPath=rom, recordingPath=saved["recordingPath"], branchId=branch, recording=SMALL
+    )
+    replay = result.get("replay", {})
+    suite.check(
+        check_id,
+        f"{scene}: repeated restores clear held input and match uninterrupted play from the first frame",
+        restores == [(frame, [], [], expected)] * 2
+        and branch == "branch-0003"
+        and onward.get("frame") == result.get("frame") == frame + 3
+        and replay.get("status") == "matched"
+        and replay.get("coverage") == "every-frame"
+        and replay.get("comparedFrames") == frame + 4,
+        frame=frame,
+        expected=expected,
+        restores=restores,
+        replay=replay or result.get("error"),
     )
 
 

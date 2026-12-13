@@ -2,6 +2,7 @@ import { host } from '#sdk'
 import { describeRequestError } from '#app/backend.js'
 import { studioTarget } from '#app/routing.js'
 import { isUpdating, UPDATING_MESSAGE } from '#app/update/lock.js'
+import { prepareBuildChat } from '#pages/build/binding.js'
 import { attachmentLine } from './attachments.js'
 import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
@@ -111,7 +112,9 @@ export async function reopenBuildChat(stored) {
 
 export async function createBuildChat(title, pick, catalog) {
   await retainChatRoute()
-  const choice = newChatChoice(pick, catalog)
+  const confirmed = await prepareBuildChat(catalog)
+  if (isUpdating()) throw new Error(UPDATING_MESSAGE)
+  const choice = newChatChoice(pick, confirmed)
   // On the canonical gateway a title finds an existing session before creating one. This title is a Build label only.
   const result = await chatRequest('session.create', { hidden: true, source: 'gui', ...choice }, 60_000)
   const stored = result?.stored_session_id ?? result?.session_id
