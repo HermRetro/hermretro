@@ -15,10 +15,6 @@ _running = False
 _log = logging.getLogger(__name__)
 
 
-def _text(note):
-    return " ".join(str(note.get("body") or "").split())[:1000]
-
-
 def _feedback(account, item, pull):
     number = item["number"]
     notes = []
@@ -37,17 +33,23 @@ def _feedback(account, item, pull):
                 if row.get("state") == "PENDING":
                     continue
                 who = (row.get("user") or {}).get("login", "GitHub")
-                notes.append(
-                    {
-                        "id": f"{kind}-{row['id']}",
-                        "author": who,
-                        "text": _text(row),
-                        "state": row.get("state"),
-                        "path": row.get("path"),
-                        "at": row.get("submitted_at") or row.get("created_at") or "",
-                        "revision": row.get("commit_id"),
-                    }
-                )
+                body = str(row.get("body") or "")
+                text = records.feedback_body(who, body)
+                if not text and not row.get("state"):
+                    continue
+                note = {
+                    "id": f"{kind}-{row['id']}",
+                    "author": who,
+                    "text": text,
+                    "state": row.get("state"),
+                    "path": row.get("path"),
+                    "at": row.get("submitted_at") or row.get("created_at") or "",
+                    "revision": row.get("commit_id"),
+                }
+                # Older ledgers hashed the first 1,000 characters before stripping hidden bot metadata.
+                if who.endswith("[bot]") and text != (legacy := " ".join(body.split())[:1000]):
+                    note["legacyText"] = legacy
+                notes.append(note)
             if len(rows) < 100:
                 break
             page += 1
@@ -128,11 +130,19 @@ def apply(data, item, result, now):
     if old["state"] == "closed":
         records.event(data, "reopened", item, "Reopened")
     seen = set(item.get("seen", []))
+    repairs = {}
     for note in item["feedback"]:
+        legacy = note.pop("legacyText", None)
         key = records.reviews.digest(note)
         if key not in seen and note["author"] != item["login"] and note["text"]:
-            records.event(data, "comment", item, "@" + note["author"] + " · " + note["text"])
+            prefix = "@" + note["author"] + " · "
+            if legacy and records.reviews.digest({**note, "text": legacy}) in seen:
+                repairs.setdefault(prefix + legacy, []).append(prefix + note["text"])
+            else:
+                records.event(data, "comment", item, prefix + note["text"])
         seen.add(key)
+    if repairs:
+        records.restore_notices(data, item["number"], repairs)
     item["seen"] = [records.reviews.digest(n) for n in item["feedback"]]
     for name, value, text in (
         ("checks", "failed", "Checks failed: " + ", ".join(item["failed"])),

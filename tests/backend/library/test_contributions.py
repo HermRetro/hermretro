@@ -427,6 +427,132 @@ class Contributions(CPayload):
         self.assertNotIn("draft", view)
         self.assertEqual(writes, self.remote.writes)
 
+    def test_verified_update_waits_for_github_to_catch_up_without_resubmitting(self):
+        self.submit()
+        sent = self.file.read_bytes()
+        self.remote.files[FILE] = publish_git.blob_id(sent)
+        self.file.write_bytes(sent + b"int later;")
+        old = dict(self.remote.pull, head=dict(self.remote.pull["head"]))
+
+        def checkout(record, folder, commit, login):
+            shutil.copytree(self.repo, folder, ignore=shutil.ignore_patterns(".git"))
+            (folder / FILE).write_bytes(sent)
+
+        def delayed(account, repo, path="", **kwargs):
+            if path == "/pulls/42":
+                return old
+            return self.remote.api(account, repo, path, **kwargs)
+
+        with patch.object(baseline, "checkout", checkout), patch.object(github, "api", delayed):
+            key = self.draft(number=42)
+            self.assertEqual(service.confirm(self.root, key), {"ok": True, "pending": True})
+        view = service.view(self.root)
+        self.assertTrue(view["pending"])
+        self.assertTrue(view["awaitingConfirmation"])
+        self.assertEqual(view["pulls"][0]["head"], HEAD)
+        writes = list(self.remote.writes)
+        self.remote.pull["commits"] = 2
+        monitor.refresh(self.root)
+        view = service.view(self.root)
+        self.assertFalse(view["pending"])
+        self.assertFalse(view["awaitingConfirmation"])
+        self.assertEqual(view["pulls"][0]["commits"], 2)
+        self.assertEqual(view["events"][-1]["kind"], "updated")
+        self.assertEqual(self.remote.writes, writes)
+
+    def test_bot_summary_keeps_the_visible_status_without_the_metadata_or_table(self):
+        self.submit()
+        bot = {"login": "review-helper[bot]"}
+        marker = "<!-- codex-pull-request-review-summary -->"
+        body = marker + '<!-- codex-review-state:v1 {"sha":"' + "a" * 1200 + '"} -->'
+        body += "<details><summary><strong>Codex Review Summary</strong>: Completed</summary> | **Review** |"
+        self.remote.comments = [
+            {"id": 1, "user": bot, "body": body},
+            {"id": 2, "user": bot, "body": "<!-- internal --> **Fix** the beam in `main.c`"},
+            {"id": 3, "user": {"login": "author"}, "body": "Keep `x < y` here."},
+        ]
+        monitor.refresh(self.root, force=True)
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        notes = [n["text"] for n in view["pulls"][0]["feedback"]]
+        self.assertEqual(notes, ["Codex Review Summary: Completed", "Fix the beam in main.c", "Keep `x < y` here."])
+        events = [e for e in view["events"] if e["kind"] == "comment"]
+        self.assertEqual([e["text"].split(" · ")[1] for e in events], notes)
+
+        # Old ledgers may be truncated in the middle of hidden JSON, even in merged History.
+        with records.locked(self.root) as data:
+            item = data["pulls"][0]
+            item["state"] = "merged"
+            item["feedback"][0]["text"] = body[:1000]
+            data["events"][1]["text"] = "@" + bot["login"] + " · " + body[:1000]
+            data["ack"] = data["events"][1]["id"]
+            records.save(self.root, data)
+        view = service.view(self.root)
+        self.assertEqual(view["events"][1]["id"], view["ack"])
+        self.assertNotIn("<!--", str(view))
+        self.assertNotIn("aaaaaa", str(view["events"]))
+
+    def test_bot_feedback_preserves_c_operators_in_the_card_and_chat(self):
+        self.submit()
+        body = "**Change** `char *p` to `char **p` and keep `**p = **q;`. Also check **p = **(q + 1)."
+        self.remote.comments = [{"id": 1, "user": {"login": "helper[bot]"}, "body": body}]
+        monitor.refresh(self.root)
+        view = service.view(self.root)
+        expected = "Change char *p to char **p and keep **p = **q;. Also check **p = **(q + 1)."
+        self.assertEqual(view["pulls"][0]["feedback"][0]["text"], expected)
+        self.assertEqual(view["events"][-1]["text"], "@helper[bot] · " + expected)
+
+    def legacy_bot_feedback(self, *, read, statuses=("Running",)):
+        self.submit()
+        prefix = "<!-- codex-pull-request-review-summary -->\n<!-- " + "a" * 1200 + " -->"
+        self.remote.comments = [
+            {"id": i, "user": {"login": "helper[bot]"}, "body": prefix + f"<summary>{status}</summary>"}
+            for i, status in enumerate(statuses, start=1)
+        ]
+        monitor.refresh(self.root)
+        with records.locked(self.root) as data:
+            item = data["pulls"][0]
+            for note, event in zip(item["feedback"], data["events"][1:], strict=True):
+                note["text"] = " ".join(prefix.split())[:1000]
+                event["text"] = "@helper[bot] · " + note["text"]
+            item["seen"] = [records.reviews.digest(note) for note in item["feedback"]]
+            data["ack"] = data["events"][1 if read else 0]["id"]
+            records.save(self.root, data)
+        return prefix, self.remote.comments[0]
+
+    def test_matching_truncated_notices_keep_the_latest_unread_status(self):
+        self.legacy_bot_feedback(read=True, statuses=("Running", "Completed"))
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertEqual(view["ack"], view["events"][1]["id"])
+        self.assertEqual([e["text"] for e in view["events"][2:]], ["@helper[bot] · Completed"])
+
+    def test_refresh_repairs_an_unread_truncated_notice_once_without_moving_the_ack(self):
+        self.legacy_bot_feedback(read=False)
+        before = service.view(self.root)
+        self.assertEqual(before["events"][-1]["text"], "@helper[bot] · Codex Review Summary")
+        monitor.refresh(self.root, force=True)
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertEqual([e["id"] for e in view["events"]], [e["id"] for e in before["events"]])
+        self.assertEqual(view["ack"], before["ack"])
+        self.assertEqual(view["events"][-1]["text"], "@helper[bot] · Running")
+        self.assertEqual(view["pulls"][0]["feedback"][0]["text"], "Running")
+
+    def test_first_refresh_keeps_old_bot_feedback_read_then_reports_new_status_once(self):
+        prefix, comment = self.legacy_bot_feedback(read=True)
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertEqual(view["events"][-1]["id"], view["ack"])
+        self.assertEqual(view["pulls"][0]["feedback"][0]["text"], "Running")
+        self.assertNotIn("legacyText", view["pulls"][0]["feedback"][0])
+        comment["body"] = prefix + "<summary>Completed</summary>"
+        monitor.refresh(self.root, force=True)
+        monitor.refresh(self.root, force=True)
+        events = service.view(self.root)["events"]
+        self.assertEqual([e["kind"] for e in events], ["opened", "comment", "comment"])
+        self.assertEqual(events[-1]["text"], "@helper[bot] · Completed")
+
     def test_outage_backoff_deduplicated_feedback_then_merge(self):
         self.submit()
         self.assertIn(self.root, list(records.roots()))
