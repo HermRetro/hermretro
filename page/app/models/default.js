@@ -44,7 +44,7 @@ export function useDraftPick(ctx, needed) {
   const { unsaved } = useValue(PICKED)
   // Recheck every new visit, including games whose first conversation starts
   // after the library loads and enables an already mounted observer.
-  const options = useModelOptions(null, needed, ctx.openedAt)
+  const options = useModelOptions(null, needed, ctx.modelVisit)
   const pick = unsaved ?? savedDraftModel(ctx)
   const candidate = pick.provider || pick.model ? pick : options.data
   const route = allowedDraft(options.data, candidate) ? candidate : null
