@@ -1,6 +1,35 @@
-import { Codicon, jsx, jsxs } from '#sdk'
+import { Codicon, jsx, jsxs, useState } from '#sdk'
 
 const SPEEDS = [['½×', 0.5], ['1×', 1], ['2×', 2]]
+
+export function HintBar({ hints }) {
+  return jsx('div', {
+    className: 'cs-v-keys',
+    children: hints.map(([keys, words]) => jsxs('span', { children: [jsx('kbd', { children: keys }), words] }, keys))
+  })
+}
+
+export function NoteBar({ action, disabled, initial = '', inputRef, placeholder, onSubmit }) {
+  const [text, setText] = useState(initial)
+
+  const submit = async () => {
+    if (!disabled && (await onSubmit(text.trim()))) {
+      setText('')
+    }
+  }
+
+  return jsxs('form', {
+    className: 'cs-v-bar',
+    onSubmit: event => {
+      event.preventDefault()
+      void submit()
+    },
+    children: [
+      jsx('input', { 'aria-label': placeholder, className: 'cs-v-input', disabled, onChange: event => setText(event.target.value), placeholder, ref: inputRef, value: text }),
+      jsx('button', { className: 'cs-v-b go', disabled, type: 'submit', children: action })
+    ]
+  })
+}
 
 function Scrubber({ frame, frames, onFrame }) {
   const seek = event => {

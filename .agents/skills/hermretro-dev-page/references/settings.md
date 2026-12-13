@@ -12,18 +12,16 @@ back at once, drops every open screen, dialog and draft.
 
 ```
 page/app/options/
-  menu/               the menu itself: options-menu.js (tabs, screens, keys, hints), option-rows.js (drawing rows, footHints),
-                      options-dialog.js (OptionsDialog, for `dialog`), options.css.js, settings-button.js
+  menu/               the menu itself: options-menu.js (tabs, screens, keys, hints, SettingsButton), option-rows.js (drawing rows, footHints),
+                      options-dialog.js (OptionsDialog, for `dialog`), options.css.js
   rows.js             every row kind
   hermes-setting.js   useHermesSetting: a toggle row for one of hermretro's plugin settings in Hermes
-  tabs.js             the tab list, one line per tab
-  game/               game.js (GAME_TAB), model-screen.js (MODEL_SCREEN)
-  chromatic/          chromatic.js (CHROMATIC_TAB)
-  studio/             studio.js (STUDIO_TAB), providers-screen.js, images-screen.js, reset-screen.js, notify-error.js
-  player/ look/ labs/ one file each: player.js, look.js, labs.js
+  tabs.js             the tab list plus Player, Look, Chromatic and Labs tabs
+  game.js             GAME_TAB and MODEL_SCREEN
+  studio.js           STUDIO_TAB and its Providers, Images and Reset screens
 ```
 
-A tab is `{ id, label, useRows }`, a screen `{ title, useRows }`, each exported from its own file. `useRows({ ctx,
+A tab is `{ id, label, useRows }`, a screen `{ title, useRows }`. `useRows({ ctx,
 studio, back })` is a hook and returns `{ rows, start?, beside?, below?, dialog? }`:
 
 | Key | What it is |
@@ -68,13 +66,12 @@ Every kind also takes `note`, a short quiet line under its label that wraps when
 
 ## Add a tab
 
-1. A folder `page/app/options/<name>/` with `<name>.js` exporting `<NAME>_TAB = { id, label, useRows }`.
-2. One line in `tabs.js`: its place in `OPTION_TABS`.
-3. A test, `tests/page/page-options-<name>.test.mjs`: open the menu, click the tab, read its rows and press its keys.
+1. Define `<NAME>_TAB = { id, label, useRows }` in `page/app/options/tabs.js` (or its own file under `page/app/options/` when it has sub-screens) and add it to `OPTION_TABS` in `tabs.js`.
+2. A test, `tests/page/page-options-<name>.test.mjs`: open the menu, click the tab, read its rows and press its keys.
 
 ## Add a sub-screen
 
-A file in the tab's folder exporting `<NAME>_SCREEN = { title, useRows }`, and a `screenRow` pointing at it. The
+Define `<NAME>_SCREEN = { title, useRows }` beside its tab, and a `screenRow` pointing at it. The
 menu titles it `Options › <title>`, Esc comes back to the row that opened it, and `useRows` gets `back` to return
 by itself (as the Model screen does after a choice); `back` closes only that screen, and only while it is on top.
 

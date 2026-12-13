@@ -1,9 +1,53 @@
 import { Button, Codicon, jsx, jsxs, useEffect, useState } from '#sdk'
-import { MenuChoice } from './menu-choice.js'
-import { menuKeys, usePop } from './pop.js'
+import { EFFORTS } from '#app/models/names.js'
+import { menuKeys, usePop } from '#shared/ui/pop.js'
 
 // The backend's own limit (backend/benchmark/store.py): the field stops at it, so a save is not refused for size.
 export const SAVED_NAME_MAX_CHARACTERS = 80
+
+function MenuChoice({ on, disabled, onClick, children }) {
+  return jsxs('button', {
+    'aria-checked': on,
+    disabled,
+    onClick,
+    role: 'menuitemradio',
+    type: 'button',
+    children: [jsx('span', { className: 'cs-bm-tick', children: on ? jsx(Codicon, { name: 'check', size: 13 }) : null }, 'tick'), children]
+  })
+}
+
+export function EffortMenu({ effort, onChange }) {
+  const pop = usePop()
+  const label = EFFORTS.find(([key]) => key === effort)?.[1] ?? effort
+  const choose = key => {
+    pop.close()
+    onChange(key)
+  }
+
+  return jsxs('span', {
+    className: 'cs-bm-pop',
+    ref: pop.root,
+    children: [
+      jsxs('button', {
+        'aria-expanded': pop.open,
+        'aria-haspopup': 'menu',
+        'aria-label': `Effort: ${label}`,
+        className: 'cs-bm-pill',
+        onClick: pop.toggle,
+        type: 'button',
+        children: [jsx('span', { children: effort === 'none' ? 'Effort off' : `${label} effort` }), jsx(Codicon, { name: 'chevron-down', size: 12 })]
+      }),
+      pop.open
+        ? jsx('div', {
+            className: 'cs-bm-menu up',
+            onKeyDown: menuKeys,
+            role: 'menu',
+            children: EFFORTS.map(([key, name]) => jsx(MenuChoice, { on: key === effort, onClick: () => choose(key), children: name }, key))
+          })
+        : null
+    ]
+  })
+}
 
 export function SavedMenu({ what, items, chosen, savable, changed, busy, problem, off = false, onChoose, onSave, onDelete, onClosed }) {
   const pop = usePop()

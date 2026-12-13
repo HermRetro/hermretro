@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isCurrent } from '../../page/pages/build/viewer/current-version.js'
+import { isCurrent } from '../../page/pages/build/viewer/pieces.js'
 
 const marked = id => ({ versions: [{ id: '100', current: false }, { id, current: true }] })
 

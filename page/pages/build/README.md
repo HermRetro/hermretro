@@ -2,7 +2,7 @@
 
 **Shows:** one game, one conversation with the agent (`build-page.js`): the game switcher in the header, the
 transcript (`transcript/`), the message box (`composer/`), the game playing inside the reply (`player/`), the
-art popup (`viewer/`), the image cache (`assets/`) and the `platformer` background behind New Game (`page/backgrounds/platformer/`, shown with `jsx(Background, { id: 'platformer' })`) with the shelf of games being worked on standing on its floor (`cart-shelf.js`) and the form as frosted glass over it (`new-game-glass.css.js`). `chat/` holds the conversations, the gateway events
+art popup (`viewer/`), the image cache (`assets/`) and the `platformer` background behind New Game (`page/backgrounds/platformer/`, shown with `jsx(Background, { id: 'platformer' })`) with the shelf of games being worked on standing on its floor (`cart-shelf.js`) and the form as frosted glass over it (`build.css.js`). `chat/` holds the conversations, the gateway events
 and the actions. While the hermretro profile is missing it shows `studio-needed.js` instead (the choice is the page's
 `Page`, `build-entry.js`). Descriptor: `index.js` (padding `build`, no footer, its stylesheet last). Its games are the `games` RPC's game
 objects ([the game object](../../../.agents/skills/hermretro-dev-architecture/references/game-data.md#the-game-object)). A game's conversation is
@@ -126,7 +126,7 @@ what it was.
 | The roster (only when a stored spawn may still run: its step runs, or a task it started has no completion yet), Stop (`subagent.interrupt`), a helper's transcript (`session.transcript` with `subagent_id`) | `chat/helper-actions.js` |
 | Which helper's panel is open (`BUILD_HELPER_PANEL`: its subagent id, else its origin: the spawn's delegation id or the gateway's id for its call, its task index and goal). `findHelper` resolves it to one row (the row with that id; else the one row of that origin; else none, and the panel closes), so a reconnect or Hermes trimming older history never shows or stops another helper; the row's highlight, the panel, its Stop and the completion row's opener all use that row | `chat/store.js`, `transcript/helpers/helper-groups.js` |
 | A turn's group (each spawn's helpers keyed by its step, oldest spawn first; live state, completions by delegation or unit id, result, refusals; a live helper joins the newest spawn that matches it, by the id a spawn named it with, never a refused task); a spawn nothing is known about keeps its step row | `transcript/helpers/helper-groups.js` |
-| The group, row, card, completion row, waiting line and their words | `transcript/helpers/` (`HELPERS_CSS`) |
+| The group, row, card, completion row, waiting line and their words | `transcript/helpers/` (`transcript/transcript.css.js`) |
 | The panel, one per helper: its transcript read again every few seconds while it works (a failed read too; only a Hermes without the read stops it), from the start after a reconnect | `helper-panel.js` (`HELPER_PANEL_CSS`) |
 | Its replies and steps in runs, drawn as the Build chat draws them | `transcript/work-blocks.js` |
 
@@ -136,11 +136,10 @@ Every one of these calls failing (an older Hermes) leaves today's step row and n
 
 | Part | File |
 |---|---|
-| The dialog, the piece shown, its views and keys | `viewer/asset-popup.js` (opened through `OpenAsset`, `viewer/open-asset.js`; `build-page.js` draws it over `.cs-b-body`) |
+| The dialog, the piece shown, its views and keys | `viewer/asset-popup.js` (opened through `OpenAsset`, `viewer/stage.js`; `build-page.js` draws it over `.cs-b-body`) |
 | The pieces and a sprite's states | `viewer/pieces.js`, `viewer/piece-list.js` |
-| The stage: zoom, pan, arrows, the working overlay | `viewer/stage.js`, `viewer/stage-viewport.js` |
-| Playback, On a background, In game | `viewer/playback-bar.js`, `viewer/on-background.js`, `viewer/in-game.js` |
-| The note or change bar, the key hints, the keys | `viewer/note-bar.js`, `viewer/hint-bar.js`, `viewer/popup-keys.js` |
+| The stage: zoom, pan, arrows, sprite frame, the working overlay | `viewer/stage.js` |
+| Playback, note and key-hint bars; On a background, In game | `viewer/bars.js`, `viewer/on-background.js`, `viewer/in-game.js`, `viewer/popup-keys.js` |
 
 It focuses the dialog on open and returns focus to the opening button on close when the button is still present.
 `viewer/in-game.js` requests the background and actor images for the selected scene when its canvas is shown.
@@ -154,18 +153,15 @@ gains a step) and approves with its `approve` action, then sends `Approved: <sta
 
 | Part | File | Where it goes |
 |---|---|---|
-| The step track and Show work | `plan/plan-track.js` `PlanTrack` | the header, in place of the status pill |
-| The plan panel | `plan/plan-sheet.js` `PlanSheet` | beside the chat (`.cs-b-plan`) |
+| The step track, Show work and the plan panel | `plan/plan-view.js` (`PlanTrack`, `PlanSheet`) | header and beside the chat (`.cs-b-plan`) |
 | The questions, one at a time | `plan/question-form.js` `QuestionForm` | the composer's `ask` (replaces the message box) |
-| Approve, Skip the rest and its confirm, Send notes | `plan/review-bar.js` `ReviewBar` | the composer's `review` |
-| The stage's card (brief, options, art, tuning; an art piece opens the art popup to note it) | `plan/stage-card.js`, `plan/brief-card.js`, `plan/options-card.js`, `plan/art-card.js` | the end of the transcript (`PlanView.tail`) |
-| The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js`, `plan/art-rail.js`, `plan/sprite-row.js`, `plan/sprite-set.js`, `plan/state-tile.js`, `plan/art-tile.js` | inside the stage's card |
+| Approve, Skip the rest, and stage cards (brief, options, tuning) | `plan/plan-cards.js` (`ReviewBar`, `StageCard`, `LevelCard`) | composer's `review` and end of transcript (`PlanView.tail`) |
+| The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js` | inside the stage's card |
 | The build's progress and the finished card | `plan/build-progress.js` | the end of the transcript |
 
 `PlanView` (`plan/plan-view.js`) is the context the transcript and the player read. `PlanQuiet` hides each finished turn's
 Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and `aside` (the first level's tuning) puts
-the in-chat player's controls and that card beside a smaller screen. Styles: `plan/plan.css.js` (`.cs-b-pm-*`), the Art card's
-`plan/art-card.css.js`.
+the in-chat player's controls and that card beside a smaller screen. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
 
 The Art card (approved mockups N1 + N2, `chromatic-studio-mockups/art-many`) has a rail (All, Sprites, Backgrounds,
 Interface, New, Noted, each with its count; New is a piece changed since the user's last message, Noted one with a
@@ -183,8 +179,8 @@ are tiles. A piece opens the art popup on it, an animation on that state (the op
 | The status pill (working, up to date, edited since a build, failed, outcome unknown, no builds yet) | `builds-menu.js` `BuildPill` | `.cs-b-pill*` |
 | The Builds menu (the conversation's builds, Show and Restore) | `builds-menu.js` `BuildsMenu` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
 
-Their styles are in `header.css.js` (`HEADER_CSS`; narrow-window and reduced-motion changes in
-`build-responsive.css.js`); the header row itself, `.cs-b-head`, is in `transcript/transcript.css.js`.
+Their styles are in `build.css.js` (`BUILD_CSS`; narrow-window and reduced-motion changes in
+`BUILD_TAIL_CSS`); the header row itself, `.cs-b-head`, is in `transcript/transcript.css.js`.
 `build-page.js` is near the size limit (`tests/repo/test_layout.py`: a warning above 400 lines, a failure above 600),
 so a new header part goes in its own file in `page/pages/build/`, with a row in the table above.
 

@@ -1,7 +1,6 @@
 import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { moveFocus } from '#shared/ui/arrow-keys.js'
-
-const ITEM = '[role^=menuitem]'
+import { MENU_ITEM, useDismiss } from '#shared/ui/pop.js'
 
 export function BarMenu({ label, icon, text = null, items, onPick, disabled = false }) {
   const [open, setOpen] = useState(false)
@@ -15,30 +14,11 @@ export function BarMenu({ label, icon, text = null, items, onPick, disabled = fa
     }
   }
 
+  useDismiss(open, root, () => setOpen(false), { stopEscape: true, onEscape: () => close() })
+
   useEffect(() => {
-    if (!open) {
-      return undefined
-    }
-
-    const away = event => {
-      if (!root.current?.contains(event.target)) {
-        setOpen(false)
-      }
-    }
-    const escape = event => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        close()
-      }
-    }
-
-    root.current?.querySelector(ITEM)?.focus()
-    window.addEventListener('pointerdown', away, true)
-    window.addEventListener('keydown', escape, true)
-
-    return () => {
-      window.removeEventListener('pointerdown', away, true)
-      window.removeEventListener('keydown', escape, true)
+    if (open) {
+      root.current?.querySelector(MENU_ITEM)?.focus()
     }
   }, [open])
 
@@ -61,7 +41,7 @@ export function BarMenu({ label, icon, text = null, items, onPick, disabled = fa
       open
         ? jsx('div', {
             className: 'cs-ip-pop',
-            onKeyDown: event => (event.key === 'Tab' ? close(false) : moveFocus(event, event.currentTarget, ITEM)),
+            onKeyDown: event => (event.key === 'Tab' ? close(false) : moveFocus(event, event.currentTarget, MENU_ITEM)),
             role: 'menu',
             children: items.map(item =>
               jsxs(

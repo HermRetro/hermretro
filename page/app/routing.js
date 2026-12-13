@@ -109,7 +109,7 @@ export async function readRouteStatus(owner, route, params = {}, timeoutMs, revi
   try {
     // Released gateways still sync providers unless every status probe opts out.
     const passive = { ...params, sync: false }
-    const request = route ? host.requestProfile(route, RPC_STATUS, passive, timeoutMs) : host.request(RPC_STATUS, passive, timeoutMs)
+    const request = requestRoute(route, RPC_STATUS, passive, timeoutMs)
     data = await Promise.race([request, retired])
   } catch (error) {
     if (stillPresent()) throw error
@@ -118,6 +118,12 @@ export async function readRouteStatus(owner, route, params = {}, timeoutMs, revi
     if (!entry.deletedAt && !entry.pending.size && routeReads.get(key) === entry) routeReads.delete(key)
   }
   return { data, stillPresent, revision }
+}
+
+export function requestRoute(route, method, params, timeoutMs, options) {
+  if (!route) return timeoutMs === undefined ? host.request(method, params) : host.request(method, params, timeoutMs)
+  if (options !== undefined) return host.requestProfile(route, method, params, timeoutMs, options)
+  return timeoutMs === undefined ? host.requestProfile(route, method, params) : host.requestProfile(route, method, params, timeoutMs)
 }
 
 export function forgetDeletedStudio(owner, route) {
