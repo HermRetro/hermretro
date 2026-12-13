@@ -465,9 +465,7 @@ class Contributions(CPayload):
         self.assertEqual(view["events"][-1]["kind"], "updated")
         self.assertEqual(self.remote.writes, writes)
 
-    def test_regular_poll_confirms_our_update_when_the_recovery_read_still_sees_its_parent(self):
-        old = self.delayed_update()
-        writes = list(self.remote.writes)
+    def refresh_with_stale_recovery(self, old, *, force=False):
         reads = []
 
         def catch_up(account, repo, path="", **kwargs):
@@ -478,8 +476,13 @@ class Contributions(CPayload):
             return self.remote.api(account, repo, path, **kwargs)
 
         with patch.object(github, "api", catch_up):
-            monitor.refresh(self.root)
+            monitor.refresh(self.root, force=force)
         self.assertEqual(len(reads), 2)
+
+    def test_regular_poll_confirms_our_update_when_the_recovery_read_still_sees_its_parent(self):
+        old = self.delayed_update()
+        writes = list(self.remote.writes)
+        self.refresh_with_stale_recovery(old)
         view = service.view(self.root)
         self.assertEqual([e["kind"] for e in view["events"]], ["opened", "updated"])
         self.assertFalse(view["pending"])
@@ -511,7 +514,8 @@ class Contributions(CPayload):
     def test_other_commit_still_reports_external_change_while_our_update_is_pending(self):
         self.delayed_update()
         writes = list(self.remote.writes)
-        self.remote.pull["head"]["sha"] = "e" * 40
+        approved = self.remote.pull
+        self.remote.pull = dict(approved, head=dict(approved["head"], sha="e" * 40))
         monitor.refresh(self.root)
         monitor.refresh(self.root, force=True)
         view = service.view(self.root)
@@ -519,6 +523,16 @@ class Contributions(CPayload):
         self.assertEqual(view["pulls"][0]["head"], HEAD)
         self.assertEqual(view["pulls"][0]["remoteHead"], "e" * 40)
         self.assertEqual([e["kind"] for e in view["events"]], ["opened", "changed"])
+
+        external = self.remote.pull
+        self.remote.pull = approved
+        self.refresh_with_stale_recovery(external, force=True)
+        monitor.refresh(self.root, force=True)
+        confirmed = service.view(self.root)
+        self.assertEqual(confirmed["events"][:-1], view["events"])
+        self.assertEqual(confirmed["events"][-1]["kind"], "updated")
+        self.assertFalse(confirmed["pending"])
+        self.assertEqual(confirmed["pulls"][0]["head"], approved["head"]["sha"])
         self.assertEqual(self.remote.writes, writes)
 
     def test_bot_summary_keeps_the_visible_status_without_the_metadata_or_table(self):
