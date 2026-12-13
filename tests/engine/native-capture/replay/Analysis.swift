@@ -14,24 +14,6 @@ struct Analysis {
     let input: ReplayInput
     let asset: AVAsset
 
-    private func visit(_ track: AVAssetTrack, settings: Message?,
-                       _ body: (CMSampleBuffer, Int) throws -> Void) throws {
-        let reader = try AVAssetReader(asset: asset)
-        let stream = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
-        stream.alwaysCopiesSampleData = false
-        guard reader.canAdd(stream) else { throw Failure.encoding }
-        reader.add(stream)
-        guard reader.startReading() else { throw Failure.encoding }
-        var index = 0
-        while let sample = stream.copyNextSampleBuffer() {
-            if sample.numSamples == 0 { continue }
-            guard index < input.times.count, sample.numSamples == 1 else { throw Failure.encoding }
-            try autoreleasepool { try body(sample, index) }
-            index += 1
-        }
-        guard reader.status == .completed, index == input.times.count else { throw Failure.encoding }
-    }
-
     func read() async throws -> Message {
         guard let track = try await asset.loadTracks(withMediaType: .video).first,
               let format = try await track.load(.formatDescriptions).first,
@@ -39,12 +21,9 @@ struct Analysis {
               format.dimensions.width == 2560, format.dimensions.height == 2304 else { throw Failure.encoding }
         try CaptureColor.verifyOutput(format)
         var scenes = [String: SceneMetrics]()
-        var sizes = [Int]()
-        try visit(track, settings: nil) { sample, i in
-            let bytes = sample.totalSampleSize
-            guard bytes > 0 else { throw Failure.encoding }
-            sizes.append(bytes)
-            let scene = input.scenes[i]
+        let reader = TrackReader(asset: asset)
+        let (sizes, _) = try reader.videoPackets(track, expected: input.times.count)
+        for (scene, bytes) in zip(input.scenes, sizes) {
             scenes[scene, default: SceneMetrics()].frames += 1
             scenes[scene]?.bytes += bytes
         }
@@ -52,7 +31,8 @@ struct Analysis {
         let scale = try await track.load(.naturalTimeScale)
         guard scale > 0 else { throw Failure.encoding }
         let settings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        try visit(track, settings: settings) { sample, i in
+        let decoded = try reader.read(track, settings: settings) { sample, i in
+            guard i < input.times.count, sample.numSamples == 1 else { throw Failure.encoding }
             let time = sample.presentationTimeStamp.seconds
             let delta = abs(time - (input.times[i] - input.times[0]).seconds)
             guard time > last, delta <= min(0.002, 1 / Double(scale)) + 1e-7,
@@ -68,6 +48,7 @@ struct Analysis {
                 sampled += 1
             }
         }
+        guard decoded == input.times.count else { throw Failure.encoding }
         return ["frameBytes": sizes, "videoBytes": sizes.reduce(0,+), "maxTimestampErrorMs": maxDelta*1000,
                 "sampled": sampled, "decoded": total.report, "scenes": scenes.mapValues { $0.report }]
     }

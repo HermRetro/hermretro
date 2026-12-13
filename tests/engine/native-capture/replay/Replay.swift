@@ -50,6 +50,7 @@ enum Replay {
         do {
             let args = CommandLine.arguments
             if args.count == 2 && args[1] == "--fixture" {
+                try checkGroupedFrames()
                 try fixture()
                 return
             }
@@ -79,6 +80,20 @@ enum Replay {
         report["acceleratedFrames"] = accelerated?.converted ?? 0
         report["fallbackFrames"] = accelerated?.fallbackFrames ?? 0
         return report
+    }
+
+    // Exercise a packet with unequal frame sizes even on systems that emit one frame per packet.
+    static func checkGroupedFrames() throws {
+        let sizes = [11, 17]
+        var packet: CMSampleBuffer?
+        guard CMSampleBufferCreate(allocator: nil, dataBuffer: nil, dataReady: false,
+            makeDataReadyCallback: nil, refcon: nil, formatDescription: nil,
+            sampleCount: sizes.count, sampleTimingEntryCount: 0, sampleTimingArray: nil,
+            sampleSizeEntryCount: sizes.count, sampleSizeArray: sizes, sampleBufferOut: &packet) == noErr,
+            let packet else { throw Failure.encoding }
+        var observed = [Int]()
+        try TrackReader.visitFrames(packet) { _, size, _ in observed.append(size) }
+        guard observed == sizes else { throw Failure.encoding }
     }
 
     // Start midway through a synthetic scene, then change scene and cadence.

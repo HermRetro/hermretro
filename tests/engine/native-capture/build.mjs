@@ -29,7 +29,7 @@ export async function build(folder, universal, target = "synthetic") {
   const entry = { hardware, synthetic: fixture, benchmark: bench, recordReplay: hardware, replay: offline }[target];
   if (record || replay) {
     const shared = ["AccelerateRenderer.swift", "CaptureColor.swift", "RecordingScenes.swift"];
-    if (replay) shared.push("PixelFidelity.swift");
+    if (replay) shared.push("PixelFidelity.swift", "TrackReader.swift");
     for (const name of shared) {
       await copyFile(path.join(bench, name), path.join(folder, name));
       sources.push(name);
