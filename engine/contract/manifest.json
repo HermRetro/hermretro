@@ -2,16 +2,16 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 379,
+ "file_count": 380,
  "symlink_count": 0,
- "total_bytes": 33872993,
+ "total_bytes": 33876669,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
+  ".swift": 15,
   ".mjs": 14,
-  ".swift": 14,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "4853c97ec1ec4f152336c6853074a5c2cfb3455eecf32b704a6d27ae6ad28493",
+ "aggregate_sha256": "06d2343ee6dd3b9ed2bc17c2bc1d9ab7f5277e2daccd8485a2db6199dafec038",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 16253,
+   "size": 16795,
    "mode": "0o644",
-   "sha256": "d41279a5b1d60e54ba065687b9108a2dfbfde9a24a8d802bb213ab68850e995a"
+   "sha256": "d75ac21b0e404a9cf7eb1d50ceb4653e0792ed2b879597da8453b8bd5f95bd85"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -542,9 +542,9 @@
   {
    "path": "native/capture/macos/src/Movie.swift",
    "type": "file",
-   "size": 7418,
+   "size": 8220,
    "mode": "0o644",
-   "sha256": "b81ffaeabfbfb0c4ccc9a8b2743717975d4a530881f4216de0664c82a609a8e9"
+   "sha256": "deac9ff9a5494627658785107653e729fc8931193fb427b2a033bac1f6356886"
   },
   {
    "path": "native/capture/macos/src/PixelScaler.swift",
@@ -570,16 +570,23 @@
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 5954,
+   "size": 6936,
    "mode": "0o644",
-   "sha256": "da5398f926f2f373c7395acb41205b19c31e975eb12a2026ba1f67361be7150c"
+   "sha256": "8da2524d514e43d8c187b799879885ba5fecaef0b21371d9ecd1c98716753116"
+  },
+  {
+   "path": "native/capture/macos/src/RecordingLimit.swift",
+   "type": "file",
+   "size": 1043,
+   "mode": "0o644",
+   "sha256": "147df7c0957146b29366cdffaf5506cd2285e98288573026c6490548aee73e37"
   },
   {
    "path": "native/capture/macos/src/Session.swift",
    "type": "file",
-   "size": 8351,
+   "size": 8658,
    "mode": "0o644",
-   "sha256": "87763a5d3e8031543c2377982a8f3b0dd227b89dea930d27f87ae7a60e0a163c"
+   "sha256": "462fc602ce4fcb3910213bf1bd11d5f4f9b33509bd21069a2301c4e0a7cb2852"
   },
   {
    "path": "native/capture/macos/src/SessionFiles.swift",

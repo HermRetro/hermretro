@@ -136,9 +136,30 @@ final class Movie {
         return true
     }
 
+    var awaitingAudio: Bool {
+        guard audio != nil, let origin else { return false }
+        guard let audioEnd else { return true }
+        return audioEnd < origin + elapsed
+    }
+
+    func needsAudio(_ packet: CMSampleBuffer) -> Bool {
+        guard awaitingAudio, let origin else { return false }
+        return packet.presentationTimeStamp < origin + elapsed
+    }
+
+    // A size stop can be triggered by either track. Check both directions
+    // so that audio continuing after stalled video cannot qualify the clip.
+    var tracksAligned: Bool {
+        guard audio != nil else { return true }
+        guard let origin, let audioEnd else { return false }
+        return abs((audioEnd - origin - elapsed).seconds) <= Self.tolerance
+    }
+
+    private static let tolerance = 0.075
+
     // Allow a few callback intervals at the boundaries, never a stalled track.
     func covers(_ seconds: Double) -> Bool {
-        let tolerance = 0.075
+        let tolerance = Self.tolerance
         guard let origin, let firstVideo, !discontinuous, (firstVideo - origin).seconds <= tolerance,
             elapsed.seconds >= seconds - tolerance else { return false }
         guard audio != nil else { return true }

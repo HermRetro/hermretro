@@ -11,8 +11,10 @@ enum Sample {
 final class Recording {
     #if SYNTHETIC_CAPTURE
     private let clockScale = Synthetic.clockScale
+    private var limit = RecordingLimit(stopAt: Synthetic.stopAt)
     #else
     private let clockScale = 1
+    private var limit = RecordingLimit()
     #endif
     private let files: SessionFiles
     private let id: String
@@ -26,7 +28,9 @@ final class Recording {
     private var queued = 0, videoCount = 0, audioCount = 0, lostVideo = 0, lostAudio = 0
     private var elapsed = 0.0, target = 0.0
     private var finishing = false
-    private var ended = false // worker only
+    private enum Cutoff: String { case limit, error }
+    private var cutoff: Cutoff? // worker only
+    private var limitTime = 0.0
     private var first: (() -> Void)?
     private var stop: ((String) -> Void)?
 
@@ -80,7 +84,11 @@ final class Recording {
     }
 
     private func write(_ sample: Sample) {
-        guard !ended else { return }
+        if let cutoff {
+            // The last video frame may arrive just before its audio packet.
+            guard cutoff == .limit, case .audio(let packet) = sample,
+                movie.needsAudio(packet) else { return }
+        }
         do {
             let accepted: Bool
             switch sample {
@@ -95,16 +103,23 @@ final class Recording {
             elapsed = movie.elapsed.seconds * 1000
             lock.unlock()
             if initial { DispatchQueue.main.async { self.first?() } }
-            if sample.isVideo && movie.videoSamples % 15 == 0 {
-                let size = try movie.url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                if size >= Limits.recording - (2 << 20) {
-                    ended = true
-                    DispatchQueue.main.async { self.stop?("limit") }
-                }
+            let now = uptime()
+            if cutoff == nil, try limit.reached(movie.url, frames: movie.videoSamples, now: now) {
+                limitTime = (now - started) / Double(clockScale) / 1000
+                cutOff(.limit)
             }
         } catch {
-            ended = true
-            DispatchQueue.main.async { self.stop?("error") }
+            cutOff(.error)
+        }
+    }
+
+    // Latch on the writer queue before asking the main queue to finish. A
+    // simultaneous stop or deadline may already be draining this worker.
+    private func cutOff(_ cause: Cutoff) {
+        cutoff = cause
+        let grace = cause == .limit && movie.awaitingAudio ? 75 * clockScale : 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(grace)) {
+            self.stop?(cause.rawValue)
         }
     }
 
@@ -134,7 +149,8 @@ final class Recording {
         }
     }
 
-    private func finalize(_ reason: String, written: Bool) -> Message {
+    private func finalize(_ requested: String, written: Bool) -> Message {
+        let reason = requested == "error" ? requested : cutoff?.rawValue ?? requested
         var result = status
         result.removeValue(forKey: "deadlineUnixMs")
         result["format"] = "mp4"
@@ -143,7 +159,10 @@ final class Recording {
             guard written else { throw Failure.encoding }
             result.merge(try files.receipt(movie.url, limit: Limits.recording)) { _, new in new }
             result["droppedAudioSamples"] = lostAudio + movie.skippedAudio
-            let partial = ended || reason == "error" || !movie.covers(target)
+            let limited = reason == "limit"
+            let expected = limited ? min(limitTime, Double(duration) / 1000) : target
+            let partial = reason == "error" || !movie.covers(expected)
+                || (limited && (!movie.tracksAligned || lostVideo + lostAudio + movie.skippedAudio > 0))
             result["state"] = partial ? "partial" : "complete"
             result["error"] = partial ? Failure.encoding.payload as Any : NSNull()
         } catch {
