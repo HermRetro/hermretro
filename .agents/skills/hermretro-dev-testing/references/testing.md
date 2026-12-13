@@ -208,8 +208,9 @@ for the whole account), and waiting for one was most of a run's time.
 
 - **Every pull request into `dev`, and every push to `dev`** (`.github/workflows/ci.yml`), on Linux, each in a job of its own
   (checks that share a runner share its four cores, and the unit tests took three times as long beside the page
-  tests): the unit and engine tests on Python 3.14 and again on Python 3.11, the bundle, lint and page checks, the
-  install scan with the credential check (apart, so no test of the change can reach the scanner).
+  tests). Both Python 3.14 and 3.11 run the unit tests. Both need Node for broker tests, and the 3.14 job
+  also checks the engine bundle and runs the Node engine suite. Bundle, lint and page checks share a job.
+  The install scan and credential check run separately so no test of the change can reach the scanner.
   The oldest supported Hermes runs `plugins validate`, CLI and Desktop Git installs and the update from the
   newest release. A pull request also updates from its `dev` base (`HEAD^1`).
   For a pull request from this repository, `tools/ci/changes.py --hermes HEAD^1 HEAD` selects which of these

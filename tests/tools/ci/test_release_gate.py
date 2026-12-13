@@ -49,6 +49,14 @@ class ReleaseGate(unittest.TestCase):
             with self.subTest(replacement=replacement), self.assertRaises(ValueError):
                 gate.require(replacement + report[1:], names, SHA, 2)
 
+    def test_linux_requires_both_python_versions_and_one_engine_suite(self):
+        names = gate.required_linux(OLD)
+        suites = {"Unit tests (Python 3.11)", "Unit and engine tests (Python 3.14)"}
+        self.assertEqual({name for name in names if name.startswith("Unit")}, suites)
+        for missing in suites:
+            with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, "missing required jobs"):
+                gate.require(jobs(names - {missing}), names, SHA, 1)
+
     def test_push_evidence_is_bound_to_the_run_and_the_actual_previous_release(self):
         run = dict(
             head_sha=SHA,

@@ -82,7 +82,8 @@ python tools/dev remote <host>   # the unit tests of this commit on another mach
 ```
 
 The Actions summary previews the affected checks while the existing job rules still apply.
-Linux CI always runs the install scan and credential checks. On same-repository pull requests,
+Linux CI runs unit tests on Python 3.11 and 3.14. The 3.14 job also runs the Node engine suite.
+The install scan and credential checks always run. On same-repository pull requests,
 `tools/ci/changes.py --hermes` can skip Hermes validation and upgrades for page-only changes and also skip
 clean installs for documentation or test changes. Forks and pushes to `dev` keep the full Hermes checks.
 The real engine runs for pull requests touching the backend, engine, player or toolchain and for every push to `dev`. macOS (Apple
