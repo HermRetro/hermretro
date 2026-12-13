@@ -106,7 +106,9 @@ export const COMPOSER_CSS = `
 .cs-b-comp-row { align-items: center; display: flex; gap: 8px; min-width: 0; }
 @container (max-width: 560px) { .cs-b-mp-name, .cs-b-mp-dot { display: none; } }
 .cs-b-link { appearance: none; background: none; border: 0; color: var(--ui-accent); cursor: pointer; font: inherit; font-size: 12px; padding: 0; }
+`
 
+export const MENTIONS_CSS = `
 .cs-b-comp { position: relative; }
 .cs-b-chip.mention { background: color-mix(in srgb, var(--ui-accent) 15%, transparent); box-shadow: none; color: var(--ui-accent); }
 .cs-b-mention { animation: cs-b-in .12s ease-out; background: linear-gradient(var(--ui-bg-secondary), var(--ui-bg-secondary)), var(--ui-bg-editor); border-radius: 12px; bottom: calc(100% + 6px); box-shadow: 0 0 0 1px var(--ui-stroke-secondary), 0 18px 48px color-mix(in srgb, black 45%, transparent); display: flex; flex-direction: column; gap: 1px; left: 0; max-height: min(50svh, 380px); overflow-y: auto; padding: 6px; position: absolute; width: min(340px, 100%); z-index: 30; }

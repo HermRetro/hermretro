@@ -127,7 +127,7 @@ what it was.
 | Which helper's panel is open (`BUILD_HELPER_PANEL`: its subagent id, else its origin: the spawn's delegation id or the gateway's id for its call, its task index and goal). `findHelper` resolves it to one row (the row with that id; else the one row of that origin; else none, and the panel closes), so a reconnect or Hermes trimming older history never shows or stops another helper; the row's highlight, the panel, its Stop and the completion row's opener all use that row | `chat/store.js`, `transcript/helpers/helper-groups.js` |
 | A turn's group (each spawn's helpers keyed by its step, oldest spawn first; live state, completions by delegation or unit id, result, refusals; a live helper joins the newest spawn that matches it, by the id a spawn named it with, never a refused task); a spawn nothing is known about keeps its step row | `transcript/helpers/helper-groups.js` |
 | The group, row, card, completion row, waiting line and their words | `transcript/helpers/` (`transcript/transcript.css.js`) |
-| The panel, one per helper: its transcript read again every few seconds while it works (a failed read too; only a Hermes without the read stops it), from the start after a reconnect | `helper-panel.js` (`HELPER_PANEL_CSS`) |
+| The panel, one per helper: its transcript read again every few seconds while it works (a failed read too; only a Hermes without the read stops it), from the start after a reconnect | `helper-panel.js` (`transcript/transcript.css.js`) |
 | Its replies and steps in runs, drawn as the Build chat draws them | `transcript/work-blocks.js` |
 
 Every one of these calls failing (an older Hermes) leaves today's step row and no panel transcript.
@@ -179,8 +179,8 @@ are tiles. A piece opens the art popup on it, an animation on that state (the op
 | The status pill (working, up to date, edited since a build, failed, outcome unknown, no builds yet) | `builds-menu.js` `BuildPill` | `.cs-b-pill*` |
 | The Builds menu (the conversation's builds, Show and Restore) | `builds-menu.js` `BuildsMenu` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
 
-Their styles are in `build.css.js` (`BUILD_CSS`; narrow-window and reduced-motion changes in
-`BUILD_TAIL_CSS`); the header row itself, `.cs-b-head`, is in `transcript/transcript.css.js`.
+Their styles are in `build.css.js` (`HEADER_CSS`; narrow-window and reduced-motion changes in
+`BUILD_RESPONSIVE_CSS`); the header row itself, `.cs-b-head`, is in `transcript/transcript.css.js`.
 `build-page.js` is near the size limit (`tests/repo/test_layout.py`: a warning above 400 lines, a failure above 600),
 so a new header part goes in its own file in `page/pages/build/`, with a row in the table above.
 

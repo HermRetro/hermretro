@@ -1,6 +1,6 @@
 import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
-export const PLAYER_CSS = `
+export const INLINE_PLAYER_CSS = `
 .cs-b-pc { animation: cs-b-in .2s ease-out; display: flex; flex: none; flex-direction: column; gap: 6px; max-width: 100%; position: relative; width: 208px; }
 .cs-b-pc-screen { appearance: none; background: none; border: 0; border-radius: 8px; cursor: pointer; display: block; overflow: hidden; padding: 0; width: 100%; }
 .cs-b-pc-screen:disabled { cursor: default; opacity: .62; }
@@ -60,7 +60,9 @@ export const PLAYER_CSS = `
 .cs-ip-mark-note:focus { border-color: var(--ui-accent); outline: none; }
 @container (max-width: 640px) { .cs-ip-lbl, .cs-ip-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cs-ip, .cs-b-pc, .cs-b-live.on { animation: none; } }
+`
 
+export const PLAYTEST_CSS = `
 .cs-ip-bar .cs-b-bn { color: var(--ui-text-tertiary); margin-left: 5px; }
 .cs-ip-aside { width: 220px; }
 .cs-ip.narrow .cs-ip-aside { border: 0; width: 100%; }

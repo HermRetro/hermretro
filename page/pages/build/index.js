@@ -1,15 +1,15 @@
 import { chatless } from '#app/chat-insert.js'
 import { keepCatalogs } from '#app/models/catalog.js'
 import { notePresented } from '#app/player/inline-visit.js'
-import { BUILD_CSS, BUILD_TAIL_CSS } from './build.css.js'
+import { BUILD_CSS, BUILD_GLASS_CSS, BUILD_RESPONSIVE_CSS, HEADER_CSS } from './build.css.js'
 import { Build } from './build-entry.js'
 import { watchBuildChats } from './chat/events.js'
 import { forgetDeletedChats, injectBuildDraft } from './chat/store.js'
 import { registerDrafts } from './new-game-draft.js'
-import { COMPOSER_CSS } from './composer/composer.css.js'
+import { COMPOSER_CSS, MENTIONS_CSS } from './composer/composer.css.js'
 import { PLAN_CSS } from './plan/plan.css.js'
-import { PLAYER_CSS } from './player/player.css.js'
-import { TRANSCRIPT_CSS } from './transcript/transcript.css.js'
+import { INLINE_PLAYER_CSS, PLAYTEST_CSS } from './player/player.css.js'
+import { BUILD_CARD_CSS, CARDS_CSS, HELPERS_CSS, TRANSCRIPT_CSS } from './transcript/transcript.css.js'
 import { VIEWER_CSS } from './viewer/viewer.css.js'
 
 export { buildShowing, isBuildSession } from './chat/store.js'
@@ -41,10 +41,17 @@ export const BUILD_PAGE = {
     BUILD_CSS,
     TRANSCRIPT_CSS,
     VIEWER_CSS,
+    INLINE_PLAYER_CSS,
+    CARDS_CSS,
     COMPOSER_CSS,
+    BUILD_CARD_CSS,
+    HEADER_CSS,
+    MENTIONS_CSS,
+    BUILD_GLASS_CSS,
+    HELPERS_CSS,
     PLAN_CSS,
-    PLAYER_CSS,
-    BUILD_TAIL_CSS
+    PLAYTEST_CSS,
+    BUILD_RESPONSIVE_CSS
   ],
   register: ctx => {
     watchBuildChats(ctx)

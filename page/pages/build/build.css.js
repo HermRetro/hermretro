@@ -75,7 +75,9 @@ export const BUILD_CSS = `
 .cs-b-provider > .codicon { flex: none; }
 .cs-b-provider b { color: var(--ui-text-primary); font-weight: 600; }
 .cs-b-provider > .codicon:first-child { color: var(--ui-yellow); }
+`
 
+export const HEADER_CSS = `
 .cs-b-swwrap { align-items: center; display: flex; gap: 10px; min-width: 0; position: relative; }
 .cs-b-sw { align-items: center; appearance: none; background: transparent; border: 0; border-radius: 8px; color: var(--ui-text-primary); cursor: pointer; display: inline-flex; gap: 8px; margin-left: -8px; min-width: 0; padding: 3px 8px; transition: background .12s ease; }
 .cs-b-sw:hover, .cs-b-sw.open { background: var(--ui-bg-quaternary); }
@@ -127,8 +129,7 @@ export const BUILD_CSS = `
 .cs-b-brow-acts { display: flex; flex: none; gap: 4px; }
 `
 
-// Kept after transcript/composer/plan/player: New Game glass + shelf overrides, then narrow-window & reduced-motion.
-export const BUILD_TAIL_CSS = `
+export const BUILD_GLASS_CSS = `
 .cs-b-attract { --cs-at-glass: color-mix(in srgb, var(--cs-at-bg, var(--ui-bg-editor)) 60%, transparent); }
 .cs-b-attract > * { position: relative; z-index: 1; }
 /* the header above the form, so the game switcher's menu opens over it; the composer above the choice cards, so its
@@ -165,7 +166,10 @@ export const BUILD_TAIL_CSS = `
 .cs-b-shelf-more { align-items: center; aspect-ratio: 299 / 340; background: color-mix(in srgb, var(--cs-at-bg, var(--ui-bg-editor)) 55%, transparent); border: 2px dashed var(--ui-text-quaternary, var(--ui-text-tertiary)); border-radius: 6px; color: var(--ui-text-secondary); cursor: pointer; display: grid; font: 700 18px ${MONO}; justify-content: center; width: 100px; }
 .cs-b-shelf-more:hover, .cs-b-shelf-more:focus-visible { border-color: var(--ui-accent); color: var(--ui-accent); }
 .cs-b-shelf-more:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 4px; }
+`
 
+// Kept last.
+export const BUILD_RESPONSIVE_CSS = `
 @container (max-width: 640px) {
   .cs-b-sw-pop.cs-b-builds { width: min(420px, calc(100cqi - 24px)); }
   .cs-b-ba-pair { gap: 8px; }
