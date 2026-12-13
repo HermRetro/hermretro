@@ -219,7 +219,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') }}
-          PASSED: ${{ inputs.nightly && github.ref == 'refs/heads/dev' && needs.dependency-advisories.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+          PASSED: ${{ inputs.nightly && github.ref == 'refs/heads/dev' && needs.dependency-advisories.result == 'success' && needs.prune.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
           CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
           NIGHT: ${{ inputs.nightly }}
         run: |
