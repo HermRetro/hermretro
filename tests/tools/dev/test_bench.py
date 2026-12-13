@@ -281,6 +281,18 @@ class EndTest(Fixture):
         self.tool("chromatic_playtest", replayed(OLD_ROM))
         self.assertEqual(self.checked(), "no checks passed")
 
+    def test_restoring_a_rom_preserves_its_pass_until_a_replay_replaces_it(self):
+        self.tool("chromatic_playtest", replayed(OLD_ROM, C1="passed"))
+        changed = {**built(ROM), "testPlan": {"staleResults": ["C1"], "unbound": [], "notRun": []}}
+        self.tool("chromatic_rom_build", changed)
+        self.assertEqual(self.checked(), "not on the last build")
+        self.tool("chromatic_rom_build", built(OLD_ROM))
+        self.assertEqual(self.checked(), "yes")
+        self.tool("chromatic_rom_build", changed)
+        self.tool("chromatic_playtest", replayed(ROM, C1="passed"))
+        self.tool("chromatic_rom_build", built(OLD_ROM))
+        self.assertEqual(self.checked(), "C1 did not pass")
+
     def test_a_build_with_the_same_hash_can_still_need_new_checks(self):
         self.tool("chromatic_playtest", replayed(OLD_ROM, C1="passed", M1="passed"))
         plan = {"unbound": ["V1"], "notRun": ["R1"], "staleResults": ["M1"]}

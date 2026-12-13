@@ -8,8 +8,8 @@ CHECKPOINT = (
 )
 PRESENT = "show it with chromatic_present_game in the hermretro emulator"
 DELIVER = (
-    "playtest it yourself using chromatic_emulator_run and chromatic_emulator_step. Follow hermretro:rom-debugging "
-    "for checks on the latest ROM. Fix bugs and visual defects. Leave difficulty tuning to the user unless requested. "
+    "playtest it yourself using chromatic_emulator_run and chromatic_emulator_step. Check controls, visuals, "
+    "mechanics and recovery on the latest ROM. Fix defects. Only prove completion or tune difficulty on request. "
     "Fill in its game card with chromatic_game_info; "
     + PRESENT
     + "; end the turn with chromatic_build_report. Only if a replay error needs recorded evidence or an unbound "

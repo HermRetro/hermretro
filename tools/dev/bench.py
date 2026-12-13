@@ -405,7 +405,7 @@ def report(
             built = decoded(decoded(result.get("structuredContent"), dict).get("rom"), dict).get("sha256")
             found.rom = found.rom if code else built
             if not code and isinstance(result.get("testPlan"), dict):
-                found.playtests.append({"testPlan": result["testPlan"]})
+                found.playtests.append({"testPlan": result["testPlan"], "sha256": built})
         found.presented |= tool == "chromatic_present_game" and not code
         if trial:
             outcome = trial.requested_stop(origin, call_id, slot) if tool == "chromatic_emulator_recording" else None

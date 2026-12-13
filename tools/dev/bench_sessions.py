@@ -193,9 +193,14 @@ def replay_status(events: list[dict], rom: str | None) -> str:
             for key in unbound:
                 results.pop(key, None)
         if "testPlan" in event:
-            for group in ("notRun", "staleResults"):
-                for key in plan.get(group, []):
+            for key in plan.get("notRun", []):
+                results[str(key).upper()] = None
+            for key in plan.get("staleResults", []):
+                # Building another ROM leaves the saved replay intact if the author later restores this ROM.
+                if event.get("sha256") == rom:
                     results[str(key).upper()] = None
+                else:
+                    results.setdefault(str(key).upper(), None)
             continue
         if "bound" in event:
             # Bind and unbind replies give a complete snapshot of the remaining bindings.
