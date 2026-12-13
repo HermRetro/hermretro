@@ -107,7 +107,7 @@ def inspect(item):
         "closedAt": pr.get("closed_at"),
     }
     if state != "open":
-        return result
+        return pr, result
     notes = _feedback(account, item, pr)
     latest = {}
     for note in notes:
@@ -117,7 +117,7 @@ def inspect(item):
     result["review"] = "changes" if "CHANGES_REQUESTED" in states else "approved" if "APPROVED" in states else None
     result["feedback"] = notes[-30:]
     result["checks"], result["failed"] = _checks(account, item, head)
-    return result
+    return pr, result
 
 
 def apply(data, item, result, now):
@@ -198,7 +198,7 @@ def refresh(root, *, force=False):
             records.save(root, current)
         problem = None
         try:
-            result = inspect(item)
+            pr, result = inspect(item)
         except Exception as error:
             problem = error
         with records.locked(root, wait=True) as data:
@@ -210,6 +210,17 @@ def refresh(root, *, force=False):
             live.pop("lease")
             if live["head"] == item["head"] and (force or not data["paused"]):
                 if problem is None:
+                    # GitHub can catch up between the recovery read and this poll. Confirm our exact
+                    # commit before comparing the remote head with the last submitted revision.
+                    pending = data.get("pending")
+                    if (
+                        pending
+                        and pending.get("number") == live["number"]
+                        and pending["parent"] == live["head"]
+                        and pending["head"] == result["remoteHead"]
+                        and pending["user"] == live["user"]
+                    ):
+                        github.record_submission(data, pr)
                     apply(data, live, result, now)
                     data["checked"] = now
                 else:

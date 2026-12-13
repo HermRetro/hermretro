@@ -95,7 +95,8 @@ def destination(account, record, options, item=None, *, adopt=False):
 
 def match(pr, item):
     require(
-        pr["base"]["repo"]["id"] == item["repoId"]
+        (not item.get("number") or pr["number"] == item["number"])
+        and pr["base"]["repo"]["id"] == item["repoId"]
         and pr["base"]["ref"] == item["base"]
         and pr["head"]["ref"] == item["branch"]
         and (
@@ -227,7 +228,6 @@ def find_submission(account, pending):
     if number := pending.get("number"):
         pr = api(account, repo, "/pulls/" + str(number))
         match(pr, pending)
-        require(pr["number"] == number)
         if pr["state"] == "open" and pr["head"]["sha"] == pending["parent"]:
             return None
         require(pr["head"]["sha"] == pending["head"] or pr["state"] == "closed")
@@ -251,9 +251,8 @@ def retire(root, data, message):
 
 def settle(root, data, pr):
     pending = data["pending"]
-    match(pr, pending)
-    head = pending["head"]
-    if pending.get("number") and pr["state"] == "closed" and pr["head"]["sha"] == pending["parent"] != head:
+    if pending.get("number") and pr["state"] == "closed" and pr["head"]["sha"] == pending["parent"] != pending["head"]:
+        match(pr, pending)
         item = records.lookup(data, pending["number"])
         item.update(
             state="merged" if pr.get("merged") else "closed",
@@ -263,6 +262,16 @@ def settle(root, data, pr):
         )
         retire(root, data, "PR #" + str(item["number"]) + " closed before the update. Changes remain unsent.")
         return None
+    number = record_submission(data, pr)
+    records.save(root, data)
+    return number
+
+
+def record_submission(data, pr):
+    """Apply the confirmed GitHub revision to the locked ledger. The caller saves it with any status updates."""
+    pending = data["pending"]
+    match(pr, pending)
+    head = pending["head"]
     require(pr["head"]["sha"] == head)
     if updating := pending.get("number"):
         item = records.lookup(data, updating)
@@ -298,5 +307,4 @@ def settle(root, data, pr):
     if (data.get("draft") or {}).get("summary", {}).get("kind") in ("recover", "retire"):
         data.pop("draft")
     records.event(data, "updated" if updating else "opened", item, pending["title"])
-    records.save(root, data)
     return item["number"]
