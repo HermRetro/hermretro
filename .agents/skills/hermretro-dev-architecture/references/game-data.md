@@ -157,8 +157,8 @@ built game as changed. Unknown keys are kept (later fields need no migration).
   `install_check.take_payload` and `check`). `publish_scan.scan(copy, names)` (`backend/library/publish/publish_scan.py`) → `{ blocking,
   warnings }` over exactly `release.files` (no GB Studio `.bak`/`.new` leftovers), each read without following links:
   `SECRET` and `HOME_PATH` (with `line`; a ROM's printable strings too), `UNREADABLE`, `FILE_TOO_LARGE` (over 20 MB),
-  `TOO_LARGE` (over 50 MB in all), `TOO_MANY` (over 5000 files); the warnings `NOT_TEXT` (a file it could not read as
-  text) and `PLUGIN_CODE` (the code under `plugins/`, `files`). Readiness adds two warnings of its own:
+  `TOO_LARGE` (over 50 MB in all), `TOO_MANY` (over 5000 files); the warnings `NOT_TEXT` (unexpected binary data, excluding
+  known binary formats and `.bin` files under `assets/`) and `PLUGIN_CODE` (the code under `plugins/`, `files`). Readiness adds two warnings of its own:
   `README_LINK` (a relative link in `README.md` to a file or folder the publish does not hold, such as `docs/`) and,
   for a GB Studio game with the source, `UNUSED_ASSET` (an asset whose `.gbsres` ID no file under `project/`,
   `plugins/` or the `.gbsproj` names).

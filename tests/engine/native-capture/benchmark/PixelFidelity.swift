@@ -2,6 +2,14 @@ import AVFoundation
 import CryptoKit
 import CoreImage
 
+protocol PixelReference {
+    var width: Int { get }
+    var height: Int { get }
+    func expected(_ x: Int, _ y: Int, _ frame: Int) -> UInt32
+}
+
+extension Source: PixelReference {}
+
 struct PixelFidelity {
     private var squared: Int64 = 0
     private var worst: Double = 0
@@ -12,7 +20,7 @@ struct PixelFidelity {
     private var edgeSquared: Int64 = 0
     private var edgeChannels: Int64 = 0
 
-    mutating func measure(_ buffer: CVPixelBuffer, source: Source, index: Int) throws {
+    mutating func measure<T: PixelReference>(_ buffer: CVPixelBuffer, source: T, index: Int) throws {
         guard CVPixelBufferGetWidth(buffer) == source.width * 8,
             CVPixelBufferGetHeight(buffer) == source.height * 8,
             CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA

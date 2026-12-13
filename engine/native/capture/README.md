@@ -31,9 +31,10 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 
 ## HermRetro development helper (macOS)
 
-The Swift sources in `macos/src/` serve three entry points. The hardware helper uses
+The Swift sources in `macos/src/` serve five build targets with four entry points. Both hardware builds use
 `macos/hardware/Main.swift`. The generated recording benchmark uses
 `tests/engine/native-capture/benchmark/RecordingBenchmark.swift`.
+Offline replay uses `tests/engine/native-capture/replay/Replay.swift`.
 The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
 It generates 160 × 144 moving stripes, optional noise and a 1 kHz tone. Its device names and permission
 answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
@@ -76,7 +77,8 @@ HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests
 
 This builds the hardware and synthetic helpers twice in different directories, checks both universal
 slices and compares SHA-256 before testing the synthetic host slice. The ordinary macOS engine tests
-build all three targets for the host. Matching bytes establish repeatability
+build the hardware, synthetic, benchmark and offline replay targets for the host. The manual comparison
+also builds the instrumented hardware helper. Matching bytes establish repeatability
 only for this source and toolchain. Signing, cold builds across runners and actual device
 permissions still need separate qualification.
 
@@ -190,3 +192,35 @@ Compare callback-to-publication timing only when both helpers report it. Connect
 can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
 the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
 matching binary digests cannot establish readiness to switch.
+
+### Matched recording replay
+
+Use the same isolated manual setup above. On the Mac, the following requests one minute of paired
+capture and a temporary raw video copy for offline comparison. Each action still requires approval.
+
+```sh
+HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 paired 60 replay
+```
+
+Choose the connected player. Replay accepts 1–60 seconds, paired audio and one recording. It builds
+an instrumented helper and a separate offline executable locally. Neither is selected by normal capture.
+The driver passes a private file descriptor to the instrumented helper and then to the offline reader.
+It unlinks the file before launch. The helper writes the accepted packed video rows, source color description
+and rational timestamps (up to 3,601 frames, about 634 MiB). The offline reader maps the file
+read-only. Audio stays in the normal MP4. Allow additional disk space for
+that MP4 and one temporary replay MP4. The raw copy disappears on last close. The driver removes
+offline movies after analysis or failure. A forced termination can leave a replay movie in the
+private comparison folder.
+
+After verified completion, disconnect and release, the offline executable replays the same frames
+through tagged Core Image and Accelerate in sequence, with the same video settings. It requires
+320 × 288 video-range 2vuy with a stable supported color description. Incorrect tags, missing samples,
+fallback, unsupported inputs or a timestamp mismatch invalidate the trial. The live recording
+and inspection report remain private as in the ordinary comparison.
+
+`Replay.json` contains the input digest, per-frame video bytes (excluding audio and container),
+scene totals, decoded errors and timestamp checks. The decoder checks every timestamp and measures
+all pixels on every 30th frame, the last frame and the first occurrence of each scene. The floating-point
+reference uses the input matrix and transfer with shared chroma for each pair. Capture Lab's upper-left
+signature enables automatic scene grouping. Other footage can be unknown. A matching signature
+does not authenticate the cartridge. Assess audio and preview from the live report separately.

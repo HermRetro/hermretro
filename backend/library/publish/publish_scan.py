@@ -87,7 +87,8 @@ def scan(root: Path, files: list[str]) -> dict:
         binary = suffix in ROM_SUFFIXES or suffix in BINARY_SUFFIXES
         text = None if binary else decode(data)
         if text is None:
-            if not binary:
+            # Included .bin data may also be readable text. Keep the full text scan when decoding succeeds.
+            if not binary and not (suffix == ".bin" and relative.startswith("assets/")):
                 warnings.append(_finding("NOT_TEXT", relative, f"{relative} is not text; only its strings were read."))
             for match in STRINGS.finditer(data):
                 blocking += line_findings(relative, 0, match.group().decode("ascii"), _own=own_home)

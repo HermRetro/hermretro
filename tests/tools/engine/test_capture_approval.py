@@ -66,3 +66,16 @@ class ManualComparison(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "No interactive approval"):
                 capture_approval.require_approval(self.context, self.request, gate)
         self.assertEqual(len(set(keys)), 4)
+
+    def test_replay_discloses_temporary_raw_video_in_the_recording_dialog(self):
+        def gate(tool, reason, *, rule_key, approval_callback):
+            return {"approved": approval_callback(tool, reason) == "once"}
+
+        request = {"action": "start_recording", "durationMs": 60000, "replay": True}
+        capture_approval.require_approval(self.context, request, gate)
+        prompt = self.dialog.call_args.args[0][-1]
+        self.assertIn("60 s", prompt)
+        self.assertIn("Temporarily store raw video locally", prompt)
+        self.dialog.return_value = "deny"
+        with self.assertRaisesRegex(SystemExit, "No interactive approval"):
+            capture_approval.require_approval(self.context, request, gate)

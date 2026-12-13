@@ -5,38 +5,11 @@ struct TrackAnalysis {
     let source: Source
     let seconds: Int
 
-    private func read(_ track: AVAssetTrack, settings: Message?,
-                      visit: (CMSampleBuffer, Int) throws -> Void) throws -> Int {
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
-        output.alwaysCopiesSampleData = false
-        guard reader.canAdd(output) else { throw Failure.encoding }
-        reader.add(output)
-        guard reader.startReading() else { throw Failure.encoding }
-        var count = 0
-        while let packet = output.copyNextSampleBuffer() {
-            // AVAssetReader also emits empty timing markers around compressed samples.
-            if packet.numSamples == 0 { continue }
-            try autoreleasepool { try visit(packet, count) }
-            count += packet.numSamples
-        }
-        guard reader.status == .completed else { throw Failure.encoding }
-        return count
-    }
+    private var reader: TrackReader { TrackReader(asset: asset) }
 
     private func packets(_ track: AVAssetTrack) throws -> Message {
-        var sizes: [Int] = [], sync: [Int] = []
-        let count = try read(track, settings: nil) { packet, index in
-            let flags = CMSampleBufferGetSampleAttachmentsArray(packet, createIfNecessary: true) as? [Message]
-            guard let flags, flags.count == packet.numSamples else { throw Failure.encoding }
-            for (offset, flag) in flags.enumerated() {
-                let size = CMSampleBufferGetSampleSize(packet, at: offset)
-                guard size > 0 else { throw Failure.encoding }
-                sizes.append(size)
-                if flag[kCMSampleAttachmentKey_NotSync as String] as? Bool != true { sync.append(index + offset) }
-            }
-        }
-        guard count == seconds * 60, sync.first == 0 else { throw Failure.encoding }
+        let (sizes, sync) = try reader.videoPackets(track, expected: seconds * 60)
+        guard sync.first == 0 else { throw Failure.encoding }
         let bytes = sizes.reduce(0, +)
         return ["videoBytes": bytes, "videoKbps": Double(bytes) * 0.008 / Double(seconds),
                 "frameBytes": sizes, "keyframes": sync]
@@ -50,7 +23,7 @@ struct TrackAnalysis {
         var previous: Int16 = 0
         let pcm: Message = [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16,
                             AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
-        let count = try read(track, settings: pcm) { sample, index in
+        let count = try reader.read(track, settings: pcm) { sample, index in
             guard abs(sample.presentationTimeStamp.seconds * 48000 - Double(index)) < 1,
                 let block = sample.dataBuffer, sample.numSamples > 0, sample.numSamples <= 65536
             else { throw Failure.encoding }
@@ -80,12 +53,12 @@ struct TrackAnalysis {
         }
         var report = try packets(video)
         var audioBytes = 0
-        _ = try read(audio, settings: nil) { sample, _ in audioBytes += sample.totalSampleSize }
+        _ = try reader.read(audio, settings: nil) { sample, _ in audioBytes += sample.totalSampleSize }
         report["audioKbps"] = Double(audioBytes) * 0.008 / Double(seconds)
         report["audio"] = try tone(audio, format: format)
         var fidelity = PixelFidelity()
         let output = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        let count = try read(video, settings: output) { sample, index in
+        let count = try reader.read(video, settings: output) { sample, index in
             guard sample.numSamples == 1, let buffer = sample.imageBuffer,
                 abs(sample.presentationTimeStamp.seconds * 60 - Double(index)) < 0.001
             else { throw Failure.encoding }

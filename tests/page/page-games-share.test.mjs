@@ -127,10 +127,17 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   check('a fresh review clears resolved game errors', () => {
     assert.doesNotMatch(panel().textContent, /Check the game title/)
   })
+  check('the empty changelog is marked as required before upload review', () => {
+    const input = panel().querySelector('[aria-label=Changelog]')
+    assert.equal(input.required, true)
+    assert.equal(input.closest('.cs-share-row').querySelector('span').textContent, 'Changelog *')
+    assert.equal(panel().querySelector('.cs-share-primary').disabled, true)
+  })
   await typeInto(panel().querySelector('[aria-label=Changelog]'),'First release')
   await click('Review upload',panel())
   await settle()
   check('a ready account skips sign-in and requires confirmation for a new public repository',()=>{
+    assert.doesNotMatch(panel().textContent, /Changelog \*/)
     assert.match(panel().textContent,/Create & publish/)
     assert.match(panel().textContent,/Public repository/)
     assert.doesNotMatch(panel().textContent, /Earlier source|Removed from this version/)

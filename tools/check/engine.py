@@ -8,6 +8,7 @@ from check.common import ROOT, Skip, need, run, tail
 SWIFT_TESTS = {
     "swift": "tests/engine/native-capture-swift.test.mjs",
     "scaler": "tests/engine/native-capture-benchmark.test.mjs",
+    "replay": "tests/engine/native-replay.test.mjs",
 }
 ENGINE_FLAGS = [
     "--import",
@@ -53,7 +54,7 @@ def check_engine(args) -> str:
 
 
 def check_swift(args, *, name: str) -> str:
-    # Only the recording test builds four programs. The scaler uses the regular engine timeout.
+    # Only the recording test builds four programs. The scaler and replay use the regular engine timeout.
     flags = [*ENGINE_FLAGS, "--test-timeout=300000"] if name == "swift" else ENGINE_TESTS[:-1]
     return run_tests(need("node"), [*flags, args.swift_tests[name]])
 

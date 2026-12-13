@@ -17,7 +17,8 @@ from check import cli, engine
 
 CAPTURE = "tests/engine/native-capture-swift.test.mjs"
 SCALER = "tests/engine/native-capture-benchmark.test.mjs"
-SWIFT_BUILDS = [CAPTURE, SCALER]
+REPLAY = "tests/engine/native-replay.test.mjs"
+SWIFT_BUILDS = [CAPTURE, SCALER, REPLAY]
 
 
 class EngineSchedule(unittest.TestCase):
@@ -50,10 +51,11 @@ class EngineSchedule(unittest.TestCase):
         result, calls, output = self.run_checks("darwin", ["unit", "engine", "engine", "acceptance"])
         self.assertEqual(result, 0, output)
         self.assertIn("unit", calls[:2])
-        tests, swift, scaler = [call for call in calls if isinstance(call, list)]
-        self.assertEqual(calls[2:], [swift, scaler, "acceptance"])
+        tests, swift, scaler, replay = [call for call in calls if isinstance(call, list)]
+        self.assertEqual(calls[2:], [swift, scaler, replay, "acceptance"])
         self.assertEqual(swift, ["node", *engine.ENGINE_FLAGS, "--test-timeout=300000", CAPTURE])
         self.assertEqual(scaler, ["node", *engine.ENGINE_FLAGS, "--test-timeout=120000", SCALER])
+        self.assertEqual(replay, ["node", *engine.ENGINE_FLAGS, "--test-timeout=120000", REPLAY])
         self.assertIn("--test-timeout=120000", tests)
         files = [path.relative_to(ROOT).as_posix() for path in ROOT.glob(engine.ENGINE_TESTS[-1])]
         self.assertCountEqual([arg for arg in tests if arg.endswith(".test.mjs")] + SWIFT_BUILDS, files)
@@ -66,8 +68,8 @@ class EngineSchedule(unittest.TestCase):
         ]
         self.assertCountEqual(users, SWIFT_BUILDS)
 
-    def test_either_swift_failure_fails_the_job_without_hiding_the_other_result(self):
-        for name, path in (("swift", CAPTURE), ("scaler", SCALER)):
+    def test_each_swift_failure_fails_the_job_without_hiding_other_results(self):
+        for name, path in (("swift", CAPTURE), ("scaler", SCALER), ("replay", REPLAY)):
             with self.subTest(path=path):
                 result, calls, output = self.run_checks("darwin", ["engine"], fail_path=path)
                 self.assertEqual(result, 1)
