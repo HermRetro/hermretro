@@ -7,7 +7,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from backend.catalog import ownership, project, release
+from backend.catalog import ownership, project, release, shelf
 from backend.catalog.freshness import source_digest
 from backend.catalog.install import install_build
 from backend.library.install import installs
@@ -58,6 +58,31 @@ class CPayload(Base):
 
 
 class Installing(CPayload):
+    def test_downloaded_rom_is_ready_only_with_its_installed_c_sources_and_bytes(self):
+        _, link = self.c_repo()
+        root = Path(self.install(link)["root"])
+
+        def state(last=None):
+            last = last or {}
+            return shelf.build_state(root, last, *shelf.artifacts_for(root, last))
+
+        self.assertEqual(state(), "ready")
+        record = release.installed(root)
+        # An identical local ROM with different recorded inputs still follows the local build.
+        self.assertEqual(state({"ok": True, "sha256": record["rom"]["sha256"], "sources": "other"}), "changed")
+        self.assertEqual(state({"ok": False, "t": 9999999999}), "failed")
+        source = root / "src/main.c"
+        original = source.read_bytes()
+        source.write_bytes(original + b"int edit;")
+        self.assertEqual(state(), "changed")
+        source.write_bytes(original)
+        self.assertEqual(state(), "ready")
+        rom = root / "build/game.gbc"
+        rom.write_bytes(rom.read_bytes() + b"other")
+        self.assertNotEqual(state(), "ready")
+        rom.unlink()
+        self.assertEqual(state(), "unbuilt")
+
     def test_a_c_game_installs_with_its_source_its_kind_and_its_format(self):
         repo, link = self.c_repo()
         (repo / "assets" / "engine").mkdir()

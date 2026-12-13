@@ -195,7 +195,7 @@ def confirm(root, key, *, test=False):
                 monitor.schedule()
             number = github.finish(root, data, account)
     monitor.schedule()
-    return {"ok": True, "number": number}
+    return {"ok": True, "pending": True} if number is None else {"ok": True, "number": number}
 
 
 def local(root, data, login=None):

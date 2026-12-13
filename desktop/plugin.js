@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 b28a44ec2e95c066ac7bf99c60c3067c8801db371df477afb7864a9cfeac33c5
- * body: sha256 4b43dcc0846af068b0f4087580f0cc4e6bee67e1aaf6189794072f4466af06f1
+ * sources: sha256 939d23c18960d1e562c498a32ebb33697fb922f88b77695aab96356543f22e57
+ * body: sha256 9f3660a82c05d9093fd33d5560ff0410c5f05845371855322c3bbba54183d307
  */
 var Nk=Object.defineProperty;var o=(e,t)=>Nk(e,"name",{value:t,configurable:!0});import{atom as he,Button as U,Codicon as D,CopyButton as Zo,Dialog as ct,DialogContent as dt,DialogFooter as zt,DialogHeader as ot,DialogTitle as st,host as O,Input as Ca,ListRow as fm,MessageTextContent as ii,
 PALETTE_AREA as hm,randomUuid as Yn,ROUTES_AREA as gm,SandboxedFrame as bm,ScrollArea as xm,SegmentedControl as ym,SIDEBAR_NAV_AREA as wm,Tip as Et,ToolsetConfigPanel as vm,useQuery as ke,useQueryClient as je,
@@ -1089,21 +1089,21 @@ M=>["opened","updated"].includes(M.kind)).at(-1),B=S.filter(M=>!["opened","updat
 P=R&&v.find(M=>M.number===R.number);return!A&&!f&&!n.draft&&!n.setup&&!n.pending&&!P&&!B.length&&!j.length?null:m("div",{className:"cs-pr cs-b-her","aria-live":"polite",children:[K,P?k(P):null,B.slice(
 -4).map(M=>m("div",{className:"cs-pr-news",children:[m("b",{children:["#",M.number]})," ",M.text]},M.id)),j.map(M=>M.kind==="patch"?a(U,{variant:"link",size:"sm",onClick:()=>{Zt(e,M.text,"Patch path c\
 opied.")},children:"Show patch in folder"},M.id):a("span",{children:M.text},M.id)),s.length&&(S.length||j.length)?a(U,{size:"inline",variant:"link",disabled:A,onClick:()=>{w("ack")},children:"Mark rea\
-d"}):null,n.pending&&!A&&!n.draft?m("strong",{children:["Submission interrupted · ",n.pending]}):null,n.setup&&!A?a(qS,{ctx:e,act:w}):null,n.draft?a(WS,{draft:n.draft,act:w,waiting:A||i}):null]})}return m(
-"div",{className:"cs-pr cs-share-body",children:[!n.pulls.length&&!c.data?.files?.length?a("h3",{children:"No pull requests"}):null,K,!v.length&&E.length?a(U,{size:"sm",variant:"ghost",disabled:A,onClick:()=>{
-w("refresh")},children:"Refresh"}):null,n.error?a("strong",{children:n.error}):null,v.length?m(Ve,{children:[m("div",{className:"cs-pr-line",children:[a(D,{name:"eye",size:14}),n.paused?"Paused":n.error?
-"Reconnecting…":"Watching",n.checked?" · "+pb(n.checked*1e3):null,a(U,{size:"sm",variant:"ghost",disabled:A,onClick:()=>{w(n.paused?"resume":"pause")},children:n.paused?"Resume":"Pause"}),a(U,{size:"\
-sm",variant:"ghost",disabled:A,onClick:()=>{w("refresh")},children:"Refresh"})]}),m("h3",{children:["Open (",v.length,")"]}),v.map(k)]}):null,a($S,{game:t,local:c},c.dataUpdatedAt),n.patch?a(U,{size:"\
-sm",variant:"link",onClick:()=>{Zt(e,n.patch.path,"Patch path copied.")},children:"Show patch in folder"}):null,C.length?m("details",{children:[m("summary",{children:["History (",C.length,")"]}),C.map(
-k)]},"merged"):null,E.length?m("details",{children:[m("summary",{children:["Closed (",E.length,")"]}),E.map(k)]},"closed"):null]})}o(db,"Contributions");function mb(e,t,n,r){let s=je(),i=o(()=>{s.invalidateQueries(
-{queryKey:[W,"contributions",t.id]}),s.invalidateQueries({queryKey:[W,"contributionFiles",t.id]}),s.invalidateQueries({queryKey:[W,"contributionSetup"]})},"refresh"),l=!!(t?.id&&(t.install?.mode==="ga\
-me+source"||t.imported&&t.source)),[c,d]=N(null),p=l&&c===t.id,u=ke({queryKey:[W,"contributions",t?.id,n],queryFn:o(()=>Ce(go,{id:t.id}),"queryFn"),enabled:l,refetchOnMount:"always",refetchInterval:l?
-5e3:!1}),h=ke({queryKey:[W,"contributionFiles",t?.id,n],queryFn:o(()=>Ce(go,{id:t.id,local:!0}),"queryFn"),enabled:p,refetchOnMount:"always",refetchOnWindowFocus:!1});I(()=>{l&&!r&&i()},[t?.id,n,r,l]);
-let f=u.data;if(!l||!f?.ok)return{};let g=f.pulls.filter(w=>w.state==="open"),b=f.events.slice(f.events.findIndex(w=>w.id===f.ack)+1),x=b.some(w=>w.kind==="comment"&&g.some(v=>v.number===w.number)),y={
-game:t,ctx:e,data:f,unread:b,busy:r||f.draft?.session&&f.draft.session!==n,refresh:i},A=t.id+":"+n;return{header:t.install?m(Ve,{children:[m(U,{size:"sm",variant:"ghost",onClick:()=>d(t.id),"aria-labe\
-l":"Contributions",children:[a(D,{name:"git-pull-request",size:14}),g.length?g.length+" open":f.pulls.some(w=>w.state==="merged")?"History":"Contributions",x||g.some(zS)||f.error?a("span",{className:"\
-cs-pr-dot"}):null]}),a(ct,{open:p,onOpenChange:w=>d(w?t.id:null),children:p?m(dt,{className:"cs-share",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",children:[a(ot,{children:a(st,
-{children:"Contributions"})}),a(db,{...y,modal:!0,local:h},A)]}):null})]}):null,inline:a(db,{...y},A)}}o(mb,"useContributions");var fb="buildDrafts",Cs=new Map;function Pp(e,t,n){return JSON.stringify(t?[e.workspace,"chat",t]:[e.workspace,"game",n?.id,n?.gameIdentity])}o(Pp,"key");function hb(e){let t=Ye(e,fb);return Array.isArray(
+d"}):null,n.pending&&!A&&!n.draft?m("strong",{role:"status",children:[n.awaitingConfirmation?"Awaiting GitHub confirmation":"Submission interrupted"," · ",n.pending]}):null,n.setup&&!A?a(qS,{ctx:e,act:w}):
+null,n.draft?a(WS,{draft:n.draft,act:w,waiting:A||i}):null]})}return m("div",{className:"cs-pr cs-share-body",children:[!n.pulls.length&&!c.data?.files?.length?a("h3",{children:"No pull requests"}):null,
+K,!v.length&&E.length?a(U,{size:"sm",variant:"ghost",disabled:A,onClick:()=>{w("refresh")},children:"Refresh"}):null,n.error?a("strong",{children:n.error}):null,v.length?m(Ve,{children:[m("div",{className:"\
+cs-pr-line",children:[a(D,{name:"eye",size:14}),n.paused?"Paused":n.error?"Reconnecting…":"Watching",n.checked?" · "+pb(n.checked*1e3):null,a(U,{size:"sm",variant:"ghost",disabled:A,onClick:()=>{w(
+n.paused?"resume":"pause")},children:n.paused?"Resume":"Pause"}),a(U,{size:"sm",variant:"ghost",disabled:A,onClick:()=>{w("refresh")},children:"Refresh"})]}),m("h3",{children:["Open (",v.length,")"]}),
+v.map(k)]}):null,a($S,{game:t,local:c},c.dataUpdatedAt),n.patch?a(U,{size:"sm",variant:"link",onClick:()=>{Zt(e,n.patch.path,"Patch path copied.")},children:"Show patch in folder"}):null,C.length?m("d\
+etails",{children:[m("summary",{children:["History (",C.length,")"]}),C.map(k)]},"merged"):null,E.length?m("details",{children:[m("summary",{children:["Closed (",E.length,")"]}),E.map(k)]},"closed"):null]})}
+o(db,"Contributions");function mb(e,t,n,r){let s=je(),i=o(()=>{s.invalidateQueries({queryKey:[W,"contributions",t.id]}),s.invalidateQueries({queryKey:[W,"contributionFiles",t.id]}),s.invalidateQueries(
+{queryKey:[W,"contributionSetup"]})},"refresh"),l=!!(t?.id&&(t.install?.mode==="game+source"||t.imported&&t.source)),[c,d]=N(null),p=l&&c===t.id,u=ke({queryKey:[W,"contributions",t?.id,n],queryFn:o(()=>Ce(
+go,{id:t.id}),"queryFn"),enabled:l,refetchOnMount:"always",refetchInterval:l?5e3:!1}),h=ke({queryKey:[W,"contributionFiles",t?.id,n],queryFn:o(()=>Ce(go,{id:t.id,local:!0}),"queryFn"),enabled:p,refetchOnMount:"\
+always",refetchOnWindowFocus:!1});I(()=>{l&&!r&&i()},[t?.id,n,r,l]);let f=u.data;if(!l||!f?.ok)return{};let g=f.pulls.filter(w=>w.state==="open"),b=f.events.slice(f.events.findIndex(w=>w.id===f.ack)+1),
+x=b.some(w=>w.kind==="comment"&&g.some(v=>v.number===w.number)),y={game:t,ctx:e,data:f,unread:b,busy:r||f.draft?.session&&f.draft.session!==n,refresh:i},A=t.id+":"+n;return{header:t.install?m(Ve,{children:[
+m(U,{size:"sm",variant:"ghost",onClick:()=>d(t.id),"aria-label":"Contributions",children:[a(D,{name:"git-pull-request",size:14}),g.length?g.length+" open":f.pulls.some(w=>w.state==="merged")?"History":
+"Contributions",x||g.some(zS)||f.error?a("span",{className:"cs-pr-dot"}):null]}),a(ct,{open:p,onOpenChange:w=>d(w?t.id:null),children:p?m(dt,{className:"cs-share",bodyClassName:"cs-share-inner",overlayClassName:"\
+cs-share-overlay",children:[a(ot,{children:a(st,{children:"Contributions"})}),a(db,{...y,modal:!0,local:h},A)]}):null})]}):null,inline:a(db,{...y},A)}}o(mb,"useContributions");var fb="buildDrafts",Cs=new Map;function Pp(e,t,n){return JSON.stringify(t?[e.workspace,"chat",t]:[e.workspace,"game",n?.id,n?.gameIdentity])}o(Pp,"key");function hb(e){let t=Ye(e,fb);return Array.isArray(
 t)?t.filter(n=>typeof n?.key=="string"&&typeof n.text=="string"):[]}o(hb,"history");function gb(e,t,n){if(!e.workspace||!t.persistent)return;let r=hb(e).filter(i=>i.key!==t.key&&i.key!==n),{text:s}=t.
 value.get();s&&s.length<=32768&&r.unshift({key:t.key,text:s}),Ke(e,fb,r.slice(0,20))}o(gb,"save");function bb(e,t,n,r){let s=Pp(e,t,n),i=Cs.get(s);i&&(Cs.delete(s),i.key=Pp(e,r),i.persistent=!0,Cs.set(
 i.key,i),gb(e,i,s))}o(bb,"bindDraft");function HS(e,t,n){let r=Pp(e,t,n);if(!Cs.has(r)){let s=!!(t||n?.gameIdentity),i=e.workspace&&s&&hb(e).find(l=>l.key===r);Cs.set(r,{key:r,persistent:s,value:he({text:i?.
@@ -2303,10 +2303,10 @@ c?a(et,{children:"The profile is set up. Waiting for Hermes to start it…"}):nu
 ".cs-ip-stage")||e.target.closest?.(".cs-ip")&&Id(e)||W0(e)}o(vK,"blockRetainedKeys");function q0({shell:e}){if(!e.preparing)return a(kK,{shell:e});let t=e.setupModel,n=t?.model&&t.provider;return a("\
 div",{className:"cs-b",children:m("div",{className:"cs-b-chat cs-b-attract",children:[a(Cr,{id:"platformer"}),a(Ha,{ctx:e.ctx,draftFocus:e.draftFocus,picker:n&&a("span",{className:"cs-chip",children:[
 t.model,t.effort].filter(Boolean).join(" · ")})})]})})}o(q0,"Build");function kK({shell:e}){let t=de(()=>e.gameList.filter(s=>!Mt(s)),[e.gameList]);if(!e.retainingBuild&&!pt()&&!e.ambientStudio)return a(
-U0,{status:e.status},"studio-needed");let n=a(h0,{ctx:e.ctx,draftFocus:e.draftFocus,hardwareOn:e.hardwareOn,games:t,loaded:!!e.games.data&&!e.games.isPlaceholderData&&!e.games.isError&&!e.retainingBuild,
-libraryError:e.libraryError,localPending:e.buildPending,changePending:e.changeBuildPending,onLibraryChanged:e.gamesChanged,onSelect:e.selectBuild,pendingGames:e.games.data?.pending??[],playerVisit:e.buildPlayer,
-backendReady:!e.retainingBuild,selection:e.buildSelection,unavailable:e.games.data?.unavailable,updating:e.pluginUpdate?.phase==="updating"},"build"),r=e.retainingBuild?W0:void 0;return a("div",{onClickCapture:r,
-onKeyDownCapture:e.retainingBuild?vK:void 0,onSubmitCapture:r,style:{display:"contents"},children:n})}o(kK,"ConnectedBuild");var sa=new Map,lo=null,AK=new Set(["message.delta","reasoning.delta","thinking.delta","tool.progress","subagent.tool","subagent.thinking","subagent.progress"]);function Ku(){lo=null;let e=[...sa];sa.clear();
+U0,{status:e.status},"studio-needed");let n=a(h0,{ctx:e.ctx,draftFocus:e.draftFocus,hardwareOn:e.hardwareOn,games:t,loaded:!!e.games.data&&!e.games.isPlaceholderData&&!e.games.isError&&!e.games.isFetching&&
+!e.games.isPaused&&!e.retainingBuild,libraryError:e.libraryError,localPending:e.buildPending,changePending:e.changeBuildPending,onLibraryChanged:e.gamesChanged,onSelect:e.selectBuild,pendingGames:e.games.
+data?.pending??[],playerVisit:e.buildPlayer,backendReady:!e.retainingBuild,selection:e.buildSelection,unavailable:e.games.data?.unavailable,updating:e.pluginUpdate?.phase==="updating"},"build"),r=e.retainingBuild?
+W0:void 0;return a("div",{onClickCapture:r,onKeyDownCapture:e.retainingBuild?vK:void 0,onSubmitCapture:r,style:{display:"contents"},children:n})}o(kK,"ConnectedBuild");var sa=new Map,lo=null,AK=new Set(["message.delta","reasoning.delta","thinking.delta","tool.progress","subagent.tool","subagent.thinking","subagent.progress"]);function Ku(){lo=null;let e=[...sa];sa.clear();
 for(let[t,n]of e){Fe(t,s=>n.reduce(Jh,s));let r=Le.get()[t];r&&!r.busy&&r.heldPick&&or(t),n.some(s=>s.type==="message.start"||s.type==="tool.start"||s.type==="tool.generating")&&bs(t)}}o(Ku,"flushChat\
 Events");function SK(e,t){let n=sa.get(e);if(n?n.push(t):sa.set(e,[t]),!AK.has(t.type)){lo&&lo.cancel(),Ku();return}if(!lo)if((typeof document>"u"||document.visibilityState!=="hidden")&&typeof requestAnimationFrame==
 "function"){let s=requestAnimationFrame(Ku);lo={cancel:o(()=>cancelAnimationFrame(s),"cancel")}}else{let s=setTimeout(Ku,50);lo={cancel:o(()=>clearTimeout(s),"cancel")}}}o(SK,"queueChatEvent");var EK=Kn();

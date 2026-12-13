@@ -52,8 +52,9 @@ function ConnectedBuild({ shell }) {
     draftFocus: shell.draftFocus,
     hardwareOn: shell.hardwareOn,
     games,
-    // The Games page's list shows at once, but only Build's own read can say a game is gone.
-    loaded: Boolean(shell.games.data) && !shell.games.isPlaceholderData && !shell.games.isError && !shell.retainingBuild,
+    // A cached Build list may predate a download. Only a settled read can say the selected game is gone.
+    loaded: Boolean(shell.games.data) && !shell.games.isPlaceholderData && !shell.games.isError &&
+      !shell.games.isFetching && !shell.games.isPaused && !shell.retainingBuild,
     libraryError: shell.libraryError,
     localPending: shell.buildPending,
     changePending: shell.changeBuildPending,

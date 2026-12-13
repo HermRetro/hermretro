@@ -197,7 +197,9 @@ function Contributions({ ctx, game, data, refresh, unread, busy, modal = false, 
         ? <Button key={e.id} variant="link" size="sm" onClick={() => void revealOrCopy(ctx, e.text, 'Patch path copied.')}>Show patch in folder</Button>
         : <span key={e.id}>{e.text}</span>)}
       {unread.length && (news.length || results.length) ? <Button size="inline" variant="link" disabled={waiting} onClick={() => void act('ack')}>Mark read</Button> : null}
-      {data.pending && !waiting && !data.draft ? <strong>Submission interrupted · {data.pending}</strong> : null}
+      {data.pending && !waiting && !data.draft ? <strong role="status">
+        {data.awaitingConfirmation ? 'Awaiting GitHub confirmation' : 'Submission interrupted'} · {data.pending}
+      </strong> : null}
       {data.setup && !waiting ? <Connect ctx={ctx} act={act} /> : null}
       {data.draft ? <Review draft={data.draft} act={act} waiting={waiting || busy} /> : null}
     </div>
