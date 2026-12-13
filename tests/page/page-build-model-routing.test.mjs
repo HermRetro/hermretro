@@ -26,7 +26,10 @@ await runScenario(async ({ buildScenario, scenario, page, act, emit, mount, sett
     const info = route ?? (params.model ? { model: params.model, provider: params.provider } : codex)
     return { session_id: `rt-new-${n}`, stored_session_id: `st-new-${n}`, info, messages: [] }
   }
-  scenario.byMethod['plugin.hermretro.build'] = params => { calls.push(['bind', params]); return { ok: true } }
+  scenario.byMethod['plugin.hermretro.build'] = params => {
+    if (params.action !== 'prepare') calls.push(['bind', params])
+    return { ok: true }
+  }
   scenario.byMethod['prompt.submit'] = params => { calls.push(['submit', params]); return { status: 'queued' } }
 
   let view = await mount(page)
@@ -173,6 +176,7 @@ await runScenario(async ({ buildScenario, scenario, page, act, emit, mount, sett
     return new Promise(resolve => { finishCreate = () => resolve(reply) })
   }
   scenario.byMethod['plugin.hermretro.build'] = params => {
+    if (params.action === 'prepare') return bind(params)
     const reply = bind(params)
     return new Promise(resolve => { finishBind = () => resolve(reply) })
   }
@@ -228,6 +232,7 @@ await runScenario(async ({ buildScenario, scenario, page, act, emit, mount, sett
   await view.close()
 
   scenario.byMethod['plugin.hermretro.build'] = params => {
+    if (params.action === 'prepare') return bind(params)
     const result = bind(params)
     const changed = { ...game, session: { ...game.session, storedId: params.stored, exists: true } }
     scenario.games = answered({ games: [changed], pending: [], device: { hardwareEnabled: false, skipped: true } })

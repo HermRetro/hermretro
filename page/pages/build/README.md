@@ -11,6 +11,13 @@ If the library read fails, the page shows the error and keeps the current select
 games or conversations. The page also keeps a selected game listed as unavailable by the shelf. A successful
 read confirming removal returns the page to New Game.
 
+Before creating a conversation, New Game and the first edit of an existing game call `build` with
+`action: "prepare"`. Hermes temporarily withdraws tools while installing default plugins. Its installer
+can serve multiple profiles. The gateway worker waits up to 30 seconds for an active pass, without
+holding the library lock. A timeout leaves the draft editable. After a wait, check the selected provider
+and model against a new studio catalog before creating the session. Existing conversations skip this
+step. It cannot prevent a manual reload or a new install that starts after the check.
+
 `player/use-inline-player.js` opens the player when the selected game has a new presentation and its
 conversation is idle. A New Game conversation can receive its first presentation before the library lists
 its game. The shell keeps pending presentations and the open or closed player choice through a backend
