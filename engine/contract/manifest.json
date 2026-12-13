@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 369,
  "symlink_count": 0,
- "total_bytes": 33820548,
+ "total_bytes": 33820502,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -25,7 +25,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "d39c5353860f2ede087307aeab439c6b5970032eb04f0420ee9d2cc5a793b47c",
+ "aggregate_sha256": "af040d8bb6580c821b030991f4483426ca1fa306f9cc2b1cac581f8bd73a5415",
  "entries": [
   {
    "path": "LICENSE",
@@ -443,9 +443,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 8798,
+   "size": 8840,
    "mode": "0o644",
-   "sha256": "dc5b0007be37c1636bda3a986c73228fcabb57f3ca5af4e637d3980b33d44b27"
+   "sha256": "7128a8d31c937f4f83cbcdcaf352f327ccfc9a6ff65765209a6072359e25d283"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -506,16 +506,16 @@
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 3329,
+   "size": 3294,
    "mode": "0o644",
-   "sha256": "85f49a6021a5a11a58baa999689653a7cfa5c78755e61462efd5773bf6cbb288"
+   "sha256": "1f7a546c64cda20f992f9918ab5fc6b867c96e78d7ca452d6b8235668dedcb2b"
   },
   {
    "path": "native/capture/macos/src/Session.swift",
    "type": "file",
-   "size": 8183,
+   "size": 8130,
    "mode": "0o644",
-   "sha256": "894fd0d27849c7966b76f5d6ae6a2b121a29581fbdaf5b39cb780345b3b9f31b"
+   "sha256": "cc77e5c8af2c08fe6c62f8a01a6eb3a8ffb43c40a981520b8b717fb853c026bd"
   },
   {
    "path": "native/capture/macos/src/SessionFiles.swift",

@@ -65,7 +65,6 @@ final class Session {
         connection = uuid()
         try preview()
         selection = chosen
-        self.inventory = nil
     }
 
     private func preview() throws {
@@ -177,7 +176,6 @@ final class Session {
         latest = nil
         lease = nil
         selection = nil
-        inventory = nil
     }
 
     func close(reason: String) -> Never {

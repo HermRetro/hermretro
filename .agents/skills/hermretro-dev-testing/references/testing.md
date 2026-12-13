@@ -119,8 +119,9 @@ versions. Run `tests/engine/setup-fast.test.mjs` and rebuild the engine manifest
 the whole server in-process over an in-memory MCP connection), with Node's own runner:
 `node --import ./tests/engine/register.mjs --test 'tests/engine/**/*.test.mjs'` (what `python tools/check.py engine` runs
 after its bundle check, with the spec reporter and two minutes for each test), or one file in place of the pattern. `register.mjs` makes every package an engine module (or
-a test) imports by name come from `tools/npm/`, the very ones the bundle holds, so `python tools/dev setup` is all
-they need. A test that edits a project works on its own copy of an example (`copyStarter` in `support.mjs`, removed
+a test) imports by name come from `tools/npm/`, the very ones the bundle holds. Install them with `python tools/dev setup`.
+On a Mac the capture test also needs macOS 13 or newer and Xcode's Swift compiler.
+A test that edits a project works on its own copy of an example (`copyStarter` in `support.mjs`, removed
 after it) and compares files with `projectFiles`. A test that compares what a module returns with an expected copy does
 it through `expected.mjs` and keeps the copies in a folder named after it (`world-script-graph/`,
 `project-world-index-views/`); `HERMRETRO_WRITE_EXPECTED=1` before the command writes them anew, after a change the

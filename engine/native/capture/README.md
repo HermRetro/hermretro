@@ -45,8 +45,9 @@ announces the session UUID, private directory and protocol limits. Replies echo 
 The engine checks session identity and nondecreasing state sequence on replies and events.
 
 - `permission_status` and `request_permission` (media video or audio) return status. `clock` reports uptime.
-- `list` issues an inventory valid for 60 seconds. `connect` consumes its ID, exact video and optional paired
-  audio IDs and a preview rate. The fixture advances preview on `status` requests, independently of movie time.
+- `list` issues an inventory valid across manual reconnects for 60 seconds or until replaced.
+  `connect` takes its ID, exact video and optional paired audio IDs and a preview rate.
+  The fixture advances preview on `status` requests, independently of movie time.
 - `live_frame` leases one immutable JPEG until `release_frame` returns its lease ID. `screenshot` encodes
   the same source pixels directly as PNG. The engine checks private file modes, sizes and SHA-256 digests.
 - `start_recording` accepts a capture UUID and duration in milliseconds. The fixture restricts clips to

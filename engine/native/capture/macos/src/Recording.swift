@@ -63,9 +63,9 @@ final class Recording {
         result.removeValue(forKey: "deadlineUnixMs")
         result["format"] = "mp4"
         result["reason"] = reason
-        let continuing = reason == "duration" || reason == "stop"
-        result["devicesReleased"] = ["close", "disconnect", "eof"].contains(reason)
-        result["streamContinues"] = continuing
+        let released = ["close", "disconnect", "eof"].contains(reason)
+        result["devicesReleased"] = released
+        result["streamContinues"] = !released
         do {
             guard reason != "error" else { throw Failure.encoding }
             try movie.finish(at: time)

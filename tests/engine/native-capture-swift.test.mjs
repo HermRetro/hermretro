@@ -33,8 +33,11 @@ async function launch(binary, helpers) {
   return { helper, files, status, next, events };
 }
 
-async function connect({ helper, status }, audio) {
-  const inventory = nativeInventorySchema.parse(await helper.request("list"));
+async function list(helper) {
+  return nativeInventorySchema.parse(await helper.request("list"));
+}
+
+async function connect({ helper, status }, audio, inventory) {
   const selection = { videoDeviceId: inventory.videoDevices[0].deviceId };
   if (audio) selection.audioDeviceId = inventory.audioDevices[0].deviceId;
   const fields = { inventoryId: inventory.inventoryId, selection, previewFps: 60 };
@@ -110,7 +113,8 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
   await assert.rejects(helper.request("screenshot"));
   await assert.rejects(helper.request("status", { path: "unexpected" }));
   await assert.rejects(helper.request("unknown"));
-  const connection = await connect(session, true);
+  const inventory = await list(helper);
+  const connection = await connect(session, true, inventory);
   await images(session, decode);
   const captureId = randomUUID();
   await assert.rejects(helper.request("start_recording", { captureId, durationMs: 5001 }));
@@ -127,7 +131,8 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
   assert.equal(recording.audioSamples, 30);
   assert.deepEqual((await status("stop_recording")).recording, recording);
   assert.equal((await status("disconnect")).connection, "disconnected");
-  const reconnected = await connect(session, false);
+  // The settings dialog keeps the current list across manual disconnects.
+  const reconnected = await connect(session, false, inventory);
   assert.notEqual(reconnected.latestFrame.connectionId, connection.latestFrame.connectionId);
   await assert.rejects(helper.request("start_recording", { captureId, durationMs: 1000 }));
   const firstSample = next("status");
@@ -150,7 +155,7 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
 
   for (const reason of ["disconnect", "close", "eof"]) {
     const end = await launch(binary, helpers);
-    await connect(end, false);
+    await connect(end, false, await list(end.helper));
     const started = end.next("status");
     await end.status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
     await started;
