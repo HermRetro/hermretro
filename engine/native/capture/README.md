@@ -31,9 +31,10 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 
 ## HermRetro development helper (macOS)
 
-The Swift sources in `macos/src/` serve three entry points. The hardware helper uses
+The Swift sources in `macos/src/` serve five build targets with four entry points. Both hardware builds use
 `macos/hardware/Main.swift`. The generated recording benchmark uses
 `tests/engine/native-capture/benchmark/RecordingBenchmark.swift`.
+Offline replay uses `tests/engine/native-capture/replay/Replay.swift`.
 The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
 It generates 160 × 144 moving stripes, optional noise and a 1 kHz tone. Its device names and permission
 answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
@@ -54,9 +55,12 @@ The engine checks session identity and nondecreasing state sequence on replies a
 - `live_frame` leases one immutable JPEG until `release_frame` returns its lease ID. `screenshot` encodes
   the same source pixels directly as PNG. The engine checks private file modes, sizes and SHA-256 digests.
 - `start_recording` accepts a capture UUID and duration in milliseconds. The fixture restricts clips to
-  1–5 seconds within the v1 limits. The synthetic build allows four seconds of wall time per second
-  of 60 Hz media on virtual Macs. The stalled-input scenario keeps real time to exercise expiry before
-  the device watchdog. Hardware builds always use real time. A `status` event signals the first sample. The MP4 uses 8× integer
+  1–5 seconds within the v1 limits. The synthetic build generates each 60 Hz pair only when
+  the recording worker and writer are ready. Input timestamps drive expiry independently of the
+  number of samples accepted. Waiting consumes no media timestamps or gap packets. A 30-second
+  wall timer bounds the fixture. Input health uses the same generated timestamps, so slow encoding
+  cannot stretch an intentional gap. The stalled-input scenario stops after one pair and verifies
+  real-time recording expiry followed by watchdog disconnect. Hardware builds always use real time. A `status` event signals the first sample. The MP4 uses 8× integer
   scaling, source-timed H.264 and optional AAC with the input channel count. `stop_recording` or expiry keeps the connection open.
   Each accepted recording produces one `recording_finished` event before any terminating command's reply.
 - `disconnect` clears the connection. `close` or input EOF finalizes active work before `closed` and exit.
@@ -73,7 +77,8 @@ HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests
 
 This builds the hardware and synthetic helpers twice in different directories, checks both universal
 slices and compares SHA-256 before testing the synthetic host slice. The ordinary macOS engine tests
-build all three targets for the host. Matching bytes establish repeatability
+build the hardware, synthetic, benchmark and offline replay targets for the host. The manual comparison
+also builds the instrumented hardware helper. Matching bytes establish repeatability
 only for this source and toolchain. Signing, cold builds across runners and actual device
 permissions still need separate qualification.
 
@@ -106,8 +111,9 @@ discontinuous media remains partial. Final verification rejects files over 128 M
 The generated input uses the same queues at 60 fps with a 48 kHz mono tone. The interrupt fixture simulates
 unplug during a leased read and the permission fixture exercises EOF with an unanswered request. The synthetic
 `--limit` case lowers the early stop threshold, adds noise below the stripe row and sends video before audio.
-It exercises a verified download and a separate run missing 24 opening audio packets. Both retain the
-128 MiB final check.
+It exercises a verified download. The separate `--limit-gap` run omits 24 opening audio packets.
+Both retain the 128 MiB final check. The duration trials remove 24 audio packets or 12 video frames
+at fixed positions and require exact sample counts, partial receipts and zero encoder drops.
 
 A stalled input, interruption or selected device change shuts down both inputs. A readable interrupted MP4
 gets a partial receipt for recovery. Shutdown joins outstanding encoder work before reporting release.
@@ -136,8 +142,11 @@ size change means a smaller MP4. A negative error change means a closer match to
   Allow time for offline decode in addition to the recording time.
 - `coreImage` is the development helper's existing transform. `integer` uses HermRetro's exact
   8× pixel and row replication after native-size conversion when needed. `vImage` uses Accelerate
-  for the fixture's known video-range BT.601 conversion before the same integer scaler. Its input
-  contains pairs of equal pixels sharing chroma. That assumption requires separate USB verification.
+  for video-range BT.601 or BT.709 with BT.709 primaries. It handles sRGB, SMPTE 240M and BT.709
+  transfer curves. Packed trials use a common tagged Rec.709 output, verified on readback. The fixture
+  contains pairs of equal pixels sharing chroma. Without a chroma label, unequal luma falls back
+  to Core Image. A fallback cannot count as a successful Accelerate trial. Hardware capture still
+  defaults to the original Core Image path.
 - All trials use the same recording queue, H.264 settings, AAC tone, 60 Hz timestamps and concurrent
   JPEG preview. The benchmark rejects different input hashes, drops, incomplete receipts, missing
   frames, discontinuous audio and decode failures. A busy Mac can fail the real-time trial. CI runs
@@ -183,3 +192,35 @@ Compare callback-to-publication timing only when both helpers report it. Connect
 can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
 the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
 matching binary digests cannot establish readiness to switch.
+
+### Matched recording replay
+
+Use the same isolated manual setup above. On the Mac, the following requests one minute of paired
+capture and a temporary raw video copy for offline comparison. Each action still requires approval.
+
+```sh
+HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 paired 60 replay
+```
+
+Choose the connected player. Replay accepts 1–60 seconds, paired audio and one recording. It builds
+an instrumented helper and a separate offline executable locally. Neither is selected by normal capture.
+The driver passes a private file descriptor to the instrumented helper and then to the offline reader.
+It unlinks the file before launch. The helper writes the accepted packed video rows, source color description
+and rational timestamps (up to 3,601 frames, about 634 MiB). The offline reader maps the file
+read-only. Audio stays in the normal MP4. Allow additional disk space for
+that MP4 and one temporary replay MP4. The raw copy disappears on last close. The driver removes
+offline movies after analysis or failure. A forced termination can leave a replay movie in the
+private comparison folder.
+
+After verified completion, disconnect and release, the offline executable replays the same frames
+through tagged Core Image and Accelerate in sequence, with the same video settings. It requires
+320 × 288 video-range 2vuy with a stable supported color description. Incorrect tags, missing samples,
+fallback, unsupported inputs or a timestamp mismatch invalidate the trial. The live recording
+and inspection report remain private as in the ordinary comparison.
+
+`Replay.json` contains the input digest, per-frame video bytes (excluding audio and container),
+scene totals, decoded errors and timestamp checks. The decoder checks every timestamp and measures
+all pixels on every 30th frame, the last frame and the first occurrence of each scene. The floating-point
+reference uses the input matrix and transfer with shared chroma for each pair. Capture Lab's upper-left
+signature enables automatic scene grouping. Other footage can be unknown. A matching signature
+does not authenticate the cartridge. Assess audio and preview from the live report separately.

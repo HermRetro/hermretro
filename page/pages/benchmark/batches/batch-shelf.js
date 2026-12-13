@@ -1,9 +1,10 @@
 import { jsx, jsxs, useEffect, useRef, useState } from '#sdk'
+import { CartridgeButton } from '#app/games/cartridge.js'
+import { modelName } from '#app/models/names.js'
+import { batchDate, batchTitle, STATES } from '#pages/benchmark/numbers.js'
+import { useCover } from '#pages/benchmark/run-cart.js'
 import { useOnScreen } from '#shared/ui/on-screen.js'
 import { watchSize } from '#shared/ui/watch-size.js'
-import { BatchState, batchState } from './batch-state.js'
-import { batchDate, batchTitle } from '#pages/benchmark/numbers.js'
-import { StripCart } from './strip-cart.js'
 
 const STACK_MOST_CARTS = 5
 const STACK_SLOT = 212
@@ -11,6 +12,52 @@ const SHELF_GAP = 40
 const SHELF_MOST_STACKS = 6
 
 export const stacksThatFit = width => Math.max(0, Math.min(SHELF_MOST_STACKS, Math.floor((width + SHELF_GAP) / STACK_SLOT) - 1))
+
+function batchState(batch) {
+  const finished = batch.runs.filter(run => run.state === 'finished').length
+
+  return {
+    state: batch.state === 'finished' && finished < batch.runs.length ? 'incomplete' : batch.state,
+    told: batch.state === 'running' ? 'Running' : batch.state === 'stopped' ? STATES.stopped : `${finished} of ${batch.runs.length} finished`
+  }
+}
+
+function BatchState({ batch }) {
+  const { state, told } = batchState(batch)
+
+  return jsx('span', { className: 'cs-bm-state', 'data-state': state, children: told })
+}
+
+function StripCart({ target, store, batch, run, onScreen }) {
+  const ended = !['waiting', 'running', 'not_run'].includes(run.state)
+  const cover = useCover({ target, store, batch, folder: run.folder, enabled: onScreen && ended })
+  const { name } = modelName(run.model)
+
+  return jsx(CartridgeButton, { className: cover ? '' : 'ghost', disabled: true, image: cover ? { thumb: cover, cover: true } : null, label: name, title: name })
+}
+
+export function BatchRow({ target, store, batch, ticked, onTick, onOpen }) {
+  const [ref, onScreen] = useOnScreen()
+  const title = batchTitle(batch)
+  const date = batchDate(batch)
+
+  return jsxs('li', {
+    className: onTick ? 'cs-bm-listed picking' : 'cs-bm-listed',
+    ref,
+    children: [
+      onTick
+        ? jsx('input', { 'aria-label': `Choose ${title}, ${date}`, checked: ticked, disabled: batch.state === 'running', onChange: onTick, type: 'checkbox' })
+        : null,
+      jsxs('button', { className: 'cs-bm-open', onClick: onOpen, type: 'button', children: [jsx('b', { children: title }), jsx('span', { children: date })] }),
+      jsx('span', {
+        'aria-hidden': true,
+        className: 'cs-bm-strip',
+        children: batch.runs.map(run => jsx(StripCart, { batch: batch.id, onScreen, run, store, target }, run.folder))
+      }),
+      jsx(BatchState, { batch })
+    ]
+  })
+}
 
 function BatchStack({ target, store, batch, onOpen }) {
   const [ref, onScreen] = useOnScreen()

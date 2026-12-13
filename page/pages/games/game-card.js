@@ -88,7 +88,7 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
   const cover = image?.cover ?? game.cover
   const complete = card?.complete && (game.imageVersion ? cover : true)
   const chat = !chatless(game)
-  const blocked = installBlocked(game, { hardwareOn, busy })
+  const blocked = installBlocked(game, { busy })
 
   useEffect(() => {
     if (!open) {

@@ -27,7 +27,7 @@ import { BuildStatus } from './transcript/status.js'
 import { Transcript } from './transcript/transcript.js'
 import { useBuildConversation } from './use-build-conversation.js'
 import { AssetPopup } from './viewer/asset-popup.js'
-import { OpenAsset } from './viewer/open-asset.js'
+import { OpenAsset } from './viewer/stage.js'
 
 export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false }) {
   const helperPanel = useValue(BUILD_HELPER_PANEL)

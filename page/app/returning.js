@@ -1,7 +1,7 @@
 // A completed first_run response is live evidence for this studio, never a stored routing hint.
-import { atom, host } from '#sdk'
+import { atom } from '#sdk'
 import { STUDIO_PROFILE } from './ids.js'
-import { currentRouting, readRouteStatus, routeProfile, routeRevisions, routingVisit } from './routing.js'
+import { currentRouting, readRouteStatus, requestRoute, routeProfile, routeRevisions, routingVisit } from './routing.js'
 
 // Removal and reset may change the files even when their final reply fails.
 export const toolChanges = atom(0)
@@ -28,7 +28,7 @@ export function returningStudio(binding) {
     profile,
     scope: JSON.stringify([connection, profile ?? owner.profile]),
     current,
-    request: (method, params) => route ? host.requestProfile(route, method, params) : host.request(method, params),
+    request: (method, params) => requestRoute(route, method, params),
     async status(discovery, active) {
       if (!current(discovery)) return null
       const answer = await readRouteStatus(owner, route, { sync: false }, undefined, revision)

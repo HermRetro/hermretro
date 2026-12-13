@@ -9,6 +9,7 @@ from pathlib import Path
 
 from check import dependencies, unit_home
 from check.common import ROOT
+from check.engine import SWIFT_TESTS
 
 PARTS = ("author", "compiler", "repeat", "play")
 FOCUS = ("capture", "emulator", "compiler")
@@ -25,10 +26,11 @@ CAPTURE = (
     "engine/src/device-capture/",
     "engine/src/device/native-",
     "tools/engine/compare_capture.",
+    "tools/engine/replay_capture.",
     "tools/engine/capture_approval.",
     "tools/engine/InspectCapture.",
 )
-NATIVE_TEST = ("native-capture", "native-client", "native-timing", "linux-helper", "chromatic-service")
+NATIVE_TEST = ("native-capture", "native-replay", "native-client", "native-timing", "linux-helper", "chromatic-service")
 ENGINE = {
     "skins": ("player-", "web-preview", "native-capture-routes"),
     "player": ("player-", "direct-player", "web-preview", "recording-", "native-capture-routes", "native-client"),
@@ -254,7 +256,7 @@ def select(root, names, files, focus=None):
         return full("repository tests missing")
     if any(area(n) == "unit-tests" and n[:-3].replace("/", ".") not in selected for n in names):
         return full("undiscovered Python test")
-    if "capture" in areas and "tests/engine/native-capture-swift.test.mjs" not in files:
+    if "capture" in areas and not files.issuperset(SWIFT_TESTS.values()):
         return full("missing native test")
     engine = set()
     if focus or any(path.startswith("engine/src/") for path in names):

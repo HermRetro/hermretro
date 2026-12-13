@@ -73,7 +73,10 @@ end run
         accepted = choice.strip() == "once"
         return "once" if accepted else "deny"
 
-    result = gate(name, rule["message"], rule_key=rule["rule_key"], approval_callback=confirm)
+    message = rule["message"]
+    if request.get("replay") is True:
+        message += " Temporarily store raw video locally for a matched Core Image and Accelerate comparison."
+    result = gate(name, message, rule_key=rule["rule_key"], approval_callback=confirm)
     if not accepted or result.get("approved") is not True:
         raise SystemExit("No interactive approval.")
 

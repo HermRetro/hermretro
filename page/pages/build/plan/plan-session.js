@@ -2,12 +2,9 @@ import { host, jsx, useEffect, useLayoutEffect, useMemo, useRef, useState } from
 import { buildRpc } from '#pages/build/binding.js'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
-import { PlanSheet } from './plan-sheet.js'
-import { PlanTrack } from './plan-track.js'
-import { APPROVED, PICKED_STAGES, STAGE_NAMES } from './plan-view.js'
+import { LevelCard, PlanTail, ReviewBar, StageCard } from './plan-cards.js'
+import { APPROVED, PICKED_STAGES, PlanSheet, PlanTrack, STAGE_NAMES } from './plan-view.js'
 import { QuestionForm } from './question-form.js'
-import { ReviewBar } from './review-bar.js'
-import { LevelCard, PlanTail, StageCard } from './stage-card.js'
 
 function approvalMessage(plan, pick, rest) {
   const option = PICKED_STAGES.includes(plan.shown) ? plan.cards[plan.shown]?.options?.[pick] : null

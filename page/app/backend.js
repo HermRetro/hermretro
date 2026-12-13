@@ -3,7 +3,7 @@ import { IDLE_INTERVAL } from './returning.js'
 import { createRegistration } from './events.js'
 import { ID, STUDIO_PROFILE } from './ids.js'
 import {
-  activeProfile, ambientConnection, currentRouting, findRoute, readRouteStatus, readStudioRoute,
+  activeProfile, ambientConnection, currentRouting, findRoute, readRouteStatus, readStudioRoute, requestRoute,
   routeRevisions, ROUTE_SCAN_EVERY_MS, routeStillPresent, routingVisit, StudioProfileMissing, studioTarget, watchRouting
 } from './routing.js'
 import { RPC_DOCTOR, RPC_GAMES, RPC_PLAYER, RPC_STATUS } from './rpc.js'
@@ -30,7 +30,7 @@ async function requestBackend(owner, method, params, timeoutMs, route = null, pr
   if (method === RPC_STATUS) {
     return { ...await readRouteStatus(owner, route, params, timeoutMs), profile, target }
   }
-  const data = route ? await host.requestProfile(route, method, params, timeoutMs) : await host.request(method, params, timeoutMs)
+  const data = await requestRoute(route, method, params, timeoutMs)
   return { data, profile, target }
 }
 
@@ -348,7 +348,7 @@ export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true
 /** No profile scan: a backend that predates an RPC answers -32601, which the pages report as "needs an update". */
 export async function callStudio(method, params = {}, timeoutMs) {
   const route = currentRouting().selection?.route
-  return route ? host.requestProfile(route, method, params, timeoutMs) : host.request(method, params, timeoutMs)
+  return requestRoute(route, method, params, timeoutMs)
 }
 
 /** Host invalidation can invoke the outgoing player query before React applies its new visit. */
@@ -380,9 +380,7 @@ export async function callStudioOnly(method, params = {}, timeoutMs, options) {
     throw new StudioProfileMissing()
   }
 
-  return target.route
-    ? (options ? host.requestProfile(target.route, method, params, timeoutMs, options) : host.requestProfile(target.route, method, params, timeoutMs))
-    : host.request(method, params, timeoutMs)
+  return requestRoute(target.route, method, params, timeoutMs, options)
 }
 
 export function studioError(error, what) {

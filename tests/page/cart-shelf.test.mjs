@@ -5,8 +5,7 @@ import { registerAliases } from './aliases.mjs'
 registerAliases()
 const { JSDOM } = await import('jsdom')
 const { labelNote, shelfFit, shelfOrder } = await import('../../page/pages/build/cart-shelf.js')
-const { CART_SHELF_CSS } = await import('../../page/pages/build/cart-shelf.css.js')
-const { NEW_GAME_CSS } = await import('../../page/pages/build/new-game.css.js')
+const { BUILD_CSS, BUILD_GLASS_CSS } = await import('../../page/pages/build/build.css.js')
 const { World } = await import('../../page/backgrounds/platformer/world.js')
 const { T } = await import('../../page/backgrounds/platformer/physics.js')
 const { SCALE } = await import('../../page/backgrounds/platformer/run.js')
@@ -35,7 +34,7 @@ test('New Game chats being set up: the latest started first, so a full shelf kee
 })
 
 test('the cartridges stand on the ground and their captions hang below it at a fixed height', () => {
-  const dom = new JSDOM(`<!doctype html><style>${CART_SHELF_CSS}</style>
+  const dom = new JSDOM(`<!doctype html><style>${BUILD_GLASS_CSS}</style>
     <div class="cs-b-attract"><nav class="cs-b-shelf"><div class="cs-b-shelf-cart"><div class="cap"></div></div></nav>
       <div class="cs-b-new"></div></div>`)
   const style = sel => dom.window.getComputedStyle(dom.window.document.querySelector(sel))
@@ -63,7 +62,7 @@ test('the cartridges stand on the ground and their captions hang below it at a f
 test('the form above the shelf is centred only while it fits, so a tall form scrolls back to its title', () => {
   // with plain centring, a form taller than the room left above the shelf (a narrow pane, a long idea) overflows
   // above the top of its scroll box, where scrolling cannot reach (measured in Chromium: the title 9-121 px out)
-  const dom = new JSDOM(`<!doctype html><style>${NEW_GAME_CSS}</style><div class="cs-b-new"></div>`)
+  const dom = new JSDOM(`<!doctype html><style>${BUILD_CSS}</style><div class="cs-b-new"></div>`)
   const form = dom.window.getComputedStyle(dom.window.document.querySelector('.cs-b-new'))
   assert.equal(form.getPropertyValue('justify-content'), 'safe center')
   assert.equal(form.getPropertyValue('overflow'), 'auto')
@@ -79,7 +78,7 @@ test('a label with no picture says why, as the Games shelf does', () => {
 
 test('the shelf\'s caption styles reach only its captions, never the text inside a cartridge\'s label', () => {
   // the label's own "why there is no picture" line is a small inside .cs-cart .ph: it keeps the Games shelf's wrapping
-  for (const line of CART_SHELF_CSS.split('\n')) {
+  for (const line of BUILD_GLASS_CSS.split('\n')) {
     for (const sel of (line.split('{')[0] ?? '').split(',')) {
       if (/\.cs-b-shelf-cart\b/.test(sel) && /(^|\s)(b|small)\b/.test(sel.replace(/:has\([^)]*\)/g, ''))) {
         assert.match(sel, /\.cap (b|small)\b/, `scoped to the caption: ${sel.trim()}`)

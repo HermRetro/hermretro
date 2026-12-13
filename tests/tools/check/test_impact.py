@@ -28,6 +28,8 @@ class Impact(unittest.TestCase):
             "tests/repo/__init__.py",
             "tests/repo/test_layout.py",
             "tests/engine/native-capture-swift.test.mjs",
+            "tests/engine/native-capture-benchmark.test.mjs",
+            "tests/engine/native-replay.test.mjs",
             "tests/engine/emulator-play.test.mjs",
             "tests/engine/build.test.mjs",
             "tests/engine/engine-root.test.mjs",
@@ -61,7 +63,7 @@ class Impact(unittest.TestCase):
         self.assertNotIn("macos", page.jobs)
         capture = self.choice("engine/native/capture/session.swift", "engine/contract/manifest.json")
         self.assertIn("macos", capture.jobs)
-        self.assertEqual(capture.engine, ["tests/engine/native-capture-swift.test.mjs"])
+        self.assertIn("tests/engine/native-capture-swift.test.mjs", capture.engine)
         self.assertEqual(capture.parts, [])
         combined = self.choice("engine/scripts/emulator_worker/worker.py", "engine/src/device/native-capture-http.js")
         self.assertEqual(combined.parts, list(impact.PARTS))
@@ -78,6 +80,26 @@ class Impact(unittest.TestCase):
             ".github/workflows/ci.yml",
         ):
             self.assertEqual(self.choice(name).areas, ["full"], name)
+
+    def test_capture_and_replay_select_every_swift_build(self):
+        builds = {
+            "tests/engine/native-capture-swift.test.mjs",
+            "tests/engine/native-capture-benchmark.test.mjs",
+            "tests/engine/native-replay.test.mjs",
+        }
+        for path in (
+            "engine/native/capture/session.swift",
+            "tests/engine/native-capture/replay/Archive.swift",
+            "tools/engine/replay_capture.mjs",
+            "tests/engine/native-replay.test.mjs",
+        ):
+            with self.subTest(path=path):
+                choice = self.choice(path)
+                self.assertIn("macos", choice.jobs)
+                self.assertEqual(set(choice.engine), builds)
+        self.assertTrue(builds <= set(impact.select(self.root, set(), self.files, "capture").engine))
+        self.files.remove("tests/engine/native-replay.test.mjs")
+        self.assertEqual(self.choice("engine/native/capture/session.swift").areas, ["full"])
 
     def test_every_engine_module_change_checks_paths_and_cycles(self):
         for folder in ("build", "device-capture", "emulator", "recording"):

@@ -50,7 +50,7 @@ warm oranges]. No gradients, no dithering, no fine texture, no text, no border.
      say once that this image model answers that way (another one can be chosen in Manage image generation), and
      draw the picture natively.
 3. Call `chromatic_graphics_reduce` with that file's full path as `sourcePath` (whatever its name, the picture is
-   read by its bytes) and an `outputPath` beside the asset it makes, as all art is kept:
+   read by its bytes) and an `outputPath` under `art/`. For example, use
    `art/backgrounds/title.png` for `assets/backgrounds/title.png`, `art/cover/cover.png` for the cover. The
    result's `source.path` is the painting as the game keeps it. Save the prompt beside it
    (`art/backgrounds/title.txt`).
@@ -65,8 +65,9 @@ Change the painting (the result's `source.path`), and reduce it again to a new `
 
 ## 4. Bring it into the game
 
-- **C background.** Keep the painting and reduced source under `art/backgrounds/`. Copy only the checked,
-  reduced PNG into `assets/backgrounds/`, analyze with `kind:"background"` and no `colorMode` and use
+- **C background.** Keep the painting and reduced source together in a folder such as `art/backgrounds/`
+  or `art/title/`. Copy only the checked, reduced PNG into `assets/backgrounds/`, analyze with
+  `kind:"background"` and no `colorMode` and use
   `chromatic_graphics_to_c` as in [C art](../../c-game-development/references/art.md).
 - **GB Studio background.** `chromatic_asset_import` with `kind: "background"`, `assetPath:
   "assets/backgrounds/title.png"`, `sourcePath` the reduced PNG and `background.autoColor: true`, then

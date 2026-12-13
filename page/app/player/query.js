@@ -2,7 +2,7 @@
 import { atom, createContext, host, useContext, useEffect, useMemo, useQuery, useQueryClient, useState, useValue } from '#sdk'
 import { ID } from '#app/ids.js'
 import { RPC_PLAYER } from '#app/rpc.js'
-import { routingVisit } from '#app/routing.js'
+import { requestRoute, routingVisit } from '#app/routing.js'
 import { afterSaves } from '#shared/player/live.js'
 import { playableUpdate } from './stage.js'
 
@@ -30,9 +30,7 @@ async function recoverOpen(queryClient, query, id, { promise, expectedCount }, {
     staleTime: 0,
     // Use the verified gateway route immediately, even if the renderer considers itself offline.
     networkMode: 'always',
-    queryFn: () => target.route
-      ? host.requestProfile(target.route, RPC_PLAYER, params, timeout)
-      : host.request(RPC_PLAYER, params, timeout)
+    queryFn: () => requestRoute(target.route, RPC_PLAYER, params, timeout)
   }).catch(() => {}) // The player query shows the error if the second open also fails.
 }
 

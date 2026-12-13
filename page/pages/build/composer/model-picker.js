@@ -17,6 +17,8 @@ import { useModelOptions } from '#app/models/options.js'
 import { effortReady, sessionProvider, signedInProviders } from '#app/models/default.js'
 import { connectProvider } from '#app/models/list.js'
 import { ModelBrowser, useModelBrowse, useModelStars } from '#app/models/browser.js'
+import { useDismiss } from '#shared/ui/pop.js'
+import { watchSize } from '#shared/ui/watch-size.js'
 import { EffortColumn, SpeedBar } from './model-settings.js'
 import { later } from './later.js'
 
@@ -97,16 +99,17 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
       return clip
     }
     const clip = measure()
-    const watch = typeof ResizeObserver === 'function' && clip ? new ResizeObserver(() => measure()) : null
+    const stop = clip ? watchSize(measure, clip) : null
 
-    watch?.observe(clip)
     window.addEventListener('resize', measure)
 
     return () => {
-      watch?.disconnect()
+      stop?.()
       window.removeEventListener('resize', measure)
     }
   }, [open])
+
+  useDismiss(open, box, () => setOpen(false), { event: 'mousedown', capture: false, target: document, preventEscape: true })
 
   useEffect(() => {
     if (!open) {
@@ -117,25 +120,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
 
     later(() => search.current?.focus?.())
 
-    const away = event => {
-      if (box.current && !box.current.contains(event.target)) {
-        setOpen(false)
-      }
-    }
-    const key = event => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', away)
-    window.addEventListener('keydown', key)
-
-    return () => {
-      document.removeEventListener('mousedown', away)
-      window.removeEventListener('keydown', key)
-    }
+    return undefined
   }, [open])
 
   useEffect(() => {

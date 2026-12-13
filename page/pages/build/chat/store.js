@@ -1,6 +1,6 @@
 import { atom, host, randomUuid } from '#sdk'
 import { describeRequestError } from '#app/backend.js'
-import { ambientConnection, routeProfile, StudioProfileMissing, studioTarget } from '#app/routing.js'
+import { ambientConnection, requestRoute, routeProfile, StudioProfileMissing, studioTarget } from '#app/routing.js'
 import { HELPER_EVENTS } from './helpers.js'
 
 // The game the Build page is showing (its pane plays presentations), or null.
@@ -103,11 +103,7 @@ export async function chatRequest(method, params = {}, timeoutMs) {
     throw new StudioProfileMissing()
   }
 
-  const { route } = target
-
-  return route
-    ? host.requestProfile(route, method, params, timeoutMs, { spawnPriority: 'foreground' })
-    : host.request(method, params, timeoutMs)
+  return requestRoute(target.route, method, params, timeoutMs, { spawnPriority: 'foreground' })
 }
 
 /** Each one Build holds is never opened again until its selection falls back to New game. */

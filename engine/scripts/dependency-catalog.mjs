@@ -148,29 +148,6 @@ export const SOURCE_RELEASES = Object.freeze({
   },
 });
 
-const desktop = (archive, sha256) => ({
-  version: "4.3.2",
-  archive,
-  sha256,
-  url: `https://github.com/chrismaltby/gb-studio/releases/download/v4.3.2/${archive}`,
-});
-export const DESKTOP_RELEASES = Object.freeze({
-  "darwin-arm64": desktop(
-    "gb-studio-mac-apple-silicon.zip",
-    "1b5e2c4402350223cf2810bd917a98025d85b350a48e449d1da3bb4486ff91eb",
-  ),
-  "darwin-x64": desktop("gb-studio-mac-intel.zip", "d56a850c7585f22c99b09d9c03af231fd76604a402b1f6c556979e72aefdba7c"),
-  "linux-arm64": desktop(
-    "gb-studio-linux-arm64.AppImage",
-    "7249d19b9c1cc4c145f7abe08b6c1dd9518f35a983168356e1258172b713fa7d",
-  ),
-  "linux-x64": desktop("gb-studio-linux.AppImage", "12f23e878974fbfcb97ac690131567a42c50f267d090a39e2c398e88b86958e0"),
-  "win32-x64": desktop(
-    "gb-studio-windows-64bit-standalone.zip",
-    "9afea7d8f3920991c3562fd69fa8a98aed7f29d231aa468bb4dbcf123b60db80",
-  ),
-});
-
 export function bundledCompiler(target, buildFromSource) {
   if (buildFromSource || !SUPPORTED_SETUP_PLATFORMS.includes(target) || target.startsWith("win32-")) return undefined;
   return {

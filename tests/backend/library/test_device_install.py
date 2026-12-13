@@ -36,6 +36,16 @@ class DeviceInstall(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HERMRETRO_EVERY_PROFILE": "1"}):
             self.assertTrue(self.call({"action": "status"}, other)["ok"])
 
+    def test_prepare_checks_the_game_before_setup_without_accessing_hardware(self):
+        self.hardware = False
+        with mock.patch.object(device_rpcs.prepared_copies, "device_setup", return_value=None) as setup:
+            params = {"action": "prepare", "game": self.game}
+            self.assertEqual(self.call(params), {"ok": True, "hardware_enabled": False, "download": None})
+            (self.root / "build" / "game.gbc").write_bytes(make_rom(fill=5))
+            self.assertEqual(self.call(params)["code"], "ROM_CHANGED")
+            setup.assert_called_once_with()
+        self.assertEqual(self.asked, [])
+
     def test_devices_names_the_game_and_its_folder_never_a_rom(self):
         self.call({"action": "devices", "game": self.game, "romPath": "/elsewhere/other.gb"})
         [(action, fields)] = self.asked

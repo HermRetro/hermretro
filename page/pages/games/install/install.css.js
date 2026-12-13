@@ -2,14 +2,11 @@ import { MONO } from '#shared/styles/tokens.js'
 
 export const INSTALL_CSS = `
 .cs-dl { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
-.cs-dl-head { align-items: center; display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .cs-dl-title { font: 700 13px/1 ${MONO}; letter-spacing: .1em; margin: 0; text-transform: uppercase; }
 .cs-dl-findings { color: var(--ui-text-secondary); display: flex; flex-direction: column; font-size: 12px; gap: 4px; margin: 0; padding-left: 16px; }
 .cs-dl-findings:empty { display: none; }
-.cs-dl-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 4px; }
 .cs-gline .cs-gst.change { line-height: 1.3; white-space: normal; }
 .cs-gline .cs-gst.change i { flex: none; }
-.cs-dl .cs-sr { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 .cs-dl-conflict .cs-why { font-size: 11px; font-style: normal; margin-left: 8px; opacity: .8; }
 .cs-dl-changes { display: flex; flex-direction: column; gap: 12px; max-height: 50vh; overflow-y: auto; }
 .cs-dl-changes h4 { font: 700 11px/1 ${MONO}; letter-spacing: .08em; margin: 0 0 6px; text-transform: uppercase; }
@@ -22,10 +19,10 @@ export const INSTALL_CSS = `
 .cs-download .cs-share-title p {font-size:14px;color:var(--ui-text-primary);line-height:1.5;margin:11px 0 0;max-width:370px;}
 .cs-download .cs-share-title .meta {margin-top:11px;font:500 12px/1.45 ${MONO};color:var(--ui-text-secondary);}
 .cs-download .cs-share-title {flex:1;min-width:0}
-.cs-download .dl-origin,.cs-download .dl-plain,.cs-download .dl-fs,.cs-download .dl-label,.cs-download .dl-browse,.cs-download .dl-buttons,.cs-download .dl-choice{display:flex;align-items:center;gap:9px}
+.cs-download .dl-origin,.cs-download .dl-fs,.cs-download .dl-label,.cs-download .dl-browse,.cs-download .dl-buttons{display:flex;align-items:center;gap:9px}
 .cs-download .dl-origin{padding:10px 12px;margin:20px 0 0; border:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-secondary);font:12px/18px ${MONO};}
 .cs-download .dl-origin>span{flex:1}
-.cs-download .dl-origin>button,.cs-download .dl-plain {color:var(--ui-accent);background:none;border:0;padding:0;font:600 12px/1 ${MONO};}
+.cs-download .dl-origin>button {color:var(--ui-accent);background:none;border:0;padding:0;font:600 12px/1 ${MONO};}
 .cs-download .cs-share-review{position:static;background:transparent; padding:9px 0;}
 .cs-download .cs-share-review button{font-size:12px;}
 .cs-download .cs-share-review code {font-size:12px;}
@@ -53,7 +50,6 @@ export const INSTALL_CSS = `
 .cs-download .dl-hero h3{margin:0;font-size:28px;}
 .cs-download .dl-hero .cs-cart{width:150px;}
 .cs-download .dl-hero code{line-height:1;}
-.cs-download .cs-share-actions .dl-plain{color:var(--ui-accent);border:none;padding:0;}
 .cs-download .dl-buttons button{height:36px}
 .cs-download .dl-origin input { flex: 1; min-width: 0; font: inherit; background: transparent; color: inherit; border: 0; }
 .cs-download .dl-origin > button, .cs-download .dl-browse { cursor: pointer; }

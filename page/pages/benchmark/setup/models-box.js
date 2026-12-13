@@ -1,10 +1,11 @@
 import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, jsx, jsxs, useEffect, useMemo, useRef, useState } from '#sdk'
-import { RPC_BENCHMARK_LINEUP_DELETE, RPC_BENCHMARK_LINEUP_SAVE } from '#app/rpc.js'
+import { ModelBrowser, useModelBrowse, useModelStars } from '#app/models/browser.js'
+import { connectProvider, starKey } from '#app/models/list.js'
 import { modelName, providerMarks } from '#app/models/names.js'
 import { ProviderMark } from '#app/models/provider-logo.js'
-import { ModelPanel } from './model-panel.js'
-import { SavedMenu } from './saved-menu.js'
+import { RPC_BENCHMARK_LINEUP_DELETE, RPC_BENCHMARK_LINEUP_SAVE } from '#app/rpc.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
+import { SavedMenu } from './menus.js'
 
 // The backend's own limit (backend/benchmark/store.py).
 export const LINEUP_MAX_MODELS = 24
@@ -13,6 +14,37 @@ const PILL_MOST_MARKS = 6
 const NotAvailable = () => jsx('span', { 'aria-label': 'Not available', className: 'cs-bm-chip-mark', role: 'img', title: 'Not available', children: jsx(Codicon, { name: 'warning', size: 12 }) })
 
 const sameModels = (first, second) => first.length === second.length && first.every((pair, index) => pair.provider === second[index].provider && pair.model === second[index].model)
+
+function ModelPanel({ ctx, catalog, models, full, settingsHere, onToggle }) {
+  const [stars, toggleStar] = useModelStars(ctx)
+  const search = useRef(null)
+  const { providers } = catalog
+  const marks = useMemo(() => providerMarks(providers), [providers])
+  const chosen = useMemo(() => new Set(models.map(pair => starKey(pair.provider, pair.model))), [models])
+  const browse = useModelBrowse(providers, stars)
+
+  return jsx('div', {
+    'aria-label': 'Add models',
+    className: 'cs-bm-panel',
+    role: 'group',
+    children: jsx(ModelBrowser, {
+      browse,
+      failed: catalog.failed,
+      full,
+      known: catalog.known,
+      many: true,
+      marks,
+      onChoose: row => onToggle({ provider: row.provider, model: row.model }),
+      onConnect: settingsHere ? connectProvider(() => {}) : null,
+      onStar: toggleStar,
+      picked: row => chosen.has(starKey(row.provider, row.model)),
+      providers,
+      search,
+      stars,
+      starredEmpty: 'No starred models.'
+    })
+  })
+}
 
 function ModelChip({ pair, mark, provider, missing, onRemove }) {
   const { name } = modelName(pair.model)

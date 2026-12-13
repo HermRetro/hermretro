@@ -8,6 +8,8 @@ on:
     paths:
       - .github/workflows/macos.yml
       - .github/actions/unit/**
+      - tools/check/cli.py
+      - tools/check/engine.py
 
 permissions:
   contents: read

@@ -45,6 +45,7 @@ await runScenario(async helpers => {
   })
   const asked = []
   scenario.byMethod['plugin.hermretro.device_install'] = params => {
+    if (params.action === 'prepare') return { ok: true, hardware_enabled: true, download: null }
     asked.push(params)
     return params.action === 'devices' ? { ok: false, code: 'NO_DEVICE', error: 'No Chromatic was found.', diagnostics: [{ message: 'Check the cable.' }] } : { ok: true }
   }

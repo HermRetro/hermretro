@@ -34,10 +34,6 @@ def _regular_stamp(name: str, folder: int) -> tuple[int, int, int, int, int] | N
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
-def regular(name: str, folder: int) -> bool:
-    return _regular_stamp(name, folder) is not None
-
-
 def data_url(name: str, folder: int) -> str:
     with opened(name, FILE, folder) as fd:
         if not stat.S_ISREG(os.fstat(fd).st_mode):

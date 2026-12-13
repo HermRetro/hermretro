@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreImage
 
-// Only the recording worker touches the writer. Both tracks share the video
+// Only the recording worker writes samples. Both tracks share the video
 // origin on the capture session clock, even if their callbacks arrive apart.
 final class Movie {
     let url: URL
@@ -38,12 +38,24 @@ final class Movie {
         // Reserve ten percent for container overhead and bitrate variation.
         let budget = Int(Double(Limits.recording) * 7200 / Double(durationMs))
         let audioRate = sound == nil ? 0 : 128000
-        video = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        var settings: Message = [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width * 8, AVVideoHeightKey: height * 8,
             AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false,
                                              AVVideoAverageBitRateKey: min(8_000_000, budget - audioRate)] as Message,
-        ])
+        ]
+        if renderer.rec709 {
+            settings[AVVideoColorPropertiesKey] = [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ]
+        }
+        video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        #if OFFLINE_REPLAY
+        video.expectsMediaDataInRealTime = false
+        #else
         video.expectsMediaDataInRealTime = true
+        #endif
         pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width * 8, kCVPixelBufferHeightKey as String: height * 8,
@@ -62,6 +74,24 @@ final class Movie {
         } else { audio = nil }
         guard writer.startWriting() else { throw Failure.encoding }
     }
+
+    #if RECORD_REPLAY
+    private let archive = FrameArchive()
+    #elseif OFFLINE_REPLAY
+    var readyForReplay: Bool { video.isReadyForMoreMediaData }
+    func whenReady(_ block: @escaping @Sendable () -> Void) {
+        video.requestMediaDataWhenReady(on: DispatchQueue(label: "capture.replay"), using: block)
+    }
+    #endif
+
+    #if SYNTHETIC_CAPTURE
+    // The first video starts the session. Beyond the trim point, neither
+    // track needs writer capacity and preview must keep running.
+    var readyForGeneratedPair: Bool {
+        origin == nil || elapsed >= duration ||
+            (video.isReadyForMoreMediaData && (audio?.isReadyForMoreMediaData ?? true))
+    }
+    #endif
 
     var elapsed: CMTime {
         guard let origin, let lastVideo else { return .zero }
@@ -86,6 +116,10 @@ final class Movie {
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer
         else { throw Failure.encoding }
         try renderer.render(frame, into: buffer)
+        if renderer.rec709 {
+            CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+            CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        }
         guard pixels.append(buffer, withPresentationTime: pts) else { throw Failure.encoding }
         if let lastVideo {
             let delta = pts - lastVideo
@@ -95,6 +129,9 @@ final class Movie {
         firstVideo = firstVideo ?? pts
         lastVideo = pts
         videoSamples += 1
+        #if RECORD_REPLAY
+        try archive.append(frame)
+        #endif
         return true
     }
 

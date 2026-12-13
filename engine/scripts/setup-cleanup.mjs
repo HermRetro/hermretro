@@ -195,7 +195,7 @@ export async function cleanupSetup(run, targets, readJson, signal) {
   if (run.status !== "complete" || run.unsafeToRetry || !/^(linux|darwin)-/u.test(run.platform)) return;
   const replacements = new Map();
   for (const { id, status } of run.components) {
-    if (signal?.aborted || id === "desktop" || !["prepared", "reused", "not-needed"].includes(status)) continue;
+    if (signal?.aborted || !["prepared", "reused", "not-needed"].includes(status)) continue;
     const owned = await ownedReceipt(run, id, targets[id], readJson).catch(() => undefined);
     if (!owned) continue;
     const { receipt, completed } = owned;

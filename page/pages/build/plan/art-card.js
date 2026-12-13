@@ -1,9 +1,12 @@
-import { jsx, jsxs, useEffect, useRef, useState } from '#sdk'
+import { jsx, jsxs, useContext, useEffect, useMemo, useRef, useState } from '#sdk'
+import { useAsset } from '#pages/build/assets/cache.js'
+import { AssetImage, useImage, useSpriteTick } from '#pages/build/assets/images.js'
+import { spriteAnimations, spriteFrameMs } from '#pages/build/assets/sprite.js'
 import { useProjectAssets } from '#pages/build/composer/mentions.js'
+import { useAssetInfo } from '#pages/build/viewer/info.js'
 import { useInList } from '#pages/build/viewer/piece-list.js'
-import { ArtRail } from './art-rail.js'
-import { ArtTile } from './art-tile.js'
-import { SpriteRow } from './sprite-row.js'
+import { projectPiece, spriteStates, stateAnimation, stateDirections } from '#pages/build/viewer/pieces.js'
+import { OpenAsset, SpriteFrameCanvas } from '#pages/build/viewer/stage.js'
 
 const KINDS = [
   ['sprite', 'Sprites'],
@@ -11,13 +14,22 @@ const KINDS = [
   ['ui', 'Interface']
 ]
 const MIXED = ['all', 'new', 'noted']
+const RAIL_ENTRIES = [
+  ['all', 'All'],
+  ['sprite', 'Sprites'],
+  ['background', 'Backgrounds'],
+  ['ui', 'Interface'],
+  null,
+  ['new', 'New'],
+  ['noted', 'Noted']
+]
 
 export const notesMessage = notes =>
   ['Notes on the art:', ...Object.entries(notes).map(([path, note]) => `- ${note.name} (${path}): ${note.text}`)].join('\n')
 
 export const lastSaid = items => items?.findLast(item => item.kind === 'user' && !item.notice && !item.helperNotice)?.at ?? null
 
-export function artFilters(assets, notes, since) {
+function artFilters(assets, notes, since) {
   const pieces = (assets || []).filter(asset => KINDS.some(([kind]) => kind === asset.kind))
 
   return {
@@ -26,6 +38,120 @@ export function artFilters(assets, notes, since) {
     new: pieces.filter(asset => since != null && asset.modifiedAt * 1000 > since),
     noted: pieces.filter(asset => notes[asset.path])
   }
+}
+
+function artMarks({ fresh, noted }) {
+  return [fresh ? jsx('i', { children: 'New' }, 'new') : null, noted ? jsx('em', { 'aria-label': 'Noted' }, 'noted') : null]
+}
+
+function ArtRail({ lists, shown, onPick }) {
+  return jsx('nav', {
+    className: 'cs-b-pm-rail',
+    role: 'tablist',
+    children: RAIL_ENTRIES.map((entry, position) => {
+      if (!entry) {
+        return jsx('hr', {}, position)
+      }
+
+      const [filter, label] = entry
+      const count = lists[filter].length
+
+      return jsxs('button', {
+        'aria-selected': filter === shown,
+        className: filter === shown ? 'on' : '',
+        disabled: !count,
+        onClick: () => onPick(filter),
+        role: 'tab',
+        type: 'button',
+        children: [label, jsx('i', { children: count })]
+      }, filter)
+    })
+  })
+}
+
+function ArtTile({ asset, awake = true, fresh, noted }) {
+  const [ref, near] = useInList()
+  const open = useContext(OpenAsset)
+  const piece = projectPiece(asset)
+
+  return jsxs('button', {
+    className: `cs-b-pm-tile ${asset.kind}`,
+    onClick: event => open({ assets: [piece], index: 0, opener: event.currentTarget }),
+    ref,
+    type: 'button',
+    children: [
+      jsxs('span', { className: 'cs-b-pm-pic', children: [near && awake ? jsx(AssetImage, { asset: piece }) : null, ...artMarks({ fresh, noted })] }),
+      jsx('span', { className: 'cs-b-pm-name', children: asset.name })
+    ]
+  })
+}
+
+function StateTile({ state, sprite, image, colors, tick, onOpen }) {
+  const animation = stateAnimation(state, stateDirections(state)[0])
+  const frames = animation?.frames ?? []
+  const scale = Math.max(1, Math.floor(56 / Math.max(sprite.canvasWidth ?? 16, sprite.canvasHeight ?? 16)))
+
+  return jsxs('button', {
+    className: 'cs-b-pm-tile pose',
+    onClick: event => onOpen(event.currentTarget),
+    type: 'button',
+    children: [
+      jsx('span', {
+        className: 'cs-b-pm-pic',
+        children: image && frames.length
+          ? jsx(SpriteFrameCanvas, { colors, flip: animation.flip, image, scale, sprite, tiles: frames[tick % frames.length] })
+          : null
+      }),
+      jsx('span', { className: 'cs-b-pm-name', children: state.name || sprite.name })
+    ]
+  })
+}
+
+function SpriteSet({ asset, awake }) {
+  const open = useContext(OpenAsset)
+  const piece = projectPiece(asset)
+  const [asked, setAsked] = useState(awake)
+
+  if (awake && !asked) {
+    setAsked(true)
+  }
+
+  const info = useAssetInfo(asked ? asset.path : null, asset.modifiedAt)
+  const { asset: loaded } = useAsset(awake ? piece.path : null, piece.version)
+  const image = useImage(loaded?.dataUrl, loaded)
+  const sprite = info?.sprite ?? null
+  const states = useMemo(() => spriteStates(spriteAnimations(sprite)), [sprite])
+  const moving = awake && states.some(state => Object.values(state.byDirection).some(animation => animation.frames.length > 1))
+  const tick = useSpriteTick(moving, spriteFrameMs(sprite?.animSpeed))
+
+  return jsx('div', {
+    className: 'cs-b-pm-states',
+    children: states.length
+      ? states.map((state, position) =>
+          jsx(StateTile, {
+            colors: info?.palette?.colors ?? null,
+            image,
+            onOpen: opener => open({ assets: [piece], index: 0, opener, state: state.name }),
+            sprite,
+            state,
+            tick
+          }, position)
+        )
+      : jsx(ArtTile, { asset, awake })
+  })
+}
+
+function SpriteRow({ asset, awake, fresh, noted }) {
+  const [ref, near] = useInList()
+
+  return jsx('div', {
+    className: 'cs-b-pm-set',
+    ref,
+    children: [
+      jsxs('b', { children: [jsx('span', { children: asset.name }, 'name'), ...artMarks({ fresh, noted })] }, 'name'),
+      near ? jsx(SpriteSet, { asset, awake }, 'states') : null
+    ]
+  })
 }
 
 export function ArtCard({ game, notes, since }) {

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 380,
  "symlink_count": 0,
- "total_bytes": 33879109,
+ "total_bytes": 33881449,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "459ce28ce11b73f1097925aef5217f1a88057c66baeee8d7164fd8fea26a210e",
+ "aggregate_sha256": "376469fa98865557532c17d3dda7f693dcdabdbc79682039dba2c1510f6ed6dd",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 16914,
+   "size": 20064,
    "mode": "0o644",
-   "sha256": "89667bcdde8534c59b6ee3d4ce0c5767dfeac161782558605138f9886bd577f9"
+   "sha256": "a57cde7269569dd5976123d7a9be5d702009406bf388adaffef945ddbd3be196"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -521,9 +521,9 @@
   {
    "path": "native/capture/macos/src/Connection.swift",
    "type": "file",
-   "size": 3479,
+   "size": 3496,
    "mode": "0o644",
-   "sha256": "f23f30dfee310e6f7c7acd6a77a46088e5c4a3e79e1e1d7db4a412145eba04f8"
+   "sha256": "a819da070f1574a83f1b7a54ba4d453e72d07070cf7f6edbd27cce47dae8f228"
   },
   {
    "path": "native/capture/macos/src/DeviceIdentity.swift",
@@ -542,16 +542,16 @@
   {
    "path": "native/capture/macos/src/Movie.swift",
    "type": "file",
-   "size": 8158,
+   "size": 9711,
    "mode": "0o644",
-   "sha256": "b4ac139fb452275a7f93dd4f5ab97cdacbc195b2bb93950bff57a5ef98059984"
+   "sha256": "75ad1b03f297568513c200f8a81bcf39b42f140a684ba7ff1974720c453441f8"
   },
   {
    "path": "native/capture/macos/src/PixelScaler.swift",
    "type": "file",
-   "size": 3753,
+   "size": 4417,
    "mode": "0o644",
-   "sha256": "c68bd0b7fe7c5da2bd827cd31f2c5f2ba6e31f05bae3160a4563a04533d42f82"
+   "sha256": "3dedf3a77f9a24b2fcb8b18a017f2eece8f3d7463e8c19cee742346b8429c6bb"
   },
   {
    "path": "native/capture/macos/src/Preview.swift",
@@ -570,9 +570,9 @@
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 7448,
+   "size": 8468,
    "mode": "0o644",
-   "sha256": "69d38da8bd8e5b166c5f1c4e04219c86aaaad665cc41642cbc6e9c750544a9bf"
+   "sha256": "733dc8a713d7f940dd746ae223816a0464480a4571b4ba67d9972d0f2f222261"
   },
   {
    "path": "native/capture/macos/src/RecordingLimit.swift",
@@ -584,9 +584,9 @@
   {
    "path": "native/capture/macos/src/Session.swift",
    "type": "file",
-   "size": 8658,
+   "size": 8965,
    "mode": "0o644",
-   "sha256": "462fc602ce4fcb3910213bf1bd11d5f4f9b33509bd21069a2301c4e0a7cb2852"
+   "sha256": "ffb32f8de0bd933202243ce5967ebecd8a380dd0ff35741ce51c17fabcdaf04e"
   },
   {
    "path": "native/capture/macos/src/SessionFiles.swift",
@@ -598,16 +598,16 @@
   {
    "path": "native/capture/macos/src/Stream.swift",
    "type": "file",
-   "size": 2426,
+   "size": 2894,
    "mode": "0o644",
-   "sha256": "796dc92ffaba9244197f7447bce59eb4715dbf349d74620305df2194ae7e0083"
+   "sha256": "25ebddedda8cd1c3a31fb63f68ed60a52bc127579a82e9555fcedfe501218d70"
   },
   {
    "path": "package.json",
    "type": "file",
-   "size": 2049,
+   "size": 2034,
    "mode": "0o644",
-   "sha256": "dd24483b434866624b30482cc31bae54936d4eea681a61cc34c3dc9ae65ab05c"
+   "sha256": "fd1d723c9b1aac05c8bf76eadbe819a9c6be19ce9bbcaf2532647ccfbf808fa9"
   },
   {
    "path": "scripts/chromatic-runtime.mjs",
@@ -626,16 +626,16 @@
   {
    "path": "scripts/dependency-catalog.mjs",
    "type": "file",
-   "size": 6838,
+   "size": 5942,
    "mode": "0o644",
-   "sha256": "7ffe8bcd075b432d6a52976d8bbf6689c97dfe44aee57320795d75f550d19c77"
+   "sha256": "18ebc07c7a0493c9d66ee7d7fe373b0518531109b82a5552be3037202a491024"
   },
   {
    "path": "scripts/dependency-doctor.mjs",
    "type": "file",
-   "size": 41208,
+   "size": 41374,
    "mode": "0o644",
-   "sha256": "49719a85c398067534794c9240a924c503fd6c1a7b83b4e42424f444a2297cb8"
+   "sha256": "a3c6ef2b8732498c2b2407cd66edd880c3aacb257881074771fc8060f2e01cf8"
   },
   {
    "path": "scripts/emulator-wheels.lock",
@@ -738,9 +738,9 @@
   {
    "path": "scripts/setup-cleanup.mjs",
    "type": "file",
-   "size": 9301,
+   "size": 9281,
    "mode": "0o644",
-   "sha256": "2de7cd15e04261156061be763b8b7ee2d273a16e948f515f3a0093473e68dc7c"
+   "sha256": "7e9e97ca4bcf77c750265c932b4b4f1aa2b757d193d7bbcc19789d818ed93fb5"
   },
   {
    "path": "scripts/setup-compiler.mjs",
@@ -752,9 +752,9 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 34510,
+   "size": 31460,
    "mode": "0o644",
-   "sha256": "af7d93e8a127db05d18d6cbe75b74b8120324a427e858e6651fdb6a8709609c6"
+   "sha256": "ac5cd06d890a9533c827f5017ce045b056addb7f83d257fa947da624e699202c"
   },
   {
    "path": "scripts/setup-download.mjs",
@@ -787,9 +787,9 @@
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 48920,
+   "size": 47896,
    "mode": "0o644",
-   "sha256": "a9f12d5c8df20cfa58628d20650e2bfb2ad69de0de368c854f7ba71648fbde67"
+   "sha256": "fa53a336514112bb6b3eaafd3a5cedc03ac9b4bf5a1377cd60c606fb664ca550"
   },
   {
    "path": "scripts/start-mcp.mjs",

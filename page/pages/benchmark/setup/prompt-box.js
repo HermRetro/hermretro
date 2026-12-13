@@ -1,6 +1,6 @@
 import { jsx, jsxs } from '#sdk'
 import { RPC_BENCHMARK_PROMPT_DELETE, RPC_BENCHMARK_PROMPT_SAVE } from '#app/rpc.js'
-import { SavedMenu } from './saved-menu.js'
+import { SavedMenu } from './menus.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 
 // The backend's own limit (backend/benchmark/store.py): the box stops at it, so a save is not refused for size.

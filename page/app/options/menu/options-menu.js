@@ -1,4 +1,4 @@
-import { jsx, jsxs, useEffect, useRef, useState } from '#sdk'
+import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { OPTION_TABS } from '#app/options/tabs.js'
 import { containTab } from './options-dialog.js'
 import { footHints, OptionRows } from './option-rows.js'
@@ -203,5 +203,16 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
         }, screen ? screens.map(item => item.title).join('/') : tab)
       ]
     })
+  })
+}
+
+export function SettingsButton({ open, onToggle }) {
+  return jsxs('button', {
+    'aria-label': 'Settings',
+    'aria-pressed': open,
+    className: 'cs-opt-gear',
+    onClick: onToggle,
+    type: 'button',
+    children: [jsx(Codicon, { name: 'settings-gear', size: 14 }), jsx('span', { className: 'cs-opt-gear-label', children: 'Settings' })]
   })
 }

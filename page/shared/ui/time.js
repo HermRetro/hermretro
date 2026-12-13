@@ -1,4 +1,4 @@
-import { useEffect, useState } from '#sdk'
+import { useEffect, useRef, useState } from '#sdk'
 
 /** `seconds` is in Unix seconds (the library's `rom.builtAt` / `web.builtAt`); `now` is in milliseconds. History
  *  snapshot times (`at`, `builds`) are milliseconds: divide by 1000 first. */
@@ -20,14 +20,17 @@ export function ago(seconds, now) {
   return `${Math.round(elapsed / 3600)} h ago`
 }
 
-export function useNow(active, every = 1000) {
-  const [now, setNow] = useState(() => Date.now())
+export function useVisibleInterval(active, every, onTick, { immediate = false, reducedMotion = false } = {}) {
+  const latest = useRef(onTick)
+
+  latest.current = onTick
 
   useEffect(() => {
     if (!active) {
       return undefined
     }
 
+    const motion = reducedMotion && typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null
     let id = null
     const stop = () => {
       if (id !== null) {
@@ -36,29 +39,36 @@ export function useNow(active, every = 1000) {
       }
     }
     const sync = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || motion?.matches) {
         stop()
         return
       }
 
-      setNow(Date.now())
+      if (immediate) {
+        latest.current()
+      }
+
       if (id === null) {
-        id = setInterval(() => setNow(Date.now()), every)
+        id = setInterval(() => latest.current(), every)
       }
     }
 
     sync()
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', sync)
-    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync)
+    motion?.addEventListener?.('change', sync)
 
     return () => {
       stop()
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', sync)
-      }
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
+      motion?.removeEventListener?.('change', sync)
     }
-  }, [active, every])
+  }, [active, every, immediate, reducedMotion])
+}
+
+export function useNow(active, every = 1000) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useVisibleInterval(active, every, () => setNow(Date.now()), { immediate: true })
 
   return now
 }

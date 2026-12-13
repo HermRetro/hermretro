@@ -2,7 +2,7 @@
 // only the profile that ran the update), refresh that profile's settings, and refresh this page.
 import { host } from '#sdk'
 import { ID, STUDIO_PROFILE } from '#app/ids.js'
-import { routeProfile, routingVisit, studioTarget } from '#app/routing.js'
+import { requestRoute, routeProfile, routingVisit, studioTarget } from '#app/routing.js'
 import { RPC_STUDIO_PROFILE } from '#app/rpc.js'
 
 export const UPDATE_STEPS = ['Downloading and checking the new version', 'Loading it into the hermretro profile', 'Refreshing this page']
@@ -14,7 +14,7 @@ export const UPDATE_PENDING = 'updatePending'
 const UPDATE_TIMEOUT_MS = 300_000
 
 export function requestOn(target, method, params, timeoutMs) {
-  return target.route ? host.requestProfile(target.route, method, params, timeoutMs) : host.request(method, params, timeoutMs)
+  return requestRoute(target.route, method, params, timeoutMs)
 }
 
 export async function installTarget(installedIn) {
