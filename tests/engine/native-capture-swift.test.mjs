@@ -120,8 +120,10 @@ async function interruptionChecks(binary, helpers) {
     assert.equal(partial.state, "partial");
     assert.equal(partial.reason, "duration");
     if (scenario === "--gap") {
-      assert.equal(partial.videoSamples, 60);
-      assert.equal(partial.audioSamples, 36);
+      assert.deepEqual({
+        video: partial.videoSamples, audio: partial.audioSamples,
+        droppedVideo: partial.droppedVideoSamples, droppedAudio: partial.droppedAudioSamples,
+      }, { video: 60, audio: 36, droppedVideo: 0, droppedAudio: 0 });
     }
     await stalled.helper.close();
   }

@@ -7,9 +7,8 @@ enum Synthetic {
     static let width = 160, height = 144, fps = 60
     static let video = "synthetic-video", audio = "synthetic-audio", label = "Chromatic - Player 01"
     static let maxDurationMs = 5000
-    // Virtual Macs may encode slower than playback. Pace the generated source
-    // and expiry together. The stall trial must still expire before the live
-    // input watchdog detects a missing device.
+    // Give slow encoders headroom. The stall trial must still expire
+    // before the live input watchdog detects a missing device.
     static let clockScale = CommandLine.arguments.last == "--stall" ? 1 : 4
 
     static func main() throws {
@@ -103,7 +102,7 @@ final class GeneratedStream: Stream {
 
     func start(selection: Selection, feed: Feed, failed: @escaping (Failure) -> Void) {
         timer.setEventHandler { [weak self] in
-            guard let self, !self.devices.stalled else { return }
+            guard let self, !self.devices.stalled, feed.readyForGeneratedPair else { return }
             self.index += 1
             do {
                 let image = try Synthetic.frame(self.index)
@@ -118,9 +117,9 @@ final class GeneratedStream: Stream {
                                       subtype: kCVPixelFormatType_32BGRA))
             } catch { failed(.encoding) }
         }
-        // Run the fixture slightly ahead of wall time. Its timestamps are
-        // exactly 60 Hz. The movie must trim every sample beyond one second.
-        timer.schedule(deadline: .now(), repeating: .milliseconds(15 * Synthetic.clockScale))
+        // A busy tick consumes neither a 60 Hz timestamp nor a gap packet.
+        // Spare ticks let slow Macs catch up before the independent deadline.
+        timer.schedule(deadline: .now(), repeating: .milliseconds(15))
         timer.activate()
     }
 

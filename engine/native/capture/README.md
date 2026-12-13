@@ -53,7 +53,9 @@ The engine checks session identity and nondecreasing state sequence on replies a
   the same source pixels directly as PNG. The engine checks private file modes, sizes and SHA-256 digests.
 - `start_recording` accepts a capture UUID and duration in milliseconds. The fixture restricts clips to
   1–5 seconds within the v1 limits. The synthetic build allows four seconds of wall time per second
-  of 60 Hz media on virtual Macs. The stalled-input scenario keeps real time to exercise expiry before
+  of 60 Hz media on virtual Macs. It generates each video and audio pair only when the recording
+  worker and writer are ready. Waiting consumes no media timestamps or gap packets. The recording
+  deadline still runs independently. The stalled-input scenario keeps real time to exercise expiry before
   the device watchdog. Hardware builds always use real time. A `status` event signals the first sample. The MP4 uses 8× integer
   scaling, source-timed H.264 and optional AAC with the input channel count. `stop_recording` or expiry keeps the connection open.
   Each accepted recording produces one `recording_finished` event before any terminating command's reply.

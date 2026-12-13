@@ -25,6 +25,15 @@ final class Feed {
         lock.unlock()
     }
 
+    #if SYNTHETIC_CAPTURE
+    var readyForGeneratedPair: Bool {
+        lock.lock()
+        let clip = recording
+        lock.unlock()
+        return clip?.readyForGeneratedPair ?? true
+    }
+    #endif
+
     func video(_ frame: VideoFrame) {
         lock.lock()
         lastVideo = frame.received

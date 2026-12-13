@@ -11,6 +11,14 @@ enum Sample {
 final class Recording {
     #if SYNTHETIC_CAPTURE
     private let clockScale = Synthetic.clockScale
+
+    // Test sources can wait without losing data. Check the writer only between
+    // samples, while the admission lock keeps the worker idle.
+    var readyForGeneratedPair: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return !finishing && queued == 0 && movie.readyForGeneratedPair
+    }
     #else
     private let clockScale = 1
     #endif
