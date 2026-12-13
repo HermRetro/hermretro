@@ -218,8 +218,8 @@ export function useFirstRun(ctx) {
           setSnapshot(previous => {
             if (previous?.owner === owner && previous.revision === revision && previous.state === state &&
                 sameOperation(previous.data, data) && previous.data.snapshot === data.snapshot &&
-                previous.data.provider_decision === data.provider_decision && previous.data.image_decision === data.image_decision &&
-                !previous.buildReady) return previous
+                previous.data.studio_route === data.studio_route && previous.data.provider_decision === data.provider_decision &&
+                previous.data.image_decision === data.image_decision && !previous.buildReady) return previous
             return { owner, revision, state, data }
           })
         }

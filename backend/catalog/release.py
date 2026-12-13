@@ -71,10 +71,6 @@ def payload_digest(root: Path, *, source: bool) -> str:
     return digest.hexdigest()
 
 
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
-
-
 def next_version(version: str, part: str = "patch") -> str:
     """The version after ``version`` (``layout.FIRST_VERSION`` when it is not one); ``part`` is ``major``,
     ``minor`` or ``patch``."""

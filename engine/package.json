@@ -37,7 +37,6 @@
     "scripts/emulator_worker/",
     "scripts/setup-compiler.mjs",
     "scripts/start-mcp.mjs",
-    "skills/",
     "!examples/starter/**/*.gb",
     "!examples/starter/**/*.gbc",
     "!**/__pycache__",

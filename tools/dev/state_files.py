@@ -9,9 +9,9 @@
 
 `shows` is the line `studio status` prints. `from` is the saved state it starts from (without it: a new sandbox).
 `steps` are `ui run` lines, text first and options last. A `saved` state is kept as a snapshot; the others are
-played each time they are asked for. `check` names a check run before the save. `remove` and `write` change the
-`from` state's Hermes home before the sandbox starts on it: paths inside that home, what to take away and the new
-text of files that are there. `scripts` are what the scripted model answers (their form: script_model.py).
+played each time they are asked for. `check` names a check run before the save. `remove` and `write` change the `from` state's Hermes home before the sandbox starts on it: paths inside that home,
+what to take away and the new text of files that are there. `parts` holds named lists of steps that a script's `steps`
+may name as strings to reuse them. `scripts` are what the scripted model answers (their form: script_model.py).
 
 The model answers a message with the first script whose `match` it holds, from any file, so the text a state's
 steps send may hold only the `match` of its own scripts (`foreign`, which the commands check each step's text
@@ -20,6 +20,7 @@ with): what replays a state is then in its own file, and in its stamp.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from pathlib import Path
@@ -34,6 +35,7 @@ KEYS = {
     "check": str,
     "remove": list,
     "write": dict,
+    "parts": dict,
     "scripts": list,
 }
 ART = re.compile(r"\{ART\}/([\w.-]+)")
@@ -61,6 +63,19 @@ def one(path: Path) -> dict:
     problem = misshapen(path.stem, state)
     if problem:
         raise StateError(f"{path}: {problem}")
+    parts = state.pop("parts", {})
+    if parts:
+        state["scripts"] = [
+            {
+                **script,
+                "steps": [
+                    copy.deepcopy(step)
+                    for item in script["steps"]
+                    for step in (parts[item] if isinstance(item, str) else [item])
+                ],
+            }
+            for script in state.get("scripts", [])
+        ]
     return {"saved": False, "steps": [], "remove": [], "write": {}, "scripts": [], **state, "file": path.name}
 
 
@@ -74,12 +89,29 @@ def misshapen(name: str, state) -> str | None:
             return f"`{key}` is not a key of a state, or holds the wrong kind of value"
     if not all(isinstance(step, str) for step in state.get("steps", [])):
         return "each of `steps` is a `ui run` line"
+    parts = state.get("parts", {})
+    for part_name, part_steps in parts.items():
+        if not (
+            isinstance(part_name, str)
+            and part_name
+            and isinstance(part_steps, list)
+            and all(isinstance(step, dict) for step in part_steps)
+        ):
+            return f"the part {part_name!r} is not a list of steps"
+        statuses = [step["status"] for step in part_steps if "status" in step]
+        if not all(type(status) is int and 400 <= status <= 599 for status in statuses):
+            return f"a `status` of the part {part_name!r} is not an HTTP error's, 400 to 599"
     for script in state.get("scripts", []):
         if not (isinstance(script, dict) and script.get("match") and isinstance(script["match"], str)):
             return "each of `scripts` has `match`, the words that start it"
-        if not (isinstance(script.get("steps"), list) and all(isinstance(step, dict) for step in script["steps"])):
+        if not (
+            isinstance(script.get("steps"), list) and all(isinstance(step, (dict, str)) for step in script["steps"])
+        ):
             return f"the script {script['match']!r} has no `steps`"
-        statuses = [step["status"] for step in script["steps"] if "status" in step]
+        for step in script["steps"]:
+            if isinstance(step, str) and step not in parts:
+                return f"the script {script['match']!r} names unknown part {step!r}"
+        statuses = [step["status"] for step in script["steps"] if isinstance(step, dict) and "status" in step]
         if not all(type(status) is int and 400 <= status <= 599 for status in statuses):
             return f"a `status` of the script {script['match']!r} is not an HTTP error's, 400 to 599"
     if not state.get("saved") and "from" not in state:

@@ -18,7 +18,7 @@ tag `engine-upstream-1.0.34` holds that release as published.
 - **Setup.** The hermretro page installs the toolchain through the engine's `toolchain_prepare` tool, with the `build`
   and `emulator` components: the pinned GB Studio CLI and GBDK, and an isolated Python with PyBoy, under hermretro's
   own folder. The Chromatic CLI is a separate install, for hardware only.
-- **The manifest.** The plugin starts only an engine whose files match `contract/manifest.json`. The archive and development records are excluded from runtime identity.
+- **The manifest.** The plugin starts only an engine whose files match `contract/manifest.json`. The record (`contract/`, `CHANGES.md` and `README.md`) is excluded from runtime identity.
 - **Tool names.** The guides use the engine's own tool names; hermretro's agent calls each one `chromatic_<name>`.
 
 ## Layout
@@ -30,7 +30,6 @@ tag `engine-upstream-1.0.34` holds that release as published.
 | `contract/` | hermretro's record of the engine: its tool contracts and file manifest |
 | `CHANGES.md` | Also part of the record: where the engine came from and how to read hermretro's changes to it |
 | `scripts/` | The launcher, setup and doctor, the emulator worker and the Chromatic CLI runtime, used as they are (the bundle imports some of them) |
-| `skills/` | ModRetro's original agent skills, archived as published: they describe ModRetro's plugin, including parts this engine no longer has (Wrecklight, `native_graphics_update`). The ones hermretro gives its agent are adapted from them, in the repository's `skills/` |
 | `examples/` | The templates new games are made from (`starter`, GB Studio; `c`, a game written in C) and the `hello-color` demo ROM |
 | `assets/music/` | The bundled music tracks |
 | `native/capture/` | The macOS and Linux helpers that capture a Chromatic's video |

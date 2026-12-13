@@ -92,11 +92,3 @@ function trim(saved) {
 
   return Object.fromEntries(builds.slice(0, KEPT_BUILDS).map(n => [n, saved[n]]))
 }
-
-/** A reported check waits for the fix, so it is neither done nor left. */
-export function progress(items) {
-  const done = items.filter(item => item.state === 'done').length
-  const left = items.filter(item => item.state !== 'done' && item.state !== 'reported').length
-
-  return { done, total: items.length, left, complete: items.length > 0 && done === items.length }
-}

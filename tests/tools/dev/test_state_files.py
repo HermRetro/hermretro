@@ -94,6 +94,15 @@ class StateFilesTest(unittest.TestCase):
             ('{"shows": "x", "saved": true, "scripts": [{"match": "hi", "steps": [{"status": "402"}]}]}', "`status`"),
             ('{"shows": "x", "saved": true, "scripts": [{"match": "hi", "steps": [{"status": 200}]}]}', "`status`"),
             ('{"shows": "x", "saved": true, "scripts": [{"match": "hi", "steps": [{"status": 402.0}]}]}', "`status`"),
+            ('{"shows": "x", "saved": true, "parts": []}', "`parts`"),
+            ('{"shows": "x", "saved": true, "parts": {"tail": "bad"}}', "the part 'tail' is not a list of steps"),
+            ('{"shows": "x", "saved": true, "parts": {"": [{"say": "hi"}]}}', "the part '' is not a list of steps"),
+            ('{"shows": "x", "saved": true, "parts": {"tail": ["nested"]}}', "the part 'tail' is not a list of steps"),
+            ('{"shows": "x", "saved": true, "parts": {"tail": [{"status": 200}]}}', "`status`"),
+            (
+                '{"shows": "x", "saved": true, "scripts": [{"match": "hi", "steps": ["missing"]}]}',
+                "unknown part 'missing'",
+            ),
             ('{"shows": "x", "from": "base", "write": {"games.json": {}}}', "the text to write there"),
         ):
             with self.subTest(wrong=wrong):
@@ -169,6 +178,22 @@ class StateFilesTest(unittest.TestCase):
     def test_scripts_come_with_the_file_that_holds_them(self):
         self.state("one", scripts=[SCRIPT], **{"from": "base"})
         self.assertEqual(state_files.scripts(state_files.read(self.folder)), [{**SCRIPT, "file": "one.json"}])
+
+    def test_parts_expand_into_independent_steps_and_drop_from_the_loaded_state(self):
+        self.state(
+            "one",
+            parts={"tail": [{"say": "Almost."}, {"say": "Done."}]},
+            scripts=[
+                {"match": "first", "steps": [{"say": "Go."}, "tail"]},
+                {"match": "second", "steps": ["tail"]},
+            ],
+            **{"from": "base"},
+        )
+        loaded = state_files.read(self.folder)["one"]
+        self.assertNotIn("parts", loaded)
+        self.assertEqual(loaded["scripts"][0]["steps"], [{"say": "Go."}, {"say": "Almost."}, {"say": "Done."}])
+        self.assertEqual(loaded["scripts"][1]["steps"], [{"say": "Almost."}, {"say": "Done."}])
+        self.assertIsNot(loaded["scripts"][0]["steps"][1], loaded["scripts"][1]["steps"][0])
 
 
 class PlanStatesTest(unittest.TestCase):

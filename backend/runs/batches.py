@@ -199,20 +199,6 @@ def read(batch: str) -> dict:
     return detail(batch, files=False)
 
 
-def _file(batch_fd: int, folder, name: str):
-    if not isinstance(folder, str) or not RUN_FOLDER.fullmatch(folder):
-        return None
-    try:
-        fd = sub(batch_fd, folder)
-    except StoreError:
-        return None
-    try:
-        body = store.read_json(fd, name)
-    finally:
-        os.close(fd)
-    return None if body is store.ABSENT else body
-
-
 def detail(batch: str, *, files: bool = True) -> dict:
     """Each result is read once: the run's state and what is answered come from the same read."""
     with _batch(batch) as fd:
