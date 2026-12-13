@@ -31,7 +31,9 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 
 ## HermRetro development helper (macOS)
 
-The Swift sources in `macos/src/` are shared between two separate entry points.
+The Swift sources in `macos/src/` serve three entry points. The hardware helper uses
+`macos/hardware/Main.swift`. The generated recording benchmark uses
+`tests/engine/native-capture/benchmark/RecordingBenchmark.swift`.
 The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
 Its only inputs are numbered moving stripes at 160 × 144 and a 1 kHz tone. Its device names and permission
 answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
@@ -67,8 +69,9 @@ After development setup on macOS with Xcode, run the following from the reposito
 HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests/engine/native-capture-swift.test.mjs
 ```
 
-This builds twice in different directories, checks both universal slices and compares SHA-256 before testing
-the host slice. The ordinary macOS engine test builds both targets for its host. Matching bytes establish repeatability
+This builds the hardware and synthetic helpers twice in different directories, checks both universal
+slices and compares SHA-256 before testing the synthetic host slice. The ordinary macOS engine tests
+build all three targets for the host. Matching bytes establish repeatability
 only for this source and toolchain. Signing, cold builds across runners and actual device
 permissions still need separate qualification.
 

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 379,
  "symlink_count": 0,
- "total_bytes": 33872399,
+ "total_bytes": 33872588,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "0f4a5a1e7f1f6b7d177068a819d94279d458dfdfef76ff7eb5a69b6fec1b3828",
+ "aggregate_sha256": "f7a3977b7a7142ac8274f5b182973f94f37a742b98bf361823a5bbc566f5b7e5",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 15836,
+   "size": 16025,
    "mode": "0o644",
-   "sha256": "cf5ab00196a1379678ba6817bce51c97268a1acb083476bcf57e1773fa1ce298"
+   "sha256": "fefda30ea6d2a90d11e0cd654cd7fa0c3d7f72ae9c602d088ada81f505a1c261"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",

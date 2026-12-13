@@ -1,5 +1,6 @@
 import AVFoundation
 import CryptoKit
+import CoreImage
 
 struct PixelFidelity {
     private var squared: Int64 = 0
@@ -63,6 +64,28 @@ struct PixelFidelity {
         return result
     }
 
+    // Compare one pixel per block with a separate native-size conversion.
+    // measure() checks every other pixel of the block against that first one.
+    private static func checkConverted(_ frame: VideoFrame, _ output: CVPixelBuffer) throws {
+        let width = CVPixelBufferGetWidth(output) / 8
+        let height = CVPixelBufferGetHeight(output) / 8
+        let reference = try surface(width, height)
+        CIContext().render(frame.image, to: reference)
+        try withBytes(reference, .readOnly) { input, inputStride in
+            try withBytes(output, .readOnly) { dest, outputStride in
+                for y in 0..<height {
+                    for x in 0..<width {
+                        let original = input.load(fromByteOffset: y * inputStride + x * 4, as: UInt32.self)
+                        let actual = dest.load(fromByteOffset: y * 8 * outputStride + x * 32, as: UInt32.self)
+                        guard actual == original else {
+                            throw Failure("PIXEL_MISMATCH", "Expanded pixel differs from native conversion.")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Out of band, so full-frame inspection never stalls the recording worker.
     static func verify(_ renderer: MovieRenderer, source: Source) throws -> Message {
         let output = try surface(source.width * 8, source.height * 8)
@@ -76,6 +99,7 @@ struct PixelFidelity {
             let frame = try source.make(index, hash: &hash)
             try renderer.render(frame, into: output)
             try fidelity.measure(output, source: source, index: index)
+            if renderer is PixelScaler && source.yuv { try checkConverted(frame, output) }
         }
         if renderer is PixelScaler || renderer is AccelerateRenderer {
             guard fidelity.varied == 0, source.yuv || fidelity.incorrect == 0 else {
