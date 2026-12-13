@@ -1,10 +1,10 @@
 import { useHermesSetting } from '#app/options/hermes-setting.js'
 import { actionRow } from '#app/options/rows.js'
-import { deviceSoftware, useDeviceSetup } from '#app/setup/device-setup.jsx'
+import { deviceSoftware } from '#app/setup/device-setup.jsx'
 import { LINKS } from '#shared/ui/links.js'
 
 function useChromaticRows({ ctx, studio }) {
-  const setup = useDeviceSetup(ctx, { options: true, softwareOnly: true })
+  const setup = studio.deviceSetup
   const software = deviceSoftware(studio.status?.deps?.device_cli)
 
   return {

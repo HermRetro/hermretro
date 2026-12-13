@@ -72,6 +72,19 @@ await runScenario(async helpers => {
     assert.deepEqual(scenario.inserted, [])
   })
   await click('Cancel', doc.querySelector('[role=dialog]'))
+  plan = { ok: true, hardware_enabled: true, download: null }
+  await start()
+  await act(async () => {
+    scenario.connectionId = 'other'
+    scenario.connectionId = null
+  })
+  await settle()
+  check('returning to the same profile releases the old confirmation without writing', () => {
+    assert.deepEqual(actions, ['prepare', 'devices', 'confirm', 'cancel'])
+    assert.deepEqual(scenario.paramsByMethod['plugin.hermretro.device_install'], { action: 'cancel', session: 'one' })
+    assert.ok(!doc.querySelector('.cs-flash'))
+  })
+  plan = { ok: true, hardware_enabled: false, download }
   const held = Promise.withResolvers()
   install = () => held.promise
   await start()

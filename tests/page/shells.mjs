@@ -31,7 +31,6 @@ export function pageShell(overrides = {}) {
     pluginUpdate: { visible: false, ready: false, checked: false, linked: false, phase: 'idle', step: 0, error: null, review: null,
       version: null, open: false, setOpen: noop, start: noop, agree: noop, cancel: noop, later: noop, whatsNew: noop, openPlugins: noop },
     hardwareOn: false,
-    setUpDevice: noop,
     buildSelection: null,
     buildPending: [],
     buildPlayer: overrides.page === 'build' ? createBuildPlayerVisit() : null,

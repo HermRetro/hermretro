@@ -80,6 +80,35 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   await press('ArrowDown')
   await press('Enter')
   assert.match(opened[0], /^https:\/\/support.modretro.com\/.*quickstart/)
+  const gear = async () => { await act(async () => doc.querySelector('.cs-opt-gear').click()); await settle() }
+  const softwareRow = () => doc.querySelector('.cs-opt-row [aria-label="Install"]')
+  for (const result of [{ ok: false, error: 'Download interrupted' }, { ok: true, installed: true }]) {
+    const held = Promise.withResolvers()
+    let installs = 0
+    scenario.byMethod[SOFTWARE] = params => {
+      if (params.action === 'prepare') return { ok: true, hardware_enabled: true, download }
+      installs++
+      return held.promise
+    }
+    await act(async () => softwareRow().click())
+    await click('Accept & install')
+    await gear()
+    assert.ok(!doc.querySelector('.cs-opt'))
+    const before = scenario.invalidated.length
+    await gear()
+    await click('Chromatic', doc.querySelector('.cs-opt-tabs'))
+    assert.ok(!softwareRow(), 'reopening cannot submit the same install again')
+    await gear()
+    await act(async () => held.resolve(result))
+    await settle()
+    check('a ' + (result.ok ? 'successful' : 'failed') + ' download reports its result after Options closes', () => {
+      assert.equal(installs, 1)
+      assert.ok(scenario.invalidated.slice(before).some(key => key[1] === 'status'))
+      if (!result.ok) assert.equal(scenario.notices.at(-1).message, result.error)
+    })
+    await gear()
+    await click('Chromatic', doc.querySelector('.cs-opt-tabs'))
+  }
   scenario.status = answered(status({ hardware_enabled: true, deps: { device_cli: cli('installed') } }))
   await render()
   check('a verified copy is shown without another Install action', () => {

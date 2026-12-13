@@ -42,6 +42,7 @@ import {
   useFirstRun,
   useInstall
 } from './setup/index.js'
+import { useDeviceSetup } from './setup/device-setup.jsx'
 import { SetupDemo } from './setup/first-run/demo.js'
 import { InstallStatus } from './setup/first-run/install-status.js'
 import { canDraft } from './setup/first-run/use-first-run.js'
@@ -208,6 +209,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const optionsFor = String(useValue(activeVisit).id)
   const showingOptions = !gated && optionsOpen
   const reset = useReset(ctx)
+  const deviceSetup = useDeviceSetup(ctx, { options: true, softwareOnly: true, visible: showingOptions })
   const emulator = useStudioEmulator({
     ...continuity,
     returning: flow.returning,
@@ -339,7 +341,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
                     if (!optionsOpen && doctor.verified) void doctor.refetch()
                     setOptionsOpen(open => !open)
                   },
-                  menu: optionsOpen ? jsx(OptionsMenu, { ctx: buildCtx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, reset } }, optionsFor) : null
+                  menu: optionsOpen ? jsx(OptionsMenu, { ctx: buildCtx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, reset, deviceSetup } }, optionsFor) : null
                 },
                 pages,
                 update: pluginUpdate,

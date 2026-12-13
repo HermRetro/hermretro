@@ -44,7 +44,7 @@ function SetupDialog({ ctx, options, download, enable, pending, cancel, approve 
 
 // Settings has its own confirmed route, even before the Studio opens. Keep that route or the
 // clicked game's route through every await. A new visit cannot continue an old install.
-export function useDeviceSetup(ctx, { options, binding, refresh, softwareOnly = false } = {}) {
+export function useDeviceSetup(ctx, { options, binding, refresh, softwareOnly = false, visible = true } = {}) {
   const client = useQueryClient()
   const active = useRef(null)
   const [review, setReview] = useState(null)
@@ -62,6 +62,13 @@ export function useDeviceSetup(ctx, { options, binding, refresh, softwareOnly = 
     setReview(null)
     setPending(false)
   }
+  // Options may close while Desktop installs. A submitted request still reports errors and
+  // refreshes the software state. An unanswered offer disappears with the menu.
+  useEffect(() => {
+    const task = active.current
+    if (!visible && task && !task.submitted) finish(task)
+  }, [visible])
+
   const check = task => {
     if (active.current !== task || !bindingCurrent(task.target) ||
         (binding ? binding.current !== task.target : studioTarget()?.route !== task.target.route)) {
