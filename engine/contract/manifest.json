@@ -2,9 +2,9 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 364,
+ "file_count": 369,
  "symlink_count": 0,
- "total_bytes": 33795157,
+ "total_bytes": 33821048,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -15,6 +15,7 @@
   ".txt": 8,
   "(none)": 6,
   ".png": 5,
+  ".swift": 5,
   ".br": 2,
   ".c": 2,
   ".tsv": 2,
@@ -24,7 +25,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "c073c903b13bca2810615f0685e8b316579b73b5496d25eac32b87ee8266529f",
+ "aggregate_sha256": "27c141bfedc1615751b1164e29d3aa505ae9a51b0591ee9c8c564a44accee4c8",
  "entries": [
   {
    "path": "LICENSE",
@@ -442,9 +443,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 5153,
+   "size": 8840,
    "mode": "0o644",
-   "sha256": "325902c1ddc5cd564299ba0f19710b5a52dc1a3a896f95d149a2f18a3fb65f3a"
+   "sha256": "7128a8d31c937f4f83cbcdcaf352f327ccfc9a6ff65765209a6072359e25d283"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -487,6 +488,41 @@
    "size": 145,
    "mode": "0o644",
    "sha256": "17fa39b21b1de990beb1d26869c31a761a3bf5ca1ad4c38cdd309a42c37549f4"
+  },
+  {
+   "path": "native/capture/macos/src/Movie.swift",
+   "type": "file",
+   "size": 3861,
+   "mode": "0o644",
+   "sha256": "b08e945147a698871c56b5f0279b7431fdf43a6ce02e1e1f663985c896b1d02a"
+  },
+  {
+   "path": "native/capture/macos/src/Protocol.swift",
+   "type": "file",
+   "size": 4429,
+   "mode": "0o644",
+   "sha256": "018d0d4454c3b9f49d8a357b0e17a23bb99e86a679e9f325e5fc6f5866af324f"
+  },
+  {
+   "path": "native/capture/macos/src/Recording.swift",
+   "type": "file",
+   "size": 3294,
+   "mode": "0o644",
+   "sha256": "1f7a546c64cda20f992f9918ab5fc6b867c96e78d7ca452d6b8235668dedcb2b"
+  },
+  {
+   "path": "native/capture/macos/src/Session.swift",
+   "type": "file",
+   "size": 8130,
+   "mode": "0o644",
+   "sha256": "cc77e5c8af2c08fe6c62f8a01a6eb3a8ffb43c40a981520b8b717fb853c026bd"
+  },
+  {
+   "path": "native/capture/macos/src/SessionFiles.swift",
+   "type": "file",
+   "size": 2490,
+   "mode": "0o644",
+   "sha256": "68b3a2acfb59895d2ab5c74adbb93b03b12722c889b2ce399f9f032c97817406"
   },
   {
    "path": "package.json",

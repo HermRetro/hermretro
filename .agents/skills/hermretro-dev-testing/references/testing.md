@@ -119,8 +119,9 @@ versions. Run `tests/engine/setup-fast.test.mjs` and rebuild the engine manifest
 the whole server in-process over an in-memory MCP connection), with Node's own runner:
 `node --import ./tests/engine/register.mjs --test 'tests/engine/**/*.test.mjs'` (what `python tools/check.py engine` runs
 after its bundle check, with the spec reporter and two minutes for each test), or one file in place of the pattern. `register.mjs` makes every package an engine module (or
-a test) imports by name come from `tools/npm/`, the very ones the bundle holds, so `python tools/dev setup` is all
-they need. A test that edits a project works on its own copy of an example (`copyStarter` in `support.mjs`, removed
+a test) imports by name come from `tools/npm/`, the very ones the bundle holds. Install them with `python tools/dev setup`.
+On a Mac the capture test also needs macOS 13 or newer and Xcode's Swift compiler.
+A test that edits a project works on its own copy of an example (`copyStarter` in `support.mjs`, removed
 after it) and compares files with `projectFiles`. A test that compares what a module returns with an expected copy does
 it through `expected.mjs` and keeps the copies in a folder named after it (`world-script-graph/`,
 `project-world-index-views/`); `HERMRETRO_WRITE_EXPECTED=1` before the command writes them anew, after a change the
@@ -128,7 +129,9 @@ output is meant to show and only then. `crafted-project.mjs` makes the project t
 variables, reusable scripts, an actor prefab, scenes, actors and a trigger whose scripts use the events the script graph
 reads, well formed and not, and a reviewed plugin event. The capture page's client runs in jsdom
 (`native-client-browser.mjs`: jsdom comes from `tools/npm/` too, with stand-ins for what it leaves out) against
-a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). A C game's build runs a stand-in
+a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). On macOS the engine suite also
+compiles the synthetic Swift capture helper with Xcode and decodes its generated images, video and audio.
+See `engine/native/capture/README.md` for the separate two-build check. A C game's build runs a stand-in
 for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one
 would, steered by words in the sources; its picture tool runs a stand-in for `png2asset` (`png2asset-stand-in.mjs`),
 steered by the output's name; the stand-in's link writes the map lines a source names, so a test overfills a bank
