@@ -1,6 +1,8 @@
 // hermretro's own confirm dialog, asked every time, with no chat and no agent turn. The ROM is never sent from here:
 // the backend reads it from the game's own records.
-import { atom, host, useValue } from '#sdk'
+import { atom, host, useEffect, useValue } from '#sdk'
+import { activeVisit, routeRevisions } from '#app/routing.js'
+import { bindingCurrent } from '#app/setup/first-run/route.js'
 import { askDevice } from './ask.js'
 import { followFlash } from './use-device-ops.js'
 
@@ -8,7 +10,15 @@ import { followFlash } from './use-device-ops.js'
 // confirm, sending.
 const FLASH = atom(null)
 
-export const useFlash = () => useValue(FLASH)
+export function useFlash() {
+  const state = useValue(FLASH)
+  const visit = useValue(activeVisit)
+  const revision = useValue(routeRevisions)
+  useEffect(() => {
+    if (state && state === FLASH.get() && !bindingCurrent(state.target)) closeFlash()
+  }, [state, visit, revision])
+  return state && bindingCurrent(state.target) ? state : null
+}
 
 // Why an Install entry is disabled, by the `flash.code` the games RPC gives (backend/library/flash_rules.py).
 const REASONS = {
@@ -19,11 +29,7 @@ const REASONS = {
   NOT_A_ROM: 'Not a cartridge ROM'
 }
 
-export function installBlocked(game, { hardwareOn, busy }) {
-  if (!hardwareOn) {
-    return 'Needs your Chromatic'
-  }
-
+export function installBlocked(game, { busy }) {
   if (busy) {
     return 'Busy'
   }
@@ -40,7 +46,7 @@ export function installBlocked(game, { hardwareOn, busy }) {
   return game.flash || game.rom ? null : 'Build it first'
 }
 
-const current = state => FLASH.get() === state
+const current = state => FLASH.get() === state && bindingCurrent(state.target)
 
 function show(state, changes) {
   const next = { ...state, ...changes }
@@ -49,13 +55,14 @@ function show(state, changes) {
   return next
 }
 
-export async function startFlash(game, surface) {
-  const state = show({ surface, game }, { step: 'finding' })
-  const found = await askDevice('devices', { game: game.id }, 120_000)
+export async function startFlash(game, surface, target) {
+  if (!bindingCurrent(target)) return
+  const state = show({ surface, game, target }, { step: 'finding' })
+  const found = await askDevice('devices', { game: game.id }, target, 120_000)
 
   if (!current(state)) {
     if (found.session) {
-      void askDevice('cancel', { session: found.session })
+      void askDevice('cancel', { session: found.session }, target)
     }
 
     return
@@ -82,8 +89,9 @@ export async function startFlash(game, surface) {
 }
 
 export async function chooseDevice(state, choice) {
+  if (!current(state)) return
   const reading = show(state, { step: 'reading' })
-  const facts = await askDevice('confirm', { session: state.session, choice })
+  const facts = await askDevice('confirm', { session: state.session, choice }, state.target)
 
   if (!current(reading)) {
     return
@@ -99,13 +107,12 @@ export async function chooseDevice(state, choice) {
 }
 
 export async function confirmFlash(state) {
+  if (!current(state)) return
   const sending = show(state, { step: 'sending' })
-  const answer = await askDevice('flash', { session: state.session, confirm: state.facts.confirm })
+  const answer = await askDevice('flash', { session: state.session, confirm: state.facts.confirm }, state.target)
 
-  if (current(sending)) {
-    FLASH.set(null)
-  }
-
+  if (FLASH.get() === sending) FLASH.set(null)
+  if (!bindingCurrent(state.target)) return
   followFlash(answer.record)
 
   if (answer.ok !== true) {
@@ -124,6 +131,6 @@ export function closeFlash() {
   FLASH.set(null)
 
   if (state.session) {
-    void askDevice('cancel', { session: state.session })
+    void askDevice('cancel', { session: state.session }, state.target)
   }
 }

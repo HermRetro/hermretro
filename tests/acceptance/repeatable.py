@@ -51,7 +51,7 @@ def build(client, root: Path) -> dict:
     return {**built, "success": bool(digest), "sha256": digest, "signature": signature_bytes(rom)}
 
 
-def current_rom(built, root, key):
+def current_rom(built, root, key, *, required_by=None):
     # A failed build may deliberately preserve yesterday's output at the same path.
     path = built.get(key)
     if built.get("success") is True and path and Path(path).resolve().is_relative_to(root.resolve()):
@@ -59,9 +59,11 @@ def current_rom(built, root, key):
         identity = built.get("rom") if key == "outputPath" else (built.get("exportIdentity") or {}).get("rom")
         if digest and identity and digest == identity.get("sha256"):
             return path, digest
-    if os.getenv("HERMRETRO_STOP_DEPENDENTS") == "true":
+    if required_by or os.getenv("HERMRETRO_STOP_DEPENDENTS") == "true":
         reason = outcome(built) if not built.get("success") else "invalid ROM identity"
-        raise AssertionError(f"repeatability prerequisite failed ({reason}), remaining checks incomplete")
+        raise AssertionError(
+            f"{required_by or 'repeatability'} prerequisite failed ({reason}), remaining checks incomplete"
+        )
     return None, None
 
 

@@ -1,35 +1,32 @@
 import { Button, jsx, jsxs, useEffect, useState } from '#sdk'
-import { studioChat } from '#app/chat-insert.js'
-import { FirmwareBody, DevModeBody, DeviceSoftwareBody, HardwareBody } from '#app/setup/hardware-steps.js'
+import { deviceSoftware, useDeviceSetup } from '#app/setup/device-setup.jsx'
+import { ExternalLink, LINKS } from '#shared/ui/links.js'
+import { Small } from '#shared/ui/text.jsx'
 import { RemoveTools } from '#app/setup/remove-tools.js'
-import { computeSteps, useSetupMemory } from '#app/setup/steps.js'
 import { ImageSettings } from './image.js'
 import { ProviderPicker } from './providers.jsx'
-import { bindingCurrent, repairable } from './route.js'
+import { repairable } from './route.js'
 import { useStudioSetup } from './use-studio-setup.js'
 import { BASE_CSS } from '#shared/styles/base.css.js'
-import { HARDWARE_STEPS_CSS } from '#app/setup/hardware-steps.css.js'
 import { FIRST_RUN_CSS } from './first-run.css.js'
 
-const hardware = { firmware: FirmwareBody, devmode: DevModeBody, devicecli: DeviceSoftwareBody, hardware: HardwareBody }
 export function SetupSettings({ ctx }) {
   const [managing, setManaging] = useState(false)
   const [imaging, setImaging] = useState(false)
-  const [memory, update] = useSetupMemory(ctx)
   const { state, error, busy, binding, connection, profile, refresh, request, act, removeTools } = useStudioSetup({ ctx })
   useEffect(() => {
     setManaging(false)
     setImaging(false)
   }, [connection, profile])
   const studio = binding.current
-  const chat = studio?.data.studio_route ? studioChat(studio.route, () => binding.current === studio && bindingCurrent(studio)) : undefined
+  const setup = useDeviceSetup(ctx, { softwareOnly: true, binding, refresh })
+  const cli = state?.data?.deps?.device_cli
+  const software = deviceSoftware(cli)
   const status = { data: state?.data, refetch: refresh }
-  const doctor = { data: state?.report }
   const components = (state?.report?.components ?? []).filter(c => c.detected)
-  const steps = computeSteps({ backend: state?.data ? 'ok' : 'checking', status, doctor, memory })
   return jsxs('section', { className: 'cs-maintenance', children: [
     // Settings is outside the studio page, so the classes its steps share come with it.
-    jsx('style', { children: BASE_CSS + HARDWARE_STEPS_CSS + FIRST_RUN_CSS }),
+    jsx('style', { children: BASE_CSS + FIRST_RUN_CSS }),
     jsx('h3', { className: 'cs-rst-head', children: 'Studio maintenance' }),
     error && jsx('p', { role: 'alert', children: error }),
     state?.data && jsx('p', { children: [state.data.plugin?.version && `HermRetro ${state.data.plugin.version}`, ...components.map(c => `${c.label ?? c.id} ${c.detected}`)].filter(Boolean).join(' · ') }),
@@ -44,11 +41,13 @@ export function SetupSettings({ ctx }) {
       jsx(Button, { disabled: busy, onClick: () => setImaging(!imaging), children: 'Manage image generation' }),
       imaging && jsx(ImageSettings, { binding: studio }),
       jsx(RemoveTools, { status, removeTools }),
-      jsxs('details', { open: memory.hardwareWanted || undefined, children: [
-        jsx('summary', { children: 'Set up my Chromatic' }),
-        ...steps.filter(step => step.hardware).map(step => jsxs('section', { children: [
-          jsx('h4', { children: step.title }), jsx(hardware[step.id], { ctx, step, status, update, chat })
-        ] }, step.id))
+      jsxs('details', { children: [
+        jsx('summary', { children: 'Chromatic' }),
+        cli?.state === 'unsupported' ? jsx(Small, { tone: 'warn', children: cli.detail }) :
+          jsx(Button, { disabled: busy || !software.missing || setup.pending, onClick: () => void setup.start(),
+            children: software.missing ? 'Install device software' : `Device software · ${software.value}` }),
+        jsx(ExternalLink, { ctx, href: LINKS.quickstart, children: 'Firmware & activation' }),
+        setup.dialog
       ] })
     ] })
   ] })

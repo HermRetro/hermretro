@@ -9,7 +9,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from tests.acceptance import progress, repeatable
+from tests.acceptance import progress, repeatable, watches
+from tests.acceptance.fixture import OWNER_B
 from tests.support import isolated_home
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -174,6 +175,24 @@ class Compile(unittest.TestCase):
             path.write_bytes(b"different")
             with self.assertRaisesRegex(AssertionError, "identity"):
                 repeatable.current_rom(result, self.root, "outputPath")
+
+    def test_watch_checks_stop_before_emulation_on_stale_roms(self):
+        project = self.root / "project"
+        project.mkdir()
+        path = project / "previous.gb"
+        path.write_bytes(b"previous")
+        other = self.root / "other.gb"
+        other.write_bytes(path.read_bytes())
+        built = {"success": True, "outputPath": str(path), "rom": {"sha256": repeatable.sha256(path)}}
+        suite = Mock(project_b=project)
+        for name, check in (("M25", watches.check_step_watch), ("M26", watches.check_step_watch_position)):
+            for change in ({"success": False}, {"rom": {"sha256": "0" * 64}}, {"outputPath": str(other)}):
+                with self.subTest(check=name, change=change):
+                    client = Mock()
+                    client.call.side_effect = [{"result": {"structuredContent": {**built, **change}}}]
+                    with self.assertRaisesRegex(AssertionError, name):
+                        check(suite, client)
+                    client.call.assert_called_once_with(OWNER_B, "rom_build", {})
 
     def test_successful_cold_samples_only_and_explicit_timeouts_win(self):
         reply = {"success": True, "cached": False, "stderr": "private details", "execution": {"status": "started"}}

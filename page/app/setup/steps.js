@@ -1,6 +1,3 @@
-import { useState } from '#sdk'
-import { remember, stored } from '#shared/storage.js'
-
 function nodeState(node) {
   if (!node) {
     return { ok: false, label: 'Unknown' }
@@ -12,37 +9,9 @@ function nodeState(node) {
   return { ok, required, version: node.found ? node.version : null }
 }
 
-// The page shown is always the first step that is not complete yet, so finishing a step moves the page on by itself.
-export const HARDWARE_STEPS = ['firmware', 'devmode', 'devicecli', 'hardware']
-// Node.js is not a step: Hermes installs its own, which the backend finds. A missing one blocks the
-// toolchain step instead.
-const STEP_ORDER = ['profile', 'toolchain', ...HARDWARE_STEPS]
-
 const STEP_TITLES = {
   profile: 'Create the hermretro profile',
-  toolchain: 'Install the game toolchain',
-  firmware: 'Update your Chromatic',
-  devmode: 'Activate Developer Mode',
-  devicecli: "Install ModRetro's device software",
-  hardware: 'Turn on hardware tools'
-}
-
-// Steps done outside Hermes cannot be detected; the user confirms them.
-export const MANUAL_STEPS = { firmware: 'firmwareDone', devmode: 'devmodeDone' }
-
-export function useSetupMemory(ctx) {
-  const [memory, setMemory] = useState(() => ({ ...(stored(ctx, 'setup', {}) ?? {}) }))
-
-  const update = patch =>
-    setMemory(previous => {
-      const next = { ...previous, ...patch }
-
-      remember(ctx, 'setup', next)
-
-      return next
-    })
-
-  return [memory, update]
+  toolchain: 'Install the game toolchain'
 }
 
 export function toolchainState(data, doctor) {
@@ -63,30 +32,17 @@ export function toolchainState(data, doctor) {
   return (report.missing_required ?? []).length || !engine.present || unverified ? 'todo' : 'done'
 }
 
-export function computeSteps({ backend, status, doctor, memory }) {
+export function computeSteps({ backend, status, doctor }) {
   const data = backend === 'ok' ? status.data : null
-  const cli = data?.deps?.device_cli
 
   const states = {
     profile: !data ? 'waiting' : !data.profile || data.profile.is_studio ? 'done' : 'todo',
-    toolchain: !data ? 'waiting' : nodeState(data.node).ok ? toolchainState(data, doctor) : 'blocked',
-    firmware: memory.firmwareDone ? 'done' : 'todo',
-    devmode: memory.devmodeDone ? 'done' : 'todo',
-    devicecli: !cli
-      ? 'waiting'
-      : cli.state === 'installed' || cli.state === 'bundled'
-        ? 'done'
-        : cli.state === 'unsupported'
-          ? 'blocked'
-          : 'todo',
-    hardware: !data ? 'waiting' : data.hardware_enabled ? 'done' : 'todo'
+    toolchain: !data ? 'waiting' : nodeState(data.node).ok ? toolchainState(data, doctor) : 'blocked'
   }
 
-  return STEP_ORDER.map(id => ({
+  return Object.keys(STEP_TITLES).map(id => ({
     id,
     title: STEP_TITLES[id],
-    hardware: HARDWARE_STEPS.includes(id),
-    manual: id in MANUAL_STEPS,
     state: states[id],
     complete: states[id] === 'done'
   }))
@@ -94,9 +50,5 @@ export function computeSteps({ backend, status, doctor, memory }) {
 
 export const STEP_SHORT = {
   profile: 'Studio profile',
-  toolchain: 'Game toolchain',
-  firmware: 'Firmware',
-  devmode: 'Developer Mode',
-  devicecli: 'Device software',
-  hardware: 'Hardware tools'
+  toolchain: 'Game toolchain'
 }

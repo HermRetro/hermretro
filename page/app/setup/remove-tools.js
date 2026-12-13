@@ -57,7 +57,7 @@ export function RemoveTools({ status, removeTools }) {
     children: [
       state === 'confirm'
         ? jsxs('div', {
-            className: 'cs-actions',
+            className: 'cs-row',
             children: [
               jsx('span', { children: REMOVE_TOOLS_QUESTION }),
               jsx(Button, { disabled: updating, onClick: remove, size: 'sm', variant: 'destructive', children: 'Remove' }),

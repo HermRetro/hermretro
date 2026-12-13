@@ -2,7 +2,7 @@ import { Button, Codicon, CopyButton, host, jsx, jsxs } from '#sdk'
 import { S } from '#shared/styles/tokens.js'
 
 export const LINKS = {
-  firmware: 'https://support.modretro.com/en_us/articles/chromatic-firmware-updater-ryhoYnzCx',
+  terms: 'https://modretro.com/eula',
   quickstart: 'https://support.modretro.com/en_us/chromatic-codex-edition-quickstart-guide-By1iOlcMg',
   releases: 'https://github.com/ThePickle31/hermretro/releases'
 }

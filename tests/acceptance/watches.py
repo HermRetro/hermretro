@@ -1,6 +1,13 @@
 from tests.acceptance.checkpoints import SMALL, check_window_replay
 from tests.acceptance.debugging import step, ui, until_dialogue
 from tests.acceptance.fixture import OWNER_B, structured
+from tests.acceptance.repeatable import current_rom
+
+
+def build_watch_rom(suite, client_b, check_id):
+    built = structured(client_b.call(OWNER_B, "rom_build", {}))
+    rom, _ = current_rom(built, suite.project_b, "outputPath", required_by=check_id)
+    return rom
 
 
 def watched_step(client_b, inputs, **fields):
@@ -9,7 +16,7 @@ def watched_step(client_b, inputs, **fields):
 
 
 def check_step_watch(suite, client_b):
-    rom = structured(client_b.call(OWNER_B, "rom_build", {})).get("outputPath")
+    rom = build_watch_rom(suite, client_b, "M25")
     booted = structured(
         client_b.call(
             OWNER_B, "emulator_run", {"romPath": rom, "restart": True, "initialFrames": 1, "recording": SMALL}
@@ -80,7 +87,7 @@ def check_step_watch(suite, client_b):
 
 
 def check_step_watch_position(suite, client_b):
-    rom = structured(client_b.call(OWNER_B, "rom_build", {})).get("outputPath")
+    rom = build_watch_rom(suite, client_b, "M26")
     client_b.call(OWNER_B, "emulator_run", {"romPath": rom, "restart": True, "initialFrames": 120})
     until_dialogue(client_b, "waiting")
     step(client_b, (["a"], 2), ([], 1))
