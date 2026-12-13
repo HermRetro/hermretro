@@ -1,78 +1,135 @@
 import AVFoundation
 
-// The generated source can retry the exact same sample when the encoder applies backpressure.
+enum Sample {
+    case video(VideoFrame)
+    case audio(CMSampleBuffer)
+    var isVideo: Bool { if case .video = self { return true }; return false }
+}
+
+// A bounded worker protects both the capture callbacks and the protocol queue
+// from slow encoders. The lock guards admission and the public counter snapshot.
 final class Recording {
     private let files: SessionFiles
-    private let source: FrameSource.Type
     private let id: String
     private let duration: Int
-    private let audio: Bool
     private let movie: Movie
+    private let audio: Bool
     private let timer = DispatchSource.makeTimerSource(queue: .main)
     private let deadline: Int
+    private let worker = DispatchQueue(label: "capture.recording", qos: .userInitiated)
+    private let lock = NSLock()
+    private var queued = 0, videoCount = 0, audioCount = 0, lostVideo = 0, lostAudio = 0
+    private var elapsed = 0.0
+    private var finishing = false
+    private var ended = false // worker only
+    private var first: (() -> Void)?
+    private var stop: ((String) -> Void)?
 
-    init(_ files: SessionFiles, _ source: FrameSource.Type, _ id: String, _ duration: Int, audio: Bool) throws {
+    init(_ files: SessionFiles, _ id: String, _ duration: Int, image: CGImage, sound: AudioFormat?) throws {
         self.files = files
-        self.source = source
         self.id = id
         self.duration = duration
-        self.audio = audio
-        movie = try Movie(url: files.newFile("mp4"), width: source.width * 8,
-                          height: source.height * 8, withAudio: audio)
+        audio = sound != nil
+        movie = try Movie(url: files.newFile("mp4"), width: image.width, height: image.height,
+                          sound: sound, durationMs: duration)
         deadline = Int(Date().timeIntervalSince1970 * 1000) + duration
     }
 
-    private var time: CMTime {
-        CMTime(value: Int64(movie.videoSamples), timescale: Int32(source.fps))
-    }
-
     func start(first: @escaping () -> Void, _ finish: @escaping (String) -> Void) {
-        let start = uptime()
-        timer.setEventHandler { [weak self] in
-            autoreleasepool { self?.tick(start, first, finish) }
-        }
-        timer.schedule(deadline: .now(), repeating: .milliseconds(10))
+        self.first = first
+        stop = finish
+        timer.setEventHandler { finish("duration") }
+        timer.schedule(deadline: .now() + .milliseconds(duration))
         timer.activate()
     }
 
-    private func tick(_ start: Double, _ first: () -> Void, _ finish: (String) -> Void) {
-        let elapsed = uptime() - start
-        if elapsed >= Double(duration + 1000) { return finish("error") }
-        if time.seconds * 1000 >= Double(duration) {
-            if elapsed >= Double(duration) { finish("duration") }
+    func drop(video: Bool) {
+        lock.lock()
+        if video { lostVideo += 1 } else { lostAudio += 1 }
+        lock.unlock()
+    }
+
+    func submit(_ sample: Sample) {
+        lock.lock()
+        guard !finishing else { lock.unlock(); return }
+        guard queued < 12 else {
+            lock.unlock()
+            drop(video: sample.isVideo)
             return
         }
-        guard time.seconds * 1000 <= elapsed, movie.ready else { return }
-        let index = movie.videoSamples
+        queued += 1
+        worker.async {
+            autoreleasepool { self.write(sample) }
+            self.lock.lock()
+            self.queued -= 1
+            self.lock.unlock()
+        }
+        lock.unlock()
+    }
+
+    private func write(_ sample: Sample) {
+        guard !ended else { return }
         do {
-            try movie.append(source.frame(index), pts: time, sound: audio ? source.tone(index) : nil)
-            if index == 0 { first() }
-        } catch { finish("error") }
+            let accepted: Bool
+            switch sample {
+            case .video(let frame): accepted = try movie.append(frame)
+            case .audio(let buffer): accepted = try movie.append(buffer)
+            }
+            if !accepted { drop(video: sample.isVideo) }
+            lock.lock()
+            let initial = videoCount == 0 && movie.videoSamples > 0
+            videoCount = movie.videoSamples
+            audioCount = movie.audioSamples
+            elapsed = movie.elapsed.seconds * 1000
+            lock.unlock()
+            if initial { DispatchQueue.main.async { self.first?() } }
+            if sample.isVideo && movie.videoSamples % 15 == 0 {
+                let size = try movie.url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                if size >= Limits.recording - (2 << 20) {
+                    ended = true
+                    DispatchQueue.main.async { self.stop?("limit") }
+                }
+            }
+        } catch {
+            ended = true
+            DispatchQueue.main.async { self.stop?("error") }
+        }
     }
 
     var status: Message {
-        ["captureId": id, "state": "recording", "requestedDurationMs": duration,
-         "durationMs": time.seconds * 1000, "deadlineUnixMs": deadline,
-         "videoSamples": movie.videoSamples, "audioSamples": movie.audioSamples,
-         "droppedVideoSamples": 0, "droppedAudioSamples": 0]
+        lock.lock()
+        defer { lock.unlock() }
+        return ["captureId": id, "state": finishing ? "finishing" : "recording", "requestedDurationMs": duration,
+                "durationMs": elapsed, "deadlineUnixMs": deadline, "videoSamples": videoCount,
+                "audioSamples": audioCount, "droppedVideoSamples": lostVideo, "droppedAudioSamples": lostAudio]
     }
 
-    func finish(_ reason: String) -> Message {
+    func finish(_ reason: String, completed: @escaping (Message) -> Void) {
         timer.cancel()
+        first = nil
+        stop = nil
+        lock.lock()
+        finishing = true
+        lock.unlock()
+        worker.async {
+            let receipt = self.finalize(reason)
+            DispatchQueue.main.async { completed(receipt) }
+        }
+    }
+
+    private func finalize(_ reason: String) -> Message {
         var result = status
         result.removeValue(forKey: "deadlineUnixMs")
         result["format"] = "mp4"
         result["reason"] = reason
-        let released = ["close", "disconnect", "eof"].contains(reason)
-        result["devicesReleased"] = released
-        result["streamContinues"] = !released
         do {
-            guard reason != "error" else { throw Failure.encoding }
-            try movie.finish(at: time)
+            try movie.finish()
             result.merge(try files.receipt(movie.url, limit: Limits.recording)) { _, new in new }
-            result["state"] = "complete"
-            result["error"] = NSNull()
+            let partial = ended || reason == "error" || (audio && movie.audioSamples == 0)
+            result["state"] = partial ? "partial" : "complete"
+            result["error"] = partial ? Failure.encoding.payload as Any : NSNull()
         } catch {
+            try? FileManager.default.removeItem(at: movie.url)
             result["state"] = "failed"
             result["error"] = Failure.encoding.payload
             result["bytes"] = 0

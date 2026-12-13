@@ -2,16 +2,16 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 374,
+ "file_count": 378,
  "symlink_count": 0,
- "total_bytes": 33833419,
+ "total_bytes": 33856706,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
   ".mjs": 14,
-  ".swift": 9,
+  ".swift": 13,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "60d2a26fcb1bdc8bdccc3446e75dfe1435015204401dfc266fe99f4763b7189a",
+ "aggregate_sha256": "80a75b723c11b5ed6ffbab06d83a0fd8d375fe25142a53b01321b75af0802f96",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 9604,
+   "size": 10471,
    "mode": "0o644",
-   "sha256": "66157c933d8123d453ca6cd71b6ba0b07630383821e7b281ef74b85fe83c8761"
+   "sha256": "0c701e4d44f2e8eabf1e53297b592a624bcc1843a5b21c6ad0184bb896be5fd4"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -484,6 +484,13 @@
    "sha256": "5f9ed0e95ccefd318207ff12ce7a2fd7523a8d3f0578b548f8c2c2ab441d19a7"
   },
   {
+   "path": "native/capture/macos/hardware/CaptureSession.swift",
+   "type": "file",
+   "size": 6194,
+   "mode": "0o644",
+   "sha256": "a2ef85272daa976ffe0dadaaed0e9ccae667f650d57ab8c00f215d7810dff79e"
+  },
+  {
    "path": "native/capture/macos/hardware/DeviceDiscovery.swift",
    "type": "file",
    "size": 5289,
@@ -500,9 +507,9 @@
   {
    "path": "native/capture/macos/hardware/Main.swift",
    "type": "file",
-   "size": 299,
+   "size": 328,
    "mode": "0o644",
-   "sha256": "5a3c9df777a72715f922e188fa98638f5d251770598837a0ff986305b733d62b"
+   "sha256": "f938635c4ff5ec3f3f99b16a8ec0db64d09c55f15e700e9821fd6565a123326e"
   },
   {
    "path": "native/capture/macos/manifest.json",
@@ -510,6 +517,13 @@
    "size": 145,
    "mode": "0o644",
    "sha256": "17fa39b21b1de990beb1d26869c31a761a3bf5ca1ad4c38cdd309a42c37549f4"
+  },
+  {
+   "path": "native/capture/macos/src/Connection.swift",
+   "type": "file",
+   "size": 3139,
+   "mode": "0o644",
+   "sha256": "44ea2e04f240efd6447ff4510bcfaade55fd879d7d49783bbe90aa0e94d0c4aa"
   },
   {
    "path": "native/capture/macos/src/DeviceIdentity.swift",
@@ -528,30 +542,37 @@
   {
    "path": "native/capture/macos/src/Movie.swift",
    "type": "file",
-   "size": 3861,
+   "size": 5193,
    "mode": "0o644",
-   "sha256": "b08e945147a698871c56b5f0279b7431fdf43a6ce02e1e1f663985c896b1d02a"
+   "sha256": "6c545772288fcc0c91bf97f68c046cdf4c5615d30efeed7761094b5a81bd628b"
+  },
+  {
+   "path": "native/capture/macos/src/Preview.swift",
+   "type": "file",
+   "size": 5646,
+   "mode": "0o644",
+   "sha256": "27782f4548b1b1b833087341eba34681640d02ccbd5dc41218ff421b263e7e75"
   },
   {
    "path": "native/capture/macos/src/Protocol.swift",
    "type": "file",
-   "size": 5172,
+   "size": 5877,
    "mode": "0o644",
-   "sha256": "ee4088556c96e9e360faa7dccd8750783d545511cf3a7a01a95890c5ae1b1d26"
+   "sha256": "3d5215d48a828870891cb5735db81b9b4364d209b09a503d3fe6176d9ce864d4"
   },
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 3294,
+   "size": 5183,
    "mode": "0o644",
-   "sha256": "1f7a546c64cda20f992f9918ab5fc6b867c96e78d7ca452d6b8235668dedcb2b"
+   "sha256": "9b66c47a55fcd633a4bed7e6a0f3c344ad1bb4fe1e51a89bc76b5645a4728962"
   },
   {
    "path": "native/capture/macos/src/Session.swift",
    "type": "file",
-   "size": 7246,
+   "size": 8301,
    "mode": "0o644",
-   "sha256": "cb5b0fd75b11d3368606f4ed04180231d6c85d221217a95c072718d5d38bbcb3"
+   "sha256": "188bb2d88596a0a6df8b34cc01380e436d1ce2d0fec81eae24b6a34593643ed0"
   },
   {
    "path": "native/capture/macos/src/SessionFiles.swift",
@@ -559,6 +580,13 @@
    "size": 2490,
    "mode": "0o644",
    "sha256": "68b3a2acfb59895d2ab5c74adbb93b03b12722c889b2ce399f9f032c97817406"
+  },
+  {
+   "path": "native/capture/macos/src/Stream.swift",
+   "type": "file",
+   "size": 2431,
+   "mode": "0o644",
+   "sha256": "689eec44e2eab9478bce8e51004518340c6b49d0566c3f54f76c9c0615e90eaf"
   },
   {
    "path": "package.json",

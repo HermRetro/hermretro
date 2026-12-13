@@ -1,18 +1,23 @@
 import AVFoundation
+import CoreImage
 
 // Only the test target supplies an entry point and a source. No device or permission APIs.
 @main
-enum Synthetic: FrameSource {
-    static let width = 160, height = 144, fps = 30
+enum Synthetic {
+    static let width = 160, height = 144, fps = 60
     static let video = "synthetic-video", audio = "synthetic-audio", label = "Chromatic - Player 01"
     static let maxDurationMs = 5000
 
     static func main() throws {
-        guard CommandLine.arguments == [CommandLine.arguments[0], "--stdio"] else { exit(2) }
+        let args = Array(CommandLine.arguments.dropFirst())
+        guard args == ["--stdio"] || args == ["--interrupt"] || args == ["--pending"] else { exit(2) }
         umask(0o077)
         try InventoryChecks.run()
         let transport = Transport()
-        transport.run(try Session(transport, devices: FixtureDevices(), source: Synthetic.self))
+        let fixtures = FixtureDevices()
+        fixtures.scenario = args[0]
+        transport.run(try Session(transport, devices: fixtures, maxDurationMs: maxDurationMs,
+                                  stream: GeneratedStream.init))
     }
 
     static func time(_ index: Int) -> CMTime {
@@ -61,8 +66,16 @@ enum Synthetic: FrameSource {
 
 final class FixtureDevices: DeviceProvider {
     var permissions = ["video": "authorized", "audio": "authorized"]
-    func request(_ media: String, completed: @escaping () -> Void) { completed() }
-    func observe(_ changed: @escaping (String) -> Void) {}
+    var scenario = "--stdio"
+    private var changed: ((String) -> Void)?
+
+    func request(_ media: String, completed: @escaping () -> Void) {
+        if scenario == "--pending" { return }
+        if scenario == "--interrupt" { changed?(Synthetic.video) }
+        completed()
+    }
+
+    func observe(_ changed: @escaping (String) -> Void) { self.changed = changed }
 
     func discover() -> [Device] {
         let video = Input(id: Synthetic.video, label: Synthetic.label, player: "01")
@@ -70,5 +83,31 @@ final class FixtureDevices: DeviceProvider {
         return [Device(video: video, audio: audio, instance: 1, formats: [
             ["width": Synthetic.width, "height": Synthetic.height, "minFps": Synthetic.fps, "maxFps": Synthetic.fps]
         ])]
+    }
+}
+
+final class GeneratedStream: Stream {
+    private let timer = DispatchSource.makeTimerSource(queue: .main)
+    private var index = 0
+
+    func start(selection: Selection, feed: Feed, failed: @escaping (Failure) -> Void) {
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.index += 1
+            do {
+                let image = try Synthetic.frame(self.index)
+                let pts = CMTime(value: Int64(self.index), timescale: 60)
+                feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
+                                         subtype: kCVPixelFormatType_32BGRA))
+                if selection.audio != nil { feed.audio(try Synthetic.tone(self.index)) }
+            } catch { failed(.encoding) }
+        }
+        timer.schedule(deadline: .now(), repeating: .nanoseconds(16_666_667))
+        timer.activate()
+    }
+
+    func stop(_ released: @escaping () -> Void) {
+        timer.cancel()
+        released()
     }
 }

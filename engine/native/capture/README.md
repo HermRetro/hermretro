@@ -29,7 +29,7 @@ The FFmpeg configuration disables network, GPL and nonfree components. FFmpeg re
 
 ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg-v4l2-device-caps.patch` and `SOURCE-SHA256`; run them inside their corresponding Docker image. Build products, package lists and configuration logs remain in that work directory. The recipe is provided for rebuilding; byte-for-byte reproducibility across changed build tools is not claimed. The x64 validation runs through Linux instruction translation on an ARM host, which is not native x64 hardware evidence. Neither architecture's synthetic tests establish a real USB capture result.
 
-## HermRetro development helper (macOS, synthetic only)
+## HermRetro development helper (macOS)
 
 The Swift sources in `macos/src/` are shared between two separate entry points.
 The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
@@ -47,12 +47,13 @@ The engine checks session identity and nondecreasing state sequence on replies a
 - `permission_status` and `request_permission` (media video or audio) return status. `clock` reports uptime.
 - `list` issues an inventory valid across manual reconnects for 60 seconds or until replaced.
   `connect` takes its ID, exact video and optional paired audio IDs and a preview rate.
-  The fixture advances preview on `status` requests, independently of movie time.
+  A capture callback sends each sample independently to the preview and movie workers.
+  A connection is ready after its first published video frame and any selected USB audio.
 - `live_frame` leases one immutable JPEG until `release_frame` returns its lease ID. `screenshot` encodes
   the same source pixels directly as PNG. The engine checks private file modes, sizes and SHA-256 digests.
 - `start_recording` accepts a capture UUID and duration in milliseconds. The fixture restricts clips to
   1–5 seconds within the v1 limits. A `status` event signals the first sample. The MP4 uses 8× integer
-  scaling, H.264 at 30 fps and optional mono AAC. `stop_recording` or expiry keeps the connection open.
+  scaling, source-timed H.264 and optional AAC with the input channel count. `stop_recording` or expiry keeps the connection open.
   Each accepted recording produces one `recording_finished` event before any terminating command's reply.
 - `disconnect` clears the connection. `close` or input EOF finalizes active work before `closed` and exit.
   Invalid commands return errors. Invalid framing terminates with `fatal`. The test owns the temporary
@@ -68,7 +69,7 @@ HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests
 
 This builds twice in different directories, checks both universal slices and compares SHA-256 before testing
 the host slice. The ordinary macOS engine test builds both targets for its host. Matching bytes establish repeatability
-only for this source and toolchain. A hardware target, signing, cold builds across runners and actual device
+only for this source and toolchain. Signing, cold builds across runners and actual device
 permissions still need separate qualification.
 
 For a future bundled helper, [catalog rule 17](https://hermesagent.com/docs/developer-guide/plugins/catalog-submission)
@@ -87,4 +88,13 @@ are omitted. Only a single physically linked USB input can supply audio. The con
 still match the original USB registry instance. Real device mappings require manual verification.
 
 The viewer defaults to paired USB audio on macOS. Video Only omits microphone authorization and audio
-selection. The shipped helper remains pinned. The development target currently stops at device selection.
+selection. The shipped helper remains pinned. The hardware target takes native 160 × 144 video and
+optional PCM samples from one AVFoundation session. The preview keeps one pending sample. The recording
+worker holds up to twelve pending samples, counts drops and reserves space under the 128 MiB ceiling.
+The generated input uses the same queues at 60 fps with a 48 kHz mono tone. The interrupt fixture simulates
+unplug during a leased read and the permission fixture exercises EOF with an unanswered request.
+
+A stalled input, interruption or selected device change shuts down both inputs. A readable interrupted MP4
+gets a partial receipt for recovery. Shutdown joins outstanding encoder work before reporting release.
+No hardware is opened by the automated suite. Live comparison, both Mac architectures and full-duration
+capture remain required before changing which helper ships.
