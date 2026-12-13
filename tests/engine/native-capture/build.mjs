@@ -14,7 +14,7 @@ export async function build(folder, universal, target = "synthetic") {
   await mkdir(folder);
   const sources = (await readdir(src)).filter((file) => file.endsWith(".swift")).sort();
   for (const file of sources) await copyFile(path.join(src, file), path.join(folder, file));
-  const flags = [];
+  const flags = target === "synthetic" ? ["-D", "SYNTHETIC_CAPTURE"] : [];
   const hardware = path.resolve(src, "../hardware");
   if (target === "hardware") {
     await copyFile(path.join(hardware, "Info.plist"), path.join(folder, "Info.plist"));
