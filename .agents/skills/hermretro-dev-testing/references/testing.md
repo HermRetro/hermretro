@@ -189,7 +189,9 @@ for the whole account), and waiting for one was most of a run's time.
   also checks the engine bundle and runs the Node engine suite. Bundle, lint and page checks share a job.
   The install scan and credential check run separately so no test of the change can reach the scanner.
   The oldest supported Hermes runs `plugins validate`, CLI and Desktop Git installs and the update from the
-  newest release. A pull request also updates from its `dev` base (`HEAD^1`).
+  newest release. The Clean install job runs `python3 tools/ci/install_matrix.py --clean-only` for CLI and
+  Desktop in parallel in separate temporary homes. Both must pass. Updates run in separate jobs, including
+  an update from the `dev` base (`HEAD^1`) on a pull request.
   For a pull request from this repository, `tools/ci/changes.py --hermes HEAD^1 HEAD` selects which of these
   Hermes jobs run. `scan` keeps the isolated scan for contributor documentation and test files. `install` adds
   clean CLI and Desktop installs for page source changes and their bundle. `full` adds validation and both updates.
