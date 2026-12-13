@@ -146,3 +146,13 @@ profile under the studio name. Returns
 `{ ok: false, code, error }` with `code` one of `SETUP_CHANGED`, `NOT_CREATED`, `NAME_TAKEN`, `LINK_BLOCKED`, `LINK_FAILED`,
 `HERMES_COMMAND_FAILED`. Repairs leave provider settings and accounts in place. Concurrent calls in the same
 process share the result. A profile created outside setup without ownership evidence returns `NAME_TAKEN`.
+
+## device_software
+
+Desktop, studio profile only. `{ action: "prepare" }` returns `{ ok, hardware_enabled, download }`.
+A verified CLI gives `download: null`. Otherwise the offer is `{ name, version, bytes, sha256, terms }`.
+`{ action: "install", reviewed: download, acceptVendorTerms: true }` verifies that offer against the
+current package before downloading. Success gives `{ ok: true, installed: true }`. Errors include
+`UNSUPPORTED_HOST`, `TERMS_NOT_ACCEPTED` and `DOWNLOAD_CHANGED`. This RPC never changes hardware settings
+or touches USB. Games calls `plugin_setting` separately for an explicit opt-in and waits for the saved value.
+The agent tool retains its own Hermes approval hook.

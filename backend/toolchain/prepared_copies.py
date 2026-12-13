@@ -95,3 +95,14 @@ def summary() -> dict:
         "engine_root": str(selection["root"]),
         "device_cli": cli_cache.status(cli),
     }
+
+
+def device_setup() -> dict | None:
+    """The exact download for Desktop to offer, or None when the verified copy is already available."""
+    provision.require_loaded_engine()
+    host = provision.host_target()
+    if not host["target"]:
+        raise provision.ProvisionError("UNSUPPORTED_HOST", host["reason"])
+    if cli_cache.choose() is not None:
+        return None
+    return provision.device_download(provision._pins(host["target"]))

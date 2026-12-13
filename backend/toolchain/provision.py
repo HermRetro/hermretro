@@ -258,7 +258,14 @@ def _tighten(root: Path) -> None:
     os.chmod(root, stat.S_IMODE(root.lstat().st_mode) & ~0o022)
 
 
-def install_device_cli(accept_vendor_terms: bool, opener=urllib.request.urlopen) -> dict:
+def device_download(pins: dict) -> dict:
+    package = pins["package"]
+    return {key: package[key] for key in ("name", "version", "bytes", "sha256")} | {"terms": VENDOR_TERMS_URL}
+
+
+def install_device_cli(
+    accept_vendor_terms: bool, opener=urllib.request.urlopen, *, reviewed: dict | None = None
+) -> dict:
     """Touches no device."""
     if accept_vendor_terms is not True:
         raise ProvisionError(
@@ -273,6 +280,8 @@ def install_device_cli(accept_vendor_terms: bool, opener=urllib.request.urlopen)
     require_loaded_engine()  # first, and before the download: a gateway an engine change left stale says so at once
     _require_bundled_engine()
     pins = _pins(target)
+    if reviewed is not None and reviewed != device_download(pins):
+        raise ProvisionError("DOWNLOAD_CHANGED", "The Chromatic software changed. Review the download again.")
     with lock():  # held to the end: nothing removes or replaces the copy before its runtime has accepted it
         if verified_cli(target, pins):
             try:
@@ -404,8 +413,7 @@ def _prepare(
 
 
 if __name__ == "__main__":
-    # Read-only on purpose: installing goes through the chromatic_studio_device_cli tool, which
-    # asks the person for approval. Imported here only, so importing provision never imports prepared_copies.
+    # Only Desktop and the agent tool collect consent. Running this module is read-only.
     from .prepared_copies import summary
 
     print(json.dumps(summary(), indent=2))
