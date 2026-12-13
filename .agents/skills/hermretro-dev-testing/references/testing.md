@@ -278,10 +278,11 @@ for the whole account), and waiting for one was most of a run's time.
   and the newest Hermes stay the night's. A pull request that changes `macos.yml` or `.github/actions/unit/` runs
   the tests too (the check named macOS, not a required one) and reports nothing; its runs share one group, so the
   newest started cancels the others.
-- **Caches** (`caches.yml`): GitHub keeps 10 GB for the repository and evicts the least recently used past it,
-  which can be the toolchain a run needs. Every push to `dev` deletes the toolchain caches newer ones replaced
-  (the newest two of each system stay) and closed pull requests' caches (`tools/ci/caches.py prune`; `--dry-run`
-  lists them).
+- **Caches** (`nightly.yml`): the daily dispatch by GitHub Actions on `dev` prunes old toolchain caches and
+  closed pull requests' caches. Pull requests and manual dispatches skip this job. The newest two toolchain
+  caches for each system on each of `dev` and `main` stay. This helps keep GitHub's 10 GB cache limit from
+  evicting a toolchain a run needs. Use `python tools/ci/caches.py prune --dry-run --repository ThePickle31/hermretro`
+  to list what would go.
 - **Nightly** (`nightly.yml`), the full run: the newest Hermes (validate, scan, CLI and Desktop Git installs, update)
   on Linux and macOS, the public GitHub link on both during the scheduled night, integration on Linux, Apple Silicon and Intel macOS, the unit, bundle, engine, lint and page checks on
   Linux, the unit and engine tests on Apple Silicon and Intel macOS (two Intel machines share the unit tests, `--unit-part 1/2` and `2/2`,
