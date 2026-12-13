@@ -76,7 +76,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             said=$(python3 tools/ci/changes.py HEAD^1 HEAD)
-            if ! git diff --quiet HEAD^1 HEAD -- tests/acceptance tools/check/acceptance.py tools/ci/coverage_ids.py .github/workflows/{ci,integration,release}.yml; then
+            if ! git diff --quiet HEAD^1 HEAD -- tests/acceptance tools/check/acceptance.py tools/ci/{coverage_ids.py,acceptance_ids.json} .github/actions/toolchain .github/workflows/{ci,integration,release}.yml; then
               echo "compare=true" >> "$GITHUB_OUTPUT"
             fi
           else
@@ -105,12 +105,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          cache: npm
+          package-manager-cache: false
+          cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
           cache-dependency-path: tools/npm/package-lock.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-          cache: pip
+          cache: ${{ github.event_name != 'pull_request' && 'pip' || '' }}
           cache-dependency-path: tools/py/requirements.txt
       - name: Install the pinned dev tools
         run: |
@@ -186,12 +187,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          cache: npm
+          package-manager-cache: false
+          cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
           cache-dependency-path: tools/npm/package-lock.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-          cache: pip
+          cache: ${{ github.event_name != 'pull_request' && 'pip' || '' }}
           cache-dependency-path: tools/py/requirements.txt
       - name: Install the pinned dev tools
         run: |
@@ -365,6 +367,9 @@ jobs:
 
   compare:
     name: Compare Linux acceptance IDs
+    permissions:
+      contents: read
+      actions: read
     needs: [integration, sequential]
     if: ${{ !cancelled() && needs.integration.result == 'success' && needs.sequential.result == 'success' }}
     runs-on: ubuntu-latest
@@ -377,6 +382,9 @@ jobs:
         with:
           pattern: coverage-ubuntu-latest-*
       - run: python3 tools/ci/coverage_ids.py ubuntu-latest author compiler repeat play
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
   all-checks-pass:
     name: All checks pass
@@ -409,3 +417,13 @@ jobs:
             (.sequential.result == .compare.result) and
             (del(.finish, .integration, .sequential, .compare) | all(.[]; .result == "success"))
           ' > /dev/null || { echo "FIX: every selected check must have succeeded"; exit 1; }
+
+  performance:
+    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare]
+    if: always() && github.event_name != 'schedule'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/performance.yml
+    with:
+      workflow: ci

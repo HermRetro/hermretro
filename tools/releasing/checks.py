@@ -40,9 +40,15 @@ def setup_failure(item: dict) -> bool:
         return False
     failed = []
     for job in gate.jobs(item["id"]):
-        if job["conclusion"] in ("skipped", "success") or job["name"] in ("Release ready", "All checks pass"):
+        if job["conclusion"] in ("skipped", "success"):
             continue
         steps = [step["name"] for step in job.get("steps", []) if step["conclusion"] == "failure"]
+        summaries = {
+            "Release ready": "Report failed dependencies",
+            "All checks pass": "Every check passed or was not needed",
+        }
+        if job["conclusion"] == "failure" and job["name"] in summaries and steps == [summaries[job["name"]]]:
+            continue
         if job["conclusion"] != "failure" or steps != ["Set up job"]:
             return False
         failed.append(job["name"])

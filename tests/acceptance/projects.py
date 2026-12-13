@@ -166,8 +166,12 @@ def build_roms(suite, client_a, client_b):
         thread.start()
     for thread in threads:
         thread.join()
-    rom_a = structured(builds["A"]["response"]).get("outputPath")
-    rom_b = structured(builds["B"]["response"]).get("outputPath")
+
+    def current(label):
+        result = structured(builds[label]["response"])
+        return result.get("outputPath") if result.get("success") is True else None
+
+    rom_a, rom_b = current("A"), current("B")
     overlap = min(builds["A"]["end"], builds["B"]["end"]) - max(builds["A"]["start"], builds["B"]["start"])
     hash_a = hashlib.sha256(Path(rom_a).read_bytes()).hexdigest() if rom_a and Path(rom_a).is_file() else None
     hash_b = hashlib.sha256(Path(rom_b).read_bytes()).hexdigest() if rom_b and Path(rom_b).is_file() else None
@@ -349,6 +353,7 @@ def check_rom_after_restart(suite, client_b):
             and status == 200
             and played is not None
             and played != (batteryless.get("rom") or {}).get("sha256"),
+            player_errors=[player.get("error") for player in (first, second)],
             built=(batteryless.get("rom") or {}).get("sha256"),
             played=played,
         )

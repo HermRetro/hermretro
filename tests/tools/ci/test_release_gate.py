@@ -91,7 +91,6 @@ class ReleaseGate(unittest.TestCase):
         }
         with (
             patch.dict(os.environ, env),
-            patch.object(gate, "timings"),
             patch.object(gate, "jobs") as fetch,
             patch.object(gate, "previous_checks") as previous,
         ):
@@ -115,7 +114,9 @@ class ReleaseGate(unittest.TestCase):
             lines = (ROOT / f".github/workflows/{workflow}.yml").read_text().splitlines()
             value = next(line.split("'", 2)[1] for line in lines if line.strip().startswith("parts:"))
             self.assertEqual(json.loads(value), list(parts))
-        self.assertEqual([part for group in gate.INTEL for part in group.split("+")], list(gate.LINUX))
+        self.assertCountEqual([part for group in gate.INTEL for part in group.split("+")], gate.LINUX)
+        for group in gate.INTEL:
+            self.assertEqual(group.split("+"), [part for part in gate.LINUX if part in group.split("+")])
 
 
 class Coverage(unittest.TestCase):

@@ -528,6 +528,17 @@ class Rehearsal(unittest.TestCase):
         with mock.patch.object(release.gate, "jobs", return_value=[job]):
             self.assertTrue(release.checks.setup_failure(item))
             self.assertFalse(release.checks.setup_failure(dict(item, run_attempt=2)))
+            summary = dict(
+                name="Release ready",
+                conclusion="failure",
+                steps=[dict(name="Compare Intel acceptance IDs", conclusion="failure")],
+            )
+            with mock.patch.object(release.gate, "jobs", return_value=[job, summary]):
+                self.assertFalse(release.checks.setup_failure(item))
+                summary["steps"][0]["name"] = "Report failed dependencies"
+                self.assertTrue(release.checks.setup_failure(item))
+                summary["conclusion"] = "cancelled"
+                self.assertFalse(release.checks.setup_failure(item))
             step["name"] = "Setup, build, play and reopen"
             self.assertFalse(release.checks.setup_failure(item))
             job["steps"] = []

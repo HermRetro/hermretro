@@ -26,7 +26,7 @@ One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unitt
 
 | Check | Command | What it proves |
 |---|---|---|
-| unit | `python tools/check.py unit` | The Python tests, run with an empty home folder, an empty `TMPDIR` and no Hermes; fails if a test writes into the home or leaves anything in `TMPDIR`. Several processes at once (`tools/check/unit_shards.py`): the modules dealt into up to four by their times from the last run (`.dev/unit-times.json`; in the CI jobs that run `.github/actions/unit`, the times a passing run of that system on `dev` recorded, from a cache that each week's first such run renews. Only `dev` and pull requests into it read that cache: a run started by hand on another branch or a tag, and the night's Linux job, which runs `check.py` itself, deal by file size), each with its own home and `TMPDIR`. `--unit-part K/N` runs machine K's part where N machines share the tests (the parts are dealt by file size alone, so every machine deals the same). When five tests or fewer failed, each runs once more alone, 30 seconds at most: one that then passes (and is not skipped) is named `flaky:` above the `FIX:` line, and the check still fails |
+| unit | `python tools/check.py unit` | The Python tests, run with an empty home folder, an empty `TMPDIR` and no Hermes; fails if a test writes into the home or leaves anything in `TMPDIR`. Several processes at once (`tools/check/unit_shards.py`): the modules dealt into up to four by their times from the last run (`.dev/unit-times.json`; in the CI jobs that run `.github/actions/unit`, the times a passing run of that system on `dev` recorded, from a cache that each week's first such run renews. Only `dev` and pull requests into it read that cache: on a miss, a split job uses committed estimates and an unsplit job uses sizes), each with its own home and `TMPDIR`. `--unit-part K/N` runs machine K's part where N machines share the tests (all machines use the same committed weights and size fallback). When five tests or fewer failed, each runs once more alone, 30 seconds at most: one that then passes (and is not skipped) is named `flaky:` above the `FIX:` line, and the check still fails |
 | bundle | `python tools/check.py bundle` | `desktop/plugin.js` and `player/frame-shim.js` match `page/` (each banner's `sources: sha256` covers whole folders: all of `page/` for the bundle, `page/frame/` and `page/shared/player/` for the shim, so an edit in `page/shared/player/` changes the shim's `sources` line even when the shim bundles none of it; commit that line with the edit) |
 | engine | `python tools/check.py engine` | The engine's `dist/server.js` is byte for byte what `node tools/engine/bundle.mjs` builds from its `src/` modules (`src/entry.js` is the server's own), with the esbuild and packages pinned in `tools/npm/`; then the engine's own tests (below) |
 | lint | `python tools/check.py lint` | ESLint over `page/` (`tools/bundle/lint-page.mjs`): the boundaries between pages, the shell, `shared/` and the frame (`tools/bundle/lint-rules.mjs`), and a few correctness rules (undefined names, hooks order, duplicate keys…; unused names warn). ESLint over the engine's `src/` and `.mjs` scripts (`tools/engine/lint.mjs`): ESLint's recommended correctness rules but `no-control-regex` (the engine matches control characters on purpose), unused names failing, browser globals for the scripts the player's and capture pages run, and Prettier's format for layout (`tools/engine/prettier.json`: its defaults at 120 columns; `node tools/engine/lint.mjs --fix` applies it); fixing a report is an engine change (its bundle and manifest again). Both use `tools/bundle/eslint-run.mjs`, so both take `// hermretro: allow <rule> — <reason>`; `node tools/bundle/lint-page.mjs` and `node tools/engine/lint.mjs` list every exception in use with its reason (the lint row counts them), and exit 3 when ESLint is not installed. At the same time ruff over the Python (`tools/py/ruff.toml`): `ruff check` (syntax errors, unused or undefined names, likely bugs, older syntax) and `ruff format --check` (one formatting for everyone). `python tools/check.py fix` applies ruff's and the page lint's automatic fixes and the formatting, and the engine's format |
@@ -211,13 +211,36 @@ for the whole account), and waiting for one was most of a run's time.
   changes only `plugin.yaml`'s `version:` line, and for every push to `dev`, whatever it changed. `ci.yml` runs
   the suite's four parts (`PARTS` in `tests/acceptance/broker_acceptance.py`: `author`, `compiler`, `repeat`, `play`) as four
   jobs side by side, each from its own broker and its own two games; the night runs the suite whole on each
-  system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). The toolchain cache is keyed by what installs it, then by
-  the engine's contract: a changed engine alone starts from the newest toolchain the same installer made and the
-  install brings it up to date, while a new pin or setup change installs afresh. Each run's summary page, and the
+  system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
+  The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
+  contract. Only trusted dev and main runs save it. The digest covers files, links and modes, and detects corruption.
+  A bad restore uses a separate clean directory. The installer still checks readiness. Main warms missing Mac
+  keys on input changes and weekly so candidates can read them across branches. Each run's summary page, and the
   step's log, lists the suite's longest stretches (`tools/ci/acceptance_times.py`: the evidence records for each
   check the seconds since the one before it, so work two checks share lands on the first).
   Pull requests changing the partition, workflow or suite compare the Linux check IDs with the sequential run.
-  Each job saves its IDs and durations for 30 days. Skipped acceptance checks fail CI.
+  Each job saves its IDs and durations for 30 days and incremental progress for 14 days per attempt.
+  Failures retain the detailed acceptance report and installer diagnostics separately by attempt.
+  Missing, extra, duplicate or skipped IDs fail the job. When changing coverage, update the corresponding group
+  in `tools/ci/acceptance_ids.json` and verify against a full run. Only startup IDs repeat across groups.
+  The comparison checks the run, SHA, architecture and producing attempt when successes carry over.
+- **Timing** uses `tools/ci/performance.py` in an independent read-only job. Download the performance artifact
+  and open its HTML locally to filter jobs and inspect their execution timeline. The JSON includes queue,
+  setup, runtime and recovered attempts. Missing timestamps stay unknown. The last upstream completion
+  excludes the final gate. Advisory job budgets are 7 minutes on Linux, 10 on Apple Silicon and 16 on Intel.
+  A regression needs three successful first runs in the recent sample and exceeds their median by both
+  30 percent and a minute. Replay failures offline with `python -m unittest tests.tools.ci.test_reliability`.
+- **Intel scheduling** uses `tools/check/unit_weights.json` for modules taking at least one second
+  (medians of three local Linux suite runs, refresh from passing runs only). Smaller or new modules use size.
+  Local measurements may rebalance processes within one machine only. Intel CI reserves one CPU where possible,
+  caps concurrent unit processes at three and runs the timeout stress module separately.
+  Intel acceptance starts ordinary GB Studio ROM, web export and preview open calls at 240 seconds. After three successful cold samples
+  it uses three times the rolling median of up to seven, bounded to 180–300 seconds. Explicit timeouts,
+  cache hits, live refreshes and retries never train this estimate. C builds keep their original limits.
+  V4 exercises the broker's internal web export at the production 120-second limit. Progress records the player's
+  readiness separately from native compilation. The suite and job deadlines still apply.
+  The release shards stop on failed repeatability prerequisites. An incomplete run fails. Only a first runner
+  setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a step of the Python 3.14 unit job, pull requests only):
   each test file the pull request adds or edits (a unit module, an engine test, a page test) runs up to 20 rounds
   beside two busy processes per core. No file starts after two minutes or after a failure, and a file still
@@ -253,17 +276,17 @@ for the whole account), and waiting for one was most of a run's time.
   schedule from `main`'s copy of the workflow, so the schedule only dispatches the night on `dev` (`nightly=true`),
   which then runs `dev`'s copy on `dev`'s code: a check added on `dev` runs that night. The
   Sunday night (`cold=true`) checks all three toolchains without the cache, while other nights can reuse it. An Intel
-  Mac's suite gets 45 minutes, the others 30 (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
+  Mac also compares concurrent and serial cold builds of the same games on cold nights. This advisory test
+  runs in its own job and checks overlap and ROM hashes. Intel acceptance gets 45 minutes, the others 30 (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
   `nightly.yml`, `integration.yml` or `.github/actions/hermes/` runs this workflow too (the check named Nightly, not
   a required one), without the macOS unit tests: the one test of those workflows before they land.
 - **Release qualification** (`release.yml`) has read-only access. A workflow pull request rehearses it, including
-  the whole Intel suite beside the three jobs (`author`, `compiler`, `repeat+play`). All acceptance IDs must match.
+  the whole Intel suite beside the three jobs (`repeat`, `author`, `compiler+play`). All acceptance IDs must match.
   A new automatic rehearsal cancels the previous one on the same pull request. Each candidate push and manual
   retry runs in its own group, so neither can interrupt another run.
   Apple Silicon runs the whole suite. A candidate also needs Linux CI with the exact upgrade baseline and either
   successful Apple Silicon unit and engine tests from that commit or a fresh run. The gate reads the individual
-  jobs and attempts, including both Intel unit groups. It reports queue and job times and setup times where
-  available. Nightly and qualification use the same advisory audit and Hermes compatibility workflow. Both
+  jobs and attempts, including both Intel unit groups. Nightly and qualification use the same advisory audit and Hermes compatibility workflow. Both
   systems test a single Hermes revision. CLI, Desktop and upgrade use independent homes on each runner.
   The installed studio test (`desktop_install_check.py --studio`) creates a profile, skips providers, prepares the
   tools, verifies setup, builds and plays the scripted game with the installed plugin, and reopens it in a fresh
