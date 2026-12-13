@@ -16,11 +16,29 @@ export async function build(folder, universal, target = "synthetic") {
   for (const file of sources) await copyFile(path.join(src, file), path.join(folder, file));
   const flags = target === "synthetic" ? ["-D", "SYNTHETIC_CAPTURE"] : [];
   const hardware = path.resolve(src, "../hardware");
-  if (target === "hardware") {
+  const record = target === "recordReplay";
+  const replay = target === "replay";
+  if (record) flags.push("-D", "RECORD_REPLAY");
+  if (replay) flags.push("-D", "OFFLINE_REPLAY");
+  if (target === "hardware" || record) {
     await copyFile(path.join(hardware, "Info.plist"), path.join(folder, "Info.plist"));
     flags.push(...["-sectcreate", "__TEXT", "__info_plist", "Info.plist"].flatMap((arg) => ["-Xlinker", arg]));
   }
-  const entry = { hardware, synthetic: fixture, benchmark: path.join(fixture, "benchmark") }[target];
+  const bench = path.join(fixture, "benchmark");
+  const offline = path.join(fixture, "replay");
+  const entry = { hardware, synthetic: fixture, benchmark: bench, recordReplay: hardware, replay: offline }[target];
+  if (record || replay) {
+    const shared = ["AccelerateRenderer.swift", "CaptureColor.swift", "RecordingScenes.swift"];
+    if (replay) shared.push("PixelFidelity.swift", "TrackReader.swift");
+    for (const name of shared) {
+      await copyFile(path.join(bench, name), path.join(folder, name));
+      sources.push(name);
+    }
+    if (record) {
+      await copyFile(path.join(offline, "Archive.swift"), path.join(folder, "Archive.swift"));
+      sources.push("Archive.swift");
+    }
+  }
   if (target === "benchmark") {
     await copyFile(path.join(fixture, "Tone.swift"), path.join(folder, "Tone.swift"));
     sources.push("Tone.swift");

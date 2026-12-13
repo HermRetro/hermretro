@@ -13,6 +13,7 @@ import { nativeInventorySchema, nativeStatusSchema } from "../../engine/src/devi
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
 import { launchNativeHelper } from "../../engine/src/device/native-capture-launch.js";
 import { build, inspector } from "../../tests/engine/native-capture/build.mjs";
+import { replay } from "./replay_capture.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const approvalEnv = { ...process.env };
@@ -21,7 +22,8 @@ const durationMs = Number(seconds) * 1000;
 const audio = mode === "paired";
 if (
   process.argv.length > 7 ||
-  !["shipped", "candidate", "both"].includes(target) ||
+  !["shipped", "candidate", "both", "replay"].includes(target) ||
+  (target === "replay" && (!audio || retry || durationMs > 60000)) ||
   (retry !== undefined && retry !== "reconnect") ||
   !path.isAbsolute(process.env.HERMES_RUNTIME_PY ?? "") ||
   process.platform !== "darwin" ||
@@ -144,7 +146,7 @@ async function measure(helper, bus, report) {
   report.connectReplyMs = await connect(helper, status);
   const files = await NativeCaptureFiles.create(helper.ready.sessionDir);
   const frames = { helper, files, frameWaiters: new Set() };
-  approve({ action: "start_recording", durationMs });
+  approve({ action: "start_recording", durationMs, ...(target === "replay" ? { replay: true } : {}) });
   await readImage(frames, "screenshot");
   const captureId = randomUUID();
   const before = await status("status");
@@ -222,6 +224,7 @@ async function compare(name, launch) {
     report.recording?.state !== "complete"
   )
     throw Error("Incomplete comparison. See the private report.");
+  return report;
 }
 
 async function samplePreview(frames, completion) {
@@ -265,11 +268,13 @@ const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "hr-comparison-
 process.env.TMPDIR = root;
 console.log("Private comparison files", root);
 const inspect = await inspector(root);
-if (target !== "candidate") {
+if (target === "replay") {
+  await replay(root, durationMs, compare);
+} else if (target !== "candidate") {
   const helperManifest = path.resolve(here, "../../engine/native/capture/macos/manifest.json");
   await compare("Shipped", (onEvent) => launchNativeHelper({ helperManifest }, onEvent));
 }
-if (target !== "shipped") {
+if (target === "candidate" || target === "both") {
   const binary = await build(path.join(root, "candidate"), false, "hardware");
   await compare("Candidate", (onEvent) => NativeHelperProcess.launch({ ...binary, onEvent }));
 }

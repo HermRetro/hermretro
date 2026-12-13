@@ -51,7 +51,11 @@ final class Movie {
             ]
         }
         video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        #if OFFLINE_REPLAY
+        video.expectsMediaDataInRealTime = false
+        #else
         video.expectsMediaDataInRealTime = true
+        #endif
         pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width * 8, kCVPixelBufferHeightKey as String: height * 8,
@@ -70,6 +74,15 @@ final class Movie {
         } else { audio = nil }
         guard writer.startWriting() else { throw Failure.encoding }
     }
+
+    #if RECORD_REPLAY
+    private let archive = FrameArchive()
+    #elseif OFFLINE_REPLAY
+    var readyForReplay: Bool { video.isReadyForMoreMediaData }
+    func whenReady(_ block: @escaping @Sendable () -> Void) {
+        video.requestMediaDataWhenReady(on: DispatchQueue(label: "capture.replay"), using: block)
+    }
+    #endif
 
     var elapsed: CMTime {
         guard let origin, let lastVideo else { return .zero }
@@ -107,6 +120,9 @@ final class Movie {
         firstVideo = firstVideo ?? pts
         lastVideo = pts
         videoSamples += 1
+        #if RECORD_REPLAY
+        try archive.append(frame)
+        #endif
         return true
     }
 
