@@ -10,13 +10,16 @@ export const NATIVE_CAPTURE_PAGE = DEVICE_CAPTURE_PAGE.replace(
   )
   .replace(
     '<div id="capture-consent-help"></div>',
-    '<div id="capture-consent-help"><p id="capture-permission-help" class="limits">Allow camera and microphone access to use live capture.</p><p id="permission-status" role="status" class="limits"></p></div>',
+    '<div id="capture-consent-help"><label class="settings-field" id="capture-mode-field" hidden><select id="capture-mode" aria-label="Capture mode"><option value="audio">Video + USB Audio</option><option value="video">Video Only</option></select></label><p id="permission-status" role="status" class="limits"></p></div>',
   )
   .replace(
     '<div class="cgv-dialog-actions settings-actions">',
     '<div class="cgv-dialog-actions settings-actions"><button id="capture-enable" data-primary="true" type="button">Enable capture</button>',
   )
-  .replace("Keep this page visible while recording.", "Recording continues when this view is hidden.")
+  .replace(
+    "Keep this page visible while recording. Stopping disconnects the device.",
+    "Recording continues when this view is hidden.",
+  )
   .replace('<p class="live-note">Live feed from your Chromatic — use the device controls.</p>', "");
 /** Trusted packaged markup, isolated in a shadow root when hosted by the emulator. */
 export const NATIVE_CAPTURE_VIEW =

@@ -2,10 +2,6 @@ import AVFoundation
 
 // A generated source implements this interface in the development target.
 protocol FrameSource {
-    static var permissions: Message { get }
-    static var video: String { get }
-    static var audio: String { get }
-    static var label: String { get }
     static var width: Int { get }
     static var height: Int { get }
     static var fps: Int { get }
@@ -17,8 +13,9 @@ protocol FrameSource {
 final class Session {
     let files: SessionFiles
     let transport: Transport
-    let source: FrameSource.Type
-    private var inventory: (id: String, issued: Double)?
+    let source: FrameSource.Type?
+    let devices: DeviceProvider
+    private var inventory: Inventory?
     private var selection: Message?
     private var connection = ""
     private var latest: (url: URL, info: Message)?
@@ -29,46 +26,35 @@ final class Session {
     private var recording: Recording?
     private var receipt: Message?
 
-    init(_ transport: Transport, source: FrameSource.Type) throws {
+    init(_ transport: Transport, devices: DeviceProvider, source: FrameSource.Type? = nil) throws {
         files = try SessionFiles()
         self.transport = transport
         self.source = source
+        self.devices = devices
+        devices.observe { [weak self] _ in self?.inventory = nil }
     }
 
-    private func list() -> Message {
-        let id = uuid()
-        inventory = (id, uptime())
-        let counts = ["total": 1, "unlabeled": 0, "unsupported": 0, "omitted": 0]
-        let format = ["width": source.width, "height": source.height,
-                      "minFps": source.fps, "maxFps": source.fps]
-        return ["inventoryId": id, "permissions": source.permissions,
-                "videoDevices": [["deviceId": source.video, "label": source.label,
-                                  "player": "01", "formats": [format]]],
-                "audioDevices": [["deviceId": source.audio, "label": source.label, "player": "01"]],
-                "counts": ["video": counts, "audio": counts]]
+    func authorize(_ request: Message, completed: @escaping (Message) -> Void) throws {
+        try request.requireKeys("media")
+        guard let media = request["media"] as? String, ["video", "audio"].contains(media)
+        else { throw Failure.invalid }
+        devices.request(media) { [weak self] in
+            guard let self else { return }
+            completed(self.status())
+        }
     }
 
     private func connect(_ request: Message) throws {
-        try request.requireKeys("inventoryId", "selection", "previewFps")
-        guard selection == nil, let inventory, uptime() - inventory.issued < 60000,
-            try request.identifier("inventoryId") == inventory.id,
-            (1...60).contains(try request.integer("previewFps")),
-            let ids = request["selection"] as? [String: String],
-            ids == ["videoDeviceId": source.video] ||
-                ids == ["videoDeviceId": source.video, "audioDeviceId": source.audio]
-        else { throw Failure.invalid }
-        var chosen: Message = ["player": "01", "videoDeviceId": source.video, "videoLabel": source.label]
-        if let audio = ids["audioDeviceId"] {
-            chosen["audioDeviceId"] = audio
-            chosen["audioLabel"] = source.label
-        }
+        guard selection == nil, let inventory else { throw Failure.invalid }
+        let chosen = try inventory.select(request, using: devices)
+        guard source != nil else { throw Failure("UNAVAILABLE", "Live capture is unavailable in this build.") }
         connection = uuid()
         try preview()
-        selection = chosen
+        selection = chosen.description
     }
 
     private func preview() throws {
-        guard lease == nil else { return }
+        guard let source, lease == nil else { return }
         if let latest {
             try FileManager.default.removeItem(at: latest.url)
             self.latest = nil
@@ -83,10 +69,10 @@ final class Session {
     private func status(closed: Bool = false) -> Message {
         let current: Message? = recording?.status ?? receipt
         var value: Message = ["connection": closed ? "closed" : selection == nil ? "disconnected" : "connected",
-                              "permissions": source.permissions, "lastError": NSNull(), "source": NSNull(),
+                              "permissions": devices.permissions, "lastError": NSNull(), "source": NSNull(),
                               "selection": selection as Any, "latestFrame": latest?.info as Any,
                               "recording": current as Any]
-        if let latest {
+        if let source, let latest {
             value["source"] = ["width": source.width, "height": source.height,
                                "firstPTS": NSNull(), "lastPTS": latest.info["sourcePTS"] as Any,
                                "videoSamples": frameID, "audioSamples": 0] as Message
@@ -99,16 +85,14 @@ final class Session {
         switch action {
         case "list":
             try request.requireKeys()
-            return list()
+            let current = try Inventory(devices.discover())
+            inventory = current
+            return current.describe(devices.permissions)
         case "clock":
             try request.requireKeys()
             return ["clock": "system-uptime", "uptimeMs": uptime()]
         case "permission_status":
             try request.requireKeys()
-        case "request_permission":
-            try request.requireKeys("media")
-            guard let media = request["media"] as? String, ["video", "audio"].contains(media)
-            else { throw Failure.invalid }
         case "connect":
             try connect(request)
         case "status":
@@ -128,14 +112,14 @@ final class Session {
             return ["leaseId": id, "released": true]
         case "screenshot":
             try request.requireKeys()
-            guard let latest, screenshots < Limits.screenshots else { throw Failure.invalid }
+            guard let source, let latest, screenshots < Limits.screenshots else { throw Failure.invalid }
             let (_, info) = try files.image(source.frame(frameID), png: true)
             screenshots += 1
             return latest.info.merging(info) { _, new in new }
         case "start_recording":
             try request.requireKeys("captureId", "durationMs")
             let id = try request.identifier("captureId"), duration = try request.integer("durationMs")
-            guard let selection, recording == nil, recordings.count < Limits.recordings,
+            guard let source, let selection, recording == nil, recordings.count < Limits.recordings,
                 !recordings.contains(id), (1000...source.maxDurationMs).contains(duration)
             else { throw Failure.invalid }
             let clip = try Recording(files, source, id, duration, audio: selection["audioDeviceId"] != nil)

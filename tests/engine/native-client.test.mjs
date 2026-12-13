@@ -531,3 +531,31 @@ test("statuses the page reads: connecting, the frame unverified, no longer activ
   );
   await s.check("session-failures");
 });
+
+test("macOS video only skips microphone permission and omits audio from connect", async (t) => {
+  const c = await opened(t, { platform: "darwin", embedded: true });
+  await c.ready();
+  await c.click("empty-settings");
+  const mode = c.element("capture-mode");
+  assert.equal(mode.value, "audio");
+  mode.value = "video";
+  mode.dispatchEvent(new Event("change"));
+  await c.click("capture-enable");
+  await c.shown(1);
+  await c.answered();
+  const log = asked(c.helper());
+  assert.ok(log.some((entry) => entry.request_permission?.media === "video"));
+  assert.ok(!log.some((entry) => entry.request_permission?.media === "audio"));
+  const { selection } = log.find((entry) => entry.connect).connect;
+  assert.deepEqual(Object.keys(selection), ["videoDeviceId"]);
+  assert.equal(mode.disabled, true);
+  await c.inSettings("disconnect");
+  await c.answered();
+  assert.equal(mode.disabled, false);
+  mode.value = "audio";
+  mode.dispatchEvent(new Event("change"));
+  await c.click("capture-enable");
+  await c.answered();
+  await until(() => c.helper().selection?.audioDeviceId, "USB audio after explicitly enabling it");
+  assert.ok(asked(c.helper()).some((entry) => entry.request_permission?.media === "audio"));
+});

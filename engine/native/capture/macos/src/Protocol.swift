@@ -51,6 +51,7 @@ final class Transport {
     let sessionID = uuid()
     private var sequence = 0
     private var line = Data()
+    private var pending: String?
     private let input = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
 
     func identified(_ value: Message) -> Message {
@@ -83,6 +84,9 @@ final class Transport {
             guard count >= 0 else { self.fatal() }
             if count == 0 {
                 guard self.line.isEmpty else { self.fatal() }
+                if let id = self.pending {
+                    self.reject(id, Failure("CANCELLED", "Capture session closed."))
+                }
                 session.close(reason: "eof")
             }
             for byte in buffer.prefix(count) {
@@ -100,17 +104,31 @@ final class Transport {
     }
 
     private func respond(_ session: Session) {
-        guard String(data: line, encoding: .utf8) != nil,
+        guard pending == nil, String(data: line, encoding: .utf8) != nil,
             let request = try? JSONSerialization.jsonObject(with: line) as? Message,
             let id = try? request.identifier("requestId")
         else { fatal() }
         do {
+            if request["action"] as? String == "request_permission" {
+                pending = id
+                try session.authorize(request) { [weak self] status in
+                    guard let self, self.pending == id else { return }
+                    self.pending = nil
+                    self.send(["requestId": id, "ok": true, "result": self.identified(status)])
+                }
+                return
+            }
             let result = try session.handle(request)
             send(["requestId": id, "ok": true, "result": identified(result)])
             if request["action"] as? String == "close" { session.close(reason: "close") }
         } catch {
             let failure = error as? Failure ?? Failure("CAPTURE_IO", "Capture file operation failed.")
-            send(identified(["requestId": id, "ok": false, "error": failure.payload]))
+            reject(id, failure)
         }
+    }
+
+    private func reject(_ id: String, _ failure: Failure) {
+        pending = nil
+        send(identified(["requestId": id, "ok": false, "error": failure.payload]))
     }
 }

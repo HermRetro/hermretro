@@ -37,21 +37,27 @@ export function mountCaptureView(root, options) {
 export function matchingAudio(state, video) {
   return video?.player ? (state.devices?.audioDevices.filter((device) => device.player === video.player) ?? []) : [];
 }
+export function wantsAudio(element, state) {
+  return state.audioSupported !== false && element("capture-mode").value === "audio";
+}
 export function renderControls(element, picker, notices, page) {
   const { state } = page,
     camera = element("camera");
   const permissionRequired = state.permissionRequired !== false,
     audioSupported = state.audioSupported !== false;
+  const audio = wantsAudio(element, state);
   const needsEnable =
     permissionRequired &&
-    (!state.enabled || (!!state.observation?.permissions && state.observation.permissions.audio !== "authorized"));
-  element("capture-permission-help").hidden = !needsEnable;
+    (!state.enabled ||
+      (audio && !!state.observation?.permissions && state.observation.permissions.audio !== "authorized"));
+  element("capture-mode-field").hidden = !permissionRequired || !audioSupported || !state.active;
   element("capture-device-field").hidden = needsEnable;
   element("permission-status").hidden = !permissionRequired;
   const connection = state.observation?.connection ?? "disconnected",
     connected = connection === "connected" && !!state.enabled,
     recording = !!state.recording && ["starting", "recording", "finishing"].includes(state.recording.state),
     busy = !!page.pending || !!state.busy || !!page.uncertainRequest;
+  element("capture-mode").disabled = busy || connected || recording || page.pendingEnable;
   const discovering =
     !!state.enabled && !needsEnable && !page.discoveryFailed && (page.pendingEnable || page.listingDevices);
   const uncertain =
@@ -94,7 +100,7 @@ export function renderControls(element, picker, notices, page) {
     !state.enabled ||
     !camera.value ||
     !inventoryFresh ||
-    (audioSupported && matches.length !== 1);
+    (audio && matches.length !== 1);
   element("disconnect").hidden = !connected && !recording;
   element("disconnect").disabled = busy;
   element("screenshot").disabled = busy || !connected;
@@ -141,7 +147,7 @@ export function renderControls(element, picker, notices, page) {
               ? "Refresh devices to connect."
               : "");
   element("audio-hint").textContent =
-    state.enabled && !busy && audioSupported && selectedVideo && matches.length !== 1
+    state.enabled && !busy && audio && selectedVideo && matches.length !== 1
       ? matches.length
         ? "Multiple matching USB audio inputs found. Check the connection, then refresh."
         : "USB audio not found. Check the connection, then refresh."
@@ -154,9 +160,11 @@ export function renderControls(element, picker, notices, page) {
     : "";
   const sound = element("sound");
   sound.disabled = true;
-  sound.dataset.tooltip = audioSupported
-    ? "Live audio playback is not available. USB audio is included in recordings."
-    : "USB audio capture is not supported on Linux in this build.";
+  sound.dataset.tooltip = !audioSupported
+    ? "USB audio capture is not supported on Linux in this build."
+    : audio
+      ? "Live audio playback is not available. USB audio is included in recordings."
+      : "Video Only";
   sound.setAttribute("aria-label", sound.dataset.tooltip);
   element("annotate").disabled = !connected;
   return connected;
