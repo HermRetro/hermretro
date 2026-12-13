@@ -788,3 +788,16 @@ it.
 SDK, drawn with Hermes Desktop's own stylesheet. It needs that Desktop folder with its npm dependencies installed and
 its `dist/assets` built (default: `~/.hermes/hermes-agent/apps/desktop`); open `<out>/index.html?s=<scenario>&mode=dark&p=<page>`. Scenario links are
 listed on the page. Screenshot with Playwright and a short `TMPDIR`.
+
+### Capture Lab
+
+Run `node --import ./tests/engine/register.mjs tests/engine/capture-rom/build.mjs TOOLCHAIN_ROOT`
+with a prepared toolchain containing GBDK and PyBoy. It builds a source-only CGB project in a new
+folder under `notes/` and verifies the result in the emulator. No device is accessed. The cartridge has
+no save RAM. Keep the ROM and build products local.
+
+The eight scenes in `tests/engine/capture-rom/reference.json` each last 256 refreshes. The 8 × 8
+upper-left marker identifies the scene. Left and Right move between scenes, Start restarts the
+sequence and Select toggles a separate timing-v2 screen. Sync flashes at the center for five
+ticks every 64 ticks with alternating left and right tones. The verifier checks the color patches,
+scene lengths, movement, audio, controls and 2,050 counter frames through the viewer's decoder.
