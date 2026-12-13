@@ -25,7 +25,8 @@ chromatic_emulator_audio {}
 chromatic_emulator_close {}
 ```
 
-Record (`recording:{}`) for planned checks, checkpoints, replays or
+Record (`recording:{}`) only the runs that need it. Include runs you will save checkpoints in,
+planned checks, replays and
 [requested completion proof](../../rom-debugging/SKILL.md#finishable). `recording:{}` always boots
 fresh, and a project's recordings folder holds about 16 at the default 64 MiB
 before new ones are refused, so leave it off for quick looks.

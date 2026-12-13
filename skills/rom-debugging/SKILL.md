@@ -1,6 +1,6 @@
 ---
 name: rom-debugging
-description: "Test ROM visuals, controls and mechanics, debug bugs and verify requested completions."
+description: "Playtest and debug ROM controls, visuals and mechanics."
 version: 1.0.34
 license: MIT
 metadata:

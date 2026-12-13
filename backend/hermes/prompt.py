@@ -17,6 +17,6 @@ SKILL_DESCRIPTIONS = {
     "game-planning": "Plan games, review stages and define acceptance tests.",
     "hermretro-game-uploading": "Export locally or publish a game to GitHub.",
     "pixel-art": "Create sprites, backgrounds, animations and covers.",
-    "rom-debugging": "Test ROM visuals, controls and mechanics, debug bugs and verify requested completions.",
+    "rom-debugging": "Playtest and debug ROM controls, visuals and mechanics.",
     "setup": "Install or repair compiler and emulator dependencies.",
 }

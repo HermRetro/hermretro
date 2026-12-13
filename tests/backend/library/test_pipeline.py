@@ -106,15 +106,20 @@ class Gate(PlaytestCase):
 
     def test_a_failed_gameplay_check_from_the_template_blocks_delivery_despite_a_passing_finish_run(self):
         template = Path(__file__).resolve().parents[3] / "skills/game-planning/templates/TEST-PLAN.md"
-        plan_checks.plan_path(self.root).write_bytes(template.read_bytes())
-        self.bind_all()
+        plan_checks.plan_path(self.root).write_text(
+            template.read_text().replace("## Results log", "F1: Reach the ending from power-on.\n\n## Results log")
+        )
+        self.recording()
+        write_recording(self.root / "artifacts" / "playtests" / "run", outcome="passed")
+        self.assertEqual(self.bind("C1")[1], [])
+        self.assertEqual(self.bind("F1", "artifacts/playtests/run")[1], [])
         self.recording("shortcut", session=OTHER, outcome="passed")
-        _, problems = self.bind("Q1", OTHER)
+        _, problems = self.bind("M1", OTHER)
         self.assertEqual(problems, [])
         shortcut = replayed("failed", status="diverged", replayed_actions=2, session=OTHER)
         self.play(FakeEngine(emulator_replay=[replayed(), shortcut, finished()]))
-        self.assertEqual(self.kept(), {"T1": "passed", "Q1": "failed", "F1": "passed"})
-        self.assertEqual(self.gate()["reasons"], ["Q1 failed on this ROM."])
+        self.assertEqual(self.kept(), {"C1": "passed", "M1": "failed", "F1": "passed"})
+        self.assertEqual(self.gate()["reasons"], ["M1 failed on this ROM."])
         self.play(FakeEngine(emulator_replay=[replayed(), replayed(session=OTHER), finished()]))
         self.assertIsNone(self.gate())
 
