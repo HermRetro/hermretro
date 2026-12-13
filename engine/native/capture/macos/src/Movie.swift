@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreImage
 
-// Only the recording worker touches the writer. Both tracks share the video
+// Only the recording worker writes samples. Both tracks share the video
 // origin on the capture session clock, even if their callbacks arrive apart.
 final class Movie {
     let url: URL
@@ -81,6 +81,15 @@ final class Movie {
     var readyForReplay: Bool { video.isReadyForMoreMediaData }
     func whenReady(_ block: @escaping @Sendable () -> Void) {
         video.requestMediaDataWhenReady(on: DispatchQueue(label: "capture.replay"), using: block)
+    }
+    #endif
+
+    #if SYNTHETIC_CAPTURE
+    // The first video starts the session. Beyond the trim point, neither
+    // track needs writer capacity and preview must keep running.
+    var readyForGeneratedPair: Bool {
+        origin == nil || elapsed >= duration ||
+            (video.isReadyForMoreMediaData && (audio?.isReadyForMoreMediaData ?? true))
     }
     #endif
 

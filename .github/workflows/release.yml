@@ -23,6 +23,8 @@ on:
       - tools/ci/coverage_ids.py
       - tools/ci/acceptance_ids.json
       - tools/check/unit_shards.py
+      - tools/check/cli.py
+      - tools/check/engine.py
       - tools/check/unit_weights.json
       - tests/acceptance/**
 

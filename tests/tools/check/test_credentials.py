@@ -181,6 +181,7 @@ class Credentials(unittest.TestCase):
                 mock.patch.object(cli.step_summary, "write"),
                 mock.patch.object(credentials, "ROOT", self.root),
                 mock.patch.object(credentials, "shipped_files", return_value=["new.py"]) as shipped,
+                mock.patch.object(cli, "check_swift", return_value="ok"),
                 mock.patch.dict(cli.CHECKS, {k: lambda _: "ok" for k in cli.ALL if k != "credentials"}),
                 redirect_stdout(io.StringIO()) as output,
             ):

@@ -103,35 +103,51 @@ async function interruptionChecks(binary, helpers) {
     const helper = await NativeHelperProcess.attach(child, (event) => bus.emit(event.event, event));
     helpers.push(helper);
     const status = async (action, fields) => nativeStatusSchema.parse(await helper.request(action, fields));
-    const next = async (event) => (await once(bus, event, { signal: AbortSignal.timeout(8000) }))[0];
+    const next = async (event) => (await once(bus, event, { signal: AbortSignal.timeout(12000) }))[0];
     return { helper, status, next };
   };
   const blocked = await fixture("--pending");
   const permission = blocked.status("request_permission", { media: "video" });
   await Promise.all([assert.rejects(permission, { code: "CANCELLED" }), blocked.helper.close()]);
 
-  for (const scenario of ["--gap", "--stall"]) {
-    const stalled = await fixture(scenario);
-    await connect(stalled, true, await list(stalled.helper));
-    const first = stalled.next("status");
-    const expiry = stalled.next("recording_finished");
-    await stalled.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
-    await first;
-    await stalled.status("request_permission", { media: "video" });
+  for (const [scenario, video, audio] of [["--gap", 60, 36], ["--video-gap", 48, 60]]) {
+    const gap = await fixture(scenario);
+    await connect(gap, true, await list(gap.helper));
+    const expiry = gap.next("recording_finished");
+    await gap.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
     const partial = (await expiry).recording;
-    assert.equal(partial.state, "partial");
-    assert.equal(partial.reason, "duration");
-    if (scenario === "--gap") {
-      assert.equal(partial.videoSamples, 60);
-      assert.equal(partial.audioSamples, 36);
-    }
-    await stalled.helper.close();
+    assert.equal(partial.state, "partial", scenario);
+    assert.equal(partial.reason, "duration", scenario);
+    assert.equal(partial.streamContinues, true, scenario);
+    assert.deepEqual({
+      video: partial.videoSamples, audio: partial.audioSamples,
+      droppedVideo: partial.droppedVideoSamples, droppedAudio: partial.droppedAudioSamples,
+    }, { video, audio, droppedVideo: 0, droppedAudio: 0 }, scenario);
+    await gap.helper.close();
   }
 
+  // The real duration timer expires first. A stopped input must then trip
+  // the real watchdog and release both devices without an explicit disconnect.
+  const stalled = await fixture("--stall");
+  await connect(stalled, true, await list(stalled.helper));
+  const first = stalled.next("status");
+  const expiry = stalled.next("recording_finished");
+  await stalled.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
+  await first;
+  const timeout = stalled.next("status");
+  const partial = (await expiry).recording;
+  assert.equal(partial.state, "partial");
+  assert.equal(partial.reason, "duration");
+  assert.equal(partial.videoSamples, 1);
+  assert.equal(partial.audioSamples, 1);
+  const released = (await timeout).status;
+  assert.equal(released.connection, "disconnected");
+  assert.equal(released.lastError.code, "STALLED");
+  await stalled.helper.close();
+
   // A size stop cannot turn a missing opening audio track into a clean clip.
-  const limited = await fixture("--limit");
+  const limited = await fixture("--limit-gap");
   await connect(limited, true, await list(limited.helper));
-  await limited.status("request_permission", { media: "video" });
   const cutoff = limited.next("recording_finished");
   await limited.status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
   const clip = (await cutoff).recording;

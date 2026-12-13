@@ -25,9 +25,27 @@ final class Feed {
         lock.unlock()
     }
 
+    #if SYNTHETIC_CAPTURE
+    // The test source and its watchdog both run on the main queue.
+    var generatedTime: Double?
+    var generatedRecording: Recording? {
+        lock.lock()
+        defer { lock.unlock() }
+        return recording
+    }
+    #endif
+
+    func healthTime(_ received: Double) -> Double {
+        #if SYNTHETIC_CAPTURE
+        return generatedTime ?? received
+        #else
+        return received
+        #endif
+    }
+
     func video(_ frame: VideoFrame) {
         lock.lock()
-        lastVideo = frame.received
+        lastVideo = healthTime(frame.received)
         let clip = recording
         lock.unlock()
         clip?.submit(.video(frame))
@@ -41,7 +59,7 @@ final class Feed {
         let first = sound == nil
         sound = format
         audioCount += 1
-        lastAudio = uptime()
+        lastAudio = healthTime(uptime())
         let clip = recording
         lock.unlock()
         if first { DispatchQueue.main.async { self.firstAudio?() } }

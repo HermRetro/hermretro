@@ -55,9 +55,12 @@ The engine checks session identity and nondecreasing state sequence on replies a
 - `live_frame` leases one immutable JPEG until `release_frame` returns its lease ID. `screenshot` encodes
   the same source pixels directly as PNG. The engine checks private file modes, sizes and SHA-256 digests.
 - `start_recording` accepts a capture UUID and duration in milliseconds. The fixture restricts clips to
-  1–5 seconds within the v1 limits. The synthetic build allows four seconds of wall time per second
-  of 60 Hz media on virtual Macs. The stalled-input scenario keeps real time to exercise expiry before
-  the device watchdog. Hardware builds always use real time. A `status` event signals the first sample. The MP4 uses 8× integer
+  1–5 seconds within the v1 limits. The synthetic build generates each 60 Hz pair only when
+  the recording worker and writer are ready. Input timestamps drive expiry independently of the
+  number of samples accepted. Waiting consumes no media timestamps or gap packets. A 30-second
+  wall timer bounds the fixture. Input health uses the same generated timestamps, so slow encoding
+  cannot stretch an intentional gap. The stalled-input scenario stops after one pair and verifies
+  real-time recording expiry followed by watchdog disconnect. Hardware builds always use real time. A `status` event signals the first sample. The MP4 uses 8× integer
   scaling, source-timed H.264 and optional AAC with the input channel count. `stop_recording` or expiry keeps the connection open.
   Each accepted recording produces one `recording_finished` event before any terminating command's reply.
 - `disconnect` clears the connection. `close` or input EOF finalizes active work before `closed` and exit.
@@ -108,8 +111,9 @@ discontinuous media remains partial. Final verification rejects files over 128 M
 The generated input uses the same queues at 60 fps with a 48 kHz mono tone. The interrupt fixture simulates
 unplug during a leased read and the permission fixture exercises EOF with an unanswered request. The synthetic
 `--limit` case lowers the early stop threshold, adds noise below the stripe row and sends video before audio.
-It exercises a verified download and a separate run missing 24 opening audio packets. Both retain the
-128 MiB final check.
+It exercises a verified download. The separate `--limit-gap` run omits 24 opening audio packets.
+Both retain the 128 MiB final check. The duration trials remove 24 audio packets or 12 video frames
+at fixed positions and require exact sample counts, partial receipts and zero encoder drops.
 
 A stalled input, interruption or selected device change shuts down both inputs. A readable interrupted MP4
 gets a partial receipt for recovery. Shutdown joins outstanding encoder work before reporting release.

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 380,
  "symlink_count": 0,
- "total_bytes": 33879107,
+ "total_bytes": 33881449,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "f7c9a247331c8fc496bb2eeae442919d16bbd081796365955f717b4dd62534af",
+ "aggregate_sha256": "376469fa98865557532c17d3dda7f693dcdabdbc79682039dba2c1510f6ed6dd",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 19581,
+   "size": 20064,
    "mode": "0o644",
-   "sha256": "af0ed54d02b684f0899dff94bbec6fbe88e06d2af082b869075af3a8d2d3e356"
+   "sha256": "a57cde7269569dd5976123d7a9be5d702009406bf388adaffef945ddbd3be196"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -521,9 +521,9 @@
   {
    "path": "native/capture/macos/src/Connection.swift",
    "type": "file",
-   "size": 3479,
+   "size": 3496,
    "mode": "0o644",
-   "sha256": "f23f30dfee310e6f7c7acd6a77a46088e5c4a3e79e1e1d7db4a412145eba04f8"
+   "sha256": "a819da070f1574a83f1b7a54ba4d453e72d07070cf7f6edbd27cce47dae8f228"
   },
   {
    "path": "native/capture/macos/src/DeviceIdentity.swift",
@@ -542,9 +542,9 @@
   {
    "path": "native/capture/macos/src/Movie.swift",
    "type": "file",
-   "size": 9357,
+   "size": 9711,
    "mode": "0o644",
-   "sha256": "f16a61b52a8dc96460bf9c338d73411ff9d74149590445858553375e06ec3174"
+   "sha256": "75ad1b03f297568513c200f8a81bcf39b42f140a684ba7ff1974720c453441f8"
   },
   {
    "path": "native/capture/macos/src/PixelScaler.swift",
@@ -570,9 +570,9 @@
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 7448,
+   "size": 8468,
    "mode": "0o644",
-   "sha256": "69d38da8bd8e5b166c5f1c4e04219c86aaaad665cc41642cbc6e9c750544a9bf"
+   "sha256": "733dc8a713d7f940dd746ae223816a0464480a4571b4ba67d9972d0f2f222261"
   },
   {
    "path": "native/capture/macos/src/RecordingLimit.swift",
@@ -598,9 +598,9 @@
   {
    "path": "native/capture/macos/src/Stream.swift",
    "type": "file",
-   "size": 2426,
+   "size": 2894,
    "mode": "0o644",
-   "sha256": "796dc92ffaba9244197f7447bce59eb4715dbf349d74620305df2194ae7e0083"
+   "sha256": "25ebddedda8cd1c3a31fb63f68ed60a52bc127579a82e9555fcedfe501218d70"
   },
   {
    "path": "package.json",

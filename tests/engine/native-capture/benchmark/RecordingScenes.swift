@@ -48,12 +48,16 @@ struct Source {
         0xff000000, 0xffffffff, 0xff087050, 0xffff2040, 0xff2038f8, 0xfff8d820, 0xff00f0e0, 0xffc830d0,
     ]
     // Video-range BT.601, packed Cb Y Cr Y in little-endian memory.
-    private static let pairs = colors.map { color -> UInt32 in
+    private static let pairs = colors.map(packedPair)
+
+    private static func packedPair(_ color: UInt32) -> UInt32 {
         let r = Double((color >> 16) & 255), g = Double((color >> 8) & 255), b = Double(color & 255)
         let y = UInt32((16 + 0.257 * r + 0.504 * g + 0.098 * b).rounded())
         let u = UInt32((128 - 0.148 * r - 0.291 * g + 0.439 * b).rounded())
         let v = UInt32((128 + 0.439 * r - 0.368 * g - 0.071 * b).rounded())
-        return u | (y << 8) | (v << 16) | (y << 24)
+        let low = u | (y << 8)
+        let high = v | (y << 8)
+        return low | (high << 16)
     }
 
     func expected(_ x: Int, _ y: Int, _ frame: Int) -> UInt32 {
