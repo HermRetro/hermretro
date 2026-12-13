@@ -28,12 +28,10 @@ export class ProjectFileCensus {
   dirty = new Set();
   root;
   projectPath;
-  #platform;
   #counters;
-  constructor(root, projectPath, platform, counters) {
+  constructor(root, projectPath, counters) {
     this.root = root;
     this.projectPath = projectPath;
-    this.#platform = platform;
     this.#counters = counters;
   }
   isObserved(relative) {
@@ -69,7 +67,7 @@ export class ProjectFileCensus {
       if (isSystemError(error, "ENOENT") || isSystemError(error, "ENOTDIR")) return;
       throw error;
     }
-    assertWithinProject(this.root, canonical, this.#platform);
+    assertWithinProject(this.root, canonical);
     const entries = await readdir(canonical, { withFileTypes: true });
     this.#counters.directoryReads += 1;
     entries.sort((left, right) => left.name.localeCompare(right.name));
@@ -86,7 +84,7 @@ export class ProjectFileCensus {
             candidate,
           );
         }
-        assertWithinProject(this.root, destination, this.#platform);
+        assertWithinProject(this.root, destination);
         throw new GameStudioProjectError(
           "UNSAFE_SYMLINK",
           `Project contains an unsupported authored symbolic link: ${candidate}`,
@@ -102,7 +100,7 @@ export class ProjectFileCensus {
   }
   async readFile(filename) {
     const canonical = await realpath(filename);
-    assertWithinProject(this.root, canonical, this.#platform);
+    assertWithinProject(this.root, canonical);
     if (!this.pathsMatch(canonical, filename)) {
       throw new GameStudioProjectError(
         "STALE_PROJECT",
@@ -114,7 +112,7 @@ export class ProjectFileCensus {
     const bytes = await readFile(canonical);
     this.#counters.authoredFileReads += 1;
     this.#counters.authoredBytesRead += bytes.byteLength;
-    const relativePath = projectRelativePath(this.root, canonical, this.#platform);
+    const relativePath = projectRelativePath(this.root, canonical);
     const fileCategory = category(relativePath, path.basename(this.projectPath));
     const semanticResource = relativePath.endsWith(".gbsproj") || relativePath.endsWith(".gbsres");
     // Font mappings are cached projections, but any authored JSON stays revision-significant, opaque or malformed.
@@ -200,7 +198,7 @@ export class ProjectFileCensus {
       this.dirty.delete(observed);
       let relative = this.canonicalRelativePath(observed);
       let absolute = path.join(this.root, relative);
-      assertWithinProject(this.root, absolute, this.#platform);
+      assertWithinProject(this.root, absolute);
       let entry;
       try {
         entry = await lstat(absolute, { bigint: true });
@@ -219,7 +217,7 @@ export class ProjectFileCensus {
             absolute,
           );
         });
-        assertWithinProject(this.root, destination, this.#platform);
+        assertWithinProject(this.root, destination);
         throw new GameStudioProjectError(
           "UNSAFE_SYMLINK",
           `Project contains an unsupported authored symbolic link: ${absolute}`,
@@ -255,7 +253,7 @@ export class ProjectFileCensus {
         previous.identity.ctimeNs === entry.ctimeNs
       ) {
         const canonical = await realpath(absolute);
-        assertWithinProject(this.root, canonical, this.#platform);
+        assertWithinProject(this.root, canonical);
         if (!this.pathsMatch(canonical, absolute)) {
           throw new GameStudioProjectError(
             "STALE_PROJECT",

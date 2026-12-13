@@ -41,7 +41,6 @@ export class PreviewCaptureStore {
   root;
   directory;
   identity;
-  platform;
   directoryPins = new Map();
   filePins = new Map();
   videoUploads = new Map();
@@ -157,7 +156,6 @@ export class PreviewCaptureStore {
     }
   }
   constructor(options) {
-    this.platform = options.platform ?? process.platform;
     assertSafePlatformPath(options.projectRoot);
     if (!path.isAbsolute(options.projectRoot)) unsafe();
     this.root = path.resolve(options.projectRoot);
@@ -472,7 +470,7 @@ export class PreviewCaptureStore {
   async directories(create) {
     const directories = [];
     for (const filename of [this.root, path.dirname(this.directory), this.directory]) {
-      if (!isPathWithinRoot(this.root, filename, this.platform)) unsafe();
+      if (!isPathWithinRoot(this.root, filename)) unsafe();
       await this.checkDirectories(directories);
       const expected = this.directoryPins.get(filename);
       let stat;
@@ -501,7 +499,7 @@ export class PreviewCaptureStore {
       before.isSymbolicLink() ||
       !owned(before) ||
       before.nlink !== links ||
-      !isPathWithinRoot(this.directory, filename, this.platform) ||
+      !isPathWithinRoot(this.directory, filename) ||
       (await realpath(filename)) !== filename
     )
       unsafe();

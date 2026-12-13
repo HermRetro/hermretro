@@ -43,9 +43,7 @@ export class PreviewStateStore {
   root;
   directory;
   identity;
-  platform;
   constructor(options) {
-    this.platform = options.platform ?? process.platform;
     assertSafePlatformPath(options.projectRoot);
     if (!path.isAbsolute(options.projectRoot)) unsafe();
     this.root = path.resolve(options.projectRoot);
@@ -156,7 +154,7 @@ export class PreviewStateStore {
   async directories(create) {
     const result = [{ path: this.root, stat: await this.directoryStat(this.root) }];
     for (const filename of [path.dirname(this.directory), this.directory]) {
-      if (!isPathWithinRoot(this.root, filename, this.platform)) unsafe();
+      if (!isPathWithinRoot(this.root, filename)) unsafe();
       await this.checkDirectories(result);
       let stat;
       try {
@@ -230,7 +228,7 @@ export class PreviewStateStore {
       !stat.isFile() ||
       (expected && !sameFile(stat, expected)) ||
       (await realpath(filename)) !== filename ||
-      !isPathWithinRoot(this.directory, filename, this.platform)
+      !isPathWithinRoot(this.directory, filename)
     )
       unsafe();
     return stat;

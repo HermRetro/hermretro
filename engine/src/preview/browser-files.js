@@ -46,8 +46,8 @@ export async function readAnnotationFile(root, relative, platform, maximum = MAX
     const canonical = await realpath(filename);
     const named = await lstat(filename);
     if (
-      !pathsMatch(canonical, filename, platform) ||
-      !isPathWithinRoot(root, canonical, platform) ||
+      !pathsMatch(canonical, filename) ||
+      !isPathWithinRoot(root, canonical) ||
       named.isSymbolicLink() ||
       !named.isFile() ||
       before.dev !== named.dev ||

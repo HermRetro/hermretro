@@ -101,14 +101,14 @@ export async function verifyAssetPath(root, relative, platform) {
     const components = relative.split(path.sep);
     for (let index = 0; index < components.length; index += 1) {
       candidate = path.join(candidate, components[index]);
-      if (!isPathWithinRoot(root, candidate, platform)) return null;
+      if (!isPathWithinRoot(root, candidate)) return null;
       const metadata = await lstat(candidate);
       if (metadata.isSymbolicLink()) return null;
       if (index < components.length - 1 && !metadata.isDirectory()) return null;
       if (index === components.length - 1 && !metadata.isFile()) return null;
     }
     const canonical = await realpath(candidate);
-    if (!pathsMatch(canonical, candidate, platform) || !isPathWithinRoot(root, canonical, platform)) {
+    if (!pathsMatch(canonical, candidate) || !isPathWithinRoot(root, canonical)) {
       return null;
     }
     return canonical;

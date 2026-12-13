@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 380,
  "symlink_count": 0,
- "total_bytes": 33810757,
+ "total_bytes": 33808698,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "2ea4fa5eddf878b7a15d48e65802eed19ed61ca317962a3ca977d73ae628c1ac",
+ "aggregate_sha256": "119d46cf17d6ba2429183dc7790c670b3b3a4d446aeb0983a8ae2a96f8885b67",
  "entries": [
   {
    "path": "LICENSE",
@@ -80,9 +80,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1883537,
+   "size": 1882956,
    "mode": "0o644",
-   "sha256": "295c52d6a94054bc5713050d6d99f3c834508c037d01d4567540aae0d2490c68"
+   "sha256": "0d28928379eca9e90f65d2ed9595b6a29ab2d17768efc10b4dedef46fe80ef70"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1004,9 +1004,9 @@
   {
    "path": "src/build/build-paths.js",
    "type": "file",
-   "size": 3341,
+   "size": 3260,
    "mode": "0o644",
-   "sha256": "374350acfbacff6af4ade657f1987e4d817e7b09570e0d78b9f5130461b723f7"
+   "sha256": "8d1aa2ed61e7dcc3dccab3e27bc6deee3555f6de40fd55aed1f4ea0a1ae42b5e"
   },
   {
    "path": "src/build/build-provenance.js",
@@ -1144,9 +1144,9 @@
   {
    "path": "src/build/web-build-paths.js",
    "type": "file",
-   "size": 5866,
+   "size": 5469,
    "mode": "0o644",
-   "sha256": "f6fab785bcfa6457a183c79e8e5aa007cf6bb21c2d4f65795d8c3901b21e433a"
+   "sha256": "e90b80563a26d322e4e269a52a9e455dfea6b560f51e5ece54eaeae1ff3896c1"
   },
   {
    "path": "src/build/web-build-signing.js",
@@ -1158,9 +1158,9 @@
   {
    "path": "src/build/web-build.js",
    "type": "file",
-   "size": 15594,
+   "size": 15576,
    "mode": "0o644",
-   "sha256": "e6d88870944912261cc690d3741f2bfae7cdfb469210a154a82863e0036fcc1f"
+   "sha256": "2770549ceddaf89b2e29021cec5b3eb1f1ce2091b3b3f3c0d773eb969ddc6062"
   },
   {
    "path": "src/debug/c-symbols.js",
@@ -1585,9 +1585,9 @@
   {
    "path": "src/emulator/emulator-paths.js",
    "type": "file",
-   "size": 7815,
+   "size": 7436,
    "mode": "0o644",
-   "sha256": "a5a7c52f633a3709e59a049ad1a9d1eb3910119b262b161bda61ebaeeca15324"
+   "sha256": "f5c7cd5bed2fe0c7978c109c2172d9ab5097f52ef2ae9c295646c0a89e2a236e"
   },
   {
    "path": "src/emulator/emulator-protocol.js",
@@ -1830,9 +1830,9 @@
   {
    "path": "src/preview/browser-files.js",
    "type": "file",
-   "size": 2970,
+   "size": 2950,
    "mode": "0o644",
-   "sha256": "4c35b4334ee85d288df47a0cdd6829700402e783859c642fc88c7a3addb3a727"
+   "sha256": "ad1169dca87915bb37992932d3f8f2c07687ded5612546ff607467525e3564e1"
   },
   {
    "path": "src/preview/loopback-listener.js",
@@ -1858,16 +1858,16 @@
   {
    "path": "src/preview/web-preview-captures.js",
    "type": "file",
-   "size": 23384,
+   "size": 23284,
    "mode": "0o644",
-   "sha256": "4211fb42e2fa516552a6561416316d393796b503f78bb806c426d6448dc168fa"
+   "sha256": "c24287984e3bd1ebf3e19e30e0864fa08bfcb4a42b5bb175688f3797d0adcb64"
   },
   {
    "path": "src/preview/web-preview-common.js",
    "type": "file",
-   "size": 5529,
+   "size": 5499,
    "mode": "0o644",
-   "sha256": "bf70d0c570eecd97506a173a59a7c1887e7ff1cc26ce61b6b81a61979c2ef4d5"
+   "sha256": "85a6f2c5367cc663b90f1a055504e58c27a2c3d863f0a25813c9b207edc409d8"
   },
   {
    "path": "src/preview/web-preview-flash.js",
@@ -1914,9 +1914,9 @@
   {
    "path": "src/preview/web-preview-router.js",
    "type": "file",
-   "size": 7808,
+   "size": 7774,
    "mode": "0o644",
-   "sha256": "05b89731a6cbabd2b96b2ae2ff7d6a48f176a3d0f762ca3d5a45d7e5e9decfbd"
+   "sha256": "1ee6681c4e5094bafc8bb1c555bd3e6dc8be5b3e5fb05ce461ed740c847fc8ad"
   },
   {
    "path": "src/preview/web-preview-routes.js",
@@ -1928,9 +1928,9 @@
   {
    "path": "src/preview/web-preview-states.js",
    "type": "file",
-   "size": 13932,
+   "size": 13832,
    "mode": "0o644",
-   "sha256": "7c10721de8ac58c55f501ad0cbb502418ab7de739a3d2a8fefbd27edad9190a5"
+   "sha256": "fc9eb0c560ec333b816fe997d0deff60450fe66669fc72be91ebb14a3d8a3dcd"
   },
   {
    "path": "src/preview/web-preview.js",
@@ -2586,16 +2586,16 @@
   {
    "path": "src/world/project-file-census.js",
    "type": "file",
-   "size": 12561,
+   "size": 12395,
    "mode": "0o644",
-   "sha256": "d397adb0a2a8e81209ec74eabb881d57d6b3466d125b950081223d620c117768"
+   "sha256": "a1c12c371cd0b462e1f27ee5ba8d41696d27a6052be0aaf94a000e57b6b328fd"
   },
   {
    "path": "src/world/project-world-index.js",
    "type": "file",
-   "size": 20596,
+   "size": 20443,
    "mode": "0o644",
-   "sha256": "fa46809dc0f6a570b55f0812b26c13ac77c293aa6e9bb00470b92a48eed10799"
+   "sha256": "f19c9861620201cb7c5a9b95c52df76fca947b9a2862f346ad420285ed0551df"
   },
   {
    "path": "src/world/script-graph-events.js",

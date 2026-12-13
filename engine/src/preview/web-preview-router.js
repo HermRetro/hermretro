@@ -186,8 +186,8 @@ export async function serveAsset(request, response, active) {
     const openedPath = await realpath(assetPath);
     const pathMetadata = await lstat(openedPath);
     if (
-      !pathsMatch(openedPath, assetPath, active.platform) ||
-      !isPathWithinRoot(active.status.outputRoot, openedPath, active.platform) ||
+      !pathsMatch(openedPath, assetPath) ||
+      !isPathWithinRoot(active.status.outputRoot, openedPath) ||
       pathMetadata.isSymbolicLink() ||
       metadata.dev !== pathMetadata.dev ||
       metadata.ino !== pathMetadata.ino ||

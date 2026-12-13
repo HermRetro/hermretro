@@ -8,9 +8,6 @@ export function isInside(root, candidate) {
 export function samePlatformPath(first, second) {
   return first === second;
 }
-export function configuredEnvironmentValue(name) {
-  return process.env[name];
-}
 export async function resolveExistingWithinRoot(root, input) {
   assertSafePlatformPath(input);
   const absolute = path.resolve(root, input);
