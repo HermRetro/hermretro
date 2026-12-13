@@ -12,11 +12,16 @@ enum Synthetic {
     // input watchdog detects a missing device.
     static let clockScale = CommandLine.arguments.last == "--stall" ? 1 : 4
 
+    static let limited = CommandLine.arguments.last == "--limit"
+    static let stopAt = limited ? 1024 : RecordingLimit.threshold
+
     static func main() throws {
         let args = Array(CommandLine.arguments.dropFirst())
-        guard args == ["--stdio"] || args == ["--interrupt"] || args == ["--pending"] || args == ["--stall"] || args == ["--gap"] else { exit(2) }
+        guard args.count == 1, ["--stdio", "--interrupt", "--pending", "--stall", "--gap", "--limit"].contains(args[0])
+        else { exit(2) }
         umask(0o077)
         try InventoryChecks.run()
+        if limited { try checkRecordingLimit() }
         let transport = Transport()
         let fixtures = FixtureDevices()
         fixtures.scenario = args[0]
@@ -37,6 +42,16 @@ enum Synthetic {
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.setFillColor(gray: 1, alpha: 1)
         context.fill(CGRect(x: (index % 10) * 16, y: 0, width: 16, height: height))
+        // Force the writer to flush data during a short trial, preserving
+        // the top stripe row for the independent decoder.
+        if limited, let data = context.data {
+            let pixels = data.assumingMemoryBound(to: UInt32.self)
+            var seed = UInt32(truncatingIfNeeded: index)
+            for i in width * 8..<width * height {
+                seed = 1664525 &* seed &+ 1013904223
+                pixels[i] = seed
+            }
+        }
         guard let image = context.makeImage() else { throw Failure.encoding }
         return image
     }
@@ -51,7 +66,7 @@ final class FixtureDevices: DeviceProvider {
 
     func request(_ media: String, completed: @escaping () -> Void) {
         if scenario == "--pending" { return }
-        if scenario == "--gap" { audioGap = 24 }
+        if scenario == "--gap" || scenario == "--limit" { audioGap = 24 }
         if scenario == "--stall" { stalled = true }
         if scenario == "--interrupt" { changed?(Synthetic.video) }
         completed()
@@ -82,14 +97,14 @@ final class GeneratedStream: Stream {
             do {
                 let image = try Synthetic.frame(self.index)
                 let pts = CMTime(value: Int64(self.index), timescale: 60)
-                // Exercise the independent audio callback arriving before its video.
-                if self.devices.audioGap > 0 {
-                    self.devices.audioGap -= 1
-                } else if selection.audio != nil {
-                    feed.audio(try Tone.packet(self.index))
-                }
+                // Exercise both callback orders, including a video cutoff
+                // with its matching audio still in flight.
+                let paired = selection.audio != nil && self.devices.audioGap == 0
+                if self.devices.audioGap > 0 { self.devices.audioGap -= 1 }
+                if paired && !Synthetic.limited { feed.audio(try Tone.packet(self.index)) }
                 feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
                                       subtype: kCVPixelFormatType_32BGRA))
+                if paired && Synthetic.limited { feed.audio(try Tone.packet(self.index)) }
             } catch { failed(.encoding) }
         }
         // Run the fixture slightly ahead of wall time. Its timestamps are

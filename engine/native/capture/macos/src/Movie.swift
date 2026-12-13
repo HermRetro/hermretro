@@ -136,9 +136,28 @@ final class Movie {
         return true
     }
 
+    var videoEnd: CMTime? { origin.map { $0 + elapsed } }
+
+    // The worker snapshots this endpoint when video admission closes.
+    var trailingAudioEnd: CMTime? {
+        guard audio != nil, let end = videoEnd else { return nil }
+        if let audioEnd, audioEnd >= end { return nil }
+        return end
+    }
+
+    // A size stop can be triggered by either track. Check both directions
+    // so that audio continuing after stalled video cannot qualify the clip.
+    var tracksAligned: Bool {
+        guard audio != nil else { return true }
+        guard let origin, let audioEnd else { return false }
+        return abs((audioEnd - origin - elapsed).seconds) <= Self.tolerance
+    }
+
+    private static let tolerance = 0.075
+
     // Allow a few callback intervals at the boundaries, never a stalled track.
     func covers(_ seconds: Double) -> Bool {
-        let tolerance = 0.075
+        let tolerance = Self.tolerance
         guard let origin, let firstVideo, !discontinuous, (firstVideo - origin).seconds <= tolerance,
             elapsed.seconds >= seconds - tolerance else { return false }
         guard audio != nil else { return true }
