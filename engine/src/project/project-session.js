@@ -470,7 +470,7 @@ export class ProjectSession {
       );
     }
     if (workspaceRoot === undefined) {
-      if (!path.isAbsolute(requested) || (process.platform === "win32" && !/^[A-Za-z]:[\\/]/u.test(requested))) {
+      if (!path.isAbsolute(requested)) {
         throw new GameStudioProjectError(
           "PROJECT_SELECTION_REQUIRED",
           "The first project_create destination must be an absolute path to a new directory under an existing real parent when no workspace is configured.",

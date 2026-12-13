@@ -60,13 +60,7 @@ export const DEPENDENCY_CATALOG = Object.freeze({
   },
 });
 
-export const SUPPORTED_SETUP_PLATFORMS = Object.freeze([
-  "darwin-arm64",
-  "darwin-x64",
-  "linux-arm64",
-  "linux-x64",
-  "win32-x64",
-]);
+export const SUPPORTED_SETUP_PLATFORMS = Object.freeze(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64"]);
 
 export const NODE_RELEASES = Object.freeze(
   Object.fromEntries(
@@ -108,7 +102,6 @@ export const UV_RELEASES = Object.freeze({
     "uv-x86_64-unknown-linux-gnu.tar.gz",
     "8681d8921e7d520fb368991dcf5f9c1905b80f5bf2a265a0ed085c8d8e342477",
   ),
-  "win32-x64": uv("uv-x86_64-pc-windows-msvc.zip", "df7cb9f243eae1621400d4fcf5b1b3d90f20e264ece91b64deb3b0078abca6ef"),
 });
 
 const gbdk = (archive, sha256) => ({
@@ -122,7 +115,6 @@ export const GBDK_RELEASES = Object.freeze({
   "darwin-x64": gbdk("gbdk-macos.tar.gz", "1aa549d12032d8f6509d11923bb28b1a453098f42597feb378e9a42541f8fd89"),
   "linux-arm64": gbdk("gbdk-linux-arm64.tar.gz", "31eb2235f0fdb60163d0b1e9574a022098d6069cd56606a1daca4478a46e0439"),
   "linux-x64": gbdk("gbdk-linux64.tar.gz", "d7857a5f6d135ee4c249043ca26aad9f2ec8ab5d4106d97720d404114f42605c"),
-  "win32-x64": gbdk("gbdk-win64.zip", "266854ce92e3064871c5b28cd3436cc2a6cb136af9e7cf617140108f8c1c5890"),
 });
 
 // Commit-addressed upstream archives, hashed when this catalog was prepared; the GBVM submodule is explicit.
@@ -149,7 +141,7 @@ export const SOURCE_RELEASES = Object.freeze({
 });
 
 export function bundledCompiler(target, buildFromSource) {
-  if (buildFromSource || !SUPPORTED_SETUP_PLATFORMS.includes(target) || target.startsWith("win32-")) return undefined;
+  if (buildFromSource || !SUPPORTED_SETUP_PLATFORMS.includes(target)) return undefined;
   return {
     source: "Bundled GB Studio CLI and GBVM",
     version: DEPENDENCY_CATALOG.cli.installVersion,

@@ -22,8 +22,6 @@ export const CHROMATIC_TARGETS = Object.freeze({
   "darwin-x64": "darwin-x64/bin/chromatic-cli",
   "linux-arm64-gnu": "linux-arm64-gnu/bin/chromatic-cli",
   "linux-x64-gnu": "linux-x64-gnu/bin/chromatic-cli",
-  "win32-arm64": "win32-arm64/bin/chromatic-cli.exe",
-  "win32-x64": "win32-x64/bin/chromatic-cli.exe",
 });
 export const CHROMATIC_MEMBERS = Object.freeze(
   Object.fromEntries(
@@ -79,30 +77,6 @@ export const CHROMATIC_MEMBERS = Object.freeze(
         "2791460d17ccb9c16b6d4f0072c01cd49104ea93cb6479ef697b05167a07e6a5",
         0o755,
       ],
-      [
-        "win32-arm64/THIRD_PARTY_NOTICES.txt",
-        1736104,
-        "318b0cb065a3c872662dcf43cb889b7fcd5518c0c2514bc5b69df2b95a179896",
-        0o644,
-      ],
-      [
-        "win32-arm64/bin/chromatic-cli.exe",
-        18366976,
-        "7ad15877071b74d1099608e35bb0364607fcf4f0d9dafbcfdc53097e0dce5e56",
-        0o644,
-      ],
-      [
-        "win32-x64/THIRD_PARTY_NOTICES.txt",
-        1736100,
-        "c767650bf16d087dd332f24394d7c3ec3a7f4c9bf13b281db69b7b6fdf1c125f",
-        0o644,
-      ],
-      [
-        "win32-x64/bin/chromatic-cli.exe",
-        18786816,
-        "eeddc76b11933d09564570dfc521d13251c6d4048d8190242fdd29e7fe81e51f",
-        0o644,
-      ],
     ].map(([name, size, sha256, mode]) => [name, Object.freeze({ size, sha256, mode })]),
   ),
 );
@@ -157,8 +131,8 @@ const same = (a, b) =>
 const MAX_MEMBER_BYTES = 24 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 1024 * 1024;
 
-export function chromaticDiskMode(mode, platform = process.platform) {
-  return platform === "win32" ? (mode & 0o111 ? 0o755 : 0o644) : mode & 0o777;
+export function chromaticDiskMode(mode) {
+  return mode & 0o777;
 }
 
 /** Pure target admission; no external version query, download or PATH fallback. */
@@ -226,7 +200,7 @@ function readStorageFile(filename, maximum, pin) {
     before.nlink !== 1 ||
     before.size > maximum ||
     (typeof process.getuid === "function" && before.uid !== process.getuid()) ||
-    (process.platform !== "win32" && before.mode & 0o022) ||
+    before.mode & 0o022 ||
     (pin && (before.size !== pin.size || chromaticDiskMode(before.mode) !== pin.mode))
   ) {
     throw new Error(`Unsafe or changed Chromatic storage file: ${filename}`);
@@ -277,10 +251,7 @@ function inspectChromaticBundle(baseDirectory, target) {
   function visit(relative) {
     const filename = unlinked(path.join(base, ...relative.split("/")));
     const before = lstatSync(filename);
-    if (
-      (typeof process.getuid === "function" && before.uid !== process.getuid()) ||
-      (process.platform !== "win32" && before.mode & 0o022)
-    )
+    if ((typeof process.getuid === "function" && before.uid !== process.getuid()) || before.mode & 0o022)
       throw new Error(
         `Unsafe Chromatic runtime ownership or permissions: ${filename} (mode ${(before.mode & 0o7777).toString(8)}, uid ${before.uid}, gid ${before.gid}; expected current-user ownership${typeof process.getuid === "function" ? ` uid ${process.getuid()}` : ""} and no group/other write permission)`,
       );
@@ -345,7 +316,7 @@ export function resolveChromaticRuntime(options = {}) {
     before.size <= 0 ||
     before.size > MAX_MANIFEST_BYTES ||
     (typeof process.getuid === "function" && before.uid !== process.getuid()) ||
-    (process.platform !== "win32" && before.mode & 0o022)
+    before.mode & 0o022
   ) {
     throw new Error("Unsafe Chromatic package manifest type, size, ownership or permissions.");
   }

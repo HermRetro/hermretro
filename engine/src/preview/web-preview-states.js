@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { link, lstat, mkdir, open, opendir, realpath, unlink } from "node:fs/promises";
-import { assertSafePlatformPath, isPathWithinRoot, platformPath } from "../platform.js";
+import path from "node:path";
+import { assertSafePlatformPath, isPathWithinRoot } from "../platform.js";
 import { MAX_SAVE_STATE_FILE_BYTES, parseSaveState, serializeSaveState } from "../web-annotations/save-state.js";
 import { sha256Hex } from "../shared/bytes.js";
 import { sameFile } from "../shared/files.js";
@@ -42,14 +43,10 @@ export class PreviewStateStore {
   root;
   directory;
   identity;
-  platform;
-  paths;
   constructor(options) {
-    this.platform = options.platform ?? process.platform;
-    assertSafePlatformPath(options.projectRoot, this.platform);
-    this.paths = platformPath(options.projectRoot, this.platform);
-    if (!this.paths.isAbsolute(options.projectRoot)) unsafe();
-    this.root = this.paths.resolve(options.projectRoot);
+    assertSafePlatformPath(options.projectRoot);
+    if (!path.isAbsolute(options.projectRoot)) unsafe();
+    this.root = path.resolve(options.projectRoot);
     const build = options.identity;
     if (
       !build ||
@@ -75,7 +72,7 @@ export class PreviewStateStore {
       sourceRevision: build.sourceRevision,
       cartridgeType: build.cartridgeType,
     };
-    this.directory = this.paths.join(this.root, "save-states", sha256Hex(JSON.stringify(this.identity)));
+    this.directory = path.join(this.root, "save-states", sha256Hex(JSON.stringify(this.identity)));
   }
   async list() {
     return this.serialized(async () => {
@@ -143,16 +140,12 @@ export class PreviewStateStore {
         "A saved-state ID must contain exactly 64 lowercase hexadecimal characters.",
       );
   }
-  matches(a, b) {
-    return this.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
-  }
   async directoryStat(filename, expected) {
     const before = await lstat(filename);
     if (before.isSymbolicLink() || !before.isDirectory()) unsafe();
     const canonical = await realpath(filename);
     const after = await lstat(filename);
-    if (!this.matches(canonical, filename) || !sameFile(before, after) || (expected && !sameFile(after, expected)))
-      unsafe();
+    if (canonical !== filename || !sameFile(before, after) || (expected && !sameFile(after, expected))) unsafe();
     return after;
   }
   async checkDirectories(directories) {
@@ -160,8 +153,8 @@ export class PreviewStateStore {
   }
   async directories(create) {
     const result = [{ path: this.root, stat: await this.directoryStat(this.root) }];
-    for (const filename of [this.paths.dirname(this.directory), this.directory]) {
-      if (!isPathWithinRoot(this.root, filename, this.platform)) unsafe();
+    for (const filename of [path.dirname(this.directory), this.directory]) {
+      if (!isPathWithinRoot(this.root, filename)) unsafe();
       await this.checkDirectories(result);
       let stat;
       try {
@@ -217,7 +210,7 @@ export class PreviewStateStore {
       if (candidate.stat.nlink !== 1 || (process.getuid && candidate.stat.uid !== process.getuid())) continue;
       const current = await this.readState(candidate.metadata.id, directories);
       if (!current || current.stat.nlink !== 1 || !sameVersion(current.stat, candidate.stat)) continue;
-      const filename = this.paths.join(this.directory, `${candidate.metadata.id}.gbstate.json`);
+      const filename = path.join(this.directory, `${candidate.metadata.id}.gbstate.json`);
       await this.checkDirectories(directories);
       try {
         const named = await this.namedFile(filename);
@@ -234,8 +227,8 @@ export class PreviewStateStore {
       stat.isSymbolicLink() ||
       !stat.isFile() ||
       (expected && !sameFile(stat, expected)) ||
-      !this.matches(await realpath(filename), filename) ||
-      !isPathWithinRoot(this.directory, filename, this.platform)
+      (await realpath(filename)) !== filename ||
+      !isPathWithinRoot(this.directory, filename)
     )
       unsafe();
     return stat;
@@ -250,14 +243,11 @@ export class PreviewStateStore {
     }
   }
   async readExistingState(id, directories) {
-    const filename = this.paths.join(this.directory, `${id}.gbstate.json`);
+    const filename = path.join(this.directory, `${id}.gbstate.json`);
     let named = await this.namedFile(filename);
     if (!Number.isSafeInteger(named.size) || named.size < 1 || named.size > MAX_SAVE_STATE_FILE_BYTES) return null;
     await this.checkDirectories(directories);
-    const handle = await open(
-      filename,
-      constants.O_RDONLY | (this.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK),
-    );
+    const handle = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     let text;
     try {
       const before = await handle.stat();
@@ -300,15 +290,12 @@ export class PreviewStateStore {
     }
   }
   async publish(id, text, directories) {
-    const temporary = this.paths.join(this.directory, `.${id}.${randomUUID()}.tmp`);
-    const filename = this.paths.join(this.directory, `${id}.gbstate.json`);
+    const temporary = path.join(this.directory, `.${id}.${randomUUID()}.tmp`);
+    const filename = path.join(this.directory, `${id}.gbstate.json`);
     await this.checkDirectories(directories);
     const handle = await open(
       temporary,
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        (this.platform === "win32" ? 0 : constants.O_NOFOLLOW),
+      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
       0o600,
     );
     let owned;
@@ -339,18 +326,16 @@ export class PreviewStateStore {
         if (leftover && sameFile(leftover, owned) && !leftover.isSymbolicLink()) await unlink(temporary);
       }
     }
-    if (this.platform !== "win32") {
-      const parent = await open(this.directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
-      try {
-        if (!sameFile(await parent.stat(), directories.at(-1).stat)) unsafe();
-        await parent.sync();
-      } finally {
-        await parent.close();
-      }
+    const parent = await open(this.directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    try {
+      if (!sameFile(await parent.stat(), directories.at(-1).stat)) unsafe();
+      await parent.sync();
+    } finally {
+      await parent.close();
     }
   }
   async serialized(operation) {
-    const key = this.platform === "win32" ? this.directory.toLowerCase() : this.directory;
+    const key = this.directory;
     const current = (queues.get(key) ?? Promise.resolve()).then(operation);
     const settled = current.then(
       () => {},

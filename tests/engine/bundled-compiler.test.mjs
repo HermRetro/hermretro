@@ -22,17 +22,14 @@ test("plans select the bundled compiler on Linux and macOS and preserve standalo
   const root = await folder(t);
   const args = ["plan", "--components", "build", "--root", root];
   const detect = async () => ({ roots: {}, components: [{ id: "cli", status: "ready" }] });
-  for (const target of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"]) {
+  for (const target of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"]) {
     const [platform, arch] = target.split("-");
     const plan = async (...flags) => (await runSetup([...args, ...flags], { detect, platform, arch }))
       .components.find((item) => item.id === "cli");
     const normal = await plan();
     assert.equal(normal.action, "reuse-after-check");
-    if (platform === "win32") assert.deepEqual(normal.sources, Object.values(SOURCE_RELEASES));
-    else {
-      assert.equal(normal.sources.length, 1);
-      assert.equal(normal.sources[0].archive, "gb-studio-4.3.2.tar.gz");
-    }
+    assert.equal(normal.sources.length, 1);
+    assert.equal(normal.sources[0].archive, "gb-studio-4.3.2.tar.gz");
     const explicit = await plan("--build-from-source");
     assert.equal(explicit.action, "rebuild-from-source");
     assert.deepEqual(explicit.sources, Object.values(SOURCE_RELEASES));

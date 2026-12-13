@@ -65,10 +65,7 @@ export async function nativeImportPath(root, relative, mustExist = false) {
 }
 export async function readNativeImportSnapshot(root, relative, maximum) {
   const absolute = await nativeImportPath(root, relative, true);
-  const handle = await open(
-    absolute,
-    constants.O_RDONLY | (process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK),
-  );
+  const handle = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const before = await handle.stat({ bigint: true });
     if (!before.isFile() || before.nlink !== 1n || before.size < 1n || before.size > BigInt(maximum))
@@ -224,10 +221,7 @@ export async function rollbackNativeImportFile(root, relative, expected) {
       named.size === BigInt(expected.size) &&
       (expected.mode === undefined || Number(named.mode & 4095n) === expected.mode);
     if (owned) {
-      const handle = await open(
-        captured,
-        constants.O_RDONLY | (process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK),
-      );
+      const handle = await open(captured, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
         const info = await handle.stat({ bigint: true });
         const bytes = Buffer.alloc(expected.size + 1);

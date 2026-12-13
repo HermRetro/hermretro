@@ -53,14 +53,8 @@ const UNSAFE_ENV = new Set([
   "__PSLOCKDOWNPOLICY",
 ]);
 
-function environmentValue(environment, name, platform) {
-  if (platform !== "win32") return environment[name] || undefined;
-  const values = Object.entries(environment)
-    .filter(([key, value]) => key.toUpperCase() === name.toUpperCase() && value !== undefined)
-    .map(([, value]) => value);
-  if (new Set(values).size > 1)
-    throw new TypeError(`Conflicting case-insensitive Windows environment values exist for ${name}.`);
-  return values[0] || undefined;
+function environmentValue(environment, name) {
+  return environment[name] || undefined;
 }
 
 function absolute(candidate, label) {
@@ -71,20 +65,6 @@ function absolute(candidate, label) {
     !path.isAbsolute(candidate)
   ) {
     throw new TypeError(`${label} must be an absolute path without control characters.`);
-  }
-  if (
-    process.platform === "win32" &&
-    (/^[\\/]{2}/u.test(candidate) ||
-      candidate
-        .split(/[\\/]+/u)
-        .some(
-          (part, index) =>
-            (part.includes(":") && !(index === 0 && /^[a-z]:$/iu.test(part))) ||
-            /[. ]$/u.test(part) ||
-            /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(part),
-        ))
-  ) {
-    throw new TypeError(`${label} must not contain a Windows network, device, stream, or ambiguous alias.`);
   }
   return path.resolve(candidate);
 }
@@ -126,12 +106,12 @@ async function toolchainOwner(candidate) {
   }
 }
 
-async function regular(candidate, root, executable = false, platform = process.platform) {
+async function regular(candidate, root, executable = false) {
   const canonical = await realpath(candidate);
   if (root && !within(root, canonical)) throw new Error("A dependency file resolves outside its selected root.");
   const metadata = await stat(canonical);
   if (!metadata.isFile() || metadata.size === 0) throw new Error("A dependency file must be a nonempty regular file.");
-  if (executable) await access(candidate, platform === "win32" ? constants.F_OK : constants.X_OK);
+  if (executable) await access(candidate, constants.X_OK);
   return canonical;
 }
 
@@ -205,9 +185,9 @@ function compatible(id, detected, requiredVersion) {
   }
 }
 
-function nextStep(id, roots, platform = process.platform) {
+function nextStep(id, roots) {
   if (id === "node")
-    return `Use Node.js 22 or newer; on Windows, the packaged setup bootstrap provisions a compatible one under ${roots.nodeRoot}. Selecting or activating a different bound executable is separate.`;
+    return `Use Node.js 22 or newer. Selecting or activating a different bound executable is separate.`;
   if (id === "runtime")
     return `The engine is bundled: check the engine installation at ${roots.runtimeRoot}, or point the runtime root at a valid bundled engine.`;
   if (id === "desktop")
@@ -217,15 +197,11 @@ function nextStep(id, roots, platform = process.platform) {
     : ["cli", "gbdk"].includes(id)
       ? "build"
       : id;
-  return `Run ${platform === "win32" ? "& " : ""}${quote(process.execPath, platform)} ${quote(path.join(roots.packageRoot, "scripts", "setup.mjs"), platform)} plan --root ${quote(roots.setupRoot, platform)} --components ${group}. Review the plan before apply; existing bound roots are inspection-only.`;
+  return `Run ${quote(process.execPath)} ${quote(path.join(roots.packageRoot, "scripts", "setup.mjs"))} plan --root ${quote(roots.setupRoot)} --components ${group}. Review the plan before apply; existing bound roots are inspection-only.`;
 }
 
-function quote(value, platform) {
-  return (
-    "'" +
-    (platform === "win32" ? value.replace(/['\u2018\u2019\u201a\u201b]/g, "$&$&") : value.replaceAll("'", "'\\''")) +
-    "'"
-  );
+function quote(value) {
+  return "'" + value.replaceAll("'", "'\\''") + "'";
 }
 
 function component(id, roots, provenance, platform) {
@@ -278,13 +254,11 @@ async function resolveRoots(options, environment, platform) {
   const selectedSetup =
     options.setupRoot ?? supplied.setupRoot ?? environmentValue(environment, "GB_STUDIO_SETUP_ROOT", platform);
   const explicitSetup = selectedSetup !== undefined;
-  const home = environmentValue(environment, platform === "win32" ? "USERPROFILE" : "HOME", platform) ?? os.homedir();
+  const home = environmentValue(environment, "HOME") ?? os.homedir();
   const dataRoot =
     platform === "darwin"
       ? path.join(home, "Library", "Application Support")
-      : platform === "win32"
-        ? (environmentValue(environment, "LOCALAPPDATA", platform) ?? path.join(home, "AppData", "Local"))
-        : (environmentValue(environment, "XDG_DATA_HOME", platform) ?? path.join(home, ".local", "share"));
+      : (environmentValue(environment, "XDG_DATA_HOME") ?? path.join(home, ".local", "share"));
   const setupRoot = await directory(selectedSetup ?? path.join(dataRoot, "modretro-chromatic"), "Setup root");
   const bound = (name) => (explicitSetup ? undefined : environmentValue(environment, name, platform));
   const selectedRuntime = options.runtimeRoot ?? supplied.runtimeRoot ?? bound("GB_STUDIO_RUNTIME_ROOT");
@@ -422,18 +396,10 @@ async function detectRuntime(result, context) {
   });
 }
 
-function cliCandidates(root, platform) {
+function cliCandidates(root) {
   const vendor = path.join(root, ".local", "vendor", "gb-studio");
   const apps = path.join(root, ".local", "apps");
-  const directories =
-    platform === "win32"
-      ? [
-          vendor,
-          path.join(apps, "GB Studio", "resources", "app"),
-          path.join(apps, "GB Studio", "win-unpacked", "resources", "app"),
-        ]
-      : [vendor, path.join(apps, "GB Studio.app", "Contents", "Resources", "app")];
-  return directories.map((directory) => ({
+  return [vendor, path.join(apps, "GB Studio.app", "Contents", "Resources", "app")].map((directory) => ({
     directory,
     executable: path.join(directory, "out", "cli", "gb-studio-cli.js"),
   }));
@@ -464,12 +430,7 @@ async function detectCli(result, context) {
     await object(path.join(cliRoot, "appData", "engine", "engine.json"), root);
     await regular(path.join(cliRoot, "appData", "engine", "gbvm", "include", "vm.h"), root);
     const compilerRoot = path.join(cliRoot, "buildTools", `${context.platform}-${context.arch}`, "gbdk");
-    await regular(
-      path.join(compilerRoot, "bin", context.platform === "win32" ? "lcc.exe" : "lcc"),
-      root,
-      true,
-      context.platform,
-    );
+    await regular(path.join(compilerRoot, "bin", "lcc"), root, true);
     const header = await boundedText(path.join(compilerRoot, "include", "gbdk", "version.h"), root, 64 * 1024);
     if (!/^\s*#\s*define\s+__GBDK_VERSION\s+450(?:\s|$)/mu.test(header))
       throw new Error("The CLI's embedded GBDK version metadata is incompatible.");
@@ -500,10 +461,8 @@ async function detectCli(result, context) {
         );
         result.nextSteps = [
           packaged
-            ? nextStep("cli", context.roots, context.platform)
-            : context.platform === "win32"
-              ? `Compile the CLI in ${cliRoot} again, without --use-existing, from PowerShell: Set-Location -LiteralPath ${quote(context.roots.packageRoot, "win32")}; $env:GB_STUDIO_TOOLCHAIN_ROOT = ${quote(context.roots.toolchainRoot, "win32")}; & ${quote(process.execPath, "win32")} ${quote(path.join(context.roots.packageRoot, "scripts", "setup-compiler.mjs"), "win32")}`
-              : `${nextStep("cli", context.roots, context.platform)} The engine keeps the CLI in ${cliRoot} until GB_STUDIO_TOOLCHAIN_ROOT names the toolchain folder that setup prepared.`,
+            ? nextStep("cli", context.roots)
+            : `${nextStep("cli", context.roots)} The engine keeps the CLI in ${cliRoot} until GB_STUDIO_TOOLCHAIN_ROOT names the toolchain folder that setup prepared.`,
         ];
       }
     }
@@ -512,12 +471,11 @@ async function detectCli(result, context) {
 
 async function detectGbdk(result, context) {
   const root = context.roots.toolchainRoot;
-  const executable = (name) =>
-    path.join(root, ".local", "gbdk", "bin", context.platform === "win32" ? `${name}.exe` : name);
+  const executable = (name) => path.join(root, ".local", "gbdk", "bin", name);
   result.path = executable("lcc");
   await detectFile(result, async () => {
-    await regular(result.path, root, true, context.platform);
-    await regular(executable("png2asset"), root, true, context.platform);
+    await regular(result.path, root, true);
+    await regular(executable("png2asset"), root, true);
     const header = path.join(root, ".local", "gbdk", "include", "gbdk", "version.h");
     const source = await boundedText(header, root, 64 * 1024);
     const encoded = source.match(/^\s*#\s*define\s+__GBDK_VERSION\s+(\d{3})(?:\s|$)/mu)?.[1];
@@ -531,23 +489,15 @@ async function detectGbdk(result, context) {
 }
 
 async function pythonMetadata(result, context) {
-  const windows = context.platform === "win32";
   result.path = absolute(
-    context.pythonPath ??
-      path.join(
-        context.roots.toolchainRoot,
-        ".local",
-        "pyboy-venv",
-        windows ? "Scripts" : "bin",
-        windows ? "python.exe" : "python",
-      ),
+    context.pythonPath ?? path.join(context.roots.toolchainRoot, ".local", "pyboy-venv", "bin", "python"),
     "Python executable",
   );
   context.pythonPath = result.path;
   context.venvRoot = path.dirname(path.dirname(result.path));
   await detectFile(result, async () => {
     // Keep the venv's invocation path: its realpath, the base interpreter, would change package selection.
-    await regular(result.path, undefined, true, context.platform);
+    await regular(result.path, undefined, true);
     const configPath = path.join(context.venvRoot, "pyvenv.cfg");
     const config = await boundedText(configPath, context.venvRoot, 64 * 1024);
     if (/^\s*include-system-site-packages\s*=\s*true\s*$/imu.test(config))
@@ -576,10 +526,7 @@ async function pythonMetadata(result, context) {
 async function distributionMetadata(result, context) {
   const id = result.id;
   const minor = (context.pythonVersion ?? DEPENDENCY_CATALOG.python.requiredVersion).split(".").slice(0, 2).join(".");
-  const site =
-    context.platform === "win32"
-      ? path.join(context.venvRoot, "Lib", "site-packages")
-      : path.join(context.venvRoot, "lib", `python${minor}`, "site-packages");
+  const site = path.join(context.venvRoot, "lib", `python${minor}`, "site-packages");
   result.path = site;
   await detectFile(result, async () => {
     const matches = [];
@@ -618,19 +565,10 @@ async function distributionMetadata(result, context) {
 async function detectDesktop(result, context) {
   const root = context.roots.toolchainRoot;
   const apps = path.join(root, ".local", "apps");
-  const windows = path.join(apps, "GB Studio");
   const candidates =
     context.platform === "darwin"
       ? [path.join(apps, "GB Studio.app")]
-      : context.platform === "win32"
-        ? [
-            path.join(windows, "GB Studio-win32-x64", "gb-studio.exe"),
-            path.join(windows, "gb-studio.exe"),
-            path.join(windows, "GB Studio.exe"),
-            path.join(windows, "win-unpacked", "GB Studio.exe"),
-            path.join(windows, "app", "GB Studio.exe"),
-          ]
-        : [path.join(apps, "gb-studio-linux.AppImage"), path.join(apps, "gb-studio-linux-arm64.AppImage")];
+      : [path.join(apps, "gb-studio-linux.AppImage"), path.join(apps, "gb-studio-linux-arm64.AppImage")];
   result.path = await firstPresent(candidates);
   await detectFile(result, async () => {
     if (context.platform === "darwin") {
@@ -641,24 +579,15 @@ async function detectDesktop(result, context) {
       detected(result, value, `Desktop Info.plist: ${plist}; application was not launched.`);
     } else {
       await regular(result.path, root);
-      const metadata =
-        context.platform === "win32"
-          ? await optionalObject(path.join(path.dirname(result.path), "resources", "app", "package.json"), root)
-          : undefined;
-      if (metadata) {
-        detected(result, metadata.version, "Extracted desktop package version; application was not launched.");
-        return;
-      }
       const receipt = await optionalObject(
         path.join(context.roots.setupRoot, "receipts", "desktop.json"),
         context.roots.setupRoot,
       );
-      const expectedDestination = context.platform === "win32" ? windows : result.path;
       if (
         !receipt ||
         receipt.owner !== "codex-gb-studio-setup" ||
         receipt.id !== "desktop" ||
-        receipt.destination !== expectedDestination ||
+        receipt.destination !== result.path ||
         !["prepared", "ready"].includes(receipt.status)
       )
         throw new Error("Desktop exists but has no compatible passive version metadata; app.asar is not a CLI.");
@@ -668,14 +597,9 @@ async function detectDesktop(result, context) {
 }
 
 async function detectUv(result, context) {
-  result.path = path.join(
-    context.roots.setupRoot,
-    "uv",
-    `${context.platform}-${context.arch}`,
-    context.platform === "win32" ? "uv.exe" : "uv",
-  );
+  result.path = path.join(context.roots.setupRoot, "uv", `${context.platform}-${context.arch}`, "uv");
   await detectFile(result, async () => {
-    await regular(result.path, context.roots.setupRoot, true, context.platform);
+    await regular(result.path, context.roots.setupRoot, true);
     const receipt = await object(path.join(context.roots.setupRoot, "receipts", "uv.json"), context.roots.setupRoot);
     if (
       receipt.owner !== "codex-gb-studio-setup" ||
@@ -759,15 +683,9 @@ export async function detectDependencies(options = {}) {
 
 async function probeEnvironment(context) {
   const output = {};
-  const aliases = new Map();
   for (const [key, value] of Object.entries(context.environment)) {
     if (value === undefined) continue;
     const normalized = key.toUpperCase();
-    if (context.platform === "win32") {
-      if (aliases.has(normalized) && aliases.get(normalized) !== value)
-        throw new TypeError(`Conflicting case-insensitive Windows environment values exist for ${key}.`);
-      aliases.set(normalized, value);
-    }
     if (
       UNSAFE_ENV.has(normalized) ||
       normalized.startsWith("UV_") ||
@@ -776,20 +694,6 @@ async function probeEnvironment(context) {
     )
       continue;
     output[key] = value;
-  }
-  if (context.platform === "win32") {
-    const systemRoot = environmentValue(context.environment, "SystemRoot", "win32");
-    if (!systemRoot) throw new TypeError("Windows probes require a trusted absolute SystemRoot.");
-    const requested = absolute(systemRoot, "Windows SystemRoot");
-    const canonical = await realpath(requested);
-    if (canonical !== requested || (await lstat(requested)).isSymbolicLink())
-      throw new TypeError("Windows SystemRoot must not resolve through a redirected path.");
-    const command = path.join(canonical, "System32", "cmd.exe");
-    if ((await regular(command, canonical)) !== command || (await lstat(command)).isSymbolicLink())
-      throw new TypeError("Windows SystemRoot requires a real System32/cmd.exe.");
-    for (const key of Object.keys(output)) if (key.toUpperCase() === "SYSTEMROOT") delete output[key];
-    output.SystemRoot = canonical;
-    output.COMSPEC = command;
   }
   return output;
 }
@@ -815,7 +719,7 @@ async function executeProbe(command, args, options) {
       label: "Dependency probe",
       timeoutMs: 10_000,
       maxOutputBytes: MAX_PROBE_BYTES,
-      platform: os.type() === "Windows_NT" ? "win32" : os.type() === "Darwin" ? "darwin" : "linux",
+      platform: os.type() === "Darwin" ? "darwin" : "linux",
     });
     return {
       status: result.outputTruncated ? "fail" : "pass",

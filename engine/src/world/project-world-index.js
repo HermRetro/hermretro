@@ -39,7 +39,6 @@ export class ProjectWorldIndex {
   coverage = EMPTY_COVERAGE;
   #requestedPath;
   #watcherFactory;
-  #platform;
   #reviewedCustomEvents;
   #toolchainRoot;
   #compilerObservation;
@@ -76,7 +75,6 @@ export class ProjectWorldIndex {
   constructor(projectPath, selectionGeneration = 0, options = {}) {
     this.#requestedPath = path.resolve(projectPath);
     this.#watcherFactory = options.watcherFactory ?? watchProjectTree;
-    this.#platform = options.platform ?? process.platform;
     this.#reviewedCustomEvents = options.reviewedCustomEvents ?? REVIEWED_CUSTOM_EVENTS;
     this.#toolchainRoot = options.toolchainRoot;
     this.projectPath = this.#requestedPath;
@@ -84,7 +82,7 @@ export class ProjectWorldIndex {
       ? path.dirname(this.#requestedPath)
       : this.#requestedPath;
     this.selectionGeneration = selectionGeneration;
-    this.#census = new ProjectFileCensus(this.projectRoot, this.projectPath, this.#platform, this.#counters);
+    this.#census = new ProjectFileCensus(this.projectRoot, this.projectPath, this.#counters);
   }
   async ensureFresh() {
     if (this.#state === "disposed")
@@ -235,15 +233,10 @@ export class ProjectWorldIndex {
   async noteCommittedPaths(paths) {
     await this.ensureFresh();
     for (const candidate of paths) {
-      assertWithinProject(this.projectRoot, candidate, this.#platform);
-      const platformCandidate = this.#platform === "win32" ? candidate.replace(/\\/g, path.sep) : candidate;
-      const absolute = path.isAbsolute(platformCandidate)
-        ? platformCandidate
-        : path.join(this.projectRoot, platformCandidate);
-      assertWithinProject(this.projectRoot, absolute, this.#platform);
-      const relative = this.#census.canonicalRelativePath(
-        projectRelativePath(this.projectRoot, absolute, this.#platform),
-      );
+      assertWithinProject(this.projectRoot, candidate);
+      const absolute = path.isAbsolute(candidate) ? candidate : path.join(this.projectRoot, candidate);
+      assertWithinProject(this.projectRoot, absolute);
+      const relative = this.#census.canonicalRelativePath(projectRelativePath(this.projectRoot, absolute));
       if (this.#census.isObserved(relative)) this.#census.dirty.add(relative);
     }
     if (this.#census.dirty.size > 0) await this.#refreshDirty();
@@ -283,20 +276,8 @@ export class ProjectWorldIndex {
     return this.#snapshot;
   }
   async #initialize() {
-    let discovery = await discoverProject(this.#requestedPath);
+    const discovery = await discoverProject(this.#requestedPath);
     this.projectRoot = discovery.projectRoot;
-    if (this.#platform === "win32") {
-      const canonicalDescriptor = await realpath(discovery.projectPath);
-      assertWithinProject(this.projectRoot, canonicalDescriptor, this.#platform);
-      if (!this.#census.pathsMatch(canonicalDescriptor, discovery.projectPath)) {
-        throw new GameStudioProjectError(
-          "STALE_PROJECT",
-          "The selected native game project descriptor changed during collection",
-          discovery.projectPath,
-        );
-      }
-      discovery = { ...discovery, projectPath: canonicalDescriptor };
-    }
     this.#discovery = discovery;
     this.projectPath = discovery.projectPath;
     this.#census.root = this.projectRoot;

@@ -47,7 +47,7 @@ function owned(filename, stat, directory) {
     (directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1) ||
     realpathSync(filename) !== path.resolve(filename) ||
     (process.getuid && stat.uid !== process.getuid()) ||
-    (process.platform !== "win32" && (stat.mode & 0o777) !== (directory ? 0o700 : 0o600))
+    (stat.mode & 0o777) !== (directory ? 0o700 : 0o600)
   ) {
     throw new Error(`Unsafe Chromatic operation journal identity: ${filename}`);
   }
@@ -107,7 +107,7 @@ function createDirectory(parent, name) {
     parentStat.isSymbolicLink() ||
     realpathSync(parent) !== parent ||
     (process.getuid && parentStat.uid !== process.getuid()) ||
-    (process.platform !== "win32" && parentStat.mode & 0o022)
+    parentStat.mode & 0o022
   )
     throw new Error("Chromatic state parent must be an owned canonical directory");
   const target = path.join(parent, name);

@@ -13,11 +13,9 @@ import { assertRecordingPackageProtection, validateInteger } from "./emulator-va
 const RECORDING_FOLDERS = ["playtests", "playtest-runs"];
 export class EmulatorPaths {
   projectRoot;
-  #platform;
   #maintenance;
-  constructor(projectRoot, platform, maintenance) {
+  constructor(projectRoot, _platform, maintenance) {
     this.projectRoot = projectRoot;
-    this.#platform = platform;
     this.#maintenance = maintenance;
   }
   resolve(path, options) {
@@ -25,7 +23,7 @@ export class EmulatorPaths {
       throw new EmulatorError("An emulator ROM or output path must be a non-empty string");
     }
     try {
-      assertSafePlatformPath(path, this.#platform);
+      assertSafePlatformPath(path);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       throw new EmulatorError(`The emulator path is not safe: ${reason}`, { cause: error });
@@ -55,7 +53,7 @@ export class EmulatorPaths {
         cause: error,
       });
     }
-    if (!isPathWithinRoot(this.projectRoot, resolvedPath, this.#platform)) {
+    if (!isPathWithinRoot(this.projectRoot, resolvedPath)) {
       throw new EmulatorError(`The emulator path must remain inside ${this.projectRoot}`);
     }
     return resolvedPath;
@@ -89,11 +87,7 @@ export class EmulatorPaths {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
     }
     const canonicalRoot = this.resolve(lexicalRoot, { existing: false });
-    // Equal by the selected platform's drive, separator and case rules; never bless a redirected packaged directory.
-    if (
-      !isPathWithinRoot(lexicalRoot, canonicalRoot, this.#platform) ||
-      !isPathWithinRoot(canonicalRoot, lexicalRoot, this.#platform)
-    ) {
+    if (!isPathWithinRoot(lexicalRoot, canonicalRoot) || !isPathWithinRoot(canonicalRoot, lexicalRoot)) {
       throw new EmulatorError(
         "The top-level artifacts directory must not be a symbolic link, junction, or redirected path",
       );
@@ -107,14 +101,10 @@ export class EmulatorPaths {
     );
     if (
       this.#maintenance.isArchived(outputPath) ||
-      isPathWithinRoot(resolve(this.projectRoot, "artifacts", ".recording-access"), outputPath, this.#platform)
+      isPathWithinRoot(resolve(this.projectRoot, "artifacts", ".recording-access"), outputPath)
     )
       throw refused;
-    for (
-      let folder = dirname(outputPath);
-      isPathWithinRoot(this.projectRoot, folder, this.#platform);
-      folder = dirname(folder)
-    ) {
+    for (let folder = dirname(outputPath); isPathWithinRoot(this.projectRoot, folder); folder = dirname(folder)) {
       if (existsSync(resolve(folder, "recording.json")) || existsSync(resolve(folder, ".recording-archive.json")))
         throw refused;
       if (folder === this.projectRoot) break;
@@ -151,7 +141,7 @@ export class EmulatorPaths {
     const parent = dirname(outputPath);
     const allowed = RECORDING_FOLDERS.some((name) => {
       const folder = resolve(this.projectRoot, "artifacts", name);
-      return isPathWithinRoot(folder, parent, this.#platform) && isPathWithinRoot(parent, folder, this.#platform);
+      return isPathWithinRoot(folder, parent) && isPathWithinRoot(parent, folder);
     });
     if (!allowed)
       throw new EmulatorError(
@@ -160,17 +150,17 @@ export class EmulatorPaths {
   }
   // Inside the recording or the artifacts folder, never from an archived recording, whose bytes stay as they are.
   assertClipDestination(recordingRoot, outputPath) {
-    if (isPathWithinRoot(resolve(this.projectRoot, "artifacts", ".recording-access"), outputPath, this.#platform))
+    if (isPathWithinRoot(resolve(this.projectRoot, "artifacts", ".recording-access"), outputPath))
       throw new EmulatorError("Clips must not be written inside artifacts/.recording-access");
     if (this.#maintenance.isArchived(recordingRoot))
       throw new EmulatorError(
         "Restore an archived recording before creating derived clips; archive bytes are immutable",
       );
-    if (isPathWithinRoot(recordingRoot, outputPath, this.#platform)) {
+    if (isPathWithinRoot(recordingRoot, outputPath)) {
       assertRecordingPackageProtection(recordingRoot);
     } else {
       const generatedRoot = this.artifactsRoot();
-      if (!isPathWithinRoot(generatedRoot, outputPath, this.#platform)) {
+      if (!isPathWithinRoot(generatedRoot, outputPath)) {
         throw new EmulatorError(
           "Clips must be written inside their recording directory or the authorized artifacts directory",
         );

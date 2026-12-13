@@ -29,35 +29,11 @@ export function operationSnapshot(operation, sessionId) {
       const elevation = isObject(launch?.elevation) ? launch.elevation : undefined;
       return {
         command: command.args[0],
-        scope:
-          elevation?.method === "windows-run-as"
-            ? "os-broker"
-            : elevation?.method === "polkit"
-              ? "polkit-or-vendor"
-              : launch
-                ? "vendor"
-                : "unobserved",
+        scope: elevation?.method === "polkit" ? "polkit-or-vendor" : launch ? "vendor" : "unobserved",
         ...(launch?.pid !== undefined ? { pid: launch.pid } : {}),
         ...(command.process?.exit ? { exit: command.process.exit } : {}),
         ...(command.process?.close ? { close: command.process.close } : {}),
         ...(command.processStart ? { processStart: command.processStart } : {}),
-        ...(elevation?.method === "windows-run-as"
-          ? {
-              vendor: {
-                scope: "os-broker-observation",
-                closure: command.elevatedClosure ?? "unresolved",
-                ...(command.elevatedClosure === "vendor-exit-observed"
-                  ? {
-                      pid: command.elevationResponse?.vendorPid,
-                      exitCode: command.elevationResponse?.vendorExitCode,
-                      exitObservedAt: command.elevationResponse?.exitObservedAt,
-                    }
-                  : {}),
-                stdout: "unobserved",
-                stderr: "unobserved",
-              },
-            }
-          : {}),
       };
     }),
   });

@@ -16,7 +16,6 @@ import {
 } from "./c-game-fixture.mjs";
 
 const PROMPTLY_MS = 15_000;
-const NO_PIPES = process.platform === "win32" && "Windows has no named pipes that mkfifo makes";
 
 /** `build`, failed if it has not ended within PROMPTLY_MS; `pipe` is then opened for writing, which ends a wait to
  * open it for reading. */
@@ -257,7 +256,7 @@ for (const directive of [".incbin", ".include"]) {
       [" after a compile error", { "src/a.c": "FAIL broken\n" }, ""],
       [" when its own compile failed", {}, "FAIL broken\n"],
     ]) {
-      test(`a ${directive} of a named pipe outside the game by ${how} is refused at once${when}`, { skip: NO_PIPES }, async (t) => {
+      test(`a ${directive} of a named pipe outside the game by ${how} is refused at once${when}`, async (t) => {
         const pipe = await outsidePipe(t);
         const { result, refusal } = await refused(t, { ...earlier, "src/b.s": `${own}\t${directive} "${named(pipe)}"\n` }, pipe);
         assert.deepEqual(located(refusal), { resourcePath: "src/b.s", line: own ? 2 : 1, file: named(pipe) });
@@ -292,7 +291,7 @@ for (const [stop, code, cancelled, options] of [
     return { timeoutMs: 60_000 };
   }],
 ]) {
-  test(`${stop} while what a compile read is checked ends the build before the next file, as a stopped command`, { skip: NO_PIPES }, async (t) => {
+  test(`${stop} while what a compile read is checked ends the build before the next file, as a stopped command`, async (t) => {
     const pipe = await outsidePipe(t);
     const files = { "src/a.s": '\t.include "inc/b.inc"\n', "src/inc/b.inc": `\t.incbin "${pipe}"\n`, "src/z.c": "int z;\n" };
     const { game, result } = await rebuilt(t, files, { options: options(t), pipe });

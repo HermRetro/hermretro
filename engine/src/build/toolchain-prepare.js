@@ -1,13 +1,12 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { readPlatformEnvironmentVariable } from "../platform.js";
 /** Keep installation in the packaged setup manager: it owns locks, provenance and cancellation. */
 export async function prepareToolchain(packageRoot, components, options = {}) {
   const environment = options.environment ?? process.env;
   const moduleUrl = pathToFileURL(path.join(packageRoot, "scripts/setup.mjs")).href;
   const run = options.run ?? (await import(moduleUrl)).runSetup;
   const args = ["--components", [...new Set(components)].join(","), "--json"];
-  const boundRoot = readPlatformEnvironmentVariable(environment, "GB_STUDIO_TOOLCHAIN_ROOT");
+  const boundRoot = environment.GB_STUDIO_TOOLCHAIN_ROOT;
   const context = {
     packageRoot,
     environment,

@@ -1,5 +1,4 @@
 import { MAX_PATH_SEGMENTS, PLAYER_MOUNT, ANNOTATION_MOUNT } from "./web-preview-common.js";
-import { assertSafePlatformPath } from "../platform.js";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { PreviewStateStore } from "./web-preview-states.js";
@@ -61,7 +60,7 @@ const DEVICE_IMAGES = [
 ].map((color) => `chromatic-${color}.webp`);
 export const deviceArtworkFile = (filename) => filename.replace(/^chromatic-([a-z0-9-]+)\.(webp|png)$/, "$1/skin.$2");
 const MAX_DEVICE_IMAGE_BYTES = 3 * 1024 * 1024;
-function annotationContext(options, platform) {
+function annotationContext(options) {
   if (typeof options !== "object" || options === null) throw new Error("Annotations require their options.");
   const { romPath, romSha256, sourceRevision } = options;
   if (
@@ -70,14 +69,12 @@ function annotationContext(options, platform) {
     romPath.length > 1024 ||
     /[\\:%?#\u0000-\u001f]/u.test(romPath) ||
     path.posix.isAbsolute(romPath) ||
-    path.win32.isAbsolute(romPath) ||
     romPath.split("/").length > MAX_PATH_SEGMENTS ||
     romPath.split("/").some((part) => !part || part.startsWith(".") || part.length > 255) ||
     !/\.(?:gb|gbc)$/iu.test(romPath)
   ) {
     throw new Error("Annotation ROM path must name a web-export-relative .gb or .gbc file.");
   }
-  if (platform === "win32") assertSafePlatformPath(romPath, platform);
   if (typeof romSha256 !== "string" || !/^[a-f0-9]{64}$/iu.test(romSha256)) {
     throw new Error("Annotations require the exported ROM SHA-256.");
   }
@@ -96,7 +93,7 @@ export async function prepareAnnotations(
   deviceCaptureAvailability,
 ) {
   const context = {
-    ...annotationContext(options, platform),
+    ...annotationContext(options),
     ...(options.projectRoot ? { playerPath: PLAYER_MOUNT } : {}),
   };
   if (scripts === undefined) throw new Error("Annotations require a trusted compiled assets directory.");

@@ -35,7 +35,7 @@ import {
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_TIMEOUT_MS = 600_000;
 function runtimeOptions() {
-  return { platform: process.platform, rename, retryDelayMs: 20 };
+  return { platform: process.platform, rename };
 }
 function exportIdentity(manifest) {
   return {

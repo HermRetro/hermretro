@@ -1,7 +1,7 @@
-import { assertSafePlatformPath, verifyWindowsPrivatePath } from "../platform.js";
+import { assertSafePlatformPath } from "../platform.js";
 import path from "node:path";
 import { lstat, realpath, rm, readdir, readFile, mkdir, writeFile } from "node:fs/promises";
-import { isInside, configuredEnvironmentValue, samePlatformPath, exists } from "./build-paths.js";
+import { isInside, samePlatformPath, exists } from "./build-paths.js";
 import os from "node:os";
 import { isSystemError, makeHexDirectory } from "../shared/files.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -12,16 +12,11 @@ async function trustedTemporaryParent(candidate, projectRoot) {
     const absolute = path.resolve(candidate);
     const requested = await lstat(absolute);
     // macOS links /tmp to /private/tmp; other redirected roots could put compiler output where an attacker controls it.
-    if (requested.isSymbolicLink() && (process.platform === "win32" || absolute !== path.resolve("/tmp"))) return null;
+    if (requested.isSymbolicLink() && absolute !== path.resolve("/tmp")) return null;
     const canonical = await realpath(absolute);
     if (isInside(projectRoot, canonical)) return null;
     const metadata = await lstat(canonical);
     if (metadata.isSymbolicLink() || !metadata.isDirectory()) return null;
-    if (process.platform === "win32") {
-      return (await verifyWindowsPrivatePath(canonical, { purpose: "temporary", platform: "win32" }))
-        ? canonical
-        : null;
-    }
     const currentUid = typeof process.getuid === "function" ? process.getuid() : undefined;
     const privateOwner = currentUid !== undefined && metadata.uid === currentUid && (metadata.mode & 0o022) === 0;
     const stickySystem =
@@ -34,16 +29,10 @@ async function trustedTemporaryParent(candidate, projectRoot) {
 }
 async function selectTrustedTemporaryParent(projectRoot) {
   const considered = new Set();
-  const localApplicationData = process.platform === "win32" ? configuredEnvironmentValue("LOCALAPPDATA") : undefined;
-  const candidates =
-    process.platform === "win32"
-      ? [...(localApplicationData ? [path.join(localApplicationData, "Temp")] : []), os.tmpdir()]
-      : [os.tmpdir(), "/tmp"];
-  for (const candidate of candidates) {
+  for (const candidate of [os.tmpdir(), "/tmp"]) {
     const absolute = path.resolve(candidate);
-    const deduplicated = process.platform === "win32" ? absolute.toLowerCase() : absolute;
-    if (considered.has(deduplicated)) continue;
-    considered.add(deduplicated);
+    if (considered.has(absolute)) continue;
+    considered.add(absolute);
     const trusted = await trustedTemporaryParent(absolute, projectRoot);
     // GB Studio's build puts each object file where the first `src` in its source's whole path is.
     if (trusted !== null && !trusted.includes("src")) return trusted;
@@ -232,11 +221,7 @@ async function sharedCacheState(directory, state = new Map()) {
   return state;
 }
 export async function claimSharedBuildDirectory(projectRoot, projectFile, gbStudioCli) {
-  if (
-    process.platform === "win32" ||
-    typeof process.getuid !== "function" ||
-    (await gameBringsCompilerInput(path.dirname(projectFile)))
-  )
+  if (typeof process.getuid !== "function" || (await gameBringsCompilerInput(path.dirname(projectFile))))
     return undefined;
   const toolchain = await sharedBuildToolchain(gbStudioCli);
   if (toolchain === undefined) return undefined;

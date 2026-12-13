@@ -261,9 +261,7 @@ export class ChromaticService {
         operation.finishedAt = new Date(this.#now()).toISOString();
         operation.stage = "finished";
         const unclosed = operation.commands.some(
-          (command) =>
-            (command.events.some((event) => event.type === "started") && !command.process?.close) ||
-            (command.process?.elevation?.method === "windows-run-as" && !command.elevatedClosure),
+          (command) => command.events.some((event) => event.type === "started") && !command.process?.close,
         );
         if (unclosed) {
           operation.state = "unresolved";
@@ -447,12 +445,6 @@ export class ChromaticService {
           note: "macOS does not require this vendor driver installation.",
         };
       const vendor = await this.#vendor(operation, ["install-drivers", "--format", "json", "--yes"]);
-      if (vendor.source === "codex-chromatic-uac")
-        return {
-          driverResult: vendor,
-          statusScope:
-            "OS-observed vendor exit status only. Vendor stdout/stderr are unavailable; driver health was not independently checked.",
-        };
       return {
         vendorResult: vendor.result,
         statusScope: "Original installer response, not an independent driver-health probe.",

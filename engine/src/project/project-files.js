@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises";
 import path from "node:path";
-import { assertSafePlatformPath, isPathWithinRoot, platformPath } from "../platform.js";
+import { assertSafePlatformPath, isPathWithinRoot } from "../platform.js";
 import { GameStudioProjectError } from "./project-error.js";
 import { isSystemError } from "../shared/files.js";
-function validateProjectPath(candidate, platform) {
+function validateProjectPath(candidate) {
   try {
-    assertSafePlatformPath(candidate, platform);
+    assertSafePlatformPath(candidate);
   } catch (error) {
     throw new GameStudioProjectError(
       "INVALID_RESOURCE_PATH",
@@ -15,26 +15,16 @@ function validateProjectPath(candidate, platform) {
     );
   }
 }
-function platformCandidate(candidate, operations, platform) {
-  // Simulated Windows fixtures live on a POSIX filesystem: both separators are honoured so confinement checks hold.
-  return platform === "win32" && operations === path.posix ? candidate.replace(/\\/g, "/") : candidate;
-}
-function absoluteProjectPath(root, candidate, platform = process.platform) {
-  const operations = platformPath(root, platform);
-  const normalizedRoot = platformCandidate(root, operations, platform);
-  const normalizedCandidate = platformCandidate(candidate, operations, platform);
-  return operations.isAbsolute(normalizedCandidate)
-    ? operations.resolve(normalizedCandidate)
-    : operations.resolve(normalizedRoot, normalizedCandidate);
+function absoluteProjectPath(root, candidate) {
+  return path.isAbsolute(candidate) ? path.resolve(candidate) : path.resolve(root, candidate);
 }
 /** Reject lexical traversal before following or creating any filesystem entry. */
-export function assertWithinProject(root, candidate, platform = process.platform) {
-  validateProjectPath(root, platform);
-  validateProjectPath(candidate, platform);
-  const operations = platformPath(root, platform);
-  const absoluteRoot = operations.resolve(platformCandidate(root, operations, platform));
-  const absoluteCandidate = absoluteProjectPath(absoluteRoot, candidate, platform);
-  if (!isPathWithinRoot(absoluteRoot, absoluteCandidate, platform)) {
+export function assertWithinProject(root, candidate) {
+  validateProjectPath(root);
+  validateProjectPath(candidate);
+  const absoluteRoot = path.resolve(root);
+  const absoluteCandidate = absoluteProjectPath(absoluteRoot, candidate);
+  if (!isPathWithinRoot(absoluteRoot, absoluteCandidate)) {
     throw new GameStudioProjectError(
       "PATH_OUTSIDE_PROJECT",
       `Refusing to access a path outside the native game project: ${absoluteCandidate}`,
@@ -42,47 +32,17 @@ export function assertWithinProject(root, candidate, platform = process.platform
     );
   }
 }
-export function projectRelativePath(root, candidate, platform = process.platform) {
-  assertWithinProject(root, candidate, platform);
-  const operations = platformPath(root, platform);
-  return operations
-    .relative(
-      operations.resolve(platformCandidate(root, operations, platform)),
-      absoluteProjectPath(root, candidate, platform),
-    )
-    .split(operations.sep)
-    .join("/");
-}
-async function assertExistingWindowsAncestorsStayInside(
-  absoluteRoot,
-  absoluteCandidate,
-  canonicalRoot,
-  operations,
-  platform,
-) {
-  if (platform !== "win32") return;
-  const relative = operations.relative(absoluteRoot, absoluteCandidate);
-  if (relative === "") return;
-  let ancestor = absoluteRoot;
-  for (const component of relative.split(operations.sep)) {
-    ancestor = operations.join(ancestor, component);
-    try {
-      assertWithinProject(canonicalRoot, await realpath(ancestor), platform);
-    } catch (error) {
-      if (isSystemError(error, "ENOENT")) return;
-      throw error;
-    }
-  }
+export function projectRelativePath(root, candidate) {
+  assertWithinProject(root, candidate);
+  return path.relative(path.resolve(root), absoluteProjectPath(root, candidate)).split(path.sep).join("/");
 }
 /** Resolve existing resources or proposed descendants without trusting escaping symlinks. */
 export async function resolveProjectPath(root, candidate, options = {}) {
-  const platform = options.platform ?? process.platform;
-  validateProjectPath(root, platform);
-  validateProjectPath(candidate, platform);
-  const operations = platformPath(root, platform);
-  const absoluteRoot = operations.resolve(platformCandidate(root, operations, platform));
-  const absoluteCandidate = absoluteProjectPath(absoluteRoot, candidate, platform);
-  assertWithinProject(absoluteRoot, absoluteCandidate, platform);
+  validateProjectPath(root);
+  validateProjectPath(candidate);
+  const absoluteRoot = path.resolve(root);
+  const absoluteCandidate = absoluteProjectPath(absoluteRoot, candidate);
+  assertWithinProject(absoluteRoot, absoluteCandidate);
   let canonicalRoot;
   try {
     canonicalRoot = await realpath(absoluteRoot);
@@ -96,8 +56,6 @@ export async function resolveProjectPath(root, candidate, options = {}) {
     }
     throw error;
   }
-  // Windows junctions and reparse points need not show as links: check every existing component, not the endpoint.
-  await assertExistingWindowsAncestorsStayInside(absoluteRoot, absoluteCandidate, canonicalRoot, operations, platform);
   let existingAncestor = absoluteCandidate;
   let canonicalAncestor;
   while (true) {
@@ -125,13 +83,13 @@ export async function resolveProjectPath(root, candidate, options = {}) {
           absoluteCandidate,
         );
       }
-      existingAncestor = operations.dirname(existingAncestor);
+      existingAncestor = path.dirname(existingAncestor);
     }
   }
-  assertWithinProject(canonicalRoot, canonicalAncestor, platform);
-  const resolved = operations.resolve(canonicalAncestor, operations.relative(existingAncestor, absoluteCandidate));
-  assertWithinProject(canonicalRoot, resolved, platform);
-  if (options.allowRoot === false && operations.relative(canonicalRoot, resolved) === "") {
+  assertWithinProject(canonicalRoot, canonicalAncestor);
+  const resolved = path.resolve(canonicalAncestor, path.relative(existingAncestor, absoluteCandidate));
+  assertWithinProject(canonicalRoot, resolved);
+  if (options.allowRoot === false && path.relative(canonicalRoot, resolved) === "") {
     throw new GameStudioProjectError(
       "INVALID_RESOURCE_PATH",
       "A native project resource path must identify a descendant of the project root",

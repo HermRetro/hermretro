@@ -158,7 +158,6 @@ export class RecordingJournal {
     return task;
   }
   async syncDirectory() {
-    if (process.platform === "win32") return;
     const handle = await open(this.directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
     try {
       const stat = await handle.stat();

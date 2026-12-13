@@ -95,7 +95,7 @@ test("a link anywhere in what a build reads is refused, naming it", async (t) =>
   await assert.rejects(game.build(), { code: "INVALID_C_SOURCES", message: /^assets is a link/ });
 });
 
-test("a special file is refused, naming it", { skip: process.platform === "win32" }, async (t) => {
+test("a special file is refused, naming it", async (t) => {
   const game = await cGame(t);
   execFileSync("mkfifo", [path.join(game.root, "src", "pipe.c")]);
   await assert.rejects(game.build(), {

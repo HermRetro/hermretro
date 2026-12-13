@@ -9,12 +9,7 @@ import {
   SOURCE_RELEASES,
   UV_RELEASES,
 } from "./dependency-catalog.mjs";
-import {
-  cliWorkerCurrent,
-  CLI_SAVE_SIGNATURE_PATCH,
-  patchWindowsCliConstants,
-  patchedSaveSignatureSource,
-} from "./setup-compiler.mjs";
+import { cliWorkerCurrent, CLI_SAVE_SIGNATURE_PATCH, patchedSaveSignatureSource } from "./setup-compiler.mjs";
 import { HOST_PYTHON, interpreterIdentity } from "./python-runtime.mjs";
 import {
   canFallback,
@@ -146,14 +141,11 @@ async function gbdk(context) {
   const release = GBDK_RELEASES[context.nativePlatform];
   const archive = await fetched(context, release, "gbdk-release");
   const preparedPath = await soleDirectory(context, archive.root, "gbdk");
-  const executable = await regular(
-    context,
-    path.join(preparedPath, "bin", context.platform === "win32" ? "lcc.exe" : "lcc"),
-  );
+  const executable = await regular(context, path.join(preparedPath, "bin", "lcc"));
   const header = path.join(preparedPath, "include", "gbdk", "version.h");
   if (!/^\s*#\s*define\s+__GBDK_VERSION\s+450(?:\s|$)/mu.test(await ownedText(context, header)))
     throw new SetupIoError("INCOMPATIBLE_COMPONENT", "The authenticated GBDK release does not identify version 4.5.0.");
-  if (context.platform !== "win32") await makeSetupExecutable(context.setupRoot, executable);
+  await makeSetupExecutable(context.setupRoot, executable);
   // GBDK 4.5 lcc expands its prefix through a 128-byte buffer: probe from the compiler root with a short trusted prefix,
   // the executable and project build paths unchanged.
   await command(context, executable, ["-v"], {
@@ -179,11 +171,11 @@ async function gbdk(context) {
 async function uv(context) {
   const release = UV_RELEASES[context.nativePlatform];
   const archive = await fetched(context, release, "uv-release");
-  const filename = context.platform === "win32" ? "uv.exe" : "uv";
+  const filename = "uv";
   let preparedPath = archive.root;
   if (!(await present(path.join(preparedPath, filename)))) preparedPath = await soleDirectory(context, archive.root);
   const executable = await regular(context, path.join(preparedPath, filename));
-  if (context.platform !== "win32") await makeSetupExecutable(context.setupRoot, executable);
+  await makeSetupExecutable(context.setupRoot, executable);
   const versionOutput = output(
     await command(context, executable, ["--version"], { label: "Verify the selected uv installer" }),
   );
@@ -193,10 +185,7 @@ async function uv(context) {
       detected: versionOutput,
     });
   const uvx = path.join(preparedPath, "uvx");
-  const uvxSha256 =
-    context.platform !== "win32" && (await present(uvx))?.isFile()
-      ? (await context.io.setupSha256File(uvx)).sha256
-      : undefined;
+  const uvxSha256 = (await present(uvx))?.isFile() ? (await context.io.setupSha256File(uvx)).sha256 : undefined;
   return {
     preparedPath,
     version: release.version,
@@ -368,17 +357,6 @@ async function sourceCli(context) {
     await replaceSource(context, preparedPath, BUILD_METADATA_PATH, patchArchiveBuildMetadata),
     await replaceSource(context, preparedPath, CLI_SAVE_SIGNATURE_PATCH.source, saveSignaturePatch),
   ];
-  if (context.platform === "win32") {
-    const constantsPath = path.join(preparedPath, "src", "consts.ts");
-    const before = await context.io.setupSha256File(await regular(context, constantsPath));
-    await patchWindowsCliConstants(constantsPath, { platform: context.platform });
-    patches.push({
-      path: "src/consts.ts",
-      purpose: "Normalize Windows separators in the pinned CLI source root lookup",
-      beforeSha256: before.sha256,
-      afterSha256: (await context.io.setupSha256File(constantsPath)).sha256,
-    });
-  }
 
   const yarnSource = await fetched(context, SOURCE_RELEASES.yarn, "yarn-source");
   const yarnRoot = await soleDirectory(context, yarnSource.root, "package");
@@ -474,10 +452,7 @@ async function emulator(context) {
       "The Python environment destination already exists. The setup owner must quarantine its known-owned failed attempt before retrying.",
       { path: context.finalPath },
     );
-  const uvExecutable = await regular(
-    context,
-    path.join(context.setupRoot, "uv", context.nativePlatform, context.platform === "win32" ? "uv.exe" : "uv"),
-  );
+  const uvExecutable = await regular(context, path.join(context.setupRoot, "uv", context.nativePlatform, "uv"));
   const uvVersion = output(
     await command(context, uvExecutable, ["--version"], { label: "Verify the owned uv installer" }),
   );
@@ -572,12 +547,9 @@ async function createEnvironment(context, { uvExecutable, resolved, requirements
   );
   await assertOwnedPath(context.setupRoot, context.finalPath);
 
-  const pythonExecutable = path.join(
-    context.finalPath,
-    context.platform === "win32" ? "Scripts/python.exe" : "bin/python",
-  );
+  const pythonExecutable = path.join(context.finalPath, "bin/python");
   if (!host) await ownedPython(context, pythonExecutable);
-  if (context.platform !== "win32") await verifyPrivate(context, pythonExecutable, base, command);
+  await verifyPrivate(context, pythonExecutable, base, command);
   const wheelSource = await installWheels(context, command, {
     uvExecutable,
     pythonExecutable,

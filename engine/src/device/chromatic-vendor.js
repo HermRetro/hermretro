@@ -1,6 +1,5 @@
 import { isObject } from "../shared/values.js";
 import { ChromaticDeviceError, chromaticErrorMessage, vendorRecovery } from "./chromatic-errors.js";
-import { canonical } from "./chromatic-values.js";
 export function vendorEnvelope(value, operation) {
   return (
     isObject(value) &&
@@ -100,15 +99,9 @@ export function readVendorResult(result, { command, args, lifecycle, operation, 
   try {
     parsed = lifecycle ? lifecycle.finish() : JSON.parse(result.stdout.text);
     if (lifecycle?.summary.error) command.jsonError = lifecycle.summary.error;
-    if (isObject(parsed)) {
-      if (result.elevation?.method === "windows-run-as") command.elevationResponse = parsed;
-      else command.vendor = parsed;
-    }
+    if (isObject(parsed)) command.vendor = parsed;
   } catch (error) {
     command.jsonError = error instanceof Error ? error.message : String(error);
-  }
-  if (result.elevation?.method === "windows-run-as" && result.error && !result.spawn && !result.pid && result.close) {
-    command.elevatedClosure = "not-started"; // The OS broker itself failed to spawn.
   }
   const complete = ["stdout", "stderr"].every((name) => {
     const stream = result[name];
@@ -127,88 +120,6 @@ export function readVendorResult(result, { command, args, lifecycle, operation, 
       "CHROMATIC_RESPONSE_UNSUPPORTED",
       lifecycle.summary.error ?? "Vendor JSONL byte capture is incomplete. The original run was not repeated.",
     );
-  }
-  if (result.elevation?.method === "windows-run-as") {
-    const binding = result.elevation;
-    if (
-      !isObject(parsed) ||
-      parsed.schemaVersion !== 1 ||
-      parsed.source !== "codex-chromatic-uac" ||
-      binding.operationId !== operation.operationId ||
-      parsed.operationId !== operation.operationId ||
-      args[0] !== "install-drivers" ||
-      !/^[a-f0-9]{64}$/u.test(binding.sha256 ?? "") ||
-      parsed.executable !== binding.requestedExecutable ||
-      parsed.sha256 !== binding.sha256 ||
-      canonical(parsed.args) !== canonical(binding.requestedArgs) ||
-      parsed.vendorStdout !== "unobserved" ||
-      parsed.vendorStderr !== "unobserved" ||
-      parsed.handlesDisposed !== true ||
-      parsed.disposalError !== undefined ||
-      result.stdout.truncated ||
-      !result.stdout.utf8Valid
-    ) {
-      throw new ChromaticDeviceError(
-        "CHROMATIC_ELEVATION_UNRESOLVED",
-        "The OS elevation result is missing or inconsistent. The vendor process remains unresolved; preserve this operation and do not retry.",
-      );
-    }
-    const beforeRequest = parsed.phase === "verify" && parsed.launchAttempted === false;
-    const dismissed =
-      parsed.phase === "request" &&
-      parsed.launchAttempted === true &&
-      isObject(parsed.error) &&
-      parsed.error.nativeErrorCode === 1223;
-    if (
-      (beforeRequest || dismissed) &&
-      isObject(parsed.error) &&
-      !Object.hasOwn(parsed, "vendorPid") &&
-      !Object.hasOwn(parsed, "vendorExitCode")
-    ) {
-      command.elevatedClosure = "not-started";
-      throw new ChromaticDeviceError(
-        dismissed ? "CHROMATIC_ELEVATION_CANCELLED" : "CHROMATIC_ELEVATION_REFUSED",
-        dismissed
-          ? "Windows administrator consent was cancelled. No driver command started."
-          : "The bundled driver command failed validation before Windows consent. No driver command started.",
-      );
-    }
-    if (
-      parsed.phase !== "closed" ||
-      parsed.launchAttempted !== true ||
-      parsed.error !== undefined ||
-      !Number.isSafeInteger(parsed.vendorPid) ||
-      Number(parsed.vendorPid) <= 0 ||
-      !Number.isSafeInteger(parsed.vendorExitCode) ||
-      typeof parsed.startObservedAt !== "string" ||
-      !Number.isFinite(Date.parse(parsed.startObservedAt)) ||
-      typeof parsed.exitObservedAt !== "string" ||
-      !Number.isFinite(Date.parse(parsed.exitObservedAt)) ||
-      Date.parse(parsed.exitObservedAt) < Date.parse(parsed.startObservedAt)
-    ) {
-      throw new ChromaticDeviceError(
-        "CHROMATIC_ELEVATION_UNRESOLVED",
-        "Windows did not return a complete observed vendor exit. Keep the original operation; do not infer completion from the broker closing.",
-      );
-    }
-    command.elevatedClosure = "vendor-exit-observed";
-    if (
-      parsed.vendorExitCode !== 0 ||
-      result.error ||
-      !result.spawn ||
-      !result.pid ||
-      !result.exit ||
-      result.exit.code !== 0 ||
-      result.exit.signal !== null ||
-      result.close.code !== 0 ||
-      result.close.signal !== null
-    ) {
-      throw new ChromaticDeviceError(
-        "CHROMATIC_VENDOR_FAILED",
-        "The elevated driver command or its OS broker failed. Its observed exit is retained; vendor console output is unavailable and no retry was run.",
-      );
-    }
-    return parsed;
   }
   // A complete vendor rejection can exit nonzero: keep its cause, without changing cartridgeWrite or reading the close
   // as proof of no write.

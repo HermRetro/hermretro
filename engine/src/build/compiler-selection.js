@@ -1,15 +1,10 @@
 import { access, lstat, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import {
-  assertSafePlatformPath,
-  isPathWithinRoot,
-  readPlatformEnvironmentVariable,
-  runtimeExecutablePaths,
-} from "../platform.js";
+import { assertSafePlatformPath, isPathWithinRoot, runtimeExecutablePaths } from "../platform.js";
 import { ENGINE_ROOT } from "../engine-root.js";
 // Selection is no trust claim: reviewed consumers match their expected bytes themselves.
 function configuredEnvironmentValue(name) {
-  return readPlatformEnvironmentVariable(process.env, name);
+  return process.env[name];
 }
 async function exists(candidate) {
   try {
@@ -35,11 +30,6 @@ async function hasLocalToolchain(candidate) {
   const markers = [
     executables.gbdkCompiler,
     path.join(candidate, ".local", "apps", "GB Studio.app"),
-    path.join(candidate, ".local", "apps", "GB Studio", "GB Studio.exe"),
-    path.join(candidate, ".local", "apps", "GB Studio", "gb-studio.exe"),
-    path.join(candidate, ".local", "apps", "GB Studio", "GB Studio-win32-x64", "gb-studio.exe"),
-    path.join(candidate, ".local", "apps", "GB Studio", "win-unpacked", "GB Studio.exe"),
-    path.join(candidate, ".local", "apps", "GB Studio", "app", "GB Studio.exe"),
     executables.emulatorPython,
     ...executables.cliCandidates,
   ];

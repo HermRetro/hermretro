@@ -1,5 +1,5 @@
 import { accessSync, constants, existsSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, extname, isAbsolute, resolve } from "node:path";
+import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { checkEmulatorPython } from "../../scripts/python-runtime.mjs";
 import { enginePath } from "../engine-root.js";
 import { runtimeExecutablePaths } from "../platform.js";
@@ -56,9 +56,6 @@ export function emulatorProcess(options, platform) {
     runtimeExecutablePaths(toolchainRoot, platform).emulatorPython;
   if (!isAbsolute(configuredPython)) {
     throw new EmulatorError("The emulator Python executable must be an absolute path");
-  }
-  if (platform === "win32" && extname(configuredPython).toLowerCase() !== ".exe") {
-    throw new EmulatorError("The Windows emulator Python executable must be an absolute .exe path");
   }
   const pythonPath = resolve(configuredPython);
   const requestTimeoutMs = options.requestTimeoutMs ?? 60_000;
