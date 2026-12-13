@@ -1,7 +1,5 @@
 import ast
-import json
 import os
-import re
 import sys
 import unittest
 from pathlib import Path
@@ -11,7 +9,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from check import acceptance, common, dev_toolchain
+from check import acceptance, common, dev_toolchain, impact
 from backend.system import paths
 from tests.acceptance.fixture import toolchain_home
 from tests.support import isolated_home
@@ -103,5 +101,4 @@ class AcceptanceParts(unittest.TestCase):
             for node in suite.body
             if isinstance(node, ast.Assign) and node.targets[0].id == "PARTS"
         )
-        asked = re.search(r"^ +parts: '(.+)'$", (ROOT / ".github/workflows/ci.yml").read_text(), re.M)
-        self.assertEqual(sorted(json.loads(asked[1])), sorted(parts))
+        self.assertCountEqual(impact.full("all acceptance groups").parts, parts)

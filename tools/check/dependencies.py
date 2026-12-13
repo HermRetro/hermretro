@@ -49,7 +49,7 @@ def consumers(root: Path, changed: set[str], files: set[str]) -> set[str]:
     for path in files:
         if path in changed and path.endswith(JS):
             text = (root / path).read_text(encoding="utf-8")
-            if re.search(r"""\b(?:import|require)\s*\(\s*[^\s'"]""", text):
+            if re.search(r"""\b(?:import|require)\s*\(\s*[^\s'")]""", text):
                 raise ValueError("computed JavaScript import")
         if py and path.endswith(".py") and path.startswith(("tests/", "backend/", "tools/")):
             text = (root / path).read_text(encoding="utf-8")

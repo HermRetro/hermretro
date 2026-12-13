@@ -172,6 +172,10 @@ class Impact(unittest.TestCase):
         self.assertIn("tests/page/value.test.mjs", users)
         self.assertEqual(self.choice("tests/page/value.test.mjs").page, ["tests/page/value.test.mjs"])
 
+    def test_empty_import_example_in_comment_does_not_widen_the_suite(self):
+        self.write("tests/engine/imports.test.mjs", "// import() of a relative path")
+        self.assertEqual(self.choice("tests/engine/imports.test.mjs").engine, ["tests/engine/imports.test.mjs"])
+
     def test_computed_import_and_unavailable_group_cannot_narrow(self):
         self.write("engine/src/emulator/new.js", "await import(target)")
         self.assertEqual(self.choice("engine/src/emulator/new.js").areas, ["full"])
