@@ -1,4 +1,4 @@
-import { host, useEffect, useQueryClient, useRef, useState } from '#sdk'
+import { host, useLayoutEffect, useQueryClient, useRef, useState } from '#sdk'
 import { ID, providerSettings } from '#app/ids.js'
 import { useModelReturn } from '#app/models/options.js'
 import { ambientConnection } from '#app/routing.js'
@@ -51,7 +51,9 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     if (pending.current) pending.current.again = true
     else void load(false)
   })
-  useEffect(() => {
+  // The picker can outlive its studio route. Retire the old choices before the next paint.
+  useLayoutEffect(() => {
+    setCatalog(null)
     if (binding) void load(false)
     return () => { pending.current = null }
   }, [session, ready])
