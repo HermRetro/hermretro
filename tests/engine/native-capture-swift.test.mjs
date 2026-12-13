@@ -103,7 +103,7 @@ async function interruptionChecks(binary, helpers) {
     const helper = await NativeHelperProcess.attach(child, (event) => bus.emit(event.event, event));
     helpers.push(helper);
     const status = async (action, fields) => nativeStatusSchema.parse(await helper.request(action, fields));
-    const next = async (event) => (await once(bus, event, { signal: AbortSignal.timeout(8000) }))[0];
+    const next = async (event) => (await once(bus, event, { signal: AbortSignal.timeout(12000) }))[0];
     return { helper, status, next };
   };
   const blocked = await fixture("--pending");

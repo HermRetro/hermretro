@@ -9,7 +9,8 @@ enum Sample {
 // from slow encoders. The lock guards admission and the public counter snapshot.
 final class Recording {
     #if SYNTHETIC_CAPTURE
-    private let clockScale = Synthetic.clockScale
+    private var generated = GeneratedClock()
+    private let audioGraceMs = 300
     private var limit = RecordingLimit(stopAt: Synthetic.stopAt)
 
     // Test sources can wait without losing data. Check the writer only between
@@ -20,7 +21,7 @@ final class Recording {
         return !finishing && queued == 0 && movie.readyForGeneratedPair
     }
     #else
-    private let clockScale = 1
+    private let audioGraceMs = 75
     private var limit = RecordingLimit()
     #endif
     private let files: SessionFiles
@@ -30,6 +31,7 @@ final class Recording {
     private let started: Double
     private let timer = DispatchSource.makeTimerSource(queue: .main)
     private let deadline: Int
+    private let timerMs: Int
     private let worker = DispatchQueue(label: "capture.recording", qos: .userInitiated)
     private let lock = NSLock()
     private var queued = 0, videoCount = 0, audioCount = 0
@@ -52,14 +54,19 @@ final class Recording {
         movie = try Movie(url: files.newFile("mp4"), width: image.width, height: image.height,
                           sound: sound, durationMs: duration, renderer: renderer)
         started = uptime()
-        deadline = Int(Date().timeIntervalSince1970 * 1000) + duration * clockScale
+        #if SYNTHETIC_CAPTURE
+        timerMs = Synthetic.stalled ? duration : 30_000
+        #else
+        timerMs = duration
+        #endif
+        deadline = Int(Date().timeIntervalSince1970 * 1000) + timerMs
     }
 
     func start(first: @escaping () -> Void, _ finish: @escaping (String) -> Void) {
         self.first = first
         stop = finish
         timer.setEventHandler { finish("duration") }
-        timer.schedule(deadline: .now() + .milliseconds(duration * clockScale))
+        timer.schedule(deadline: .now() + .milliseconds(timerMs))
         timer.activate()
     }
 
@@ -76,10 +83,21 @@ final class Recording {
     }
 
     func submit(_ sample: Sample) {
+        #if !SYNTHETIC_CAPTURE
         let received = uptime()
+        #endif
         lock.lock()
         defer { lock.unlock() }
         guard !finishing, accepts(sample) else { return }
+        #if SYNTHETIC_CAPTURE
+        generated.advance(sample)
+        let received = started + generated.elapsedMs
+        // Submit the first out-of-range pair to exercise trimming. The
+        // generated source and the timer both run on the main queue.
+        if case .video = sample, generated.elapsedMs >= Double(duration) {
+            timer.schedule(deadline: .now())
+        }
+        #endif
         guard queued < 12 else {
             drops.reject(sample, queued: false)
             return
@@ -116,7 +134,7 @@ final class Recording {
             if initial { DispatchQueue.main.async { self.first?() } }
             if cutoff == nil, try limit.reached(movie.url, frames: movie.videoSamples, now: received) {
                 // Encoder queue time is not missing source media.
-                limitTime = (received - started) / Double(clockScale) / 1000
+                limitTime = (received - started) / 1000
                 cutOff(.limit)
             }
         } catch {
@@ -133,7 +151,7 @@ final class Recording {
         cutoff = cause
         audioUntil = endpoint
         lock.unlock()
-        let grace = endpoint == nil ? 0 : 75 * clockScale
+        let grace = endpoint == nil ? 0 : audioGraceMs
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(grace)) {
             self.stop?(cause.rawValue)
         }
@@ -153,7 +171,12 @@ final class Recording {
         stop = nil
         lock.lock()
         finishing = true
-        target = (reason == "duration" ? Double(duration) : min(Double(duration), (uptime() - started) / Double(clockScale))) / 1000
+        #if SYNTHETIC_CAPTURE
+        let stopMs = generated.elapsedMs
+        #else
+        let stopMs = uptime() - started
+        #endif
+        target = (reason == "duration" ? Double(duration) : min(Double(duration), stopMs)) / 1000
         lock.unlock()
         worker.async {
             self.movie.finish { written in

@@ -7,9 +7,7 @@ enum Synthetic {
     static let width = 160, height = 144, fps = 60
     static let video = "synthetic-video", audio = "synthetic-audio", label = "Chromatic - Player 01"
     static let maxDurationMs = 5000
-    // Give slow encoders headroom. The stall trial must still expire
-    // before the live input watchdog detects a missing device.
-    static let clockScale = CommandLine.arguments.last == "--stall" ? 1 : 4
+    static let stalled = CommandLine.arguments.last == "--stall"
 
     static let limited = CommandLine.arguments.last == "--limit"
     static let stopAt = limited ? 1024 : RecordingLimit.threshold
@@ -53,6 +51,26 @@ enum Synthetic {
         }
         guard let image = context.makeImage() else { throw Failure.encoding }
         return image
+    }
+}
+
+// Advance on input timestamps, independently of what the encoder accepts.
+// Both packets of a generated pair carry the same timestamp.
+struct GeneratedClock {
+    private var origin: CMTime?
+    private(set) var elapsedMs = 0.0
+
+    mutating func advance(_ sample: Sample) {
+        let time: CMTime
+        switch sample {
+        case .video(let frame): time = frame.time
+        case .audio(let packet): time = packet.presentationTimeStamp
+        }
+        if let origin {
+            elapsedMs = (time - origin).seconds * 1000
+        } else {
+            origin = time
+        }
     }
 }
 
@@ -107,7 +125,6 @@ final class GeneratedStream: Stream {
             } catch { failed(.encoding) }
         }
         // A busy tick consumes neither a 60 Hz timestamp nor a gap packet.
-        // Spare ticks let slow Macs catch up before the independent deadline.
         timer.schedule(deadline: .now(), repeating: .milliseconds(15))
         timer.activate()
     }
