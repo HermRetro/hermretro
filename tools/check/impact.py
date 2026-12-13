@@ -306,17 +306,17 @@ def select(root, names, files, focus=None):
     ):
         parts.add("compiler")
     if names & {
+        "skills/game-development/references/custom-scene-types.md",
         "skills/game-development/references/event-cookbook.md",
         "skills/game-development/references/shooting.md",
     }:
         parts.add("author")
     if "skills/rom-debugging/references/plan-replay.md" in names:
         parts.add("play")
-    if "emulator" in areas:
-        parts.update(("author", "compiler"))
-    if areas & {"emulator", "player", "device"}:
+    if areas & {"player", "device"}:
         parts.add("play")
-    if areas & {"compiler", "acceptance", *SERVICES}:
+    # All four groups drive the shared worker, including the collision check in repeat.
+    if areas & {"emulator", "compiler", "acceptance", *SERVICES}:
         parts.update(PARTS)
     if parts:
         checks.add("acceptance")

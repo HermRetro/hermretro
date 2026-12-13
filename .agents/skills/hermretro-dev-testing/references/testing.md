@@ -182,9 +182,9 @@ groups. `python tools/check.py affected` runs the local checks it names. Both co
 of `origin/dev` (or `--base REF`), including staged, unstaged and new files. `capture`, `emulator` and
 `compiler` select those groups directly. On Linux use `--bounded` when running tests in a shared session.
 Capture uses fixtures and the synthetic helper on Mac. It never starts the interactive comparison.
-The emulator and compiler groups need the acceptance toolchain. The author and compiler scenarios
-also exercise shared emulator recording. Changes to executable skill examples select the groups
-that consume them, including the real compiler for the C templates. `--strict` fails on missing prerequisites.
+The emulator and compiler groups need the acceptance toolchain. All four acceptance groups drive
+the shared emulator worker, including the collision check in repeat. Changes to executable skill
+examples select their consumers, including author for custom scenes and compiler for C templates. `--strict` fails on missing prerequisites.
 
 `tools/check/impact.py` maps shared data, RPCs, generated files and worker boundaries. Reverse imports
 add tests. The page bundle shares navigation and storage, so a page source change keeps all page tests.

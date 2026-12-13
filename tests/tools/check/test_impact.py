@@ -64,7 +64,7 @@ class Impact(unittest.TestCase):
         self.assertEqual(capture.engine, ["tests/engine/native-capture-swift.test.mjs"])
         self.assertEqual(capture.parts, [])
         combined = self.choice("engine/scripts/emulator_worker/worker.py", "engine/src/device/native-capture-http.js")
-        self.assertEqual(combined.parts, ["author", "compiler", "play"])
+        self.assertEqual(combined.parts, list(impact.PARTS))
         self.assertIn("tests/engine/emulator-play.test.mjs", combined.engine)
         self.assertIn("tests/engine/native-capture-swift.test.mjs", combined.engine)
         self.assertEqual(self.choice("engine/src/build/build.js").parts, list(impact.PARTS))
@@ -91,11 +91,14 @@ class Impact(unittest.TestCase):
         skill = self.choice("skills/c-game-development/templates/pieces/example.c")
         self.assertIn(real, skill.engine)
         self.assertEqual(skill.parts, ["compiler"])
-        for page in ("event-cookbook", "shooting"):
+        for page in ("event-cookbook", "shooting", "custom-scene-types"):
             self.assertEqual(self.choice(f"skills/game-development/references/{page}.md").parts, ["author"])
         self.assertEqual(self.choice("skills/rom-debugging/references/plan-replay.md").parts, ["play"])
+        focused = impact.select(self.root, set(), self.files, "emulator")
+        self.assertEqual(focused.parts, ["author", "compiler", "repeat", "play"])
+        self.assertNotIn("tests/engine/native-capture-swift.test.mjs", focused.engine)
         for worker in ("engine/src/recording/session.js", "engine/scripts/emulator_worker/worker.py"):
-            self.assertEqual(self.choice(worker).parts, ["author", "compiler", "play"])
+            self.assertEqual(self.choice(worker).parts, list(impact.PARTS))
 
     def test_file_consumers_outside_the_import_graph(self):
         self.write("tests/backend/__init__.py")
