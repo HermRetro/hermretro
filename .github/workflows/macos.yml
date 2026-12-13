@@ -3,13 +3,6 @@ name: macOS
 on:
   push:
     branches: [dev]
-  pull_request:
-    branches: [dev]
-    paths:
-      - .github/workflows/macos.yml
-      - .github/actions/unit/**
-      - tools/check/cli.py
-      - tools/check/engine.py
 
 permissions:
   contents: read
@@ -19,8 +12,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    name: What the Mac change needs
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      plan: ${{ steps.selection.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
+      - name: Select affected checks
+        id: selection
+        env:
+          PUSH_FORCED: ${{ toJSON(github.event.forced) }}
+        run: python3 -I tools/ci/selection.py macos
+
   unit:
-    name: Unit and engine tests (macos-latest, Python 3.14)
+    name: ${{ fromJSON(needs.gate.outputs.plan).partial && 'Selected Mac tests' || 'Unit and engine tests (macos-latest, Python 3.14)' }}
+    needs: gate
+    if: fromJSON(needs.gate.outputs.plan).apple
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -28,20 +40,30 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
-      - name: Preview affected checks
-        continue-on-error: true
-        timeout-minutes: 1
-        env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          PUSH_FORCED: ${{ toJSON(github.event.forced) }}
-        run: python3 -I tools/ci/selection.py macos
       - uses: ./.github/actions/unit
         with:
           python: "3.14"
+          plan: ${{ fromJSON(needs.gate.outputs.plan).partial && needs.gate.outputs.plan || '' }}
+
+  summary:
+    name: ${{ fromJSON(needs.gate.outputs.plan || '{}').partial && 'Selected Mac checks pass' || 'Mac checks pass' }}
+    needs: [gate, unit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
+      - name: Verify Mac selection
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: python3 -I tools/ci/verify_selection.py macos
 
   report:
     name: Report macOS on dev
-    needs: unit
+    needs: summary
     if: ${{ !cancelled() && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -55,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RESULT: ${{ needs.unit.result }}
+          RESULT: ${{ needs.summary.result }}
         run: |
           unreported() {
             echo "::error::$1 FIX: gh run rerun $GITHUB_RUN_ID --failed"

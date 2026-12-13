@@ -47,7 +47,7 @@ the Setup HermRetro button from the real answer. This check does not launch the 
 The GitHub mode uses the bare HTTPS repository URL without local Git settings or credentials.
 
 Run the fast checks before opening a pull request; CI runs the slow ones its changes select
-(`tools/ci/changes.py`) on the exact head. Commit before `python tools/ci/clean_install_check.py`: the install checks
+(`tools/ci/selection.py`) on the tested revision. Commit before `python tools/ci/clean_install_check.py`: the install checks
 install the committed tree. `python tools/check.py acceptance` (part of `full`) needs the toolchain: with no folder named, the development one
 (`~/.cache/hermretro-dev/deps/toolchain`, or under `$XDG_CACHE_HOME`; `tools/check/dev_toolchain.py`) when there is one,
 otherwise the one the hermretro page installed (`<hermretro home>/.cache/toolchain`); without either the check is skipped and said as not
@@ -199,36 +199,27 @@ A deleted file, unpaired generated file, unknown area or uncertain history selec
 All plans keep the repository checks, credentials and install scan. Partial runs leave unit timings alone.
 Keep `fast` and `full` for independent verification before opening a pull request.
 
-The Linux and Mac summaries preview selection without skipping any existing job. A pull request compares
-with the tested merge commit's first parent. Forks, manual runs and forced pushes get full plans.
-A dev push spans previous unsuccessful or cancelled pushes back to the most recent verified successful
-push of that workflow in the available first-parent history. Missing evidence selects everything.
+Linux and Mac jobs use the same plan. The summary lists the checks and test counts. Selection uses the
+tested merge commit's first parent on a pull request. Forks, manual runs and forced pushes get full plans.
+Each dev workflow compares against its own last successful push with a verified summary in the 32 most
+recent first-parent commits. Missing evidence selects everything. A partial job checks the plan digest
+and commit before running tests. CI can widen local coverage for shipped files and release rehearsals.
 Use the existing performance report for actual runner time, queue and setup measurements.
 
 ## CI tiers
 
-Pull requests and merges are tested on Linux; macOS and the newest Hermes are tested each night and on a release's
-commit, and the unit and engine tests on Apple Silicon after each merge. macOS runners are few (five jobs at once
-for the whole account), and waiting for one was most of a run's time.
-
-- **Every pull request into `dev`, and every push to `dev`** (`.github/workflows/ci.yml`), on Linux, each in a job of its own
-  (checks that share a runner share its four cores, and the unit tests took three times as long beside the page
-  tests). Both Python 3.14 and 3.11 run the unit tests. Both need Node for broker tests, and the 3.14 job
-  also checks the engine bundle and runs the Node engine suite. Bundle, lint and page checks share a job.
+- **Pull requests into `dev` and pushes to `dev`** (`.github/workflows/ci.yml`) run the selected unit
+  tests on Linux with Python 3.14. Compatibility work adds Python 3.11. Both use Node for broker tests.
+  Only the 3.14 job runs selected engine tests. Bundle, lint and page checks share a job when selected.
   The install scan and credential check run separately so no test of the change can reach the scanner.
   The oldest supported Hermes runs `plugins validate`, CLI and Desktop Git installs and the update from the
   newest release. The Clean install job runs `python3 tools/ci/install_matrix.py --clean-only` for CLI and
   Desktop in parallel in separate temporary homes. Both must pass. Updates run in separate jobs, including
   an update from the `dev` base (`HEAD^1`) on a pull request.
-  For a pull request from this repository, `tools/ci/changes.py --hermes HEAD^1 HEAD` selects which of these
-  Hermes jobs run. `scan` keeps the isolated scan for contributor documentation and test files. `install` adds
-  clean CLI and Desktop installs for page source changes and their bundle. `full` adds validation and both updates.
-  A deletion, move, symlink, unpaired bundle or unrecognized path keeps full coverage. Forks, pushes and manual
-  runs always use `full`. The gate rejects any missing decision or unexpected skip.
-  Job `gate` decides whether the
-  run needs the real engine (for a fork, job `finish` decides: below). A change that breaks only on macOS shows it after the merge (below): for a
-  change to `backend/system/`, `backend/setup/`, or to processes, locks, sockets or paths anywhere in the backend,
-  run `python tools/dev remote <ssh host>` on a Mac first.
+  The shared plan and `tools/ci/changes.py --hermes` together select the broader coverage. Documentation
+  can keep the scan alone. Page changes keep clean installs. Shipped backend code keeps validation and
+  upgrades. Forks and manual runs keep full checks. For changes to processes, locks or paths, run
+  `python tools/dev remote <ssh host>` on a Mac first.
 - **A pull request into `main`** has no checks: `ci.yml` runs for pull requests into `dev` alone. `retarget.yml`
   moves one opened into `main` (GitHub's choice for a fork) to `dev` and comments with the commands that bring the
   branch up to date and push, which starts the checks: the move itself starts none (a base
@@ -240,17 +231,16 @@ for the whole account), and waiting for one was most of a run's time.
   `.github/actions/finished` applies it and puts it in the checkout's commit, which keeps its parents; it refuses a
   patch that touches anything but the generated files and the files the pull request itself changes, so the
   checks a job runs are the checkout's. A change that works is green with or without its generated files
-  committed, and `finish`, not `gate`, says whether a fork needs the real engine (a generated file it rebuilt can
-  be what does). A maintainer runs the same command on the branch and commits the result before the merge. This
+  committed. The gate uses the trusted base on forks and requires full checks, including both Macs.
+  Each runner verifies the original merge commit before applying the finished patch. A maintainer runs the same command on the branch and commits the result before the merge. This
   repository's own branches, and `dev`, are tested as committed: there a stale generated file still fails. A
   fork's patch comes from the change's own tools, so a fork's green run is the contributor's to read and never
   proof for the maintainer; `dev`'s run after the merge is. The patch is kept 30 days, as long as a failed job can
   be run again.
 - **Integration** (`integration.yml`): toolchain install (cached), the engine's pinned packages (`tools/npm`,
-  for the engine test CG1 runs) and acceptance on Linux, for pull requests that
-  touch the backend, engine, player or toolchain (`ENGINE` in `tools/ci/changes.py`), though not for one that
-  changes only `plugin.yaml`'s `version:` line, and for every push to `dev`, whatever it changed. `ci.yml` runs
-  the suite's four parts (`PARTS` in `tests/acceptance/broker_acceptance.py`: `author`, `compiler`, `repeat`, `play`) as four
+  for the engine test CG1 runs) and the selected Linux acceptance groups. A version-line-only pull
+  request skips acceptance. A sequential comparison always needs all four groups. The groups
+  (`author`, `compiler`, `repeat`, `play`) run as separate
   jobs side by side, each from its own broker and its own two games; the night runs the suite whole on each
   system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
   The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
@@ -291,21 +281,19 @@ for the whole account), and waiting for one was most of a run's time.
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by
   timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally (it keeps every
   core busy while it runs).
-- **A new push cancels the old run**, on a pull request and on `dev`: after two merges close together the older
-  commit shows a cancelled run and the newer one's run covers both (which is why a push always has the real-engine
-  run). After a
-  flaky failure, `gh run rerun <run> --failed` runs the failed jobs again, never the whole run.
-- **macOS after each merge** (`macos.yml`): the unit and engine tests on Apple Silicon for `dev`'s newest commit,
-  minutes after the merge instead of that night. Nothing waits on it: it is not a required check, a newer push
-  cancels it, so the pushes hold one macOS runner at a time. A failed run opens the issue "macOS failed on dev"
+- **A new push cancels the old run** on pull requests and on `dev`. A later run covers outstanding
+  changes. For a flake, retry failed jobs only.
+- **Mac pull request checks** run on Apple Silicon when selected. Native capture and uncertain changes
+  also select Intel. When CI calls release qualification, it uses the rehearsal's unit and engine jobs
+  for both architectures. The single CI performance report includes that rehearsal.
+- **macOS after a merge** (`macos.yml`) plans on Linux before allocating an Apple runner. A separate
+  summary checks any intentional skip. The issue reporter reads that result without a checkout.
+  A failed run opens the issue "macOS failed on dev"
   (labelled `ci`), or comments on the open one, each with its own run's commands and the commits since the last run
   that passed; the next run that passes closes it. A run GitHub left incomplete (it cancelled the job, most often
   because no macOS runner came) reports there too, with the command that runs it again. A `dev` run started again
   is in a group of its own: it cancels nothing and can hold a second runner beside the newest push's. A run reports
-  only while its commit is still `dev`'s newest. Handle it as a failed night (below). Intel macOS, the real engine
-  and the newest Hermes stay the night's. A pull request that changes `macos.yml` or `.github/actions/unit/` runs
-  the tests too (the check named macOS, not a required one) and reports nothing; its runs share one group, so the
-  newest started cancels the others.
+  only while its commit is still `dev`'s newest. Handle it as a failed night (below).
 - **Caches** (`nightly.yml`): the daily dispatch by GitHub Actions on `dev` prunes old toolchain caches and
   closed pull requests' caches. Pull requests and manual dispatches skip this job. The newest two toolchain
   caches for each system on each of `dev` and `main` stay. This helps keep GitHub's 10 GB cache limit from
@@ -342,14 +330,15 @@ for the whole account), and waiting for one was most of a run's time.
   For a public stable release, add `--github --expected-sha SHA`. For an RC, use `--tag TAG --expected-sha SHA`
   to test the public tag through a detached checkout.
 - **A release** (`tools/release.py`) requires the Linux CI jobs and qualification on the same SHA.
-  A cancelled dev push gets a dispatch of CI on the frozen branch. The controller verifies the published
+  A cancelled or partial dev run gets full Linux CI on the frozen branch. A partial Mac run requires fresh Apple checks. The controller verifies the published
   upgrade baseline, full workflow identities, job results and run attempts. To test a published release separately, dispatch `nightly.yml` on its version tag
   once that tag contains this workflow. A run started by hand tests the dispatched SHA and upgrades it from the
   preceding published stable release, not from itself or from a moving `dev`. Read back the run ID and verify
   `headSha` against the tag.
 
-The single required check is **All checks pass**. Its summary page lists each job's result and whether job `gate`
-(for a fork, job `finish`) said the change needs the real engine.
+The single required check is **All checks pass**. It verifies the plan against the tested checkout,
+requires each scheduled job and matrix member on the correct revision, and rejects unplanned skips.
+The separate Nightly rehearsal and advisory performance report stay outside this gate.
 
 ### Preparing, publishing and recovering a release
 

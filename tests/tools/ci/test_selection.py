@@ -1,4 +1,6 @@
+import json
 import sys
+import tempfile
 import unittest
 from http.client import IncompleteRead
 from pathlib import Path
@@ -7,7 +9,8 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from ci import selection
+from ci import selection, verify_selection as verify
+from check import impact
 
 
 class Selection(unittest.TestCase):
@@ -68,23 +71,164 @@ class Selection(unittest.TestCase):
         ):
             for error in (TimeoutError(), IncompleteRead(b"partial")):
                 prior.side_effect = error
-                self.assertEqual(selection.choose("ci", env).areas, ["full"])
+                self.assertEqual(selection.comparison_base("ci", env), "")
             prior.side_effect = AssertionError("unexpected history lookup")
             for changed in (
                 {"GITHUB_EVENT_NAME": "pull_request", "HEAD_REPO": "fork"},
                 {"PUSH_FORCED": "true"},
                 {"GITHUB_EVENT_NAME": "workflow_dispatch"},
             ):
-                self.assertEqual(selection.choose("ci", {**env, **changed}).areas, ["full"])
+                self.assertEqual(selection.comparison_base("ci", {**env, **changed}), "")
 
-    def test_shadow_steps_cannot_suppress_the_existing_checks(self):
+    def test_only_a_verified_mac_summary_covers_a_gap(self):
+        run = dict(self.run, path=".github/workflows/macos.yml")
+        for name in (selection.release_gate.MAC_PARTIAL, selection.release_gate.MAC_SUMMARY):
+            api = Mock(side_effect=[{"workflow_runs": [run]}, {"jobs": [dict(self.job, name=name)], "total_count": 1}])
+            self.assertEqual(selection.prior("macos", "9", ["new", "old"], api), "old")
+
+    def test_workflows_use_selection_and_keep_reporter_separate(self):
         for name in ("ci", "macos"):
             workflow = (ROOT / f".github/workflows/{name}.yml").read_text()
-            step = workflow.split("- name: Preview affected checks", 1)[1].split("\n      - ", 1)[0]
-            self.assertIn("continue-on-error: true", step)
+            step = workflow.split("- name: Select affected checks", 1)[1].split("\n      - ", 1)[0]
+            self.assertNotIn("continue-on-error", step)
             self.assertIn(f"tools/ci/selection.py {name}", step)
+            self.assertIn(f"tools/ci/verify_selection.py {name}", workflow)
+        reporter = workflow.split("  report:", 1)[1]
+        self.assertNotIn("actions/checkout", reporter)
+        self.assertIn("needs.summary.result", reporter)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertIn("workflow_call:", (ROOT / ".github/workflows/release.yml").read_text())
 
     def test_generated_allowlist_matches_finish(self):
         action = (ROOT / ".github/actions/finished/action.yml").read_text()
         for name in (*selection.impact.GENERATED, "page/app/rpc-names.js", "page/app/tool-words.js"):
             self.assertIn(name, action)
+
+
+class Scheduling(unittest.TestCase):
+    env = dict(
+        GITHUB_EVENT_NAME="pull_request",
+        GITHUB_REPOSITORY=selection.REPO,
+        HEAD_REPO=selection.REPO,
+        GITHUB_SHA="a" * 40,
+        BASE_SHA="b" * 40,
+    )
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.files = {
+            "tests/__init__.py",
+            "tests/repo/__init__.py",
+            "tests/repo/test_layout.py",
+            *impact.SWIFT_TESTS.values(),
+            "page/app/test-plan-view.jsx",
+        }
+        for name in self.files:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+
+    def schedule(self, name, *, hermes="full"):
+        with (
+            patch.object(selection.changes, "changed", return_value=[name]),
+            patch.object(selection.changes, "hermes_checks", return_value=hermes),
+        ):
+            plan = impact.select(self.root, {name}, self.files | {name})
+            return selection.schedule(plan, self.env["BASE_SHA"], self.env)
+
+    def test_docs_do_not_start_the_page_node_or_mac_jobs(self):
+        spec = self.schedule("AGENTS.md", hermes="scan")
+        jobs = verify.expected("ci", spec, self.env)
+        self.assertEqual({n for n, run in jobs.items() if run}, {"unit", "scan", "gate"})
+        self.assertEqual(spec["python"], ["3.14"])
+        self.assertFalse(spec["apple"])
+        self.assertEqual(verify.matrix_jobs(spec, True, None), {selection.release_gate.LINUX_PARTIAL})
+
+    def test_both_mac_architectures_for_capture_and_uncertainty_without_duplicate_rehearsal(self):
+        for name in ("engine/native/capture/session.swift", "unknown"):
+            spec = self.schedule(name)
+            self.assertEqual(spec["mac"], ["macos-latest", "macos-15-intel"])
+            self.assertFalse(spec["rehearsal"])
+            self.assertTrue(spec["apple"])
+        spec = self.schedule("tools/check/impact.py")
+        self.assertTrue(spec["rehearsal"])
+        self.assertEqual(spec["mac"], [])
+        self.assertTrue(spec["compare"])
+        self.assertEqual(spec["parts"], list(impact.PARTS))
+        self.assertIn("Rehearsal / Release ready", verify.matrix_jobs(spec, True, None))
+
+    def test_no_extra_hermes_or_acceptance_jobs_for_page_changes(self):
+        spec = self.schedule("page/app/test-plan-view.jsx", hermes="install")
+        self.assertFalse(spec["mac"])
+        self.assertTrue(spec["page"])
+        self.assertEqual(spec["hermes"], "install")
+        self.assertFalse(spec["parts"])
+        self.assertFalse(spec["compare"])
+
+    def test_selected_acceptance_part_requires_its_matrix_member(self):
+        spec = self.schedule("skills/rom-debugging/references/plan-replay.md")
+        self.assertEqual(spec["parts"], ["play"])
+        names = verify.matrix_jobs(spec, True, None)
+        self.assertIn("Integration / Broker acceptance (ubuntu-latest, play)", names)
+        self.assertNotIn("Integration / Broker acceptance (ubuntu-latest, compiler)", names)
+        with (
+            patch.object(selection.changes, "changed", return_value=["tools/check/impact.py"]),
+            self.assertRaises(ValueError),
+        ):
+            selection.schedule(impact.select(self.root, {"AGENTS.md"}, {"AGENTS.md"}), "old", self.env)
+
+    def test_fork_requires_the_patch_full_coverage_and_no_contributor_planner(self):
+        env = {**self.env, "HEAD_REPO": "fork"}
+        spec = selection.schedule(selection.choose("", env), "", env)
+        self.assertEqual(spec["hermes"], "full")
+        self.assertFalse(spec["partial"])
+        self.assertEqual(len(spec["mac"]), 2)
+        self.assertEqual(spec["parts"], list(impact.PARTS))
+        with patch.object(impact, "git", return_value=env["BASE_SHA"]):
+            selection.bound(env, spec)
+        expected = verify.expected("ci", spec, env)
+        self.assertTrue(expected["finish"])
+        results = {name: {"result": "success" if enabled else "skipped"} for name, enabled in expected.items()}
+        verify.verify_results(results, expected)
+        for name in expected:
+            for result in ("failure", "cancelled", "skipped" if expected[name] else "success"):
+                with self.subTest(name=name, result=result), self.assertRaises(ValueError):
+                    verify.verify_results({**results, name: {"result": result}}, expected)
+            with self.assertRaises(ValueError):
+                verify.verify_results({k: v for k, v in results.items() if k != name}, expected)
+
+    def test_mismatched_plan_base_or_commit_never_runs_a_consumer(self):
+        base = self.env["BASE_SHA"]
+        plan = impact.select(self.root, {"AGENTS.md"}, {"AGENTS.md"})
+        with (
+            patch.object(selection.changes, "changed", return_value=["AGENTS.md"]),
+            patch.object(selection.changes, "hermes_checks", return_value="scan"),
+            patch.object(impact, "plan", return_value=plan),
+            patch.object(
+                impact, "git", side_effect=lambda *args: base if args[-1] == "HEAD^1" else self.env["GITHUB_SHA"]
+            ),
+            patch("check.cli.main", return_value=0) as run,
+        ):
+            spec = selection.schedule(plan, base, self.env)
+
+            def execute(**overrides):
+                return selection.execute("unit", {**self.env, "TEST_PLAN": json.dumps({**spec, **overrides})})
+
+            for field in ("digest", "base", "head", "parts", "partial", "python"):
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    execute(**{field: "wrong"})
+            run.assert_not_called()
+            self.assertEqual(execute(), 0)
+            run.assert_called_once_with(["unit", "--strict"], selection=plan)
+
+    def test_mac_intentional_skip_and_failed_planner(self):
+        spec = self.schedule("AGENTS.md", hermes="scan")
+        expected = verify.expected("macos", spec, self.env)
+        results = {"gate": {"result": "success"}, "unit": {"result": "skipped"}}
+        verify.verify_results(results, expected)
+        with self.assertRaises(ValueError):
+            verify.verify_results({**results, "gate": {"result": "failure"}}, expected)
+        with self.assertRaises(ValueError):
+            verify.verify_results(results, {**expected, "unit": True})

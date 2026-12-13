@@ -52,7 +52,7 @@ def record(evidence: dict) -> dict:
     return report
 
 
-def producers(history, system, parts, sha):
+def producers(history, system, parts, sha, *, rehearsal=False):
     # A successful job copied into a later attempt has a new ID but the same execution interval.
     result = {}
     for part in parts:
@@ -61,6 +61,10 @@ def producers(history, system, parts, sha):
         )
         suffix = "" if part == "whole" else f", {part}"
         name = f"{prefix} / Broker acceptance ({system}{suffix})"
+        if rehearsal:
+            from release_gate import REHEARSAL
+
+            name = REHEARSAL + name
         original = {}
         for number, jobs in sorted(history.items()):
             matches = [j for j in jobs if j["name"] == name]
@@ -111,7 +115,13 @@ def main(args: list[str]) -> None:
             from performance import attempt_jobs
 
             history = {n: attempt_jobs(int(os.environ["GITHUB_RUN_ID"]), n) for n in range(1, attempt + 1)}
-            sources = producers(history, system, sources, os.environ["JOB_SHA"])
+            sources = producers(
+                history,
+                system,
+                sources,
+                os.environ["JOB_SHA"],
+                rehearsal=system == "macos-15-intel" and os.environ["GITHUB_EVENT_NAME"] == "pull_request",
+            )
 
         def read(part):
             source = sources[part]

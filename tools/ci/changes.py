@@ -30,6 +30,9 @@ COMPARISON = {
     "tools/check/cli.py",
     "tools/ci/acceptance_ids.json",
     "tools/ci/changes.py",
+    "tools/ci/selection.py",
+    "tools/ci/verify_selection.py",
+    "tools/check/impact.py",
     "tools/ci/coverage_ids.py",
     ".github/workflows/integration.yml",
 }

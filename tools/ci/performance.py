@@ -39,6 +39,7 @@ def seconds(start, end):
 
 
 def system(name):
+    name = name.removeprefix("Rehearsal / ")
     if "intel" in name.lower():
         return "Intel"
     if "macos" in name.lower() or name.startswith("Apple"):

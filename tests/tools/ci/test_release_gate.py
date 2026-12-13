@@ -113,6 +113,9 @@ class ReleaseGate(unittest.TestCase):
                 gate.ready(OLD, "123/merge", True)
 
             fetch.return_value = jobs(gate.required_release("fresh"))
+            with self.assertRaisesRegex(ValueError, "missing required jobs"):
+                rehearse("false", "skipped")
+            fetch.return_value = jobs({gate.REHEARSAL + n for n in gate.required_release("fresh")})
             rehearse("false", "skipped")
             for decision, result in (
                 ("true", "success"),  # missing the actual job
@@ -124,7 +127,7 @@ class ReleaseGate(unittest.TestCase):
             ):
                 with self.subTest(decision=decision, result=result), self.assertRaises(ValueError):
                     rehearse(decision, result)
-            fetch.return_value = jobs(gate.required_release("fresh", compare=True))
+            fetch.return_value = jobs({gate.REHEARSAL + n for n in gate.required_release("fresh", compare=True)})
             rehearse("true", "success")
             previous.assert_not_called()
 
@@ -137,16 +140,31 @@ class ReleaseGate(unittest.TestCase):
             gate.revisions(BRANCH, False)
 
     def test_release_parts_match_the_gate(self):
-        for workflow, parts in (("ci", gate.LINUX), ("release", gate.INTEL)):
-            lines = (ROOT / f".github/workflows/{workflow}.yml").read_text().splitlines()
-            value = next(line.split("'", 2)[1] for line in lines if line.strip().startswith("parts:"))
-            self.assertEqual(json.loads(value), list(parts))
+        from ci import selection
+
+        linux = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("parts: ${{ toJSON(fromJSON(needs.gate.outputs.plan).parts) }}", linux)
+        self.assertEqual(selection.impact.PARTS, gate.LINUX)
+        lines = (ROOT / ".github/workflows/release.yml").read_text().splitlines()
+        value = next(line.split("'", 2)[1] for line in lines if line.strip().startswith("parts:"))
+        self.assertEqual(json.loads(value), list(gate.INTEL))
         self.assertCountEqual([part for group in gate.INTEL for part in group.split("+")], gate.LINUX)
         for group in gate.INTEL:
             self.assertEqual(group.split("+"), [part for part in gate.LINUX if part in group.split("+")])
 
 
 class Coverage(unittest.TestCase):
+    def test_retry_matches_only_the_exact_nested_intel_producer(self):
+        name = "Intel / Broker acceptance (macos-15-intel, repeat)"
+        job = dict(jobs([name])[0], started_at="start", completed_at="end")
+        duplicate = dict(job, name=gate.REHEARSAL + name)
+        history = {1: [job, duplicate], 2: [dict(duplicate, id=9)]}
+        self.assertEqual(
+            coverage_ids.producers(history, "macos-15-intel", ["repeat"], SHA, rehearsal=True), {"repeat": 1}
+        )
+        with self.assertRaises(ValueError):
+            coverage_ids.producers({1: [job]}, "macos-15-intel", ["repeat"], SHA, rehearsal=True)
+
     def test_common_setup_can_repeat_but_a_missing_check_or_different_machine_fails(self):
         def report(ids):
             return {"sha": SHA, "platform": ["darwin", "x86_64"], "checks": [{"id": name} for name in ids]}

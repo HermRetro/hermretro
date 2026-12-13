@@ -667,3 +667,69 @@ class Qualification(unittest.TestCase):
         self.assertEqual(evidence["qualification"]["attempt"], 2)
         release.checks.run.assert_called_once_with("gh", "run", "rerun", "2", "--failed")
         self.assertEqual(release.checks.wait_for.call_args_list, [mock.call(2), mock.call(2)])
+
+
+class PartialPush(unittest.TestCase):
+    def setUp(self):
+        self.state = dict(sha="a" * 40, branch="frozen", baseline="b" * 40, apple="fresh")
+
+    def push(self, workflow):
+        return dict(
+            id=1,
+            head_sha=self.state["sha"],
+            path=f".github/workflows/{workflow}.yml",
+            event="push",
+            head_branch="dev",
+            head_repository={"full_name": release.gate.REPOSITORY},
+            status="completed",
+            conclusion="success",
+            run_attempt=2,
+        )
+
+    def jobs(self, *names):
+        return [
+            dict(id=i, run_id=1, name=name, conclusion="success", head_sha=self.state["sha"], run_attempt=1)
+            for i, name in enumerate(names, 1)
+        ]
+
+    def test_apple_partial_and_intentional_skip_require_fresh_qualification(self):
+        jobs = self.jobs(release.gate.MAC_PARTIAL, "What the Mac change needs")
+        with (
+            mock.patch.object(release.gate, "latest", return_value=self.push("macos")),
+            mock.patch.object(release.gate, "jobs", return_value=jobs) as fetch,
+        ):
+            self.assertEqual(release.checks.apple_source(self.state["sha"]), "fresh")
+            for invalid in (
+                jobs[:1],
+                jobs[1:],
+                jobs + jobs,
+                jobs + self.jobs(release.gate.APPLE),
+                *[
+                    [dict(jobs[0], **bad), jobs[1]]
+                    for bad in ({"run_id": 2}, {"run_attempt": 3}, {"head_sha": "wrong"}, {"conclusion": "skipped"})
+                ],
+            ):
+                fetch.return_value = invalid
+                with self.assertRaises(ValueError):
+                    release.checks.apple_source(self.state["sha"])
+
+    def test_dispatch_even_before_candidate_is_visible_and_never_promote_partial_evidence(self):
+        push = self.push("ci")
+        jobs = self.jobs(release.gate.LINUX_PARTIAL, "All checks pass")
+        with (
+            mock.patch.object(release.gate, "jobs", return_value=jobs),
+            mock.patch.object(release.gate, "linux_run", return_value=push),
+            mock.patch.object(release.gate, "latest", return_value=None),
+            mock.patch.object(release.checks, "run") as dispatch,
+        ):
+            with self.assertRaisesRegex(release.Stop, "waiting for Linux CI"):
+                release.checks.pending(self.state, dispatch=True)
+            dispatch.assert_called_once_with(
+                "gh", "workflow", "run", "ci.yml", "--ref", "frozen", "-f", f"baseline={self.state['baseline']}"
+            )
+            with self.assertRaisesRegex(ValueError, "partial coverage"):
+                release.gate.previous_checks(self.state["sha"], "frozen", self.state["baseline"], "fresh")
+            jobs.pop()
+            with self.assertRaisesRegex(ValueError, "missing required jobs"):
+                release.checks.pending(self.state, dispatch=True)
+            self.assertEqual(dispatch.call_count, 1)

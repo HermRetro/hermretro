@@ -13,6 +13,10 @@ CANDIDATE = re.compile(
     r"(?P<hermes>[a-f0-9]{40})/(?P<apple>fresh|[1-9][0-9]*)/[a-f0-9]{16}"
 )
 APPLE = "Unit and engine tests (macos-latest, Python 3.14)"
+MAC_SUMMARY = "Mac checks pass"
+MAC_PARTIAL = "Selected Mac checks pass"
+LINUX_PARTIAL = "Selected tests (Python 3.14)"
+REHEARSAL = "Rehearsal / "
 INTEL = ("repeat", "author", "compiler+play")
 LINUX = ("author", "compiler", "repeat", "play")
 REPOSITORY = "ThePickle31/hermretro"
@@ -84,7 +88,7 @@ def jobs(run_id: int) -> list[dict]:
     return report["jobs"]
 
 
-def evidence(run: dict, sha: str, workflow: str, event: str, branch: str, names: set[str]) -> dict:
+def verified_jobs(run: dict, sha: str, workflow: str, event: str, branch: str) -> list[dict]:
     expected = (sha, f".github/workflows/{workflow}.yml", event, branch, REPOSITORY, "completed", "success")
     observed = (
         run["head_sha"],
@@ -97,7 +101,33 @@ def evidence(run: dict, sha: str, workflow: str, event: str, branch: str, names:
     )
     if observed != expected:
         raise ValueError(f"unexpected {workflow} run {run['id']}: {observed}")
-    passed = require(jobs(run["id"]), names, sha, run["run_attempt"])
+    items = jobs(run["id"])
+    if any(item.get("run_id", run["id"]) != run["id"] for item in items):
+        raise ValueError("job from another run")
+    return items
+
+
+def partial_push(run: dict, sha: str, workflow: str) -> bool:
+    """Only accept an explicit, successful partial run as a reason to request fresh evidence."""
+    items = verified_jobs(run, sha, workflow, "push", "dev")
+    if workflow == "ci":
+        marker, summary, full = LINUX_PARTIAL, "All checks pass", "Unit and engine tests (Python 3.14)"
+    else:
+        marker, summary, full = MAC_PARTIAL, "What the Mac change needs", APPLE
+    names = {j["name"] for j in items}
+    if marker not in names:
+        return False
+    if full in names or (workflow == "macos" and MAC_SUMMARY in names):
+        raise ValueError("ambiguous partial and full test results")
+    require(items, {marker, summary}, sha, run["run_attempt"])
+    return True
+
+
+def evidence(run: dict, sha: str, workflow: str, event: str, branch: str, names: set[str]) -> dict:
+    items = verified_jobs(run, sha, workflow, event, branch)
+    if any(j["name"] in {MAC_PARTIAL, LINUX_PARTIAL} for j in items):
+        raise ValueError("partial coverage cannot qualify a release")
+    passed = require(items, names, sha, run["run_attempt"])
     return {"id": run["id"], "attempt": run["run_attempt"], "jobs": passed}
 
 
@@ -162,7 +192,10 @@ def ready(sha: str, branch: str, rehearsal: bool):
     items = jobs(int(os.environ["GITHUB_RUN_ID"]))
     # Pull requests check out the synthetic merge, but the Jobs API records the contributor's head.
     job_sha = os.environ["JOB_SHA"] if rehearsal else sha
-    require(items, required_release(apple, compare == "true"), job_sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))
+    names = required_release(apple, compare == "true")
+    if rehearsal:
+        names = {REHEARSAL + name for name in names}
+    require(items, names, job_sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))
     if not rehearsal:
         claim = CANDIDATE.fullmatch(branch)
         if not claim or claim["apple"] != apple:

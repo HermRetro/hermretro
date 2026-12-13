@@ -4,29 +4,7 @@ name: Release qualification
 on:
   push:
     branches: ["release-candidates/**"]
-  pull_request:
-    branches: [dev]
-    paths:
-      - .github/workflows/release.yml
-      - .github/workflows/integration.yml
-      - .github/actions/toolchain/**
-      - tools/ci/toolchain_cache.py
-      - tools/ci/compiler_benchmark.py
-      - tools/ci/performance.py
-      - .github/workflows/performance.yml
-      - .github/workflows/compatibility.yml
-      - .github/workflows/advisories.yml
-      - .github/actions/hermes/**
-      - tools/ci/release_gate.py
-      - tools/ci/install_matrix.py
-      - tools/ci/studio_check.py
-      - tools/ci/coverage_ids.py
-      - tools/ci/acceptance_ids.json
-      - tools/check/unit_shards.py
-      - tools/check/cli.py
-      - tools/check/engine.py
-      - tools/check/unit_weights.json
-      - tests/acceptance/**
+  workflow_call:
 
 permissions:
   contents: read
@@ -189,7 +167,7 @@ jobs:
 
   performance:
     needs: [revisions, intel, apple, intel-unit, apple-unit, compatibility, audit, studio, sequential]
-    if: always() && github.event_name != 'schedule'
+    if: always() && github.event_name == 'push'
     permissions:
       contents: read
       actions: read

@@ -337,7 +337,8 @@ def select(root, names, files, focus=None):
 def plan(base="origin/dev", *, root=ROOT, focus=None, local=True):
     try:
         names = set() if focus else changes(root, base, local)
-        files = paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        extra = ("--others", "--exclude-standard") if local else ()
+        files = paths(root, "ls-files", "-z", "--cached", *extra)
         if any((root / name).is_symlink() or not (root / name).is_file() for name in names):
             return full("missing file or changed symlink")
         return select(root, names, files, focus)

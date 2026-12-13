@@ -16,6 +16,7 @@ runs:
     - name: Apply the finished change
       shell: bash
       run: |
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "FIX: check out the original merge revision before applying the patch"; exit 1; }
         patch="$RUNNER_TEMP/finished/finished.patch"
         if [ ! -s "$patch" ]; then
           echo "The change was committed finished: nothing to apply"

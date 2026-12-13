@@ -12,6 +12,8 @@ from .remote import ROOT, WAITING, Stop, run
 def apple_source(sha: str) -> str:
     apple = gate.latest("macos", sha, "dev", "push")
     if apple and apple["conclusion"] == "success":
+        if gate.partial_push(apple, sha, "macos"):
+            return "fresh"
         gate.evidence(apple, sha, "macos", "push", "dev", {gate.APPLE})
         return str(apple["id"])
     return "fresh"
@@ -73,6 +75,10 @@ def pending(state: dict, *, dispatch: bool, retry=False, retried=None) -> list[i
     ci = gate.linux_run(sha, branch)
     # After a rejected promotion, dev CI upgrades from exposed main, not the last published release.
     replacement = state.get("main", state["baseline"]) != state["baseline"]
+    # start enters verified immediately after freezing. Dispatch before waiting for the
+    # candidate run to be listed, and reuse its frozen dispatch on every subsequent prepare.
+    if dispatch and ci and ci["event"] == "push" and ci["conclusion"] == "success" and not replacement:
+        replacement = gate.partial_push(ci, sha, "ci")
     if dispatch and (not ci or (ci["event"] == "push" and (ci["conclusion"] == "cancelled" or replacement))):
         run("gh", "workflow", "run", "ci.yml", "--ref", branch, "-f", f"baseline={state['baseline']}")
         ci = gate.latest("ci", sha, branch, "workflow_dispatch")
