@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 374,
  "symlink_count": 0,
- "total_bytes": 33832873,
+ "total_bytes": 33833419,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "9c34888d12c166045133c9aed9045a638ba473bad2c87a226e11c2a86d714c72",
+ "aggregate_sha256": "60d2a26fcb1bdc8bdccc3446e75dfe1435015204401dfc266fe99f4763b7189a",
  "entries": [
   {
    "path": "LICENSE",
@@ -654,9 +654,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 61744,
+   "size": 62290,
    "mode": "0o644",
-   "sha256": "5d8ccb3de12de352e83ce227be4e39dae58eb5d7a65c30077f24e546e40c750f"
+   "sha256": "9ca599ec9f17d8f702643b492fb97bca6b54ddcb5d2d736152631e56d977bd05"
   },
   {
    "path": "scripts/emulator_worker.py",

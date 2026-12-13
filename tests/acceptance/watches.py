@@ -1,4 +1,4 @@
-from tests.acceptance.checkpoints import SMALL
+from tests.acceptance.checkpoints import SMALL, check_window_replay
 from tests.acceptance.debugging import step, ui, until_dialogue
 from tests.acceptance.fixture import OWNER_B, structured
 
@@ -69,6 +69,14 @@ def check_step_watch(suite, client_b):
         replay=replay or replayed.get("error"),
         replayedFrame=replayed.get("frame"),
     )
+
+    client_b.call(OWNER_B, "emulator_run", {"romPath": rom, "restart": True, "initialFrames": 1, "recording": SMALL})
+    check_window_replay(suite, client_b, rom, "M29", "GB Studio boot with the window hidden")
+    watched_step(client_b, [([], 600)], until=[{"dialogue": "shown"}])
+    visible = watched_step(client_b, [([], 4)], debug={})
+    if ui(visible.get("debug") or {}).get("dialogue") != "waiting":
+        raise AssertionError(f"Expected a visible dialogue before saving the checkpoint: {visible.get('error')}")
+    check_window_replay(suite, client_b, rom, "M30", "GB Studio dialogue window")
 
 
 def check_step_watch_position(suite, client_b):
