@@ -22,7 +22,9 @@ ACCOUNT = {"id": 4242, "login": "pixel-maker", "name": "Pixel Maker"}
 REPO = "pixel-maker/Space-Game"
 NOREPLY = "4242+pixel-maker@users.noreply.github.com"
 
-FAKE_GH = """#!{python}
+# Use the interpreter's installed stdlib bytecode. Under the isolated test runner
+# every CLI invocation would otherwise recompile json and its imports.
+FAKE_GH = """#!{python} -IBS
 import json, os, sys
 
 fixture = json.load(open(os.environ["FAKE_GH"]))
