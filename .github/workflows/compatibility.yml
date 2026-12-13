@@ -35,7 +35,8 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
           fetch-depth: 0  # both the release history and origin/main
-      - if: inputs.finished
+      - id: finished
+        if: inputs.finished
         uses: ./.github/actions/finished
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -89,6 +90,7 @@ jobs:
       - name: CLI, Desktop and upgrade in separate homes
         env:
           BASE: ${{ inputs.baseline }}
+          FINISHED_SHA: ${{ steps.finished.outputs.sha }}
         run: python3 tools/ci/install_matrix.py --baseline "$BASE"
       - name: Desktop Install from Git (public GitHub link)
         if: github.repository == 'ThePickle31/hermretro' && inputs.public

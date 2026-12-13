@@ -130,7 +130,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - if: inputs.finished
+      - id: finished
+        if: inputs.finished
         uses: ./.github/actions/finished
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -143,12 +144,10 @@ jobs:
           ref: ${{ needs.revisions.outputs.hermes }}
       - name: Setup, build, play and reopen
         env:
-          FORK: ${{ inputs.finished }}
+          EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}
         run: |
-          expected="$GITHUB_SHA"
-          if [ "$FORK" = true ]; then expected=$(git rev-parse HEAD); fi
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
-          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$expected" --studio
+          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio
 
   sequential:
     name: Sequential comparison
@@ -182,11 +181,16 @@ jobs:
         if: needs.revisions.outputs.compare == 'true'
         with:
           pattern: coverage-macos-15-intel-*
+      - name: Fetch the tested acceptance manifest as data
+        if: inputs.finished && needs.revisions.outputs.compare == 'true'
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA" || { echo "FIX: fetch the tested merge for the acceptance ID comparison"; exit 1; }
       - name: Compare Intel acceptance IDs
         if: needs.revisions.outputs.compare == 'true'
         run: python3 tools/ci/coverage_ids.py macos-15-intel repeat author compiler+play
         env:
           GH_TOKEN: ${{ github.token }}
+          FORK_MERGE: ${{ inputs.finished }}
           JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify individual jobs
         shell: bash

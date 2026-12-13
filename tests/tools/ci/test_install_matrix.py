@@ -52,6 +52,24 @@ class InstallMatrix(unittest.TestCase):
             ],
         )
 
+    def test_compatibility_pins_the_finished_commit_only_on_a_pull_request(self):
+        finished = "b" * 40
+        with (
+            patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request", FINISHED_SHA=finished),
+            patch.object(install_matrix, "check", return_value=True) as run,
+        ):
+            self.assertEqual(install_matrix.main(["--baseline", "v1.0.0"]), 0)
+            self.assertIn(call("Desktop Install from Git", [*DESKTOP, "--expected-sha", finished]), run.call_args_list)
+            run.reset_mock()
+            for event, sha in (("push", finished), ("workflow_dispatch", finished), ("pull_request", "HEAD")):
+                with (
+                    patch.dict(os.environ, GITHUB_EVENT_NAME=event, FINISHED_SHA=sha),
+                    patch("sys.stderr", io.StringIO()),
+                    self.assertRaises(SystemExit),
+                ):
+                    install_matrix.main(["--baseline", "v1.0.0"])
+            run.assert_not_called()
+
     @patch.object(install_matrix, "check", side_effect=AssertionError("unexpected install"))
     def test_invalid_modes_never_silently_skip_the_upgrade(self, check):
         for args in ([], ["--baseline", ""], ["--clean-only", "--baseline", "v1.0.0"]):

@@ -233,7 +233,10 @@ Use the existing performance report for actual runner time, queue and setup meas
   checks a job runs are the checkout's. A change that works is green with or without its generated files
   committed. The gate uses the trusted base on forks and requires full checks, including both Macs.
   The trusted planner reads the merge paths as Git data to select release rehearsals. Missing paths
-  force a rehearsal. Each test runner verifies the merge commit before applying the finished patch. A maintainer runs the same command on the branch and commits the result before the merge. This
+  force a full rehearsal and both comparisons, even if the paths become available on retry.
+  Each test runner verifies the merge commit before applying the finished patch. Desktop checks the
+  resulting commit. The Linux and Intel comparisons run trusted code with the merge's acceptance IDs
+  read as Git data. A maintainer runs the same command on the branch and commits the result before the merge. This
   repository's own branches, and `dev`, are tested as committed: there a stale generated file still fails. A
   fork's patch comes from the change's own tools, so a fork's green run is the contributor's to read and never
   proof for the maintainer; `dev`'s run after the merge is. The patch is kept 30 days, as long as a failed job can

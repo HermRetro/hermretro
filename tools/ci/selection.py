@@ -152,11 +152,12 @@ def fork_paths(env):
         return None
 
 
-def schedule(plan, base, env):
+def schedule(plan, base, env, *, fork_fallback=False):
     pr = env["GITHUB_EVENT_NAME"] == "pull_request"
     names = changes.changed(base, "HEAD") if pr and base else []
     if fork(env):
-        names = fork_paths(env)
+        # A recovered fetch must not narrow the full schedule already selected by the trusted gate.
+        names = None if fork_fallback else fork_paths(env)
     rehearsal = names is None or any(path.startswith(REHEARSE) for path in names)
     compare = pr and (names is None or changes.needs_comparison("ci", names))
     partial = plan.areas != ["full"]
@@ -181,6 +182,7 @@ def schedule(plan, base, env):
         base=base,
         digest=hashlib.sha256(payload).hexdigest(),
         partial=partial,
+        fork_fallback=names is None,
         python=["3.14", "3.11"] if "compatibility" in plan.jobs else ["3.14"],
         page=bool({"lint", "page", "bundle"} & set(plan.checks)),
         hermes=hermes,
@@ -207,7 +209,7 @@ def bound(env, spec):
     ):
         raise ValueError("unexpected comparison base")
     plan = choose(base, env)
-    if schedule(plan, base, env) != spec:
+    if schedule(plan, base, env, fork_fallback=spec.get("fork_fallback") is True) != spec:
         raise ValueError("test plan changed")
     return plan
 

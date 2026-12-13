@@ -6,6 +6,11 @@ description: >-
   else, so the checks a job runs are the checkout's. Needs the checkout with its base (fetch-depth 2), and job
   `finish` to have passed.
 
+outputs:
+  sha:
+    description: Commit actually tested after applying the finished patch
+    value: ${{ steps.revision.outputs.sha }}
+
 runs:
   using: composite
   steps:
@@ -35,3 +40,8 @@ runs:
           exit 1
         fi
         git -c user.name=ci -c user.email=ci@invalid commit --quiet --amend --no-edit || { echo "FIX: read git's error above: the finished change could not be committed in this checkout"; exit 1; }
+    - id: revision
+      shell: bash
+      run: |
+        sha=$(git rev-parse HEAD)
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"

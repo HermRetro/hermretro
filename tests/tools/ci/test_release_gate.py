@@ -155,6 +155,39 @@ class ReleaseGate(unittest.TestCase):
 
 
 class Coverage(unittest.TestCase):
+    def test_fork_comparison_reads_only_the_tested_manifest_from_git(self):
+        manifest = {"startup": "S1", "repeat": "NEW", "compiler": "C", "play": "P", "author": "A"}
+        report = dict(
+            run="123",
+            sha=SHA,
+            platform=["darwin", "x86_64"],
+            part="repeat",
+            attempt=1,
+            groups=["repeat"],
+            checks=[{"id": "S1"}, {"id": "NEW"}],
+        )
+        with (
+            patch.dict(os.environ, GITHUB_SHA=SHA, GITHUB_RUN_ID="123", FORK_MERGE="true"),
+            patch.object(coverage_ids.subprocess, "check_output", return_value=json.dumps(manifest)) as read,
+        ):
+            with self.assertRaises(ValueError):
+                coverage_ids.validate(report, "macos-15-intel", "repeat", 1)
+            tested = coverage_ids.comparison_manifest()
+            read.assert_called_once_with(["git", "cat-file", "blob", SHA + ":tools/ci/acceptance_ids.json"])
+            coverage_ids.validate(report, "macos-15-intel", "repeat", 1, manifest=tested)
+            with self.assertRaises(ValueError):
+                coverage_ids.validate(
+                    dict(report, checks=[{"id": "S1"}]), "macos-15-intel", "repeat", 1, manifest=tested
+                )
+            for invalid in ("null", "{}", json.dumps({**manifest, "repeat": []})):
+                read.return_value = invalid
+                with self.assertRaises(ValueError):
+                    coverage_ids.comparison_manifest()
+            read.reset_mock()
+            with patch.dict(os.environ, FORK_MERGE="false"):
+                self.assertIsNone(coverage_ids.comparison_manifest())
+                read.assert_not_called()
+
     def test_retry_matches_only_the_exact_nested_intel_producer(self):
         name = "Intel / Broker acceptance (macos-15-intel, repeat)"
         job = dict(jobs([name])[0], started_at="start", completed_at="end")

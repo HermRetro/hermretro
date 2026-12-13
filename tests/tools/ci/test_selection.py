@@ -194,6 +194,21 @@ class Scheduling(unittest.TestCase):
                 self.assertTrue(verify.expected("ci", spec, env)["finish"])
                 self.assertFalse(spec["partial"])
 
+    def test_full_fork_fallback_survives_recovery_but_narrower_plan_requires_paths(self):
+        env = {**self.env, "HEAD_REPO": "fork"}
+        plan = selection.choose("", env)
+        with patch.object(impact, "git", return_value=env["BASE_SHA"]):
+            with patch.object(selection, "fork_paths", return_value=None):
+                fallback = selection.schedule(plan, "", env)
+            with patch.object(selection, "fork_paths", return_value=["README.md"]):
+                selection.bound(env, fallback)
+                narrow = selection.schedule(plan, "", env)
+                for field in ("rehearsal", "compare"):
+                    with self.assertRaises(ValueError):
+                        selection.bound(env, {**fallback, field: False})
+            with patch.object(selection, "fork_paths", return_value=None), self.assertRaises(ValueError):
+                selection.bound(env, narrow)
+
     def test_fork_paths_are_bound_to_the_event_base(self):
         with patch.object(impact, "git", return_value="wrong"), patch.object(impact, "paths") as changed:
             self.assertIsNone(selection.fork_paths(self.env))
