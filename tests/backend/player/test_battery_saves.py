@@ -61,10 +61,17 @@ class BatterySaves(unittest.TestCase):
     def test_a_save_is_never_empty_or_larger_than_a_cartridges_ram(self):
         revision = self.opened()[1]
         self.assertEqual(self.post(b"", revision)[0], 400)
-        self.assertEqual(self.post(b"\0" * (128 * 1024 + 1), revision)[0], 413)
+        # The server rejects the length before reading the body. Sending it anyway can race the socket close.
+        limit = 128 * 1024
+        url = f"{self.server.base(self.gid)}codex-save?revision={revision}"
+        headers = {"Expect": "100-continue", "Content-Length": str(limit + 1)}
+        self.assertEqual(fetch(url, "POST", headers=headers)[0], 413)
         self.assertFalse(self.saved().exists())
-        self.saved().parent.mkdir(parents=True)
-        self.saved().write_bytes(b"\0" * (128 * 1024 + 1))
+
+        full = b"\0" * limit
+        self.assertEqual(self.post(full, revision)[0], 200)
+        self.assertEqual(self.saved().read_bytes(), full)
+        self.saved().write_bytes(full + b"\0")
         self.assertEqual(self.opened()[0], b"")
 
     def test_a_game_removed_from_the_library_takes_its_save(self):
