@@ -34,12 +34,13 @@ private func checkDropOrdering() throws {
     drops.missVideo()
     drops.reject(frame, queued: false)
     drops.reject(.audio(try Tone.packet(16)), queued: false)
-    drops.wroteFrame(missedAtAdmission: admitted)
+    drops.wroteFrame(missedAtAdmission: admitted, at: Synthetic.time(15))
     var earlier = drops
     drops.limit(to: Synthetic.time(16))
     precondition(drops.video == 0 && drops.audio == 0)
     earlier.reject(frame, queued: true)
-    earlier.wroteFrame(missedAtAdmission: earlier.missedVideo)
+    earlier.reject(.audio(try Tone.packet(17)), queued: false)
+    earlier.wroteFrame(missedAtAdmission: earlier.missedVideo, at: Synthetic.time(16))
     earlier.limit(to: Synthetic.time(17))
     precondition(earlier.video == 3 && earlier.audio == 1)
 }

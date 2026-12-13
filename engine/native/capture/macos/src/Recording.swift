@@ -97,7 +97,9 @@ final class Recording {
             }
             lock.lock()
             if !accepted { drops.reject(sample, queued: true) }
-            if movie.videoSamples > videoCount { drops.wroteFrame(missedAtAdmission: missed) }
+            if movie.videoSamples > videoCount, case .video(let frame) = sample {
+                drops.wroteFrame(missedAtAdmission: missed, at: frame.time)
+            }
             let initial = videoCount == 0 && movie.videoSamples > 0
             videoCount = movie.videoSamples
             audioCount = movie.audioSamples

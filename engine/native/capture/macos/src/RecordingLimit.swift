@@ -33,7 +33,11 @@ struct RecordingDrops {
     private var rejectedVideo = 0
     private var throughLastFrame = 0
     private(set) var audio = 0
-    private var earliestAudio: CMTime?
+    // Keep timestamps only for losses the video timeline has yet to reach.
+    // Bound the callback bookkeeping even if the writer stalls indefinitely.
+    private var pendingAudio: [CMTime] = []
+    private var overflowStart: CMTime?
+    private var overflowCount = 0
     var video: Int { missedVideo + rejectedVideo }
 
     mutating func missVideo() { missedVideo += 1 }
@@ -45,17 +49,26 @@ struct RecordingDrops {
         case .audio(let packet):
             audio += 1
             let pts = packet.presentationTimeStamp
-            earliestAudio = earliestAudio.map { CMTimeMinimum($0, pts) } ?? pts
+            if pendingAudio.count < 256 {
+                pendingAudio.append(pts)
+            } else {
+                overflowCount += 1
+                overflowStart = overflowStart.map { CMTimeMinimum($0, pts) } ?? pts
+            }
         }
     }
 
-    mutating func wroteFrame(missedAtAdmission: Int) {
+    mutating func wroteFrame(missedAtAdmission: Int, at pts: CMTime) {
         throughLastFrame = missedAtAdmission + rejectedVideo
+        pendingAudio.removeAll { $0 < pts }
     }
 
     mutating func limit(to end: CMTime) {
         missedVideo = throughLastFrame
         rejectedVideo = 0
-        if let earliestAudio, earliestAudio >= end { audio = 0 }
+        audio -= pendingAudio.filter { $0 >= end }.count
+        // A severe stall can overflow the timestamp window. Keep the
+        // overflow in the count if any of it could belong to this clip.
+        if let overflowStart, overflowStart >= end { audio -= overflowCount }
     }
 }
