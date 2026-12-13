@@ -4,7 +4,6 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { resolveChromaticRuntime } from "./chromatic-runtime.mjs";
 
 export const CHROMATIC_LIVE_DEFAULT_DURATION_SECONDS = 60;
@@ -149,57 +148,6 @@ export function validateChromaticArguments(args) {
     }
   }
   return args;
-}
-
-export async function runChromatic(
-  args,
-  {
-    root,
-    platform,
-    arch,
-    glibcVersion,
-    spawnChild = spawn,
-    signalSource = process,
-    resolveElevationExecutable,
-    operationId,
-  } = {},
-) {
-  validateChromaticArguments(args);
-  const runtime = resolveChromaticRuntime({ root, platform, arch, glibcVersion });
-  // Inherit normal vendor configuration, but never accept dynamic-loader injection.
-  const env = vendorEnvironment();
-  const launch = chromaticInvocation(runtime, args, {
-    platform,
-    environment: env,
-    resolveElevationExecutable,
-    operationId,
-  });
-  const interruptions = [];
-  const handlers = ["SIGINT", "SIGTERM", "SIGHUP"].map((name) => [
-    name,
-    () => {
-      interruptions.push(name);
-      // Never abandon a live vendor process or add a write-interrupting kill/reset.
-      console.error(
-        `Chromatic wrapper received ${name}; waiting for the current vendor process to close. No retry or reset will run.`,
-      );
-    },
-  ]);
-  for (const [name, handler] of handlers) signalSource.on(name, handler);
-  try {
-    const child = spawnChild(launch.command, launch.args, {
-      shell: false,
-      stdio: "inherit",
-      env: launch.environment,
-      windowsHide: true,
-    });
-    return await new Promise((resolve, reject) => {
-      child.once("error", reject);
-      child.once("close", (code, signal) => resolve({ code, signal, pid: child.pid, interruptions }));
-    });
-  } finally {
-    for (const [name, handler] of handlers) signalSource.off(name, handler);
-  }
 }
 
 export const CHROMATIC_STREAM_LIMIT = 512 * 1024;
@@ -365,19 +313,5 @@ export async function runChromaticCaptured(
     });
   } finally {
     for (const [name, handler] of handlers) signalSource.off(name, handler);
-  }
-}
-
-if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
-  try {
-    const result = await runChromatic(process.argv.slice(2));
-    if (result.signal || result.code === null || result.interruptions.length)
-      console.error(
-        `Chromatic command was interrupted or lacked a normal exit (vendor code ${result.code}, signal ${result.signal}); retain the original result and do not retry automatically.`,
-      );
-    process.exitCode = !result.interruptions.length && Number.isInteger(result.code) ? result.code : 1;
-  } catch (error) {
-    console.error(`Chromatic command could not complete: ${error.message}. No retry was attempted.`);
-    process.exitCode = 1;
   }
 }

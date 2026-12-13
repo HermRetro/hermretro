@@ -70,8 +70,8 @@ export async function resolveOutput(root, input) {
   }
   return output;
 }
-function cliCandidates(root, runtime) {
-  return runtimeExecutablePaths(root, runtime.platform).cliCandidates;
+function cliCandidates(root) {
+  return runtimeExecutablePaths(root).cliCandidates;
 }
 async function canonicalToolchainRoot(candidate) {
   const root = await realpath(path.resolve(candidate));

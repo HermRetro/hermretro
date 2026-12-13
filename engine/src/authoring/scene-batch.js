@@ -494,6 +494,3 @@ export async function deleteScene(projectPath, input, indexedAccess) {
     return transactionResult(snapshot, sceneId, overlay.staged, results, false, revision);
   });
 }
-export const sceneInspect = inspectScene;
-export const sceneDelete = deleteScene;
-export const sceneApply = applySceneBatch;

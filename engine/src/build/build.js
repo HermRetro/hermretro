@@ -38,7 +38,7 @@ export async function resolveProjectBuildInput(projectRoot, projectPath) {
   return project;
 }
 function isolatedCompilerEnvironment(temporaryDirectory) {
-  return sanitizeSubprocessEnvironment(process.env, process.platform, temporaryDirectory, {
+  return sanitizeSubprocessEnvironment(process.env, temporaryDirectory, {
     preserveCertificateAuthority: true,
   });
 }

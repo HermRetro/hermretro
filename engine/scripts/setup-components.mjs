@@ -113,9 +113,7 @@ async function command(
 async function fetched(context, release, label) {
   const downloaded = await context.io.downloadArchive(release, context);
   const destination = path.join(context.stageRoot, label);
-  await context.io.extractArchive(downloaded.path, destination, context, {
-    format: release.archive.endsWith(".zip") ? "zip" : "tar.gz",
-  });
+  await context.io.extractArchive(downloaded.path, destination, context, { format: "tar.gz" });
   return { root: destination, downloaded, provenance: releaseEvidence(downloaded, release) };
 }
 

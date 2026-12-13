@@ -49,8 +49,8 @@ function exportIdentity(manifest) {
 export function webBuildFailureResult(error) {
   return error instanceof Error && "webBuildResult" in error ? error.webBuildResult : undefined;
 }
-function compilerEnvironment(temporaryDirectory, runtime) {
-  const result = sanitizeSubprocessEnvironment(process.env, runtime.platform, temporaryDirectory);
+function compilerEnvironment(temporaryDirectory) {
+  const result = sanitizeSubprocessEnvironment(process.env, temporaryDirectory);
   const disallowed = new Set([
     "NODE_OPTIONS",
     "NODE_PATH",
@@ -273,7 +273,7 @@ export async function buildWeb(options) {
         const output = await runBuildCommand(command, actualArgs, {
           cwd: root,
           timeoutMs,
-          environment: compilerEnvironment(temporary.directory, runtime),
+          environment: compilerEnvironment(temporary.directory),
           signal: options.signal,
           evidence: child,
         });

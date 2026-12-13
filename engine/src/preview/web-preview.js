@@ -108,7 +108,7 @@ export class WebPreviewService {
       !active ||
       !annotations?.states ||
       !annotations.players ||
-      !pathsMatch(path.resolve(input.projectRoot), annotations.projectRoot, this.#platform)
+      !pathsMatch(path.resolve(input.projectRoot), annotations.projectRoot)
     ) {
       throw new Error("Open a browser preview for the selected project first.");
     }

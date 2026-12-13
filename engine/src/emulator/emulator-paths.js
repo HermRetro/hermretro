@@ -14,7 +14,7 @@ const RECORDING_FOLDERS = ["playtests", "playtest-runs"];
 export class EmulatorPaths {
   projectRoot;
   #maintenance;
-  constructor(projectRoot, _platform, maintenance) {
+  constructor(projectRoot, maintenance) {
     this.projectRoot = projectRoot;
     this.#maintenance = maintenance;
   }

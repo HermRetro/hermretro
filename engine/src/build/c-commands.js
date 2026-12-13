@@ -11,7 +11,7 @@ import { measurePlaced } from "./c-placed.js";
 export const C_OUTPUT_BUDGET_BYTES = 8 * 1024 * 1024;
 
 export function compilerEnvironment(temporary) {
-  const environment = sanitizeSubprocessEnvironment(process.env, process.platform, temporary, {
+  const environment = sanitizeSubprocessEnvironment(process.env, temporary, {
     preserveCertificateAuthority: true,
   });
   for (const key of Object.keys(environment)) if (key.toUpperCase() === "GBDKDIR") delete environment[key];

@@ -9,11 +9,7 @@ export function readBrowserFiles(root, names, platform) {
   const reading = (async () => {
     const resolved = path.resolve(root);
     const directory = await lstat(resolved);
-    if (
-      !directory.isDirectory() ||
-      directory.isSymbolicLink() ||
-      !pathsMatch(await realpath(resolved), resolved, platform)
-    ) {
+    if (!directory.isDirectory() || directory.isSymbolicLink() || !pathsMatch(await realpath(resolved), resolved)) {
       throw new Error("Annotation assets must use a canonical directory without links or reparse points.");
     }
     const files = new Map();

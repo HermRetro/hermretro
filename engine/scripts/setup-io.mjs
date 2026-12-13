@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { constants, createReadStream, lstatSync, realpathSync } from "node:fs";
 import { chmod, copyFile, unlink, lstat, mkdir, open, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Readable, Transform } from "node:stream";
+import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { createGunzip, createInflateRaw } from "node:zlib";
+import { createGunzip } from "node:zlib";
 
 export const SETUP_IO_LIMITS = Object.freeze({
   archiveBytes: 512 * 1024 * 1024,
@@ -377,161 +377,6 @@ export async function inspectTarArchive(filename, { signal, limits = SETUP_IO_LI
   return completeManifest(manifest, limits);
 }
 
-async function readAt(handle, count, offset) {
-  const bytes = Buffer.alloc(count);
-  let read = 0;
-  while (read < count) {
-    const result = await handle.read(bytes, read, count - read, offset + read);
-    if (!result.bytesRead) throw new SetupIoError("INVALID_ARCHIVE", "ZIP ended inside an entry.");
-    read += result.bytesRead;
-  }
-  return bytes;
-}
-
-/** Validate central AND local headers before any extraction writes. */
-export async function inspectZipArchive(filename, { signal, limits = SETUP_IO_LIMITS } = {}) {
-  await setupSha256File(filename, limits.archiveBytes);
-  const handle = await open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-  try {
-    const metadata = await handle.stat();
-    if (metadata.size < 22) throw new SetupIoError("INVALID_ARCHIVE", "ZIP is too short.");
-    const tail = await readAt(handle, Math.min(metadata.size, 65557), Math.max(0, metadata.size - 65557));
-    let end = -1;
-    for (let index = tail.length - 22; index >= 0; index--)
-      if (tail.readUInt32LE(index) === 0x06054b50 && index + 22 + tail.readUInt16LE(index + 20) === tail.length) {
-        end = index;
-        break;
-      }
-    if (end < 0) throw new SetupIoError("INVALID_ARCHIVE", "ZIP has no valid central-directory trailer.");
-    const count = tail.readUInt16LE(end + 10);
-    const centralSize = tail.readUInt32LE(end + 12);
-    const centralOffset = tail.readUInt32LE(end + 16);
-    if (
-      tail.readUInt16LE(end + 4) ||
-      tail.readUInt16LE(end + 6) ||
-      count !== tail.readUInt16LE(end + 8) ||
-      !count ||
-      count > limits.entries ||
-      count === 0xffff ||
-      centralSize > limits.directoryBytes ||
-      centralOffset === 0xffffffff ||
-      centralOffset + centralSize !== metadata.size - tail.length + end
-    )
-      throw new SetupIoError("INVALID_ARCHIVE", "ZIP uses an unsupported multi-disk, ZIP64, or oversized layout.");
-    const central = await readAt(handle, centralSize, centralOffset);
-    const manifest = [];
-    const spans = [];
-    let offset = 0;
-    for (let index = 0; index < count; index++) {
-      checkSetupAbort(signal);
-      if (offset + 46 > central.length || central.readUInt32LE(offset) !== 0x02014b50)
-        throw new SetupIoError("INVALID_ARCHIVE", "Malformed ZIP central-directory entry.");
-      const flags = central.readUInt16LE(offset + 8);
-      const method = central.readUInt16LE(offset + 10);
-      const crc = central.readUInt32LE(offset + 16);
-      const compressedSize = central.readUInt32LE(offset + 20);
-      const size = central.readUInt32LE(offset + 24);
-      const nameLength = central.readUInt16LE(offset + 28);
-      const extraLength = central.readUInt16LE(offset + 30);
-      const next = offset + 46 + nameLength + extraLength + central.readUInt16LE(offset + 32);
-      const attributes = central.readUInt32LE(offset + 38);
-      const localOffset = central.readUInt32LE(offset + 42);
-      const unixType = (attributes >>> 16) & 0o170000;
-      if (unixType === 0o120000 || attributes & 0x400)
-        throw new SetupIoError(
-          "UNSUPPORTED_ARCHIVE_LINK",
-          "ZIP contains a link or reparse point; generic setup extraction does not follow links.",
-        );
-      if (unixType && unixType !== 0o100000 && unixType !== 0o040000)
-        throw new SetupIoError("UNSAFE_ARCHIVE", "ZIP contains a non-file entry.");
-      if (
-        next > central.length ||
-        flags & ~0x080e ||
-        ![0, 8].includes(method) ||
-        central.readUInt16LE(offset + 34) ||
-        compressedSize === 0xffffffff ||
-        size === 0xffffffff ||
-        localOffset === 0xffffffff ||
-        localOffset + 30 > centralOffset ||
-        size > limits.fileBytes
-      )
-        throw new SetupIoError(
-          "INVALID_ARCHIVE",
-          "ZIP member uses unsupported encryption, compression, or size semantics.",
-        );
-      const rawName = central.subarray(offset + 46, offset + 46 + nameLength);
-      const name = new TextDecoder("utf-8", { fatal: true }).decode(rawName);
-      const directory = name.endsWith("/");
-      if ((directory && size) || (!directory && unixType === 0o040000))
-        throw new SetupIoError("INVALID_ARCHIVE", "ZIP directory metadata disagrees with its path.");
-      const local = await readAt(handle, 30, localOffset);
-      if (
-        local.readUInt32LE(0) !== 0x04034b50 ||
-        local.readUInt16LE(6) !== flags ||
-        local.readUInt16LE(8) !== method ||
-        local.readUInt16LE(26) !== nameLength
-      )
-        throw new SetupIoError("INVALID_ARCHIVE", "ZIP local and central headers disagree.");
-      const localName = await readAt(handle, nameLength, localOffset + 30);
-      if (!localName.equals(rawName)) throw new SetupIoError("UNSAFE_ARCHIVE", "ZIP local and central paths disagree.");
-      const dataOffset = localOffset + 30 + nameLength + local.readUInt16LE(28);
-      let dataEnd = dataOffset + compressedSize;
-      if (dataEnd > centralOffset)
-        throw new SetupIoError("INVALID_ARCHIVE", "ZIP member data overlaps its central directory.");
-      if (flags & 8) {
-        const first = await readAt(handle, 4, dataEnd);
-        const descriptor = await readAt(handle, first.readUInt32LE(0) === 0x08074b50 ? 16 : 12, dataEnd);
-        const start = descriptor.length === 16 ? 4 : 0;
-        if (
-          descriptor.readUInt32LE(start) !== crc ||
-          descriptor.readUInt32LE(start + 4) !== compressedSize ||
-          descriptor.readUInt32LE(start + 8) !== size
-        )
-          throw new SetupIoError("INVALID_ARCHIVE", "ZIP data descriptor disagrees with its central directory.");
-        dataEnd += descriptor.length;
-      } else if (
-        local.readUInt32LE(14) !== crc ||
-        local.readUInt32LE(18) !== compressedSize ||
-        local.readUInt32LE(22) !== size
-      )
-        throw new SetupIoError("INVALID_ARCHIVE", "ZIP local sizes or checksum disagree with its central directory.");
-      if (dataEnd > centralOffset || (method === 0 && compressedSize !== size))
-        throw new SetupIoError("INVALID_ARCHIVE", "ZIP has invalid payload bounds.");
-      spans.push([localOffset, dataEnd]);
-      manifest.push({
-        path: name,
-        directory,
-        size,
-        compressedSize,
-        dataOffset,
-        method,
-        crc,
-        mode: (attributes >>> 16) & 0o111 ? 0o755 : 0o644,
-      });
-      offset = next;
-    }
-    if (offset !== central.length)
-      throw new SetupIoError("INVALID_ARCHIVE", "ZIP central directory contains trailing entries.");
-    spans.sort(([left], [right]) => left - right);
-    for (let index = 1; index < spans.length; index++)
-      if (spans[index][0] < spans[index - 1][1]) throw new SetupIoError("UNSAFE_ARCHIVE", "ZIP entries overlap.");
-    return completeManifest(manifest, limits);
-  } finally {
-    await handle.close();
-  }
-}
-
-const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, number) => {
-  let value = number;
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-  return value >>> 0;
-});
-export function setupCrc32(bytes, previous = 0) {
-  let crc = previous ^ 0xffffffff;
-  for (const value of bytes) crc = CRC_TABLE[(crc ^ value) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
 async function extractionFile(ownedRoot, destination, entry) {
   const filename = path.join(destination, ...entry.path.split("/"));
   await ensureOwnedDirectory(ownedRoot, entry.directory ? filename : path.dirname(filename));
@@ -547,9 +392,8 @@ async function extractionFile(ownedRoot, destination, entry) {
 /** No extraction begins until the entire archive's entry map passes preflight. */
 export async function extractArchive(filename, destination, context, { format, limits = SETUP_IO_LIMITS } = {}) {
   checkSetupAbort(context.signal);
-  const kind =
-    format ?? (/\.zip$/iu.test(filename) ? "zip" : /\.(?:tar\.gz|tgz)$/iu.test(filename) ? "tar.gz" : undefined);
-  if (!kind) throw new SetupIoError("INVALID_ARCHIVE", "Setup archive format must be ZIP or gzip TAR.");
+  const kind = format ?? (/\.(?:tar\.gz|tgz)$/iu.test(filename) ? "tar.gz" : undefined);
+  if (kind !== "tar.gz") throw new SetupIoError("INVALID_ARCHIVE", "Setup archive format must be gzip TAR.");
   await assertOwnedPath(context.setupRoot, filename);
   await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
   if (await metadata(destination))
@@ -558,8 +402,7 @@ export async function extractArchive(filename, destination, context, { format, l
     });
   const before = await setupSha256File(filename, limits.archiveBytes);
   const options = { signal: context.signal, limits };
-  const inspected =
-    kind === "zip" ? await inspectZipArchive(filename, options) : await inspectTarArchive(filename, options);
+  const inspected = await inspectTarArchive(filename, options);
   await ensureOwnedDirectory(context.setupRoot, path.dirname(destination));
   await mkdir(destination, { mode: 0o700 });
   progress(context, {
@@ -568,66 +411,13 @@ export async function extractArchive(filename, destination, context, { format, l
     entries: inspected.entries,
     extractedBytes: inspected.extractedBytes,
   });
-  if (kind === "tar.gz") {
-    let index = 0;
-    await visitTar(filename, options, async (entry) => {
-      if (JSON.stringify(entry) !== JSON.stringify(inspected.manifest[index++]))
-        throw new SetupIoError("FILE_CHANGED", "TAR changed after preflight.");
-      return extractionFile(context.setupRoot, destination, entry);
-    });
-    if (index !== inspected.entries) throw new SetupIoError("FILE_CHANGED", "TAR entry count changed after preflight.");
-  } else {
-    for (const entry of inspected.manifest) {
-      checkSetupAbort(context.signal);
-      const file = await extractionFile(context.setupRoot, destination, entry);
-      if (!file) continue;
-      let input;
-      let inflate;
-      let bounded;
-      try {
-        let bytes = 0;
-        let crc = 0;
-        input = entry.compressedSize
-          ? createReadStream(filename, {
-              start: entry.dataOffset,
-              end: entry.dataOffset + entry.compressedSize - 1,
-              signal: context.signal,
-            })
-          : Readable.from([]);
-        bounded = new Transform({
-          transform(chunk, _encoding, callback) {
-            bytes += chunk.length;
-            crc = setupCrc32(chunk, crc);
-            callback(
-              bytes > entry.size ? new SetupIoError("SIZE_LIMIT", "ZIP inflated beyond its declared size.") : null,
-              chunk,
-            );
-          },
-        });
-        const stream = entry.method === 8 ? [input, (inflate = createInflateRaw()), bounded] : [input, bounded];
-        const completion = pipeline(...stream).catch((error) => error);
-        try {
-          for await (const chunk of bounded) await writeAll(file, chunk);
-        } finally {
-          input.destroy();
-          inflate?.destroy();
-          bounded.destroy();
-          const error = await completion;
-          // hermretro: allow no-unsafe-finally — a failed pipeline (a corrupt or oversized entry) is what the copy failed on; a write error ends the loop without failing it, so that error is kept
-          if (error instanceof Error) throw error;
-        }
-        if (bytes !== entry.size || crc !== entry.crc)
-          throw new SetupIoError("CHECKSUM_MISMATCH", "ZIP member size or CRC does not match its header.", {
-            path: entry.path,
-          });
-      } finally {
-        input?.destroy();
-        inflate?.destroy();
-        bounded?.destroy();
-        await file.close();
-      }
-    }
-  }
+  let index = 0;
+  await visitTar(filename, options, async (entry) => {
+    if (JSON.stringify(entry) !== JSON.stringify(inspected.manifest[index++]))
+      throw new SetupIoError("FILE_CHANGED", "TAR changed after preflight.");
+    return extractionFile(context.setupRoot, destination, entry);
+  });
+  if (index !== inspected.entries) throw new SetupIoError("FILE_CHANGED", "TAR entry count changed after preflight.");
   const after = await setupSha256File(filename, limits.archiveBytes);
   if (after.sha256 !== before.sha256 || after.bytes !== before.bytes)
     throw new SetupIoError("FILE_CHANGED", "Archive changed while extracting.");
