@@ -2,6 +2,7 @@
 
 import base64
 import shutil
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -427,7 +428,7 @@ class Contributions(CPayload):
         self.assertNotIn("draft", view)
         self.assertEqual(writes, self.remote.writes)
 
-    def test_verified_update_waits_for_github_to_catch_up_without_resubmitting(self):
+    def delayed_update(self):
         self.submit()
         sent = self.file.read_bytes()
         self.remote.files[FILE] = publish_git.blob_id(sent)
@@ -450,14 +451,74 @@ class Contributions(CPayload):
         self.assertTrue(view["pending"])
         self.assertTrue(view["awaitingConfirmation"])
         self.assertEqual(view["pulls"][0]["head"], HEAD)
-        writes = list(self.remote.writes)
         self.remote.pull["commits"] = 2
+        return old
+
+    def test_verified_update_waits_for_github_to_catch_up_without_resubmitting(self):
+        self.delayed_update()
+        writes = list(self.remote.writes)
         monitor.refresh(self.root)
         view = service.view(self.root)
         self.assertFalse(view["pending"])
         self.assertFalse(view["awaitingConfirmation"])
         self.assertEqual(view["pulls"][0]["commits"], 2)
         self.assertEqual(view["events"][-1]["kind"], "updated")
+        self.assertEqual(self.remote.writes, writes)
+
+    def test_regular_poll_confirms_our_update_when_the_recovery_read_still_sees_its_parent(self):
+        old = self.delayed_update()
+        writes = list(self.remote.writes)
+        reads = []
+
+        def catch_up(account, repo, path="", **kwargs):
+            if path == "/pulls/42":
+                reads.append(path)
+                if len(reads) == 1:
+                    return old
+            return self.remote.api(account, repo, path, **kwargs)
+
+        with patch.object(github, "api", catch_up):
+            monitor.refresh(self.root)
+        self.assertEqual(len(reads), 2)
+        view = service.view(self.root)
+        self.assertEqual([e["kind"] for e in view["events"]], ["opened", "updated"])
+        self.assertFalse(view["pending"])
+        item = view["pulls"][0]
+        self.assertEqual(item["head"], self.remote.pull["head"]["sha"])
+        self.assertEqual(item["remoteHead"], item["head"])
+        self.assertEqual(item["commits"], 2)
+        self.assertEqual(item["checks"], "passed")
+        self.assertEqual(service.view(self.root, include_files=True)["files"], [])
+        monitor.refresh(self.root, force=True)
+        self.assertEqual(service.view(self.root)["events"], view["events"])
+        self.assertEqual(self.remote.writes, writes)
+
+    def test_poll_can_confirm_a_merged_update_before_the_next_recovery_check(self):
+        self.delayed_update()
+        writes = list(self.remote.writes)
+        with records.locked(self.root) as data:
+            data["recheck"] = time.time() + monitor.PERIOD
+            records.save(self.root, data)
+        self.remote.pull.update(state="closed", merged=True, merged_at="2026-06-01T00:00:00Z")
+        monitor.refresh(self.root)
+        view = service.view(self.root)
+        self.assertFalse(view["pending"])
+        self.assertEqual(view["pulls"][0]["state"], "merged")
+        self.assertEqual(view["pulls"][0]["head"], self.remote.pull["head"]["sha"])
+        self.assertEqual([e["kind"] for e in view["events"]], ["opened", "updated", "merged"])
+        self.assertEqual(self.remote.writes, writes)
+
+    def test_other_commit_still_reports_external_change_while_our_update_is_pending(self):
+        self.delayed_update()
+        writes = list(self.remote.writes)
+        self.remote.pull["head"]["sha"] = "e" * 40
+        monitor.refresh(self.root)
+        monitor.refresh(self.root, force=True)
+        view = service.view(self.root)
+        self.assertTrue(view["pending"])
+        self.assertEqual(view["pulls"][0]["head"], HEAD)
+        self.assertEqual(view["pulls"][0]["remoteHead"], "e" * 40)
+        self.assertEqual([e["kind"] for e in view["events"]], ["opened", "changed"])
         self.assertEqual(self.remote.writes, writes)
 
     def test_bot_summary_keeps_the_visible_status_without_the_metadata_or_table(self):
@@ -741,7 +802,7 @@ class Contributions(CPayload):
         view = service.view(self.root)
         self.assertIsNone(view["error"])
         self.assertIn("closed PR", records.lookup(view, 43)["error"])
-        with patch.object(monitor, "inspect", side_effect=[healthy, {"state": "closed"}]):
+        with patch.object(monitor, "inspect", side_effect=[healthy, ({}, {"state": "closed"})]):
             monitor.refresh(self.root, force=True)
         self.assertIsNone(records.lookup(service.view(self.root), 43)["error"])
 
