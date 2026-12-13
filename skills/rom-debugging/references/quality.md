@@ -26,13 +26,21 @@ against the design once play resumes.
 | Is failure fair? | Lose with a key or partial count, retry and finish. Try pausing during recovery. | No trapped spawn, double damage, stale input, lost required item, repeated reward or soft lock. |
 | Does the finish feel complete? | Watch the transition settle. Continue, restart and return to the first screen. | Legible ending, a deliberate next action and correct reset of score, camera, lives and music. |
 
-Compare each level's active play to the plan, excluding retries. Investigate repeated misses.
-If a new game falls short or the opening tactic trivializes the finale, vary a pattern or route
-within scope and retest. Avoid padding with waits, repeated rooms or inflated health.
+Use entry and exit frames from the winning run to compare each level's active time with its target.
+Exclude menus, fades, idle time and retried sections. Investigate repeated misses. If play falls short
+or a later level gets easier, check for a bypass or a decision the player can ignore. Keep earned
+time savings. For unintended shortcuts, vary a pattern or route within scope and retest. Avoid
+padding with waits, repeated rooms or inflated health.
 
-In a shooter, hold fire without steering through the challenge, then steer and fire. Idling tests
-inactivity. In a platformer, bypass a gate or revisit a pickup after damage. Compare tap and held jumps
-with the design. In a puzzle, try skipping a prerequisite and check recovery.
+In a shooter, hold fire without steering through the challenge (Q1), then steer and fire. Idling tests
+inactivity. If dodging matters, reuse the start for one fixed rhythm (Q2). Estimate the frames to cross
+the playfield. Hold fire and sweep back and forth at that interval without reacting to enemies.
+From the centre, use half the interval for the first leg. Batch inputs through the challenge or until
+defeat. Log the interval and outcome. If the sweep trivializes the finale, vary a late pattern within
+scope and retest both the sweep and intended route.
+
+In a platformer, bypass a gate or revisit a pickup after damage. Compare tap and held jumps with
+the design. In a puzzle, try skipping a prerequisite and check recovery.
 
 For each problem keep the starting state, held buttons, frame counts and before/after frames. Fix one
 cause and rebuild. On the final ROM repeat the exact sequence and check the intended route. Preserve
