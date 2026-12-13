@@ -35,10 +35,15 @@ hermretro needs Hermes 1.0 or later.
 - **Sign-in for the model.** Installing and playing games need no model. Build needs a provider available in the
   **hermretro** profile. Providers configured elsewhere may be unavailable. Use **Manage in Hermes**
   and check that **Applies to** is set to `hermretro`, or run `hermes -p hermretro model` in a terminal.
-- **Hardware is optional.** Device detection, streaming, flashing and capture stay off until you turn on
-  **Chromatic hardware tools** in the plugin settings, and writing a cartridge, streaming and driver setup ask for your approval first (unless Approvals are
-  turned off in Hermes); the Games page's **Install on Chromatic** asks in its own dialog every time. Firmware
-  and activation stay in ModRetro's own Firmware Updater (the Chromatic section in plugin settings links its guide). ModRetro publishes its
+- **Hardware is optional.** Choose **Install on Chromatic** on a built game. If needed, accept
+  [ModRetro’s terms](https://modretro.com/eula) and turn on **Chromatic hardware tools**. Desktop downloads
+  ModRetro’s proprietary CLI from its official npm package, checks the pinned SHA-256 and stores it in
+  hermretro’s cache. No chat or model is needed. Confirm the game and device before each cartridge write.
+  **Options → Chromatic** also lets you install the software alone or switch hardware access off.
+  The switch covers device discovery, streaming, capture, driver setup and flashing, including in chats.
+  Agent requests for writes, streaming and driver setup still use Hermes approvals unless those are off.
+  Firmware and activation stay in [ModRetro’s own Updater](https://support.modretro.com/en_us/chromatic-codex-edition-quickstart-guide-By1iOlcMg).
+  ModRetro publishes its
   device software for macOS and for Linux on x64 and ARM64 (glibc 2.39 or newer). Capturing a real Chromatic's
   video works on macOS only: Linux device capture says it is unavailable. The hardware tools have not been tested on
   a device yet.
@@ -142,7 +147,7 @@ home, shared by every profile: `~/.hermes/hermretro/` (or `hermretro/` inside `$
 |---|---|
 | `games/` | The games you make. `chromatic_project_create` puts a new game here unless you name another folder |
 | `library/` | The Games shelf: which projects it lists, their thumbnails and chats |
-| `.cache/` | Game tools (GB Studio, GBDK, the emulator, about 210–360 MB on Linux x64) and ModRetro's CLI (`engine-<digest>/`); safe to delete, setup downloads them again |
+| `.cache/` | Game tools (GB Studio, GBDK, the emulator, about 210–360 MB on Linux x64) and ModRetro's CLI (`engine-cli-…/`); safe to delete, setup downloads them again |
 | `run/` | The background broker's socket, logs and lock |
 
 Removing or updating the plugin leaves this folder alone, so your games stay. A full `hermes uninstall`
@@ -229,5 +234,5 @@ problems privately (`.github/SECURITY.md`).
 
 ## Licence
 
-MIT for this repository's own code. The bundled engine and the proprietary ModRetro CLI inside it have their
+MIT for this repository's own code. The bundled engine and the separately downloaded proprietary ModRetro CLI have their
 own terms: see `THIRD_PARTY_NOTICES.md`. For original, user-created ROMs only.

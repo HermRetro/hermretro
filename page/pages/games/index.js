@@ -2,6 +2,7 @@ import { ShareButton } from './share/share-button.jsx'
 import { SHARE_CSS } from './share/share.css.js'
 import { GAMES_CSS } from './games.css.js'
 import { DEVICE_CSS } from './device/device.css.js'
+import { watchDeviceCleanup } from './device/ask.js'
 import { forgetDeviceStatus } from './device/use-device-ops.js'
 import { Games, InstallButton } from './games-page.js'
 import { INSTALL_CSS } from './install/install.css.js'
@@ -15,7 +16,10 @@ export const GAMES_PAGE = {
   label: 'Games',
   Page: Games,
   css: [GAMES_CSS, INSTALL_CSS, DEVICE_CSS, SHARE_CSS],
-  register: watchJobs,
+  register(ctx) {
+    watchJobs(ctx)
+    watchDeviceCleanup(ctx)
+  },
   // A deleted game's install on Chromatic is forgotten with the Studio closed too (device/use-device-ops.js).
   listens: {
     'games.removed': forgetDeviceStatus

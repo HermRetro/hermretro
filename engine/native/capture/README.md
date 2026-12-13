@@ -140,8 +140,11 @@ size change means a smaller MP4. A negative error change means a closer match to
   Allow time for offline decode in addition to the recording time.
 - `coreImage` is the development helper's existing transform. `integer` uses HermRetro's exact
   8× pixel and row replication after native-size conversion when needed. `vImage` uses Accelerate
-  for the fixture's known video-range BT.601 conversion before the same integer scaler. Its input
-  contains pairs of equal pixels sharing chroma. That assumption requires separate USB verification.
+  for video-range BT.601 or BT.709 with BT.709 primaries. It handles sRGB, SMPTE 240M and BT.709
+  transfer curves. Packed trials use a common tagged Rec.709 output, verified on readback. The fixture
+  contains pairs of equal pixels sharing chroma. Without a chroma label, unequal luma falls back
+  to Core Image. A fallback cannot count as a successful Accelerate trial. Hardware capture still
+  defaults to the original Core Image path.
 - All trials use the same recording queue, H.264 settings, AAC tone, 60 Hz timestamps and concurrent
   JPEG preview. The benchmark rejects different input hashes, drops, incomplete receipts, missing
   frames, discontinuous audio and decode failures. A busy Mac can fail the real-time trial. CI runs

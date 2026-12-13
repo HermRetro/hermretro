@@ -1,4 +1,4 @@
-"""Delete the GitHub Actions caches nothing reads any more (`.github/workflows/caches.yml`).
+"""Delete the GitHub Actions caches nothing reads any more (`.github/workflows/nightly.yml`).
 
     python tools/ci/caches.py prune [--dry-run] [--repository owner/name]
 

@@ -281,10 +281,11 @@ for the whole account), and waiting for one was most of a run's time.
   and the newest Hermes stay the night's. A pull request that changes `macos.yml` or `.github/actions/unit/` runs
   the tests too (the check named macOS, not a required one) and reports nothing; its runs share one group, so the
   newest started cancels the others.
-- **Caches** (`caches.yml`): GitHub keeps 10 GB for the repository and evicts the least recently used past it,
-  which can be the toolchain a run needs. Every push to `dev` deletes the toolchain caches newer ones replaced
-  (the newest two of each system stay) and closed pull requests' caches (`tools/ci/caches.py prune`; `--dry-run`
-  lists them).
+- **Caches** (`nightly.yml`): the daily dispatch by GitHub Actions on `dev` prunes old toolchain caches and
+  closed pull requests' caches. Pull requests and manual dispatches skip this job. The newest two toolchain
+  caches for each system on each of `dev` and `main` stay. This helps keep GitHub's 10 GB cache limit from
+  evicting a toolchain a run needs. Use `python tools/ci/caches.py prune --dry-run --repository ThePickle31/hermretro`
+  to list what would go.
 - **Nightly** (`nightly.yml`), the full run: the newest Hermes (validate, scan, CLI and Desktop Git installs, update)
   on Linux and macOS, the public GitHub link on both during the scheduled night, integration on Linux, Apple Silicon and Intel macOS, the unit, bundle, engine, lint and page checks on
   Linux, the unit and engine tests on Apple Silicon and Intel macOS (two Intel machines share the unit tests, `--unit-part 1/2` and `2/2`,
@@ -380,7 +381,8 @@ disposable bare repositories. The GitHub API and public Desktop installation are
 
 A night that passes needs nothing: no open issue "Nightly failed" means the last night passed. A failed night opens
 that issue (or comments on the open one) with the run and the merges since the last full run that passed on `dev`;
-the next night that passes closes it. A night GitHub left incomplete (it cancelled a job, most often because no
+the next successful scheduled night or successful retry of that run closes it. A manual dispatch skips cache
+cleanup, so it cannot close the issue. A night GitHub left incomplete (it cancelled a job, most often because no
 macOS runner came) reports there too, with the jobs and the command that finishes it; a night cancelled as a whole
 (a newer one replaced it) says nothing either way. The one night no issue tells of is one whose report itself
 failed (it could not read the run's jobs, or write the issue): its run shows failed, and the report job's log ends
@@ -389,8 +391,7 @@ with the `FIX:` line that reruns it.
 1. Read it: `gh run view <run> --log-failed`; each failure ends with a `FIX:` line.
 2. A flake (a timing test, a runner that went away) or an incomplete night: `gh run rerun <run> --failed`. It runs
    the jobs that failed or were cancelled and those that need them, the report among them, which closes the issue
-   if they pass. The
-   same test failing so twice in a week is a bug in the test: fix it.
+   if the scheduled night passes. The same test failing so twice in a week is a bug in the test: fix it.
 3. A real break of hermretro's own is one of the listed merges. The night also tests Hermes `main` and downloads
    the toolchain, so the job that failed first can point there instead, with no merge to blame: the same commit
    then fails where it passed the night before. Either way, fix it in a pull request into `dev`; a pull request
@@ -793,3 +794,16 @@ it.
 SDK, drawn with Hermes Desktop's own stylesheet. It needs that Desktop folder with its npm dependencies installed and
 its `dist/assets` built (default: `~/.hermes/hermes-agent/apps/desktop`); open `<out>/index.html?s=<scenario>&mode=dark&p=<page>`. Scenario links are
 listed on the page. Screenshot with Playwright and a short `TMPDIR`.
+
+### Capture Lab
+
+Run `node --import ./tests/engine/register.mjs tests/engine/capture-rom/build.mjs TOOLCHAIN_ROOT`
+with a prepared toolchain containing GBDK and PyBoy. It builds a source-only CGB project in a new
+folder under `notes/` and verifies the result in the emulator. No device is accessed. The cartridge has
+no save RAM. Keep the ROM and build products local.
+
+The eight scenes in `tests/engine/capture-rom/reference.json` each last 256 refreshes. The 8 × 8
+upper-left marker identifies the scene. Left and Right move between scenes, Start restarts the
+sequence and Select toggles a separate timing-v2 screen. Sync flashes at the center for five
+ticks every 64 ticks with alternating left and right tones. The verifier checks the color patches,
+scene lengths, movement, audio, controls and 2,050 counter frames through the viewer's decoder.

@@ -119,6 +119,30 @@ jobs:
       - name: python tools/check.py unit bundle engine lint page
         run: python tools/check.py unit bundle engine lint page --strict
 
+  # The schedule on main dispatches the night on dev with the workflow token.
+  # Only that bot dispatch on dev may prune caches with actions: write.
+  prune:
+    name: Delete the caches nothing reads
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.nightly &&
+      github.ref == 'refs/heads/dev' && github.actor == 'github-actions[bot]'
+    concurrency: caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/caches.py
+          sparse-checkout-cone-mode: false
+      - name: python tools/ci/caches.py prune
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/caches.py prune
+
   dependency-advisories:
     if: github.event_name == 'workflow_dispatch' && inputs.nightly && github.ref == 'refs/heads/dev'
     uses: ./.github/workflows/advisories.yml
@@ -177,7 +201,7 @@ jobs:
 
   report:
     name: Report the night
-    needs: [dispatch, revisions, latest-hermes, integration, checks, dependency-advisories, unit-macos]
+    needs: [dispatch, revisions, latest-hermes, integration, checks, dependency-advisories, unit-macos, prune]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -195,7 +219,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') }}
-          PASSED: ${{ inputs.nightly && github.ref == 'refs/heads/dev' && needs.dependency-advisories.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+          PASSED: ${{ inputs.nightly && github.ref == 'refs/heads/dev' && needs.dependency-advisories.result == 'success' && needs.prune.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
           CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
           NIGHT: ${{ inputs.nightly }}
         run: |
