@@ -24,6 +24,7 @@ const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const OWNER = "codex-gb-studio-setup";
 const MARKER = ".gb-studio-setup.json";
 const GROUPS = ["runtime", "build", "emulator"];
+const DOCTOR_GROUPS = [...GROUPS, "desktop"];
 const PROBES = ["cli-version", "gbdk-version", "emulator-import"];
 const DEFAULT_COMPONENTS = ["runtime", "build", "emulator"];
 const MAX_JSON_BYTES = 1024 * 1024;
@@ -67,7 +68,7 @@ export function parseSetupArguments(argv) {
       if (flag === "--root") {
         if (!path.isAbsolute(value)) throw usageError("--root must be an absolute dependency root.");
         result.root = path.resolve(value);
-      } else if (flag === "--components") result.components = csv(value, GROUPS, flag);
+      } else if (flag === "--components") result.components = csv(value, DOCTOR_GROUPS, flag);
       else result.probes = csv(value, PROBES, flag);
     } else if (flag === "--json") result.json = true;
     else if (flag === "--build-from-source") result.buildFromSource = true;
@@ -77,6 +78,8 @@ export function parseSetupArguments(argv) {
     else throw usageError(`Unknown setup option: ${flag}`);
   }
   if (result.dryRun) result.command = "plan";
+  if (result.command !== "doctor" && result.components.some((entry) => !GROUPS.includes(entry)))
+    throw usageError("--components desktop is only supported by doctor.");
   if (result.probes.length && result.command !== "doctor")
     throw usageError("--probes is only supported by doctor, never plan or dry-run.");
   if (result.buildFromSource && (result.command === "doctor" || !result.components.includes("build")))
@@ -258,6 +261,7 @@ function tasksFor(groups) {
     groups.includes("runtime") && "authoring",
     groups.includes("build") && "projectBuild",
     groups.includes("emulator") && "play",
+    groups.includes("desktop") && "desktop",
   ].filter(Boolean);
 }
 
@@ -978,7 +982,7 @@ export async function applySetup(options = {}) {
 
 export const SETUP_USAGE = `hermretro engine packaged setup (installs dependencies only, never the plugin)
 Usage: node setup.mjs [doctor|plan|apply] [--root ABSOLUTE_PATH]
-  --components runtime,build,emulator  Default: runtime,build,emulator
+  --components runtime,build,emulator[,desktop]  Default: runtime,build,emulator (desktop: doctor only)
   --probes cli-version,gbdk-version,emulator-import  Doctor only; explicitly executes these checks
   --build-from-source  Rebuild the CLI from pinned sources, even if already installed
   --yes      Required by apply before downloads or changes

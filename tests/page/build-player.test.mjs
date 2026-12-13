@@ -47,7 +47,7 @@ test('ticks and reports are kept per build; a reported check comes back as fixed
   assert.ok(!checklist(r3, 4, saved).some(item => item.key === 'fly into a blue jay'), 'settled on a later build')
 })
 
-test('a check that is only reported is not "all checked"; one ticked after its report is settled', () => {
+test('a reported check stays reported until ticked; one ticked after its report is settled', () => {
   const one = { tested: [], untested: ['Fly into a blue jay'] }
   let saved = withReport({}, 2, 'fly into a blue jay', 'Fly into a blue jay')
 

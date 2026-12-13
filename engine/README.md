@@ -18,7 +18,7 @@ tag `engine-upstream-1.0.34` holds that release as published.
 - **Setup.** The hermretro page installs the toolchain through the engine's `toolchain_prepare` tool, with the `build`
   and `emulator` components: the pinned GB Studio CLI and GBDK, and an isolated Python with PyBoy, under hermretro's
   own folder. The Chromatic CLI is a separate install, for hardware only.
-- **The manifest.** The plugin starts only an engine whose files match `contract/manifest.json`. The archive and development records are excluded from runtime identity.
+- **The manifest.** The plugin starts only an engine whose files match `contract/manifest.json`. The record (`contract/`, `CHANGES.md` and `README.md`) is excluded from runtime identity.
 - **Tool names.** The guides use the engine's own tool names; hermretro's agent calls each one `chromatic_<name>`.
 
 ## Layout

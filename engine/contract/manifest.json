@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 380,
  "symlink_count": 0,
- "total_bytes": 33878804,
+ "total_bytes": 33879107,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "e58c3e1cf941fe4778bd858f6ef0def34769a2d44db1ca6245ca08c6834af0e1",
+ "aggregate_sha256": "f7c9a247331c8fc496bb2eeae442919d16bbd081796365955f717b4dd62534af",
  "entries": [
   {
    "path": "LICENSE",
@@ -787,9 +787,9 @@
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 47593,
+   "size": 47896,
    "mode": "0o644",
-   "sha256": "f55a01f57d5db643e2426b0602372c5bfdeb7d2fbe7eb00ed12e1637963b552f"
+   "sha256": "fa53a336514112bb6b3eaafd3a5cedc03ac9b4bf5a1377cd60c606fb664ca550"
   },
   {
    "path": "scripts/start-mcp.mjs",
