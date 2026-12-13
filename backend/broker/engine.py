@@ -209,6 +209,16 @@ class EngineProcess:
         except (ProcessLookupError, PermissionError):
             return False
 
+    def still_running(self) -> bool:
+        if self.alive():
+            return True
+        if self._proc is None:
+            return False
+        try:
+            return bool(self._group_exists())
+        except OSError:
+            return True
+
     def _signal_group(self, sig: int) -> None:
         try:
             os.killpg(self._proc.pid, sig)

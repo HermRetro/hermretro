@@ -54,17 +54,6 @@ def _alive(engine) -> bool:
     return bool(alive()) if callable(alive) else False
 
 
-def _still_running(engine) -> bool:
-    """The worker, or anything it started in its own session, has not exited."""
-    if _alive(engine):
-        return True
-    group = getattr(engine, "_group_exists", None)
-    try:
-        return bool(group()) if callable(group) and getattr(engine, "_proc", None) is not None else False
-    except OSError:
-        return True
-
-
 class _Cancel(threading.Event):
     reason = "Cancelled by the user."
 
@@ -93,7 +82,7 @@ class ToolchainInstaller:
         toolchain_prepare all wait for it. Takes no lock (callers may hold self.lock)."""
         engine = self.engine
         if engine is not None:
-            if _still_running(engine):
+            if engine.still_running():
                 return True
             self.engine = None  # its exit is confirmed now: the journal stops naming it
             toolchain.write_journal({key: value for key, value in self.state.items() if key != "worker_pgid"})
@@ -112,7 +101,7 @@ class ToolchainInstaller:
             engine.close()
         except Exception as error:
             broker.trace(event="install_worker_close_failed", error=f"{type(error).__name__}: {error}"[:200])
-        if _still_running(engine):
+        if engine.still_running():
             with self.lock:
                 self._record_left_worker(engine)
 
@@ -435,7 +424,7 @@ class ToolchainInstaller:
                     outcome.update(
                         state="failed", code="WORKER_CLOSE_ERROR", error=f"Could not close the installer: {error}"[:800]
                     )
-            still_running = engine is not None and _still_running(engine)
+            still_running = engine is not None and engine.still_running()
             foreign = bool(outcome.pop("foreign_lock", False))
             if outcome["state"] != "done":
                 if not outcome.get("hint"):

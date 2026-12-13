@@ -40,6 +40,9 @@ class CancellableEngine:
     def alive(self):
         return not self.closed
 
+    def still_running(self):
+        return self.alive()
+
     def close(self, grace=None):
         self.closed = True
 
@@ -58,6 +61,9 @@ class QuietEngine:
 
     def alive(self):
         return not self.closed
+
+    def still_running(self):
+        return self.alive()
 
     def close(self, grace=None):
         self.closed = True

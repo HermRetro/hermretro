@@ -4,14 +4,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.support import commit_all, git
+
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "tools" / "ci" / "changes.py"
 sys.path.insert(0, str(SCRIPT.parent))
 
 import changes
 
-# A throwaway repository: no identity, signing or hooks of whoever runs the tests.
-ISOLATED = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
 START = {
     "plugin.yaml": "name: hermretro\nversion: 0.0.1\nrequires_hermes: 0.23.1\n",
     "docs/guide.md": "# Guide\n",
@@ -24,22 +24,14 @@ class Changes(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.repo = Path(temp.name)
-        self.git("init", "--quiet")
-        self.commit(START)
-        self.base = self.git("rev-parse", "HEAD").strip()
+        git(self.repo, "init", "--quiet")
+        self.base = self.commit(START)
 
-    def git(self, *args: str) -> str:
-        done = subprocess.run(["git", *ISOLATED, *args], cwd=self.repo, capture_output=True, text=True)
-        if done.returncode:
-            raise AssertionError(f"git {' '.join(args)}: {done.stderr}")
-        return done.stdout
-
-    def commit(self, files: dict) -> None:
+    def commit(self, files: dict) -> str:
         for name, text in files.items():
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / name).write_text(text)
-        self.git("add", "-A")
-        self.git("commit", "--quiet", "-m", "change")
+        return commit_all(self.repo, "change")
 
     def select(self, files: dict, *args: str) -> str:
         self.commit(files)
@@ -77,13 +69,13 @@ class Changes(unittest.TestCase):
             "tests/multiple\nlines.py",
         ):
             with self.subTest(name=name):
-                self.base = self.git("rev-parse", "HEAD").strip()
+                self.base = git(self.repo, "rev-parse", "HEAD")
                 self.assertEqual(self.hermes({name: "changed"}), "hermes=full")
 
     def test_moves_and_links_in_otherwise_eligible_paths_keep_all_hermes_jobs(self):
-        self.git("mv", "page/pages/games/view.js", "page/pages/games/other.js")
+        git(self.repo, "mv", "page/pages/games/view.js", "page/pages/games/other.js")
         self.assertEqual(self.hermes({}), "hermes=full")
-        self.base = self.git("rev-parse", "HEAD").strip()
+        self.base = git(self.repo, "rev-parse", "HEAD")
         (self.repo / "README.md").symlink_to("docs/guide.md")
         self.assertEqual(self.hermes({}), "hermes=full")
 
@@ -126,10 +118,9 @@ class Changes(unittest.TestCase):
                 self.assertEqual(self.engine({name: "changed\n"}), "engine=true")
 
     def test_a_moved_file_counts_under_its_old_path_too(self):
-        self.commit({"backend/library/core.py": "VALUE = 1\n"})
-        self.base = self.git("rev-parse", "HEAD").strip()
+        self.base = self.commit({"backend/library/core.py": "VALUE = 1\n"})
         (self.repo / "docs/moved").mkdir(parents=True)
-        self.git("mv", "backend/library/core.py", "docs/moved/core.py")
+        git(self.repo, "mv", "backend/library/core.py", "docs/moved/core.py")
         self.assertEqual(self.engine({}), "engine=true")
 
     def test_comparisons_follow_the_partition_and_coverage_for_each_workflow(self):
@@ -159,7 +150,7 @@ class Changes(unittest.TestCase):
     def test_comparison_uses_both_sides_of_moves_and_requires_a_real_base(self):
         path = "tests/acceptance/fixture.py"
         self.commit({path: "value = 1\n"})
-        self.git("mv", path, "tests/acceptance/helper.py")
+        git(self.repo, "mv", path, "tests/acceptance/helper.py")
         self.commit({})
         for base, expected in (("HEAD^1", "compare=true"), ("0" * 40, "")):
             command = [sys.executable, "-I", str(SCRIPT), "--compare", "ci", base, "HEAD"]

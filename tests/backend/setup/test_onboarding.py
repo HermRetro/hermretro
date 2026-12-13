@@ -155,6 +155,9 @@ class FakeEngine:
             self.gate.wait(5)
         return self.answer
 
+    def still_running(self):
+        return not self.closed
+
     def close(self, grace=None):
         self.closed = True
 

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.system import node_discovery, paths
-from backend.toolchain import provision, seed
+from backend.toolchain import provision, seed_toolchain_cache
 from tests.support import isolated_home, registered_hook
 from tests.support import throwaway_deps
 
@@ -87,7 +87,7 @@ class ProvisionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch, throwaway_deps(Path(scratch) / "hr"):
             foreign = Path(scratch) / "not-a-setup-root"
             (foreign / "downloads").mkdir(parents=True)
-            answer = seed.seed_toolchain_cache(foreign)
+            answer = seed_toolchain_cache(foreign)
             self.assertFalse(answer["seeded"])
             self.assertEqual(sorted(p.name for p in foreign.iterdir()), ["downloads"])
             self.assertEqual(list(paths.DEPS_ROOT.glob("toolchain.seeding-*")), [])
@@ -117,7 +117,7 @@ class SeedTests(unittest.TestCase):
             (source / name).parent.mkdir(parents=True, exist_ok=True)
             (source / name).write_text(name)
         (source / ".gb-studio-setup.json").write_text('{"schemaVersion":1,"owner":"codex-gb-studio-setup"}')
-        self.assertTrue(seed.seed_toolchain_cache(source)["seeded"])
+        self.assertTrue(seed_toolchain_cache(source)["seeded"])
         for name in kept:
             self.assertEqual((paths.setup_root() / name).read_text(), name)
         for name in skipped:

@@ -17,24 +17,13 @@ from backend.hermes import host
 from backend.history import moved, rpcs as history
 from backend.library.install import install_swap
 from backend.system import paths
-from tests.support import isolated_home
+from tests.support import commit_all, git, isolated_home
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 
 import update_check
 import update_inside
-
-
-# A throwaway repository: no identity, signing or hooks of whoever runs the tests.
-ISOLATED = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-
-
-def git(repo: Path, *args: str) -> str:
-    done = subprocess.run(["git", *ISOLATED, *args], cwd=repo, capture_output=True, text=True)
-    if done.returncode:
-        raise AssertionError(f"git {' '.join(args)}: {done.stderr}")
-    return done.stdout
 
 
 class Leftovers(unittest.TestCase):
@@ -53,8 +42,7 @@ class Leftovers(unittest.TestCase):
             (repo / "tools" / "gone" / "mod.py").write_text("")
             (repo / "kept").mkdir()
             (repo / "kept" / "keep.py").write_text("")
-            git(repo, "add", "-A")
-            git(repo, "commit", "--quiet", "-m", "release")
+            commit_all(repo, "release")
             # What an update leaves: the module's folder removed by git, its bytecode (ignored) kept.
             (repo / "tools" / "gone" / "__pycache__").mkdir()
             (repo / "tools" / "gone" / "__pycache__" / "mod.cpython-314.pyc").write_bytes(b"")
@@ -64,10 +52,12 @@ class Leftovers(unittest.TestCase):
             (repo / "secrets").mkdir()
             (repo / "secrets" / "token.local").write_text("x")
 
-            folded = git(repo, "status", "--porcelain", "--ignored")
+            folded = git(repo, "status", "--porcelain", "--ignored", strip=False)
             # Plain --ignored folds every folder holding only ignored files, up to `tools/`: no name to judge by.
             self.assertIn("!! tools/\n", folded)
-            listing = git(repo, "status", "--porcelain", "-z", "--ignored=matching", "--untracked-files=all")
+            listing = git(
+                repo, "status", "--porcelain", "-z", "--ignored=matching", "--untracked-files=all", strip=False
+            )
             problems = update_check.ignored_problems(listing, " --update-from v1")
             self.assertEqual(len(problems), 1, problems)
             self.assertIn("secrets/token.local", problems[0])

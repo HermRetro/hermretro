@@ -2,12 +2,13 @@ import contextlib
 import importlib.util
 import io
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
+
+from tests.support import commit_all, git
 
 TOP = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location("studio_sync", TOP / "tools" / "dev" / "studio_sync.py")
@@ -16,24 +17,12 @@ sys.modules["studio_sync"] = studio_sync
 _spec.loader.exec_module(studio_sync)
 
 
-def git(cwd: Path, *args: str) -> str:
-    env = {
-        "GIT_CONFIG_GLOBAL": "/dev/null",
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
-    }
-    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "init.defaultBranch=dev"]
-    return subprocess.run(
-        ["git", *identity, *args], cwd=cwd, env=env, capture_output=True, text=True, check=True
-    ).stdout
-
-
 class SyncCheckoutTest(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
         self.origin, self.clone, self.writer = (self.folder / name for name in ("origin.git", "clone", "writer"))
-        git(self.folder, "init", "--bare", str(self.origin))
+        git(self.folder, "init", "--bare", "-b", "dev", str(self.origin))
         git(self.folder, "clone", str(self.origin), str(self.writer))
         self.commit("first")
         git(self.folder, "clone", str(self.origin), str(self.clone))
@@ -41,8 +30,7 @@ class SyncCheckoutTest(unittest.TestCase):
 
     def commit(self, name: str):
         (self.writer / name).write_text(name)
-        git(self.writer, "add", name)
-        git(self.writer, "commit", "-m", name)
+        commit_all(self.writer, name)
         git(self.writer, "push", "-q", "origin", "HEAD:dev")
 
     def sync(self) -> tuple[bool, str]:

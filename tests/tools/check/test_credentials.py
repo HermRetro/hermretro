@@ -1,12 +1,11 @@
 import io
-import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from tests.support import isolated_home
+from tests.support import git, isolated_home
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -161,8 +160,8 @@ class Credentials(unittest.TestCase):
         self.write(".gitignore", "scratch/\n")
         self.write("scratch/local.py", "load_auth()")
         self.write("tracked.py", "normal()")
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
-        subprocess.run(["git", "add", "tracked.py"], cwd=self.root, check=True)
+        git(self.root, "init", "-q")
+        git(self.root, "add", "tracked.py")
         with mock.patch.object(common, "ROOT", self.root), mock.patch.object(credentials, "ROOT", self.root):
             credentials.check_credentials(None)
             self.write("new.py", "load_auth()")

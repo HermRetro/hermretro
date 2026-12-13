@@ -56,7 +56,7 @@ class PageFlashCoordinator:
             if self.session is not None and self.session["state"] in BUSY_STATES:
                 return True
             engine = self.engine
-        return engine is not None and self.session is None and _still_running(engine)
+        return engine is not None and self.session is None and engine.still_running()
 
     def flashing(self, root: str) -> bool:
         """Whether the page flashes the game ``root`` now (a hold of it is ``GAME_BUSY``; under ``broker.lanes.lock``)."""
@@ -69,7 +69,7 @@ class PageFlashCoordinator:
             expired = idle and time.monotonic() - session["last"] >= SESSION_IDLE
         if expired:
             self.end_session(session)
-        elif session is None and self.engine is not None and not _still_running(self.engine):
+        elif session is None and self.engine is not None and not self.engine.still_running():
             self.engine = None
 
     def close_worker(self) -> None:
@@ -278,7 +278,7 @@ class PageFlashCoordinator:
                 engine.close()
             except Exception as error:  # recorded; the worker is kept below if it lives on
                 broker.trace(event="page_worker_close_failed", error=f"{type(error).__name__}: {error}"[:200])
-            if not _still_running(engine):
+            if not engine.still_running():
                 with self.lock:
                     if self.engine is engine:
                         self.engine = None
@@ -297,13 +297,3 @@ class PageFlashCoordinator:
                 return {"ok": True, "cancelled": True}
         self.end_session(session)
         return {"ok": True, "cancelled": True}
-
-
-def _still_running(engine) -> bool:
-    if engine.alive():
-        return True
-    group = getattr(engine, "_group_exists", None)
-    try:
-        return bool(group()) if callable(group) and getattr(engine, "_proc", None) is not None else False
-    except OSError:
-        return True

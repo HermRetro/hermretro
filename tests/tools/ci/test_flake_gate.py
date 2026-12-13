@@ -7,6 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from tests.support import commit_all, git
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 
@@ -16,7 +18,6 @@ BEATS = "import sys, time\nwhile True:\n    open(sys.argv[1], 'a').write('.')\n 
 HANGS = (
     f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {BEATS!r}, sys.argv[1]])\ntime.sleep(60)\n"
 )
-ISOLATED = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
 
 
 def result(code: int, said: str = "") -> subprocess.CompletedProcess:
@@ -28,20 +29,13 @@ class ChangedTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.repo = Path(temp.name)
-        self.git("init", "--quiet")
-
-    def git(self, *args: str) -> str:
-        done = subprocess.run(["git", *ISOLATED, *args], cwd=self.repo, capture_output=True, text=True)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        return done.stdout.strip()
+        git(self.repo, "init", "--quiet")
 
     def commit(self, files: dict) -> str:
         for name, text in files.items():
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / name).write_text(text)
-        self.git("add", "-A")
-        self.git("commit", "--quiet", "-m", "change")
-        return self.git("rev-parse", "HEAD")
+        return commit_all(self.repo, "change")
 
     def test_added_and_edited_test_files_are_found_and_nothing_else(self):
         old = self.commit({"tests/a/test_kept.py": "", "tests/a/test_edited.py": "", "tests/a/test_gone.py": ""})
