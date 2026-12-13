@@ -75,6 +75,9 @@ struct TrackAnalysis {
             let format = try await audio.load(.formatDescriptions).first,
             format.mediaSubType.rawValue == kAudioFormatMPEG4AAC
         else { throw Failure.encoding }
+        if source.yuv {
+            for format in try await video.load(.formatDescriptions) { try CaptureColor.verifyOutput(format) }
+        }
         var report = try packets(video)
         var audioBytes = 0
         _ = try read(audio, settings: nil) { sample, _ in audioBytes += sample.totalSampleSize }

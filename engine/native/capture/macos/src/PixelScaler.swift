@@ -1,21 +1,41 @@
 import CoreImage
 
 protocol MovieRenderer {
+    var rec709: Bool { get }
     func render(_ frame: VideoFrame, into output: CVPixelBuffer) throws
 }
 
+extension MovieRenderer {
+    var rec709: Bool { false }
+
+    func draw(_ image: CIImage, using context: CIContext, into output: CVPixelBuffer) throws {
+        if rec709 {
+            guard let space = CGColorSpace(name: CGColorSpace.itur_709) else { throw Failure.encoding }
+            context.render(image, to: output, bounds: image.extent, colorSpace: space)
+        } else {
+            context.render(image, to: output)
+        }
+    }
+}
+
 final class CoreImageRenderer: MovieRenderer {
+    let rec709: Bool
+    init(rec709: Bool = false) { self.rec709 = rec709 }
+
     private let context = CIContext(options: [.cacheIntermediates: false])
 
     func render(_ frame: VideoFrame, into output: CVPixelBuffer) throws {
         let scaled = frame.image.samplingNearest().transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-        context.render(scaled, to: output)
+        try draw(scaled, using: context, into: output)
     }
 }
 
 // Confined to one movie worker. Convert at source resolution, then copy the
 // exact pixel values. Only the writer pool owns the expanded frames.
 final class PixelScaler: MovieRenderer {
+    let rec709: Bool
+    init(rec709: Bool = false) { self.rec709 = rec709 }
+
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var scratch: CVPixelBuffer?
 
@@ -25,7 +45,7 @@ final class PixelScaler: MovieRenderer {
         guard ChromaticFormat.supports(width, height),
             frame.image.extent == CGRect(x: 0, y: 0, width: width, height: height)
         else { throw Failure.encoding }
-        if let source = frame.image.pixelBuffer,
+        if !rec709, let source = frame.image.pixelBuffer,
             CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA {
             return try Self.expand(source, into: output)
         }
@@ -36,7 +56,7 @@ final class PixelScaler: MovieRenderer {
         }
         guard let scratch, CVPixelBufferGetWidth(scratch) == width, CVPixelBufferGetHeight(scratch) == height
         else { throw Failure.encoding }
-        context.render(frame.image, to: scratch)
+        try draw(frame.image, using: context, into: scratch)
         try Self.expand(scratch, into: output)
     }
 
