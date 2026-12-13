@@ -70,6 +70,24 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
     assert.deepEqual(lookups.at(-1), {})
     assert.equal(rows()[0], 'returned-plugin: Connected')
   })
+  const old = later()
+  const signedIn = catalog
+  catalog = old.promise
+  const forced = refreshCount()
+  await act(async () => row('Refresh models').querySelector('button').click())
+  await settle()
+  assert.ok(!row('Refresh models').querySelector('button'))
+  catalog = { providers: [] }
+  await focus()
+  await act(async () => doc.dispatchEvent(new dom.window.Event('visibilitychange')))
+  await settle()
+  await act(async () => old.done(signedIn))
+  await settle()
+  check('returning during a manual refresh picks up sign-out without forcing another refresh', () => {
+    assert.equal(rows()[0], 'Connected providers: None')
+    assert.equal(refreshCount(), forced + 1)
+    assert.ok(row('Refresh models').querySelector('button'))
+  })
   catalog = {}
   await act(async () => row('Refresh models').querySelector('button').click())
   await settle()
