@@ -174,6 +174,65 @@ def decoded(value, kind: type):
     return value if isinstance(value, kind) else kind()
 
 
+def replay_status(events: list[dict], rom: str | None) -> str:
+    """Estimate plan coverage from the session. A partial replay updates only the checks it ran.
+    A new binding discards the previous result even if the ROM is unchanged."""
+    if not any("checks" in event for event in events):
+        return "no playtest"
+    current = False
+    results: dict[str, str | None] = {}
+    unbound: set[str] = set()
+    for event in events:
+        # Even partial replays list all unbound IDs. Superseded unbound IDs never appear in retired.
+        plan = event.get("testPlan", event)
+        if "unbound" in plan:
+            pending = {str(key).upper() for key in plan["unbound"]}
+            if "testPlan" in event:
+                pending |= unbound & {"F1"}  # Builds omit F1 from the unbound list.
+            unbound = pending
+            for key in unbound:
+                results.pop(key, None)
+        if "testPlan" in event:
+            for key in plan.get("notRun", []):
+                results[str(key).upper()] = None
+            for key in plan.get("staleResults", []):
+                # Building another ROM leaves the saved replay intact if the author later restores this ROM.
+                if event.get("sha256") == rom:
+                    results[str(key).upper()] = None
+                else:
+                    results.setdefault(str(key).upper(), None)
+            continue
+        if "bound" in event:
+            # Bind and unbind replies give a complete snapshot of the remaining bindings.
+            results = {key.upper(): results.get(key.upper()) for key in event["bound"] if isinstance(key, str)}
+            for binding in event.get("bindings", [event.get("binding")]):
+                if isinstance(binding, dict) and binding.get("id"):
+                    results[str(binding["id"]).upper()] = None
+        on_rom = bool(rom and decoded(event.get("rom"), dict).get("sha256") == rom)
+        current |= on_rom
+        for check in event.get("checks", []):
+            if not isinstance(check, dict) or not check.get("id"):
+                continue
+            key = str(check["id"]).upper()
+            unbound.discard(key)
+            kept = not any(str(note).startswith("Not kept:") for note in check.get("notes") or [])
+            results[key] = check.get("result") if on_rom and kept else None
+        for key in event.get("retired", []):
+            results.pop(str(key).upper(), None)
+        for key in event.get("stale", []):
+            results[str(key).upper()] = None
+        for key in event.get("unrecorded", []):
+            results.setdefault(str(key).upper(), None)
+    if not current:
+        return "not on the last build"
+    results.update(dict.fromkeys(unbound))
+    if not results:
+        return "no checks passed"
+    if bad := sorted(key for key, result in results.items() if result not in ("passed", "sampled")):
+        return f"{', '.join(bad)} did not pass"
+    return "F1 did not pass" if results.get("F1") == "sampled" else "yes"
+
+
 def tool_result(content: str | None) -> dict:
     text = content or ""
     if text.startswith(MULTIPART):

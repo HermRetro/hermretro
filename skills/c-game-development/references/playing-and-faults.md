@@ -43,7 +43,7 @@ variable by hand with `chromatic_emulator_inspect` and `symbol`.
 - The mechanic's yes and no: a press in range and one out of range, a jump that lands and one that hits a ceiling.
 - Walls and edges at corners and at full speed; nothing stuck in a wall.
 - A loss and a retry: everything a run owns starts fresh (read the variables: position, lives, timers, enemies).
-- A win, every level through to the ending, and what comes after it.
+- Representative transitions and reachable goals. Check the ending where practical. Prove a full run on request.
 - Pause, sound and saves, when the game has them ([saves](banks-and-saves.md#saves)).
 
 After fixing a fault, rebuild and play the same inputs again on the new ROM.

@@ -1,6 +1,6 @@
 # Tuning a game
 
-Use the section that matches the problem. Work within the approved scope. Change one number at a time,
+Use the relevant section for initial design, a defect or requested tuning. Change one number at a time,
 compare the same route on the new ROM and keep the version that makes the player's choice clearer.
 
 ## Controls and feedback
@@ -9,7 +9,7 @@ Try a tap, a hold, a reversal and two quick presses at an edge. A press should s
 repeat only where intended. Compare the input frame with the first visible response. If the action waits
 for an animation, move the response before the flourish. Distinguish a missed input from a cooldown.
 
-For a jump that feels strict, test just before landing and just after leaving a ledge. If the design allows,
+For a missed jump input, test just before landing and just after leaving a ledge. If the design allows,
 buffer an early press or allow a short late jump. Start with a few frames and measure. Consume the press
 once. Verify no extra jump, wall bypass or carry-over through death, pause, dialogue or a room transition.
 Where engine controls are fixed, adjust the approach, platform edge or landing room.
@@ -34,7 +34,7 @@ Use distinct short cues for pickup, denial, damage and success. Trigger on state
 of contact. Give damage or victory priority over a routine pickup. Test a sustained overlap, mute the sound
 and verify the visuals still explain it. Claim audio quality only if actually heard.
 
-Reach the ending, let it settle and try the restart control. Lose on purpose, retry and check counters,
+When testing an ending, let it settle and try restart. Test loss and retry. Check counters,
 music, held input, checkpoints and the camera. Make the next action obvious without extra explanation.
 Keep a note of where a player hesitated, the adjustment and the result on replay. A clean automated replay
 shows a route works. Reserve claims about enjoyment for human feedback.

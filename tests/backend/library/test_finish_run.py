@@ -9,7 +9,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.assets import versions as host_assets
 from backend.catalog import plan_checks, playtest
-from backend.library.workflow import report_plan, report_tools
+from backend.library.workflow import report_tools
 from tests.support import isolated_home, record_build
 
 REPORT = {"title": "Burrow Run", "summary": "Three mazes to the den."}
@@ -246,10 +246,14 @@ class FinishRun(unittest.TestCase):
         self.assertEqual(reported(), "artifacts/playtests/session-1")
         self.assertEqual(playtest.read(self.root)["verified"]["F1"]["evidence"], "artifacts/playtests/session-1")
 
+    def test_claiming_a_finish_without_a_plan_still_needs_the_recording(self):
+        answer = self.report(checks=[{"id": "f1", "text": "Finish", "result": "passed"}])
+        self.assertIn("checks gives F1 a result but finishRun names no recording", answer["error"])
+
     def test_without_a_plan_the_run_is_optional_but_still_checked(self):
         answer = self.report()
         self.assertTrue(answer["ok"], answer)
-        self.assertEqual(answer["warnings"], [report_plan.NO_RUN])
+        self.assertNotIn("warnings", answer)
         self.assertIsNone(answer["report"]["finishRun"])
         answer = self.report(finishRun=str(self.recording()))
         self.assertTrue(answer["ok"], answer)

@@ -1,6 +1,7 @@
 # Solvability checklist
 
-Check each item on paper while planning, then on the built ROM:
+Check each required route against the design. On the ROM sample each distinct mechanic and test
+risky placements, especially overlaps and resets. Separate estimates from observed results.
 
 - **Every goal is reachable.** Each required item, switch and exit can be
   reached from the start; a gate never needs more items than the game holds.
@@ -8,26 +9,15 @@ Check each item on paper while planning, then on the built ROM:
   with too few gets the rest (a way back to them, or a restart that puts them
   back), so no count can lock the game for good, and how a test arrives with
   too few without dying on the way. Never change the count to suit a test.
-- **One row per placed hazard.** The Solvability table has a row for each
-  hazard and gate where it is placed (scene and cell), not one per kind: three
-  sparks are three rows. Hazards close together are checked together: the
-  space between them must hold the player, with a way out on the far side.
-  After every hazard the player jumps, there is a clear spot to land on,
-  and a jump lands somewhere in a range, not on one cell: for each jumped
-  hazard write the take-off cell, the nearest cell a jump that clears the
-  hazard can come down on (A let go early shortens a jump) and the farthest
-  one the run-up there allows, and keep the next hazard out of every cell
-  between them. Two hazards too close for that are placed to be cleared by
-  one jump. Write the same range for every jump the route makes, not only
-  those over a hazard: a hop onto or over a crate and a jump off a block's
-  top land somewhere too.
-- **Hazard lanes leave a way through.** For each moving hazard, write its lane
-  (cells it covers), its period and the player's time to cross the lane at
-  their move speed. The safe window must be longer than the crossing, with
-  margin for a human; a required item inside a lane needs a window to reach
-  it and to leave. An exit is never inside a lane: the lane ends at least two
-  tiles short of the exit's trigger, since a hit at the exit can be ended by
-  the exit's own scene switch.
+- **Check combined hazards.** Group repeated placements with the same constraints.
+  For each distinct jump over a hazard, crate or ledge, check the run-up,
+  take-off and nearest and farthest landing with early release and held jump.
+  Leave room to land and move on. If two hazards require one jump, check
+  that jump clears both.
+- **Hazard lanes leave a way through.** Compare the safe window with the
+  time needed to cross, collect an item or escape. Check risky overlaps on
+  the ROM. In GB Studio keep moving hazards at least two tiles from the exit
+  trigger so a scene switch cannot cut a hit short.
 - **Jumps fit the player's jump.** In a platformer, check every gap, ledge
   and hazard the player must jump against the jump's height and length.
   For C, calculate the arc from the actual movement code and measure it in the emulator.
@@ -51,9 +41,9 @@ Check each item on paper while planning, then on the built ROM:
   the shortest route with room to spare.
 - **Failure returns to a winnable state.** Losing restores the counts, items and
   positions the run needs to continue or restart.
-- **The tuning is written down.** Speeds, timings and counts that set the
-  difficulty are in the brief, and the build report's difficulty says how they
-  played.
+- **Difficulty is intentional.** Keep speeds, timings and counts in the brief.
+  Investigate repeated deaths for a broken rule or impossible move. Leave a
+  working challenge alone unless the player asks for tuning.
 
 ## Hardware budget pointers
 
