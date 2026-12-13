@@ -24,23 +24,24 @@ def check(name: str, command: list[str]) -> bool:
     return done.returncode == 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", required=True)
-    args = parser.parse_args()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--clean-only", action="store_true", help="CI runs the upgrades in separate jobs")
+    mode.add_argument("--baseline", help="also test the upgrade from this revision")
+    args = parser.parse_args(argv)
+    if args.baseline == "":
+        parser.error("FIX: provide the upgrade baseline revision")
+
     runtime = os.environ["HERMES_RUNTIME_PY"]
     cli = [sys.executable, "tools/ci/clean_install_check.py", "--hermes-python", runtime]
-    jobs = {
-        "Clean install": cli,
-        f"Update from {args.baseline}": [*cli, "--update-from", args.baseline],
-        "Desktop Install from Git": [
-            runtime,
-            "-I",
-            "tools/ci/desktop_install_check.py",
-            "--expected-sha",
-            os.environ["GITHUB_SHA"],
-        ],
-    }
+    desktop = [runtime, "-I", "tools/ci/desktop_install_check.py"]
+    jobs = {"Clean install": cli, "Desktop Install from Git": desktop}
+    if args.baseline:
+        jobs[f"Update from {args.baseline}"] = [*cli, "--update-from", args.baseline]
+        # Desktop always verifies local HEAD. Only compatibility also pins it to the event SHA
+        # because CI can amend a fork's checkout with the finished patch.
+        desktop.extend(["--expected-sha", os.environ["GITHUB_SHA"]])
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         results = list(pool.map(check, jobs, jobs.values()))
     if not all(results):

@@ -188,10 +188,19 @@ for the whole account), and waiting for one was most of a run's time.
 
 - **Every pull request into `dev`, and every push to `dev`** (`.github/workflows/ci.yml`), on Linux, each in a job of its own
   (checks that share a runner share its four cores, and the unit tests took three times as long beside the page
-  tests): the unit and engine tests on Python 3.14 and again on Python 3.11, the bundle, lint and page checks, the
-  install scan with the credential check (apart, so no test of the change can reach the scanner), and with the oldest supported Hermes
-  `plugins validate`, CLI and Desktop Git installs and the update from the newest release.
-  A pull request also updates from its `dev` base (`HEAD^1`). Job `gate` decides whether the
+  tests). Both Python 3.14 and 3.11 run the unit tests. Both need Node for broker tests, and the 3.14 job
+  also checks the engine bundle and runs the Node engine suite. Bundle, lint and page checks share a job.
+  The install scan and credential check run separately so no test of the change can reach the scanner.
+  The oldest supported Hermes runs `plugins validate`, CLI and Desktop Git installs and the update from the
+  newest release. The Clean install job runs `python3 tools/ci/install_matrix.py --clean-only` for CLI and
+  Desktop in parallel in separate temporary homes. Both must pass. Updates run in separate jobs, including
+  an update from the `dev` base (`HEAD^1`) on a pull request.
+  For a pull request from this repository, `tools/ci/changes.py --hermes HEAD^1 HEAD` selects which of these
+  Hermes jobs run. `scan` keeps the isolated scan for contributor documentation and test files. `install` adds
+  clean CLI and Desktop installs for page source changes and their bundle. `full` adds validation and both updates.
+  A deletion, move, symlink, unpaired bundle or unrecognized path keeps full coverage. Forks, pushes and manual
+  runs always use `full`. The gate rejects any missing decision or unexpected skip.
+  Job `gate` decides whether the
   run needs the real engine (for a fork, job `finish` decides: below). A change that breaks only on macOS shows it after the merge (below): for a
   change to `backend/system/`, `backend/setup/`, or to processes, locks, sockets or paths anywhere in the backend,
   run `python tools/dev remote <ssh host>` on a Mac first.
@@ -392,8 +401,9 @@ with the `FIX:` line that reruns it.
 
 `tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
 it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tools/ci/hermes_runtime.py`
-in `.github/actions/hermes`): on every pull request into `dev` at `HERMES_REF` (`ci.yml`, the oldest supported Hermes) and
-nightly on Hermes `main`. Locally it needs the Python of your Hermes install, which has Hermes's dependencies:
+in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the oldest supported Hermes) for the
+`full` Hermes checks. Nightly and release qualification run it against the newest Hermes.
+Locally it needs the Python of your Hermes install, which has Hermes's dependencies:
 
 ```sh
 hermes --run-module site | grep site-packages   # the .../venv/lib/python3.X/site-packages line: <venv>/bin/python
@@ -410,7 +420,7 @@ it: the scan job at `HERMES_REF`, the nightly on Hermes `main`. Another Python s
 home of its own. `tests/backend/hermes/test_image_api.py` checks the boundary between the studio page and Hermes image settings. The unit row says how many tests a run skipped (`Ran 1969 tests in
 41.400s (4 processes), 3 skipped`).
 
-CI and nightly also run `tools/ci/build_session_check.py` with that Python. The check starts
+The same jobs that check Hermes names run `tools/ci/build_session_check.py` with that Python. The check starts
 Hermes in a throwaway home, creates untitled Build sessions on the gateway Desktop dials, and checks that the
 sessions are distinct, empty, and on the requested model/provider. One pick is created twice with identical
 parameters, so a gateway that reuses an untitled session for the same route fails on its runtime or stored ID. It

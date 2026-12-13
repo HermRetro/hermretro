@@ -313,7 +313,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       : null
 
   return jsx(ScrollArea, {
-    className: showingOptions ? 'h-full cs-opt-lock' : 'h-full',
+    className: `h-full cs-studio-scroll${showingOptions ? ' cs-opt-lock' : ''}`,
     style: { height: '100%', containerType: 'size' },
     children: jsxs('div', {
       className: 'cs-page',

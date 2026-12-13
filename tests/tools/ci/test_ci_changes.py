@@ -41,12 +41,51 @@ class Changes(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "--quiet", "-m", "change")
 
-    def engine(self, files: dict) -> str:
+    def select(self, files: dict, *args: str) -> str:
         self.commit(files)
-        command = [sys.executable, "-I", str(SCRIPT), self.base, "HEAD"]
+        command = [sys.executable, "-I", str(SCRIPT), *args, self.base, "HEAD"]
         done = subprocess.run(command, cwd=self.repo, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.strip()
+
+    def engine(self, files: dict) -> str:
+        return self.select(files)
+
+    def hermes(self, files: dict) -> str:
+        return self.select(files, "--hermes")
+
+    def test_docs_and_tests_keep_the_scan_and_page_changes_keep_clean_installs(self):
+        self.assertEqual(self.hermes({"page/app/README.md": "notes", "tests/repo/test_example.py": ""}), "hermes=scan")
+        self.assertEqual(
+            self.hermes(
+                {"page/pages/games/view.js": "new", "desktop/plugin.js": "built", "tests/page/view.test.mjs": ""}
+            ),
+            "hermes=install",
+        )
+        self.assertEqual(self.hermes({"backend/library/core.py": ""}), "hermes=full")
+
+    def test_uncertain_inputs_and_shipped_contracts_keep_all_hermes_jobs(self):
+        for name in (
+            "desktop/plugin.js",
+            "skills/game-development/SKILL.md",
+            "plugin.yaml",
+            "page/app/rpc-names.js",
+            "page/app/tool-words.js",
+            "page/frame/player.js",
+            ".github/workflows/ci.yml",
+            "unknown.md",
+            "tests/multiple\nlines.py",
+        ):
+            with self.subTest(name=name):
+                self.base = self.git("rev-parse", "HEAD").strip()
+                self.assertEqual(self.hermes({name: "changed"}), "hermes=full")
+
+    def test_moves_and_links_in_otherwise_eligible_paths_keep_all_hermes_jobs(self):
+        self.git("mv", "page/pages/games/view.js", "page/pages/games/other.js")
+        self.assertEqual(self.hermes({}), "hermes=full")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        (self.repo / "README.md").symlink_to("docs/guide.md")
+        self.assertEqual(self.hermes({}), "hermes=full")
 
     def bumped(self, text: str = "") -> dict:
         return {"plugin.yaml": START["plugin.yaml"].replace("0.0.1", "0.0.2") + text}
