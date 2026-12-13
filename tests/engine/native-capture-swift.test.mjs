@@ -14,6 +14,8 @@ import {
   nativeClockSchema, nativeFatalSchema, nativeFrameReleaseSchema, nativeImageSchema, nativeInventorySchema, nativeStatusSchema,
 } from "../../engine/src/device-capture/native-protocol.js";
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
+import { call, captureService, until } from "./native-capture-fixture.mjs";
+import { sha256 } from "./native-capture-helper.mjs";
 import { build, decoder, inspector } from "./native-capture/build.mjs";
 
 async function launch(binary, helpers) {
@@ -128,6 +130,18 @@ async function interruptionChecks(binary, helpers) {
     await stalled.helper.close();
   }
 
+  // A size stop cannot turn a missing opening audio track into a clean clip.
+  const limited = await fixture("--limit");
+  await connect(limited, true, await list(limited.helper));
+  await limited.status("request_permission", { media: "video" });
+  const cutoff = limited.next("recording_finished");
+  await limited.status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
+  const clip = (await cutoff).recording;
+  assert.equal(clip.reason, "limit");
+  assert.equal(clip.state, "partial");
+  assert.ok(clip.bytes > 0);
+  await limited.helper.close();
+
   const session = await fixture("--interrupt");
   const { helper, status, next } = session;
   await connect(session, true, await list(helper));
@@ -152,6 +166,41 @@ async function interruptionChecks(binary, helpers) {
   await files.image(frame);
   await helper.request("release_frame", { leaseId: frame.leaseId });
   await helper.close();
+}
+
+async function limitCheck(t, binary, decode) {
+  const receipts = [];
+  const { service, projectRoot } = await captureService(t, {
+    platform: "darwin",
+    helperFactory: (onEvent) => NativeHelperProcess.attach(spawn(binary.executable, ["--limit"]), (event) => {
+      if (event.event === "recording_finished") receipts.push(event.recording);
+      onEvent(event);
+    }),
+  });
+  await service.open(projectRoot, 1);
+  await service.control("list_devices");
+  await service.setEnabled(true, true);
+  const { inventoryId, videoDevices: [video], audioDevices: [audio] } = service.status().devices;
+  const selection = { videoId: video.deviceId, videoLabel: video.label, audioId: audio.deviceId, audioLabel: audio.label };
+  await service.control("connect", undefined, { inventoryId, selection });
+  const { captureId } = await service.control("start_recording", 5000);
+  const status = () => service.status(captureId).recording;
+  await until(() => ["complete", "partial", "failed"].includes(status()?.state), "the size-limited recording");
+  const { native, state, result } = status();
+  assert.equal(state, "complete", JSON.stringify(status()));
+  assert.equal(native.reason, "limit");
+  assert.equal(native.requestedDurationMs, 5000);
+  assert.ok(native.durationMs > 0 && native.durationMs < 5000);
+  assert.ok(Math.abs(native.durationMs - native.videoSamples * 1000 / 60) < 1);
+  assert.equal(native.streamContinues, true);
+  assert.equal(native.droppedAudioSamples + native.droppedVideoSamples, 0);
+  assert.ok(native.bytes >= 1024 && native.bytes <= 128 * 1024 * 1024);
+  const download = await call(service, `captures/${result.id}`, { raw: true });
+  assert.equal(download.status, 200);
+  assert.equal(sha256(download.bytes), native.sha256);
+  await decode(result.path, native.videoSamples, true);
+  await service.control("close");
+  assert.deepEqual(receipts, [native]);
 }
 
 const mac = { skip: process.platform !== "darwin" && "macOS system encoders required" };
@@ -193,6 +242,7 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
   await interruptionChecks(binary, helpers);
   const decode = await decoder(root);
   const inspect = await inspector(root);
+  await t.test("a clean size stop publishes one downloadable, synchronized MP4", (t) => limitCheck(t, binary, decode));
   const session = await launch(binary, helpers);
   const { helper, status, events, next, files } = session;
   assert.equal((await status("permission_status")).permissions.video, "authorized");
