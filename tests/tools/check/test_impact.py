@@ -121,6 +121,9 @@ class Impact(unittest.TestCase):
         self.assertIn("tests/engine/player-view.test.mjs", choice.engine)
 
     def test_acceptance_edit_keeps_the_complete_matrix_without_unrelated_native_build(self):
+        alone = self.choice("tests/acceptance/checkpoints.py")
+        self.assertIn("acceptance", alone.checks)
+        self.assertEqual(alone.parts, list(impact.PARTS))
         choice = self.choice("engine/scripts/emulator_worker/worker.py", "tests/acceptance/checkpoints.py")
         self.assertEqual(choice.parts, list(impact.PARTS))
         self.assertNotIn("tests/engine/native-capture-swift.test.mjs", choice.engine)
