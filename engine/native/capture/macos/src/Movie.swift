@@ -51,10 +51,12 @@ final class Movie {
             ]
         }
         #if OFFLINE_REPLAY
-        try (renderer as? ReplayRenderer)?.profile?.apply(to: &settings)
+        let profile = (renderer as? ReplayRenderer)?.profile
+        try profile?.apply(to: &settings)
         #endif
         video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         #if OFFLINE_REPLAY
+        try profile?.verify(video.outputSettings)
         video.expectsMediaDataInRealTime = false
         #else
         video.expectsMediaDataInRealTime = true

@@ -38,10 +38,11 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
     const root = await mkdtemp(path.join(os.tmpdir(), "hr-offline-"));
     t.after(() => rm(root, { recursive: true, force: true }));
     const { executable } = await build(path.join(root, "offline"), false, "replay");
+    const invoke = (file, ...args) => execFileSync(executable, args, {
+      stdio: ["ignore", "pipe", "pipe", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" }, timeout: 30000,
+    });
     await withArchive(root, async (file) => {
-      const run = (...args) => execFileSync(executable, args, {
-        stdio: ["ignore", "pipe", "pipe", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" }, timeout: 30000,
-      });
+      const run = (...args) => invoke(file, ...args);
       run("--fixture");
       assert.throws(() => run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
       assert.throws(() => run("12", "1000", "60", "0", "auto"), /Replay failed/);
@@ -52,7 +53,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       const luma = Buffer.alloc(1);
       await file.read(luma, 0, 1, last);
       await file.write(Buffer.from([luma[0] ^ 1]), 0, 1, last);
-      assert.throws(() => run("12", "1000"), /Replay failed/);
+      assert.throws(() => run("12", "1000"), /ACCELERATE_COVERAGE.*Accelerated 11, fallback 1/);
       assert.deepEqual(await readdir(root), ["offline"]);
       await file.write(luma, 0, 1, last);
       const result = JSON.parse(run("12", "1000"));
@@ -94,7 +95,10 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       }
       assert.equal(result.accelerate.acceleratedFrames, 12);
       assert.equal(result.accelerate.fallbackFrames, 0);
-      const tuned = JSON.parse(run("12", "1000", "60", "4000000", "auto"));
+      const tuned = await withArchive(root, async (independent) => {
+        invoke(independent, "--fixture");
+        return JSON.parse(invoke(independent, "12", "1000", "60", "4000000", "auto"));
+      });
       assert.deepEqual(tuned.profile, { maxKeyFrameInterval: 60, bitrate: 4000000, requireHardware: false });
       assert.equal(tuned.inputSHA256, result.inputSHA256);
       for (const name of ["accelerate", "coreImage"]) {

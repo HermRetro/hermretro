@@ -63,7 +63,8 @@ enum Replay {
                 return
             }
             let count: Int, duration: Int, profile: ReplayProfile?
-            if args.dropFirst().first == "--mixed" {
+            let mixed = args.dropFirst().first == "--mixed"
+            if mixed {
                 profile = try ReplayProfile(Array(args.dropFirst(2)))
                 count = 840
                 duration = 14_000
@@ -80,7 +81,7 @@ enum Replay {
                 duration = ms
                 profile = args.count == 6 ? try ReplayProfile(Array(args.suffix(3))) : nil
             }
-            let input = try ReplayInput(count: count, durationMs: duration)
+            let input = try ReplayInput(count: count, durationMs: duration, mixed: mixed)
             let samples = Analysis.samples(input.scenes)
             let baseline = try await trial(input, duration, profile, samples) { CoreImageRenderer(rec709: true) }
             let accelerated = try await trial(input, duration, profile, samples) { AccelerateRenderer() }

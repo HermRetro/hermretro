@@ -18,6 +18,15 @@ struct ReplayProfile {
         hardware = args[2] == "hardware"
     }
 
+    func verify(_ settings: Message?) throws {
+        let compression = settings?[AVVideoCompressionPropertiesKey] as? Message
+        let spec = settings?[AVVideoEncoderSpecificationKey] as? Message
+        let required = spec?[kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder as String] as? Bool
+        guard compression?[AVVideoMaxKeyFrameIntervalKey] as? Int == interval,
+              compression?[AVVideoAverageBitRateKey] as? Int == bitrate, (required ?? false) == hardware
+        else { throw Failure("REPLAY_PROFILE", "Writer settings differ from the requested trial.") }
+    }
+
     func apply(to settings: inout Message) throws {
         guard var compression = settings[AVVideoCompressionPropertiesKey] as? Message else { throw Failure.invalid }
         compression[AVVideoMaxKeyFrameIntervalKey] = interval
