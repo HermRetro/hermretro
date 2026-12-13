@@ -49,14 +49,25 @@ await runScenario(async ({ act, answered, buildScenario, check, mount, page, sce
       assert.deepEqual(calls, ['prepare'])
       assert.match(scenario.notices.at(-1).message, /Still installing/)
     })
+    const query = scenario.queryClient.getQueryCache().findAll().find(item => item.queryKey[1] === 'models' && item.isActive())
+    await click()
+    catalog = { providers: [] }
+    await release({ ok: true, waited: false })
+    check(label + ' retries after timeout with the post-install catalog even if the installer has exited', () => {
+      assert.equal(box().value, 'A little workshop')
+      assert.equal(send().disabled, true)
+      assert.deepEqual(calls, ['prepare', 'prepare'])
+    })
+    catalog = offered
+    await act(async () => query.fetch())
+    await settle()
     await click()
     await release({ ok: false, code: 'INVALID', error: 'Unknown action.' })
     assert.match(scenario.notices.at(-1).message, /Restart Hermes/)
     await click()
     await release({})
-    assert.deepEqual(calls, ['prepare', 'prepare', 'prepare'])
+    assert.deepEqual(calls, Array(4).fill('prepare'))
     await click()
-    const query = scenario.queryClient.getQueryCache().findAll().find(item => item.queryKey[1] === 'models' && item.isActive())
     const stale = Promise.withResolvers()
     catalog = stale.promise
     const old = query.fetch().catch(() => {})
@@ -68,7 +79,7 @@ await runScenario(async ({ act, answered, buildScenario, check, mount, page, sce
     check(label + ' rechecks the provider after the installation', () => {
       assert.equal(box().value, 'A little workshop')
       assert.equal(send().disabled, true)
-      assert.deepEqual(calls, Array(4).fill('prepare'))
+      assert.deepEqual(calls, Array(5).fill('prepare'))
     })
     catalog = offered
     await act(async () => query.fetch())
@@ -78,7 +89,7 @@ await runScenario(async ({ act, answered, buildScenario, check, mount, page, sce
     await act(async () => query.fetch())
     await release({ ok: true, waited: true })
     check(label + ' creates, binds and submits exactly once after a successful retry', () => {
-      assert.deepEqual(calls, [...Array(5).fill('prepare'), ['create', 'relay', 'workshop'], fresh ? 'start' : 'bind', 'A little workshop'])
+      assert.deepEqual(calls, [...Array(6).fill('prepare'), ['create', 'relay', 'workshop'], fresh ? 'start' : 'bind', 'A little workshop'])
     })
     await view.close()
   }

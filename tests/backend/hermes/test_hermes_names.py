@@ -10,7 +10,7 @@ class HermesNames(unittest.TestCase):
     def test_wait_only_reports_a_pass_that_hermes_observed(self):
         for busy, ready in [(False, True), (True, True), (True, False)]:
 
-            def install(wait, *, on_wait):
+            def install(wait, *, on_wait, busy=busy, ready=ready):
                 self.assertEqual(wait, 30)
                 if busy:
                     on_wait()

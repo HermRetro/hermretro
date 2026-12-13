@@ -188,8 +188,9 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   await act(async () => { doc.querySelector('.cs-b-new .cs-b-send').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
   await settle()
   check('the game starts the way it was chosen, on the default model', () => {
-    assert.deepEqual(calls.find(([step]) => step === 'build')[1].plan, false)
-    assert.equal(calls[0][1].model, 'gpt-5-mini')
+    assert.deepEqual(calls.map(([step, params]) => step === 'build' ? params.action : step), ['prepare', 'create', 'start'])
+    assert.equal(calls[2][1].plan, false)
+    assert.equal(calls[1][1].model, 'gpt-5-mini')
   })
 
   await act(async () => { doc.querySelector('.cs-b-sw').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
