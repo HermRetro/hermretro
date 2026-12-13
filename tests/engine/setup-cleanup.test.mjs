@@ -218,19 +218,3 @@ test("only a failed transfer that created its own prefix records evidence for ex
   assert.equal(second.components[0].archiveSha256, f.release.sha256);
   assert.equal(second.components[0].failedPartial, undefined);
 });
-
-test("a manually extracted desktop still reuses the editor after a download-only receipt", async (t) => {
-  const f = await fixture(t);
-  let detected = false;
-  const options = {
-    components: ["desktop"],
-    detect: async () => ({ components: [{ id: "desktop", status: detected ? "ready" : "missing" }] }),
-    installComponent: async (id, context) => {
-      assert.equal(detected, false);
-      return { preparedPath: path.join(context.stageRoot, "editor.zip"), promotion: "manual" };
-    },
-  };
-  assert.equal((await f.run(options)).components[0].status, "manual-step-required");
-  detected = true;
-  assert.equal((await f.run(options)).components[0].status, "reused");
-});

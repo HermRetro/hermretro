@@ -10,7 +10,8 @@ import { registerAliases } from './aliases.mjs'
 
 registerAliases()
 
-const { Small, Facts } = await import('#shared/ui/text.jsx')
+const { Small } = await import('#shared/ui/text.jsx')
+const { PackageDetails } = await import('#pages/games/install/details.jsx')
 const { JSDOM } = await import('jsdom')
 const { PAGES } = await import('#pages/index.js')
 const { composeStyles } = await import('#app/style.js')
@@ -37,9 +38,21 @@ test('the page stylesheet defines real warning, error and success colours', t =>
 })
 
 test('JSX source renders through the same React runtime as the page', () => {
-  const [term, detail] = Facts({ rows: [['version', '1.0']] }).props.children
-  assert.deepEqual([term.type, term.key, term.props.children], ['dt', 't-version', 'version'])
-  assert.deepEqual([detail.type, detail.key, detail.props.children], ['dd', 'd-version', '1.0'])
+  const tree = PackageDetails({
+    answer: {
+      source: { url: 'https://github.com/a/b', ref: 'main' },
+      commit: '1234567890',
+      modes: { game: { ok: true, files: [] } },
+      warnings: [{ message: 'First warning' }, { message: 'Second warning' }],
+    },
+    mode: 'game',
+    setMode() {},
+    edit() {},
+  })
+  const list = tree.props.children.find(child => child?.type === 'ul')
+  const [first, second] = list.props.children
+  assert.deepEqual([first.type, first.key, first.props.children], ['li', 'First warning', 'First warning'])
+  assert.deepEqual([second.type, second.key, second.props.children], ['li', 'Second warning', 'Second warning'])
 })
 
 const modules = findModules(['typescript'])

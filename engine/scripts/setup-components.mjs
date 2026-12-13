@@ -4,7 +4,6 @@ import { lstat, mkdir, readFile, readdir, realpath, rename, rmdir, writeFile } f
 import path from "node:path";
 import {
   DEPENDENCY_CATALOG,
-  DESKTOP_RELEASES,
   GBDK_RELEASES,
   bundledCompiler,
   SOURCE_RELEASES,
@@ -47,7 +46,7 @@ import {
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const output = (result) => String(result?.stdout ?? "").trim();
-const componentIds = new Set(["gbdk", "cli", "uv", "emulator", "desktop"]);
+const componentIds = new Set(["gbdk", "cli", "uv", "emulator"]);
 const BUILD_METADATA_PATH = "src/apps/shared/webpack.plugins.js";
 
 async function present(filename) {
@@ -666,82 +665,6 @@ async function createEnvironment(context, { uvExecutable, resolved, requirements
   };
 }
 
-async function findApplication(context, directory, name, depth = 0) {
-  if (depth > 4) return undefined;
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const candidate = path.join(directory, entry.name);
-    await assertOwnedPath(context.setupRoot, candidate);
-    if (name(entry)) return candidate;
-    if (entry.isDirectory()) {
-      const nested = await findApplication(context, candidate, name, depth + 1);
-      if (nested) return nested;
-    }
-  }
-  return undefined;
-}
-
-async function desktop(context) {
-  const release = DESKTOP_RELEASES[context.nativePlatform];
-  const downloaded = await context.io.downloadArchive(release, context);
-  const provenance = {
-    type: "optional-official-desktop-release",
-    ...releaseEvidence(downloaded, release),
-    launched: false,
-    operatingSystemRegistered: false,
-  };
-  if (context.platform === "linux") {
-    const preparedPath = path.join(context.stageRoot, release.archive);
-    await context.io.copySetupTree(downloaded.path, preparedPath, context);
-    await makeSetupExecutable(context.setupRoot, preparedPath);
-    return {
-      preparedPath,
-      version: release.version,
-      provenance,
-      status: "prepared-not-launched",
-      nextSteps: [
-        "Launch this optional AppImage explicitly when needed; system FUSE/desktop integration was not installed or tested.",
-      ],
-    };
-  }
-  const extracted = path.join(context.stageRoot, "desktop-release");
-  try {
-    await context.io.extractArchive(downloaded.path, extracted, context, { format: "zip" });
-  } catch (error) {
-    if (context.platform !== "darwin" || error.code !== "UNSUPPORTED_ARCHIVE_LINK") throw error;
-    return {
-      preparedPath: downloaded.path,
-      promotion: "manual",
-      status: "downloaded-not-installed",
-      version: release.version,
-      provenance,
-      ready: false,
-      nextSteps: [
-        "The authenticated macOS desktop archive contains application framework links. Extract the verified ZIP with the operating system into an application location you explicitly choose; setup did not extract, register, or launch the desktop editor.",
-      ],
-    };
-  }
-  const application =
-    context.platform === "darwin"
-      ? await findApplication(context, extracted, (entry) => entry.isDirectory() && entry.name === "GB Studio.app")
-      : await findApplication(
-          context,
-          extracted,
-          (entry) => entry.isFile() && ["gb-studio.exe", "gb studio.exe"].includes(entry.name.toLowerCase()),
-        );
-  if (!application)
-    throw new SetupIoError(
-      "INVALID_COMPONENT",
-      "The optional official archive does not contain its expected desktop application.",
-    );
-  return {
-    preparedPath: context.platform === "darwin" ? application : path.dirname(application),
-    version: release.version,
-    provenance,
-    status: "prepared-not-launched",
-    nextSteps: ["The desktop editor is optional and has not been launched or registered with the operating system."],
-  };
-}
-
 /** Parent supplies a fresh stageRoot under its marked, locked setupRoot. */
 export async function installComponent(id, options, sharedEnvironment) {
   if (!componentIds.has(id)) throw new SetupIoError("UNKNOWN_COMPONENT", "Unknown setup component: " + id);
@@ -767,7 +690,7 @@ export async function installComponent(id, options, sharedEnvironment) {
   context.env = sharedEnvironment ? { ...sharedEnvironment } : await setupEnvironment(context);
   context.onProgress?.({ phase: "component-prepare", component: id, platform: context.nativePlatform });
   try {
-    return await { gbdk, cli, uv, emulator, desktop }[id](context);
+    return await { gbdk, cli, uv, emulator }[id](context);
   } catch (error) {
     if (error instanceof SetupIoError) {
       error.details = {
