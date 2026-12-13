@@ -1,5 +1,5 @@
 import { applyBuildPick } from './model-pick.js'
-import { endTurn } from './reducer.js'
+import { endTurn, sealText } from './reducer.js'
 import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 
 // Questions and approvals reach the app as server requests, not events, so the page cannot hear
@@ -26,16 +26,17 @@ function toolRunning(chat) {
 function mergeOpenRequests(chat, open) {
   const ids = new Set(open.map(request => request.id))
   const known = new Set(chat.items.filter(item => item.requestId).map(item => item.requestId))
-  // A card whose request is gone was answered somewhere else (the full chat) or timed out.
-  const items = chat.items.map(item =>
-    item.requestId && !item.answered && !ids.has(item.requestId) ? { ...item, answered: 'answered elsewhere' } : item
-  )
   const added = open
     .filter(request => !known.has(request.id))
     .map(request => ({ kind: request.method === 'approval' ? 'approval' : 'clarify', requestId: request.id, payload: request.params ?? {} }))
+  const sealed = added.length ? sealText(chat) : chat
+  // A card whose request is gone was answered somewhere else (the full chat) or timed out.
+  const items = sealed.items.map(item =>
+    item.requestId && !item.answered && !ids.has(item.requestId) ? { ...item, answered: 'answered elsewhere' } : item
+  )
 
   return added.length || items.some((item, index) => item !== chat.items[index])
-    ? { ...chat, items: [...items, ...added], waiting: added.length > 0 || items.some(item => item.requestId && !item.answered) }
+    ? { ...sealed, items: [...items, ...added], waiting: added.length > 0 || items.some(item => item.requestId && !item.answered) }
     : chat
 }
 

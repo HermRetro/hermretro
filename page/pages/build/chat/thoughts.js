@@ -81,8 +81,8 @@ export function settledThoughts(items, shown) {
 
 /** A response's reasoning that came in one piece (`reasoning.available`, sent once its words have streamed): a
  *  closed thought before those words, where a stored session has it. */
-export function thoughtBeforeWords(items, text, now) {
-  const words = items.at(-1)?.kind === 'assistant' ? items.length - 1 : items.length
+export function thoughtBeforeWords({ items, reply }, text, now) {
+  const words = !reply && items.at(-1)?.kind === 'assistant' ? items.length - 1 : items.length
 
-  return [...items.slice(0, words), { kind: 'thought', open: false, text, at: items[words]?.at ?? now }, ...items.slice(words)]
+  return [...items.slice(0, words), { kind: 'thought', open: false, text, at: (reply ?? items[words])?.at ?? now }, ...items.slice(words)]
 }

@@ -169,6 +169,14 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   turn stays in the conversation as it was, to scroll through (user: "I should just be able to scroll the entire
   thing"): nothing folds an earlier build away. A live correction stays in the request's turn, including work
   that started before it.
+  The agent's words arrive whole, never as they are written: `message.delta` text is kept in the chat's `reply`,
+  out of `items` (`chat/reducer.js`), and joins the transcript as one message when it is complete: the next step
+  is being prepared (`tool.generating`) or starts, a thought begins, the segment ends (`message.delta` with no
+  text, `message.interim`), a question is asked (as an event or found by the poll), or the turn ends, is stopped
+  or is lost (a stopped turn keeps what was written). A correction sent meanwhile does not land them. Until then
+  the turn's line says it is working. Thoughts still stream. A turn at work with nothing to show yet (one nobody
+  typed here, its words still being written) is a turn of its own (`deriveTurns(items, busy)`), so the turn
+  before it stays as it ended and a conversation attached mid-turn with no messages shows it working.
 - **The trace** (`transcript/worked.js`) is everything a turn did, in the order it happened: every step as its own
   row (its time into the turn, its state, what it did in plain words, the tool's name, its command or detail, the
   pictures it made or looked at, how long it took) and every thought between them, under a thinking bubble and cut

@@ -7,22 +7,30 @@ import { unwrapCalls } from '#app/tool-results.js'
 
 const lastItem = chat => chat.items[chat.items.length - 1]
 
-export function sealText(chat) {
+export function closeThought(chat) {
   const last = lastItem(chat)
 
-  return (last?.kind === 'assistant' || last?.kind === 'thought') && last.open
-    ? { ...chat, items: [...chat.items.slice(0, -1), { ...last, open: false }] }
-    : chat
+  return last?.kind === 'thought' && last.open ? { ...chat, items: [...chat.items.slice(0, -1), { ...last, open: false }] } : chat
 }
 
-function appendText(chat, kind, text, now) {
+export function sealText(chat) {
+  return chat.reply ? { ...chat, items: [...chat.items, { kind: 'assistant', open: false, ...chat.reply }], reply: null } : closeThought(chat)
+}
+
+function holdWords(chat, text, now) {
+  return chat.reply ? { ...chat, reply: { ...chat.reply, text: chat.reply.text + text } } : { ...closeThought(chat), reply: { text, at: now } }
+}
+
+function appendThought(chat, text, now) {
   const last = lastItem(chat)
 
-  if (last?.kind === kind && last.open) {
+  if (last?.kind === 'thought' && last.open) {
     return { ...chat, items: [...chat.items.slice(0, -1), { ...last, text: last.text + text }] }
   }
 
-  return { ...chat, items: [...sealText(chat).items, { kind, open: true, text, at: now }] }
+  const sealed = sealText(chat)
+
+  return { ...sealed, items: [...sealed.items, { kind: 'thought', open: true, text, at: now }] }
 }
 
 function updateTool(chat, id, change) {
@@ -94,6 +102,7 @@ export function endTurn(chat, status, now = Date.now()) {
     busy: false,
     waiting: false,
     turnText: 0,
+    reply: null,
     activity: null,
     turnStartedAt: null,
     lastCompleteAt: now,
@@ -143,7 +152,7 @@ export function reduceChat(chat, event) {
   const now = Date.now()
 
   if (event.type?.startsWith('tool.') && payload.turn_id && chat.turn && (
-    payload.turn_id !== chat.turn || (!chat.busy && lastItem(chat)?.kind === 'end')
+    payload.turn_id !== chat.turn || (!chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply)
   )) {
     return chat
   }
@@ -212,7 +221,7 @@ export function reduceChat(chat, event) {
         chat = { ...chat, segments: { ...chat.segments, [key]: payload.offset + payload.text.length } }
       }
 
-      return text ? touched(withActivity({ ...appendText(chat, 'assistant', text, now), turnText: (chat.turnText ?? 0) + text.length }, 'writing'), now) : chat
+      return text ? touched(withActivity({ ...holdWords(chat, text, now), turnText: (chat.turnText ?? 0) + text.length }, 'writing'), now) : chat
     }
 
     case 'reasoning.delta':
@@ -220,11 +229,11 @@ export function reduceChat(chat, event) {
       // `thinking.delta` is a wait notice or a diagnostic, never the model's reasoning.
       const thought = event.type === 'reasoning.delta' && typeof payload.text === 'string' ? payload.text : ''
 
-      return chat.busy ? touched(withActivity(thought ? appendText(chat, 'thought', thought, now) : chat, 'thinking'), now) : chat
+      return chat.busy ? touched(withActivity(thought ? appendThought(chat, thought, now) : chat, 'thinking'), now) : chat
     }
 
     case 'reasoning.available':
-      return chat.busy && payload.text ? touched({ ...chat, items: thoughtBeforeWords(chat.items, String(payload.text), now) }, now) : chat
+      return chat.busy && payload.text ? touched({ ...chat, items: thoughtBeforeWords(chat, String(payload.text), now) }, now) : chat
 
     case 'status.update': {
       const kind = String(payload.kind ?? '')
@@ -242,7 +251,7 @@ export function reduceChat(chat, event) {
         : { ...sealText(chat), items: [...sealText(chat).items, { kind: 'assistant', open: false, text: String(payload.text), at: now }], turnText: (chat.turnText ?? 0) + 1 }
 
     case 'tool.generating':
-      return chat.busy ? touched(withActivity(chat, 'preparing'), now) : chat
+      return chat.busy ? touched(withActivity(sealText(chat), 'preparing'), now) : chat
 
     case 'tool.start': {
       if (payload.tool_id != null && updateTool(chat, payload.tool_id, tool => tool) !== chat) {
@@ -310,7 +319,7 @@ export function reduceChat(chat, event) {
 
     case 'message.complete': {
       // A turn ends once: a repeat (a second listener, a replay) changes nothing.
-      if (!chat.busy && lastItem(chat)?.kind === 'end') {
+      if (!chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply) {
         return chat
       }
 
@@ -372,7 +381,7 @@ export function reduceChat(chat, event) {
 
       // Paused on a lost turn: nothing runs until it is dropped, so the page is not working.
       return lost.length && out.busy && payload.running === false
-        ? { ...out, busy: false, waiting: false, activity: null, turnStartedAt: null }
+        ? { ...sealText(out), busy: false, waiting: false, activity: null, turnStartedAt: null }
         : out
     }
 

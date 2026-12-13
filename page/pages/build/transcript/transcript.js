@@ -35,7 +35,8 @@ const atEnd = element => element.scrollHeight - element.scrollTop - element.clie
 export function Transcript({ ctx, chat, contributions, stored, game, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
   const plan = useContext(PlanView)
   const items = chat?.items ?? []
-  const turns = useMemo(() => deriveTurns(items), [items])
+  const busy = Boolean(chat?.busy)
+  const turns = useMemo(() => deriveTurns(items, busy), [items, busy])
   // Each turn's build (#n), the same object while it is unchanged so finished turns do not re-render.
   const buildCache = useRef(new Map())
   const builds = useMemo(() => {
@@ -76,7 +77,6 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
   const [behind, setBehind] = useState(false)
   const [limit, setLimit] = useState(() => placeLimit(stored, turns, TURN_PAGE) ?? TURN_PAGE)
   const returning = useRef(false)
-  const busy = Boolean(chat?.busy)
 
   // A conversation starts at its end with the page size reset, or where the reader left it.
   useLayoutEffect(() => {
