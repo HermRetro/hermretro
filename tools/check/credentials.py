@@ -54,9 +54,13 @@ DIRECT = (b"dotenv", b"setenvvalue", b"extraheader", b"bearer ")
 AUTH_COMMAND = re.compile(rb"""auth[\s,'"\x60]+(?:token|git-credential|export)\b""")
 GIT_COMMAND = re.compile(rb"""credential[\s,'"\x60]+(?:fill|approve|store)\b""")
 HEADER = re.compile(rb"""(?:['"]authorization['"]\s*(?:[:,]|\]\s*=)|authorization\s*[:=])(?!\s*\[redacted\])""")
+# The SDK takes the key first. HermRetro's remember/stored wrappers take the context first.
+STORAGE_KEYS = (b"password", b"passwd", b"passphrase", b"secret", b"token", b"credential", b"credentials")
 STORAGE = re.compile(
-    rb"""(?:local|session)storage\s*(?:\.\s*(?:get|set)item\s*\(\s*['"\x60]|\[\s*['"\x60]|\.\s*)"""
-    rb"""(?:[\w-]+[_-])?(?:password|passwd|passphrase|secret|token|credentials?)\b"""
+    rb"""\b(?:(?:local|session)storage\s*(?:\.\s*(?:get|set)item\s*\(\s*['"\x60]|\[\s*['"\x60]|\.\s*)"""
+    rb"""|storage\s*\.\s*(?:get|set)\s*\(\s*['"\x60]"""
+    rb"""|(?:remember|stored)\s*\(\s*[\w$.]+\s*,\s*['"\x60])"""
+    rb"(?:[\w-]+[_-])?(?:" + b"|".join(STORAGE_KEYS) + rb")\b"
 )
 ENV = re.compile(
     rb"""env(?:iron)?(?:\.(?:get|pop|setdefault))?\s*[.\[(]\s*['"]?\w*(?:token|secret|password|passwd|_key)\b"""
@@ -86,7 +90,11 @@ def findings(name: str, source: bytes):
         yield raw.count(b"\n", 0, match.start()) + 1, "command requesting credentials"
     if b"authorization" in raw and (match := HEADER.search(raw)):
         yield raw.count(b"\n", 0, match.start()) + 1, "authorization header"
-    if b"storage" in raw and (match := STORAGE.search(raw)):
+    if (
+        (b"storage" in raw or b"remember" in raw or b"stored" in raw)
+        and any(key in raw for key in STORAGE_KEYS)
+        and (match := STORAGE.search(raw))
+    ):
         yield raw.count(b"\n", 0, match.start()) + 1, "browser credential storage"
     if match := ENV.search(raw) or SHELL.search(source):
         yield raw.count(b"\n", 0, match.start()) + 1, "secret from the environment"

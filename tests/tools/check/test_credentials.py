@@ -111,6 +111,22 @@ class Credentials(unittest.TestCase):
             ):
                 self.assertEqual(list(credentials.findings(name, safe)), [])
 
+    def test_page_storage_helpers_check_literal_keys_without_matching_values(self):
+        def check(operation, key):
+            return list(credentials.findings("page/app/setup/steps.js", operation.format(key).encode()))
+
+        for operation in (
+            "ctx.storage.set('{}', value)",
+            'shell.ctx.storage.get("{}", null)',
+            "remember(ctx, '{}', next)",
+            'stored(shell.ctx, "{}", null)',
+        ):
+            with self.subTest(operation=operation):
+                self.assertIn((1, "browser credential storage"), check(operation, "password"))
+                self.assertIn((1, "browser credential storage"), check(operation, "vendor_token"))
+                self.assertEqual(check(operation, "setup"), [])
+        self.assertEqual(list(credentials.findings("page/new.js", b"stored(ctx, 'setup', 'password')")), [])
+
     def test_setting_an_authorization_header(self):
         for assignment in (b'headers["Authorization"] = value', b"headers['authorization']=value"):
             self.assertIn((1, "authorization header"), list(credentials.findings("new.py", assignment)))
