@@ -27,6 +27,10 @@ await runScenario(async ({ act, dom, scenario, registrations, page, text, headin
   scenario['page-art'] = answered(pageArt())
   const fresh = await mount(page)
   check('a fresh user starts on Build', () => { assert.equal(currentTab(), 'Build') })
+  check('the full studio viewport shields the Build animation from Hermes artwork', () => {
+    const viewport = dom.window.document.querySelector('.cs-page').closest('[data-slot="scroll-area-viewport"]')
+    assert.equal(dom.window.getComputedStyle(viewport.parentElement).background, 'var(--ui-bg-editor)')
+  })
   scenario.games = answered({ games: [] })
   await tab('Games')
   check('the page carries its stylesheet and artwork', () => {
