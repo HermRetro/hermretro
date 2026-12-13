@@ -52,7 +52,7 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
     hides('Example 1')
     assert.ok(doc.querySelector('.cs-b-send').disabled)
     assert.ok([...doc.querySelectorAll('.cs-seg button')].find(b => b.textContent === 'Games').disabled)
-    assert.deepEqual(scenario.storage.buildNewGame, { idea, plan: true })
+    assert.deepEqual(Object.entries(scenario.storage).find(([name]) => name.startsWith('buildNewGame:'))?.[1], { idea, plan: true })
     assert.deepEqual(sent, [])
     assert.ok(!scenario.calls.some(call => ['plugin.hermretro.games', 'plugin.hermretro.player', 'model.options', 'chat.send'].includes(call[1])))
   })

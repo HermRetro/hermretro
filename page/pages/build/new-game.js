@@ -1,6 +1,6 @@
 import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
 import { ProviderNotice } from './composer/provider-notice.js'
-import { clearNewGameDraft, editNewGameDraft, NEW_GAME_DRAFT, NEW_GAME_STARTING } from './new-game-draft.js'
+import { newGameDraft } from './new-game-draft.js'
 
 // The two ways to start, as the backend tells the agent (backend/library/rpcs.py build context): keep the words in step.
 const NEW_GAME_MODES = [
@@ -10,13 +10,14 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ draftFocus, onStart, modelReady = false, picker = null, updating = false }) {
-  const draft = useValue(NEW_GAME_DRAFT)
+export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, picker = null, updating = false }) {
+  const { value, starting, edit, clear } = newGameDraft(ctx)
+  const draft = useValue(value)
   const idea = draft.idea
   const mode = draft.plan ? 'plan' : 'build'
-  const setIdea = value => editNewGameDraft({ idea: value })
-  const setMode = value => editNewGameDraft({ plan: value === 'plan' })
-  const busy = useValue(NEW_GAME_STARTING)
+  const setIdea = value => edit({ idea: value })
+  const setMode = value => edit({ plan: value === 'plan' })
+  const busy = useValue(starting)
   const box = useRef(null)
 
   useLayoutEffect(() => {
@@ -48,20 +49,18 @@ export function BuildNewGame({ draftFocus, onStart, modelReady = false, picker =
   const start = async () => {
     // The atom, not this screen's state: a second Enter before the re-render, or the screen remounted while the first
     // start runs, sees it at once.
-    if (!onStart || !modelReady || NEW_GAME_STARTING.get() || !idea.trim() || updating) {
+    if (!onStart || !modelReady || starting.get() || !idea.trim() || updating) {
       return
     }
 
-    const { rev } = NEW_GAME_DRAFT.get()
-
-    NEW_GAME_STARTING.set(true)
+    starting.set(true)
 
     try {
       if ((await onStart({ idea, name: '', plan: mode === 'plan' })) === true) {
-        clearNewGameDraft(rev)
+        clear(draft)
       }
     } finally {
-      NEW_GAME_STARTING.set(false)
+      starting.set(false)
     }
   }
 
@@ -115,7 +114,7 @@ export function BuildNewGame({ draftFocus, onStart, modelReady = false, picker =
         ]
       }),
       // Right under the box, where it is seen before sending (not under the cards, where the shelf can cover it).
-      onStart && jsx(ProviderNotice, {}, 'providers'),
+      onStart && jsx(ProviderNotice, { openedAt: ctx.openedAt }, 'providers'),
       jsx('div', {
         'aria-label': 'How to start',
         className: 'cs-b-opts',

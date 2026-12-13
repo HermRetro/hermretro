@@ -54,7 +54,7 @@ export function toolchainState(data, doctor) {
   }
 
   if (!report) {
-    return 'checking'
+    return doctor.verified ? 'done' : 'checking'
   }
 
   // A gateway waiting for its restart checks the updated engine by the rules of the code it still runs.

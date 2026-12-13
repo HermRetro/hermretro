@@ -1,5 +1,4 @@
 import { atom, host, useEffect, useMemo, useRef, useState, useValue } from '#sdk'
-import { moveBuildDraft } from '#pages/build/composer/composer.js'
 import { saveCapture } from '#app/player/capture.js'
 import { checklist, withReport, withTick } from './checks.js'
 import { messageFor } from './feedback.js'
@@ -92,7 +91,7 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
       }
       if (!current()) return false
       const text = messageFor(game, build, answers)
-      const options = { mustLand: true, retryInPlayer: true, onBound: moveBuildDraft }
+      const options = { mustLand: true, retryInPlayer: true }
       if (!await onSend(text, text, attachments, options)) return false
       session.set({ entries: [], sending: false })
       if (build) remember(ctx, game.id, build, answers)

@@ -280,6 +280,7 @@ class GamesRpc(unittest.TestCase):
                 "card",
                 "layout",
                 "install",
+                "gameIdentity",
                 "duplicateId",
                 "displayTitle",
                 "version",

@@ -186,7 +186,6 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
   const composer = !waitingForSelection && jsx(BuildComposer, {
     busy: Boolean(shownChat?.busy),
     game,
-    fresh,
     disabled: Boolean(!backendReady || updating || startingGame || elsewhere || shownChat?.opening || shownChat?.missing || shownChat?.failure || (!fresh && !shownChat?.runtime)),
     onSend: send,
     onStop: () => void stopBuildChat(shownStored),
@@ -208,7 +207,8 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
     ask: openPrompt && shownStored ? jsx(BuildPromptCard, { item: openPrompt, stored: shownStored }, openPrompt.requestId ?? 'prompt') : (plan?.ask ?? null),
     review: plan?.review ?? null,
     stored: shownStored,
-    draftKey: stored ?? game?.id ?? null
+    ctx,
+    conversation: stored
   }, `composer:${composerKey}`)
 
   const main =
@@ -219,7 +219,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
             jsx(Background, { id: 'platformer' }, 'level'),
             header,
             libraryNotice,
-            jsx(BuildNewGame, { draftFocus, onStart: startGame, modelReady: Boolean(draftPick.model), updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
+            jsx(BuildNewGame, { ctx, draftFocus, onStart: startGame, modelReady: Boolean(draftPick.model), updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
             jsx(CartShelf, { entries, onAll: view => setSwitcherRequest(current => ({ view, seq: (current?.seq ?? 0) + 1 })), onSelect: select, others: library }, 'shelf')
           ]
         })

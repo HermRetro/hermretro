@@ -36,8 +36,9 @@ each rebuild with `chromatic_playtest {}`.
 
 ## Routes
 
-Before building levels, write how to reach each Given state. Keep routes
-here. Changing a check's wording makes its binding stale.
+Before building levels, plan each route. Mark the last shared step before
+inputs differ. Keep its recording path, branch and action index here.
+Changing a check's wording makes its binding stale.
 
 | Check | Route to its Given state |
 |---|---|
@@ -46,8 +47,9 @@ here. Changing a check's wording makes its binding stale.
 
 ## Difficulty
 
-From the final F1 run, log time to finish, estimated active play versus target,
-where deaths or retries occurred, what the finale added and tuning changes with reasons.
+Set an active time target per level. From the final F1 run, log time to finish,
+active play versus target excluding retries, where deaths or retries occurred,
+what the finale added and tuning changes with reasons.
 
 -
 

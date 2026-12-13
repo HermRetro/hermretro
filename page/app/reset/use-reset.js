@@ -1,3 +1,4 @@
+import { toolsChanged } from '#app/returning.js'
 import { host, useEffect, useQueryClient, useState } from '#sdk'
 import { describeRequestError, DOCTOR_QUERY } from '#app/backend.js'
 import { STUDIO_PROFILE } from '#app/ids.js'
@@ -224,6 +225,7 @@ export function useReset(ctx) {
     } finally {
       setUpdating(false)
       if (settled.choices.toolchain === 'delete') {
+        toolsChanged()
         void queryClient.resetQueries({ queryKey: DOCTOR_QUERY })
       }
     }

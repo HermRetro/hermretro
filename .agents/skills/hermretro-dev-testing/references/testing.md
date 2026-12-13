@@ -17,6 +17,10 @@ including automated choices, studio endpoint configuration, model selection, dra
 visible Tinker Shop player with a confirmed boot. Compare the same host and network. The sandbox model is scripted, so these times
 exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
 
+For a returning visit, leave that game open on Build and run `python tools/dev ui time-reopen`. It measures
+the navigation bar and enabled conversation box from opening HermRetro, then the Tinker Shop card from
+selecting Games, in milliseconds. It reports one visit after a browser reload and four warm visits.
+
 One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unittest; pytest is not used), or `-k <pattern>` for some of its tests. One page test file: `node tests/page/<file>.test.mjs`; a scenario on `harness.mjs` (`page-*.test.mjs`) also takes an optional node_modules folder, relative or absolute (`node tests/page/page-games.test.mjs tools/npm/node_modules`; without one it looks where `tools/bundle/node-modules.mjs` says). A scenario tests the built bundle, so after editing `page/` run `node tools/bundle/bundle.mjs` first: otherwise it stops with `desktop/plugin.js is stale (...)` and `Run: node tools/bundle/bundle.mjs`.
 
 | Check | Command | What it proves |
@@ -509,6 +513,14 @@ once per call (`tool_call_uid`, else `tool_call_id`), anything else once per `me
 while that chat ran, else none; a session the stopped chat left open ends when the chat exited. Its tests use a
 fixture database (`tests/tools/dev/test_bench.py`) and, for `run`, a stand-in gateway and `hermes`
 (`tests/tools/dev/test_bench_run.py`): no test reloads or reaches the real gateway.
+
+In the per-game breakdown, `large cache drops` flags consecutive model calls where at least 20,000
+tokens of the previous cache read fall outside the current read and write counts, after capping the
+previous read at the current input length. The total is all uncached input on the flagged calls,
+including new text. It does not measure recoverable savings. After a restart, repeated numbers
+include the position in the session, e.g. `#2 (4 of 4)`. Check those calls against the tool
+results. Replacing older images can change a cached prefix even when prompt length barely
+changes. Compare the same route with native contact sheets and fewer intermediate observations.
 
 `python tools/dev bench compare` sets a run (`--run <folder>`, default the newest) beside an earlier one
 (`--against <folder>`, default the newest finished run that started before it in the same folder, by `run.json`'s
