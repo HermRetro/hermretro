@@ -35,7 +35,7 @@ The Swift sources in `macos/src/` serve three entry points. The hardware helper 
 `macos/hardware/Main.swift`. The generated recording benchmark uses
 `tests/engine/native-capture/benchmark/RecordingBenchmark.swift`.
 The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
-Its only inputs are numbered moving stripes at 160 × 144 and a 1 kHz tone. Its device names and permission
+It generates 160 × 144 moving stripes, optional noise and a 1 kHz tone. Its device names and permission
 answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
 
 ### Protocol v1
@@ -105,7 +105,9 @@ A clean size stop saves the shorter clip with reason `limit` and its actual dura
 discontinuous media remains partial. Final verification rejects files over 128 MiB regardless of the stop reason.
 The generated input uses the same queues at 60 fps with a 48 kHz mono tone. The interrupt fixture simulates
 unplug during a leased read and the permission fixture exercises EOF with an unanswered request. The synthetic
-`--limit` case lowers only the early stop threshold to exercise a complete download and a missing audio track.
+`--limit` case lowers the early stop threshold, adds noise below the stripe row and sends video before audio.
+It exercises a verified download and a separate run missing 24 opening audio packets. Both retain the
+128 MiB final check.
 
 A stalled input, interruption or selected device change shuts down both inputs. A readable interrupted MP4
 gets a partial receipt for recovery. Shutdown joins outstanding encoder work before reporting release.

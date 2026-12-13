@@ -29,7 +29,9 @@ final class Recording {
     private var elapsed = 0.0, target = 0.0
     private var finishing = false
     private enum Cutoff: String { case limit, error }
-    private var cutoff: Cutoff? // worker only
+    // Only the writer changes the cutoff. Callbacks read it under lock.
+    private var cutoff: Cutoff?
+    private var audioUntil: CMTime?
     private var limitTime = 0.0
     private var first: (() -> Void)?
     private var stop: ((String) -> Void)?
@@ -55,7 +57,7 @@ final class Recording {
 
     func sourceDrop() {
         lock.lock()
-        if !finishing { lostVideo += 1 }
+        if !finishing && cutoff == nil { lostVideo += 1 }
         lock.unlock()
     }
 
@@ -65,30 +67,33 @@ final class Recording {
         if sample.isVideo { lostVideo += 1 } else { lostAudio += 1 }
     }
 
+    private func accepts(_ sample: Sample) -> Bool {
+        guard cutoff != nil else { return true }
+        guard case .audio(let packet) = sample, let audioUntil else { return false }
+        return packet.presentationTimeStamp < audioUntil
+    }
+
     func submit(_ sample: Sample) {
+        let received = uptime()
         lock.lock()
-        guard !finishing else { lock.unlock(); return }
+        defer { lock.unlock() }
+        guard !finishing, accepts(sample) else { return }
         guard queued < 12 else {
             countDrop(sample)
-            lock.unlock()
             return
         }
         queued += 1
         worker.async {
-            autoreleasepool { self.write(sample) }
+            autoreleasepool { self.write(sample, received: received) }
             self.lock.lock()
             self.queued -= 1
             self.lock.unlock()
         }
-        lock.unlock()
     }
 
-    private func write(_ sample: Sample) {
-        if let cutoff {
-            // The last video frame may arrive just before its audio packet.
-            guard cutoff == .limit, case .audio(let packet) = sample,
-                movie.needsAudio(packet) else { return }
-        }
+    private func write(_ sample: Sample, received: Double) {
+        // Discard backlog beyond the same endpoint as new submissions.
+        guard accepts(sample) else { return }
         do {
             let accepted: Bool
             switch sample {
@@ -103,9 +108,9 @@ final class Recording {
             elapsed = movie.elapsed.seconds * 1000
             lock.unlock()
             if initial { DispatchQueue.main.async { self.first?() } }
-            let now = uptime()
-            if cutoff == nil, try limit.reached(movie.url, frames: movie.videoSamples, now: now) {
-                limitTime = (now - started) / Double(clockScale) / 1000
+            if cutoff == nil, try limit.reached(movie.url, frames: movie.videoSamples, now: received) {
+                // Encoder queue time is not missing source media.
+                limitTime = (received - started) / Double(clockScale) / 1000
                 cutOff(.limit)
             }
         } catch {
@@ -116,8 +121,12 @@ final class Recording {
     // Latch on the writer queue before asking the main queue to finish. A
     // simultaneous stop or deadline may already be draining this worker.
     private func cutOff(_ cause: Cutoff) {
+        let endpoint = cause == .limit ? movie.trailingAudioEnd : nil
+        lock.lock()
         cutoff = cause
-        let grace = cause == .limit && movie.awaitingAudio ? 75 * clockScale : 0
+        audioUntil = endpoint
+        lock.unlock()
+        let grace = endpoint == nil ? 0 : 75 * clockScale
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(grace)) {
             self.stop?(cause.rawValue)
         }

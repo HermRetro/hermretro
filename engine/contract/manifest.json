@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 380,
  "symlink_count": 0,
- "total_bytes": 33876669,
+ "total_bytes": 33877157,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "06d2343ee6dd3b9ed2bc17c2bc1d9ab7f5277e2daccd8485a2db6199dafec038",
+ "aggregate_sha256": "d27cc4dde6788c5489890f5c2413cbbf27edeccb92696ca6e4d19d6e4fa14faa",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 16795,
+   "size": 16914,
    "mode": "0o644",
-   "sha256": "d75ac21b0e404a9cf7eb1d50ceb4653e0792ed2b879597da8453b8bd5f95bd85"
+   "sha256": "89667bcdde8534c59b6ee3d4ce0c5767dfeac161782558605138f9886bd577f9"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -542,9 +542,9 @@
   {
    "path": "native/capture/macos/src/Movie.swift",
    "type": "file",
-   "size": 8220,
+   "size": 8126,
    "mode": "0o644",
-   "sha256": "deac9ff9a5494627658785107653e729fc8931193fb427b2a033bac1f6356886"
+   "sha256": "d11c8aaa258bf4a7c3fc3cc29d1ca9588040d283896e11e548398904acaea37f"
   },
   {
    "path": "native/capture/macos/src/PixelScaler.swift",
@@ -570,9 +570,9 @@
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 6936,
+   "size": 7399,
    "mode": "0o644",
-   "sha256": "8da2524d514e43d8c187b799879885ba5fecaef0b21371d9ecd1c98716753116"
+   "sha256": "70c78e54c5f49fcfdd9cacd99bef92a65c8772a391f3ac6e01720fba97d6242b"
   },
   {
    "path": "native/capture/macos/src/RecordingLimit.swift",

@@ -136,15 +136,12 @@ final class Movie {
         return true
     }
 
-    var awaitingAudio: Bool {
-        guard audio != nil, let origin else { return false }
-        guard let audioEnd else { return true }
-        return audioEnd < origin + elapsed
-    }
-
-    func needsAudio(_ packet: CMSampleBuffer) -> Bool {
-        guard awaitingAudio, let origin else { return false }
-        return packet.presentationTimeStamp < origin + elapsed
+    // The worker snapshots this endpoint when video admission closes.
+    var trailingAudioEnd: CMTime? {
+        guard audio != nil, let origin else { return nil }
+        let end = origin + elapsed
+        if let audioEnd, audioEnd >= end { return nil }
+        return end
     }
 
     // A size stop can be triggered by either track. Check both directions
