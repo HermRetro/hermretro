@@ -774,6 +774,13 @@ class EmulatorWorker:
         candidate.set_emulation_speed(0)
         try:
             candidate.load_state(io.BytesIO(state_bytes))
+            if self.runtime["version"] == "2.7.0":
+                # PyBoy omits the window line counter from save states. A new renderer starts
+                # at 0 instead of -1, shifting the first window up one row. Render privately
+                # to reset the counter, then rewind before verifying or publishing the branch.
+                if not candidate.tick(1, True, False):
+                    raise RuntimeError("PyBoy stopped while preparing the checkpoint renderer")
+                candidate.load_state(io.BytesIO(state_bytes))
             verification = io.BytesIO()
             candidate.save_state(verification)
             if digest(verification.getvalue()) != metadata["stateSha256"]:

@@ -126,6 +126,37 @@ def inputs(*items: tuple[list[str], int]) -> list[dict]:
     ]
 
 
+class ReplayComparisonTests(unittest.TestCase):
+    def test_first_frame_after_checkpoint_differs_even_without_a_retained_image(self):
+        def frame_hash(frame):
+            return worker_module.rgba_digest(StandInImage(frame))[: worker_module.FRAME_HASH_CHARS]
+
+        branch = {
+            "checkpointId": "checkpoint-" + "a" * 32,
+            "parentBranchId": "branch-0001",
+            "startingCondition": {"initialFrames": 1},
+            "bootHashes": frame_hash(1),
+            "actions": [{"type": "step", "frames": 1}, {"type": "step", "frames": 2}],
+            "frameHashes": [frame_hash(2), frame_hash(3) + frame_hash(4)],
+            "evidence": [
+                {
+                    "branchId": "branch-0002",
+                    "sourceBranchId": "branch-0001",
+                    "actionIndex": 1,
+                    "frame": 2,
+                    "rgbaSha256": worker_module.rgba_digest(StandInImage(2)),
+                }
+            ],
+        }
+        comparison = worker_module.ReplayComparison(branch, end=2)
+        self.assertFalse(comparison.compare(0, 1, StandInImage(1)))
+        self.assertFalse(comparison.compare(1, 2, StandInImage(2)))
+        self.assertTrue(comparison.compare(2, 3, StandInImage(99)))
+        self.assertFalse(comparison.compare(2, 4, StandInImage(4)))
+        self.assertEqual(comparison.divergence, {"actionIndex": 2, "frame": 3, "lastMatchedFrame": 2})
+        self.assertEqual((comparison.compared, comparison.differing), (4, 1))
+
+
 class StepWatchTests(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = tempfile.TemporaryDirectory()
