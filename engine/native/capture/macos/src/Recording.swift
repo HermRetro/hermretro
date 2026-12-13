@@ -9,6 +9,11 @@ enum Sample {
 // A bounded worker protects both the capture callbacks and the protocol queue
 // from slow encoders. The lock guards admission and the public counter snapshot.
 final class Recording {
+    #if SYNTHETIC_CAPTURE
+    private let clockScale = Synthetic.clockScale
+    #else
+    private let clockScale = 1
+    #endif
     private let files: SessionFiles
     private let id: String
     private let duration: Int
@@ -32,14 +37,14 @@ final class Recording {
         movie = try Movie(url: files.newFile("mp4"), width: image.width, height: image.height,
                           sound: sound, durationMs: duration)
         started = uptime()
-        deadline = Int(Date().timeIntervalSince1970 * 1000) + duration
+        deadline = Int(Date().timeIntervalSince1970 * 1000) + duration * clockScale
     }
 
     func start(first: @escaping () -> Void, _ finish: @escaping (String) -> Void) {
         self.first = first
         stop = finish
         timer.setEventHandler { finish("duration") }
-        timer.schedule(deadline: .now() + .milliseconds(duration))
+        timer.schedule(deadline: .now() + .milliseconds(duration * clockScale))
         timer.activate()
     }
 
@@ -116,7 +121,7 @@ final class Recording {
         stop = nil
         lock.lock()
         finishing = true
-        target = (reason == "duration" ? Double(duration) : min(Double(duration), uptime() - started)) / 1000
+        target = (reason == "duration" ? Double(duration) : min(Double(duration), (uptime() - started) / Double(clockScale))) / 1000
         lock.unlock()
         worker.async {
             self.movie.finish { written in
