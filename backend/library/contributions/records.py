@@ -1,6 +1,7 @@
 """Per-installation contribution ledger. A chat can be replaced without losing the ledger."""
 
 import json
+import re
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -60,6 +61,17 @@ def event(data, kind, pull, text):
     data["events"] = [*data["events"][-79:], entry]
 
 
+def restore_notices(data, number, repairs):
+    """Truncated notices can be identical. Match newest to newest so older read comments stay read."""
+    for entry in reversed(data["events"]):
+        if entry["id"] == data.get("ack"):
+            break
+        if entry["kind"] != "comment" or entry["number"] != number:
+            continue
+        if matches := repairs.get(entry["text"]):
+            entry["text"] = matches.pop()
+
+
 def lookup(data, number):
     for item in data["pulls"]:
         if item["number"] == number:
@@ -67,14 +79,57 @@ def lookup(data, number):
     raise JobError("UNKNOWN_PR", "Choose a pull request from this game.")
 
 
+def feedback_body(author, body):
+    """Keep the visible review, even when a bot puts more than 1,000 characters of state before it."""
+    text = str(body or "")
+    if author.endswith("[bot]"):
+        rollup = text.lstrip().startswith("<!-- codex-pull-request-review-summary")
+        text = re.sub(r"<!--.*?(?:-->|\Z)", " ", text, flags=re.S)
+        if rollup:
+            # Older records can end mid-comment, before the summary and its status.
+            summary = re.search(r"<summary>(.*?)</summary>", text, re.S | re.I)
+            text = summary[1] if summary else "Codex Review Summary"
+    return " ".join(text.split())[:1000]
+
+
+def feedback_text(author, body):
+    """Format once for display. Consume code spans before interpreting paired emphasis or HTML tags."""
+    if not author.endswith("[bot]"):
+        return body
+    text = feedback_body(author, body)  # Saved feedback can predate removal of hidden metadata.
+    return re.sub(
+        r"`([^`]+)`|(?<!\w)\*\*(\w+(?:[ -]\w+)*)\*\*(?!\w)|</?(?:details|summary|strong|em|code|relative-time|p|br)\b[^>]*>",
+        lambda match: match[1] or match[2] or "",
+        text,
+        flags=re.I,
+    )
+
+
+def public_event(entry):
+    if entry["kind"] == "comment":
+        who, sep, body = entry["text"].partition(" · ")
+        if sep and who.endswith("[bot]"):
+            return {**entry, "text": who + sep + feedback_text(who, body)}
+    return entry
+
+
 def summary(data):
-    result = {k: data.get(k) for k in ("paused", "events", "ack", "checked", "setup")}
+    result = {k: data.get(k) for k in ("paused", "ack", "checked", "setup")}
     result["error"] = next((p["error"] for p in data["pulls"] if p["state"] == "open" and p.get("error")), None)
-    result["pending"] = (data.get("pending") or {}).get("title")
+    pending = data.get("pending") or {}
+    result["pending"] = pending.get("title")
+    result["awaitingConfirmation"] = bool(pending.get("awaitingConfirmation"))
+    # Previously saved comments are also shown offline and in merged History. Preserve their acknowledgement IDs.
+    result["events"] = [public_event(entry) for entry in data["events"]]
     result["pulls"] = [
         {k: v for k, v in p.items() if k not in {"seen", "local", "sent", "split", "cache", "source", "blobs"}}
         for p in data["pulls"]
     ]
+    for item in result["pulls"]:
+        if item.get("feedback"):
+            item["feedback"] = [
+                {**note, "text": feedback_text(note["author"], note["text"])} for note in item["feedback"]
+            ]
     return result
 
 

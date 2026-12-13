@@ -14,15 +14,17 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   const closed = { ...open, number: 40, title: 'Too fast', state: 'closed', error: 'Could not refresh this closed PR.' }
   const events = [{ kind: 'opened', id: 'one', number: 42 }, { kind: 'comment', id: 'two', number: 42, text: '@author · Try eight seconds' }]
   let draft = { key: 'pinned', summary: { kind: 'pr', title: 'Add lightning', destination: { repo: open.repo, base: 'main', login: 'player', fork: 'player/light' }, files: open.files } }
+  let pending = null
   const writes = []
   scenario.byMethod['plugin.hermretro.game_contributions'] = params => {
     assert.equal(params.id, game.id)
     if (params.action === 'confirm') {
       writes.push(params.review)
+      if (draft.summary.destination.number) pending = draft.summary.title
       draft = null
-      return { ok: true, job: { kind: 'contribution', id: params.requestId, game: game.id, state: 'succeeded', result: { number: 43 } } }
+      return { ok: true, job: { kind: 'contribution', id: params.requestId, game: game.id, state: 'succeeded', result: pending ? { pending: true } : { number: 43 } } }
     }
-    return { ok: true, events, pulls: [open, merged, closed], draft, files: params.local ? ['src/unsent.c'] : null }
+    return { ok: true, events, pulls: [open, merged, closed], draft, pending, awaitingConfirmation: Boolean(pending), files: params.local ? ['src/unsent.c'] : null }
   }
   const read = scenario.byMethod['plugin.hermretro.game_contributions']
   scenario.contributions = () => answered(read({ id: game.id }))
@@ -39,6 +41,27 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   await click('Open pull request', chat.node)
   await settle()
   assert.deepEqual(writes, ['pinned'])
+  draft = { key: 'follow-up', summary: { kind: 'pr', title: 'Adjust the beam', destination: { repo: open.repo, base: 'main', number: 42 }, files: open.files } }
+  await chat.rerender()
+  await click('Update #42', chat.node)
+  await settle()
+  await chat.rerender()
+  check('a verified push awaiting the PR read is pending without a failure alert or toast', () => {
+    assert.match(chat.node.textContent, /Awaiting GitHub confirmation · Adjust the beam/)
+    assert.doesNotMatch(chat.node.textContent, /Submission interrupted/)
+    assert.ok(!chat.node.querySelector('.cs-pr [role="alert"]'), 'no inline error')
+    assert.ok(!scenario.notices.some(n => n.kind === 'error'))
+  })
+  pending = null
+  open.commits = 2
+  events.push({ kind: 'updated', id: 'three', number: 42 })
+  await chat.rerender()
+  await settle()
+  check('the next status replaces pending with the updated card without a retry', () => {
+    assert.doesNotMatch(chat.node.textContent, /Awaiting GitHub confirmation|Submission interrupted/)
+    assert.match(chat.node.textContent, /2 commits/)
+    assert.deepEqual(writes, ['pinned', 'follow-up'])
+  })
   await act(async () => chat.node.querySelector('[aria-label="Contributions"]').click())
   await settle()
   const modal = dom.window.document.querySelector('.cs-share')
