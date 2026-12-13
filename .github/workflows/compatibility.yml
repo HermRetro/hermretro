@@ -3,6 +3,10 @@ name: Hermes compatibility
 on:
   workflow_call:
     inputs:
+      finished:
+        description: Apply the fork patch prepared by CI
+        type: boolean
+        default: false
       hermes:
         type: string
         required: true
@@ -31,6 +35,8 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
           fetch-depth: 0  # both the release history and origin/main
+      - if: inputs.finished
+        uses: ./.github/actions/finished
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"

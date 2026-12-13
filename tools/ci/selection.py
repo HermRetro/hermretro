@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import os
+import re
 import subprocess
 import sys
 from dataclasses import asdict, replace
@@ -139,11 +139,26 @@ def choose(base, env):
     return plan
 
 
+def fork_paths(env):
+    """The checkout contains trusted base code. Read the fork's merge as Git data only."""
+    head, base = env["GITHUB_SHA"], env["BASE_SHA"]
+    try:
+        if impact.git(impact.ROOT, "rev-parse", head + "^1").strip() != base:
+            return None
+        return sorted(
+            impact.paths(impact.ROOT, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, head, "--")
+        )
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return None
+
+
 def schedule(plan, base, env):
     pr = env["GITHUB_EVENT_NAME"] == "pull_request"
     names = changes.changed(base, "HEAD") if pr and base else []
-    rehearsal = any(path.startswith(REHEARSE) for path in names)
-    compare = pr and (fork(env) or changes.needs_comparison("ci", names))
+    if fork(env):
+        names = fork_paths(env)
+    rehearsal = names is None or any(path.startswith(REHEARSE) for path in names)
+    compare = pr and (names is None or changes.needs_comparison("ci", names))
     partial = plan.areas != ["full"]
     if plan.parts != [p for p in impact.PARTS if p in plan.parts] or bool(plan.parts) != ("acceptance" in plan.checks):
         raise ValueError("invalid acceptance selection")

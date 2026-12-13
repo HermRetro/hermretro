@@ -1,4 +1,4 @@
-"""Select real-engine, comparison and Hermes checks for a pull request from two revisions.
+"""Select real-engine, comparison and Hermes checks from two revisions.
 
     python tools/ci/changes.py OLD NEW     prints engine=true or engine=false for $GITHUB_OUTPUT
     python tools/ci/changes.py --hermes OLD NEW     prints hermes=scan, hermes=install or hermes=full
@@ -6,9 +6,8 @@
 
 A change to plugin.yaml's `version:` line alone does not need the run: the engine run only records the value, its
 parsing is tested by the unit tests (tests/repo/test_version.py) and a changed fingerprint by the update job's check.
-A push to dev always has the run, since a newer merge cancels an older commit's run and each run must cover the
-commits before it. Paths come from `git diff --no-renames -z`: a move counts as both sides, and no file name can split
-a line.
+The shared planner selects acceptance groups across the full comparison range, including cancelled pushes.
+Paths come from `git diff --no-renames -z` so a move counts as both sides and no file name can split a line.
 """
 
 from __future__ import annotations
@@ -71,7 +70,7 @@ def needs_engine(old: str, new: str) -> bool:
 
 
 def hermes_checks(old: str, new: str) -> str:
-    """Only same-repository PRs can narrow Hermes checks. Every tree still gets the install scan."""
+    """Same-repository PRs and verified dev pushes can narrow Hermes checks. Every tree still gets the install scan."""
     # With renames disabled, each raw record is a header and one path. A move includes a deletion.
     records = git("diff", "--no-renames", "--raw", "-z", old, new).split("\0")
     if records == [""]:

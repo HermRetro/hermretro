@@ -33,6 +33,7 @@ class Impact(unittest.TestCase):
             "tests/engine/emulator-play.test.mjs",
             "tests/engine/build.test.mjs",
             "tests/engine/engine-root.test.mjs",
+            "tests/engine/shared.test.mjs",
             "tests/engine/imports.test.mjs",
             "tests/engine/c-game-project.test.mjs",
         ):
@@ -106,6 +107,20 @@ class Impact(unittest.TestCase):
             choice = self.choice(f"engine/src/{folder}/example.js")
             self.assertIn("tests/engine/imports.test.mjs", choice.engine)
             self.assertIn("tests/engine/engine-root.test.mjs", choice.engine)
+            self.assertIn("tests/engine/shared.test.mjs", choice.engine)
+
+    def test_compiler_diagnostics_reach_the_agent_contract_test(self):
+        for path in (
+            "tests/backend/__init__.py",
+            "tests/backend/library/__init__.py",
+            "tests/backend/library/test_new_game_kind.py",
+        ):
+            self.write(path)
+        choice = self.choice(
+            "engine/src/build/c-diagnostics.js", "engine/dist/server.js", "engine/contract/manifest.json"
+        )
+        self.assertIn("tests.backend.library.test_new_game_kind", choice.modules)
+        self.assertIn("tests/engine/shared.test.mjs", choice.engine)
 
     def test_real_compiler_tests_and_executable_guides_select_their_acceptance_parts(self):
         real = "tests/engine/c-pieces-real.test.mjs"

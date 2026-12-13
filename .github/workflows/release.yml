@@ -5,6 +5,11 @@ on:
   push:
     branches: ["release-candidates/**"]
   workflow_call:
+    inputs:
+      finished:
+        description: Apply the fork patch prepared by CI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,10 +33,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.finished && github.event.pull_request.base.sha || github.sha }}
           fetch-depth: 0
       - id: comparison
         if: github.event_name == 'pull_request'
-        run: python3 tools/ci/changes.py --compare release HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+        env:
+          FORK: ${{ inputs.finished }}
+        run: |
+          if [ "$FORK" = true ]; then
+            echo "compare=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 tools/ci/changes.py --compare release HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+          fi
       - id: refs
         shell: bash
         env:
@@ -42,6 +55,7 @@ jobs:
     name: Intel
     uses: ./.github/workflows/integration.yml
     with:
+      finished: ${{ inputs.finished == true }}
       systems: '["macos-15-intel"]'
       qualification: true
       parts: '["repeat", "author", "compiler+play"]'
@@ -50,6 +64,7 @@ jobs:
     name: Apple
     uses: ./.github/workflows/integration.yml
     with:
+      finished: ${{ inputs.finished == true }}
       systems: '["macos-latest"]'
 
   intel-unit:
@@ -64,6 +79,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.finished && 2 || 1 }}
+      - if: inputs.finished
+        uses: ./.github/actions/finished
       - uses: ./.github/actions/unit
         with:
           python: "3.14"
@@ -80,6 +98,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.finished && 2 || 1 }}
+      - if: inputs.finished
+        uses: ./.github/actions/finished
       - uses: ./.github/actions/unit
         with:
           python: "3.14"
@@ -89,12 +110,15 @@ jobs:
     needs: revisions
     uses: ./.github/workflows/compatibility.yml
     with:
+      finished: ${{ inputs.finished == true }}
       hermes: ${{ needs.revisions.outputs.hermes }}
       baseline: ${{ needs.revisions.outputs.baseline }}
 
   audit:
     name: Audit
     uses: ./.github/workflows/advisories.yml
+    with:
+      finished: ${{ inputs.finished == true }}
 
   studio:
     name: Installed studio
@@ -106,6 +130,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - if: inputs.finished
+        uses: ./.github/actions/finished
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -116,9 +142,13 @@ jobs:
         with:
           ref: ${{ needs.revisions.outputs.hermes }}
       - name: Setup, build, play and reopen
+        env:
+          FORK: ${{ inputs.finished }}
         run: |
+          expected="$GITHUB_SHA"
+          if [ "$FORK" = true ]; then expected=$(git rev-parse HEAD); fi
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
-          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$GITHUB_SHA" --studio
+          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$expected" --studio
 
   sequential:
     name: Sequential comparison
@@ -126,6 +156,7 @@ jobs:
     if: needs.revisions.outputs.compare == 'true'
     uses: ./.github/workflows/integration.yml
     with:
+      finished: ${{ inputs.finished == true }}
       systems: '["macos-15-intel"]'
 
   ready:
@@ -141,6 +172,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ inputs.finished && github.event.pull_request.base.sha || github.sha }}
       - name: Report failed dependencies
         if: contains(needs.*.result, 'failure')
         run: |

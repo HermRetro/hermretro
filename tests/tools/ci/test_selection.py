@@ -179,7 +179,49 @@ class Scheduling(unittest.TestCase):
         ):
             selection.schedule(impact.select(self.root, {"AGENTS.md"}, {"AGENTS.md"}), "old", self.env)
 
+    def test_fork_rehearsal_uses_the_original_merge_paths_and_keeps_full_coverage(self):
+        env = {**self.env, "HEAD_REPO": "fork"}
+        for names, rehearse in ((["tests/acceptance/fixture.py"], True), (["README.md"], False), (None, True)):
+            with (
+                self.subTest(names=names),
+                patch.object(selection, "fork_paths", return_value=names),
+                patch.object(impact, "plan", side_effect=AssertionError("contributor plan")),
+            ):
+                spec = selection.schedule(selection.choose("", env), "", env)
+                self.assertEqual(spec["rehearsal"], rehearse)
+                self.assertEqual(len(spec["mac"]), 0 if rehearse else 2)
+                self.assertEqual(spec["parts"], list(impact.PARTS))
+                self.assertTrue(verify.expected("ci", spec, env)["finish"])
+                self.assertFalse(spec["partial"])
+
+    def test_fork_paths_are_bound_to_the_event_base(self):
+        with patch.object(impact, "git", return_value="wrong"), patch.object(impact, "paths") as changed:
+            self.assertIsNone(selection.fork_paths(self.env))
+            changed.assert_not_called()
+        with (
+            patch.object(impact, "git", return_value=self.env["BASE_SHA"]),
+            patch.object(impact, "paths", return_value=["README.md"]) as changed,
+        ):
+            self.assertEqual(selection.fork_paths(self.env), ["README.md"])
+            self.assertEqual(changed.call_args.args[-3:], (self.env["BASE_SHA"], self.env["GITHUB_SHA"], "--"))
+
+    def test_retries_and_finished_rehearsals_have_independent_inputs(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("github.run_attempt == 1 && (github.event.pull_request.number", ci)
+        rehearsal = ci.split("  rehearsal:", 1)[1].split("  all-checks-pass:", 1)[0]
+        self.assertIn("needs: [gate, finish]", rehearsal)
+        self.assertIn("finished: ${{ needs.finish.result == 'success' }}", rehearsal)
+        release = (ROOT / ".github/workflows/release.yml").read_text()
+        for job in ("intel", "apple", "sequential", "compatibility", "audit", "intel-unit", "apple-unit", "studio"):
+            with self.subTest(job=job):
+                block = release.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
+                self.assertIn("inputs.finished", block)
+                self.assertTrue("finished: " in block or "uses: ./.github/actions/finished" in block)
+
     def test_fork_requires_the_patch_full_coverage_and_no_contributor_planner(self):
+        paths = patch.object(selection, "fork_paths", return_value=["README.md"])
+        paths.start()
+        self.addCleanup(paths.stop)
         env = {**self.env, "HEAD_REPO": "fork"}
         spec = selection.schedule(selection.choose("", env), "", env)
         self.assertEqual(spec["hermes"], "full")

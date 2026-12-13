@@ -33,7 +33,7 @@ concurrency:
   # A new push cancels the old run: a pull request's, and dev's too, so dev's newest commit is the one tested (a
   # release needs it green) and no merge waits behind another's run. A run started by hand and a push's run
   # started again are each in a group of their own: neither cancels the newest push's run.
-  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.run_attempt == 1 && github.ref) || github.run_id }}
+  group: ci-${{ (github.run_attempt == 1 && (github.event.pull_request.number || (github.event_name == 'push' && github.ref))) || format('run-{0}', github.run_id) }}
   cancel-in-progress: true
 
 env:
@@ -58,6 +58,9 @@ jobs:
           fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
           # A fork cannot decide what it can skip or verify its own plan.
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.base.sha || github.sha }}
+      - name: Read fork merge paths without running fork code
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: git fetch --no-tags --depth=2 origin "$GITHUB_SHA" || echo "Merge paths unavailable, requiring full rehearsal"
       - name: Select affected checks
         id: selection
         env:
@@ -103,7 +106,7 @@ jobs:
           python tools/py/setup.py
       - name: python tools/check.py finish
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "FIX: check out the original merge revision before finishing the patch"; exit 1; }
           python tools/check.py finish
           git add --all
           git diff --cached --binary --no-renames > "$RUNNER_TEMP/finished.patch"
@@ -389,12 +392,14 @@ jobs:
 
   rehearsal:
     name: Rehearsal
-    needs: gate
-    if: fromJSON(needs.gate.outputs.plan).rehearsal
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).rehearsal }}
     permissions:
       contents: read
       actions: read
     uses: ./.github/workflows/release.yml
+    with:
+      finished: ${{ needs.finish.result == 'success' }}
 
   all-checks-pass:
     name: All checks pass
@@ -412,6 +417,9 @@ jobs:
           fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
           # A fork cannot decide what it can skip or verify its own plan.
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.base.sha || github.sha }}
+      - name: Read fork merge paths without running fork code
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: git fetch --no-tags --depth=2 origin "$GITHUB_SHA" || echo "Merge paths unavailable, requiring full rehearsal"
       - name: Every check passed or was not needed
         env:
           RESULTS: ${{ toJSON(needs) }}

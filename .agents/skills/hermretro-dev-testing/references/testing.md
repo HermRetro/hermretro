@@ -232,7 +232,8 @@ Use the existing performance report for actual runner time, queue and setup meas
   patch that touches anything but the generated files and the files the pull request itself changes, so the
   checks a job runs are the checkout's. A change that works is green with or without its generated files
   committed. The gate uses the trusted base on forks and requires full checks, including both Macs.
-  Each runner verifies the original merge commit before applying the finished patch. A maintainer runs the same command on the branch and commits the result before the merge. This
+  The trusted planner reads the merge paths as Git data to select release rehearsals. Missing paths
+  force a rehearsal. Each test runner verifies the merge commit before applying the finished patch. A maintainer runs the same command on the branch and commits the result before the merge. This
   repository's own branches, and `dev`, are tested as committed: there a stale generated file still fails. A
   fork's patch comes from the change's own tools, so a fork's green run is the contributor's to read and never
   proof for the maintainer; `dev`'s run after the merge is. The patch is kept 30 days, as long as a failed job can
@@ -408,9 +409,9 @@ with the `FIX:` line that reruns it.
    if the scheduled night passes. The same test failing so twice in a week is a bug in the test: fix it.
 3. A real break of hermretro's own is one of the listed merges. The night also tests Hermes `main` and downloads
    the toolchain, so the job that failed first can point there instead, with no merge to blame: the same commit
-   then fails where it passed the night before. Either way, fix it in a pull request into `dev`; a pull request
-   does not run macOS unless it changes those workflows, so check the fix there first: `python tools/dev remote <ssh host>` for the unit tests, or the full run on the
-   fix's branch (`gh workflow run nightly.yml --ref <branch>`).
+   then fails where it passed the night before. Fix it in a pull request into `dev`. The PR runs selected Mac
+   checks. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit tests or
+   `gh workflow run nightly.yml --ref <branch>` for the full night on the fix's branch.
 
 ## The Hermes names check
 
