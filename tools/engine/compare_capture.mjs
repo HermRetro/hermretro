@@ -81,12 +81,20 @@ function windowStats(before, after) {
 // A connection acknowledgement may precede the first usable frame. Wait for
 // publication events in this helper's private directory, with a hard cutoff.
 async function resumedMedia(frames, status, previous) {
+  const timeoutMs = 8000;
+  const deadline = performance.now() + timeoutMs;
+  const signal = AbortSignal.timeout(timeoutMs);
+  // Drain each request (including the frame lease) before disconnecting.
+  function checkDeadline() {
+    if (performance.now() >= deadline) throw Error("No fresh media within eight seconds of reconnect.");
+  }
   const initial = await status("status");
+  checkDeadline();
   const initialAudio = initial.source?.audioSamples ?? 0;
-  const signal = AbortSignal.timeout(8000);
   for await (const change of watch(frames.files.directory, { signal })) {
     if (!change.filename?.endsWith(".jpg")) continue;
     const state = await status("status");
+    checkDeadline();
     if (state.lastError) throw Error(state.lastError.message);
     const latest = state.latestFrame;
     const samples = state.source?.audioSamples ?? 0;
@@ -99,6 +107,7 @@ async function resumedMedia(frames, status, previous) {
     )
       continue;
     const { metadata } = await readImage(frames, "live_frame");
+    checkDeadline();
     if (metadata.connectionId !== latest.connectionId) throw Error("Connection changed during frame verification.");
     return { connectionId: metadata.connectionId, frameId: metadata.frameId, audioSamples: samples - initialAudio };
   }
