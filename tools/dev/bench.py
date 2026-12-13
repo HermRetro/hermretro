@@ -35,6 +35,7 @@ from bench_sessions import (
     family,
     identified_calls,
     made_kind,
+    replay_status,
     snapshot,
     spent,
     tool_result,
@@ -54,7 +55,6 @@ ENGINE_PATH = re.compile(
     r"(?=$|[/\s\"'&;|)])"
 )
 SOURCE_READERS = {"read_file", "search_files"}
-FINISH_CHECK = "F1"  # a test plan's check that plays the game to its end (backend/catalog/plan_checks.py)
 
 
 def reads_source(arguments: dict) -> bool:
@@ -325,21 +325,11 @@ class Report:
     usage: bench_usage.Usage | None = None
     unsplit: str | None = None  # why ``usage`` is None
 
+    def last_playtest(self) -> dict:
+        return next((event for event in reversed(self.playtests) if "checks" in event), {})
+
     def checked(self) -> str:
-        """A run may replay only some checks (a fix's own), so one run alone does not say what the ROM passed: each check
-        counts by its latest result on the last good build's ROM."""
-        if not self.playtests:
-            return "no playtest"
-        on_rom = [run for run in self.playtests if decoded(run.get("rom"), dict).get("sha256") == self.rom]
-        if self.rom is None or not on_rom:
-            return "not on the last build"
-        results = {}
-        for run in on_rom:
-            for check in (check for check in run["checks"] if isinstance(check, dict)):
-                results[str(check.get("id")).upper()] = check.get("result")  # t3b is T3B (plan_checks)
-        if bad := sorted(identifier for identifier, result in results.items() if result in ("failed", "error")):
-            return f"{', '.join(bad)} did not pass"
-        return "yes" if results.get(FINISH_CHECK) == "passed" else f"{FINISH_CHECK} did not pass"
+        return replay_status(self.playtests, self.rom)
 
 
 def error_code(tool: str, result: dict) -> str | None:
@@ -423,7 +413,12 @@ def report(
                 )
         elif not code:
             found.kind = made_kind(tool, result) or found.kind
-        if tool == "chromatic_playtest" and isinstance(result.get("checks"), list):
+        if (
+            tool == "chromatic_playtest"
+            and not code
+            and result.get("ok") is not False
+            and (isinstance(result.get("checks"), list) or isinstance(result.get("bound"), list))
+        ):
             found.playtests.append(result)
         # What came back, not what was asked: a refused or unchanged page, or an unknown or repeated name, returns none.
         found.skill_pages += tool == "skill_view" and not code and result.get("content_returned") is not False
@@ -501,7 +496,7 @@ def minutes(seconds: float) -> str:
 
 
 PLAN_ROWS = (
-    ("last playtest", lambda r: playtest(r.playtests[-1] if r.playtests else {})),
+    ("last playtest", lambda r: playtest(r.last_playtest())),
     ("final ROM checked", lambda r: r.checked()),
 )
 
@@ -538,7 +533,7 @@ def table(reports: dict[str, Report]) -> str:
     names = list(reports)
     rows = ROWS
     if len(names) == 1 and (repair := reports[names[0]].repair):
-        if not reports[names[0]].playtests:
+        if not reports[names[0]].last_playtest():
             rows = tuple(row for row in rows if row not in PLAN_ROWS)
         rows += (
             ("agent recordings", lambda r: repair.recordings),

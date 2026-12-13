@@ -29,14 +29,14 @@ Shows the game to the user in the hermretro emulator beside the chat, loading th
 user after a build: this is how the game reaches them.
 
 - **Use it:** once everything agreed with the user is built and tested, the game card is complete and, for a game
-  with `docs/game/TEST-PLAN.md`, its bound checks and F1 passed on this build (`chromatic_playtest {}` after every
+  with `docs/game/TEST-PLAN.md`, its bound checks and any planned F1 passed on this build (`chromatic_playtest {}` after every
   rebuild); again after later changes the user should test.
   Present at a safe point: never during the user's play, saves or recordings. Normally report once afterwards.
   For a replay error requiring evidence or an unbound F1 requiring a passing `finishRun`, report first,
   then present the same ROM. Never report during an open planning review. You never see that player: do not claim what it shows.
 - **Refusals:** `BUILD_FIRST`: the playable copy is not the current build (sources changed, the last build failed, or
   the copy was not refreshed); do what its `nextStep` says, usually `chromatic_rom_build`. `PLAYTEST_FIRST`: a bound
-  test-plan check or F1 has not passed on this ROM; `reasons` and `nextStep` say which and how. `GAME_INFO_INCOMPLETE`:
+  test-plan check or a planned F1 has not passed on this ROM; `reasons` and `nextStep` say which and how. `GAME_INFO_INCOMPLETE`:
   `missing` names the card fields to set with `chromatic_game_info`. `LAYOUT`: the game folder lost its `.gbsproj`,
   `project/` folder or a readable `game.json`; restore it, and never edit the id in `game.json` or anything in
   `.hermretro/`.
@@ -51,13 +51,13 @@ it took on their own evidence and its `finishRun`, whose recording is kept. For 
 the returned `archivePath` (look it up with `chromatic_emulator_recording` action `retrieve`).
 
 - **Use it:** skip open review stages. Phrase `suggestions` as the user's own request. When the report has checks, its `tally` lists them by
-  result: claim no more than it counts. With a finish run that reached the ending it also gives `finishRunSeconds`:
-  where the brief promised a longer game than that, say so.
+  result. Report each open check and any gaps. Use `questions` for player feedback, e.g. whether the
+  jumps felt responsive. Difficulty observations are optional. Supply `finishRun` for a played F1.
 - **Refusals:** `INVALID_REPORT`: `problems` lists every bad or missing field (a missing check, a result that
   disagrees with the playtest, a `finishRun` not of this ROM); fix them all and send the whole report again.
   `BUILD_FIRST`, `PLAYTEST_FIRST`: as for `chromatic_present_game`; follow `nextStep`, or pass `unfinished` when one
   of its cases applies.
-- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The meadow gate now opens once all three seeds are found.", "changes": [{"kind": "added", "text": "Locked gate in the east meadow"}], "checks": [{"id": "T3", "text": "Locked gate with 2 of 3 seeds", "result": "passed"}, {"id": "F1", "text": "Power-on to the ending", "result": "passed"}], "difficulty": "Finished in one run from power-on with no restores; the hose screen is the hardest part.", "finishRun": "<recordingPath or archivePath>", "suggestions": ["Add a second level"]}`
+- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "M1", "text": "Gate locked at two, open at three", "result": "passed"}], "questions": [{"check":"Gate","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
 - **More:** [report against the plan](../../../game-planning/SKILL.md#workflow) (step 5),
   [finishable](../../../rom-debugging/SKILL.md#finishable),
   [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed).

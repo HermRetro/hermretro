@@ -30,10 +30,15 @@ Never create a project just to answer a question.
 
 ## Scope a new game
 
-Put a target for active play in the list or brief. Respect a requested short format. For a full
-arcade game of unspecified length, suggest about 90 seconds. Use that starting point in unattended
-builds too. Budget time per level before layout. Teach a move, vary the decision, then combine
-familiar challenges in the finale using existing assets.
+Respect the player's scope, length and difficulty. Default to **Normal** when unspecified. Record the
+intent in the list or brief. Choose the initial design accordingly.
+
+- **Relaxed**. Forgiving timing, generous health and frequent checkpoints.
+- **Normal**. Teach one move safely, vary it, then combine familiar challenges. Let players recover.
+- **Challenging**. Tighter windows, layered patterns and fewer recovery opportunities.
+- **Expert**. Precise sequences and demanding combinations with readable cues and feasible routes.
+
+Humans judge balance. Only retune on request. Keep all agreed content even if a test route is short.
 
 Distinguish goals from totals. If six of nine cells open a gate, show progress to six, then the
 actual count with an unlock cue. Keep counting extras.
@@ -69,12 +74,10 @@ root. Load templates individually, e.g.
 3. Keep failing checks and evidence. Log proposed changes in [decisions](templates/DECISIONS.md), including
    scope cuts, controls and changed checks. Get approval before acting, increment the brief revision and mark
    replaced checks superseded. Keep shipped values and the game card accurate.
-4. Build every approved item in the selected engine. Use `hermretro:rom-debugging` to bind and replay checks
-   on the current ROM. F1 requires one recorded run from power-on to the ending without restores or shortcuts.
-   For an endless design define a full traversal of all rooms and mechanics without a dead end.
-5. Update Status and Results with the ROM hash, evidence and actual difficulty. Failed attempts stay failed.
-   A failed F1 needs its stopped recording as `finishRun`. A skipped run is `not run` with no recording.
-   Before reporting, compare play time (frames ÷ 59.73) with the agreed duration. Estimate active play
-   without menus, idle time or retries. Keep F1 intact. Explain any shortfall and proposed scope change
-   in notes. Follow the [delivery order](../game-development/references/tools/handing-over.md) and
-   submit one accepted report.
+4. Build every approved item. Follow `hermretro:rom-debugging` for Quick checks on small edits, Standard
+   on new games and changed mechanics, or Extensive on request. Bind related checks together and replay
+   on the latest ROM. Keep failures. Log actual controls, visual observations, fixes and coverage gaps.
+5. Follow the [delivery order](../game-development/references/tools/handing-over.md) and submit one report.
+   A win is optional. Only for requested completion proof, include F1 in the plan, even on Build it or
+   an edit (create a minimal plan if absent). Respect an existing open F1 until explicitly superseded.
+   For endless games agree on a traversal. See [finish proof](../rom-debugging/SKILL.md#finishable).

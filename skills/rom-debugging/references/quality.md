@@ -1,53 +1,42 @@
-# Playtest for clarity and difficulty
+# Check the game in play
 
-Predict the intended outcome from the design. Play the intended route and the most likely shortcut
-around the main challenge (Q1). If there is no shortcut, try the likeliest mistake and recovery.
+Use the latest ROM. Predict what should happen from the approved design. Combine checks on a short
+representative route. Branch at a decision or use a checkpoint to reach a later state. Stop once the
+relevant behavior is clear. Record the parts needed for replay.
 
-Inspect the final ROM's title, busy play and ending at 160×144 where applicable. Check style, clipping
-and player, pickup and hazard contrast. Inspect two consecutive busy frames from the recording or
-split a longer hold before its last frame with identical buttons and `sample:true` on both parts. Log both
-frame numbers and whether sprites flicker, disappear or obscure the HUD.
+## Look at the game
 
-For counted gates, verify rejection one pickup short and entry both at the goal and with an extra
-where reachable. [Reuse the approach](plan-replay.md#reuse-an-approach) before the last pickup.
-Check the real count and unlock cue, e.g. `7 OPEN` instead of `7/6`.
+Inspect actual 160×144 frames from the title, busy gameplay and a transition, plus changed art and any
+ending tested. Compare against the approved style. Look for placeholders, repetitive empty areas,
+poor contrast, seams, clipping and unclear goals. Check that animation reads in motion and actions,
+pickups, damage and success have visible feedback even with sound off.
 
-Batch applicable checks into the same route. If the player can fully overlap a target, trigger it
-there and check that the result stays visible. If the game has a restart button, tap a direction
-for one frame as you press restart. Release both and check the spawn position and game state
-against the design once play resumes.
+Inspect two adjacent busy frames. Split a hold with identical buttons and sample both parts on one
+contact sheet. Note both frame numbers and whether the player, hazards or HUD disappear, flicker or
+overlap. Trigger an interaction while overlapping its target where possible. Fix concrete visual defects
+and inspect the same scene again.
 
-| Question | Try | Useful evidence |
-| --- | --- | --- |
-| Can a new player tell what matters? | Wait at spawn, take the wrong path, return and try the main action. | Which exit, sign, animation or sound gives the next step away? |
-| Are the controls responsive? | Tap, hold, release and reverse. Press on both sides of a landing or transition. | Count frames to the first response. Check that a held button does not skip dialogue or cause an extra action. |
-| Is danger readable? | Stand near the first hazard for a cycle. Approach it late and from the least favourable angle. | Frames between the warning and contact, room to avoid it, and whether damage has a distinct cue. |
-| Does the challenge build? | Compare the opening, first combination and finale on the same run. | What new decision did each require? Where did mistakes and retries occur? |
-| Is failure fair? | Lose with a key or partial count, retry and finish. Try pausing during recovery. | No trapped spawn, double damage, stale input, lost required item, repeated reward or soft lock. |
-| Does the finish feel complete? | Watch the transition settle. Continue, restart and return to the first screen. | Legible ending, a deliberate next action and correct reset of score, camera, lives and music. |
+## Exercise the controls and rules
 
-Use entry and exit frames from the winning run to compare each level's active time with its target.
-Exclude menus, fades, idle time and retried sections. Investigate repeated misses. If a level falls
-short of its target or is much shorter or easier than the previous one, check for a bypass or a
-decision the player can ignore. Keep intentional or earned time savings. For unintended shortcuts,
-vary a pattern or route within scope and retest. Avoid padding with waits, repeated rooms or inflated health.
+- Test every advertised action, including pause and menus. Tap, hold, release, reverse and combine
+  inputs. Check for missed presses, unintended repeats and held input leaking across transitions.
+- Exercise the main mechanic and a failure case. Check collisions, damage, counters, triggers, scores,
+  enemy behavior and feedback. Try shooting while moving, a short and long jump or a missing puzzle item.
+- Check a real progression boundary. For a counted gate, try one short, exact and reachable surplus
+  using a shared approach. Confirm the unlock cue and actual total. Verify win and loss logic where
+  practical. Identify any ending or area left unplayed.
+- Lose progress, retry or reload a save as applicable. Check spawn, camera, lives, timers, music and
+  items. Tap a direction on restart for one frame, release and look for drift or stale state. Revisit
+  pickups after damage. Look for duplicated rewards, freezes and softlocks.
 
-In a shooter, fire without steering (Q1). If dodging matters, reuse the start for one sweep test (Q2).
-Estimate the frames to cross the playfield. Reverse at that fixed interval, ignoring enemies.
-From the centre, use half the interval for the first leg. For both tests, hold fire for autofire or
-repeat presses and releases at a fixed rate for single shots. Keep steering when releasing fire in Q2.
-Confirm repeated shots. Batch inputs until defeat or the end of the challenge. Log the outcome and
-both intervals. If the sweep trivializes the finale, vary a late pattern within scope and replay the
-exact inputs. Verify the intended route with active steering and firing.
+## Separate defects from difficulty
 
-In a platformer, bypass a gate or revisit a pickup after damage. Compare tap and held jumps with
-the design. In a puzzle, try skipping a prerequisite and check recovery.
+Check that required jumps, resources, routes and reaction windows are possible, and that checkpoints
+allow recovery. Investigate repeated deaths or effortless progress against the intended rules.
+Fix an unreachable ledge, unreadable hazard, unintended damage loop or invulnerable boss. A precise
+jump, short level, easy win or lost fight alone is no defect. Keep the intended challenge. Leave
+judgments about fun and balance to the player. Skip automatic difficulty sweeps and timing quotas.
 
-For each problem keep the starting state, held buttons, frame counts and before/after frames. Fix one
-cause and rebuild. On the final ROM repeat the exact sequence and check the intended route. Preserve
-the failure and log the new result. A different input tests a different case. With a plan, bind the
-passing check and [replay it](plan-replay.md) alongside F1. Report any gaps honestly.
-
-An automated route can establish timing and reachability. It cannot establish enjoyment. Ask a human
-one concrete question when feedback is in scope, for example “Where did you first feel lost?”
-In an unattended run, separate what you observed from what still needs a player.
+For a defect, keep the ROM hash, starting state, inputs and frame numbers. Fix the cause, rebuild,
+repeat the exact failing sequence and check a nearby case. Reinspect before and after frames.
+Record what changed, what still fails and what needs a human. Never infer sound quality from images.

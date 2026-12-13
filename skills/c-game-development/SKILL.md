@@ -36,8 +36,9 @@ Use the returned root. Keep the source in this project even if a feature is diff
 5. Play `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`, step inputs and inspect frames.
    For a global use `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`.
    Use frame evidence for bindings. Skip scene predicates, web exports and script debugging.
-6. In an open review, submit only that stage. For delivery verify the full agreed game on the latest ROM,
-   including ending, loss and retry. With a test plan run `chromatic_playtest {}` after rebuilds.
+6. In an open review, submit only that stage. Check small edits and nearby risks on the latest ROM.
+   For new games test controls, visuals, mechanics and recovery. Leave balance to the player.
+   With a test plan run `chromatic_playtest {}` after rebuilds.
    Follow `hermretro:rom-debugging` for proof and exceptions. Fill `chromatic_game_info`, write the README,
    present the cartridge with `chromatic_present_game` and submit one `chromatic_build_report`.
    When evidence needs report approval first, present after acceptance.

@@ -67,11 +67,10 @@ BUILD_REPORT_TOOL = {
         "changes (with the images they made or edited), tested and untested checks, notes and suggestions as a "
         "build card, so the written reply after it should be one or two short sentences (for example a "
         "question about a note, when someone will answer it), not a recap. When the game has a test plan "
-        "(docs/game/TEST-PLAN.md), checks and difficulty are required: a result for every check it lists (a bound "
-        "check's must agree with "
-        "chromatic_playtest's results on this ROM; one it could not judge is passed only with evidence), and "
-        "finishRun when its F1 (the one run from power-on the plan describes) passed or failed. It waits until the "
-        "game's ROM is its latest build and that plan's bound checks and F1 passed on it (unfinished says why a turn "
+        "(docs/game/TEST-PLAN.md), report every open check on this ROM. Bound results must agree with "
+        "chromatic_playtest. A replay it could not judge needs evidence to pass. Include finishRun for a "
+        "passed or failed F1. Only add F1 to a plan for requested completion proof. Delivery requires the "
+        "latest build with all bound checks and any planned F1 passed (unfinished says why a turn "
         "ends before that; the card then shows it unfinished). Reads the test plan and the recordings, keeps in the "
         "game's playtest state the checks it took on their own evidence (for chromatic_present_game) and an accepted "
         "report's finishRun (its recording is kept), and writes nothing else; the page reads the card from its "
@@ -183,15 +182,14 @@ BUILD_REPORT_TOOL = {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": REPORT_LIMITS["difficulty"],
-                "description": "How hard the game is, from your own play of this build: whether you finished it in "
-                "one run from power-on with no checkpoint restores, where a player fails or gets stuck, and what you "
-                "tuned. Required when the game has a test plan.",
+                "description": "Optional difficulty intent and concrete observations from this build. "
+                "Leave balance judgments to the player.",
             },
             "finishRun": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 4096,
-                "description": "The recordingPath (or session id) of your one run from power-on to the ending on this "
+                "description": "The recordingPath (or session id) for a played F1 from power-on to the ending on this "
                 "build's ROM: started with chromatic_emulator_run restart:true and recording:{}, no checkpoint "
                 "restores, then stopped (outcome 'passed' when it reached the ending). Checked against the game's "
                 "ROM.",
@@ -200,7 +198,7 @@ BUILD_REPORT_TOOL = {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": pipeline.MAX_OVERRIDE,
-                "description": "Only when this turn ends before the game's bound test-plan checks and F1 pass on its "
+                "description": "Only when this turn ends before the game's bound checks and any planned F1 pass on its "
                 "latest build (the user asked for it as it is, a failure you could not fix, or a turn that built "
                 "nothing): why, in a few words. The card shows the build unfinished, with this and what is not "
                 "verified.",
@@ -447,9 +445,7 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
             if why:
                 problems.append(why)
     if root is not None:
-        missed, unplanned = plan_problems(
-            root, report["checks"], "difficulty" in args, report["finishRun"], "finishRun" in args
-        )
+        missed, unplanned = plan_problems(root, report["checks"], report["finishRun"], "finishRun" in args)
         problems += missed
         warnings += unplanned
         refuted, unplayed = playtest_problems(root, report["checks"])

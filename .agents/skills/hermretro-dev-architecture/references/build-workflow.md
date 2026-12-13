@@ -97,12 +97,12 @@ resolvable project the report is still accepted (`project: null`) and no asset i
 kept asset's current version is saved like a delivered image, so the card keeps showing it after a rewrite, and after its file is gone (a frame of a recording the prune removed: the `asset` RPC answers with the version kept at the report's time).
 
 A game with a test plan (`docs/game/TEST-PLAN.md`, `backend/catalog/plan_checks.py`) holds every report to it:
-`difficulty` is required, and `checks` names each open check exactly once and nothing else. A check is a row of a
+`difficulty` is an optional observation about the target challenge. The field `checks` names each open check exactly once and nothing else. A check is a row of a
 table whose first header cell is `ID`, superseded when its `Status` (or `Result`) cell says so, or a line `T1: ...`
 outside the sections whose heading names results, superseded when it starts with or gives `Status: superseded`.
 IDs are 1–4 letters, an optional hyphen, 1–3 digits and an optional letter (backticks and bold around them are
 ignored) and compare without case, in the plan and in the report. A check-table row with any other ID adds a
-warning naming it; a plan with no checks asks only for `difficulty` and adds a warning; one with more than 100 open
+warning naming it. A plan with no checks adds a warning. One with more than 100 open
 checks refuses every report with a problem asking to combine related checks through an approved decision. Without
 a plan both are optional. The page keeps `checks` as `{ id, text, result }`: the card lists a passed check as
 play-tested, a failed one as failed and any other as not tested (`page/pages/build/chat/report.js`), and the
@@ -114,9 +114,9 @@ session id, looked up in the project's `artifacts/playtests/`. It is refused unl
 project (`recording.json` of kind `gb-studio-playtest`, written by the engine's emulator worker), of the game's ROM
 as it is now (its `rom.sha256` against `build/game.gbc` or `build/game.gb`), already ended (not `status:
 "recording"`, since the engine writes branches only when an attempt ends) and with no branch restored from a
-checkpoint. In a game with a test plan, a report giving `F1` (`plan_checks.FINISH_CHECK`, the template's finishable
-check) `passed` or `failed` needs `finishRun`, and a `passed` one needs a recording that ended `stopped` (not
-`failed` or `cancelled`); a report without `finishRun` otherwise adds a warning saying it shows no recorded run.
+checkpoint. Add `F1` (`plan_checks.FINISH_CHECK`) for requested completion proof. A report giving it
+`passed` or `failed` needs `finishRun`, even without a plan. A pass requires a stopped recording with outcome
+`passed`. Reporting F1 unplayed without a recording adds a warning. Ordinary QA needs no finish run.
 
 `chromatic_build_report` also holds `checks` to `chromatic_playtest`'s last run on the game's ROM as it is now ([playtesting](playtesting.md), `report_plan.playtest_problems`): a check that run gave `failed` or `error` cannot be reported `passed`, and one it
 gave `passed` or `failed` cannot be reported `not run`; each reported check it ran gains `playtest: { result, ranAt }`
@@ -126,7 +126,7 @@ run on this ROM adds a warning.
 ## The pipeline gate
 
 `chromatic_present_game` and `chromatic_build_report` wait until the game's ROM is the last build of its sources as
-they stand and its test plan's bound checks and F1 passed on that ROM (`backend/catalog/pipeline.py`). It reads the
+they stand and its test plan's bound checks and any open F1 passed on that ROM (`backend/catalog/pipeline.py`). It reads the
 library's `lastBuild` and the game's playtest state. Only digests pass a ROM, never file times: no `lastBuild`, a
 failed one, another ROM than its `sha256`, one without `sha256` or `sources`, or sources whose
 `freshness.source_digest` is no longer its `sources` hold it. The broker takes `sources` before the build starts and

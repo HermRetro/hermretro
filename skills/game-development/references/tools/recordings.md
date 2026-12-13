@@ -67,7 +67,7 @@ that passed it, and replays every bound check on the game's ROM as it is now, ea
   end, and with them the frames are not compared: a Then that is something seen (a locked message, a picture)
   needs `"frames": "match"` in `expect`, alone or beside the scene and variables. A check the replay cannot judge,
   such as how the music sounds, stays `needs review`. Run `chromatic_playtest {}` after every rebuild (the build's
-  `testPlan` says when). Give F1's `finishRun` to `chromatic_build_report`. `chromatic_present_game` and the report
+  `testPlan` says when). For a played F1 give its `finishRun` to `chromatic_build_report`. `chromatic_present_game` and the report
   wait for it (`PLAYTEST_FIRST`).
 - **Refusals:** `INVALID_BINDING`: nothing was bound; fix every item in `problems` (an unknown check, a recording
   still being made without `toActionIndex`, an F1 run not stopped `passed` or with a checkpoint restore, a bad

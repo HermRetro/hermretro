@@ -8,7 +8,9 @@ CHECKPOINT = (
 )
 PRESENT = "show it with chromatic_present_game in the hermretro emulator"
 DELIVER = (
-    "playtest it yourself using chromatic_emulator_run and chromatic_emulator_step; fill in its game card with chromatic_game_info; "
+    "playtest it yourself using chromatic_emulator_run and chromatic_emulator_step. Follow hermretro:rom-debugging "
+    "for checks on the latest ROM. Fix bugs and visual defects. Leave difficulty tuning to the user unless requested. "
+    "Fill in its game card with chromatic_game_info; "
     + PRESENT
     + "; end the turn with chromatic_build_report. Only if a replay error needs recorded evidence or an unbound "
     "F1 needs a passing finishRun, report once first, then present the same ROM."
@@ -52,8 +54,8 @@ BUILD_REPORT_GUIDANCE = (
     "button-to-action map in chromatic_game_info controls, using short player-facing labels. "
     "The single delivery report includes title, summary, changes with asset paths, tested/untested, notes, up to 4 "
     "suggestions; for a game with docs/game/TEST-PLAN.md also every open check's result on this ROM, as "
-    "chromatic_playtest last replayed the checks you bound to recordings after the rebuild, and the difficulty "
-    "from your own run. finishRun names the recording of your one run from power-on. Keep the "
+    "chromatic_playtest last replayed the checks you bound to recordings after the rebuild. Only add F1 for "
+    "requested completion proof. Include finishRun for a played F1. Keep the "
     "written reply to one or two short sentences. For checks the player should try, include questions with "
     "short, game-specific answers in that report."
 )
@@ -159,8 +161,8 @@ BUILD_BOUND = (
 ON_ITS_OWN = (
     "Nobody will answer during this run, so do not ask questions or wait for approval: make every design decision "
     "yourself. Plan the game with hermretro:game-planning (brief, backlog and test plan, with the brief marked "
-    "approved by you), then build everything in it in one go. Playtest until a player can get from the title screen "
-    "to the ending, fix anything broken and follow the delivery order for the game card, presentation and build report. "
+    "approved by you), then build everything in it in one go. Test controls, visuals, mechanics and recovery on "
+    "the ROM. Fix defects, replay planned checks and follow the delivery order for the game card, presentation and build report. "
     "Do not use hardware tools."
 )
 

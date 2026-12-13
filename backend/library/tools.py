@@ -33,7 +33,7 @@ PRESENT_TOOL = {
         "by the plugin). Call it once everything agreed with the user is built and you have tested it, and again after later "
         "changes the user should test; each call loads the newest build there. Nothing opens by itself after a "
         "build. Needs a fresh playable copy (run chromatic_rom_build first), for a game with a test plan its bound "
-        "checks and F1 passed on this build (chromatic_playtest after every rebuild, or a chromatic_build_report "
+        "checks and any planned F1 passed on this build (chromatic_playtest after every rebuild, or a chromatic_build_report "
         "that showed one no replay can judge with its own evidence; unfinished for a first-level review or when the user asked to see it early), and a complete game card (cover art, title, tagline, description, genres; "
         "set them with chromatic_game_info). Never touches a device. Do not open "
         "the game with desktop_preview instead or reload it with drive_preview; only if the user says they cannot "

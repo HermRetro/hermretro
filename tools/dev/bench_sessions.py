@@ -174,6 +174,42 @@ def decoded(value, kind: type):
     return value if isinstance(value, kind) else kind()
 
 
+def replay_status(events: list[dict], rom: str | None) -> str:
+    """Estimate plan coverage from the session. A partial replay updates only the checks it ran.
+    A new binding discards the previous result even if the ROM is unchanged."""
+    if not any("checks" in event for event in events):
+        return "no playtest"
+    current = False
+    results: dict[str, str | None] = {}
+    for event in events:
+        if "bound" in event:
+            # Bind and unbind replies give a complete snapshot of the remaining bindings.
+            results = {key.upper(): results.get(key.upper()) for key in event["bound"] if isinstance(key, str)}
+            for binding in event.get("bindings", [event.get("binding")]):
+                if isinstance(binding, dict) and binding.get("id"):
+                    results[str(binding["id"]).upper()] = None
+        on_rom = bool(rom and decoded(event.get("rom"), dict).get("sha256") == rom)
+        current |= on_rom
+        for check in event.get("checks", []):
+            if not isinstance(check, dict) or not check.get("id"):
+                continue
+            key = str(check["id"]).upper()
+            kept = not any(str(note).startswith("Not kept:") for note in check.get("notes") or [])
+            results[key] = check.get("result") if on_rom and kept else None
+        for key in event.get("retired", []):
+            results.pop(str(key).upper(), None)
+        for group in ("stale", "unbound", "unrecorded"):
+            for key in event.get(group, []):
+                results[str(key).upper()] = None
+    if not current:
+        return "not on the last build"
+    if not results:
+        return "no checks passed"
+    if bad := sorted(key for key, result in results.items() if result not in ("passed", "sampled")):
+        return f"{', '.join(bad)} did not pass"
+    return "F1 did not pass" if results.get("F1") == "sampled" else "yes"
+
+
 def tool_result(content: str | None) -> dict:
     text = content or ""
     if text.startswith(MULTIPART):

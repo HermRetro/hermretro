@@ -30,9 +30,9 @@ chromatic_playtest {"action":"bind","check":"T5","recording":"<recordingSpan.ses
   check passed; required while the recording is still being made, else all
   of its actions). A call with `bindings` binds all of them or, when any item
   has a problem, none: each item's problem names its check.
-- F1 binds only the whole run from power-on to the ending, stopped with
+- F1 binds only the whole agreed run from power-on, stopped with
   `chromatic_emulator_recording {"action":"stop","outcome":"passed"}` once the
-  ending shows, with no checkpoint restores and no `toActionIndex`.
+  agreed goal is visible, with no checkpoint restores and no `toActionIndex`.
 - `expect` says what the replay must end in. Without it, every compared frame
   must match the recording (`frames:"match"`). With `scene` (the scene's
   name) or `variables` (names or symbols and values), those decide instead and
@@ -82,7 +82,7 @@ recording of this ROM that shows it passing, which you played yourself.
 `chromatic_present_game` and `chromatic_build_report` wait for this: each is
 refused (`BUILD_FIRST` while the ROM is not the last build of the current
 sources, `PLAYTEST_FIRST` while a bound check or F1 has not passed on it) with
-the checks and what to do. Every bound check counts, so bind F1 too; `sampled`
+the checks and what to do. Bind F1 when the plan lists it; `sampled`
 counts as passed, and so does an `error` check the report verifies with
 evidence, and an unbound F1 the report shows with a `finishRun` that ended
 passed. `chromatic_present_game` counts what an accepted report verified that
@@ -125,4 +125,4 @@ chromatic_emulator_step {"inputs":[{"buttons":[],"frames":1},{"buttons":["right"
 ```
 
 Verify the outcome. Stop and bind passing checks to the new recording and its own span.
-Keep F1 separate and uninterrupted.
+Keep a requested F1 separate and uninterrupted.

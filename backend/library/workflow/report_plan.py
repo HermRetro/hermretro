@@ -7,20 +7,15 @@ from ...catalog import finish_run, plan_checks, playtest
 NO_RUN = "finishRun names no recording: this report shows no recorded run from power-on of this ROM."
 
 
-def plan_problems(
-    root: Path, checks: list[dict], has_difficulty: bool, run: dict | None, names_run: bool
-) -> tuple[list[str], list[str]]:
-    """What the report lacks by the game's test plan (problems), and what the plan or the report leaves unshown
-    (warnings). A game without a test plan asks for nothing, but is still told when no recorded run is named.
-    ``run`` is the checked finishable run (None when the report names none, ``names_run``, or names one that is no
-    finishable run of this build)."""
+def plan_problems(root: Path, checks: list[dict], run: dict | None, names_run: bool) -> tuple[list[str], list[str]]:
+    """Check open plan results. Only a played F1 requires a recording. Any supplied run is checked even
+    without a plan by the report handler before this call."""
+    problems, warnings = _finish_problems(checks, run, names_run)
     plan = plan_checks.read_plan(root)
     if plan is None:
-        return [], [] if names_run else [NO_RUN]
+        return problems, warnings
     where = plan_checks.PLAN_FILE.as_posix()
     key = plan_checks.check_key
-    problems = [] if has_difficulty else [f"difficulty is required: this game has a test plan ({where})."]
-    warnings = []
     if plan.unreadable:
         warnings.append(
             f"{where} has rows whose ID is no check ID, so they are not checks: {', '.join(plan.unreadable)}. An ID "
@@ -46,6 +41,12 @@ def plan_problems(
     unknown = [check["id"] for check in checks if check["id"] and key(check["id"]) not in planned]
     if unknown:
         problems.append(f"checks names {', '.join(unknown)}, which {where} does not list as an open check.")
+    return problems, warnings
+
+
+def _finish_problems(checks: list[dict], run: dict | None, names_run: bool) -> tuple[list[str], list[str]]:
+    problems, warnings = [], []
+    key = plan_checks.check_key
     finish = plan_checks.FINISH_CHECK
     result = next((check["result"] for check in checks if check["id"] and key(check["id"]) == key(finish)), None)
     if result in ("passed", "failed") and not names_run:
@@ -60,7 +61,7 @@ def plan_problems(
             f'chromatic_emulator_recording {{"action":"stop","outcome":"passed"}} once the ending shows, and name '
             f"that recording, or report {finish} as failed or needs review."
         )
-    elif not names_run:
+    elif result is not None and not names_run:
         warnings.append(NO_RUN)
     return problems, warnings
 

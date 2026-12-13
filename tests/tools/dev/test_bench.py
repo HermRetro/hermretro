@@ -252,7 +252,7 @@ def built(sha256: str) -> dict:
 def replayed(sha256: str, **results) -> dict:
     checks = [{"id": identifier, "result": result} for identifier, result in results.items()]
     counts = {kind: sum(result == kind for result in results.values()) for kind in ("passed", "failed", "error")}
-    return {"ok": True, "rom": {"sha256": sha256}, "counts": {**counts, "unbound": 1}, "checks": checks}
+    return {"ok": True, "rom": {"sha256": sha256}, "counts": counts, "checks": checks}
 
 
 class EndTest(Fixture):
@@ -265,6 +265,30 @@ class EndTest(Fixture):
     def checked(self) -> str:
         return bench.reports(self.home, ids=[SESSION])[SESSION[:14]].checked()
 
+    def test_standard_qa_accepts_partial_runs_but_rebinding_invalidates_an_earlier_pass(self):
+        self.tool("chromatic_playtest", replayed(OLD_ROM, C1="passed", V1="sampled"))
+        self.assertEqual(self.checked(), "yes")
+        for changes in ({"binding": {"id": "c1"}}, {"bindings": [{"id": "C1"}]}):
+            self.tool("chromatic_playtest", {"ok": True, **changes, "bound": ["C1", "V1"]})
+            self.tool("chromatic_playtest", replayed(OLD_ROM, V1="passed"))
+            self.assertEqual(self.checked(), "C1 did not pass")
+            self.tool("chromatic_playtest", replayed(OLD_ROM, C1="passed"))
+            self.assertEqual(self.checked(), "yes")
+        self.tool("chromatic_playtest", {"ok": True, "removed": True, "bound": ["V1"], "unbound": ["C1"]})
+        self.assertEqual(self.checked(), "C1 did not pass")
+
+    def test_an_empty_replay_proves_nothing(self):
+        self.tool("chromatic_playtest", replayed(OLD_ROM))
+        self.assertEqual(self.checked(), "no checks passed")
+
+    def test_missing_or_discarded_results_prevent_a_pass(self):
+        self.tool("chromatic_playtest", {**replayed(OLD_ROM, C1="passed"), "stale": ["M1"], "unbound": ["V1"]})
+        self.assertEqual(self.checked(), "M1, V1 did not pass")
+        discarded = replayed(OLD_ROM, C1="passed", M1="passed", V1="passed")
+        discarded["checks"][0]["notes"] = ["Not kept: the check was bound again or unbound while it ran."]
+        self.tool("chromatic_playtest", discarded)
+        self.assertEqual(self.checked(), "C1 did not pass")
+
     def test_the_final_rom_is_checked_when_its_playtests_there_passed_the_finish(self):
         self.assertEqual(self.checked(), "no playtest")
         self.tool("chromatic_playtest", replayed(OLD_ROM, T1="passed", F1="passed"))
@@ -276,7 +300,7 @@ class EndTest(Fixture):
         self.tool("chromatic_playtest", {"ok": False, "error": "no plan"})  # nothing ran: the last run stands
         self.assertEqual(self.checked(), "not on the last build")
         self.tool("chromatic_playtest", replayed(ROM))  # nothing bound: no check ran
-        self.assertEqual(self.checked(), "F1 did not pass")
+        self.assertEqual(self.checked(), "F1, T1 did not pass")
         self.tool("chromatic_playtest", replayed(ROM, T1="failed", T2="error", F1="passed"))
         self.assertEqual(self.checked(), "T1, T2 did not pass")
         # Each check counts by its latest result on the ROM: a run that replays only some leaves the others' as they
@@ -289,9 +313,7 @@ class EndTest(Fixture):
         self.assertEqual(self.checked(), "yes")
         self.tool("chromatic_playtest", replayed(ROM, AUD1="passed"))
         self.assertEqual(self.checked(), "yes")
-        self.assertIn(
-            "last playtest        1/1 passed (1 unbound)", bench.table(bench.reports(self.home, ids=[SESSION]))
-        )
+        self.assertIn("last playtest        1/1 passed", bench.table(bench.reports(self.home, ids=[SESSION])))
 
     def test_a_lowercase_finish_check_is_the_finish(self):
         self.tool("chromatic_playtest", replayed(OLD_ROM, t1="passed", f1="passed"))
