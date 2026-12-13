@@ -51,6 +51,13 @@ class OneWorkflow(unittest.TestCase):
                     self.assertIn(step, text)
                 in_order(self, text)
 
+    def test_delivery_scopes_edits_and_preserves_existing_finish_obligations(self):
+        for text in (workflow.EDIT_GAME, workflow.SYSTEM_PROMPT_SECTION, workflow.DELIVER):
+            self.assertIn("For small edits, check the change and one nearby regression risk", text)
+            self.assertIn("For new games or mechanic changes, test controls, visuals, mechanics and recovery", text)
+            self.assertIn("Prove completion only on request or for an open F1", text)
+            self.assertIn("Tune difficulty only on request", text)
+
     def test_build_it_hands_the_complete_game_to_the_users_emulator(self):
         start = workflow.BUILD_START
         self.assertLess(

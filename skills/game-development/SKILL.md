@@ -80,7 +80,7 @@ A preview cannot prove a ROM works. Open a screenshot the user sent to inspect w
 
 Build with `chromatic_rom_build {}` after meaningful changes. During staged review do only the current
 stage and end without a build report. Use `hermretro:rom-debugging` on the latest ROM. For small edits,
-check the change and a regression risk. For new games, inspect visuals and test every control, mechanics
+check the change and a regression risk. For new games or mechanic changes, inspect visuals and test every control, mechanics
 and recovery. Replay bound checks after rebuilding. Leave balance to the player.
 
 Complete `chromatic_game_info` with title, tagline, description, cover, controls and one to three genres.

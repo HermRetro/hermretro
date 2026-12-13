@@ -22,12 +22,13 @@ Choose coverage by task. Load references under their owning skill, e.g.
   For bugs reproduce, fix and repeat the failing inputs. Inspect changed art in play. Skip routine recordings.
 - **Standard** for new games and mechanic changes. Use [quality checks](references/quality.md). Test
   controls, inspect representative gameplay, check mechanics, progression, failure and recovery.
-  Fix defects and visual flaws. A win, duration target or balance adjustment is unnecessary unless requested.
+  Fix defects and visual flaws. Skip duration targets unless requested.
 - **Extensive** on request. Add every level, edge cases, combinations and broader regression checks.
-  Only tune difficulty or prove completion when asked. The player judges challenge and enjoyment.
+  The player judges challenge and enjoyment.
 
-Use short recordings for planned checks. For checkpoints, clips or divergence see
-[recordings](references/recorded-playtesting.md). Existing plan obligations apply at every depth.
+At every depth honor open checks. Prove completion only on request or for an open F1. Tune difficulty
+only on request. Use short recordings for planned checks. For checkpoints, clips or divergence see
+[recordings](references/recorded-playtesting.md).
 
 ## Direct play and regression checks
 
