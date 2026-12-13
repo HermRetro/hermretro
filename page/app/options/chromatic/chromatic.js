@@ -1,16 +1,19 @@
 import { useHermesSetting } from '#app/options/hermes-setting.js'
-import { screenRow } from '#app/options/rows.js'
-import { SETUP_SCREEN } from './setup-screen.js'
+import { actionRow } from '#app/options/rows.js'
+import { deviceSoftware, useDeviceSetup } from '#app/setup/device-setup.jsx'
+import { LINKS } from '#shared/ui/links.js'
 
-function useChromaticRows({ studio }) {
-  const steps = studio.steps.filter(step => step.hardware)
-  const done = steps.filter(step => step.complete).length
+function useChromaticRows({ ctx, studio }) {
+  const setup = useDeviceSetup(ctx, { options: true, softwareOnly: true })
+  const software = deviceSoftware(studio.status?.deps?.device_cli)
 
   return {
     rows: [
       useHermesSetting({ studio, setting: 'hardware_enabled', label: 'Hardware tools' }),
-      screenRow({ id: 'setup', label: 'Set up my Chromatic', value: `${done} of ${steps.length}`, tone: done === steps.length ? 'good' : 'warn', screen: SETUP_SCREEN })
-    ]
+      actionRow({ id: 'software', label: 'Device software', ...software, run: software.missing && !setup.pending ? () => void setup.start() : null }),
+      actionRow({ id: 'firmware', label: 'Firmware & activation', value: 'Open', run: () => void ctx.os.openExternal(LINKS.quickstart) })
+    ],
+    dialog: setup.dialog
   }
 }
 

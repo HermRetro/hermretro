@@ -1,5 +1,4 @@
 import {
-  host,
   jsx,
   jsxs,
   ScrollArea,
@@ -19,9 +18,9 @@ import { Footer } from '#shared/ui/page.js'
 import { usePageArt } from './art.js'
 import { callStudio, PlayerRouteConfirmed, useBackend } from './backend.js'
 import { BackgroundLayer } from './background-layer.js'
-import { lendGo, studioChat } from './chat-insert.js'
+import { lendGo } from './chat-insert.js'
 import { flagsOn } from './flags.js'
-import { AGENT_SETTINGS_HREF, ID } from './ids.js'
+import { ID } from './ids.js'
 import { StudioNav } from './nav.js'
 import { NotRunning } from './not-running.js'
 import { useDraftCatalogVisit } from './models/options.js'
@@ -32,19 +31,16 @@ import { createBuildPlayerVisit } from './player/inline-visit.js'
 import { PlayerRequestsAllowed, StudioPlayerTarget } from './player/query.js'
 import { PlayerAway, PlayerStage } from './player/stage.js'
 import { useStudioEmulator } from './player/use-studio-emulator.js'
-import { useSendPrompt } from './prompt-block.js'
 import { pageById, visiblePages } from './registry.js'
 import { ResetRun } from './reset/reset-run.js'
 import { useReset } from './reset/use-reset.js'
 import { activeVisit, currentRouting, setAmbientStudio } from './routing.js'
-import { DEVICE_CLI_PROMPT } from './setup/hardware-steps.js'
 import {
   computeSteps,
   FirstRunScreen,
   RepairBanner,
   useFirstRun,
-  useInstall,
-  useSetupMemory
+  useInstall
 } from './setup/index.js'
 import { SetupDemo } from './setup/first-run/demo.js'
 import { InstallStatus } from './setup/first-run/install-status.js'
@@ -84,7 +80,6 @@ export function StudioPage({ ctx }) {
 
 function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const queryClient = useQueryClient()
-  const [memory, update] = useSetupMemory(ctx)
   // Build's selection and player survive a backend outage that unmounts the page.
   const [navigation, setNavigation] = useState(() => {
     const page = stored(ctx, 'page', 'build')
@@ -96,7 +91,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const refreshing = status.isFetching || doctor.isFetching
 
   const running = backend === 'ok'
-  const steps = computeSteps({ backend, doctor, memory, status })
+  const steps = computeSteps({ backend, doctor, status })
   const routing = currentRouting()
   const viaProfile = running ? (status.data.via_profile ?? null) : null
   const isAmbientStudio = running ? (!viaProfile && Boolean(status.data.profile?.is_studio)) : null
@@ -207,19 +202,12 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
 
   const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
 
-  const setUpDevice = () => {
-    update({ hardwareWanted: true })
-    host.navigate(AGENT_SETTINGS_HREF)
-  }
-
   const continuity = usePlayerContinuity({ backend, canOpenPlayer, status, statusKey, page, buildPlayer })
   const { pageLive, frameRef, readMetadata, retainingBuild, actionsReady, canUseBackend, canHandoff, canMovePlayer } = continuity
   const [optionsOpen, setOptionsOpen] = useState(false)
   const optionsFor = String(useValue(activeVisit).id)
   const showingOptions = !gated && optionsOpen
   const reset = useReset(ctx)
-  const deviceSoftware = useSendPrompt(ctx, DEVICE_CLI_PROMPT, studioChat(status.data?.doctorTarget?.route ?? null, canOpenPlayer))
-
   const emulator = useStudioEmulator({
     ...continuity,
     returning: flow.returning,
@@ -252,7 +240,6 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     install,
     pluginUpdate,
     hardwareOn,
-    setUpDevice,
     buildSelection,
     buildPending,
     buildPlayer,
@@ -299,7 +286,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
 
   const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
   // After onboarding a broken game step is a banner, not the onboarding again.
-  const broken = studioActive && settled && !gated ? steps.find(step => !step.hardware && !step.complete) : null
+  const broken = studioActive && settled && !gated ? steps.find(step => !step.complete) : null
   // The player stays mounted (hidden and paused) while another page is shown, so the game is not reloaded.
   // Beside the chat instead: the Emulator page says so; other pages drop the hidden frame.
   const playerOver = showPage && currentPage.OverPlayer ? jsx(currentPage.OverPlayer, { shell }, 'over') : null
@@ -352,7 +339,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
                     if (!optionsOpen && doctor.verified) void doctor.refetch()
                     setOptionsOpen(open => !open)
                   },
-                  menu: optionsOpen ? jsx(OptionsMenu, { ctx: buildCtx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, steps, updateSetup: update, deviceSoftware, reset } }, optionsFor) : null
+                  menu: optionsOpen ? jsx(OptionsMenu, { ctx: buildCtx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, reset } }, optionsFor) : null
                 },
                 pages,
                 update: pluginUpdate,
