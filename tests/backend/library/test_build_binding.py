@@ -259,6 +259,26 @@ class RpcAndContext(unittest.TestCase):
         hermes_host.registry().upsert(str(self.frog))
         self.game = games.game_id(self.frog)
 
+    def test_prepare_waits_before_accessing_the_library_and_only_for_a_new_chat(self):
+        with (
+            mock.patch.object(
+                library_rpcs.hermes_api,
+                "wait_for_plugin_install",
+                side_effect=[(False, True), (True, True), (True, False)],
+            ) as wait,
+            mock.patch.object(hermes_host, "registry") as registry,
+            mock.patch.object(hermes_host, "profile_identity") as identity,
+        ):
+            params = {"action": "prepare"}
+            blocked = self.rpc(params)
+            self.assertEqual((blocked["ok"], blocked["code"]), (False, "INSTALLING"))
+            self.assertEqual(self.rpc(params), {"ok": True, "waited": True})
+            self.assertEqual(self.rpc(params), {"ok": True, "waited": False})
+            registry.assert_not_called()
+            identity.assert_not_called()
+            self.rpc({"action": "cancel", "stored": "st-new"})
+            self.assertEqual(wait.call_count, 3)
+
     def test_start_bind_and_the_games_list(self):
         started = self.rpc({"action": "start", "stored": "st-new", "name": "Lamplight"})
         self.assertTrue(started["ok"])

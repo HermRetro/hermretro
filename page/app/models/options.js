@@ -51,11 +51,12 @@ export function useModelOptions(runtime, needed = true, visit = sessionCatalog) 
   const read = catalogRead(client, key, () => source,
     () => callStudioOnly('model.options', runtime ? { session_id: runtime } : {}, 30_000, { spawnPriority: 'foreground' }), current)
 
+  const queryFn = query => fetchWhileCurrent(query, current, read.queryFn)
   const query = useQuery({
     ...read,
     // A remembered model can smooth an open chat’s picker but cannot authorize a new session.
     select: runtime ? read.select : data => data.latest ?? data.answer,
-    queryFn: query => fetchWhileCurrent(query, current, read.queryFn),
+    queryFn,
     enabled,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
@@ -67,13 +68,27 @@ export function useModelOptions(runtime, needed = true, visit = sessionCatalog) 
     if (runtime) return query.data
     if (query.isError || query.isPending || !query.data || !target) return null
     // Acquiring a chat route can yield to a provider change after the click.
-    const latest = () => {
-      if (!current()) return false
-      const state = client.getQueryState?.(key)
-      return !client.getQueryState || (state?.status === 'success' && state.fetchStatus === 'idle' &&
-        !state.isInvalidated && state.dataUpdateCount === version)
+    const proof = (answer, count) => ({
+      ...answer, owner, revision, studio, source,
+      latest: () => {
+        if (!current()) return false
+        const state = client.getQueryState?.(key)
+        return !client.getQueryState || (state?.status === 'success' && state.fetchStatus === 'idle' &&
+          !state.isInvalidated && state.dataUpdateCount === count)
+      }
+    })
+    // A plugin reload may change the providers and outlast the catalog's scheduled second read.
+    const afterInstall = async () => {
+      if (!current()) return null
+      // A read started before activation must not satisfy the post-install check.
+      await client.cancelQueries({ queryKey: key, exact: true })
+      if (!current()) return null
+      await client.fetchQuery({ queryKey: key, queryFn, staleTime: 0, retry: false })
+      const state = client.getQueryState(key)
+      if (!current() || !state?.data) return null
+      return proof(state.data.latest ?? state.data.answer, state.dataUpdateCount)
     }
-    return { ...query.data, owner, revision, studio, source, latest }
+    return { ...proof(query.data, version), afterInstall }
   }, [runtime, query.data, query.isError, query.isPending, target, owner, revision, studio, source, version, visit, generation])
   return { ...query, data }
 }

@@ -31,6 +31,7 @@ from .api_chats import (  # noqa: F401 - re-exported
 # (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a
 # class's method.
 USED = (
+    ("hermes_cli.default_plugins", "wait_out_other_pass"),
     ("hermes_cli.plugins_cmd_update", "dashboard_update_user_plugin"),
     ("plugins.plugin_storage", "plugin_data_dir"),
     ("tools.vision_tools", "_should_use_native_vision_fast_path"),  # private: no public helper yet
@@ -151,6 +152,20 @@ def write_profile_config_key(profile_home: Path, key: str, value) -> None:
     from hermes_cli.config_backend import write_config_key
 
     write_config_key(profile_home / "config.yaml", key, value)
+
+
+def wait_for_plugin_install() -> tuple[bool, bool]:
+    """Return (ready, waited). Each default plugin activation temporarily withdraws all studio tools."""
+    from hermes_cli.default_plugins import wait_out_other_pass
+
+    waited = False
+
+    def waiting():
+        nonlocal waited
+        waited = True
+
+    ready = wait_out_other_pass(30, on_wait=waiting)
+    return ready, waited
 
 
 def update_studio_plugin(owner, name):

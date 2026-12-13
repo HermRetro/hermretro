@@ -2,6 +2,12 @@
 
 [Shared contract and reference index](contract.md)
 
+## Before a Build conversation
+
+The studio's `build` RPC accepts `{action: "prepare"}` before `session.create`. It returns `{ok: true, waited}`
+after any active Hermes default plugin installation finishes. `INSTALLING` means the 30-second wait expired.
+The page keeps the draft on failure and requests the catalog again after a wait. Preparation creates no binding.
+
 ## Planning session (`chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`)
 
 A game started with Plan first (`build` `start` with `plan: true`) is planned with its user in a session
