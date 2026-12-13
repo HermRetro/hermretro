@@ -281,8 +281,35 @@ class EndTest(Fixture):
         self.tool("chromatic_playtest", replayed(OLD_ROM))
         self.assertEqual(self.checked(), "no checks passed")
 
+    def test_a_build_with_the_same_hash_can_still_need_new_checks(self):
+        self.tool("chromatic_playtest", replayed(OLD_ROM, C1="passed", M1="passed"))
+        plan = {"unbound": ["V1"], "notRun": ["R1"], "staleResults": ["M1"]}
+        self.tool("chromatic_rom_build", {**built(OLD_ROM), "testPlan": plan})
+        self.assertEqual(self.checked(), "M1, R1, V1 did not pass")
+        self.tool("chromatic_playtest", {**replayed(OLD_ROM, R1="passed"), "unbound": ["V1"]})
+        self.assertEqual(self.checked(), "M1, V1 did not pass")
+        self.tool(
+            "chromatic_playtest",
+            {"ok": True, "bound": ["C1", "M1", "R1", "V1"], "binding": {"id": "V1"}, "unbound": []},
+        )
+        self.tool("chromatic_playtest", replayed(OLD_ROM, V1="passed", M1="passed"))
+        self.assertEqual(self.checked(), "yes")
+
+    def test_partial_replay_replaces_unbound_snapshot_and_keeps_skipped_results(self):
+        self.tool("chromatic_playtest", {**replayed(OLD_ROM, C1="passed", M1="passed"), "unbound": ["V1"]})
+        self.assertEqual(self.checked(), "V1 did not pass")
+        self.tool("chromatic_playtest", {**replayed(OLD_ROM, C1="passed"), "unbound": [], "unrecorded": ["M1"]})
+        self.assertEqual(self.checked(), "yes")
+        self.tool("chromatic_playtest", {**replayed(OLD_ROM, C1="passed"), "unrecorded": ["M1", "R1"]})
+        self.assertEqual(self.checked(), "R1 did not pass")
+
     def test_missing_or_discarded_results_prevent_a_pass(self):
-        self.tool("chromatic_playtest", {**replayed(OLD_ROM, C1="passed"), "stale": ["M1"], "unbound": ["V1"]})
+        result = replayed(OLD_ROM, C1="passed")
+        result["counts"].update(stale=1, unbound=1)
+        self.tool("chromatic_playtest", {**result, "stale": ["M1"], "unbound": ["V1"]})
+        self.assertIn(
+            "last playtest        1/1 passed (1 stale, 1 unbound)", bench.table(bench.reports(self.home, ids=[SESSION]))
+        )
         self.assertEqual(self.checked(), "M1, V1 did not pass")
         discarded = replayed(OLD_ROM, C1="passed", M1="passed", V1="passed")
         discarded["checks"][0]["notes"] = ["Not kept: the check was bound again or unbound while it ran."]

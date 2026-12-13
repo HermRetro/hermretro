@@ -496,7 +496,8 @@ its last successful `chromatic_project_create` or `chromatic_project_create_blan
 none), whether the chat ended with a final answer, and the tool errors
 by code. The CLI estimates final ROM coverage from replay logs. It needs at least one current result on the
 last good build's SHA-256, and passing or sampled results for all known open checks. F1, when present, must pass.
-Rebinding invalidates the previous result. Only the studio can inspect the plan and manual evidence.
+Rebinding invalidates the previous result. Count gaps named by builds, even if the ROM hash is unchanged.
+Only the studio can inspect the plan and manual evidence.
 Then where it went (`tools/dev/bench_usage.py`), an
 estimate: from each model call's usage in the profile's `logs/agent.log*` (`API call #n: ... in= out= cache= write=`),
 the sources that cost most, each with the calls made to it, the tokens it put into the context and its share of the

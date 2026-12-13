@@ -142,7 +142,7 @@ A failed run does not end the batch. The turn limit is 300 unless the request sa
 - **Incomplete.** A turn that ended well is `finished` only when its game passes the pipeline gate that
   `chromatic_present_game` and `chromatic_build_report` apply and has a nonempty test plan. The driver checks
   `pipeline_state` for a fresh build with passing, sampled or verified results for every open check. F1 applies
-  only when planned. A verified F1 may lack a binding. The game card is not judged. Otherwise
+  only when planned. Manual evidence can still count after unbinding a replay. The game card is not judged. Otherwise
   it is `incomplete`, with that said. The run's time ends before the game is judged.
 - **A fallback.** A turn that Hermes served with one of the profile's fallback routes (the chain of its effective config,
   with providers under their canonical ids), and not the pair asked for, is `failed` with that said: it is not a run of the model picked. Its tokens and cost are kept.

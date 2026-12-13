@@ -309,6 +309,14 @@ class BuildReport(unittest.TestCase):
             hermes_host.on_subagent_stop(child_session_id="child-1")
         self.assertEqual(answer["code"], "PARENT_ONLY")
 
+    def test_the_skill_example_asks_about_the_gate_check(self):
+        guide = Path(__file__).resolve().parents[3] / "skills/game-development/references/tools/handing-over.md"
+        example = guide.read_text().split("`chromatic_build_report {", 1)[1].split("`", 1)[0]
+        self.plan(["M1 | Gate locked at two, open at three | not run"])
+        answer = self.report(json.loads("{" + example))
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["report"]["questions"][0]["check"], "M1")
+
     def test_guided_questions_are_bound_to_real_checks_with_distinct_replies(self):
         question = {
             "check": "Sound",

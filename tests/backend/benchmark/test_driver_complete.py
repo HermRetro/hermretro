@@ -81,7 +81,19 @@ class Complete(unittest.TestCase):
         self.assertFalse(driver._complete(self.batch, self.folder))
         playtest.keep(project, {b["id"]: {**b, "result": "passed"} for b in bindings})
         self.assertTrue(driver._complete(self.batch, self.folder))
+        # Evidence of this ROM can replace an inconclusive replay even if the binding is later removed.
+        visual = next(b for b in bindings if b["id"] == "V1")
+        playtest.keep(project, {"V1": {**visual, "result": "error"}})
+        self.assertFalse(driver._complete(self.batch, self.folder))
+        proof = playtest.verifications(project, plan, hashlib.sha256(rom).hexdigest(), {"V1": str(folder)})
+        playtest.report(project, None, proof)
+        self.assertTrue(driver._complete(self.batch, self.folder))
+        playtest.keep(project, {"V1": {**visual, "result": "failed"}})
+        self.assertFalse(driver._complete(self.batch, self.folder))
+        playtest.keep(project, {"V1": {**visual, "result": "error"}})
         playtest.unbind(project, "V1")
+        self.assertTrue(driver._complete(self.batch, self.folder))
+        path.write_text(path.read_text().replace("Busy scene", "Different scene"))
         self.assertFalse(driver._complete(self.batch, self.folder))
 
     def test_a_game_whose_last_build_passed_f1_is_complete_on_the_real_pipeline(self):

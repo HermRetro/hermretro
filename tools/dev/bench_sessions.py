@@ -181,7 +181,22 @@ def replay_status(events: list[dict], rom: str | None) -> str:
         return "no playtest"
     current = False
     results: dict[str, str | None] = {}
+    unbound: set[str] = set()
     for event in events:
+        # Even partial replays list all unbound IDs. Superseded unbound IDs never appear in retired.
+        plan = event.get("testPlan", event)
+        if "unbound" in plan:
+            pending = {str(key).upper() for key in plan["unbound"]}
+            if "testPlan" in event:
+                pending |= unbound & {"F1"}  # Builds omit F1 from the unbound list.
+            unbound = pending
+            for key in unbound:
+                results.pop(key, None)
+        if "testPlan" in event:
+            for group in ("notRun", "staleResults"):
+                for key in plan.get(group, []):
+                    results[str(key).upper()] = None
+            continue
         if "bound" in event:
             # Bind and unbind replies give a complete snapshot of the remaining bindings.
             results = {key.upper(): results.get(key.upper()) for key in event["bound"] if isinstance(key, str)}
@@ -194,15 +209,18 @@ def replay_status(events: list[dict], rom: str | None) -> str:
             if not isinstance(check, dict) or not check.get("id"):
                 continue
             key = str(check["id"]).upper()
+            unbound.discard(key)
             kept = not any(str(note).startswith("Not kept:") for note in check.get("notes") or [])
             results[key] = check.get("result") if on_rom and kept else None
         for key in event.get("retired", []):
             results.pop(str(key).upper(), None)
-        for group in ("stale", "unbound", "unrecorded"):
-            for key in event.get(group, []):
-                results[str(key).upper()] = None
+        for key in event.get("stale", []):
+            results[str(key).upper()] = None
+        for key in event.get("unrecorded", []):
+            results.setdefault(str(key).upper(), None)
     if not current:
         return "not on the last build"
+    results.update(dict.fromkeys(unbound))
     if not results:
         return "no checks passed"
     if bad := sorted(key for key, result in results.items() if result not in ("passed", "sampled")):

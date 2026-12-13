@@ -57,7 +57,7 @@ the returned `archivePath` (look it up with `chromatic_emulator_recording` actio
   disagrees with the playtest, a `finishRun` not of this ROM); fix them all and send the whole report again.
   `BUILD_FIRST`, `PLAYTEST_FIRST`: as for `chromatic_present_game`; follow `nextStep`, or pass `unfinished` when one
   of its cases applies.
-- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "M1", "text": "Gate locked at two, open at three", "result": "passed"}], "questions": [{"check":"Gate","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
+- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "M1", "text": "Gate locked at two, open at three", "result": "passed"}], "questions": [{"check":"M1","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
 - **More:** [report against the plan](../../../game-planning/SKILL.md#workflow) (step 5),
   [finishable](../../../rom-debugging/SKILL.md#finishable),
   [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed).
