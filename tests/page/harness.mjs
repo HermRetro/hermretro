@@ -1,12 +1,11 @@
 // The page tests' harness: the built desktop/plugin.js (what ships) with the SDK stand-in from sdk-stub.mjs, in jsdom.
-// The bundle keeps module-level state, so each scenario file runs in its own process and sets every precondition it
-// relies on itself.
+// Each scenario gets a fresh jsdom window, sdk-stub module, and plugin bundle instance so module-level state never leaks.
 // The stub's useQuery returns scenario[<query key>] at render time: set it before render(), or rerender after
 // changing it; a function there gets the query's whole key. { liveQueries: [...] } runs the named queries through
 // TanStack Query's real cache. scenario.byMethod[<rpc>] is what a direct host.request call answers.
 // A slot's contributions render in PAGES order (page/pages/index.js), not in the order pages were written.
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -16,6 +15,7 @@ import { findModules, MISSING_HINT } from '../../tools/bundle/node-modules.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const realSetTimeout = globalThis.setTimeout  // settle() waits on the real clock, even while holdTimers() holds timers
+const realClearTimeout = globalThis.clearTimeout
 
 /** The optional node_modules folder after the file's name, absolute: the temp folder links to it, and a relative
  *  link target would be read from inside that folder (so `node tests/page/<file> tools/npm/node_modules` works). */
@@ -28,16 +28,16 @@ export const tabButton = (document, label) =>
 export const selectedPageTab = scope =>
   scope?.querySelector('.cs-tabs [role="tab"][aria-selected="true"]')?.textContent ?? null
 
-async function load(liveQueries, activate) {
+async function prepareWorkspace(needsQueryCore, skipStaleCheck) {
   // Check the local build against page/. An installed bundle can come from a different release.
-  const stale = activate ? [] : staleReasons()
+  const stale = skipStaleCheck ? [] : staleReasons()
 
   if (stale.length) {
     console.error(`${stale.join('\n')}\nRun: node tools/bundle/bundle.mjs`)
     process.exit(1)
   }
 
-  const packages = ['react', 'react-dom', 'jsdom', ...(liveQueries.length ? ['@tanstack/query-core'] : [])]
+  const packages = ['react', 'react-dom', 'jsdom', ...(needsQueryCore ? ['@tanstack/query-core'] : [])]
   const requestedModules = modulesFrom(process.argv)
   const modules = findModules(packages, requestedModules ? [requestedModules] : undefined)
 
@@ -56,66 +56,93 @@ async function load(liveQueries, activate) {
   }
   try {
     symlinkSync(modules, path.join(work, 'node_modules'), 'dir')
-    cpSync(path.join(here, 'sdk-stub.mjs'), path.join(work, 'sdk-stub.mjs'))
-    if (!activate) {
-      const source = readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
-      writeFileSync(path.join(work, 'plugin.mjs'), source.replace(/(['"])@hermes\/plugin-sdk\1/g, "'./sdk-stub.mjs'"))
-    }
-    writeFileSync(path.join(work, 'run.mjs'), `
-      import { JSDOM } from 'jsdom'
-      import { VirtualConsole } from 'jsdom'
-      // An error thrown inside the page (a React event handler, a timer) reaches only jsdom's console: fail on it.
-      const virtualConsole = new VirtualConsole()
-      virtualConsole.forwardTo(console, { jsdomErrors: 'none' })
-      virtualConsole.on('jsdomError', error => {
-        if (/Not implemented/.test(String(error?.message))) return   // canvas and friends: jsdom has none
-        console.error(error); process.exitCode = 1; globalThis.__pageErrors = (globalThis.__pageErrors ?? 0) + 1
-      })
-      const dom = new JSDOM('<!doctype html><div id="root"></div>', { virtualConsole })
-      globalThis.window = dom.window; globalThis.document = dom.window.document
+    writeFileSync(path.join(work, 'deps.mjs'), `
+      import { JSDOM, VirtualConsole } from 'jsdom'
+      const boot = new JSDOM('<!doctype html><div id="root"></div>')
+      globalThis.window = boot.window; globalThis.document = boot.window.document
       globalThis.IS_REACT_ACT_ENVIRONMENT = true
       const { createRoot } = await import('react-dom/client')
-      const { act, useCallback, useEffect, useState, useSyncExternalStore } = await import('react')
-      const { emit, host, scenario } = await import('./sdk-stub.mjs')
-      const liveQueries = ${JSON.stringify(liveQueries)}
-      if (liveQueries.length) {
-        const { notifyManager, QueryClient, QueryObserver } = await import('@tanstack/query-core')
-        const client = new QueryClient()
-        scenario.queryClient = client
-        // Use TanStack's cache, scheduling and subscriptions for the selected queries.
-        scenario.useQuery = options => {
-          if (!liveQueries.includes(options.queryKey[1])) return undefined
-          const defaults = client.defaultQueryOptions({ ...options, _optimisticResults: 'optimistic' })
-          const [observer] = useState(() => new QueryObserver(client, defaults))
-          const result = observer.getOptimisticResult(defaults)
-          const subscribe = useCallback(onChange => {
-            const unsubscribe = observer.subscribe(notifyManager.batchCalls(onChange))
-            observer.updateResult()
-            return unsubscribe
-          }, [observer])
-          useSyncExternalStore(subscribe, () => observer.getCurrentResult())
-          useEffect(() => { observer.setOptions(defaults) }, [observer, defaults])
-          return observer.trackResult(result)
-        }
-      }
-      const plugin = ${Boolean(activate)} ? undefined : (await import('./plugin.mjs')).default
-      export { act, createRoot, dom, emit, host, plugin, scenario }
+      const react = await import('react')
+      const queryCore = ${Boolean(needsQueryCore)} ? await import('@tanstack/query-core') : null
+      boot.window.close()
+      export { createRoot, JSDOM, queryCore, react, VirtualConsole }
     `)
-    return { work, loaded: await import(pathToFileURL(path.join(work, 'run.mjs')).href) }
+    const deps = await import(pathToFileURL(path.join(work, 'deps.mjs')).href)
+    const sdkSource = readFileSync(path.join(here, 'sdk-stub.mjs'), 'utf8')
+    const pluginSource = skipStaleCheck ? null : readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
+    return { work, deps, sdkSource, pluginSource }
   } catch (error) {
     rmSync(work, { recursive: true, force: true })
     throw error
   }
 }
 
+async function loadScenario({ work, deps, sdkSource, pluginSource }, index, liveQueries, activate) {
+  const { createRoot, JSDOM, queryCore, react, VirtualConsole } = deps
+  // An error thrown inside the page (a React event handler, a timer) reaches only jsdom's console: fail on it.
+  const virtualConsole = new VirtualConsole()
+  virtualConsole.forwardTo(console, { jsdomErrors: 'none' })
+  virtualConsole.on('jsdomError', error => {
+    if (/Not implemented/.test(String(error?.message))) return   // canvas and friends: jsdom has none
+    console.error(error); process.exitCode = 1; globalThis.__pageErrors = (globalThis.__pageErrors ?? 0) + 1
+  })
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', { virtualConsole })
+  globalThis.window = dom.window; globalThis.document = dom.window.document
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  globalThis.__pageErrors = 0
+  globalThis.setTimeout = realSetTimeout
+  globalThis.clearTimeout = realClearTimeout
+  const suffix = index === 0 ? '' : `-${index}`
+  const stubFile = `sdk-stub${suffix}.mjs`
+  writeFileSync(path.join(work, stubFile), sdkSource)
+  const { emit, host, scenario } = await import(pathToFileURL(path.join(work, stubFile)).href)
+  if (liveQueries.length) {
+    const { notifyManager, QueryClient, QueryObserver } = queryCore
+    const { useCallback, useEffect, useState, useSyncExternalStore } = react
+    const client = new QueryClient()
+    scenario.queryClient = client
+    // Use TanStack's cache, scheduling and subscriptions for the selected queries.
+    scenario.useQuery = options => {
+      if (!liveQueries.includes(options.queryKey[1])) return undefined
+      const defaults = client.defaultQueryOptions({ ...options, _optimisticResults: 'optimistic' })
+      const [observer] = useState(() => new QueryObserver(client, defaults))
+      const result = observer.getOptimisticResult(defaults)
+      const subscribe = useCallback(onChange => {
+        const unsubscribe = observer.subscribe(notifyManager.batchCalls(onChange))
+        observer.updateResult()
+        return unsubscribe
+      }, [observer])
+      useSyncExternalStore(subscribe, () => observer.getCurrentResult())
+      useEffect(() => { observer.setOptions(defaults) }, [observer, defaults])
+      return observer.trackResult(result)
+    }
+  }
+  let plugin
+  if (!activate) {
+    const pluginFile = `plugin${suffix}.mjs`
+    const source = pluginSource ?? readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
+    writeFileSync(path.join(work, pluginFile), source.replace(/(['"])@hermes\/plugin-sdk\1/g, `'./${stubFile}'`))
+    plugin = (await import(pathToFileURL(path.join(work, pluginFile)).href)).default
+  }
+  return { act: react.act, createRoot, dom, emit, host, plugin, scenario }
+}
+
 async function environment({ act, createRoot, dom, emit, host, plugin, scenario }, activate, work) {
   const registrations = []
   const settingsPages = []
   const intervals = []
+  const disposers = []
+  const pendingTimeouts = new Set()
+  const mountedRoots = new Set()
   const ctx = {
     registerMany: list => registrations.push(...list),
     registerSettingsPage: entry => settingsPages.push(entry),
-    setTimeout: (fn, ms) => { const id = setTimeout(fn, 0); return () => clearTimeout(id) },
+    onDispose: fn => { if (typeof fn === 'function') disposers.push(fn) },
+    setTimeout: (fn, ms) => {
+      const id = setTimeout(() => { pendingTimeouts.delete(id); fn() }, 0)
+      pendingTimeouts.add(id)
+      return () => { pendingTimeouts.delete(id); clearTimeout(id) }
+    },
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return () => { intervals.splice(intervals.findIndex(i => i.fn === fn), 1) } },
     os: { writeClipboard: async value => { scenario.clipboard.push(value); return true }, openExternal: async () => true, revealPath: async path => { scenario.revealed = path; return true } },
     storage: { get: (key, fallback) => scenario.storage[key] ?? fallback, set: (key, value) => { scenario.storage[key] = value } }
@@ -170,8 +197,13 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   const mount = async entry => {
     const node = dom.window.document.createElement('div'); dom.window.document.body.appendChild(node)
     const paneRoot = createRoot(node)
+    mountedRoots.add(paneRoot)
     await act(async () => { paneRoot.render(entry.render()) })
-    return { node, rerender: async () => { await act(async () => { paneRoot.render(entry.render()) }) }, close: async () => { await act(async () => { paneRoot.unmount() }); node.remove() } }
+    return {
+      node,
+      rerender: async () => { await act(async () => { paneRoot.render(entry.render()) }) },
+      close: async () => { mountedRoots.delete(paneRoot); await act(async () => { paneRoot.unmount() }); node.remove() }
+    }
   }
   const shows = (expected, message) => assertShows(text(), expected, message)
   const hides = (expected, message) => assertHides(text(), expected, message)
@@ -214,8 +246,23 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
     scenario.ambient = complete; scenario.routes = []; scenario.byProfile = {}
   }
 
+  const cleanup = async () => {
+    for (const id of pendingTimeouts) realClearTimeout(id)
+    pendingTimeouts.clear()
+    for (const paneRoot of [...mountedRoots]) {
+      mountedRoots.delete(paneRoot)
+      await act(async () => { paneRoot.unmount() })
+    }
+    await act(async () => { root.unmount() })
+    for (const dispose of disposers.splice(0)) dispose()
+    scenario.queryClient?.clear()
+    globalThis.setTimeout = realSetTimeout
+    globalThis.clearTimeout = realClearTimeout
+    dom.window.close()
+  }
+
   return {
-    act, createRoot, dom, emit, host, plugin, scenario, buildScenario, frameAnswersWait,
+    act, createRoot, dom, emit, host, plugin, scenario, buildScenario, frameAnswersWait, cleanup,
     registrations, settingsPages, intervals, ctx, page, root, render, text, shows, hides, heading, WELCOME, headings, click, nav, tab, pageTab, currentTab,
     currentPageTab, settle, button, typeInto, key, mount, checks, check, holdTimers,
     answered, notLoaded, cli, status, doctor, manifest, installAnswer, complete: completeStatus()
@@ -272,27 +319,80 @@ const installAnswer = install => answered({ ok: true, manifest, root: '/h/hermre
 // Every step verified, hardware tools on: the studio as a finished setup reports it.
 const completeStatus = () => status({ hardware_enabled: true, deps: { toolchain_root: '/h/hermretro/.cache/toolchain', device_cli: cli('installed') } })
 
-// Runs one scenario file: a fresh page, then `body(env)`. Prints the checks that ran as JSON and exits 0, or
-// prints the failure and exits 1; either way the last line is '<file>: N passed, M failed'. Exits either way:
-// turns never end in these scenarios, so the page's request polling would keep the process alive.
-export async function runScenario(body, { liveQueries = [], activate } = {}) {
-  const { work, loaded } = await load(liveQueries, activate)
+const GLOBAL_SNAPSHOT_SKIP = new Set(['window', 'document', 'IS_REACT_ACT_ENVIRONMENT', '__pageErrors'])
+
+export function snapshotGlobals() {
+  return { descriptors: Object.getOwnPropertyDescriptors(globalThis), dateNow: Date.now }
+}
+
+export function restoreGlobals(saved) {
+  const { descriptors, dateNow } = saved
+  for (const key of Reflect.ownKeys(globalThis)) {
+    if (GLOBAL_SNAPSHOT_SKIP.has(key) || Object.prototype.hasOwnProperty.call(descriptors, key)) continue
+    try { delete globalThis[key] } catch {}
+  }
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (GLOBAL_SNAPSHOT_SKIP.has(key)) continue
+    const current = Object.getOwnPropertyDescriptor(globalThis, key)
+    const before = descriptors[key]
+    if (!current || current.value !== before.value || current.get !== before.get || current.set !== before.set) {
+      try { Object.defineProperty(globalThis, key, before) } catch {}
+    }
+  }
+  if (Date.now !== dateNow) Date.now = dateNow
+}
+
+// Runs one or more isolated scenarios in a single process, sharing the temp workspace, bundle stale check, and
+// React/jsdom imports while giving each scenario a fresh jsdom window, sdk-stub module, and plugin bundle instance.
+export async function runScenarios(entries, defaults = {}) {
+  const list = entries.map(entry => (typeof entry === 'function' ? { ...defaults, body: entry } : { ...defaults, ...entry }))
+  const needsQueryCore = list.some(item => (item.liveQueries ?? []).length > 0)
+  const skipStaleCheck = list.every(item => Boolean(item.activate))
+  const workspace = await prepareWorkspace(needsQueryCore, skipStaleCheck)
   const file = path.basename(process.argv[1] ?? 'page test')
+  const allChecks = []
   let code = 0
-  let env = null
 
   try {
-    env = await environment(loaded, activate, work)
-    await body(env)
-    if (globalThis.__pageErrors) throw new Error(`${globalThis.__pageErrors} error(s) were thrown inside the page (see above)`)
-    console.log(JSON.stringify({ passed: true, checks: env.checks.length, names: env.checks }, null, 1))
+    for (let index = 0; index < list.length; index += 1) {
+      const { name, body, liveQueries = [], activate } = list[index]
+      const savedGlobals = snapshotGlobals()
+      let env = null
+      let caught = null
+      try {
+        const loaded = await loadScenario(workspace, index, liveQueries, activate)
+        env = await environment(loaded, activate, workspace.work)
+        await body(env)
+      } catch (error) {
+        caught = { error }
+      } finally {
+        if (env) {
+          allChecks.push(...env.checks)
+          await env.cleanup()
+        }
+        restoreGlobals(savedGlobals)
+      }
+      const failure = caught ?? (globalThis.__pageErrors ? { error: new Error(`${globalThis.__pageErrors} error(s) were thrown inside the page (see above)`) } : null)
+      if (failure) {
+        if (name) console.error(`scenario failed: ${name}`)
+        throw failure.error
+      }
+    }
+    console.log(JSON.stringify({ passed: true, checks: allChecks.length, names: allChecks }, null, 1))
   } catch (error) {
     console.error(error)
     code = 1
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(workspace.work, { recursive: true, force: true })
   }
   // Last, so the tail of a long run shows the result (a failure stops the scenario: the rest did not run).
-  console.log(`${file}: ${env?.checks.length ?? 0} passed, ${code} failed`)
+  console.log(`${file}: ${allChecks.length} passed, ${code} failed`)
   process.exit(code)
+}
+
+// Runs one scenario file: a fresh page, then `body(env)`. Prints the checks that ran as JSON and exits 0, or
+// prints the failure and exits 1; either way the last line is '<file>: N passed, M failed'. Exits either way:
+// turns never end in these scenarios, so the page's request polling would keep the process alive.
+export function runScenario(body, { liveQueries = [], activate } = {}) {
+  return runScenarios([{ body, liveQueries, activate }])
 }

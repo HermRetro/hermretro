@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
 
-import { runScenario } from './harness.mjs'
-
 export const statusRpc = 'plugin.hermretro.status'
 export const playerRpc = 'plugin.hermretro.player'
 const buildRpc = 'plugin.hermretro.game_build_status'
@@ -33,8 +31,10 @@ export function startPlayer({ answered, doctor, dom, render, scenario }) {
   return { opens, player, frame, open, fetchPlayer }
 }
 
-export async function checkStatusConfirmation(surface) {
-  await runScenario(async env => {
+export function statusConfirmationScenario(surface) {
+  return {
+    name: `page-${surface.toLowerCase()}-status-confirmation`,
+    async body(env) {
     const { act, answered, buildScenario, check, click, complete, doctor, dom, emit, notLoaded, render, scenario, tab } = env
     buildScenario({ selected: game.id })
     if (surface === 'Emulator') Object.assign(scenario.storage, { page: 'emulator', emulatorGame: game.id })
@@ -151,5 +151,6 @@ export async function checkStatusConfirmation(surface) {
       assert.deepEqual(opens, ['A', 'B'])
     })
     delete globalThis.getComputedStyle
-  })
+    }
+  }
 }
