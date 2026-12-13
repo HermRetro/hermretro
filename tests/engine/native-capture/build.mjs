@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+
+const fixture = fileURLToPath(new URL(".", import.meta.url));
+const src = fileURLToPath(new URL("../../../engine/native/capture/macos/src/", import.meta.url));
+const run = promisify(execFile);
+
+export async function build(folder, universal) {
+  await mkdir(folder);
+  const sources = (await readdir(src)).filter((file) => file.endsWith(".swift")).sort();
+  for (const file of sources) await copyFile(path.join(src, file), path.join(folder, file));
+  await copyFile(path.join(fixture, "Synthetic.swift"), path.join(folder, "Synthetic.swift"));
+  const host = process.arch === "arm64" ? "arm64" : "x86_64";
+  const architectures = universal ? ["arm64", "x86_64"] : [host];
+  const executable = path.join(folder, "capture");
+  for (const arch of architectures) {
+    await run("xcrun", [
+      "swiftc", "-O", "-whole-module-optimization", "-module-name", "Capture",
+      "-target", arch + "-apple-macosx13.0", ...sources, "Synthetic.swift", "-o", universal ? arch : "capture",
+    ], { cwd: folder, timeout: 90000 });
+  }
+  if (universal) {
+    await run("xcrun", ["lipo", "-create", ...architectures, "-output", "capture"], { cwd: folder });
+    const { stdout } = await run("xcrun", ["lipo", "-archs", executable]);
+    assert.deepEqual(stdout.trim().split(/\s+/).sort(), architectures);
+  }
+  const sha256 = createHash("sha256").update(await readFile(executable)).digest("hex");
+  return { executable, sha256 };
+}
+
+export async function decoder(folder) {
+  const executable = path.join(folder, "decode");
+  await run("xcrun", ["swiftc", "-target", (process.arch === "arm64" ? "arm64" : "x86_64") + "-apple-macosx13.0", "-parse-as-library", path.join(fixture, "Decode.swift"), "-o", executable],
+    { timeout: 90000 });
+  return (filename, count, audio = false) =>
+    run(executable, [filename, String(count), audio ? "audio" : "silent"], { timeout: 15000 });
+}

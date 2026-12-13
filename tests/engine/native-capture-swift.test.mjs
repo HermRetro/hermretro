@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { EventEmitter, once } from "node:events";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import { PNG } from "pngjs";
+import { NativeHelperProcess } from "../../engine/src/device-capture/native-helper.js";
+import { NativeCaptureFiles } from "../../engine/src/device-capture/native-files.js";
+import {
+  nativeClockSchema, nativeFatalSchema, nativeFrameReleaseSchema, nativeImageSchema, nativeInventorySchema, nativeStatusSchema,
+} from "../../engine/src/device-capture/native-protocol.js";
+import { readImage } from "../../engine/src/device/native-capture-frames.js";
+import { build, decoder } from "./native-capture/build.mjs";
+
+async function launch(binary, helpers) {
+  const bus = new EventEmitter();
+  const events = [];
+  const helper = await NativeHelperProcess.launch({
+    ...binary,
+    onEvent(event) {
+      events.push(event);
+      bus.emit(event.event, event);
+    },
+  });
+  helpers.push(helper);
+  const files = await NativeCaptureFiles.create(helper.ready.sessionDir);
+  const status = async (action, fields) => nativeStatusSchema.parse(await helper.request(action, fields));
+  const next = async (name) => (await once(bus, name, { signal: AbortSignal.timeout(12000) }))[0];
+  return { helper, files, status, next, events };
+}
+
+async function connect({ helper, status }, audio) {
+  const inventory = nativeInventorySchema.parse(await helper.request("list"));
+  const selection = { videoDeviceId: inventory.videoDevices[0].deviceId };
+  if (audio) selection.audioDeviceId = inventory.audioDevices[0].deviceId;
+  const fields = { inventoryId: inventory.inventoryId, selection, previewFps: 60 };
+  await assert.rejects(helper.request("connect", { ...fields, inventoryId: randomUUID() }));
+  await assert.rejects(helper.request("connect", { ...fields, selection: { videoDeviceId: "default" } }));
+  const connected = await status("connect", fields);
+  assert.equal(connected.connection, "connected");
+  assert.equal(connected.selection.audioDeviceId, selection.audioDeviceId);
+  return connected;
+}
+
+async function images(session, decode) {
+  const { helper, files, status } = session;
+  const frame = nativeImageSchema.parse(await helper.request("live_frame"));
+  const { leaseId } = frame;
+  assert.equal((await status("status")).latestFrame.frameId, frame.frameId);
+  await assert.rejects(helper.request("release_frame", { leaseId: randomUUID() }));
+  await assert.rejects(helper.request("live_frame"));
+  await assert.rejects(helper.request("disconnect"), { code: "FRAME_LEASED" });
+  await files.image(frame);
+  await decode(path.join(files.directory, frame.basename), frame.frameId);
+  const released = nativeFrameReleaseSchema.parse(await helper.request("release_frame", { leaseId }));
+  assert.equal(released.leaseId, leaseId);
+  await assert.rejects(helper.request("release_frame", { leaseId }));
+  const shot = await readImage(session, "screenshot");
+  const { data, width, height } = PNG.sync.read(shot.bytes);
+  assert.deepEqual([width, height], [160, 144]);
+  for (let x = 0; x < width; x++) {
+    const expected = Math.floor(x / 16) === frame.frameId % 10 ? 255 : 0;
+    assert.deepEqual([...data.subarray(x * 4, x * 4 + 4)], [expected, expected, expected, 255]);
+  }
+  const updated = await status("status");
+  assert.ok(updated.latestFrame.frameId > frame.frameId);
+  const preview = await readImage(session, "live_frame");
+  assert.equal(preview.metadata.frameId, updated.latestFrame.frameId);
+}
+
+const mac = { skip: process.platform !== "darwin" && "macOS system encoders required" };
+
+test("Swift helper speaks v1 over stdio and encodes the selected synthetic stream", mac, async (t) => {
+  const old = process.env.TMPDIR;
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "hr-swift-")));
+  process.env.TMPDIR = root;
+  const helpers = [];
+  t.after(async () => {
+    if (old === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = old;
+    try {
+      await Promise.all(helpers.map((helper) => helper.close()));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  const universal = process.env.HERMRETRO_CAPTURE_REPRO === "1";
+  const binary = await build(path.join(root, "first"), universal);
+  if (universal) {
+    const second = await build(path.join(root, "second"), true);
+    assert.equal(second.sha256, binary.sha256);
+    t.diagnostic("Matching universal SHA-256 " + binary.sha256);
+  }
+  for (const input of ["x".repeat(8192), "{}", "{broken}\n"]) {
+    const child = spawnSync(binary.executable, ["--stdio"], { input, encoding: "utf8", timeout: 5000 });
+    assert.equal(child.status, 1);
+    const [ready, fatal] = child.stdout.trim().split("\n").map((line) => JSON.parse(line));
+    assert.equal(nativeFatalSchema.parse(fatal).sessionId, ready.sessionId);
+  }
+  const decode = await decoder(root);
+  const session = await launch(binary, helpers);
+  const { helper, status, events, next, files } = session;
+  assert.equal((await status("permission_status")).permissions.video, "authorized");
+  assert.equal((await status("request_permission", { media: "audio" })).permissions.audio, "authorized");
+  nativeClockSchema.parse(await helper.request("clock"));
+  await assert.rejects(helper.request("screenshot"));
+  await assert.rejects(helper.request("status", { path: "unexpected" }));
+  await assert.rejects(helper.request("unknown"));
+  const connection = await connect(session, true);
+  await images(session, decode);
+  const captureId = randomUUID();
+  await assert.rejects(helper.request("start_recording", { captureId, durationMs: 5001 }));
+  const finished = next("recording_finished");
+  const active = await status("start_recording", { captureId, durationMs: 1000 });
+  assert.equal(active.recording.captureId, captureId);
+  await readImage(session, "screenshot");
+  const { recording } = await finished;
+  assert.equal(recording.state, "complete");
+  assert.equal(recording.reason, "duration");
+  assert.equal(recording.captureId, captureId);
+  assert.equal(recording.streamContinues, true);
+  assert.equal(recording.videoSamples, 30);
+  assert.equal(recording.audioSamples, 30);
+  assert.deepEqual((await status("stop_recording")).recording, recording);
+  assert.equal((await status("disconnect")).connection, "disconnected");
+  const reconnected = await connect(session, false);
+  assert.notEqual(reconnected.latestFrame.connectionId, connection.latestFrame.connectionId);
+  await assert.rejects(helper.request("start_recording", { captureId, durationMs: 1000 }));
+  const firstSample = next("status");
+  await status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
+  await firstSample;
+  const stopped = await status("stop_recording");
+  assert.equal(stopped.connection, "connected");
+  assert.equal(stopped.recording.reason, "stop");
+  assert.equal(stopped.recording.audioSamples, 0);
+  assert.deepEqual(events.at(-1).recording, stopped.recording);
+  await assert.rejects(helper.request("start_recording", { captureId: randomUUID(), durationMs: 1000 }));
+  await helper.close();
+  assert.equal(events.at(-1).event, "closed");
+  assert.equal(events.filter((event) => event.event === "recording_finished").length, 2);
+  for (const clip of [recording, stopped.recording]) {
+    const file = await files.verifiedFile(clip);
+    await file.handle.close();
+    await decode(file.path, clip.videoSamples, clip.audioSamples > 0);
+  }
+
+  for (const reason of ["disconnect", "close", "eof"]) {
+    const end = await launch(binary, helpers);
+    await connect(end, false);
+    const started = end.next("status");
+    await end.status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
+    await started;
+    if (reason === "disconnect") {
+      const result = await end.status("disconnect");
+      assert.equal(result.connection, "disconnected");
+      assert.deepEqual(end.events.at(-1).recording, result.recording);
+    }
+    // A pending command makes close() end stdin without sending a close command.
+    const pending = reason === "eof" ? end.status("permission_status") : undefined;
+    await Promise.all([pending, end.helper.close()]);
+    const receipt = end.events.at(-2).recording;
+    assert.equal(receipt.reason, reason);
+    assert.equal(receipt.state, "complete");
+    assert.equal(receipt.devicesReleased, true);
+    assert.equal(end.events.at(-1).event, "closed");
+    const file = await end.files.verifiedFile(receipt);
+    await file.handle.close();
+  }
+});
