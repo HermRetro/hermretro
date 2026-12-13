@@ -112,11 +112,19 @@ terminal at the repository root after development setup, use an explicit player,
 HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 paired 8
 ```
 
-Set `HERMES_HOME` to the dedicated profile and `HERMES_RUNTIME_PY` to its Hermes runtime Python before
-running. The script checks the profile, builds a temporary candidate and compares it with the pinned
-helper. Each connection and recording requires a fresh Hermes approval. Use `video` for Video Only.
-The hardware target is never launched by the automated suite. Review the printed private directory
-before removing the files. Keep recordings local.
+Before running, create a private temporary root with `mktemp -d` under the system temporary directory.
+Set `HERMRETRO_QUALIFICATION_ROOT` to that directory, `HERMES_HOME` to its `profiles/hermretro` subdirectory
+and `HERMES_RUNTIME_PY` to the absolute path of a Python that imports Hermes. Prepare only that temporary
+profile with hardware enabled. The regular Hermes home is refused. Each connection and recording requires
+a fresh Hermes approval. Use `video` for Video Only. The automated suite never launches the hardware target.
+
+The default run compares the pinned helper with a temporary build. For an interruption trial, append
+`candidate reconnect` or `shipped reconnect` to run just that helper. After the interruption, restore the
+device and confirm readiness in the terminal for a fresh inventory and approval. A denial stops the action.
+The private report records failures, any available receipt, the result of verifying and decoding any
+retained movie, release confirmation and preview counter changes during the measured interval. An
+incomplete recording still fails the comparison. Review the printed private directory before removing
+the files and temporary profile. Keep recordings local.
 
 Check the decoded frame rate, resolution, audio channels, audio end offset, drops and preview gaps.
 Compare callback-to-publication timing only when both helpers report it. Connection acknowledgement

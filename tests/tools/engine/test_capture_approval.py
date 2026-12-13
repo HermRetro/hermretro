@@ -1,6 +1,8 @@
 """Exercise only the comparison's consent bridge. No hardware or real prompts."""
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from tools.engine import capture_approval
@@ -13,6 +15,22 @@ class ManualComparison(unittest.TestCase):
         self.request = {"action": "connect", "selection": {"videoLabel": "Chromatic - Player 01", "audioId": "paired"}}
         self.dialog = self.enterContext(patch.object(capture_approval.subprocess, "check_output"))
         self.dialog.return_value = "once\n"
+
+    def test_profile_must_resolve_inside_the_explicit_temporary_root(self):
+        temporary = Path(self.enterContext(TemporaryDirectory())).resolve()
+        root = temporary / "comparison"
+        real = temporary / ".hermes"
+        suffix = Path("profiles/hermretro")
+        for folder in (root, real):
+            (folder / suffix).mkdir(parents=True)
+        check = capture_approval.check_profile
+        check(root, root / suffix, temporary, real)
+        for selected, profile in [(real, real / suffix), (root, real / suffix), (temporary, root / suffix)]:
+            with self.assertRaises(SystemExit):
+                check(selected, profile, temporary, real)
+        (root / suffix / "config.yaml").symlink_to(real / suffix / "config.yaml")
+        with self.assertRaises(SystemExit):
+            check(root, root / suffix, temporary, real)
 
     def test_disabled_and_unknown_requests_do_not_prompt(self):
         gate = Mock()

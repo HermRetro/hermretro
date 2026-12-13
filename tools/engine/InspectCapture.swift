@@ -56,11 +56,16 @@ enum InspectCapture {
                 guard pts.isFinite else { throw CocoaError(.fileReadCorruptFile) }
                 if let previous {
                     guard pts > previous else { throw CocoaError(.fileReadCorruptFile) }
-                    gap = max(gap, pts - previous)
+                    gap = max(gap, pts - (video ? previous : end))
                 }
                 start = start ?? pts
                 previous = pts
-                end = pts + (sample.duration.isNumeric ? sample.duration.seconds : 0)
+                let rate = report["sampleRate"] as? Double
+                if !video, let rate, rate > 0 {
+                    end = pts + Double(sample.numSamples) / rate
+                } else {
+                    end = pts + (sample.duration.isNumeric ? sample.duration.seconds : 0)
+                }
                 count += sample.numSamples
                 if !video {
                     guard let block = sample.dataBuffer else { throw CocoaError(.fileReadCorruptFile) }
@@ -80,7 +85,7 @@ enum InspectCapture {
             ends.append(end)
             report[video ? "video" : "audio"] = [
                 "samples": Double(count), "startMs": start * 1000, "endMs": end * 1000,
-                "maxGapMs": gap * 1000, "samplesPerSecond": Double(count) / (end - start),
+                (video ? "maxFrameIntervalMs" : "maxGapMs"): gap * 1000, "samplesPerSecond": Double(count) / (end - start),
             ]
         }
         if audio { report["audioEndOffsetMs"] = (ends[1] - ends[0]) * 1000 }

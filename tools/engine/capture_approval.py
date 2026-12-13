@@ -6,15 +6,37 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+
+def check_profile(root: Path, profile: Path, temporary: Path, real_home: Path) -> None:
+    if not root.is_absolute() or not profile.is_absolute():
+        raise SystemExit("Select an explicit temporary root and profile.")
+    root = root.resolve(strict=True)
+    expected = root / "profiles" / "hermretro"
+    temporary = temporary.resolve(strict=True)
+    if (
+        root == temporary
+        or not root.is_relative_to(temporary)
+        or root.is_relative_to(real_home.resolve())
+        or not expected.is_dir()
+        or profile.resolve(strict=True) != expected
+        or expected.resolve(strict=True) != expected
+        or (expected / "config.yaml").is_symlink()
+    ):
+        raise SystemExit("Use a temporary HermRetro profile outside the regular Hermes home.")
 
 
 def main() -> None:
     if sys.platform != "darwin" or not sys.stdin.isatty() or not sys.stdout.isatty() or os.environ.get("CI"):
         raise SystemExit("Manual capture requires an interactive Mac terminal.")
-    home = Path(os.environ.get("HERMES_HOME", "")).resolve()
-    if home.name != "hermretro" or home.parent.name != "profiles":
-        raise SystemExit("Select a dedicated HermRetro profile.")
+    check_profile(
+        Path(os.environ.get("HERMRETRO_QUALIFICATION_ROOT", "")),
+        Path(os.environ.get("HERMES_HOME", "")),
+        Path(tempfile.gettempdir()),
+        Path.home() / ".hermes",
+    )
     from approval.gate import request_tool_approval
     from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
 
