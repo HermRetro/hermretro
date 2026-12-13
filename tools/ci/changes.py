@@ -1,6 +1,8 @@
-"""Does a pull request need the real-engine run (the integration tier)? CI's job `gate` asks, with two revisions.
+"""Select real-engine, comparison and Hermes checks for a pull request from two revisions.
 
     python tools/ci/changes.py OLD NEW     prints engine=true or engine=false for $GITHUB_OUTPUT
+    python tools/ci/changes.py --hermes OLD NEW     prints hermes=scan, hermes=install or hermes=full
+    python tools/ci/changes.py --compare ci|release OLD NEW     prints compare=true or compare=false
 
 A change to plugin.yaml's `version:` line alone does not need the run: the engine run only records the value, its
 parsing is tested by the unit tests (tests/repo/test_version.py) and a changed fingerprint by the update job's check.
@@ -19,6 +21,18 @@ ENGINE = re.compile(
     r"^(backend/|engine/|player/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"
     r"|\.github/(workflows|actions)/|profile/)"
 )
+# Each parallel job already checks its IDs against the manifest. Repeat the entire suite when
+# the grouping, execution or evidence changes. Each workflow defines its own matrix.
+COMPARISON = {
+    "tests/acceptance/broker_acceptance.py",
+    "tests/acceptance/fixture.py",
+    "tools/check/acceptance.py",
+    "tools/check/cli.py",
+    "tools/ci/acceptance_ids.json",
+    "tools/ci/changes.py",
+    "tools/ci/coverage_ids.py",
+    ".github/workflows/integration.yml",
+}
 # The same line tools/releasing/versions.py changes (VERSION_LINE there).
 VERSION_LINE = re.compile(r"^version:[ \t]*[\"']?([^\"'\s#]+)[\"']?.*$")
 
@@ -53,9 +67,64 @@ def needs_engine(old: str, new: str) -> bool:
     return any(ENGINE.match(name) for name in names)
 
 
+def hermes_checks(old: str, new: str) -> str:
+    """Only same-repository PRs can narrow Hermes checks. Every tree still gets the install scan."""
+    # With renames disabled, each raw record is a header and one path. A move includes a deletion.
+    records = git("diff", "--no-renames", "--raw", "-z", old, new).split("\0")
+    if records == [""]:
+        return "full"
+    page = bundle = False
+    for header, name in zip(records[:-1:2], records[1::2], strict=True):
+        before, after, _, _, status = header.split()
+        if (before, after, status) not in {(":000000", "100644", "A"), (":100644", "100644", "M")}:
+            return "full"
+        if not name.isprintable():
+            return "full"
+        if name in {"README.md", "AGENTS.md"} or (
+            name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
+        ):
+            continue
+        if name.startswith("page/") and name.endswith("/README.md"):
+            continue
+        if name.startswith("tests/") and name.endswith((".py", ".test.mjs")):
+            continue
+        if name == "desktop/plugin.js":
+            bundle = True
+            continue
+        if name in {"page/app/rpc-names.js", "page/app/tool-words.js"}:
+            return "full"
+        if name.startswith(("page/pages/", "page/app/", "page/shared/", "page/backgrounds/")) and name.endswith(
+            (".js", ".jsx")
+        ):
+            page = True
+            continue
+        return "full"
+    if bundle and not page:
+        return "full"
+    return "install" if page else "scan"
+
+
+def needs_comparison(workflow: str, names: list[str]) -> bool:
+    paths = COMPARISON | {f".github/workflows/{workflow}.yml"}
+    if workflow == "release":
+        # Only Intel carries adaptive timeout samples across acceptance groups.
+        paths.update({"tools/ci/release_gate.py", "tests/acceptance/progress.py"})
+    return not paths.isdisjoint(names)
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 3 and argv[0] == "--hermes":
+        print(f"hermes={hermes_checks(*argv[1:])}")
+        return 0
+    if len(argv) == 4 and argv[0] == "--compare" and argv[1] in ("ci", "release"):
+        compare = needs_comparison(argv[1], changed(argv[2], argv[3]))
+        print(f"compare={'true' if compare else 'false'}")
+        return 0
     if len(argv) != 2:
-        print("usage: python tools/ci/changes.py OLD NEW\nFIX: pass the two revisions", file=sys.stderr)
+        print(
+            "usage: python tools/ci/changes.py [--hermes | --compare ci|release] OLD NEW\nFIX: pass the two revisions",
+            file=sys.stderr,
+        )
         return 2
     print(f"engine={'true' if needs_engine(*argv) else 'false'}")
     return 0

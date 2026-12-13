@@ -91,6 +91,9 @@ await runScenario(async helpers => {
     const install = [...side.node.querySelectorAll('.cs-rp-bar button')].find(node => node.textContent.includes('Install'))
     assert.ok(install, 'the real Install contribution renders in the tab\u2019s bar'); assert.ok(!install.disabled, 'with hardware on and the game built')
   })
+  check('the emulator tab covers the host artwork with the editor colour', () => {
+    assert.equal(dom.window.getComputedStyle(side.node.querySelector('.cs-side')).background, 'var(--ui-bg-editor)')
+  })
   check('the note appears as a slim line above the player in the tab', () => {
     const note = side.node.querySelector('.cs-side-note')
     assert.ok(note, 'note shown'); assert.match(note.textContent, /Try the double jump on the second ledge\./)

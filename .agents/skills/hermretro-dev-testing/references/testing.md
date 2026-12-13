@@ -131,7 +131,9 @@ reads, well formed and not, and a reviewed plugin event. The capture page's clie
 (`native-client-browser.mjs`: jsdom comes from `tools/npm/` too, with stand-ins for what it leaves out) against
 a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). On macOS the engine suite also
 compiles the synthetic Swift capture helper with Xcode and decodes its generated images, video and audio.
-See `engine/native/capture/README.md` for the separate two-build check and the manual Mac comparison.
+The scaler test checks exact pixels, padded rows, rejected surfaces and generated BT.601 color conversion.
+See `engine/native/capture/README.md` for the separate two-build check, the generated recording benchmark
+(`node tests/engine/native-capture/benchmark.mjs smoke`, `suite` or `endurance`) and the manual Mac comparison.
 The comparison requires an interactive Hermes approval for each hardware action and stays out of tests and CI.
 A C game's build runs a stand-in
 for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one
@@ -207,9 +209,15 @@ for the whole account), and waiting for one was most of a run's time.
 - **Every pull request into `dev`, and every push to `dev`** (`.github/workflows/ci.yml`), on Linux, each in a job of its own
   (checks that share a runner share its four cores, and the unit tests took three times as long beside the page
   tests): the unit and engine tests on Python 3.14 and again on Python 3.11, the bundle, lint and page checks, the
-  install scan with the credential check (apart, so no test of the change can reach the scanner), and with the oldest supported Hermes
-  `plugins validate`, CLI and Desktop Git installs and the update from the newest release.
-  A pull request also updates from its `dev` base (`HEAD^1`). Job `gate` decides whether the
+  install scan with the credential check (apart, so no test of the change can reach the scanner).
+  The oldest supported Hermes runs `plugins validate`, CLI and Desktop Git installs and the update from the
+  newest release. A pull request also updates from its `dev` base (`HEAD^1`).
+  For a pull request from this repository, `tools/ci/changes.py --hermes HEAD^1 HEAD` selects which of these
+  Hermes jobs run. `scan` keeps the isolated scan for contributor documentation and test files. `install` adds
+  clean CLI and Desktop installs for page source changes and their bundle. `full` adds validation and both updates.
+  A deletion, move, symlink, unpaired bundle or unrecognized path keeps full coverage. Forks, pushes and manual
+  runs always use `full`. The gate rejects any missing decision or unexpected skip.
+  Job `gate` decides whether the
   run needs the real engine (for a fork, job `finish` decides: below). A change that breaks only on macOS shows it after the merge (below): for a
   change to `backend/system/`, `backend/setup/`, or to processes, locks, sockets or paths anywhere in the backend,
   run `python tools/dev remote <ssh host>` on a Mac first.
@@ -243,7 +251,10 @@ for the whole account), and waiting for one was most of a run's time.
   keys on input changes and weekly so candidates can read them across branches. Each run's summary page, and the
   step's log, lists the suite's longest stretches (`tools/ci/acceptance_times.py`: the evidence records for each
   check the seconds since the one before it, so work two checks share lands on the first).
-  Pull requests changing the partition, workflow or suite compare the Linux check IDs with the sequential run.
+  On a pull request, `tools/ci/changes.py --compare ci HEAD^1 HEAD` selects an extra sequential Linux run for
+  changes to the suite driver, shared fixture, acceptance runner, CLI argument parser, ID manifest, comparison
+  code or workflows defining the Linux groups. Editing one scenario alone runs all four groups and checks their IDs once.
+  The nightly run exercises the whole suite in order, including interactions between groups.
   Each job saves its IDs and durations for 30 days and incremental progress for 14 days per attempt.
   Failures retain the detailed acceptance report and installer diagnostics separately by attempt.
   Missing, extra, duplicate or skipped IDs fail the job. When changing coverage, update the corresponding group
@@ -303,10 +314,13 @@ for the whole account), and waiting for one was most of a run's time.
   Sunday night (`cold=true`) checks all three toolchains without the cache, while other nights can reuse it. An Intel
   Mac also compares concurrent and serial cold builds of the same games on cold nights. This advisory test
   runs in its own job and checks overlap and ROM hashes. Intel acceptance gets 45 minutes, the others 30 (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
-  `nightly.yml`, `integration.yml` or `.github/actions/hermes/` runs this workflow too (the check named Nightly, not
-  a required one), without the macOS unit tests: the one test of those workflows before they land.
-- **Release qualification** (`release.yml`) has read-only access. A workflow pull request rehearses it, including
-  the whole Intel suite beside the three jobs (`repeat`, `author`, `compiler+play`). All acceptance IDs must match.
+  `nightly.yml` itself runs Nightly without the macOS unit tests. Changes to shared workflows, actions and CI
+  helpers run the release rehearsal instead. A pull request touching both sets of paths runs both workflows.
+  Nightly remains optional on pull requests.
+- **Release qualification** (`release.yml`) has read-only access. Each rehearsal runs three Intel jobs
+  (`repeat`, `author`, `compiler+play`). Within those rehearsals, `tools/ci/changes.py --compare release HEAD^1 HEAD`
+  selects a sequential Intel comparison for the shared paths, Intel timeout tracking in `progress.py`, and the
+  release workflow and its gate in place of the Linux workflow. Every job checks its acceptance IDs even when the comparison is skipped.
   A new automatic rehearsal cancels the previous one on the same pull request. Each candidate push and manual
   retry runs in its own group, so neither can interrupt another run.
   Apple Silicon runs the whole suite. A candidate also needs Linux CI with the exact upgrade baseline and either
@@ -404,8 +418,9 @@ with the `FIX:` line that reruns it.
 
 `tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
 it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tools/ci/hermes_runtime.py`
-in `.github/actions/hermes`): on every pull request into `dev` at `HERMES_REF` (`ci.yml`, the oldest supported Hermes) and
-nightly on Hermes `main`. Locally it needs the Python of your Hermes install, which has Hermes's dependencies:
+in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the oldest supported Hermes) for the
+`full` Hermes checks. Nightly and release qualification run it against the newest Hermes.
+Locally it needs the Python of your Hermes install, which has Hermes's dependencies:
 
 ```sh
 hermes --run-module site | grep site-packages   # the .../venv/lib/python3.X/site-packages line: <venv>/bin/python
@@ -422,7 +437,7 @@ it: the scan job at `HERMES_REF`, the nightly on Hermes `main`. Another Python s
 home of its own. `tests/backend/hermes/test_image_api.py` checks the boundary between the studio page and Hermes image settings. The unit row says how many tests a run skipped (`Ran 1969 tests in
 41.400s (4 processes), 3 skipped`).
 
-CI and nightly also run `tools/ci/build_session_check.py` with that Python. The check starts
+The same jobs that check Hermes names run `tools/ci/build_session_check.py` with that Python. The check starts
 Hermes in a throwaway home, creates untitled Build sessions on the gateway Desktop dials, and checks that the
 sessions are distinct, empty, and on the requested model/provider. One pick is created twice with identical
 parameters, so a gateway that reuses an untitled session for the same route fails on its runtime or stored ID. It

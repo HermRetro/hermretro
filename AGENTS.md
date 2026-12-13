@@ -82,13 +82,18 @@ python tools/dev remote <host>   # the unit tests of this commit on another mach
 ```
 
 The Actions summary previews the affected checks while the existing job rules still apply.
-CI runs the same checks on Linux plus CLI and Desktop Git installs, the update from the newest release and the real-engine run:
-for a pull request when it touches `backend/`, `engine/` or the toolchain, for a push to `dev` always. macOS (Apple
+Linux CI always runs the install scan and credential checks. On same-repository pull requests,
+`tools/ci/changes.py --hermes` can skip Hermes validation and upgrades for page-only changes and also skip
+clean installs for documentation or test changes. Forks and pushes to `dev` keep the full Hermes checks.
+The real engine runs for pull requests touching the backend, engine, player or toolchain and for every push to `dev`. macOS (Apple
 Silicon and Intel) and the newest Hermes run each night and on a release's commit, and on a pull request only when
-it changes relevant workflows, CI helpers or acceptance coverage. The nightly also installs the public GitHub URL anonymously.
+it changes relevant workflows, CI helpers or acceptance coverage. Release qualification rehearses shared workflows
+and actions. Nightly runs on a pull request only for changes to `nightly.yml` itself.
+The scheduled night also installs the public GitHub URL anonymously.
 A new release rehearsal cancels the previous automatic rehearsal of the same pull request. Frozen candidates
 and manual retries run independently. Each acceptance group checks its IDs against `tools/ci/acceptance_ids.json`.
-Update that list with intentional coverage changes. Rehearsals compare parallel and sequential runs.
+Update that list with intentional coverage changes. On pull requests, CI and release rehearsals compare
+parallel and sequential runs when the grouping, runner or coverage checks change.
 The performance report and compiler benchmark are advisory. Qualification checks
 the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use

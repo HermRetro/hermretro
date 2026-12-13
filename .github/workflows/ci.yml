@@ -50,6 +50,10 @@ jobs:
       engine: ${{ steps.needs.outputs.engine }}
       baseline: ${{ steps.base.outputs.sha }}
       compare: ${{ steps.needs.outputs.compare }}
+      # Only take a decision from PR code for a branch in this repository.
+      hermes: >-
+        ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+            && 'full' || steps.hermes.outputs.hermes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,17 +81,20 @@ jobs:
       # A pull request's checkout is its merge commit: the first parent is the base.
       # A push to dev always has the real-engine run, whatever it changed: a newer merge cancels the run before it,
       # so each run covers the commits whose runs never finished. So does a run started by hand.
-      - name: Does this need the real engine?
+      - name: Select Hermes checks
+        id: hermes
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: python3 tools/ci/changes.py --hermes HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+      - name: Select integration checks
         id: needs
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             said=$(python3 tools/ci/changes.py HEAD^1 HEAD)
-            if ! git diff --quiet HEAD^1 HEAD -- tests/acceptance tools/check/acceptance.py tools/ci/{coverage_ids.py,acceptance_ids.json} .github/actions/toolchain .github/workflows/{ci,integration,release}.yml; then
-              echo "compare=true" >> "$GITHUB_OUTPUT"
-            fi
+            python3 tools/ci/changes.py --compare ci HEAD^1 HEAD >> "$GITHUB_OUTPUT"
           else
             said=engine=true
+            echo "compare=false" >> "$GITHUB_OUTPUT"
           fi
           echo "$said"
           # The decision must be there, true or false, or this job fails (and with it All checks pass).
@@ -254,8 +261,8 @@ jobs:
 
   validate:
     name: Hermes validation
-    needs: finish
-    if: ${{ !cancelled() && needs.finish.result != 'failure' }}
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.finish.result != 'failure' && needs.gate.outputs.hermes == 'full' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -299,8 +306,8 @@ jobs:
 
   install:
     name: Clean install
-    needs: finish
-    if: ${{ !cancelled() && needs.finish.result != 'failure' }}
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.finish.result != 'failure' && needs.gate.outputs.hermes != 'scan' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -326,7 +333,7 @@ jobs:
   update:
     name: Update from ${{ needs.gate.outputs.baseline || matrix.from.name }}
     needs: [gate, finish]
-    if: ${{ !cancelled() && needs.finish.result != 'failure' }}
+    if: ${{ !cancelled() && needs.finish.result != 'failure' && needs.gate.outputs.hermes == 'full' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -410,19 +417,27 @@ jobs:
           {
             echo "$RESULTS" | jq -r '"Real engine: \(.finish.outputs.engine // .gate.outputs.engine // "unknown")"'
             echo
+            echo "$RESULTS" | jq -r '"Hermes checks: \(.gate.outputs.hermes // "unknown")"'
+            echo
             echo "| Job | Result |"
             echo "| --- | --- |"
             echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "$RESULTS" | jq -e '
             (if .finish.result == "success" then .finish.outputs.engine else .gate.outputs.engine end) as $engine |
+            .gate.outputs.hermes as $hermes |
             (.gate.outputs.compare == "true") as $compare |
+            ($hermes == "full" or $hermes == "install" or $hermes == "scan") and
+            (.install.result == (if $hermes == "scan" then "skipped" else "success" end)) and
+            (.update.result == (if $hermes == "full" then "success" else "skipped" end)) and
+            (.validate.result == .update.result) and
+            (.gate.outputs.compare == "true" or .gate.outputs.compare == "false") and
             ($engine == "true" or $engine == "false") and
             (.finish.result == "success" or .finish.result == "skipped") and
             (.integration.result == (if $engine == "true" then "success" else "skipped" end)) and
             (.compare.result == (if $compare then "success" else "skipped" end)) and
             (.sequential.result == .compare.result) and
-            (del(.finish, .integration, .sequential, .compare) | all(.[]; .result == "success"))
+            (del(.finish, .integration, .sequential, .compare, .install, .update, .validate) | all(.[]; .result == "success"))
           ' > /dev/null || { echo "FIX: every selected check must have succeeded"; exit 1; }
 
   performance:

@@ -41,12 +41,51 @@ class Changes(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "--quiet", "-m", "change")
 
-    def engine(self, files: dict) -> str:
+    def select(self, files: dict, *args: str) -> str:
         self.commit(files)
-        command = [sys.executable, "-I", str(SCRIPT), self.base, "HEAD"]
+        command = [sys.executable, "-I", str(SCRIPT), *args, self.base, "HEAD"]
         done = subprocess.run(command, cwd=self.repo, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.strip()
+
+    def engine(self, files: dict) -> str:
+        return self.select(files)
+
+    def hermes(self, files: dict) -> str:
+        return self.select(files, "--hermes")
+
+    def test_docs_and_tests_keep_the_scan_and_page_changes_keep_clean_installs(self):
+        self.assertEqual(self.hermes({"page/app/README.md": "notes", "tests/repo/test_example.py": ""}), "hermes=scan")
+        self.assertEqual(
+            self.hermes(
+                {"page/pages/games/view.js": "new", "desktop/plugin.js": "built", "tests/page/view.test.mjs": ""}
+            ),
+            "hermes=install",
+        )
+        self.assertEqual(self.hermes({"backend/library/core.py": ""}), "hermes=full")
+
+    def test_uncertain_inputs_and_shipped_contracts_keep_all_hermes_jobs(self):
+        for name in (
+            "desktop/plugin.js",
+            "skills/game-development/SKILL.md",
+            "plugin.yaml",
+            "page/app/rpc-names.js",
+            "page/app/tool-words.js",
+            "page/frame/player.js",
+            ".github/workflows/ci.yml",
+            "unknown.md",
+            "tests/multiple\nlines.py",
+        ):
+            with self.subTest(name=name):
+                self.base = self.git("rev-parse", "HEAD").strip()
+                self.assertEqual(self.hermes({name: "changed"}), "hermes=full")
+
+    def test_moves_and_links_in_otherwise_eligible_paths_keep_all_hermes_jobs(self):
+        self.git("mv", "page/pages/games/view.js", "page/pages/games/other.js")
+        self.assertEqual(self.hermes({}), "hermes=full")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        (self.repo / "README.md").symlink_to("docs/guide.md")
+        self.assertEqual(self.hermes({}), "hermes=full")
 
     def bumped(self, text: str = "") -> dict:
         return {"plugin.yaml": START["plugin.yaml"].replace("0.0.1", "0.0.2") + text}
@@ -92,6 +131,41 @@ class Changes(unittest.TestCase):
         (self.repo / "docs/moved").mkdir(parents=True)
         self.git("mv", "backend/library/core.py", "docs/moved/core.py")
         self.assertEqual(self.engine({}), "engine=true")
+
+    def test_comparisons_follow_the_partition_and_coverage_for_each_workflow(self):
+        both = {"ci", "release"}
+        for name, expected in (
+            ("tests/acceptance/broker_acceptance.py", both),
+            ("tests/acceptance/fixture.py", both),
+            ("tools/ci/acceptance_ids.json", both),
+            ("tools/ci/coverage_ids.py", both),
+            ("tools/check/acceptance.py", both),
+            ("tools/check/cli.py", both),
+            ("tools/ci/changes.py", both),
+            (".github/workflows/integration.yml", both),
+            (".github/workflows/ci.yml", {"ci"}),
+            (".github/workflows/release.yml", {"release"}),
+            ("tools/ci/release_gate.py", {"release"}),
+            ("tests/acceptance/progress.py", {"release"}),
+            (".github/actions/toolchain/action.yml", set()),
+            ("tools/ci/performance.py", set()),
+            ("tests/acceptance/watches.py", set()),
+        ):
+            with self.subTest(name=name):
+                selected = {w for w in both if changes.needs_comparison(w, ["README.md", name])}
+                self.assertEqual(selected, expected)
+                self.assertTrue(changes.ENGINE.match(name))
+
+    def test_comparison_uses_both_sides_of_moves_and_requires_a_real_base(self):
+        path = "tests/acceptance/fixture.py"
+        self.commit({path: "value = 1\n"})
+        self.git("mv", path, "tests/acceptance/helper.py")
+        self.commit({})
+        for base, expected in (("HEAD^1", "compare=true"), ("0" * 40, "")):
+            command = [sys.executable, "-I", str(SCRIPT), "--compare", "ci", base, "HEAD"]
+            done = subprocess.run(command, cwd=self.repo, capture_output=True, text=True)
+            self.assertEqual(done.returncode == 0, bool(expected), done.stderr)
+            self.assertEqual(done.stdout.strip(), expected)
 
     def test_only_one_version_line_out_and_one_in_counts(self):
         bump = "--- a/plugin.yaml\n+++ b/plugin.yaml\n@@ -2 +2 @@\n-version: 0.0.1\n+version: 0.0.2\n"

@@ -43,11 +43,15 @@ jobs:
       baseline: ${{ steps.refs.outputs.baseline }}
       hermes: ${{ steps.refs.outputs.hermes }}
       apple: ${{ steps.refs.outputs.apple }}
+      compare: ${{ steps.comparison.outputs.compare }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - id: comparison
+        if: github.event_name == 'pull_request'
+        run: python3 tools/ci/changes.py --compare release HEAD^1 HEAD >> "$GITHUB_OUTPUT"
       - id: refs
         shell: bash
         env:
@@ -138,7 +142,8 @@ jobs:
 
   sequential:
     name: Sequential comparison
-    if: github.event_name == 'pull_request'
+    needs: revisions
+    if: needs.revisions.outputs.compare == 'true'
     uses: ./.github/workflows/integration.yml
     with:
       systems: '["macos-15-intel"]'
@@ -162,11 +167,11 @@ jobs:
           echo "FIX: inspect the failed qualification jobs before retrying"
           exit 1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: github.event_name == 'pull_request'
+        if: needs.revisions.outputs.compare == 'true'
         with:
           pattern: coverage-macos-15-intel-*
       - name: Compare Intel acceptance IDs
-        if: github.event_name == 'pull_request'
+        if: needs.revisions.outputs.compare == 'true'
         run: python3 tools/ci/coverage_ids.py macos-15-intel repeat author compiler+play
         env:
           GH_TOKEN: ${{ github.token }}

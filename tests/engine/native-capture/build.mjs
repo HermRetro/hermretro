@@ -14,13 +14,17 @@ export async function build(folder, universal, target = "synthetic") {
   await mkdir(folder);
   const sources = (await readdir(src)).filter((file) => file.endsWith(".swift")).sort();
   for (const file of sources) await copyFile(path.join(src, file), path.join(folder, file));
-  const flags = [];
+  const flags = target === "synthetic" ? ["-D", "SYNTHETIC_CAPTURE"] : [];
   const hardware = path.resolve(src, "../hardware");
   if (target === "hardware") {
     await copyFile(path.join(hardware, "Info.plist"), path.join(folder, "Info.plist"));
     flags.push(...["-sectcreate", "__TEXT", "__info_plist", "Info.plist"].flatMap((arg) => ["-Xlinker", arg]));
   }
-  const entry = target === "hardware" ? hardware : fixture;
+  const entry = { hardware, synthetic: fixture, benchmark: path.join(fixture, "benchmark") }[target];
+  if (target === "benchmark") {
+    await copyFile(path.join(fixture, "Tone.swift"), path.join(folder, "Tone.swift"));
+    sources.push("Tone.swift");
+  }
   for (const file of (await readdir(entry)).sort()) {
     if (!file.endsWith(".swift") || file === "Decode.swift") continue;
     await copyFile(path.join(entry, file), path.join(folder, file));

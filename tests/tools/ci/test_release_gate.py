@@ -81,11 +81,10 @@ class ReleaseGate(unittest.TestCase):
                 with self.subTest(key=key), self.assertRaises(ValueError):
                     evidence({**run, key: value})
 
-    def test_rehearsal_requires_the_sequential_intel_suite_and_no_prior_push(self):
+    def test_rehearsal_requires_the_selected_intel_jobs_and_no_prior_push(self):
         env = {
             "APPLE": "fresh",
             "JOB_SHA": SHA,
-            "RESULTS": json.dumps({"sequential": {"result": "success"}}),
             "GITHUB_RUN_ATTEMPT": "1",
             "GITHUB_RUN_ID": "15",
         }
@@ -94,11 +93,31 @@ class ReleaseGate(unittest.TestCase):
             patch.object(gate, "jobs") as fetch,
             patch.object(gate, "previous_checks") as previous,
         ):
-            fetch.return_value = jobs(gate.required_release("fresh"))
-            with self.assertRaises(ValueError):
+
+            def rehearse(compare, result):
+                outputs = {} if compare is None else {"compare": compare}
+                os.environ["RESULTS"] = json.dumps(
+                    {
+                        "revisions": {"result": "success", "outputs": outputs},
+                        "sequential": {"result": result},
+                    }
+                )
                 gate.ready(OLD, "123/merge", True)
-            fetch.return_value = jobs(gate.required_release("fresh", True))
-            gate.ready(OLD, "123/merge", True)
+
+            fetch.return_value = jobs(gate.required_release("fresh"))
+            rehearse("false", "skipped")
+            for decision, result in (
+                ("true", "success"),  # missing the actual job
+                ("true", "skipped"),
+                ("false", "success"),
+                ("false", "cancelled"),
+                (None, "skipped"),
+                ("unknown", "skipped"),
+            ):
+                with self.subTest(decision=decision, result=result), self.assertRaises(ValueError):
+                    rehearse(decision, result)
+            fetch.return_value = jobs(gate.required_release("fresh", compare=True))
+            rehearse("true", "success")
             previous.assert_not_called()
 
     def test_only_the_previous_published_commit_can_be_the_upgrade_baseline(self):

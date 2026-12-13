@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 db6488a6060d213d5e6d8157159a9c82ffd0379cfa080dd72e973f897251dc58
- * body: sha256 90d7ed459407aa8860f5231ea9fe9a2dfe18b512f4a7a753b3a8c4fe28211615
+ * sources: sha256 25b9e6cf02d1303f0dce57f10b2eaf5446a7e565c48cc56dfd7419a1744b1b7d
+ * body: sha256 4cff853ccdcba868845f0a35944d6682419308d1d5e666f0ce2412da73a00e18
  */
 var _k=Object.defineProperty;var o=(e,t)=>_k(e,"name",{value:t,configurable:!0});import{atom as he,Button as U,Codicon as O,CopyButton as ns,Dialog as ct,DialogContent as dt,DialogFooter as Ut,DialogHeader as it,DialogTitle as at,host as G,Input as Na,ListRow as ym,MessageTextContent as ci,
 PALETTE_AREA as wm,randomUuid as Yn,ROUTES_AREA as vm,SandboxedFrame as km,ScrollArea as Am,SegmentedControl as Sm,SIDEBAR_NAV_AREA as Em,Tip as St,ToolsetConfigPanel as Cm,useQuery as ve,useQueryClient as je,
@@ -3508,57 +3508,59 @@ ground:var(--ui-bg-editor)}
 ist{
 max-height:calc(41px * 8)}}@media(max-height:640px){.cs-opt-list{max-height:calc(41px * 6)}}@container (max-width: 600px){.cs-opt-gear{padding:0 7px}.cs-opt-gear-label{display:none}.cs-opt-box{padding\
 :24px
-16px;width:calc(100% - 24px)}.cs-opt-box h2{font-size:30px}.cs-opt-body.aside{grid-template-columns:minmax(0,1fr)}.cs-opt-row{--cs-opt-mark: 20px;font-size:15px}.cs-opt-row>span{gap:8px}}`;var cv=`.cs-seg button:disabled{opacity:.48;cursor:default}.cs-fr-install{position:relative}.cs-fr-chip,.cs-fr-install section button{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1p\
-x solid var(--ui-stroke-secondary);
-background:var(--ui-bg-editor);color:var(--ui-text-primary);font:600 12px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}.cs-fr-chip:hover,.cs-fr-install section button:hover{border-color:\
-var(--ui-accent)}
-.cs-fr-install section{position:absolute;top:calc(100% + 9px);right:0;box-sizing:border-box;width:min(300px,85cqi);max-height:65svh;overflow:auto;background:var(--ui-bg-editor);border:1px solid var(--\
-ui-stroke-secondary);
-box-shadow:0 12px 28px color-mix(in srgb,black 26%,transparent);padding:16px;display:grid;gap:12px;font-size:13px}.cs-fr-install progress{width:100%;height:6px;accent-color:var(--ui-accent)}.cs-fr-ins\
-tall
-section div{display:flex;justify-content:space-between;gap:8px}.cs-fr-install section span{color:var(--ui-text-tertiary)}.cs-fr-install [data-state=done]{color:var(--ui-green)}.cs-fr-install [data-sta\
-te=running],
-.cs-fr-chip .codicon{color:var(--ui-accent)}.cs-fr-install [data-state=failed],.cs-fr-install p,.cs-fr-chip[data-problem=true]{color:var(--ui-yellow);overflow-wrap:anywhere;margin:0}.cs-refresh{border\
-:0;
-background:transparent;color:var(--ui-text-secondary);cursor:pointer;padding:4px}.cs-top{align-items:center;background:var(--ui-bg-editor);border-bottom:1px solid var(--ui-stroke-tertiary);display:gri\
-d;
-gap:24px;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);padding:14px clamp(16px,3.5cqi,64px);position:sticky;top:0;z-index:10}.cs-brand{all:unset;color:var(--ui-text-primar\
-y);
-cursor:pointer;font:700 18px/.9 ${We};letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}.cs-brand span{color:var(--ui-accent)}.cs-brand:hover span{text-decoration:underline;text-underli\
-ne-offset:4px}
-.cs-brand:focus-visible{outline:2px solid var(--ui-accent);outline-offset:4px}.cs-seg{box-shadow:inset 0 0 0 1px var(--ui-stroke-secondary);display:inline-flex;min-width:0;overflow-x:auto;scrollbar-wi\
-dth:none}
-.cs-seg button{align-items:center;appearance:none;background:transparent;border:0;color:var(--ui-text-tertiary);cursor:pointer;display:inline-flex;font:700 10.5px/1 ${V};gap:7px;letter-spacing:.12em;
-padding:7px 16px;text-transform:uppercase;white-space:nowrap}.cs-seg button+button{box-shadow:inset 1px 0 0 var(--ui-stroke-secondary)}.cs-seg button:hover{background:var(--ui-bg-quaternary);color:var\
-(--ui-text-primary)}
-.cs-seg button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:-2px}.cs-seg button[aria-current]{background:var(--ui-accent);box-shadow:none;color:var(--ui-bg-editor)}.cs-seg button[ar\
-ia-current]:focus-visible{
-outline-color:var(--ui-bg-editor)}.cs-seg .live{background:var(--ui-green);border-radius:50%;box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-green) 25%,transparent);height:6px;width:6px}.cs-seg button\
-[aria-current]
-.live{background:var(--ui-bg-editor);box-shadow:none}.cs-top-start{align-items:center;display:flex;min-width:0}.cs-top-end{align-items:center;display:flex;gap:8px;justify-content:flex-end;justify-self\
-:end;
-margin-right:var(--window-controls-right, 0px)}.cs-pad{display:flex;flex:1;flex-direction:column;gap:28px;isolation:isolate;padding:26px clamp(16px,3.5cqi,64px) 36px;position:relative}.cs-bg{inset:0;o\
-verflow:hidden;
-pointer-events:none;position:absolute;z-index:-1}.cs-bg[hidden]{display:none!important}.cs-pad.flush{gap:0;padding:0}.cs-chip{align-items:center;background:var(--ui-bg-quaternary);color:var(--ui-text-\
-secondary);
-display:inline-flex;font:400 11px/1 ${V};gap:6px;padding:5px 8px;white-space:nowrap}.cs-chip>i{background:var(--ui-text-quaternary);display:block;flex:none;height:6px;width:6px}.cs-chip.good>i{backgro\
-und:var(--ui-green)}
-.cs-chip.warn>i{background:var(--ui-yellow)}.cs-chip.bad>i{background:var(--ui-red)}.cs-chip.accent>i{background:var(--ui-accent)}.cs-tag{font:700 9.5px/1 ${V};letter-spacing:.1em;padding:4px 6px;
-text-transform:uppercase;white-space:nowrap}.cs-tag.good{background:color-mix(in srgb,var(--ui-green) 13%,transparent);color:var(--ui-green)}.cs-tag.warn{background:color-mix(in srgb,var(--ui-yellow) \
-12%,transparent);
-color:var(--ui-yellow)}.cs-tag.bad{background:color-mix(in srgb,var(--ui-red) 13%,transparent);color:var(--ui-red)}.cs-tag.quiet{box-shadow:inset 0 0 0 1px var(--ui-stroke-tertiary);color:var(--ui-tex\
+16px;width:calc(100% - 24px)}.cs-opt-box h2{font-size:30px}.cs-opt-body.aside{grid-template-columns:minmax(0,1fr)}.cs-opt-row{--cs-opt-mark: 20px;font-size:15px}.cs-opt-row>span{gap:8px}}`;var cv=`.cs-studio-scroll,.cs-side{background:var(--ui-bg-editor)}.cs-seg button:disabled{opacity:.48;cursor:default}.cs-fr-install{position:relative}.cs-fr-chip,.cs-fr-install section button{display:\
+flex;align-items:center;
+gap:7px;padding:7px 10px;border:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-editor);color:var(--ui-text-primary);font:600 12px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowra\
+p}
+.cs-fr-chip:hover,.cs-fr-install section button:hover{border-color:var(--ui-accent)}.cs-fr-install section{position:absolute;top:calc(100% + 9px);right:0;box-sizing:border-box;width:min(300px,85cqi);m\
+ax-height:65svh;
+overflow:auto;background:var(--ui-bg-editor);border:1px solid var(--ui-stroke-secondary);box-shadow:0 12px 28px color-mix(in srgb,black 26%,transparent);padding:16px;display:grid;gap:12px;font-size:13\
+px}
+.cs-fr-install progress{width:100%;height:6px;accent-color:var(--ui-accent)}.cs-fr-install section div{display:flex;justify-content:space-between;gap:8px}.cs-fr-install section span{color:var(--ui-tex\
 t-tertiary)}
-.cs-tag.accent{background:var(--ui-bg-secondary);color:var(--ui-accent)}.cs-art{aspect-ratio:3 / 4;background:var(--ui-accent);flex:none;justify-self:center;max-width:440px;pointer-events:none;width:1\
-00%;
--webkit-mask:var(--cs-hermes) center top / contain no-repeat,linear-gradient(currentColor 0 74%,transparent);-webkit-mask-composite:source-in;mask:var(--cs-hermes) center top / contain no-repeat,linea\
-r-gradient(currentColor
-0 74%,transparent);mask-composite:intersect}.cs-page-head{align-items:end;display:grid;gap:16px 28px;grid-template-columns:minmax(0,1fr) auto}.cs-page-head>.cs-col{gap:12px}.cs-tabs{border-bottom:1px \
-solid
-var(--ui-stroke-tertiary);display:flex;gap:4px;margin-top:-10px}.cs-tabs button{appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--ui-text-tertiary);cursor:pointe\
-r;
-font:700 10.5px/1 ${V};letter-spacing:.12em;padding:8px 12px;text-transform:uppercase}.cs-tabs button:hover{color:var(--ui-text-primary)}.cs-tabs button.on{border-bottom-color:var(--ui-accent);color:v\
-ar(--ui-text-primary)}
-.cs-tabs button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}.cs-tab-body{display:contents}`;var dv=`.cs-top-end{align-items:center;gap:10px}.cs-upd{position:relative}.cs-upd-chip{appearance:none;border:0;color:var(--ui-text-primary);cursor:pointer;font-weight:700;letter-spacing:.08em;text-tr\
+.cs-fr-install [data-state=done]{color:var(--ui-green)}.cs-fr-install [data-state=running],.cs-fr-chip .codicon{color:var(--ui-accent)}.cs-fr-install [data-state=failed],.cs-fr-install p,.cs-fr-chip[d\
+ata-problem=true]{
+color:var(--ui-yellow);overflow-wrap:anywhere;margin:0}.cs-refresh{border:0;background:transparent;color:var(--ui-text-secondary);cursor:pointer;padding:4px}.cs-top{align-items:center;background:var(-\
+-ui-bg-editor);
+border-bottom:1px solid var(--ui-stroke-tertiary);display:grid;gap:24px;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);padding:14px clamp(16px,3.5cqi,64px);position:sticky;\
+
+top:0;z-index:10}.cs-brand{all:unset;color:var(--ui-text-primary);cursor:pointer;font:700 18px/.9 ${We};letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}.cs-brand span{color:var(--ui-a\
+ccent)}
+.cs-brand:hover span{text-decoration:underline;text-underline-offset:4px}.cs-brand:focus-visible{outline:2px solid var(--ui-accent);outline-offset:4px}.cs-seg{box-shadow:inset 0 0 0 1px var(--ui-strok\
+e-secondary);
+display:inline-flex;min-width:0;overflow-x:auto;scrollbar-width:none}.cs-seg button{align-items:center;appearance:none;background:transparent;border:0;color:var(--ui-text-tertiary);cursor:pointer;disp\
+lay:inline-flex;
+font:700 10.5px/1 ${V};gap:7px;letter-spacing:.12em;padding:7px 16px;text-transform:uppercase;white-space:nowrap}.cs-seg button+button{box-shadow:inset 1px 0 0 var(--ui-stroke-secondary)}.cs-seg butto\
+n:hover{
+background:var(--ui-bg-quaternary);color:var(--ui-text-primary)}.cs-seg button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:-2px}.cs-seg button[aria-current]{background:var(--ui-acc\
+ent);
+box-shadow:none;color:var(--ui-bg-editor)}.cs-seg button[aria-current]:focus-visible{outline-color:var(--ui-bg-editor)}.cs-seg .live{background:var(--ui-green);border-radius:50%;box-shadow:0 0 0 3px c\
+olor-mix(in
+srgb,var(--ui-green) 25%,transparent);height:6px;width:6px}.cs-seg button[aria-current] .live{background:var(--ui-bg-editor);box-shadow:none}.cs-top-start{align-items:center;display:flex;min-width:0}.\
+cs-top-end{
+align-items:center;display:flex;gap:8px;justify-content:flex-end;justify-self:end;margin-right:var(--window-controls-right, 0px)}.cs-pad{display:flex;flex:1;flex-direction:column;gap:28px;isolation:is\
+olate;
+padding:26px clamp(16px,3.5cqi,64px) 36px;position:relative}.cs-bg{inset:0;overflow:hidden;pointer-events:none;position:absolute;z-index:-1}.cs-bg[hidden]{display:none!important}.cs-pad.flush{gap:0;pa\
+dding:0}
+.cs-chip{align-items:center;background:var(--ui-bg-quaternary);color:var(--ui-text-secondary);display:inline-flex;font:400 11px/1 ${V};gap:6px;padding:5px 8px;white-space:nowrap}.cs-chip>i{background:\
+var(--ui-text-quaternary);
+display:block;flex:none;height:6px;width:6px}.cs-chip.good>i{background:var(--ui-green)}.cs-chip.warn>i{background:var(--ui-yellow)}.cs-chip.bad>i{background:var(--ui-red)}.cs-chip.accent>i{background\
+:var(--ui-accent)}
+.cs-tag{font:700 9.5px/1 ${V};letter-spacing:.1em;padding:4px 6px;text-transform:uppercase;white-space:nowrap}.cs-tag.good{background:color-mix(in srgb,var(--ui-green) 13%,transparent);color:var(--ui-\
+green)}
+.cs-tag.warn{background:color-mix(in srgb,var(--ui-yellow) 12%,transparent);color:var(--ui-yellow)}.cs-tag.bad{background:color-mix(in srgb,var(--ui-red) 13%,transparent);color:var(--ui-red)}.cs-tag.q\
+uiet{
+box-shadow:inset 0 0 0 1px var(--ui-stroke-tertiary);color:var(--ui-text-tertiary)}.cs-tag.accent{background:var(--ui-bg-secondary);color:var(--ui-accent)}.cs-art{aspect-ratio:3 / 4;background:var(--u\
+i-accent);
+flex:none;justify-self:center;max-width:440px;pointer-events:none;width:100%;-webkit-mask:var(--cs-hermes) center top / contain no-repeat,linear-gradient(currentColor 0 74%,transparent);-webkit-mask-c\
+omposite:source-in;
+mask:var(--cs-hermes) center top / contain no-repeat,linear-gradient(currentColor 0 74%,transparent);mask-composite:intersect}.cs-page-head{align-items:end;display:grid;gap:16px 28px;grid-template-col\
+umns:minmax(0,1fr)
+auto}.cs-page-head>.cs-col{gap:12px}.cs-tabs{border-bottom:1px solid var(--ui-stroke-tertiary);display:flex;gap:4px;margin-top:-10px}.cs-tabs button{appearance:none;background:none;border:0;border-bot\
+tom:2px
+solid transparent;color:var(--ui-text-tertiary);cursor:pointer;font:700 10.5px/1 ${V};letter-spacing:.12em;padding:8px 12px;text-transform:uppercase}.cs-tabs button:hover{color:var(--ui-text-primary)}\
+
+.cs-tabs button.on{border-bottom-color:var(--ui-accent);color:var(--ui-text-primary)}.cs-tabs button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}.cs-tab-body{display:contents}`;var dv=`.cs-top-end{align-items:center;gap:10px}.cs-upd{position:relative}.cs-upd-chip{appearance:none;border:0;color:var(--ui-text-primary);cursor:pointer;font-weight:700;letter-spacing:.08em;text-tr\
 ansform:uppercase}
 .cs-upd-chip.accent{background:color-mix(in srgb,var(--ui-accent) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ui-accent) 45%,transparent)}.cs-upd-chip.accent>i{box-shadow:0 0 0\
 
@@ -4568,14 +4570,14 @@ actionsReady:Te,canUseBackend:Oe}),[$e.playerTarget,Te,Oe]),mo=E?null:a(Q1,{back
 j==="build"?j+t.workspace:j)},"page"):J?ne?a(kk,{flow:s,ctx:e},s.data.session):a(fm,{page:nm("build"),shell:gt},"draft"):ue?a(Eu,{flow:s,ctx:e},"first-run"):mo,fo=J?ne?"flush":"build":ue?"cs-fr-pad":jt?
 R.pad??null:null,Er=ee&&ae&&!ue?v.find(Ne=>!Ne.hardware&&!Ne.complete):null,En=jt&&R.OverPlayer?a(R.OverPlayer,{shell:gt},"over"):null,ho=Se.showPlayerStage||Se.frameKey?De?a(Fn,{ctx:e,frameKey:Se.frameKey,
 frameRef:He,game:Se.game,gameError:Se.gameError,onLoad:Se.onFrameLoad,player:Se.player,ready:Se.bridge.frame.ready,stageRef:Se.stageRef,visible:Se.playerVisible,over:En},"player"):Se.onEmulator?a(to,{
-onBring:o(()=>Ct("page"),"onBring"),where:"Playing beside the chat"},"player"):null:null;return a(Am,{className:tn?"h-full cs-opt-lock":"h-full",style:{height:"100%",containerType:"size"},children:m("\
-div",{className:"cs-page","data-page":J?ce:j,inert:s.reconciling||s.awaiting||void 0,style:{visibility:s.reconciling?"hidden":void 0,"--cs-hermes":`url("${F1.hermes}")`,"--cs-cart":Ie?`url("${Ie.cart}\
-")`:void 0},children:[a(Oc,{},"style"),!ue&&a(Ck,{update:we},"update-card"),!ue&&a(Kk,{update:we},"update-dialog"),a(vk,{reset:Bt},"reset-run"),J?a(um,{pages:B.filter(Ne=>["build","games","emulator"].
-includes(Ne.id)),nav:{page:ce},progress:a(Au,{flow:s,onBuild:ne?()=>H(null):null},s.data.operation),onGo:o(Ne=>H(Ne==="emulator"?{session:s.data.session,installation:s.data.installation,owner:s.binding.
-owner,revision:s.binding.revision}:null),"onGo")},"early-nav"):ue?null:a(um,{nav:{page:j,playing:!!(ho&&Se.game&&Se.player.data?.url)},onGo:o(Ne=>{Re(!1),pe(Ne)},"onGo"),onRefresh:re,progress:s.buildReady?
-a(Au,{flow:s},s.data.operation):null,options:{toggle:o(()=>{!Ge&&g.verified&&g.refetch(),Re(Ne=>!Ne)},"toggle"),menu:Ge?a(uk,{ctx:t,onClose:o(()=>Re(!1),"onClose"),studio:{games:Se.gameList,read:oe,ready:Te,
-scope:$e.metadataScope,status:y.data,statusKey:A,steps:v,updateSetup:c,deviceSoftware:zt,reset:Bt}},Sn):null},pages:B,update:we,viaProfile:k},"nav"),m("div",{className:fo?`cs-pad ${fo}`:"cs-pad",inert:tn||
-void 0,children:[a(q1,{ctx:e},"background"),Er?a(vu,{step:Er},"repair"):null,ai,ue?null:ho,!ue&&fo&&ze&&Se.selected&&R.BelowPlayer?a(R.BelowPlayer,{shell:gt,canMovePlayer:fe},"side"):null,!ue&&qe?mo:null,
-fo?null:a(Tg,{ctx:e},"foot")]},"pad")]})})}o(T2,"StudioContents");var Cae={id:q,name:"hermretro",register(e){Bf(e),R1(e),e.registerSettingsPage?.({id:"settings",title:"hermretro",icon:"game",render:o(()=>a(G1,{ctx:e}),"render")}),e.registerMany([{id:"page",area:vm,data:{
+onBring:o(()=>Ct("page"),"onBring"),where:"Playing beside the chat"},"player"):null:null;return a(Am,{className:`h-full cs-studio-scroll${tn?" cs-opt-lock":""}`,style:{height:"100%",containerType:"siz\
+e"},children:m("div",{className:"cs-page","data-page":J?ce:j,inert:s.reconciling||s.awaiting||void 0,style:{visibility:s.reconciling?"hidden":void 0,"--cs-hermes":`url("${F1.hermes}")`,"--cs-cart":Ie?
+`url("${Ie.cart}")`:void 0},children:[a(Oc,{},"style"),!ue&&a(Ck,{update:we},"update-card"),!ue&&a(Kk,{update:we},"update-dialog"),a(vk,{reset:Bt},"reset-run"),J?a(um,{pages:B.filter(Ne=>["build","gam\
+es","emulator"].includes(Ne.id)),nav:{page:ce},progress:a(Au,{flow:s,onBuild:ne?()=>H(null):null},s.data.operation),onGo:o(Ne=>H(Ne==="emulator"?{session:s.data.session,installation:s.data.installation,
+owner:s.binding.owner,revision:s.binding.revision}:null),"onGo")},"early-nav"):ue?null:a(um,{nav:{page:j,playing:!!(ho&&Se.game&&Se.player.data?.url)},onGo:o(Ne=>{Re(!1),pe(Ne)},"onGo"),onRefresh:re,progress:s.
+buildReady?a(Au,{flow:s},s.data.operation):null,options:{toggle:o(()=>{!Ge&&g.verified&&g.refetch(),Re(Ne=>!Ne)},"toggle"),menu:Ge?a(uk,{ctx:t,onClose:o(()=>Re(!1),"onClose"),studio:{games:Se.gameList,
+read:oe,ready:Te,scope:$e.metadataScope,status:y.data,statusKey:A,steps:v,updateSetup:c,deviceSoftware:zt,reset:Bt}},Sn):null},pages:B,update:we,viaProfile:k},"nav"),m("div",{className:fo?`cs-pad ${fo}`:
+"cs-pad",inert:tn||void 0,children:[a(q1,{ctx:e},"background"),Er?a(vu,{step:Er},"repair"):null,ai,ue?null:ho,!ue&&fo&&ze&&Se.selected&&R.BelowPlayer?a(R.BelowPlayer,{shell:gt,canMovePlayer:fe},"side"):
+null,!ue&&qe?mo:null,fo?null:a(Tg,{ctx:e},"foot")]},"pad")]})})}o(T2,"StudioContents");var Cae={id:q,name:"hermretro",register(e){Bf(e),R1(e),e.registerSettingsPage?.({id:"settings",title:"hermretro",icon:"game",render:o(()=>a(G1,{ctx:e}),"render")}),e.registerMany([{id:"page",area:vm,data:{
 path:rs},render:o(()=>a(Tk,{ctx:e}),"render")},{id:"nav",area:Em,order:60,data:{codicon:"game",label:"HermRetro",path:rs}},{id:"open",area:wm,data:{id:`${q}.open`,label:"hermretro: Open",keywords:["ch\
 romatic","modretro","game boy","gbc","gb studio","rom","cartridge"],run:o(()=>G.navigate(rs),"run")}}])}};export{Cae as default};

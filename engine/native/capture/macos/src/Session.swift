@@ -169,6 +169,12 @@ final class Session {
     private func publishIfReady() {
         guard var value = pendingReceipt, connection?.stopping != true else { return }
         pendingReceipt = nil
+        // A device failure can arrive while a size stop is draining.
+        if let problem, value["reason"] as? String == "limit", value["state"] as? String == "complete" {
+            value["state"] = "partial"
+            value["reason"] = "error"
+            value["error"] = problem.payload
+        }
         value["devicesReleased"] = connection == nil
         value["streamContinues"] = connection != nil
         recording = nil
