@@ -1,4 +1,4 @@
-import { useState } from '#sdk'
+import { useEffect, useRef, useState } from '#sdk'
 import { savedDraftModel, saveDraftModel, signedInProviders } from '#app/models/default.js'
 import { bindingCurrent, restartNeeded, RESTART_TO_LOAD } from './route.js'
 import { useProviderCatalog } from './use-provider-catalog.js'
@@ -10,19 +10,21 @@ export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
   const [saveError, setSaveError] = useState('')
   const settings = !request
   const beforeLoad = async current => {
-    setSaveError('')
     if (request && await restartNeeded(binding)) {
       if (current()) setRestart(true)
       return false
     }
     return current()
   }
-  const { catalog, busy, error, manage, invalidate, refresh, beginSave } = useProviderCatalog(binding, {
-    paused: saving || restart, beforeLoad
-  })
+  const { catalog, busy, error, manage, invalidate, refresh } = useProviderCatalog(binding, { paused: restart, beforeLoad })
+
+  // Discovery can continue during Skip. Only a new save or leaving the session retires this reply.
+  const saves = useRef(0)
+  useEffect(() => () => { saves.current++ }, [binding.data.session])
   const save = async pick => {
     if (!bindingCurrent(binding)) return
-    const current = beginSave()
+    const attempt = ++saves.current
+    const current = () => attempt === saves.current
     setSaving(true)
     setSaveError('')
     try {
@@ -52,6 +54,6 @@ export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
     {(saveError || error) && <p role="alert">{saveError || error}</p>}
     {busy && <p role="status">Checking models…</p>}
     <ProviderDefaults saved={savedDraftModel(ctx)} saving={saving} options={signedInProviders(catalog)} catalog={catalog} busy={busy}
-      save={save} settings={settings} refresh={refresh} manage={manage} />
+      save={save} settings={settings} refresh={() => { setSaveError(''); refresh() }} manage={manage} />
   </section>
 }

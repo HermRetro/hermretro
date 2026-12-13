@@ -11,7 +11,6 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
   const [error, setError] = useState('')
   const client = useQueryClient()
   const pending = useRef(null)
-  const saves = useRef(0)
   const session = binding?.data.session
   const ready = binding?.data.studio_route
   const connection = binding?.route?.connectionId ?? ambientConnection()
@@ -25,7 +24,10 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     setBusy(true)
     setError('')
     try {
-      if (beforeLoad && !(await beforeLoad(current))) return
+      if (beforeLoad && !(await beforeLoad(current))) {
+        read.again = false
+        return
+      }
       if (!ready && !refresh) return
       const result = await studioModels(session, refresh)
       if (!current() || !bindingCurrent(binding)) return
@@ -54,14 +56,5 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     return () => { pending.current = null }
   }, [session, ready])
 
-  // The studio can appear during a save. Only leaving this session or a newer save supersedes it.
-  useEffect(() => () => { saves.current++ }, [session])
-  const beginSave = () => {
-    const attempt = ++saves.current
-    pending.current = null
-    setBusy(false)
-    setError('')
-    return () => attempt === saves.current
-  }
-  return { catalog, busy, error, manage, invalidate, refresh: () => load(true), beginSave }
+  return { catalog, busy, error, manage, invalidate, refresh: () => load(true) }
 }

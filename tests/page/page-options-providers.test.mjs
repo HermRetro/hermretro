@@ -88,6 +88,9 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
     assert.equal(refreshCount(), forced + 1)
     assert.ok(row('Refresh models').querySelector('button'))
   })
+  catalog = signedIn
+  await focus()
+  assert.equal(rows()[0], 'returned-plugin: Connected')
   catalog = {}
   await act(async () => row('Refresh models').querySelector('button').click())
   await settle()
