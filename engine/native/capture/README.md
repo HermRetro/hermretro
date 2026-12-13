@@ -121,6 +121,8 @@ a fresh Hermes approval. Use `video` for Video Only. The automated suite never l
 The default run compares the pinned helper with a temporary build. For an interruption trial, append
 `candidate reconnect` or `shipped reconnect` to run just that helper. After the interruption, restore the
 device and confirm readiness in the terminal for a fresh inventory and approval. A denial stops the action.
+Recovery requires a detected interruption, a new connection with verified video and any selected audio,
+and a confirmed disconnect. The original interruption code remains in the report.
 The private report records failures, any available receipt, the result of verifying and decoding any
 retained movie, release confirmation and preview counter changes during the measured interval. An
 incomplete recording still fails the comparison. Review the printed private directory before removing

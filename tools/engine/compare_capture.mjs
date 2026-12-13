@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
-import { mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, watch, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline/promises";
 import path from "node:path";
@@ -78,16 +78,48 @@ function windowStats(before, after) {
   return counts;
 }
 
-async function reconnect(helper, status) {
+// A connection acknowledgement may precede the first usable frame. Wait for
+// publication events in this helper's private directory, with a hard cutoff.
+async function resumedMedia(frames, status, previous) {
+  const initial = await status("status");
+  const initialAudio = initial.source?.audioSamples ?? 0;
+  const signal = AbortSignal.timeout(8000);
+  for await (const change of watch(frames.files.directory, { signal })) {
+    if (!change.filename?.endsWith(".jpg")) continue;
+    const state = await status("status");
+    if (state.lastError) throw Error(state.lastError.message);
+    const latest = state.latestFrame;
+    const samples = state.source?.audioSamples ?? 0;
+    if (
+      state.connection !== "connected" ||
+      !latest?.connectionId ||
+      latest.connectionId === previous ||
+      latest.frameId === initial.latestFrame?.frameId ||
+      (audio && samples <= initialAudio)
+    )
+      continue;
+    const { metadata } = await readImage(frames, "live_frame");
+    if (metadata.connectionId !== latest.connectionId) throw Error("Connection changed during frame verification.");
+    return { connectionId: metadata.connectionId, frameId: metadata.frameId, audioSamples: samples - initialAudio };
+  }
+  throw Error("No fresh media after reconnect.");
+}
+
+async function reconnect(frames, status, report, previous) {
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const answer = await terminal.question("Press Return after reconnecting the Chromatic, or type n to stop. ", {
       signal: AbortSignal.timeout(90000),
     });
-    if (answer !== "") return "skipped";
-    await connect(helper, status);
-    await status("disconnect");
-    return "released";
+    if (answer !== "") throw Error("Reconnect skipped.");
+    const recovery = (report.reconnect = {});
+    recovery.connectReplyMs = await connect(frames.helper, status);
+    try {
+      recovery.media = await resumedMedia(frames, status, previous);
+    } finally {
+      recovery.disconnect = (await status("disconnect")).connection;
+    }
+    if (recovery.disconnect !== "disconnected") throw Error("Release after reconnect was not confirmed.");
   } finally {
     terminal.close();
   }
@@ -123,6 +155,8 @@ async function measure(helper, bus, report) {
   });
   report.intervalMs = performance.now() - start;
   report.connection = end?.connection;
+  report.lastError = end?.lastError;
+  report.interrupted = end?.connection === "disconnected" && Boolean(end.lastError || recording.reason === "error");
   report.format = end?.videoFormat ?? before.videoFormat;
   report.preview = windowStats(before.previewStats, end?.previewStats);
   if (recording.basename) {
@@ -134,8 +168,13 @@ async function measure(helper, bus, report) {
       report.fileError = error.message;
     }
   }
-  if (end?.connection === "connected") await status("disconnect");
-  if (retry) report.reconnect = await reconnect(helper, status);
+  if (end?.connection === "connected") report.manualDisconnect = (await status("disconnect")).connection;
+  if (retry) {
+    if (!report.interrupted) throw Error("No interruption observed during recording.");
+    const previous = before.latestFrame?.connectionId;
+    if (!previous) throw Error("Cannot verify a new connection without the original frame identity.");
+    await reconnect(frames, status, report, previous);
+  }
 }
 
 async function compare(name, launch) {
