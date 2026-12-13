@@ -173,7 +173,7 @@ function SharePanel({ ctx, game, close, opener }) {
         setReport(old => old && { ...old, review: null })
         return
       }
-      // Only a definite account result can replace the sign-in panel and its live device code.
+      // Only a definite account result can replace the sign-in panel.
       if (github && answer.blocking?.some(setupProblem)) setNeedsSignIn(true)
       else if (github && answer.github?.signedIn) setNeedsSignIn(false)
       setReport(answer)

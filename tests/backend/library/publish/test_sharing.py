@@ -258,24 +258,12 @@ class Sharing(PublishBase):
         self.assertEqual(answer["code"], "REVIEW_CHANGED")
         self.assertEqual(self.refs(), {})
 
-    def test_setup_does_not_keep_fallback_credentials(self):
-        import tempfile
-
-        login = github_setup.Login()
-        with (
-            tempfile.TemporaryDirectory(dir=self.home.base) as folder,
-            mock.patch.object(github_setup, "config", return_value=Path(folder) / "config"),
-        ):
-            temp = tempfile.TemporaryDirectory(dir=folder)
-            hosts = Path(temp.name) / "hosts.yml"
-            hosts.write_text("github.com:\n    oauth_token: example\n")
-            process = mock.Mock(stdout=io.StringIO("First copy your one-time code: TEST-CODE\n"))
-            process.wait.return_value = 0
-            login._finish(process, temp)
-            self.assertFalse(hosts.exists())
-            self.assertFalse(github_setup.config().exists())
-            self.assertIsNone(login.state()["userCode"])
-            self.assertIn("keyring", login.state()["error"])
+    def test_sign_in_is_left_to_the_cli(self):
+        with mock.patch("backend.hermes.host.serves_studio", return_value=True):
+            status = share_rpcs.rpc_game_share_setup(None)({"action": "status"})
+            self.assertIn("auth login --hostname github.com", status["loginCommand"])
+            for action in ("login", "loginStatus", "cancelLogin"):
+                self.assertFalse(share_rpcs.rpc_game_share_setup(None)({"action": action})["ok"])
 
     def test_project_with_mixed_descriptors_is_never_guessed(self):
         (self.root / "gbdk.json").write_text("{}")

@@ -2,8 +2,11 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from backend.catalog.install import install_locks
+from backend.library.publish import publish_git
+
+from backend.catalog.install import install_locks, install_github
 from backend.library.publish import publish_game
 from backend.catalog.publish import publish_github
 from tests.backend.library.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
@@ -11,12 +14,142 @@ from tests.support import isolated_home
 
 
 class Identity(PublishBase):
-    def test_the_account_is_read_once_with_its_own_token(self):
+    def test_only_public_account_details_are_returned(self):
         account = publish_github.identity()
         self.assertEqual((account.id, account.login, account.name), (4242, "pixel-maker", "Pixel Maker"))
         self.assertEqual(account.email, "4242+pixel-maker@users.noreply.github.com")
-        self.assertNotIn(TOKEN, repr(account))
+        self.assertFalse(hasattr(account, "token"))
         self.assertEqual(account.public(), {"installed": True, "signedIn": True, **ACCOUNT})
+
+    def test_named_login_searches_after_a_failed_default_and_preserves_failure(self):
+        account = publish_github.identity()
+        failed = publish_github.GitHubError("GITHUB_UNAVAILABLE", "unavailable", status=403)
+        missing = publish_github.GitHubError("GH_SIGNED_OUT", "signed out")
+        with mock.patch.object(publish_github.github_setup, "config", return_value=self.home.base):
+            with mock.patch.object(publish_github, "_viewer", side_effect=[failed, account]):
+                self.assertEqual(publish_github.identity(account.login), account)
+            for first in (missing, failed):
+                with mock.patch.object(publish_github, "_viewer", side_effect=[first, missing]):
+                    with self.assertRaises(publish_github.GitHubError) as caught:
+                        publish_github.identity("inactive")
+                    self.assertEqual(caught.exception.code, first.code)
+
+    def test_output_bound_stops_a_running_download(self):
+        import sys
+
+        child = "import os, signal; os.write(1, b'x' * 1024); signal.pause()"
+        with mock.patch.object(publish_github, "TIMEOUT", 3), self.assertRaises(publish_github.GitHubError) as caught:
+            publish_github._run(sys.executable, ["-c", child], False, limit=32)
+        self.assertEqual(caught.exception.code, "TOO_BIG")
+
+    def test_private_folder_link_only_retries_a_missing_commit(self):
+        source = install_github.Source("https://github.com/a/b.git", tree="feature/demo/Space")
+        first = "repos/a/b/commits/feature%2Fdemo%2FSpace?per_page=1"
+        shorter = "repos/a/b/commits/feature%2Fdemo?per_page=1"
+        self.fixture["api"][shorter] = {"status": 200, "body": {"sha": "b" * 40}}
+        with install_github.account("pixel-maker"):
+            self.fixture["api"][first] = {"status": 422, "body": {"message": "Validation Failed"}}
+            self.write_fixture()
+            with self.assertRaises(install_github.SourceError):
+                install_github.settle(source)
+            self.fixture["api"][first]["body"]["message"] = "No commit found for SHA: feature/demo/Space"
+            self.write_fixture()
+            chosen = install_github.settle(source)
+            self.assertEqual((chosen.ref, chosen.subdir), ("feature/demo", "Space"))
+        with self.assertRaises(publish_github.GitHubError) as caught:
+            publish_github.preview(publish_github.identity(), shorter, 32)
+        self.assertEqual(caught.exception.code, "TOO_BIG")
+
+    def test_private_ref_lookup_preserves_http_errors(self):
+        account = publish_github.identity()
+        for status, code in ((404, "GITHUB_ACCESS"), (503, "GITHUB_UNAVAILABLE")):
+            self.fixture["api"]["repos/some/repo"] = {"status": status}
+            self.write_fixture()
+            with self.assertRaises(publish_github.GitHubError) as caught:
+                publish_github.preview(account, "repos/some/repo", 4096)
+            self.assertEqual((caught.exception.status, caught.exception.code), (status, code))
+
+    def test_account_recheck_failure_is_a_publish_refusal(self):
+        error = publish_github.GitHubError("GITHUB_UNAVAILABLE", "unavailable", status=403, retry_after=45)
+        with mock.patch.object(publish_github, "checked_cli", side_effect=error):
+            answer = self.call(action="check")
+        self.assertEqual(answer["blocking"][0]["code"], error.code)
+        self.assertEqual(answer["blocking"][0]["retryAfter"], 45)
+
+    def test_older_cli_configuration_remains_separate(self):
+        account = publish_github.identity()
+        other = publish_github.Identity(99, "other", "Other", "user-99", True)
+        with (
+            mock.patch.object(publish_github.github_setup, "config", return_value=self.home.base),
+            mock.patch.object(publish_github, "_viewer", side_effect=lambda gh, managed: other if managed else account),
+        ):
+            self.assertEqual(publish_github.accounts(), [account.login, other.login])
+            self.assertEqual(publish_github.identity("other"), other)
+            env = publish_github.environment_for(other.managed, {"GH_TOKEN": TOKEN, "GH_DEBUG": "api"})
+            self.assertEqual(env["GH_CONFIG_DIR"], str(self.home.base))
+            self.assertNotIn("GH_TOKEN", env)
+            self.assertNotIn("GH_DEBUG", env)
+
+    def test_no_login_files_or_raw_token_commands_in_publishing(self):
+        root = Path(__file__).resolve().parents[4]
+        for folder in ("backend/catalog/publish", "backend/catalog/install", "backend/library/publish"):
+            for file in (root / folder).glob("*.py"):
+                self.assertNotRegex(
+                    file.read_text(),
+                    r"""hosts[.]yml|oauth_token|["']auth["'],\s*["']token["']|extraheader""",
+                    str(file),
+                )
+
+    def test_inactive_login_and_changed_viewer_are_never_substituted(self):
+        with self.assertRaisesRegex(publish_github.GitHubError, "Activate"):
+            publish_github.identity("someone-else")
+        account = publish_github.identity()
+        self.fixture["api"]["user"]["body"]["id"] += 1
+        self.write_fixture()
+        with self.assertRaisesRegex(publish_github.GitHubError, "changed"):
+            publish_github.create(account, REPO)
+        with self.assertRaisesRegex(publish_github.GitHubError, "changed"):
+            publish_github.preview(account, "repos/test/item", 100)
+        with self.assertRaisesRegex(publish_git.PublishGitError, "changed"):
+            publish_git.remote_refs("https://github.com/example/project.git", account)
+        self.assertTrue(all(call["args"][-1] == "user" for call in self.gh_calls()))
+
+    def test_creation_binds_owner_in_the_mutation(self):
+        account = publish_github.identity()
+        created = {"databaseId": 77, "nameWithOwner": REPO, "visibility": "PUBLIC", "owner": {"id": account.node_id}}
+        response = {"data": {"createRepository": {"repository": created}}}
+        with (
+            mock.patch.object(publish_github, "_viewer", return_value=account),
+            mock.patch.object(publish_github, "_api", return_value=(200, {}, response)) as api,
+        ):
+            self.assertEqual(publish_github.create(account, REPO), 77)
+            self.assertEqual(api.call_args.args[1], "graphql")
+            self.assertEqual(api.call_args.kwargs["body"]["variables"]["input"]["ownerId"], "user-4242")
+            created["owner"]["id"] = "different"
+            with self.assertRaisesRegex(publish_github.GitHubError, "Check whether"):
+                publish_github.create(account, REPO)
+
+    def test_git_requests_only_the_reviewed_login_with_the_cli_helper(self):
+        account = publish_github.identity()
+        with mock.patch.object(publish_git.install_git, "run_command", return_value=(0, "", "")) as run:
+            publish_git.remote_refs("https://github.com/example/project.git", account)
+        args, _, env, *_ = run.call_args.args
+        self.assertIn("credential.https://github.com.username=pixel-maker", args)
+        self.assertIn(
+            "credential.https://github.com.helper=!" + publish_github.find_gh() + " auth git-credential", args
+        )
+        self.assertIn("http.followRedirects=false", args)
+        self.assertFalse(set(env).intersection(publish_github.TOKEN_VARIABLES))
+
+    def test_private_preview_discarded_when_active_account_changes(self):
+        account = publish_github.identity()
+        other = publish_github.Identity(99, "other", "Other", "user-99", False)
+        with (
+            mock.patch.object(publish_github, "_viewer", side_effect=[account, other]),
+            mock.patch.object(publish_github, "_run", return_value=(0, b"archive", "")),
+        ):
+            with self.assertRaisesRegex(publish_github.GitHubError, "changed"):
+                publish_github.preview(account, "repos/example/project/zipball/main", 100, archive=True)
 
     def test_an_account_gh_cannot_vouch_for_is_refused(self):
         for body, code in (
@@ -72,7 +205,7 @@ class Names(unittest.TestCase):
             self.assertIsNone(publish_github.clean_name(bad), bad)
 
     def test_errors_never_carry_a_token(self):
-        text = publish_github.scrub(f"fatal: {TOKEN} and ghp_{'a' * 36} refused", TOKEN)
+        text = publish_github.scrub(f"fatal: {TOKEN} and ghp_{'a' * 36} refused")
         self.assertNotIn(TOKEN, text)
         self.assertNotIn("ghp_", text)
 

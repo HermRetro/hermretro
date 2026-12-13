@@ -118,4 +118,29 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
     assert.doesNotMatch(history.textContent, /Original source unavailable/)
   })
   await reopened.close()
+
+  scenario.contributions = answered({ ok: true, setup: true, events: [], pulls: [] })
+  const actions = []
+  let accounts = []
+  scenario.contributionSetup = { ...answered({ ok: true, gh: true, accounts }), refetch: async () => {
+    actions.push('status')
+    return answered({ ok: true, gh: true, accounts })
+  } }
+  scenario.byMethod['plugin.hermretro.game_contributions'] = ({ action }) => {
+    if (action) actions.push(action)
+    return { ok: true }
+  }
+  const connecting = await mount(page)
+  await settle()
+  await click('Check GitHub sign-in', connecting.node)
+  await settle()
+  check('a signed-out check keeps setup open', () => {
+    assert.deepEqual(actions, ['status'])
+    assert.match(connecting.node.textContent, /gh auth login/)
+  })
+  accounts = ['player']
+  await click('Check GitHub sign-in', connecting.node)
+  await settle()
+  check('an active CLI account completes setup', () => assert.deepEqual(actions, ['status', 'status', 'connected']))
+  await connecting.close()
 })

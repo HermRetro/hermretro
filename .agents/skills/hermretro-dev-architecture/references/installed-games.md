@@ -44,7 +44,7 @@ has `replaced` (`{ id, deleted }`: the game it replaced and the chats deleted wi
 something, `warning`. Each failure is `{ ok: false, code, error }`, and the page shows `error` as it is.
 
 - **Local import** sends `game_inspect` chunks under one request id and increasing sequence number, then `files` to
-  preview or `discard` to abandon. A request with `action: accounts` lists signed-in logins. A GitHub preview uses only the named `account`. Confirmation of
+  preview or `discard` to abandon. A request with `action: accounts` lists active CLI logins. A GitHub preview uses only the named `account`. Confirmation of
   either requires cached bytes. A storage failure returns `PREVIEW_UNAVAILABLE` before confirmation.
   The new page uses `previewLink`, `reviewedSource` and `updateId` in place of the old `link`, `source` and `id`
   so a gateway still running the old account retry logic rejects these requests. Source can have no ROM. An explicit `reviewedMode` permits a change of contents.

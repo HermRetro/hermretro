@@ -439,8 +439,12 @@ The Games and Build Share buttons use `game_share` and `game_share_setup`. The m
 registered game can use `chromatic_game_publish`. Local preview/export needs no Git installation, network,
 account or agent. Check/push uses Git and the official GitHub CLI. A signed-in account is verified with GitHub.
 The setup RPC offers a pinned, digest-checked CLI in the local tools cache and the OS installer for Git.
-Interactive sign-in is user initiated. Only the device code reaches the page. Keep keyring-backed CLI configuration
-and discard the temporary configuration if the CLI falls back to plaintext.
+Sign in directly with the CLI. Only its active account in each configuration is available, including the
+older studio CLI configuration. Activate an inactive account with the CLI before selecting it. HermRetro
+never changes the active login. Creation explicitly targets the reviewed owner's GitHub node ID. Git uses
+the CLI helper for github.com with the reviewed username. CLI requests recheck the public account ID
+around private downloads and contribution requests. Independent CLI processes cannot lock out a concurrent
+account switch. Avoid switching during a request. A mismatch stops further work and requires a new review.
 
 - Under the game identity lock, `publish_copy.snapshot` reads the entire native project under its folder lock.
   `package.prepare` verifies the original ROM against the cartridge, card checksum and last build's source digest

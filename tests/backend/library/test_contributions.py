@@ -103,11 +103,7 @@ class Contributions(CPayload):
         self.enterContext(patch.object(service, "session_of", return_value="chat"))
         self.enterContext(patch.object(monitor, "schedule"))
         self.enterContext(patch.object(github, "api", self.remote.api))
-        self.enterContext(
-            patch.object(
-                publish_github, "identity", return_value=SimpleNamespace(id=2, login="reader", token="fixture")
-            )
-        )
+        self.enterContext(patch.object(publish_github, "identity", return_value=SimpleNamespace(id=2, login="reader")))
 
     def draft(self, **opts):
         service.propose(self.root, {**PREVIEW, **opts}, "chat")

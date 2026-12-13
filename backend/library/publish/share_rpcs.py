@@ -1,5 +1,7 @@
 """Studio-only sharing. Job admission consumes the review once, including across retries."""
 
+import shlex
+
 from ...hermes import host
 from ...hermes.declare import rpc
 from ...catalog import github_setup, licence, publish_github
@@ -53,11 +55,13 @@ def rpc_game_share_setup(params: dict) -> dict:
 
     action = params.get("action")
     if action == "status":
+        gh = publish_github.find_gh()
         return {
             "ok": True,
             "git": bool(github_setup.git()),
             "installer": bool(github_setup.git_installer()),
-            "gh": bool(publish_github.find_gh()),
+            "gh": bool(gh),
+            "loginCommand": shlex.join([gh, "auth", "login", "--hostname", "github.com", "--web"]) if gh else None,
             "accounts": publish_github.accounts(),
             "version": github_setup.VERSION,
         }
@@ -73,8 +77,4 @@ def rpc_game_share_setup(params: dict) -> dict:
             return {"ok": True}
 
         return started(request_id(params), {"kind": action, "game": game}, run, lambda: game_root(game))
-    if action == "login" and (gh := publish_github.find_gh()):
-        github_setup.login.start(gh)
-    if action in ("login", "loginStatus", "cancelLogin"):
-        return {"ok": True, **github_setup.login.state(action == "cancelLogin")}
     return bad("Choose a setup step.")

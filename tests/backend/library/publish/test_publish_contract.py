@@ -14,6 +14,7 @@ EXPECTED_CODES = {
     "REVIEW_REQUIRED",
     "BAD_RECORD",
     "GAME_CHAT_ONLY",
+    "GH_INACTIVE",
     "GH_MISSING",
     "GH_SIGNED_OUT",
     "GIT",

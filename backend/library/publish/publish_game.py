@@ -140,7 +140,7 @@ def check(root: Path, game, options: Options, scope=(), *, review=None, job=None
         if record and not old_files and not blocking and destination.get("old"):
             old_files = _git(
                 lambda: publish_git.previous_blobs(
-                    work, publish_git.remote_url(destination["fullName"]), account.token, destination["old"]
+                    work, publish_git.remote_url(destination["fullName"]), account, destination["old"]
                 )
             )
             compared = {name: publish_git.blob_id((copy / name).read_bytes()) for name in files}
@@ -250,7 +250,7 @@ def _destination(account, plan: Plan, record: dict | None) -> tuple[dict, list[d
     problems = []
     if plan.repo.split("/")[0].lower() != account.login.lower():
         problems.append(_finding("OTHER_ACCOUNT", "", f"{plan.repo} is not a repository of {account.login}."))
-    found = publish_github.repository(account, plan.repo, expected_id=(record or {}).get("repoId"))
+    found = _github(lambda: publish_github.repository(account, plan.repo, expected_id=(record or {}).get("repoId")))
     state = found["state"]
     if state == "missing":
         gone = [_finding("REPO_GONE", "", f"{plan.repo} no longer exists.")] if record else []
@@ -260,7 +260,7 @@ def _destination(account, plan: Plan, record: dict | None) -> tuple[dict, list[d
         text = f"GitHub did not say whether {plan.repo} exists."
         return {"state": state, **details}, [*problems, _finding("REPO_UNKNOWN", "", text, **details)]
     branch = found["defaultBranch"]
-    refs = _git(lambda: publish_git.remote_refs(publish_git.remote_url(found["fullName"]), account.token))
+    refs = _git(lambda: publish_git.remote_refs(publish_git.remote_url(found["fullName"]), account))
     old = refs.get(f"refs/heads/{branch}") if record else None
     info = {"state": "occupied" if refs else "empty", "fullName": found["fullName"], "url": found["url"],
             "id": found["id"], "branch": branch, "old": old, "available": not refs}  # fmt: skip
@@ -301,7 +301,7 @@ def _upload(
     url = publish_git.remote_url(destination["fullName"])
     made = _git(
         lambda: publish_git.commit(
-            work, copy, names, parent=destination["old"], url=url, token=account.token,
+            work, copy, names, parent=destination["old"], url=url, account=account,
             author=(account.name, account.email), message=_message(copy, plan),
         )
     )  # fmt: skip
@@ -322,7 +322,7 @@ def _upload(
     }
     release.record_pending(root, pending)
     try:
-        publish_git.push(work, url, account.token, commit=made, branch=pending["branch"], tag=plan.tag,
+        publish_git.push(work, url, account, commit=made, branch=pending["branch"], tag=plan.tag,
                          old=pending["old"])  # fmt: skip
     except publish_git.PublishGitError as error:
         _settle(root, account, failed=error)  # finished, or raises what is known of the push

@@ -88,7 +88,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   await click('Review files (99)', panel())
   check('a signed-out user can inspect files before selecting an account', () => {
     assert.match(panel().textContent, /src\/level98\.c/)
-    assert.match(panel().textContent, /Sign in with GitHub CLI/)
+    assert.match(panel().textContent, /Check GitHub sign-in/)
     assert.equal(calls.at(-1), 'review')
   })
   check('sign-in keeps game errors visible and leaves the account prompt to setup', () => {
@@ -152,7 +152,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   await settle()
   check('before sign-in the public history notice precedes the expanded list of removed files', () => {
     const text = panel().textContent
-    assert.match(text, /Sign in with GitHub CLI/)
+    assert.match(text, /Check GitHub sign-in/)
     assert.match(text, /Earlier source remains public in Git history\..*Removed from this version/)
     assert.match(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
     assert.doesNotMatch(text, /Publish update|Review upload/)

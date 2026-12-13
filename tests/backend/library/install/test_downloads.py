@@ -230,23 +230,54 @@ class Downloads(Base):
         opener = mock.Mock()
         opener.open.side_effect = [redirect, io.BytesIO(b"archive"), io.BytesIO(b"public")]
         with (
-            mock.patch.object(
-                install_github.publish_github, "identity", return_value=mock.Mock(login="player", token="fixture")
-            ),
+            mock.patch.object(install_github.publish_github, "identity", return_value=mock.Mock(login="player")),
+            mock.patch.object(install_github.publish_github, "preview", return_value=b"private") as preview,
             mock.patch.object(install_github.urllib.request, "build_opener", return_value=opener),
         ):
             with install_github.account("player") as login:
                 install_github.publish_github.identity.assert_called_once_with("player")
                 self.assertEqual(login, "player")
-                self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"archive")
+                self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"private")
+                preview.assert_called_once()
+                opener.open.assert_not_called()
+            self.assertEqual(install_github._read(source, "zipball/x", archive=True), b"archive")
             self.assertEqual(install_github._read(source, ""), b"public")
         self.assertEqual(
             [call.args[0].get_header("Authorization") for call in opener.open.call_args_list],
-            ["Bearer fixture", None, None],
+            [None, None, None],
         )
 
+    def test_a_failed_ref_read_never_selects_a_shorter_branch(self):
+        source = install_github.Source("https://github.com/a/b.git", tree="release/demo")
+        for status in (403, 429, 503, None):
+            failure = install_github.SourceError("GITHUB_ACCESS", "unavailable", status=status)
+            with mock.patch.object(install_github, "remote_commit", side_effect=[failure, "b" * 40]) as read:
+                with self.assertRaises(install_github.SourceError):
+                    install_github.settle(source)
+                read.assert_called_once()
+
+    def test_public_folder_link_only_retries_a_missing_commit(self):
+        source = install_github.Source("https://github.com/a/b.git", tree="feature/demo/Space")
+
+        def rejected(message):
+            body = io.BytesIO(json.dumps({"message": message}).encode())
+            return urllib.error.HTTPError("u", 422, "Unprocessable", {}, body)
+
+        with mock.patch.object(install_github.urllib.request, "build_opener") as opener:
+            read = opener.return_value.open
+            read.side_effect = [
+                rejected("Validation Failed"),
+                rejected("No commit found for SHA: feature/demo/Space"),
+                io.BytesIO(json.dumps({"sha": "b" * 40}).encode()),
+            ]
+            with self.assertRaises(install_github.SourceError):
+                install_github.settle(source)
+            read.assert_called_once()
+            chosen = install_github.settle(source)
+            self.assertEqual((chosen.ref, chosen.subdir), ("feature/demo", "Space"))
+
     def test_github_ref_with_slashes_and_a_project_subfolder(self):
-        denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref")
+        denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref", status=404)
         with mock.patch.object(install_github, "remote_commit", side_effect=[denied, "b" * 40]):
             chosen = install_github.settle(
                 install_github.Source("https://github.com/a/b.git", tree="feature/demo/Space")

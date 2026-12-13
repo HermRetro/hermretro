@@ -102,6 +102,7 @@ NEXT_STEPS = {
     "GAME_CHAT_ONLY": f"Step 1 of {SKILL}: publish only from the game's own chat; tell the user to open the game on "
     "the hermretro Build page and ask there.",
     "GH_MISSING": "Step 2: open Share → GitHub to set up GitHub CLI, then check again.",
+    "GH_INACTIVE": "Activate the selected account in GitHub CLI, then review again.",
     "GH_SIGNED_OUT": "Step 2: sign in through Share → GitHub, then check again.",
     "NOT_YOURS": f"Step 3 of {SKILL}: this game was installed from someone else's repository and is published only as "
     "a remix of the user's own; tell the user.",
@@ -138,7 +139,7 @@ NEXT_STEPS = {
 }
 NEXT_STEPS["GITHUB_UNAVAILABLE"] = NEXT_STEPS["REPO_UNKNOWN"]
 # Check's own next step when one of these blocks it (the first found): signing in only for GH_SIGNED_OUT.
-_CHECK_FIRST = ("GH_MISSING", "GH_SIGNED_OUT", "GITHUB_UNAVAILABLE", "PUBLISH_UNCONFIRMED")
+_CHECK_FIRST = ("GH_MISSING", "GH_SIGNED_OUT", "GH_INACTIVE", "GITHUB_UNAVAILABLE", "PUBLISH_UNCONFIRMED")
 DRAFT = (
     f"Step 4 of {SKILL}: draft the changelog line, then run check again with the options push will get (repo, "
     "changes, bump, license, copyright) for the summary of step 5."

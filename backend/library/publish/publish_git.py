@@ -1,9 +1,8 @@
 """Git is the only network access here.
 
 Git runs as installs run it (``install_git``): it never prompts, reads none of the user's git configuration, hooks,
-credential helpers, attributes or excludes, and every step is bounded with its output capped. The GitHub token goes
-to git as a one-shot header in its environment from the first attempt (``install_git.token_config``), redirects
-off; the remote is the repository's HTTPS address (``remote_url``), with no credential in it.
+credential helpers, attributes or excludes, and every step is bounded with its output capped. Remote commands use GitHub CLI only
+for github.com, with the reviewed username and redirects disabled. No global configuration is changed.
 
 The index is written from the file list itself (``hash-object --no-filters``, ``update-index --index-info``), so no
 ignore rule drops a file (the ROM under an ignored ``build/``), no attribute changes a byte, and a file the game no
@@ -15,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shlex
 import tempfile
 from pathlib import Path
 
@@ -41,7 +41,7 @@ _NO_ATOMIC = ("does not support --atomic", "atomic push is not supported", "the 
 
 class PublishGitError(Exception):
     """A git step of a publish that failed: ``code`` (``NO_GIT``, ``TIMEOUT``, ``GIT``, ``NOT_PARENT``, ``TREE``,
-    ``REMOTE_MOVED``, ``ATOMIC_UNSUPPORTED``, ``PUSH_FAILED``) and a sentence without the token."""
+    ``REMOTE_MOVED``, ``ATOMIC_UNSUPPORTED``, ``PUSH_FAILED``) and a sentence without private details."""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -54,11 +54,11 @@ def remote_url(repo: str) -> str:
     return f"{catalog.install_source.GITHUB}{repo}.git"
 
 
-def remote_refs(url: str, token: str) -> dict[str, str]:
+def remote_refs(url: str, account: publish_github.Identity) -> dict[str, str]:
     """Every ref the remote advertises (``refs/heads/…``, ``refs/tags/…``, any other) and its commit, read outside
     any checkout. An empty repository advertises none."""
     with tempfile.TemporaryDirectory(prefix="hermretro-refs-") as outside:
-        output = _git(["ls-remote", "--", url], cwd=Path(outside), token=token)
+        output = _git(["ls-remote", "--", url], cwd=Path(outside), account=account)
     refs = {}
     for line in output.splitlines():
         commit, _, name = line.partition("\t")
@@ -67,7 +67,7 @@ def remote_refs(url: str, token: str) -> dict[str, str]:
     return refs
 
 
-def previous_blobs(work: Path, url: str, token: str, commit: str) -> dict[str, str]:
+def previous_blobs(work: Path, url: str, account: publish_github.Identity, commit: str) -> dict[str, str]:
     """Recover an older receipt's missing file list from the verified parent, without checkout."""
     if not install_git.is_commit(commit):
         raise PublishGitError("NOT_PARENT", "The recorded commit is invalid.")
@@ -76,7 +76,7 @@ def previous_blobs(work: Path, url: str, token: str, commit: str) -> dict[str, s
     _git(
         ["fetch", "-q", "--depth=1", "--no-tags", "--filter=blob:none", "--", url, commit],
         cwd=previous,
-        token=token,
+        account=account,
         timeout=install_git.CLONE_TIMEOUT,
     )
     output = _git(["ls-tree", "-r", "-z", commit], cwd=previous)
@@ -100,7 +100,7 @@ def commit(
     *,
     parent: str | None,
     url: str,
-    token: str,
+    account: publish_github.Identity,
     author: tuple[str, str],
     message: str,
 ) -> str:
@@ -111,7 +111,7 @@ def commit(
     _git(["init", "-q", "--", str(repository)], cwd=Path(work))
     where = ["--git-dir", str(repository / ".git"), "--work-tree", str(snapshot)]
     if parent:
-        _git([*where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot, token=token,
+        _git([*where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot, account=account,
              timeout=install_git.CLONE_TIMEOUT)  # fmt: skip
         if _git([*where, "cat-file", "-t", parent], cwd=snapshot).strip() != "commit":
             raise PublishGitError("NOT_PARENT", "The last publish's commit could not be fetched.")
@@ -133,7 +133,9 @@ def commit(
     return made
 
 
-def push(work: Path, url: str, token: str, *, commit: str, branch: str, tag: str, old: str | None) -> None:
+def push(
+    work: Path, url: str, account: publish_github.Identity, *, commit: str, branch: str, tag: str, old: str | None
+) -> None:
     """One atomic push of ``commit`` as ``refs/heads/<branch>`` and ``refs/tags/<tag>``: the branch only while it is
     at ``old`` (absent when None), the tag only while it does not exist. Nothing is forced; nothing falls back to
     separate pushes. Raises ``PublishGitError`` (``REMOTE_MOVED``: an expectation failed)."""
@@ -141,7 +143,7 @@ def push(work: Path, url: str, token: str, *, commit: str, branch: str, tag: str
     leases = [f"--force-with-lease=refs/heads/{branch}:{old or ''}", f"--force-with-lease=refs/tags/{tag}:"]
     arguments = ["--git-dir", str(repository / ".git"), "push", "--porcelain", "--atomic", "--no-verify", *leases]
     arguments += ["--", url, f"{commit}:refs/heads/{branch}", f"{commit}:refs/tags/{tag}"]
-    code, output, error = _run(arguments, cwd=Path(work), token=token, timeout=install_git.CLONE_TIMEOUT)
+    code, output, error = _run(arguments, cwd=Path(work), account=account, timeout=install_git.CLONE_TIMEOUT)
     if code == 0:
         return
     said = f"{output}\n{error}"
@@ -149,7 +151,7 @@ def push(work: Path, url: str, token: str, *, commit: str, branch: str, tag: str
         raise PublishGitError("REMOTE_MOVED", "The repository changed since it was read; nothing was pushed.")
     if any(sign in said.lower() for sign in _NO_ATOMIC):
         raise PublishGitError("ATOMIC_UNSUPPORTED", "The server cannot take the branch and the tag in one push.")
-    raise PublishGitError("PUSH_FAILED", publish_github.scrub(error or output, token) or "git push failed.")
+    raise PublishGitError("PUSH_FAILED", publish_github.scrub(error or output) or "git push failed.")
 
 
 def _verify(where: list[str], snapshot: Path, names: list[str], made: str, parent: str | None) -> None:
@@ -184,14 +186,14 @@ def _git(
     args: list[str],
     *,
     cwd: Path,
-    token: str | None = None,
+    account: publish_github.Identity | None = None,
     timeout: int = install_git.QUICK_TIMEOUT,
     stdin: bytes | None = None,
     identity: dict | None = None,
 ) -> str:
-    code, output, error = _run(args, cwd=cwd, token=token, timeout=timeout, stdin=stdin, identity=identity)
+    code, output, error = _run(args, cwd=cwd, account=account, timeout=timeout, stdin=stdin, identity=identity)
     if code != 0:
-        raise PublishGitError("GIT", publish_github.scrub(error, token) or "git failed.")
+        raise PublishGitError("GIT", publish_github.scrub(error) or "git failed.")
     return output
 
 
@@ -199,7 +201,7 @@ def _run(
     args: list[str],
     *,
     cwd: Path,
-    token: str | None = None,
+    account: publish_github.Identity | None = None,
     timeout: int = install_git.QUICK_TIMEOUT,
     stdin: bytes | None = None,
     identity: dict | None = None,
@@ -207,12 +209,26 @@ def _run(
     git = catalog.github_setup.git()
     if git is None:
         raise PublishGitError("NO_GIT", "git is not installed; install it to publish games.")
-    environment = install_git.git_environment(install_git.token_config(token) if token else None)
+    environment = publish_github.environment_for(bool(account and account.managed), install_git.git_environment())
+    remote = []
+    if account:
+        try:
+            gh = publish_github.checked_cli(account)
+        except publish_github.GitHubError as error:
+            raise PublishGitError(error.code, error.message) from error
+        remote = [
+            "-c",
+            "http.followRedirects=false",
+            "-c",
+            f"credential.https://github.com.username={account.login}",
+            "-c",
+            f"credential.https://github.com.helper=!{shlex.quote(gh)} auth git-credential",
+        ]
     environment.update({"GIT_ATTR_NOSYSTEM": "1", **(identity or {})})
     try:
         code, output, error = install_git.run_command(
-            [git, *install_git.SAFE_CONFIG, *CONFIG, *args], cwd, environment, timeout, stdin
+            [git, *install_git.SAFE_CONFIG, *CONFIG, *remote, *args], cwd, environment, timeout, stdin
         )
     except catalog.install_source.SourceError as failure:
-        raise PublishGitError(failure.code, publish_github.scrub(failure.message, token)) from failure
+        raise PublishGitError(failure.code, publish_github.scrub(failure.message)) from failure
     return code, output, error

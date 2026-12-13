@@ -21,8 +21,8 @@ def account(login: str):
     try:
         identity = publish_github.identity(login)
     except publish_github.GitHubError as error:
-        raise SourceError(error.code, error.message) from error
-    state = _account.set(identity.token)
+        raise SourceError(error.code, error.message, status=error.status) from error
+    state = _account.set(identity)
     try:
         yield identity.login
     finally:
@@ -33,15 +33,27 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
     repo = source.url[len(GITHUB) :].removesuffix(".git")
     url = f"https://api.github.com/repos/{repo}" + ("/" + path if path else "")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "HermRetro"}
-    if token := _account.get():
-        headers["Authorization"] = "Bearer " + token
-    opener = urllib.request.build_opener(install_git._NoRedirects)
     limit = install_archive.MAX_ARCHIVE if archive else 2 * 1024 * 1024
+    if viewer := _account.get():
+        try:
+            return publish_github.preview(viewer, url.removeprefix("https://api.github.com/"), limit, archive=archive)
+        except publish_github.GitHubError as error:
+            raise SourceError(error.code, error.message, status=error.status) from error
+    opener = urllib.request.build_opener(install_git._NoRedirects)
     try:
         try:
             response = opener.open(urllib.request.Request(url, headers=headers), timeout=30)
         except urllib.error.HTTPError as error:
             with error:
+                if error.code == 422 and path.startswith("commits/"):
+                    try:
+                        details = json.loads(error.read(8192))
+                    except (ValueError, RecursionError):
+                        details = None
+                    if publish_github.missing_commit(url, details):
+                        raise SourceError(
+                            "GITHUB_ACCESS", "GitHub could not find this revision.", status=404
+                        ) from error
                 location = error.headers.get("Location", "")
                 if not (archive and error.code == 302 and location.startswith("https://codeload.github.com/")):
                     raise
@@ -60,6 +72,7 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
                 raise SourceError(
                     "GITHUB_ACCESS",
                     "GitHub could not open this link. Check the link or account access.",
+                    status=error.code,
                 ) from error
     except (OSError, ValueError):
         pass
@@ -102,7 +115,7 @@ def settle(source: Source) -> Source:
             remote_commit(candidate)
             return candidate
         except SourceError as error:
-            if error.code != "GITHUB_ACCESS" or size == 1:
+            if error.code != "GITHUB_ACCESS" or error.status != 404 or size == 1:
                 raise
     raise SourceError("NO_BRANCH", "Choose a branch or tag.")
 

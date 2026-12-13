@@ -55,7 +55,7 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
         raise SettleError("REPO_GONE", f"{repo}, where the last push went, is no longer that repository.")
     try:
         repo = pending["repo"] = found["fullName"]
-        refs = publish_git.remote_refs(publish_git.remote_url(repo), account.token)
+        refs = publish_git.remote_refs(publish_git.remote_url(repo), account)
     except publish_git.PublishGitError as error:
         raise _unconfirmed(pending, error.message) from error
     branch, tag = refs.get(f"refs/heads/{pending.get('branch')}"), refs.get(f"refs/tags/{pending.get('tag')}")
