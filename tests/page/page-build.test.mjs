@@ -118,6 +118,10 @@ await runScenario(async ({ buildScenario, act, dom, emit, scenario, page, click,
   await ev('message.delta', { text: 'Making ', turn_id: 'T1', segment: 0, offset: 0 }, { seq: 2 })
   await ev('message.delta', { text: 'Making the project', turn_id: 'T1', segment: 0, offset: 0 }, { seq: 3 })
   await ev('message.delta', { text: 'ignored', turn_id: 'T1', segment: 0, offset: 0 }, { seq: 3 })
+  check('words are not shown while they are still being written', () => {
+    assert.ok(!build14.node.querySelector('.cs-b-agent'))
+    assert.match(build14.node.querySelector('.cs-b-wk-head').textContent, /Working/)
+  })
   await ev('reasoning.delta', { text: 'It needs a project first' }, { seq: 4 })
   await ev('reasoning.delta', { text: ', then a lamp.' }, { seq: 5 })
   await ev('tool.start', { tool_id: 'c0', name: 'tool_describe', args: {} }, { seq: 6 })
@@ -194,9 +198,11 @@ await runScenario(async ({ buildScenario, act, dom, emit, scenario, page, click,
   // The gateway restarted: a new replay epoch counts from 1 again and must not be dropped as seen.
   await ev('message.start', { turn_id: 'T2' }, { seq: 1, replay_epoch: 'E2' })
   await ev('message.delta', { text: 'After restart', turn_id: 'T2', segment: 0, offset: 0 }, { seq: 2, replay_epoch: 'E2' })
-  check('after a gateway restart (new replay epoch) the stream is shown again, as a new reply', () => {
-    assert.match([...build14.node.querySelectorAll('.cs-b-agent')].at(-1).textContent, /After restart/)
-    assert.equal(build14.node.querySelectorAll('.cs-b-turn').length, 2)
+  check('after a gateway restart (new replay epoch) the stream is taken again: a new turn at work, the earlier one as it ended', () => {
+    const turns = [...build14.node.querySelectorAll('.cs-b-turn')]
+
+    assert.deepEqual(turns.map(turn => turn.getAttribute('data-live')), [null, 'true'])
+    assert.ok(!turns[1].querySelector('.cs-b-agent'), 'its words wait until they are whole')
     assert.equal(build14.node.querySelectorAll('.cs-b-turn .cs-b-her').length, 2, 'the earlier turn stays in the conversation')
   })
   // A question announced as an event and then seen again by the poll is one card; settling it answers it.
@@ -205,6 +211,9 @@ await runScenario(async ({ buildScenario, act, dom, emit, scenario, page, click,
     ? { session_id: params.session_id, running: true, open_requests: [{ id: 'ap-1', method: 'approval', params: { command: 'flash' } }] }
     : plainResume(params))
   await clock.fire()
+  check('a question lands the words written before it', () => {
+    assert.equal([...build14.node.querySelectorAll('.cs-b-agent')].at(-1).textContent, 'After restart')
+  })
   check('an approval seen both as an event and by the poll is one card', () => {
     assert.equal(build14.node.querySelectorAll('.cs-b-card.warn').length, 1)
     assert.match(build14.node.querySelector('.cs-b-comp.asking .cs-b-card.warn').textContent, /needs your OK/)

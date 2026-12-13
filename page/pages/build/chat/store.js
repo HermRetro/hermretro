@@ -17,7 +17,7 @@ export function injectBuildDraft(stored, text) {
 }
 
 // Stored session id (a game's `session.storedId`) → the conversation as the Build page renders it: `items` (the
-// transcript), `busy` (true while a turn runs), `turnStartedAt`, `lastCompleteAt` (when the last turn ended),
+// transcript), `reply` (the words being written, kept out of `items` until they are whole), `busy` (true while a turn runs), `turnStartedAt`, `lastCompleteAt` (when the last turn ended),
 // `seenAt`, `runtime`/`seq`/`epoch` (the live session), `activity`, `segments` (see `patchChat` and chat/reducer.js),
 // `opening` (being attached) and `unsettled` (attached and idle, its history not drawn until its answers are in).
 export const BUILD_CHATS = atom({})

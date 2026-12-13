@@ -16,6 +16,18 @@ test('dropping a thought from an earlier turn leaves every turn its key', () => 
   assert.deepEqual(keys(items.filter(item => item !== held)), keys(items))
 })
 
+test('a turn at work with nothing to show yet is a turn of its own, under the key its first item will have', () => {
+  const ended = [{ kind: 'user', text: 'one' }, { kind: 'assistant', text: 'done' }, { kind: 'end' }]
+  const keys = (list, busy) => deriveTurns(list, busy).map(turn => turn.key)
+
+  assert.deepEqual(keys(ended, true), ['t0', 't1'])
+  assert.deepEqual(deriveTurns(ended, true)[1], { key: 't1', user: null, items: [], ended: false })
+  assert.deepEqual(keys([...ended, { kind: 'assistant', text: 'more' }], true), ['t0', 't1'])
+  assert.deepEqual(keys(ended, false), ['t0'])
+  assert.deepEqual(keys([{ kind: 'user', text: 'one' }], true), ['t0'], 'a turn that has its message is the one at work')
+  assert.deepEqual(keys([], true), [])
+})
+
 const box = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) })
 // A scroller showing 100–500 px, with turns as [key, top, bottom].
 const view = turns => ({ ...box(100, 500), scrollTop: 0, querySelectorAll: () => turns.map(([key, top, bottom]) => ({ ...box(top, bottom), querySelectorAll: () => [], dataset: { turn: key } })) })

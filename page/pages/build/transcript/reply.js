@@ -78,7 +78,7 @@ function ReplyImage({ asset, line, onOpen, featured }) {
   })
 }
 
-// Markdown is rendered once per text: only the block still streaming re-renders as tokens arrive.
+// Markdown is rendered once per text.
 export const AgentText = memo(
   ({ item, root, onOpenAsset, featuredPaths }) => {
     const segments = replySegments(item.text, root)

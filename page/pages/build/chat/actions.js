@@ -8,7 +8,7 @@ import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
 import { historyItems } from './history.js'
 import { answered, answersSoon, historyAnswers } from './history-answers.js'
-import { endTurn, lostTurns, queuedTurns, sealText } from './reducer.js'
+import { closeThought, endTurn, lostTurns, queuedTurns } from './reducer.js'
 import { APPROVAL_LABELS, schedulePromptCheck } from './requests.js'
 import { withInfo } from './steps.js'
 import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, patchChat, retainChatRoute } from './store.js'
@@ -52,6 +52,7 @@ export async function openBuildChat(stored, game) {
       unsettled,
       // Rejected submissions exist only in this page, never in the gateway's history.
       items: chat.failedTurn ? [...items, ...chat.failedTurn] : items,
+      reply: null,
       queued: queuedTurns(pending, at),
       lost: lostTurns(pending),
       lostFailure: null,
@@ -193,7 +194,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     turnStartedAt: live && !paused ? (current.busy && current.turnStartedAt ? current.turnStartedAt : now) : current.turnStartedAt,
     lastEventAt: now,
     failedTurn: null,
-    items: [...sealText(current).items, user]
+    items: [...closeThought(current).items, user]
   }))
 
   onAccepted?.()

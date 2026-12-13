@@ -27,6 +27,28 @@ test('streamed reasoning is one thought per run of deltas, closed by the words o
   assert.ok(chat.items.slice(0, 3).every(item => Number.isFinite(item.at)), 'each block keeps when it began, for the trace’s clock')
 })
 
+test('words are kept out of the transcript until they are whole: a step, a thought, a boundary or the turn’s end lands them', () => {
+  const writing = [['message.start', { turn_id: 'T1' }], ['message.delta', { text: 'Drawing ' }], ['message.delta', { text: 'the bird.' }]]
+  const held = stream(...writing)
+  const landed = (...closing) => shape(stream(...writing, ...closing).items)
+
+  assert.deepEqual(held.items, [])
+  assert.equal(held.reply.text, 'Drawing the bird.')
+  assert.equal(held.activity, 'writing')
+  assert.deepEqual(landed(['tool.generating', { name: 'chromatic_sprite_edit' }]), [['assistant', 'Drawing the bird.']], 'the step being prepared: its arguments may take a while')
+  assert.deepEqual(landed(['message.delta', { text: null }]), [['assistant', 'Drawing the bird.']])
+  assert.deepEqual(landed(['message.interim', { text: 'Drawing the bird.', already_streamed: true }]), [['assistant', 'Drawing the bird.']])
+  assert.deepEqual(landed(['reasoning.delta', { text: 'Next.' }]), [['assistant', 'Drawing the bird.'], ['thought', 'Next.']])
+  assert.deepEqual(landed(['message.complete', { text: 'Drawing the bird.', status: 'complete' }]), [['assistant', 'Drawing the bird.'], ['end', 'complete']])
+  assert.deepEqual(landed(['message.complete', { status: 'interrupted' }]), [['assistant', 'Drawing the bird.'], ['end', 'interrupted']], 'a stopped turn keeps what was written')
+
+  const whole = stream(...writing, ['tool.generating', {}], ['message.delta', { text: 'And a nest.' }], ['message.complete', {}])
+
+  assert.deepEqual(shape(whole.items), [['assistant', 'Drawing the bird.'], ['assistant', 'And a nest.'], ['end', 'complete']])
+  assert.equal(whole.reply, null)
+  assert.equal(whole.items[0].at, held.reply.at, 'a message keeps when its words began')
+})
+
 test('a wait notice, reasoning without text and reasoning outside a turn are not thoughts', () => {
   const chat = stream(['message.start', {}], ['thinking.delta', { text: 'waiting for the model' }], ['reasoning.delta', {}])
 
@@ -46,6 +68,10 @@ test('reasoning that comes in one piece, after its words streamed, is a thought 
 
   assert.deepEqual(shape(chat.items), [['thought', 'Sprites first.'], ['assistant', 'Drawing.'], ['chromatic_sprite_edit'], ['thought', 'Now build.']])
   assert.equal(chat.items[0].at, chat.items[1].at)
+
+  const second = stream(['message.start', {}], ['message.interim', { text: 'First.' }], ['message.delta', { text: 'Second.' }], ['reasoning.available', { text: 'Why.' }], ['message.complete', {}])
+
+  assert.deepEqual(shape(second.items), [['assistant', 'First.'], ['thought', 'Why.'], ['assistant', 'Second.'], ['end', 'complete']], 'before the words still being written, not the message before them')
   assert.deepEqual(stream(['reasoning.available', { text: 'late' }]).items, [], 'outside a turn it is nothing')
 })
 

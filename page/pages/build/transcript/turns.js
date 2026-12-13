@@ -4,8 +4,9 @@ import { replyAssets } from './reply.js'
 import { assetKind, capturedFrames, BUILD_STEPS, HIDDEN_STEPS, shortTool, stepImages, stepWords } from './step-words.js'
 
 /** The flat transcript as turns, keeping mid-turn user corrections with the work they redirected. A turn is keyed
- *  by its place among the turns, which stays its own when thoughts or steps before it come or go. */
-export function deriveTurns(items) {
+ *  by its place among the turns, which stays its own when thoughts or steps before it come or go. A turn at work
+ *  that has nothing to show yet (`busy`, after the last one's end) is a turn of its own. */
+export function deriveTurns(items, busy = false) {
   const turns = []
   let current = null
 
@@ -21,6 +22,10 @@ export function deriveTurns(items) {
     if (item.kind === 'end') {
       current.ended = true
     }
+  }
+
+  if (busy && current?.ended) {
+    turns.push({ key: `t${turns.length}`, user: null, items: [], ended: false })
   }
 
   return turns

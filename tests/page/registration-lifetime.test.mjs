@@ -39,12 +39,12 @@ test('replacing listeners preserves queued tokens and a late disposal leaves the
   disposeOld()
   delta('b')
   t.mock.timers.tick(50)
-  assert.equal(BUILD_CHATS.get().chat.items[0].text, 'ab')
+  assert.equal(BUILD_CHATS.get().chat.reply.text, 'ab')
   delta('c')
   dispose()
   delta('d')
   t.mock.timers.tick(50)
-  assert.equal(BUILD_CHATS.get().chat.items[0].text, 'ab')
+  assert.equal(BUILD_CHATS.get().chat.reply.text, 'ab')
   assert.equal(scenario.events['message.delta'].size, 0)
 })
 
@@ -326,6 +326,29 @@ for (const stage of ['retain', 'resume', 'rejected resume']) {
     assert.equal(BUILD_CHATS.get().pending.runtime, 'fresh')
   })
 }
+
+test('a correction sent while words are being written leaves them waiting, and they land once', async t => {
+  scenario.appProfile = 'hermretro'
+  scenario.byMethod['prompt.submit'] = () => ({})
+  t.after(() => {
+    scenario.appProfile = undefined
+    delete scenario.byMethod['prompt.submit']
+    buildRuntime.delete('writing-rt')
+    BUILD_CHATS.set({})
+  })
+  t.after(register(watchBuildChats))
+  buildRuntime.set('writing-rt', 'writing')
+  BUILD_CHATS.set({ writing: { stored: 'writing', runtime: 'writing-rt', busy: true, items: [{ kind: 'thought', open: true, text: 'Hm.' }], reply: { text: 'Half a ', at: 1 }, segments: {} } })
+  assert.ok(await sendBuildChat('writing', 'make it blue'))
+
+  const sent = BUILD_CHATS.get().writing
+
+  assert.deepEqual(sent.items.map(item => [item.kind, item.open ?? item.followup]), [['thought', false], ['user', true]])
+  assert.equal(sent.reply.text, 'Half a ')
+  emit({ type: 'message.delta', session_id: 'writing-rt', payload: { text: 'table.' } })
+  emit({ type: 'message.complete', session_id: 'writing-rt', payload: { status: 'complete' } })
+  assert.deepEqual(BUILD_CHATS.get().writing.items.map(item => item.text ?? item.kind), ['Hm.', 'make it blue', 'Half a table.', 'end'])
+})
 
 for (const failure of ['model switch', 'submit']) {
   test('a rejected ' + failure + ' keeps the retry and attachments through reattachment', async t => {
