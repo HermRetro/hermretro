@@ -1,7 +1,9 @@
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -69,10 +71,12 @@ class BoundedChecks(unittest.TestCase):
             mock.patch.object(resources.os, "sysconf", side_effect=[8 * 1024**2, 4096], create=True),
             mock.patch.object(resources.subprocess, "run", side_effect=run),
         ):
-            self.assertEqual(resources.run_bounded(ROOT, ["engine"]), 137)
+            with redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(resources.run_bounded(ROOT, ["--json", "plan"]), 137)
+            self.assertEqual(stdout.getvalue(), "", "the scope banner must not precede a JSON plan")
         launch, show, stop = calls
         unit = next(flag.split("=")[1] for flag in launch if flag.startswith("--unit="))
         self.assertIn("--expand-environment=no", launch)
-        self.assertEqual(launch[-2:], [str(ROOT / "tools" / "check.py"), "engine"])
+        self.assertEqual(launch[-3:], [str(ROOT / "tools" / "check.py"), "--json", "plan"])
         self.assertEqual(show[-1], unit)
         self.assertEqual(stop, ["systemctl", "--user", "stop", unit])

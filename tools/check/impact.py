@@ -14,7 +14,7 @@ PARTS = ("author", "compiler", "repeat", "play")
 FOCUS = ("capture", "emulator", "compiler")
 GENERATED = {
     "desktop/plugin.js": "page/",
-    "player/frame-shim.js": "page/frame/",
+    "player/frame-shim.js": ("page/frame/", "page/shared/player/"),
     "engine/dist/server.js": "engine/src/",
     "engine/contract/manifest.json": "engine/",
 }
@@ -36,7 +36,7 @@ ENGINE = {
     "capture": (*NATIVE_TEST, "player-", "web-preview", "entry."),
     "emulator": ("emulator-", "player-", "recording-", "web-preview", "direct-player", "step-watch", "entry."),
     "compiler": ("build", "bundled-compiler", "c-", "web-build", "toolchain-prepare", "entry."),
-    "skills": ("c-game-", "c-sample-"),
+    "c-templates": ("c-game-", "c-sample-", "c-pieces-"),
 }
 PYTHON = {
     "skins": ("tests.backend.player.", "tests.backend.library.test_skins"),
@@ -70,6 +70,15 @@ PYTHON = {
     "page": ("tests.backend.player.", "tests.backend.library.test_skins", "tests.backend.hermes.test_image"),
     "publishing": ("tests.backend.library.", "tests.backend.hermes.", "tests.backend.broker."),
 }
+# Input files read directly by tests, outside the import graph.
+READERS = {
+    "page/shared/art/providers/": "tests.backend.setup.test_page_art",
+    "art/": "tests.backend.setup.test_page_art",
+    ".agents/skills/hermretro-dev-page/references/build-page.md": "tests.backend.assets.test_asset_versions",
+    "skills/game-planning/templates/TEST-PLAN.md": "tests.backend.benchmark.test_driver_complete",
+    "tests/engine/c-sample-game-real.test.mjs": "tests.backend.hermes.test_c_game_skill",
+}
+ENGINE_INVARIANTS = {"tests/engine/imports.test.mjs", "tests/engine/engine-root.test.mjs"}
 # These features communicate via hooks, events and RPC names. Their subscribers may have
 # no static imports, so retain every Python module, page scenario and acceptance group.
 SERVICES = {"broker", "backend", "hermes", "installation", "toolchain"}
@@ -156,7 +165,7 @@ def area(name):
         return "acceptance"
     if name.startswith("player/skins/"):
         return "skins"
-    if name.startswith(("player/web/", "page/frame/")):
+    if name.startswith(("player/web/", "page/frame/", "page/shared/player/")):
         return "player"
     if name.startswith(("page/backgrounds/", "page/app/background")):
         return "backgrounds"
@@ -220,6 +229,8 @@ def select(root, names, files, focus=None):
             if not any(path.startswith(GENERATED[name]) for path in source):
                 return full("unpaired generated file")
         areas = {area(name) for name in source}
+        if any(name.startswith("skills/c-game-development/templates/") for name in source):
+            areas.add("c-templates")
         if "full" in areas:
             return full("shared contract, infrastructure or unclassified path")
         try:
@@ -233,6 +244,7 @@ def select(root, names, files, focus=None):
         related = set()
     modules = unit_home.test_modules(root)
     prefixes = ("tests.repo.", *(p for group in areas for p in PYTHON.get(group, ())))
+    prefixes += tuple(module for prefix, module in READERS.items() if any(n.startswith(prefix) for n in names))
     if areas & set(FOCUS):
         prefixes += ("tests.backend.system.", "tests.backend.setup.test_prepared", "tests.backend.setup.test_provision")
     selected = [m for m in modules if m.startswith(prefixes) or m.replace(".", "/") + ".py" in related]
@@ -245,6 +257,10 @@ def select(root, names, files, focus=None):
     if "capture" in areas and "tests/engine/native-capture-swift.test.mjs" not in files:
         return full("missing native test")
     engine = set()
+    if focus or any(path.startswith("engine/src/") for path in names):
+        if not files >= ENGINE_INVARIANTS:
+            return full("missing engine architecture tests")
+        engine.update(ENGINE_INVARIANTS)
     for group in areas & ENGINE.keys():
         tests = {
             p
@@ -279,8 +295,25 @@ def select(root, names, files, focus=None):
         jobs.add("install")
     if areas & {"skills", "publishing", *FOCUS, "player", "device", *SERVICES}:
         jobs.update(("validate", "update"))
-    if "publishing" in areas:
+    # CG1 supplies the real toolchain and rejects skipped C tests. Other groups run
+    # documented examples, or exercise the same worker via different broker calls.
+    if areas & {"publishing", "c-templates"} or any(
+        n.startswith("tests/engine/c-")
+        and n.endswith("-real.test.mjs")
+        or n.startswith("skills/")
+        and n.endswith("/SKILL.md")
+        for n in related
+    ):
         parts.add("compiler")
+    if names & {
+        "skills/game-development/references/event-cookbook.md",
+        "skills/game-development/references/shooting.md",
+    }:
+        parts.add("author")
+    if "skills/rom-debugging/references/plan-replay.md" in names:
+        parts.add("play")
+    if "emulator" in areas:
+        parts.update(("author", "compiler"))
     if areas & {"emulator", "player", "device"}:
         parts.add("play")
     if areas & {"compiler", "acceptance", *SERVICES}:

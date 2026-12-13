@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from http.client import HTTPException
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -74,7 +75,7 @@ def choose(workflow, env):
             base = prior(workflow, env["GITHUB_RUN_ID"], ancestors)
             if base:
                 return impact.plan(base, local=False)
-    except (OSError, subprocess.CalledProcessError, TypeError, ValueError, KeyError):
+    except (OSError, HTTPException, subprocess.CalledProcessError, TypeError, ValueError, KeyError):
         pass
     return impact.full("no verified successful push in history")
 

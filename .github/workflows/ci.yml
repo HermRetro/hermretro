@@ -56,6 +56,8 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
       - name: Preview affected checks
+        continue-on-error: true
+        timeout-minutes: 1
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PUSH_FORCED: ${{ toJSON(github.event.forced) }}

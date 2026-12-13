@@ -1,5 +1,6 @@
 import sys
 import unittest
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -63,15 +64,25 @@ class Selection(unittest.TestCase):
         )
         with (
             patch.object(selection.impact, "git", return_value="head\nold\n"),
-            patch.object(selection, "prior", side_effect=TimeoutError),
+            patch.object(selection, "prior") as prior,
         ):
+            for error in (TimeoutError(), IncompleteRead(b"partial")):
+                prior.side_effect = error
+                self.assertEqual(selection.choose("ci", env).areas, ["full"])
+            prior.side_effect = AssertionError("unexpected history lookup")
             for changed in (
-                {},
                 {"GITHUB_EVENT_NAME": "pull_request", "HEAD_REPO": "fork"},
                 {"PUSH_FORCED": "true"},
                 {"GITHUB_EVENT_NAME": "workflow_dispatch"},
             ):
                 self.assertEqual(selection.choose("ci", {**env, **changed}).areas, ["full"])
+
+    def test_shadow_steps_cannot_suppress_the_existing_checks(self):
+        for name in ("ci", "macos"):
+            workflow = (ROOT / f".github/workflows/{name}.yml").read_text()
+            step = workflow.split("- name: Preview affected checks", 1)[1].split("\n      - ", 1)[0]
+            self.assertIn("continue-on-error: true", step)
+            self.assertIn(f"tools/ci/selection.py {name}", step)
 
     def test_generated_allowlist_matches_finish(self):
         action = (ROOT / ".github/actions/finished/action.yml").read_text()

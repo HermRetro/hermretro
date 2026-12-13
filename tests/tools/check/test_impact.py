@@ -30,6 +30,8 @@ class Impact(unittest.TestCase):
             "tests/engine/native-capture-swift.test.mjs",
             "tests/engine/emulator-play.test.mjs",
             "tests/engine/build.test.mjs",
+            "tests/engine/engine-root.test.mjs",
+            "tests/engine/imports.test.mjs",
             "tests/engine/c-game-project.test.mjs",
         ):
             self.write(path)
@@ -62,8 +64,9 @@ class Impact(unittest.TestCase):
         self.assertEqual(capture.engine, ["tests/engine/native-capture-swift.test.mjs"])
         self.assertEqual(capture.parts, [])
         combined = self.choice("engine/scripts/emulator_worker/worker.py", "engine/src/device/native-capture-http.js")
-        self.assertEqual(combined.parts, ["play"])
-        self.assertEqual(len(combined.engine), 2)
+        self.assertEqual(combined.parts, ["author", "compiler", "play"])
+        self.assertIn("tests/engine/emulator-play.test.mjs", combined.engine)
+        self.assertIn("tests/engine/native-capture-swift.test.mjs", combined.engine)
         self.assertEqual(self.choice("engine/src/build/build.js").parts, list(impact.PARTS))
         for name in (
             "plugin.yaml",
@@ -75,6 +78,44 @@ class Impact(unittest.TestCase):
             ".github/workflows/ci.yml",
         ):
             self.assertEqual(self.choice(name).areas, ["full"], name)
+
+    def test_every_engine_module_change_checks_paths_and_cycles(self):
+        for folder in ("build", "device-capture", "emulator", "recording"):
+            choice = self.choice(f"engine/src/{folder}/example.js")
+            self.assertIn("tests/engine/imports.test.mjs", choice.engine)
+            self.assertIn("tests/engine/engine-root.test.mjs", choice.engine)
+
+    def test_real_compiler_tests_and_executable_guides_select_their_acceptance_parts(self):
+        real = "tests/engine/c-pieces-real.test.mjs"
+        self.assertEqual(self.choice(real).parts, ["compiler"])
+        skill = self.choice("skills/c-game-development/templates/pieces/example.c")
+        self.assertIn(real, skill.engine)
+        self.assertEqual(skill.parts, ["compiler"])
+        for page in ("event-cookbook", "shooting"):
+            self.assertEqual(self.choice(f"skills/game-development/references/{page}.md").parts, ["author"])
+        self.assertEqual(self.choice("skills/rom-debugging/references/plan-replay.md").parts, ["play"])
+        for worker in ("engine/src/recording/session.js", "engine/scripts/emulator_worker/worker.py"):
+            self.assertEqual(self.choice(worker).parts, ["author", "compiler", "play"])
+
+    def test_file_consumers_outside_the_import_graph(self):
+        self.write("tests/backend/__init__.py")
+        for name, module in (
+            ("page/shared/art/providers/index.js", "setup.test_page_art"),
+            ("art/providers/openai.png", "setup.test_page_art"),
+            (".agents/skills/hermretro-dev-page/references/build-page.md", "assets.test_asset_versions"),
+            ("skills/game-planning/templates/TEST-PLAN.md", "benchmark.test_driver_complete"),
+            ("tests/engine/c-sample-game-real.test.mjs", "hermes.test_c_game_skill"),
+        ):
+            self.write("tests/backend/" + module.split(".")[0] + "/__init__.py")
+            self.write("tests/backend/" + module.replace(".", "/") + ".py")
+            self.assertIn("tests.backend." + module, self.choice(name).modules)
+
+    def test_shared_player_changes_rebuild_the_shim_and_keep_player_tests(self):
+        self.write("tests/engine/player-view.test.mjs")
+        choice = self.choice("page/shared/player/keys.js", "player/frame-shim.js", "desktop/plugin.js")
+        self.assertIn("player", choice.areas)
+        self.assertIn("bundle", choice.checks)
+        self.assertIn("tests/engine/player-view.test.mjs", choice.engine)
 
     def test_acceptance_edit_keeps_the_complete_matrix_without_unrelated_native_build(self):
         choice = self.choice("engine/scripts/emulator_worker/worker.py", "tests/acceptance/checkpoints.py")
@@ -147,9 +188,12 @@ class Impact(unittest.TestCase):
         self.git("commit", "-m", "move")
         self.write("staged")
         self.git("add", "staged")
-        self.write("AGENTS.md", "unstaged")
+        self.write("tests/repo/test_layout.py", "# unstaged")
         self.write("new\nname")
-        self.assertEqual(impact.changes(self.root, "HEAD^"), {"README.md", "AGENTS.md", "staged", "new\nname"})
+        self.assertEqual(
+            impact.changes(self.root, "HEAD^"),
+            {"README.md", "AGENTS.md", "staged", "tests/repo/test_layout.py", "new\nname"},
+        )
         self.assertEqual(impact.changes(self.root, "HEAD^", False), {"README.md", "AGENTS.md"})
         self.assertEqual(impact.plan("HEAD^", root=self.root).areas, ["full"])
         self.assertEqual(impact.plan("missing", root=self.root).areas, ["full"])
