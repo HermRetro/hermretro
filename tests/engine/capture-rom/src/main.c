@@ -44,7 +44,7 @@ void main(void) {
             pressed = held & ~keys;
             keys = held;
             if (pressed & J_SELECT) { counter ^= 1; break; }
-            if (pressed & J_START) { scene = COLOR; break; }
+            if (pressed & J_START) { counter = 0; scene = COLOR; break; }
             if (counter) {
                 vsync();
                 timing(tick++);

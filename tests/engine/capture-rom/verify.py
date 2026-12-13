@@ -35,6 +35,8 @@ def check(game, chart):
                 x, y = 20 + i % 4 * 40, 16 + i // 4 * 16
                 assert list(image[y, x, :3] >> 3) == rgb, (i, image[y, x])
         hashes.append(hashlib.sha256(image).digest())
+        if tick // 256 == 7 and tick % 64 == 32:
+            assert image[72, 80, 0] < 10 and not game.sound.ndarray.any()
         if tick // 256 == 7 and tick % 64 == 2:
             assert image[72, 80, 0] > 200
             samples = game.sound.ndarray
@@ -58,6 +60,10 @@ def check(game, chart):
         sys.stdout.buffer.write(frame[32:40, 64:96, 0].tobytes())
         sys.stdout.buffer.write(frame[64:72, 16:144, 0].tobytes())
         game.tick()
+
+    game.button("start")
+    game.tick(24)
+    assert scene(game.screen.ndarray) == 0
 
 
 if __name__ == "__main__":
