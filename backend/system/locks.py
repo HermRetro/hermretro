@@ -40,6 +40,7 @@ def file_lock(
     *,
     shared: bool = False,
     create: bool = True,
+    create_parent: bool = True,
     blocking: bool = True,
     timeout: float | None = None,
     poll: float = 0.1,
@@ -47,7 +48,7 @@ def file_lock(
 ) -> Iterator[int]:
     """Acquire an advisory ``fcntl.flock`` lock on ``path`` and release it on exit."""
     target = Path(path)
-    if create:
+    if create and create_parent:
         if dir_mode is None:
             target.parent.mkdir(parents=True, exist_ok=True)
         else:

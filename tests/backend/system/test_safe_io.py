@@ -110,22 +110,40 @@ class FileLocks(unittest.TestCase):
     def test_timeout_acquires_once_holder_releases(self):
         ready = threading.Event()
         release = threading.Event()
+        released = threading.Event()
 
         def hold():
             with locks.file_lock(self.lock):
                 ready.set()
                 release.wait(5)
+            released.set()
 
         worker = threading.Thread(target=hold)
         worker.start()
-        ready.wait(5)
+        self.assertTrue(ready.wait(5))
+        retries = 0
+
+        def release_on_retry(_seconds):
+            nonlocal retries
+            retries += 1
+            release.set()
+            self.assertTrue(released.wait(5))
+
         try:
-            threading.Timer(0.05, release.set).start()
-            with locks.file_lock(self.lock, timeout=2.0, poll=0.01) as fd:
-                self.assertGreaterEqual(fd, 0)
+            with mock.patch.object(locks.time, "sleep", side_effect=release_on_retry):
+                with locks.file_lock(self.lock, timeout=2.0, poll=0.01) as fd:
+                    self.assertGreaterEqual(fd, 0)
+            self.assertEqual(retries, 1)
         finally:
             release.set()
             worker.join(timeout=5)
+
+    def test_create_parent_false_does_not_create_missing_ancestors(self):
+        missing = self.folder / "gone" / ".hermretro-installs" / "id.lock"
+        with self.assertRaises(FileNotFoundError):
+            with locks.file_lock(missing, create_parent=False):
+                pass
+        self.assertFalse((self.folder / "gone").exists())
 
     def test_refuses_symlinks_and_fifos_and_sets_dir_mode(self):
         target = self.folder / "real"

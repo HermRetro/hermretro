@@ -50,10 +50,12 @@ def id_lock(games: Path, identifier: str, *, wait: float | None = None):
     if key in held:
         yield
         return
+    folder = Path(games) / STATE
     with ExitStack() as stack:
         stack.enter_context(changes_open())
+        folder.mkdir(exist_ok=True)
         try:
-            stack.enter_context(file_lock(Path(games) / STATE / f"{identifier}.lock", timeout=wait))
+            stack.enter_context(file_lock(folder / f"{identifier}.lock", create_parent=False, timeout=wait))
         except LockBusy:
             raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.") from None
         held.add(key)
@@ -79,7 +81,9 @@ def root_lock(library_id: str, *, shared: bool = False, create: bool = True):
 
 @contextmanager
 def games_lock(games: Path):
-    with file_lock(Path(games) / STATE / "games.lock"):
+    folder = Path(games) / STATE
+    folder.mkdir(exist_ok=True)
+    with file_lock(folder / "games.lock", create_parent=False):
         yield
 
 
