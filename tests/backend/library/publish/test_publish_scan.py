@@ -60,6 +60,18 @@ class Scan(Base):
             ["UNREADABLE"],
         )
 
+    def test_bin_assets_still_scan_printable_strings_and_decodable_text(self):
+        name = "assets/map.bin"
+        path = self.root / name
+        path.parent.mkdir(exist_ok=True)
+        for data in (b"\x80\x00password=hunter2 /home/u/map", "password=hunter2 /home/u/map".encode("utf-16")):
+            with self.subTest(data=data):
+                path.write_bytes(data)
+                report = publish_scan.scan(self.root, [name])
+                self.assertEqual(report["warnings"], [])
+                self.assertEqual(codes(report["blocking"]), ["SECRET", "HOME_PATH"])
+        self.assertEqual(self.scanned("unexpected.bin", b"\x80", warnings=True), ["NOT_TEXT"])
+
     def test_a_long_line_costs_little(self):
         started = time.monotonic()
         self.scanned("long.gbsres", "a" * 200_000 + "=" + "b-" * 200_000 + ' "x": ' * 20_000)

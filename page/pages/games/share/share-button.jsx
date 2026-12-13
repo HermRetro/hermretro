@@ -245,7 +245,8 @@ function SharePanel({ ctx, game, close, opener }) {
 
   function field(label, key, initial, options) {
     const value = (confirmed && key !== 'bump' ? initial : draft[key]) ?? initial ?? ''
-    return <Row name={label}>
+    const required = key === 'changes' && !confirmed
+    return <Row name={required ? label + ' *' : label}>
       {key === 'destination' && ctx.os?.pickOpenPath ?
         <div className="cs-share-path">
           <input aria-label={label} value={value} onChange={event => change(key,event.target.value)} />
@@ -254,7 +255,7 @@ function SharePanel({ ctx, game, close, opener }) {
         <select aria-label={label} value={value} onChange={event => change(key, event.target.value)}>
           {options.map(item => <option key={item} value={item}>{item}</option>)}
         </select> :
-        <input aria-label={label} value={value} maxLength={key === 'changes' ? 300 : undefined} onChange={event => change(key, event.target.value)} />}
+        <input aria-label={label} value={value} required={required} maxLength={key === 'changes' ? 300 : undefined} onChange={event => change(key, event.target.value)} />}
     </Row>
   }
 
