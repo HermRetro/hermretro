@@ -14,6 +14,7 @@ final class Movie {
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var origin: CMTime?
     private var discontinuous = false
+    private var firstVideo: CMTime?
     private var lastVideo: CMTime?
     private var lastAudio: CMTime?
     private var firstAudio: CMTime?
@@ -90,6 +91,7 @@ final class Movie {
             if delta.seconds > 0.1 { discontinuous = true }
             interval = CMTimeMinimum(delta, CMTime(value: 1, timescale: 10))
         }
+        firstVideo = firstVideo ?? pts
         lastVideo = pts
         videoSamples += 1
         return true
@@ -136,9 +138,10 @@ final class Movie {
     // Allow a few callback intervals at the boundaries, never a stalled track.
     func covers(_ seconds: Double) -> Bool {
         let tolerance = 0.075
-        guard !discontinuous, elapsed.seconds >= seconds - tolerance else { return false }
+        guard let origin, let firstVideo, !discontinuous, (firstVideo - origin).seconds <= tolerance,
+            elapsed.seconds >= seconds - tolerance else { return false }
         guard audio != nil else { return true }
-        guard let firstAudio, let audioEnd, let origin else { return false }
+        guard let firstAudio, let audioEnd else { return false }
         return (firstAudio - origin).seconds <= tolerance && (audioEnd - origin).seconds >= seconds - tolerance
     }
 

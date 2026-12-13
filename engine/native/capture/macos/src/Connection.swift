@@ -1,5 +1,16 @@
 import Foundation
 
+// A failed open and a normal shutdown must both settle before the launcher
+// exhausts its five-second grace. Never emit a confirmed release on timeout.
+func boundedTeardown(_ done: @escaping () -> Void) -> () -> Void {
+    let deadline = DispatchWorkItem { exit(1) }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 4.5, execute: deadline)
+    return {
+        deadline.cancel()
+        done()
+    }
+}
+
 // All transitions run on the protocol queue. Multiple shutdown callers join
 // the same release and late callbacks from a retired stream have no effect.
 final class Connection {
@@ -55,7 +66,7 @@ final class Connection {
     func interrupt(_ problem: Failure) {
         guard !stopping else { return }
         if let opening {
-            stop { opening(problem) }
+            stop(boundedTeardown { opening(problem) })
         } else {
             failed?(problem)
         }

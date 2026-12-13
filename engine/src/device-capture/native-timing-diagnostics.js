@@ -128,8 +128,12 @@ export function createTimingDiagnostics(startedAt) {
     const sampleStart = performance.now();
     let value = null;
     try {
-      if (context && image.naturalWidth === 160 && image.naturalHeight === 144) {
-        context.drawImage(image, 0, 0);
+      const native = image.naturalWidth === 160 && image.naturalHeight === 144;
+      const doubled = image.naturalWidth === 320 && image.naturalHeight === 288;
+      if (context && (native || doubled)) {
+        // Sample the integer-doubled fixture in its original pixel grid.
+        context.imageSmoothingEnabled = false;
+        context.drawImage(image, 0, 0, 160, 144);
         value = decodeTimingCounter(context.getImageData(0, 0, 160, 144).data, 160, 144);
       }
     } catch {
