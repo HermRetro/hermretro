@@ -222,7 +222,10 @@ def select(root, names, files, focus=None):
         areas = {area(name) for name in source}
         if "full" in areas:
             return full("shared contract, infrastructure or unclassified path")
-        related = dependencies.consumers(root, source, files)
+        try:
+            related = dependencies.consumers(root, source, files)
+        except (ValueError, SyntaxError, KeyError):
+            return full("dynamic or unrecognized import")
         if any(p.startswith(("engine/src/device-capture/", "engine/src/device/native-")) for p in related):
             areas.add("capture")
     else:

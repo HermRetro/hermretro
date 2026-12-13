@@ -105,8 +105,7 @@ class Impact(unittest.TestCase):
 
     def test_computed_import_and_unavailable_group_cannot_narrow(self):
         self.write("engine/src/emulator/new.js", "await import(target)")
-        with self.assertRaises(ValueError):
-            self.choice("engine/src/emulator/new.js")
+        self.assertEqual(self.choice("engine/src/emulator/new.js").areas, ["full"])
         self.files.remove("tests/engine/native-capture-swift.test.mjs")
         self.assertEqual(self.choice("engine/native/capture/session.swift").areas, ["full"])
 

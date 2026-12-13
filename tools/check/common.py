@@ -41,7 +41,7 @@ def shipped_files() -> list[str]:
 
 
 def test_files(args, suite: str, pattern: str) -> list[str]:
-    selection = getattr(args, "selection", None)
+    selection = vars(args).get("selection")
     tests = getattr(selection, suite, None)
     if tests is None:
         return [pattern]
