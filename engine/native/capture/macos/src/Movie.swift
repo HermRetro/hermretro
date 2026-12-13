@@ -15,12 +15,17 @@ final class Movie {
     private var origin: CMTime?
     private var lastVideo: CMTime?
     private var lastAudio: CMTime?
+    private var firstAudio: CMTime?
+    private var audioEnd: CMTime?
+    private var pendingAudio: [CMSampleBuffer] = []
+    private(set) var skippedAudio = 0
     private var interval = CMTime(value: 1, timescale: 60)
     private(set) var videoSamples = 0
     private(set) var audioSamples = 0
     private let duration: CMTime
 
     init(url: URL, width: Int, height: Int, sound: AudioFormat?, durationMs: Int) throws {
+        guard width == 160, height == 144 else { throw Failure.encoding }
         self.url = url
         self.sound = sound
         size = CGSize(width: width, height: height)
@@ -65,6 +70,10 @@ final class Movie {
         if origin == nil {
             writer.startSession(atSourceTime: pts)
             origin = pts
+            for sample in pendingAudio {
+                if try !append(sample) { skippedAudio += 1 }
+            }
+            pendingAudio.removeAll()
         }
         guard let origin, pts - origin < duration else { return true }
         guard video.isReadyForMoreMediaData, lastVideo.map({ pts > $0 }) ?? true else { return false }
@@ -83,13 +92,48 @@ final class Movie {
 
     func append(_ sample: CMSampleBuffer) throws -> Bool {
         guard let audio, AudioFormat(sample) == sound, writer.status == .writing else { throw Failure.encoding }
-        let pts = sample.presentationTimeStamp
-        guard let origin, pts >= origin, pts - origin < duration else { return true }
+        guard let origin else {
+            if pendingAudio.count == 12 {
+                pendingAudio.removeFirst()
+                skippedAudio += 1
+            }
+            pendingAudio.append(sample)
+            return true
+        }
+        let stamp = sample.presentationTimeStamp
+        guard stamp - origin < duration else { return true }
+        // Preserve the in-range part of a packet that straddles the video origin.
+        let packet: CMSampleBuffer
+        if stamp < origin {
+            guard let sound else { throw Failure.encoding }
+            let offset = ceil((origin - stamp).seconds * sound.rate)
+            guard offset < Double(sample.numSamples) else { return true }
+            let start = Int(offset)
+            let range = CFRange(location: start, length: sample.numSamples - start)
+            var trimmed: CMSampleBuffer?
+            guard CMSampleBufferCopySampleBufferForRange(allocator: nil, sampleBuffer: sample,
+                sampleRange: range, sampleBufferOut: &trimmed) == noErr, let trimmed else { throw Failure.encoding }
+            packet = trimmed
+        } else {
+            packet = sample
+        }
+        let pts = packet.presentationTimeStamp
         guard audio.isReadyForMoreMediaData, lastAudio.map({ pts > $0 }) ?? true else { return false }
-        guard audio.append(sample) else { throw Failure.encoding }
+        guard audio.append(packet) else { throw Failure.encoding }
+        firstAudio = firstAudio ?? pts
         lastAudio = pts
+        audioEnd = pts + packet.duration
         audioSamples += 1
         return true
+    }
+
+    // Allow a few callback intervals at the boundaries, never a stalled track.
+    func covers(_ seconds: Double) -> Bool {
+        let tolerance = 0.075
+        guard elapsed.seconds >= seconds - tolerance else { return false }
+        guard audio != nil else { return true }
+        guard let firstAudio, let audioEnd, let origin else { return false }
+        return (firstAudio - origin).seconds <= tolerance && (audioEnd - origin).seconds >= seconds - tolerance
     }
 
     func finish() throws {
@@ -102,8 +146,9 @@ final class Movie {
         audio?.markAsFinished()
         let done = DispatchSemaphore(value: 0)
         writer.finishWriting { done.signal() }
-        guard done.wait(timeout: .now() + 3) == .success, writer.status == .completed else {
-            throw Failure.encoding
-        }
+        // Never unlink an output while AVFoundation can still be writing it.
+        // An unresponsive writer cannot confirm normal shutdown.
+        if done.wait(timeout: .now() + 4) != .success { exit(1) }
+        guard writer.status == .completed else { throw Failure.encoding }
     }
 }

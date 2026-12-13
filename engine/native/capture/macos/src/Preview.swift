@@ -16,22 +16,27 @@ struct VideoFrame {
 final class PublishedFrame {
     let image: CGImage
     let url: URL
-    let info: Message
+    private(set) var info: Message
 
     init(_ sample: VideoFrame, image: CGImage, files: SessionFiles, connection: String,
          frameID: Int, sequence: Int, started: Double) throws {
         self.image = image
         var metadata: Message
-        (url, metadata) = try files.image(image, png: false)
-        let finished = uptime()
+        var finished = started
+        (url, metadata) = try files.image(image, png: false) { finished = uptime() }
         metadata["connectionId"] = connection
         metadata["frameId"] = frameID
         metadata["previewSequence"] = sequence
         metadata["sourcePTS"] = sample.time.seconds
         metadata["timing"] = ["clock": "system-uptime", "callbackReceivedAtMs": sample.received,
-                              "encodeStartedAtMs": started, "encodeFinishedAtMs": finished,
-                              "publishedAtMs": uptime()] as Message
+                              "encodeStartedAtMs": started, "encodeFinishedAtMs": finished] as Message
         info = metadata
+    }
+
+    func publish() {
+        var timing = info["timing"] as? Message ?? [:]
+        timing["publishedAtMs"] = uptime()
+        info["timing"] = timing
     }
 
     deinit { try? FileManager.default.removeItem(at: url) }
@@ -112,6 +117,7 @@ final class Preview {
             switch result {
             case .success(let frame):
                 self.published += 1
+                frame.publish()
                 self.latest = frame
                 self.format = ["width": frame.image.width, "height": frame.image.height,
                                "mediaSubType": sample.subtype, "observedAtUptimeMs": sample.received,

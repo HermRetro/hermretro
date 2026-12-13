@@ -12,6 +12,12 @@ enum InventoryChecks {
         precondition(!usb.matches(id: "0x12350000374e0101", label: Synthetic.label))
         precondition(!usb.matches(id: "default", label: Synthetic.label))
 
+        let sound = AudioIdentity(instance: player.instance, uid: "same-serial-and-interface")
+        let duplicate = AudioIdentity(instance: 2, uid: sound.uid)
+        precondition(sound.belongs(to: player, among: [sound]))
+        precondition(!duplicate.belongs(to: player, among: [duplicate]))
+        precondition(!sound.belongs(to: player, among: [sound, duplicate]))
+
         let devices = FixtureDevices()
         let device = devices.discover()[0]
         let paired = try device.selecting(Synthetic.audio)

@@ -10,14 +10,14 @@ enum Synthetic {
 
     static func main() throws {
         let args = Array(CommandLine.arguments.dropFirst())
-        guard args == ["--stdio"] || args == ["--interrupt"] || args == ["--pending"] else { exit(2) }
+        guard args == ["--stdio"] || args == ["--interrupt"] || args == ["--pending"] || args == ["--stall"] else { exit(2) }
         umask(0o077)
         try InventoryChecks.run()
         let transport = Transport()
         let fixtures = FixtureDevices()
         fixtures.scenario = args[0]
         transport.run(try Session(transport, devices: fixtures, maxDurationMs: maxDurationMs,
-                                  stream: GeneratedStream.init))
+                                  stream: { GeneratedStream(devices: fixtures) }))
     }
 
     static func time(_ index: Int) -> CMTime {
@@ -67,10 +67,12 @@ enum Synthetic {
 final class FixtureDevices: DeviceProvider {
     var permissions = ["video": "authorized", "audio": "authorized"]
     var scenario = "--stdio"
+    var stalled = false
     private var changed: ((String) -> Void)?
 
     func request(_ media: String, completed: @escaping () -> Void) {
         if scenario == "--pending" { return }
+        if scenario == "--stall" { stalled = true }
         if scenario == "--interrupt" { changed?(Synthetic.video) }
         completed()
     }
@@ -89,20 +91,26 @@ final class FixtureDevices: DeviceProvider {
 final class GeneratedStream: Stream {
     private let timer = DispatchSource.makeTimerSource(queue: .main)
     private var index = 0
+    private let devices: FixtureDevices
+
+    init(devices: FixtureDevices) { self.devices = devices }
 
     func start(selection: Selection, feed: Feed, failed: @escaping (Failure) -> Void) {
         timer.setEventHandler { [weak self] in
-            guard let self else { return }
+            guard let self, !self.devices.stalled else { return }
             self.index += 1
             do {
                 let image = try Synthetic.frame(self.index)
                 let pts = CMTime(value: Int64(self.index), timescale: 60)
-                feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
-                                         subtype: kCVPixelFormatType_32BGRA))
+                // Exercise the independent audio callback arriving before its video.
                 if selection.audio != nil { feed.audio(try Synthetic.tone(self.index)) }
+                feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
+                                      subtype: kCVPixelFormatType_32BGRA))
             } catch { failed(.encoding) }
         }
-        timer.schedule(deadline: .now(), repeating: .nanoseconds(16_666_667))
+        // Run the fixture slightly ahead of wall time. Its timestamps are
+        // exactly 60 Hz. The movie must trim every sample beyond one second.
+        timer.schedule(deadline: .now(), repeating: .milliseconds(15))
         timer.activate()
     }
 

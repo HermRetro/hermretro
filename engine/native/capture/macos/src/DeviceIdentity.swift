@@ -16,3 +16,15 @@ struct USBIdentity {
         return id.lowercased() == String(format: "0x%x%04x%04x", location, vendor, product)
     }
 }
+
+// Some macOS versions expose no AVFoundation links. Bind the driver UID to
+// the USB product, serial and streaming interface on the camera's registry node.
+// Even serials can repeat, so the complete UID must identify exactly one node.
+struct AudioIdentity {
+    let instance: UInt64
+    let uid: String
+
+    func belongs(to camera: USBIdentity, among devices: [AudioIdentity]) -> Bool {
+        instance == camera.instance && devices.filter { $0.uid == uid }.count == 1
+    }
+}

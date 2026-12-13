@@ -84,8 +84,7 @@ final class CaptureSession: NSObject, Stream, AVCaptureVideoDataOutputSampleBuff
         let received = uptime()
         let time = sample.presentationTimeStamp
         guard let buffer = sample.imageBuffer, time.isNumeric, time.seconds >= 0,
-            CVPixelBufferGetWidth(buffer) <= 4096, CVPixelBufferGetHeight(buffer) <= 4096,
-            CVPixelBufferGetWidth(buffer) * CVPixelBufferGetHeight(buffer) <= 8_388_608
+            CVPixelBufferGetWidth(buffer) == 160, CVPixelBufferGetHeight(buffer) == 144
         else { feed?.drop(); return }
         if rates == nil {
             rates = camera?.activeFormat.videoSupportedFrameRateRanges.prefix(8).compactMap { range in

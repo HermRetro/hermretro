@@ -84,7 +84,9 @@ The runtime manifest separately checks integrity. This development test publishe
 The separate `macos/hardware/` entry point embeds the macOS usage descriptions. The engine test compiles
 this target without launching it. Only an explicit request can prompt for access. Discovery matches the
 Chromatic player and the UVC location, vendor and product against IOKit. Unsupported identifier layouts
-are omitted. Only a single physically linked USB input can supply audio. The connection request must
+are omitted. Audio requires either one linked USB input or a unique driver ID
+derived from the same registry node's product, serial and USB audio streaming interface. Duplicate
+identities and missing links with no matching driver ID leave Video Only available. The connection request must
 still match the original USB registry instance. Real device mappings require manual verification.
 
 The viewer defaults to paired USB audio on macOS. Video Only omits microphone authorization and audio

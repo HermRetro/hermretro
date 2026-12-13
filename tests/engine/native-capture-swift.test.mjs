@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm, watch } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -49,6 +49,17 @@ async function connect({ helper, status }, audio, inventory) {
   return connected;
 }
 
+// Wait for publication even if the decoder finishes before the next frame.
+async function nextPreview({ files, status }, sequence) {
+  const updates = watch(files.directory, { signal: AbortSignal.timeout(4000) });
+  for await (const change of updates) {
+    if (!change.filename?.endsWith(".jpg")) continue;
+    const current = await status("status");
+    if (current.latestFrame.previewSequence > sequence) return current;
+  }
+  throw Error("Preview stopped");
+}
+
 async function images(session, decode) {
   const { helper, files, status } = session;
   const frame = nativeImageSchema.parse(await helper.request("live_frame"));
@@ -59,7 +70,7 @@ async function images(session, decode) {
   await assert.rejects(helper.request("disconnect"), { code: "FRAME_LEASED" });
   await files.image(frame);
   await decode(path.join(files.directory, frame.basename), frame.frameId);
-  const latest = await status("status");
+  const latest = await nextPreview(session, frame.previewSequence);
   assert.ok(latest.latestFrame.previewSequence > frame.previewSequence);
   assert.equal(latest.latestFrame.connectionId, frame.connectionId);
   assert.equal(latest.videoFormat.width, 160);
@@ -96,6 +107,18 @@ async function interruptionChecks(binary, helpers) {
   const blocked = await fixture("--pending");
   const permission = blocked.status("request_permission", { media: "video" });
   await Promise.all([assert.rejects(permission, { code: "CANCELLED" }), blocked.helper.close()]);
+
+  const stalled = await fixture("--stall");
+  await connect(stalled, true, await list(stalled.helper));
+  const first = stalled.next("status");
+  const expiry = stalled.next("recording_finished");
+  await stalled.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
+  await first;
+  await stalled.status("request_permission", { media: "video" });
+  const partial = (await expiry).recording;
+  assert.equal(partial.state, "partial");
+  assert.equal(partial.reason, "duration");
+  await stalled.helper.close();
 
   const session = await fixture("--interrupt");
   const { helper, status, next } = session;
@@ -183,7 +206,8 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
   assert.equal(recording.reason, "duration");
   assert.equal(recording.captureId, captureId);
   assert.equal(recording.streamContinues, true);
-  assert.ok(recording.videoSamples >= 58 && recording.videoSamples <= 60);
+  assert.equal(recording.videoSamples, 60);
+  assert.equal(recording.durationMs, 1000);
   assert.equal(recording.audioSamples, recording.videoSamples);
   assert.equal(recording.droppedAudioSamples + recording.droppedVideoSamples, 0);
   assert.deepEqual((await status("stop_recording")).recording, recording);

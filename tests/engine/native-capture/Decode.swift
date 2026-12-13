@@ -60,6 +60,7 @@ func movie(_ url: URL, frames: Int, audio: Bool) async throws {
                 guard let bytes = CVPixelBufferGetBaseAddress(pixels) else { throw CocoaError(.fileReadCorruptFile) }
                 let raw = bytes.assumingMemoryBound(to: UInt8.self)
                 if index == 0 { offset = (0..<10).first { raw[($0 * 16 + 8) * 8 * 4] > 220 } ?? -1 }
+                check(offset >= 0, "missing initial stripe")
                 checkStripe(raw, index + offset, scale: 8)
                 index += 1
             } else {

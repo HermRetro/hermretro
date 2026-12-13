@@ -13,13 +13,13 @@ final class Recording {
     private let id: String
     private let duration: Int
     private let movie: Movie
-    private let audio: Bool
+    private let started: Double
     private let timer = DispatchSource.makeTimerSource(queue: .main)
     private let deadline: Int
     private let worker = DispatchQueue(label: "capture.recording", qos: .userInitiated)
     private let lock = NSLock()
     private var queued = 0, videoCount = 0, audioCount = 0, lostVideo = 0, lostAudio = 0
-    private var elapsed = 0.0
+    private var elapsed = 0.0, target = 0.0
     private var finishing = false
     private var ended = false // worker only
     private var first: (() -> Void)?
@@ -29,9 +29,9 @@ final class Recording {
         self.files = files
         self.id = id
         self.duration = duration
-        audio = sound != nil
         movie = try Movie(url: files.newFile("mp4"), width: image.width, height: image.height,
                           sound: sound, durationMs: duration)
+        started = uptime()
         deadline = Int(Date().timeIntervalSince1970 * 1000) + duration
     }
 
@@ -45,7 +45,9 @@ final class Recording {
 
     func drop(video: Bool) {
         lock.lock()
-        if video { lostVideo += 1 } else { lostAudio += 1 }
+        if !finishing {
+            if video { lostVideo += 1 } else { lostAudio += 1 }
+        }
         lock.unlock()
     }
 
@@ -110,6 +112,7 @@ final class Recording {
         stop = nil
         lock.lock()
         finishing = true
+        target = (reason == "duration" ? Double(duration) : min(Double(duration), uptime() - started)) / 1000
         lock.unlock()
         worker.async {
             let receipt = self.finalize(reason)
@@ -125,11 +128,11 @@ final class Recording {
         do {
             try movie.finish()
             result.merge(try files.receipt(movie.url, limit: Limits.recording)) { _, new in new }
-            let partial = ended || reason == "error" || (audio && movie.audioSamples == 0)
+            result["droppedAudioSamples"] = lostAudio + movie.skippedAudio
+            let partial = ended || reason == "error" || !movie.covers(target)
             result["state"] = partial ? "partial" : "complete"
             result["error"] = partial ? Failure.encoding.payload as Any : NSNull()
         } catch {
-            try? FileManager.default.removeItem(at: movie.url)
             result["state"] = "failed"
             result["error"] = Failure.encoding.payload
             result["bytes"] = 0
