@@ -358,13 +358,13 @@ export async function runScenarios(entries, defaults = {}) {
       const { name, body, liveQueries = [], activate } = list[index]
       const savedGlobals = snapshotGlobals()
       let env = null
-      let bodyError = null
+      let caught = null
       try {
         const loaded = await loadScenario(workspace, index, liveQueries, activate)
         env = await environment(loaded, activate, workspace.work)
         await body(env)
       } catch (error) {
-        bodyError = error
+        caught = { error }
       } finally {
         if (env) {
           allChecks.push(...env.checks)
@@ -372,10 +372,10 @@ export async function runScenarios(entries, defaults = {}) {
         }
         restoreGlobals(savedGlobals)
       }
-      const failure = bodyError ?? (globalThis.__pageErrors ? new Error(`${globalThis.__pageErrors} error(s) were thrown inside the page (see above)`) : null)
+      const failure = caught ?? (globalThis.__pageErrors ? { error: new Error(`${globalThis.__pageErrors} error(s) were thrown inside the page (see above)`) } : null)
       if (failure) {
         if (name) console.error(`scenario failed: ${name}`)
-        throw failure
+        throw failure.error
       }
     }
     console.log(JSON.stringify({ passed: true, checks: allChecks.length, names: allChecks }, null, 1))
