@@ -87,7 +87,8 @@ The real engine runs for pull requests touching the backend, engine, player or t
 Silicon and Intel) and the newest Hermes run each night and on a release's commit, and on a pull request only when
 it changes relevant workflows, CI helpers or acceptance coverage. Release qualification rehearses shared workflows
 and actions. Nightly runs on a pull request only for changes to `nightly.yml` itself.
-The scheduled night also installs the public GitHub URL anonymously.
+The scheduled night also installs the public GitHub URL anonymously and prunes old Actions caches on `dev`.
+Pull requests and manual Nightly runs skip cache cleanup and cannot close a Nightly failure issue.
 A new release rehearsal cancels the previous automatic rehearsal of the same pull request. Frozen candidates
 and manual retries run independently. Each acceptance group checks its IDs against `tools/ci/acceptance_ids.json`.
 Update that list with intentional coverage changes. On pull requests, CI and release rehearsals compare
