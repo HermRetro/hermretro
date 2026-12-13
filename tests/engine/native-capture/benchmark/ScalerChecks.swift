@@ -7,8 +7,9 @@ enum ScalerChecks {
             let source = Source(scene: .noise, width: width, yuv: false)
             _ = try PixelFidelity.verify(PixelScaler(), source: source)
         }
+        try ColorChecks.run()
         let packed = Source(scene: .scroll, width: 320, yuv: true)
-        _ = try PixelFidelity.verify(PixelScaler(), source: packed)
+        _ = try PixelFidelity.verify(PixelScaler(rec709: true), source: packed)
         let converted = try PixelFidelity.verify(AccelerateRenderer(), source: packed)
         guard let error = converted["maxChannelError"] as? Int, error <= 2 else {
             throw Failure("COLOR_MISMATCH", "The BT.601 fixture did not round-trip.")

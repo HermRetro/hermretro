@@ -70,7 +70,7 @@ struct PixelFidelity {
         let width = CVPixelBufferGetWidth(output) / 8
         let height = CVPixelBufferGetHeight(output) / 8
         let reference = try surface(width, height)
-        CIContext().render(frame.image, to: reference)
+        try PixelScaler(rec709: true).draw(frame.image, using: CIContext(), into: reference)
         try withBytes(reference, .readOnly) { input, inputStride in
             try withBytes(output, .readOnly) { dest, outputStride in
                 for y in 0..<height {
@@ -101,6 +101,7 @@ struct PixelFidelity {
             try fidelity.measure(output, source: source, index: index)
             if renderer is PixelScaler && source.yuv { try checkConverted(frame, output) }
         }
+        try (renderer as? AccelerateRenderer)?.requireConversions(2)
         if renderer is PixelScaler || renderer is AccelerateRenderer {
             guard fidelity.varied == 0, source.yuv || fidelity.incorrect == 0 else {
                 throw Failure("PIXEL_MISMATCH", "Integer replication changed source pixels.")
