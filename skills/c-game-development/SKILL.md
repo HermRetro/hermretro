@@ -17,8 +17,10 @@ Use the returned root. Keep the source in this project even if a feature is diff
 
 ## Build a playable loop
 
-1. Read `gbdk.json` and `src/main.c`. Write C and headers under `src/`, included data under `assets/`,
-   art sources in `art/` and local helpers in `scratch/`. Keep regular files only. Never change generated
+1. Read `gbdk.json` and `src/main.c`. Write C and headers under `src/`, included data such as
+   `INCBIN` files under `assets/` (e.g. `assets/maps/level.bin`) and local helpers in `scratch/`.
+   Group art sources by purpose under `art/` (e.g. `art/title/`). Use lowercase names with dashes.
+   Keep regular files only. Never change generated
    `build/` files, `.hermretro/`, licence or managed card fields. For `write_file` and `patch` use absolute paths
    from `projectRoot`.
 2. Get input, movement, one mechanic, failure, retry and a win working early. Use the pieces below
