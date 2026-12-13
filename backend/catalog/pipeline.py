@@ -100,9 +100,9 @@ def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
         result = (results.get(key) or {}).get("result") or "notRun"
         checks["verified" if result in ("error", "notRun") and key in shown else result].append(identifier)
     finish = next((check for check in plan.checks if plan_checks.check_key(check) == FINISH_KEY), None)
-    waiting = finish in cover["unbound"] + cover["stale"]
-    if waiting and FINISH_KEY in shown:
-        checks["verified"].append(finish)
+    gaps = cover["unbound"] + cover["stale"]
+    waiting = finish in gaps
+    checks["verified"].extend(identifier for identifier in gaps if plan_checks.check_key(identifier) in shown)
     checks.update(
         unbound=cover["unbound"], stale=cover["stale"], finish=finish, finishUnbound=waiting and FINISH_KEY not in shown
     )

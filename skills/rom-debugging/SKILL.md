@@ -1,6 +1,6 @@
 ---
 name: rom-debugging
-description: "Playtest ROMs, debug failures and verify game completion."
+description: "Playtest and debug ROM controls, visuals and mechanics."
 version: 1.0.34
 license: MIT
 metadata:
@@ -11,20 +11,24 @@ metadata:
 
 # Test a game on the emulator
 
-Choose the smallest useful check. Load references under their owning skill, e.g.
+Choose coverage by task. Load references under their owning skill, e.g.
 `skill_view("hermretro:rom-debugging", file_path="references/plan-replay.md")`.
 
 ## Build and choose the right evidence
 
 - **Compilation**. Run `chromatic_rom_build {}` on the selected project. Fix the first error and rebuild.
   Review warnings separately. For a missing toolchain see [setup](../setup/SKILL.md). Playtest successful builds.
-- **Quick check**. Observe the intended ROM before and after the key input.
-  Skip routine recordings. Each boots fresh and takes space.
-- **Bug**. Reproduce the smallest failing sequence. Keep the ROM hash, frame, input and observed result.
-  Change one cause, rebuild and replay that sequence. Test a neighbouring case that should remain unchanged.
-- **Plan or finish proof**. Start a fresh recorded attempt. See [finishable](#finishable) and
-  [binding and replay](references/plan-replay.md) for full runs. For checkpoints, clips, divergence or
-  recovery use [recordings](references/recorded-playtesting.md).
+- **Quick** for small edits. On the actual ROM check the change and one nearby regression risk.
+  For bugs reproduce, fix and repeat the failing inputs. Inspect changed art in play. Skip routine recordings.
+- **Standard** for new games and mechanic changes. Use [quality checks](references/quality.md). Test
+  controls, inspect representative gameplay, check mechanics, progression, failure and recovery.
+  Fix defects and visual flaws. Skip duration targets unless requested.
+- **Extensive** on request. Add every level, edge cases, combinations and broader regression checks.
+  The player judges challenge and enjoyment.
+
+At every depth honor open checks. Prove completion only on request or for an open F1. Tune difficulty
+only on request. Use short recordings for planned checks. For checkpoints, clips or divergence see
+[recordings](references/recorded-playtesting.md).
 
 ## Direct play and regression checks
 
@@ -42,13 +46,11 @@ within a turn. Use one labelled sheet for multiple samples. Use `includeImages:f
 known travel with state checks. Keep images for visual checks and uncertain outcomes. Let fades finish. Check
 controls, missed actions, damage, retry, lost progress, goal clarity and a full hazard cycle.
 
-Open [playtest questions](references/quality.md) before testing new games, mechanic changes or fixes.
-Test the likeliest genre shortcut. End a recorded step before inputs differ and
-[replay the approach](references/plan-replay.md#reuse-an-approach) for alternatives. After fixes or
-tuning, repeat each failing sequence exactly and play the intended route on the final ROM. Bind passing checks.
-Log expected and actual results in the plan. For visuals, name both consecutive frames and what
-stayed visible or disappeared.
-Without a plan use `tested` and report gaps in `untested`. Check changed art for contrast and clipping in play.
+[Reuse an approach](references/plan-replay.md#reuse-an-approach) or a checkpoint to target later states.
+Verify fixes on the latest ROM. With a plan, [bind and replay](references/plan-replay.md) passing checks,
+grouped by recording. Run `chromatic_playtest {}` after rebuilding. Preserve failures, inspect mismatches
+and report every open result. Use `tested` for observations and `untested` for gaps. Never claim a full
+run from separate checks. See [Finishable](#finishable) only for requested proof or an open F1.
 
 - **GB Studio**. Use [source stepping](references/stepped-playtesting.md) with `until` for
   uncertain timing and `watch` for scene or counter changes.
@@ -61,22 +63,15 @@ Without a plan use `tested` and report gaps in `untested`. Check changed art for
 
 ## Finishable
 
-Prove the final game in one uninterrupted run from power-on on the current native build. Use
-`chromatic_emulator_run` with `restart:true` and `recording:{}`. No restores, memory writes or shortcuts.
-Reach the ending and wait out the fade. For endless play follow the agreed full traversal. Stop with
-`chromatic_emulator_recording {"action":"stop","outcome":"passed"}` or record failure honestly.
-Even without a plan, set `finishRun` to the stopped `recordingPath` or, once archived, the returned
-`archivePath` (`chromatic_emulator_recording` action `retrieve`). Bind, replay and report on the current
-native ROM. A changed hash needs fresh proof. Test a different web ROM separately before presenting.
-Never submit its recording for the native build.
+When completion proof is requested, add F1 to the test plan (create one if needed). Respect an existing
+open F1. Record one continuous run on the current native ROM with `chromatic_emulator_run`,
+`restart:true` and `recording:{}`. No restores, memory changes or shortcuts. Reach the settled ending
+or the agreed endless traversal. Stop with `chromatic_emulator_recording` and the true outcome.
+Bind a passing F1 without an action limit and replay. A new ROM needs fresh proof.
 
-For `docs/game/TEST-PLAN.md`, save passing steps' `recordingSpan` session, branch and action index. Bind
-each recording's checks together. F1 binds the whole stopped passing run without an action limit.
-Run `chromatic_playtest {}` after every rebuild. Fix failures, keep the original checks and replay.
-Include every open result, actual difficulty, time and retries. Supply `finishRun` for F1 passed or failed.
-If you could not reach the ending, report F1 failed with the stopped failed recording and explain where.
-If you skipped the run, use `not run` without a recording, as in [planning](../game-planning/SKILL.md#workflow).
-A sampled match counts as passed. Identify gaps and reserve `needs review` for human checks.
+For F1 passed or failed, supply the stopped recording's `recordingPath` as `finishRun` (or the
+retrieved `archivePath`). Use `not run` with no recording if skipped. Report blockers honestly.
+Never use a web recording as native evidence.
 
 ## In hermretro
 
@@ -88,5 +83,6 @@ During an open stage, submit only that review without a build report. For delive
 If a repair lacks a cover and screenshots are allowed, pass a clear recorded gameplay PNG as `cover`
 to `chromatic_game_info`. Then call `chromatic_present_game` and one `chromatic_build_report`.
 If a replay error needs passing evidence or an unbound F1 needs a passing `finishRun`, report first
-and then present the same ROM. Never report twice.
+and then present the same ROM. Never report twice. When a player can answer, use the report's
+`questions` for focused feedback on challenge, controls, visibility or a possible bug.
 Use `unfinished` only for an authorized early view, the first-level review or a genuinely blocked report.

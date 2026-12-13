@@ -11,10 +11,11 @@ from backend.hermes.workflow import ON_ITS_OWN
 from backend.catalog import plan_checks, playtest
 from backend.system import paths
 from tests.backend.benchmark.driving import DONE, OPUS, SOL, DriverCase, Gateway
-from tests.backend.library.playtest_fakes import write_recording
+from tests.backend.library.playtest_fakes import FakeEngine, write_recording
 from tests.support import isolated_home, make_project, recorded_build
 
-READY = {"rom": {"problem": None}, "checks": {"finish": "F1"}, "ready": True}
+CHECKS = {"finish": None, "passed": ["C1"], "verified": [], "sampled": [], "unbound": [], "stale": []}
+READY = {"rom": {"problem": None}, "checks": CHECKS, "ready": True}
 
 
 class Incomplete(DriverCase):
@@ -31,8 +32,13 @@ class Incomplete(DriverCase):
     def test_the_instruction_follows_the_prompt_after_a_blank_line(self):
         batch = {"prompt": {"text": "Make a platformer.\n\n"}}
         self.assertEqual(told.sent(batch), "Make a platformer.\n\n" + ON_ITS_OWN + " " + told.kind_context("gbstudio"))
-        for words in ("do not ask questions or wait for approval", "title screen to the ending", "build report"):
+        for words in (
+            "do not ask questions or wait for approval",
+            "controls, visuals, mechanics and recovery",
+            "build report",
+        ):
             self.assertIn(words, ON_ITS_OWN)
+        self.assertNotIn("title screen to the ending", ON_ITS_OWN)
 
 
 class Complete(unittest.TestCase):
@@ -56,6 +62,39 @@ class Complete(unittest.TestCase):
     def judged(self, standing=None) -> tuple[bool, mock.Mock]:
         with mock.patch.object(catalog, "pipeline_state", return_value=standing or READY) as state:
             return driver._complete(self.batch, self.folder), state
+
+    def test_standard_plan_needs_current_evidence_for_each_check_without_a_finish(self):
+        project = self.made()
+        path = plan_checks.plan_path(project)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        template = Path(__file__).resolve().parents[3] / "skills/game-planning/templates/TEST-PLAN.md"
+        path.write_text(template.read_text())
+        plan = plan_checks.read_plan(project)
+        self.assertEqual(list(plan.checks), ["C1", "V1", "M1", "R1"])
+        self.assertFalse(driver._complete(self.batch, self.folder))
+        rom = (project / "build" / "game.gbc").read_bytes()
+        folder = write_recording(project / "artifacts" / "playtests" / "session-1", rom=rom)
+        bindings, problems = playtest.bind_many(
+            project, FakeEngine(), str(folder), [{"check": key} for key in plan.checks]
+        )
+        self.assertEqual(problems, [])
+        self.assertFalse(driver._complete(self.batch, self.folder))
+        playtest.keep(project, {b["id"]: {**b, "result": "passed"} for b in bindings})
+        self.assertTrue(driver._complete(self.batch, self.folder))
+        # Evidence of this ROM can replace an inconclusive replay even if the binding is later removed.
+        visual = next(b for b in bindings if b["id"] == "V1")
+        playtest.keep(project, {"V1": {**visual, "result": "error"}})
+        self.assertFalse(driver._complete(self.batch, self.folder))
+        proof = playtest.verifications(project, plan, hashlib.sha256(rom).hexdigest(), {"V1": str(folder)})
+        playtest.report(project, None, proof)
+        self.assertTrue(driver._complete(self.batch, self.folder))
+        playtest.keep(project, {"V1": {**visual, "result": "failed"}})
+        self.assertFalse(driver._complete(self.batch, self.folder))
+        playtest.keep(project, {"V1": {**visual, "result": "error"}})
+        playtest.unbind(project, "V1")
+        self.assertTrue(driver._complete(self.batch, self.folder))
+        path.write_text(path.read_text().replace("Busy scene", "Different scene"))
+        self.assertFalse(driver._complete(self.batch, self.folder))
 
     def test_a_game_whose_last_build_passed_f1_is_complete_on_the_real_pipeline(self):
         project = self.made()
@@ -88,12 +127,14 @@ class Complete(unittest.TestCase):
         complete, state = self.judged()
         self.assertEqual((complete, state.called), (False, False))
 
-    def test_a_game_not_ready_without_a_plan_or_without_f1_is_not(self):
+    def test_a_game_without_current_evidence_for_every_open_check_is_incomplete(self):
         self.made()
         for standing in (
             {**READY, "ready": False},
-            {**READY, "checks": None},  # no test plan: nothing says it can be finished
-            {**READY, "checks": {"finish": None}},  # a plan without the run to the ending
+            {**READY, "checks": None},
+            {**READY, "checks": {**CHECKS, "passed": []}},
+            {**READY, "checks": {**CHECKS, "unbound": ["V1"]}},
+            {**READY, "checks": {**CHECKS, "stale": ["M1"]}},
         ):
             self.assertFalse(self.judged(standing)[0], standing)
 

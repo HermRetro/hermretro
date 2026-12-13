@@ -7,13 +7,10 @@ Positions inside the engine are in subpixels: 32 to a pixel, 256 to a tile.
 
 ## Pace the route
 
-Budget each level before drawing. Horizontal travel in seconds ≈ tiles × 8 ÷ run speed (px/frame)
-÷ 59.73. At default speed 144 tiles take just 7.5 seconds. Running jumps overlap that travel.
-Time the first playable stretch at a run, excluding fades, waits and retries.
-
-If short, add decisions within scope, e.g. climb for a battery, then choose a landing around a
-moving hazard. Avoid empty corridors or slowing the player. For repeated misses, check the run-up,
-widen a tight landing or move the hazard and retest.
+Design each section around a decision, e.g. climb for a battery or choose a landing around a moving
+hazard. Avoid padding with empty corridors. For a requested duration, estimate travel in seconds as
+tiles × 8 ÷ speed (px/frame) ÷ 59.73. Running jumps overlap that travel. Check the run-up and landing
+for impossible jumps. Keep deliberate precision challenges unless the user asks for changes.
 
 ## Movement
 

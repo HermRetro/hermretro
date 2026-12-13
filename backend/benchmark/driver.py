@@ -31,7 +31,7 @@ RECOVERY_POLLS = 10
 # A prompt Hermes shows neither waiting nor running this many times in a row (two seconds apart) is not there: a
 # submit still being written when its answer was lost shows up well within them.
 ABSENT_LOOKS = 5
-INCOMPLETE = "The chat ended without a game whose last build passed its test plan, the run to the ending among it."
+INCOMPLETE = "The chat ended without a current game build and passing evidence for every check in a nonempty test plan."
 DEFAULT_TURNS = 300
 MAX_TURNS = 2000
 
@@ -340,7 +340,11 @@ def _complete(batch_id: str, folder: str) -> bool:
         logger.debug("hermretro: a benchmark run's game was not judged", exc_info=True)
         return False
     checks = where["checks"]
-    return bool(where["ready"] and checks and checks["finish"])
+    if not where["ready"] or not checks:
+        return False
+    # Delivery allows unbound checks. Benchmarks need evidence for every open check.
+    gaps = set(checks["unbound"] + checks["stale"]) - set(checks["verified"])
+    return not gaps and bool(checks["passed"] or checks["sampled"] or checks["verified"])
 
 
 def _finish(batch_id: str, run: dict, started: float, state: str, receipt, announce, error=None) -> str:

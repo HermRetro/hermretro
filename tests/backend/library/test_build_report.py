@@ -11,7 +11,7 @@ from backend.hermes import tool_args
 from backend.assets import versions as host_assets
 from backend.library import hooks as library_hooks
 from backend.catalog import games, plan_checks
-from backend.library.workflow import report_plan, report_tools
+from backend.library.workflow import report_tools
 from tests.support import isolated_home
 
 GOOD = {
@@ -73,7 +73,7 @@ class BuildReport(unittest.TestCase):
         self.assertEqual(answer["project"], str(self.root))
         self.assertIn("one or two short sentences", answer["message"])
         # A game with no test plan needs no recorded run, but the report says it shows none.
-        self.assertEqual(answer["warnings"], [report_plan.NO_RUN])
+        self.assertNotIn("warnings", answer)
 
     def test_the_build_event_carries_the_game_and_its_images(self):
         with mock.patch.object(report_tools, "emit") as emit:
@@ -141,18 +141,21 @@ class BuildReport(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("| ID | Then | Status |\n|---|---|---|\n" + "".join(f"| {row} |\n" for row in rows))
 
-    def test_a_game_with_a_test_plan_reports_every_open_check_and_its_difficulty(self):
+    def test_a_game_with_a_test_plan_reports_every_open_check_with_optional_difficulty(self):
         self.plan(
             ["T1 | the title shows | passed", "T2 | the gate opens | superseded (by D2)", "T3 | it ends | not run"]
         )
         refused = self.report(dict(GOOD))
         self.assertEqual(refused["code"], "INVALID_REPORT")
-        self.assertIn("difficulty is required", refused["error"])
         self.assertIn("checks has no result for T1, T3", refused["error"])
         checks = [
             {"id": "T1", "text": "Title shows", "result": "passed"},
             {"id": "t3", "text": "One run to the ending", "result": "not run"},
         ]
+        ordinary = self.report({**GOOD, "checks": checks})
+        self.assertTrue(ordinary["ok"], ordinary)
+        self.assertNotIn("warnings", ordinary)
+        self.assertIsNone(ordinary["report"]["difficulty"])
         difficulty = "Finished in one run from power-on in 6 minutes; the last room took 3 tries."
         answer = self.report({**GOOD, "checks": checks, "difficulty": difficulty})
         self.assertTrue(answer["ok"], answer)
@@ -175,12 +178,11 @@ class BuildReport(unittest.TestCase):
             self.assertEqual(answer["code"], "INVALID_REPORT", wrong)
             self.assertIn(problem, answer["error"])
 
-    def test_a_test_plan_without_checks_asks_only_for_the_difficulty(self):
+    def test_a_test_plan_without_checks_warns(self):
         path = plan_checks.plan_path(self.root)
         path.parent.mkdir(parents=True)
         path.write_text("# Test plan\nEvery check is observable.\n")
-        self.assertIn("difficulty is required", self.report(dict(GOOD))["error"])
-        answer = self.report({**GOOD, "difficulty": "Easy: one screen, no way to lose."})
+        answer = self.report(dict(GOOD))
         self.assertTrue(answer["ok"], answer)
         self.assertIn("lists no checks", answer["warnings"][0])
 
@@ -202,8 +204,7 @@ class BuildReport(unittest.TestCase):
         ]
         answer = self.report({**GOOD, "checks": checks, "difficulty": difficulty})
         self.assertTrue(answer["ok"], answer)
-        self.assertEqual(len(answer["warnings"]), 1)
-        self.assertIn("finishRun names no recording", answer["warnings"][0])
+        self.assertNotIn("warnings", answer)
 
     def test_every_open_check_fits_a_report_and_a_plan_with_too_many_says_how_to_go_on(self):
         difficulty = "Finished in one run."
@@ -273,8 +274,7 @@ class BuildReport(unittest.TestCase):
         )
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(["asset" in change for change in answer["report"]["changes"]], [False, False, False, True])
-        self.assertEqual(len(answer["warnings"]), 4)
-        self.assertEqual(answer["warnings"][-1], report_plan.NO_RUN)
+        self.assertEqual(len(answer["warnings"]), 3)
 
     def test_without_a_project_no_asset_is_kept(self):
         with mock.patch.object(hermes_host, "chat_project", lambda *_ids: None):
@@ -308,6 +308,14 @@ class BuildReport(unittest.TestCase):
         finally:
             hermes_host.on_subagent_stop(child_session_id="child-1")
         self.assertEqual(answer["code"], "PARENT_ONLY")
+
+    def test_the_skill_example_asks_about_the_gate_check(self):
+        guide = Path(__file__).resolve().parents[3] / "skills/game-development/references/tools/handing-over.md"
+        example = guide.read_text().split("`chromatic_build_report {", 1)[1].split("`", 1)[0]
+        self.plan(["M1 | Gate locked at two, open at three | not run"])
+        answer = self.report(json.loads("{" + example))
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["report"]["questions"][0]["check"], "M1")
 
     def test_guided_questions_are_bound_to_real_checks_with_distinct_replies(self):
         question = {

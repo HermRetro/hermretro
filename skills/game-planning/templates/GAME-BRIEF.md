@@ -53,15 +53,15 @@
 - **Explicitly out of scope:**
 
 ## Solvability
-Every hazard, timer and gate as placed, one row each (not one per kind),
-checked with the game-planning solvability checklist; confirm each on the built
-ROM.
+Check required paths with the solvability checklist. Record tight jumps, overlapping hazards,
+gates, timers and recovery points. Group identical placements with the same constraints.
+Confirm representative cases and suspected blockers on the ROM.
 
-| Scene and cell | Hazard / gate | Lane or cells | Period / need | Crossing time or jump needed | Take-off cell and run-up | Landing cells, nearest to farthest | Safe window or jump margin | Respawn point |
-|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | |
+| Location | Required move or item | Available space, time or count | Safe landing, return or retry |
+|---|---|---|---|
+| | | | |
 
-- Difficulty intent (target time to finish, expected deaths, what gets harder):
+- Difficulty intent (Relaxed / Normal by default / Challenging / Expert) and what changes:
 - Tuning values (speeds, timings, counts, the player's jump height and length):
 
 ## Hardware budget assumptions
