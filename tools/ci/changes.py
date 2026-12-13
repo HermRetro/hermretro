@@ -26,6 +26,7 @@ COMPARISON = {
     "tests/acceptance/broker_acceptance.py",
     "tests/acceptance/fixture.py",
     "tools/check/acceptance.py",
+    "tools/check/cli.py",
     "tools/ci/acceptance_ids.json",
     "tools/ci/changes.py",
     "tools/ci/coverage_ids.py",
@@ -68,7 +69,8 @@ def needs_engine(old: str, new: str) -> bool:
 def needs_comparison(workflow: str, names: list[str]) -> bool:
     paths = COMPARISON | {f".github/workflows/{workflow}.yml"}
     if workflow == "release":
-        paths.add("tools/ci/release_gate.py")
+        # Only Intel carries adaptive timeout samples across acceptance groups.
+        paths.update({"tools/ci/release_gate.py", "tests/acceptance/progress.py"})
     return not paths.isdisjoint(names)
 
 

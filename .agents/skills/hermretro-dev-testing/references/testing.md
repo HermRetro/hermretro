@@ -223,8 +223,8 @@ for the whole account), and waiting for one was most of a run's time.
   step's log, lists the suite's longest stretches (`tools/ci/acceptance_times.py`: the evidence records for each
   check the seconds since the one before it, so work two checks share lands on the first).
   On a pull request, `tools/ci/changes.py --compare ci HEAD^1 HEAD` selects an extra sequential Linux run for
-  changes to the suite driver, shared fixture, acceptance runner, ID manifest, comparison code or workflows
-  defining the Linux groups. Editing one scenario alone runs all four groups and checks their IDs once.
+  changes to the suite driver, shared fixture, acceptance runner, CLI argument parser, ID manifest, comparison
+  code or workflows defining the Linux groups. Editing one scenario alone runs all four groups and checks their IDs once.
   The nightly run exercises the whole suite in order, including interactions between groups.
   Each job saves its IDs and durations for 30 days and incremental progress for 14 days per attempt.
   Failures retain the detailed acceptance report and installer diagnostics separately by attempt.
@@ -290,8 +290,8 @@ for the whole account), and waiting for one was most of a run's time.
   Nightly remains optional on pull requests.
 - **Release qualification** (`release.yml`) has read-only access. Each rehearsal runs three Intel jobs
   (`repeat`, `author`, `compiler+play`). Within those rehearsals, `tools/ci/changes.py --compare release HEAD^1 HEAD`
-  selects a sequential Intel comparison using the same shared paths as Linux, plus the release workflow and its gate
-  in place of the Linux workflow. Every job checks its acceptance IDs even when the comparison is skipped.
+  selects a sequential Intel comparison for the shared paths, Intel timeout tracking in `progress.py`, and the
+  release workflow and its gate in place of the Linux workflow. Every job checks its acceptance IDs even when the comparison is skipped.
   A new automatic rehearsal cancels the previous one on the same pull request. Each candidate push and manual
   retry runs in its own group, so neither can interrupt another run.
   Apple Silicon runs the whole suite. A candidate also needs Linux CI with the exact upgrade baseline and either
