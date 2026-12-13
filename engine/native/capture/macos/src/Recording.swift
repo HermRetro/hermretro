@@ -43,20 +43,24 @@ final class Recording {
         timer.activate()
     }
 
-    func drop(video: Bool) {
+    func sourceDrop() {
         lock.lock()
-        if !finishing {
-            if video { lostVideo += 1 } else { lostAudio += 1 }
-        }
+        if !finishing { lostVideo += 1 }
         lock.unlock()
+    }
+
+    // Caller holds the admission lock. Count already admitted work even
+    // when the worker drains after the input cutoff.
+    private func countDrop(_ sample: Sample) {
+        if sample.isVideo { lostVideo += 1 } else { lostAudio += 1 }
     }
 
     func submit(_ sample: Sample) {
         lock.lock()
         guard !finishing else { lock.unlock(); return }
         guard queued < 12 else {
+            countDrop(sample)
             lock.unlock()
-            drop(video: sample.isVideo)
             return
         }
         queued += 1
@@ -77,8 +81,8 @@ final class Recording {
             case .video(let frame): accepted = try movie.append(frame)
             case .audio(let buffer): accepted = try movie.append(buffer)
             }
-            if !accepted { drop(video: sample.isVideo) }
             lock.lock()
+            if !accepted { countDrop(sample) }
             let initial = videoCount == 0 && movie.videoSamples > 0
             videoCount = movie.videoSamples
             audioCount = movie.audioSamples
@@ -115,18 +119,22 @@ final class Recording {
         target = (reason == "duration" ? Double(duration) : min(Double(duration), uptime() - started)) / 1000
         lock.unlock()
         worker.async {
-            let receipt = self.finalize(reason)
-            DispatchQueue.main.async { completed(receipt) }
+            self.movie.finish { written in
+                self.worker.async {
+                    let receipt = self.finalize(reason, written: written)
+                    DispatchQueue.main.async { completed(receipt) }
+                }
+            }
         }
     }
 
-    private func finalize(_ reason: String) -> Message {
+    private func finalize(_ reason: String, written: Bool) -> Message {
         var result = status
         result.removeValue(forKey: "deadlineUnixMs")
         result["format"] = "mp4"
         result["reason"] = reason
         do {
-            try movie.finish()
+            guard written else { throw Failure.encoding }
             result.merge(try files.receipt(movie.url, limit: Limits.recording)) { _, new in new }
             result["droppedAudioSamples"] = lostAudio + movie.skippedAudio
             let partial = ended || reason == "error" || !movie.covers(target)

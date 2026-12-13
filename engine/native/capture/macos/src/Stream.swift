@@ -52,7 +52,7 @@ final class Feed {
         lock.lock()
         let clip = recording
         lock.unlock()
-        clip?.drop(video: true)
+        clip?.sourceDrop()
         preview.drop()
     }
 

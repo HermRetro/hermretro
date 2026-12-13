@@ -3,6 +3,10 @@ import Foundation
 // Pure checks. The fixture executable never links the hardware adapter.
 enum InventoryChecks {
     static func run() throws {
+        precondition(ChromaticFormat.supports(160, 144))
+        precondition(ChromaticFormat.supports(320, 288))
+        precondition(!ChromaticFormat.supports(320, 144))
+        precondition(!ChromaticFormat.supports(4096, 2048))
         let player = USBIdentity(location: 0x01140000, vendor: 0x374e, product: 0x0101, instance: 1)
         precondition(player.matches(id: "0x1140000374e0101", label: Synthetic.label))
         let usb = USBIdentity(location: 0x12340000, vendor: 0x374e, product: 0x0101, instance: 1)

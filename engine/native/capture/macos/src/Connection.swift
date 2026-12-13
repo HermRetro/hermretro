@@ -31,7 +31,8 @@ final class Connection {
         stream.start(selection: selection, feed: feed) { [weak self] in self?.interrupt($0) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             guard let self, self.opening != nil else { return }
-            self.interrupt(Failure("NO_SAMPLES", "The selected Chromatic inputs did not start."))
+            let media = self.preview.latest == nil ? "video" : "USB audio"
+            self.interrupt(Failure("NO_SAMPLES", "The selected Chromatic \(media) did not start."))
         }
     }
 
@@ -66,15 +67,12 @@ final class Connection {
         waiters.append(done)
         guard waiters.count == 1 else { return }
         watchdog.cancel()
-        let deadline = DispatchWorkItem { exit(1) }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 4.5, execute: deadline)
         let drain = DispatchGroup()
         drain.enter()
         preview.stop { drain.leave() }
         drain.enter()
         stream.stop { drain.leave() }
         drain.notify(queue: .main) {
-            deadline.cancel()
             self.released = true
             let callbacks = self.waiters
             self.waiters = []

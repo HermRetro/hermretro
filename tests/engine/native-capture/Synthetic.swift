@@ -10,7 +10,7 @@ enum Synthetic {
 
     static func main() throws {
         let args = Array(CommandLine.arguments.dropFirst())
-        guard args == ["--stdio"] || args == ["--interrupt"] || args == ["--pending"] || args == ["--stall"] else { exit(2) }
+        guard args == ["--stdio"] || args == ["--interrupt"] || args == ["--pending"] || args == ["--stall"] || args == ["--gap"] else { exit(2) }
         umask(0o077)
         try InventoryChecks.run()
         let transport = Transport()
@@ -68,10 +68,12 @@ final class FixtureDevices: DeviceProvider {
     var permissions = ["video": "authorized", "audio": "authorized"]
     var scenario = "--stdio"
     var stalled = false
+    var audioGap = 0
     private var changed: ((String) -> Void)?
 
     func request(_ media: String, completed: @escaping () -> Void) {
         if scenario == "--pending" { return }
+        if scenario == "--gap" { audioGap = 24 }
         if scenario == "--stall" { stalled = true }
         if scenario == "--interrupt" { changed?(Synthetic.video) }
         completed()
@@ -103,7 +105,11 @@ final class GeneratedStream: Stream {
                 let image = try Synthetic.frame(self.index)
                 let pts = CMTime(value: Int64(self.index), timescale: 60)
                 // Exercise the independent audio callback arriving before its video.
-                if selection.audio != nil { feed.audio(try Synthetic.tone(self.index)) }
+                if self.devices.audioGap > 0 {
+                    self.devices.audioGap -= 1
+                } else if selection.audio != nil {
+                    feed.audio(try Synthetic.tone(self.index))
+                }
                 feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
                                       subtype: kCVPixelFormatType_32BGRA))
             } catch { failed(.encoding) }

@@ -181,11 +181,19 @@ final class Session {
     }
 
     func disconnect(_ reason: String, _ done: @escaping () -> Void) {
-        guard let connection else { return finish(reason, done) }
+        // Bound teardown, including a writer already finishing on Stop.
+        // No deadline here applies to an ordinary continuing preview.
+        let deadline = DispatchWorkItem { exit(1) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 4.5, execute: deadline)
+        let drained = {
+            deadline.cancel()
+            done()
+        }
+        guard let connection else { return finish(reason, drained) }
         connection.stop {
             self.connection = nil
             self.publishIfReady()
-            self.finish(reason, done)
+            self.finish(reason, drained)
         }
         finish(reason) {}
     }

@@ -13,6 +13,7 @@ final class Movie {
     private let size: CGSize
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var origin: CMTime?
+    private var discontinuous = false
     private var lastVideo: CMTime?
     private var lastAudio: CMTime?
     private var firstAudio: CMTime?
@@ -25,7 +26,7 @@ final class Movie {
     private let duration: CMTime
 
     init(url: URL, width: Int, height: Int, sound: AudioFormat?, durationMs: Int) throws {
-        guard width == 160, height == 144 else { throw Failure.encoding }
+        guard ChromaticFormat.supports(width, height) else { throw Failure.encoding }
         self.url = url
         self.sound = sound
         size = CGSize(width: width, height: height)
@@ -84,7 +85,11 @@ final class Movie {
         let scaled = frame.image.samplingNearest().transformed(by: CGAffineTransform(scaleX: 8, y: 8))
         context.render(scaled, to: buffer)
         guard pixels.append(buffer, withPresentationTime: pts) else { throw Failure.encoding }
-        if let lastVideo { interval = CMTimeMinimum(pts - lastVideo, CMTime(value: 1, timescale: 10)) }
+        if let lastVideo {
+            let delta = pts - lastVideo
+            if delta.seconds > 0.1 { discontinuous = true }
+            interval = CMTimeMinimum(delta, CMTime(value: 1, timescale: 10))
+        }
         lastVideo = pts
         videoSamples += 1
         return true
@@ -120,6 +125,7 @@ final class Movie {
         let pts = packet.presentationTimeStamp
         guard audio.isReadyForMoreMediaData, lastAudio.map({ pts > $0 }) ?? true else { return false }
         guard audio.append(packet) else { throw Failure.encoding }
+        if let audioEnd, (pts - audioEnd).seconds > 0.1 { discontinuous = true }
         firstAudio = firstAudio ?? pts
         lastAudio = pts
         audioEnd = pts + packet.duration
@@ -130,25 +136,20 @@ final class Movie {
     // Allow a few callback intervals at the boundaries, never a stalled track.
     func covers(_ seconds: Double) -> Bool {
         let tolerance = 0.075
-        guard elapsed.seconds >= seconds - tolerance else { return false }
+        guard !discontinuous, elapsed.seconds >= seconds - tolerance else { return false }
         guard audio != nil else { return true }
         guard let firstAudio, let audioEnd, let origin else { return false }
         return (firstAudio - origin).seconds <= tolerance && (audioEnd - origin).seconds >= seconds - tolerance
     }
 
-    func finish() throws {
+    func finish(_ completed: @escaping (Bool) -> Void) {
         guard writer.status == .writing, let origin, videoSamples > 0 else {
             if writer.status == .writing { writer.cancelWriting() }
-            throw Failure.encoding
+            return completed(false)
         }
         writer.endSession(atSourceTime: origin + elapsed)
         video.markAsFinished()
         audio?.markAsFinished()
-        let done = DispatchSemaphore(value: 0)
-        writer.finishWriting { done.signal() }
-        // Never unlink an output while AVFoundation can still be writing it.
-        // An unresponsive writer cannot confirm normal shutdown.
-        if done.wait(timeout: .now() + 4) != .success { exit(1) }
-        guard writer.status == .completed else { throw Failure.encoding }
+        writer.finishWriting { completed(self.writer.status == .completed) }
     }
 }

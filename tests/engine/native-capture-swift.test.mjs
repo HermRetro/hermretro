@@ -108,17 +108,23 @@ async function interruptionChecks(binary, helpers) {
   const permission = blocked.status("request_permission", { media: "video" });
   await Promise.all([assert.rejects(permission, { code: "CANCELLED" }), blocked.helper.close()]);
 
-  const stalled = await fixture("--stall");
-  await connect(stalled, true, await list(stalled.helper));
-  const first = stalled.next("status");
-  const expiry = stalled.next("recording_finished");
-  await stalled.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
-  await first;
-  await stalled.status("request_permission", { media: "video" });
-  const partial = (await expiry).recording;
-  assert.equal(partial.state, "partial");
-  assert.equal(partial.reason, "duration");
-  await stalled.helper.close();
+  for (const scenario of ["--gap", "--stall"]) {
+    const stalled = await fixture(scenario);
+    await connect(stalled, true, await list(stalled.helper));
+    const first = stalled.next("status");
+    const expiry = stalled.next("recording_finished");
+    await stalled.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
+    await first;
+    await stalled.status("request_permission", { media: "video" });
+    const partial = (await expiry).recording;
+    assert.equal(partial.state, "partial");
+    assert.equal(partial.reason, "duration");
+    if (scenario === "--gap") {
+      assert.equal(partial.videoSamples, 60);
+      assert.equal(partial.audioSamples, 36);
+    }
+    await stalled.helper.close();
+  }
 
   const session = await fixture("--interrupt");
   const { helper, status, next } = session;

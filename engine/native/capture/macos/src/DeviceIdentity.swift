@@ -28,3 +28,10 @@ struct AudioIdentity {
         instance == camera.instance && devices.filter { $0.uid == uid }.count == 1
     }
 }
+
+// Both advertised Chromatic modes have a bounded 8x recording surface.
+enum ChromaticFormat {
+    static func supports(_ width: Int, _ height: Int) -> Bool {
+        (width == 160 && height == 144) || (width == 320 && height == 288)
+    }
+}

@@ -58,9 +58,9 @@ final class CaptureSession: NSObject, Stream, AVCaptureVideoDataOutputSampleBuff
         }
         let native = camera.formats.filter { format in
             let size = format.formatDescription.dimensions
-            return size.width == 160 && size.height == 144
+            return ChromaticFormat.supports(Int(size.width), Int(size.height))
         }
-        guard let fastest = native.max(by: { maximumRate($0) < maximumRate($1) }) else {
+        guard let fastest = native.max(by: lowerQuality) else {
             throw Failure("VIDEO_FORMAT", "Native Chromatic video is unavailable.")
         }
         try camera.lockForConfiguration()
@@ -70,6 +70,12 @@ final class CaptureSession: NSObject, Stream, AVCaptureVideoDataOutputSampleBuff
         }
         camera.unlockForConfiguration()
         try selection.validate(in: Inventory(DeviceDiscovery().discover()))
+    }
+
+    private func lowerQuality(_ a: AVCaptureDevice.Format, _ b: AVCaptureDevice.Format) -> Bool {
+        let left = maximumRate(a).rounded(), right = maximumRate(b).rounded()
+        if left != right { return left < right }
+        return a.formatDescription.dimensions.width < b.formatDescription.dimensions.width
     }
 
     private func maximumRate(_ format: AVCaptureDevice.Format) -> Double {
@@ -84,7 +90,7 @@ final class CaptureSession: NSObject, Stream, AVCaptureVideoDataOutputSampleBuff
         let received = uptime()
         let time = sample.presentationTimeStamp
         guard let buffer = sample.imageBuffer, time.isNumeric, time.seconds >= 0,
-            CVPixelBufferGetWidth(buffer) == 160, CVPixelBufferGetHeight(buffer) == 144
+            ChromaticFormat.supports(CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer))
         else { feed?.drop(); return }
         if rates == nil {
             rates = camera?.activeFormat.videoSupportedFrameRateRanges.prefix(8).compactMap { range in

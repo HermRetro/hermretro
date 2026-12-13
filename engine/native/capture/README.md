@@ -90,9 +90,10 @@ identities and missing links with no matching driver ID leave Video Only availab
 still match the original USB registry instance. Real device mappings require manual verification.
 
 The viewer defaults to paired USB audio on macOS. Video Only omits microphone authorization and audio
-selection. The shipped helper remains pinned. The hardware target takes native 160 × 144 video and
+selection. The shipped helper remains pinned. The hardware target prefers 320 × 288 at the same frame rate and also accepts 160 × 144 video and
 optional PCM samples from one AVFoundation session. The preview keeps one pending sample. The recording
-worker holds up to twelve pending samples, counts drops and reserves space under the 128 MiB ceiling.
+worker holds up to twelve pending samples. Before the first video timestamp the writer can retain
+another twelve audio packets for alignment. It counts drops and reserves space under the 128 MiB ceiling.
 The generated input uses the same queues at 60 fps with a 48 kHz mono tone. The interrupt fixture simulates
 unplug during a leased read and the permission fixture exercises EOF with an unanswered request.
 
