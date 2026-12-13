@@ -26,6 +26,7 @@ struct LabSync {
     private var flashes = [Double]()
     private var pulse: Pulse?
     private var audioEnd: Double?
+    private var quietSince: Double?
     private var offsets = [Double?]()
     private var next = 0
 
@@ -80,24 +81,30 @@ struct LabSync {
 
     mutating func audio(_ pcm: [Int16], at time: Double, rate: Double) {
         guard next < flashes.count, pcm.count.isMultiple(of: 2) else { return }
-        if let audioEnd, abs(time - audioEnd) > 1.5 / rate { pulse = nil }
+        if let audioEnd, abs(time - audioEnd) > 1.5 / rate {
+            pulse = nil
+            quietSince = nil
+        }
         audioEnd = time + Double(pcm.count / 2) / rate
+        // Two milliseconds of observed quiet on each side distinguish a complete
+        // pulse from a clipped one, even when the recording ends soon after it.
+        let quiet = 0.002
         for i in stride(from: 0, to: pcm.count, by: 2) {
             let t = time + Double(i / 2) / rate
-            if let burst = pulse, t - burst.last > 0.010 {
-                pulse = nil
-                if burst.valid {
-                    while next < flashes.count && flashes[next] < burst.start - 0.15 { next += 1 }
-                    guard next < flashes.count else { return }
-                    if abs(burst.start - flashes[next]) <= 0.15 {
-                        offsets[next] = (burst.start - flashes[next]) * 1000
-                        next += 1
-                    }
-                }
-            }
             let side = abs(Int(pcm[i])) > abs(Int(pcm[i+1])) ? 0 : 1
             let value = Int(pcm[i+side])
-            guard abs(value) > 350 else { continue }
+            if abs(value) <= 350 {
+                quietSince = quietSince ?? t
+                if let burst = pulse, t - burst.last >= quiet {
+                    pulse = nil
+                    if burst.valid { match(burst.start) }
+                    if next == flashes.count { return }
+                }
+                continue
+            }
+            let ready = quietSince.map { t - $0 >= quiet } ?? false
+            quietSince = nil
+            guard pulse != nil || ready else { continue }
             var current = pulse ?? Pulse(start: t, side: side, last: t, positive: value > 0)
             if current.side != side || abs(Int(pcm[i+1-side])) > 350 { current.mixed = true }
             if value > 0 && !current.positive {
@@ -108,6 +115,14 @@ struct LabSync {
             current.positive = value > 0
             current.last = t
             pulse = current
+        }
+    }
+
+    private mutating func match(_ start: Double) {
+        while next < flashes.count && flashes[next] < start - 0.15 { next += 1 }
+        if next < flashes.count && abs(start - flashes[next]) <= 0.15 {
+            offsets[next] = (start - flashes[next]) * 1000
+            next += 1
         }
     }
 
