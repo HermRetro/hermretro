@@ -158,6 +158,10 @@ export function Button({ variant = 'default', size = 'default', children, onClic
   return jsx('button', { 'aria-label': label, className: `${BASE} ${VARIANT[variant] ?? ''} ${SIZE[size] ?? ''}`, disabled, onClick, type: 'button', children })
 }
 
+export function ToolsetConfigPanel({ toolset }) {
+  return jsx('div', { 'data-toolset': toolset })
+}
+
 export function CopyButton({ text, label = 'Copy', buttonVariant = 'outline', buttonSize = 'sm', appearance }) {
   const [done, setDone] = useState(false)
 

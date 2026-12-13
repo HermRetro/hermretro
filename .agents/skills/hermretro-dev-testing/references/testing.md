@@ -13,7 +13,7 @@ To time a first visit in a configured Desktop development sandbox, run
 `python tools/dev studio scenario timed-setup`, then `python tools/dev ui time-setup`.
 The scenario resets the sandbox studio and removes its toolchain link. Each run downloads fresh tools.
 The browser starts at the already open gateway and reports cumulative milliseconds from opening the plugin,
-including automated choices, provider import, model selection, draft, enabled Send, conversation and the first
+including automated choices, studio endpoint configuration, model selection, draft, enabled Send, conversation and the first
 visible Tinker Shop player with a confirmed boot. Compare the same host and network. The sandbox model is scripted, so these times
 exclude real account sign-in and model generation latency. Repeat the scenario before each measurement.
 
@@ -349,8 +349,7 @@ with the `FIX:` line that reruns it.
 
 ## The Hermes names check
 
-`tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`, and one
-whole group of each entry in `USED_ONE_OF` (a name Hermes moved: its old home and its new one). CI runs
+`tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
 it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tools/ci/hermes_runtime.py`
 in `.github/actions/hermes`): on every pull request into `dev` at `HERMES_REF` (`ci.yml`, the oldest supported Hermes) and
 nightly on Hermes `main`. Locally it needs the Python of your Hermes install, which has Hermes's dependencies:
@@ -367,8 +366,7 @@ rename `FIX:`.
 The unit tests have no Hermes, so they skip `tests/backend/setup/test_disabled_toolsets.py` `WhatHermesLeaves` (the tools
 Hermes leaves the studio profile, read from Hermes's own toolsets). Hermes's own Python (above) imports them and runs
 it: the scan job at `HERMES_REF`, the nightly on Hermes `main`. Another Python skips it. It gives Hermes an empty
-home of its own. `tests/backend/hermes/test_image_api.py` runs the same way, beside it: Hermes's own image providers,
-readiness, models and writers on a throwaway profile (`backend/hermes/api_images.py`). The unit row says how many tests a run skipped (`Ran 1969 tests in
+home of its own. `tests/backend/hermes/test_image_api.py` checks the boundary between the studio page and Hermes image settings. The unit row says how many tests a run skipped (`Ran 1969 tests in
 41.400s (4 processes), 3 skipped`).
 
 CI and nightly also run `tools/ci/build_session_check.py` with that Python. The check starts

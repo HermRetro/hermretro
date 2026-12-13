@@ -103,7 +103,6 @@ def create(home: Path, target: Path, session: str, *, run=None):
         studio_profile._create(
             home,
             target,
-            [],
             studio_profile.commands_in_profile(parent, profiles, run or studio_profile.run_hermes),
             profiles,
             deleted,

@@ -62,8 +62,8 @@ On a new installation the studio shell opens the welcome screen under `setup/`. 
 
 - `first-run/route.js` finds the current installation through passive reads. `first-run/use-first-run.js` attaches to its installation, waits for its studio route and performs verification.
 - `first-run/screen.js` shows the install manifest, live progress and provider choices. After the provider decision, `studio-page.js` opens the local New Game draft with `first-run/install-status.js` in the navigation bar. Emulator opens the bundled cartridge through `first-run/demo.js`. Verification enables the connected composer immediately or leaves the demo running until the user returns to Build.
-- `first-run/providers.js` imports connections selected from the local Hermes inventory.
-- `first-run/image.js` chooses the studio's one image provider and model from those Hermes offers: the choice as a card, the others under it grouped by what they still need (a key saved here, a sign-in made in Hermes's own Accounts settings). `first-run/logo.js` draws a provider's logo for both.
+- `first-run/providers.jsx` discovers models on the studio route through Hermes and saves an optional local preference.
+- `first-run/image.js` embeds Hermes’s image toolset settings for the studio.
 - `first-run/settings.js` provides profile, tool, provider and image generation maintenance and the optional Chromatic setup in plugin settings.
-- `repair-banner.js` is the banner over every page for a game step that broke after setup: Repair opens the plugin settings, or for a studio with no Claude login, Sign in to Claude calls `studio_claude_sign_in` through `useClaudeSignIn`, which the studio page holds so a sign-in outlives the banner.
+- `repair-banner.js` opens plugin settings when a game step needs repair.
 - `install/install-status.js` reconciles the install's admission for callers checking whether update or repair can run. `hardware-steps.js` contains the four optional device steps.

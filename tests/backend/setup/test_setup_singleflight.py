@@ -16,12 +16,9 @@ class SingleFlight(unittest.TestCase):
         self.home.mkdir(parents=True)
         self.target.mkdir(parents=True)
         (self.target / "profile.yaml").write_text(f"description: '{sp.DESCRIPTION}'\n")
-        # Profiles with no providers to sync (the sync itself: test_provider_sync.py).
         for name, value in (
             ("read_profile_config", {}),
             ("write_profile_config_key", None),
-            ("read_profile_env", {}),
-            ("provider_env_keys", set()),
         ):
             patch = unittest.mock.patch.object(sp.hermes_api, name, return_value=value)
             patch.start()
@@ -36,9 +33,7 @@ class SingleFlight(unittest.TestCase):
             gate.wait(60)
 
         answers = []
-        first = threading.Thread(
-            target=lambda: answers.append(sp.finish(self.home, target=self.target, enabled=[], run=run))
-        )
+        first = threading.Thread(target=lambda: answers.append(sp.finish(self.home, target=self.target, run=run)))
         first.start()
         self.assertTrue(started.wait(60))
         waiting, done = threading.Event(), sp._flight["current"]["done"]
@@ -47,9 +42,7 @@ class SingleFlight(unittest.TestCase):
             waiting.set()
             return threading.Event.wait(done)
 
-        second = threading.Thread(
-            target=lambda: answers.append(sp.finish(self.home, target=self.target, enabled=[], run=run))
-        )
+        second = threading.Thread(target=lambda: answers.append(sp.finish(self.home, target=self.target, run=run)))
         with unittest.mock.patch.object(done, "wait", wait):
             second.start()
             self.assertTrue(waiting.wait(60), "the second call waits instead of running hermes commands alongside")
@@ -64,8 +57,8 @@ class SingleFlight(unittest.TestCase):
             raise sp.StudioProfileError("HERMES_COMMAND_FAILED", "no")
 
         with self.assertRaises(sp.StudioProfileError):
-            sp.finish(self.home, target=self.target, enabled=[], run=broken)
-        self.assertTrue(sp.finish(self.home, target=self.target, enabled=[], run=lambda *_: None)["ok"])
+            sp.finish(self.home, target=self.target, run=broken)
+        self.assertTrue(sp.finish(self.home, target=self.target, run=lambda *_: None)["ok"])
 
     def test_someone_elses_profile_is_a_conflict(self):
         (self.target / "profile.yaml").write_text("description: 'my own profile'\n")

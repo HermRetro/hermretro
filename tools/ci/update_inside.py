@@ -203,7 +203,7 @@ def _use_the_plugin(phase: str, out: Path) -> dict:
         marker = studio_profile.studio_dir() / studio_profile.MARKER
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text("{}")
-        studio_profile.finish(Path(os.environ["HERMES_HOME"]), enabled=[], run=lambda *_: None)
+        studio_profile.finish(Path(os.environ["HERMES_HOME"]), run=lambda *_: None)
         # As a profile this version made has it: the new version must put its own in its place.
         shutil.copyfile(paths.PLUGIN_ROOT / SOUL, studio_profile.studio_dir() / "SOUL.md")
         project = paths.games_dir(create=True) / "update-check"

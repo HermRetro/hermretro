@@ -1,4 +1,3 @@
-// First-run reads never use ordinary status discovery: that RPC can sync a legacy profile.
 import { host } from '#sdk'
 import { describeRequestError } from '#app/backend.js'
 import { STUDIO_PROFILE } from '#app/ids.js'
@@ -94,5 +93,5 @@ export async function studioModels(session, refresh = false) {
   if (!binding.data.studio_route || binding.data.session !== session) throw new Error('Reconnect to HermRetro to load models.')
   const data = await readAt(binding, 'model.options', refresh ? { refresh: true } : {}, 30_000)
   if (!Array.isArray(data?.providers)) throw new Error('Studio models are unavailable.')
-  return data.providers
+  return data
 }

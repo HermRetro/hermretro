@@ -21,7 +21,6 @@ class StudioProfile(StudioFixture):
                 "installed": False,
                 "ours": False,
                 "conflict": False,
-                "claude_login": None,
             },
         )
         self.assertTrue(sp.describe(self.target)["is_studio"])
@@ -60,20 +59,17 @@ class StudioProfile(StudioFixture):
                 self.assertEqual((self.target / "SOUL.md").read_text(), "default soul")
                 self.assertEqual(self.commands, [])
 
-    def test_creation_links_the_plugin_carries_model_providers_and_sets_the_tools(self):
+    def test_creation_links_the_plugin_leaves_providers_alone_and_sets_the_tools(self):
         result = self.finish(create=True)
         self.assertEqual(
-            (result["ok"], result["providers"], result["disabled_toolsets"]),
+            (result["ok"], result["disabled_toolsets"]),
             (
                 True,
-                ["my-provider"],
                 ["tts", "connections", "computer_use", "cronjob", "code_execution", "memory", "browser"],
             ),
         )
         self.assertEqual((self.target / "plugins" / paths.PLUGIN_ID).resolve(), paths.PLUGIN_ROOT.resolve())
-        self.assertEqual(
-            (self.target / "plugins" / "my-provider").resolve(), (self.home / "plugins" / "my-provider").resolve()
-        )
+        self.assertFalse((self.target / "plugins" / "my-provider").exists())
         self.assertFalse((self.target / "plugins" / "other").exists())  # not a model provider
         # Config is changed only through the hermes command, in the new profile.
         staging = self.commands[0][0]
@@ -84,7 +80,6 @@ class StudioProfile(StudioFixture):
             self.commands,
             [
                 (staging, ("plugins", "enable", paths.PLUGIN_ID)),
-                (staging, ("plugins", "enable", "my-provider")),
                 (
                     staging,
                     (
@@ -130,38 +125,10 @@ class StudioProfile(StudioFixture):
                 "installed": True,
                 "ours": True,
                 "conflict": False,
-                "claude_login": None,
             },
         )
         # Nothing in the profile the plugin was installed into was touched.
         self.assertEqual(sorted(p.name for p in (self.home / "plugins").iterdir()), ["my-provider", "other"])
-
-    def test_setup_copies_the_provider_routes_and_links_a_provider_hermes_installed_there(self):
-        (self.home / "config.yaml").write_text(json.dumps({"delegation": {"provider": "my-provider", "model": "m"}}))
-        self.created()
-        own_settings = {"settings": {"region": "studio-only"}}
-        (self.target / "config.yaml").write_text(json.dumps({"plugins": {"entries": {"my-provider": own_settings}}}))
-        installed = self.target / "plugins" / "my-provider"
-        installed.mkdir(parents=True)
-        (installed / "plugin.yaml").write_text("name: my-provider\nkind: model-provider\nversion: 2\n")
-        (self.target / "plugins" / ".install-metadata.json").write_text(json.dumps({"my-provider": {"pinned": True}}))
-
-        def run(target, *args):
-            self.run_command(target, *args)
-            if args[:2] == ("plugins", "remove"):
-                shutil.rmtree(target / "plugins" / args[2])
-
-        result = self.finish(run=run)
-        commands = [args for _target, args in self.commands]
-        removed = commands.index(("plugins", "remove", "my-provider"))
-        self.assertLess(removed, commands.index(("plugins", "enable", "my-provider")))
-        self.assertEqual(installed.resolve(), (self.home / "plugins" / "my-provider").resolve())
-        self.assertIn(("config", "set", "delegation.provider", "my-provider"), commands)
-        self.assertIn(("config", "set", "delegation.model", "m"), commands)
-        # Removing the plugin drops its settings in Hermes: the studio's own are put back after the link.
-        restored = commands.index(("config", "set", "plugins.entries.my-provider", json.dumps(own_settings)))
-        self.assertLess(removed, restored)
-        self.assertEqual(result["provider_sync"]["changed"], ["delegation"])
 
     def test_links_to_copies_that_are_gone_are_replaced_and_a_link_to_another_copy_is_not(self):
         self.created()
@@ -171,13 +138,11 @@ class StudioProfile(StudioFixture):
             (self.target / "plugins" / name).symlink_to(gone / "plugins" / name)
         self.assertTrue(self.finish()["ok"])
         self.assertEqual((self.target / "plugins" / paths.PLUGIN_ID).resolve(), paths.PLUGIN_ROOT.resolve())
-        self.assertEqual(
-            (self.target / "plugins" / "my-provider").resolve(), (self.home / "plugins" / "my-provider").resolve()
-        )
+        self.assertEqual((self.target / "plugins" / "my-provider").readlink(), gone / "plugins" / "my-provider")
         # A folder that is still there and holds no plugin is not this plugin's to replace.
         elsewhere = self.base / "profiles" / "other" / "plugins" / "my-provider"
         elsewhere.mkdir(parents=True)
-        link = self.target / "plugins" / "my-provider"
+        link = self.target / "plugins" / paths.PLUGIN_ID
         link.unlink()
         link.symlink_to(elsewhere)
         with self.assertRaises(sp.StudioProfileError) as raised:
@@ -187,7 +152,7 @@ class StudioProfile(StudioFixture):
 
     def test_a_link_whose_copy_cannot_be_read_just_now_is_kept(self):
         self.created()
-        link = self.target / "plugins" / "my-provider"
+        link = self.target / "plugins" / paths.PLUGIN_ID
         link.parent.mkdir()
         link.symlink_to(self.base / "unplugged" / "my-provider")
         stat = type(link).stat
@@ -205,7 +170,7 @@ class StudioProfile(StudioFixture):
 
     def test_a_link_that_cannot_be_removed_is_a_link_failure(self):
         self.created()
-        link = self.target / "plugins" / "my-provider"
+        link = self.target / "plugins" / paths.PLUGIN_ID
         link.parent.mkdir()
         link.symlink_to(self.base / "gone" / "my-provider")
         with unittest.mock.patch.object(type(link), "unlink", side_effect=PermissionError(13, "Permission denied")):
@@ -354,7 +319,7 @@ class StudioProfile(StudioFixture):
             raise sp.StudioProfileError("HERMES_COMMAND_FAILED", "plugins enable failed")
 
         with self.assertRaises(sp.StudioProfileError):
-            sp.finish(self.home, target=self.target, enabled=[], run=fail)
+            sp.finish(self.home, target=self.target, run=fail)
         self.assertFalse((self.target / sp.MARKER).exists())
         # Linked but not finished: the page must still offer the button, not wait for a profile
         # whose plugin was never switched on.

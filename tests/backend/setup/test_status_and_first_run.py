@@ -15,7 +15,6 @@ from backend.system import host as host_os
 from backend.system import fingerprint, node_discovery, paths
 from backend.toolchain import provision
 from backend.setup.profile import studio_profile
-from backend.setup.providers import studio_providers
 from backend.library import rpcs as library_rpcs
 from backend.setup import rpcs as setup_rpcs
 from tests.support import FakeBrokerClient, throwaway_deps, throwaway_profile
@@ -35,8 +34,6 @@ class Home(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name).resolve()
         clean = {k: v for k, v in os.environ.items() if not k.startswith("HERMRETRO_")}
-        # A Hermes home of its own too: status's provider sync finds the profiles through Hermes, which would read
-        # (and write) an inherited HERMES_HOME's studio profile.
         hermes_home = str(self.base / "hermes")
         for patch in (
             mock.patch.dict(
@@ -49,7 +46,6 @@ class Home(unittest.TestCase):
             mock.patch.object(studio_profile, "describe", return_value={}),
         ):
             self.enterContext(patch)
-        self.sync = self.enterContext(mock.patch.object(studio_providers, "sync_soon"))
 
 
 class NodeIsAskedOnce(unittest.TestCase):
@@ -206,7 +202,6 @@ class UpdatedOnDisk(Home):
                 self.assertTrue(status(params)["restart_needed"])
             with mock.patch.object(paths, "ENGINE_IDENTITY", "old"):
                 self.assertTrue(status(params)["restart_needed"])
-        self.sync.assert_not_called()
 
     def test_status_says_when_hermes_must_restart(self):
         status = setup_rpcs.rpc_status(CTX)
@@ -224,10 +219,31 @@ class UpdatedOnDisk(Home):
         with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "level_editor"}):
             self.assertEqual(setup_rpcs.rpc_status(CTX)({})["flags"], ["level_editor"])
 
-    def test_a_status_that_only_reads_syncs_no_providers(self):
+    def test_status_ignores_legacy_sync_flag(self):
         status = setup_rpcs.rpc_status(CTX)
-        looked = status({"sync": False})
-        self.assertEqual((looked["plugin"]["root"], looked["restart_needed"]), (str(paths.PLUGIN_ROOT), False))
-        self.sync.assert_not_called()
-        status({})
-        self.sync.assert_called_once_with(self.base / "profile")  # the page's look brings the providers up to date
+        studio = self.base / "hermes" / "profiles" / "hermretro"
+        plugins = studio / "plugins"
+        plugins.mkdir(parents=True)
+        link = plugins / "example"
+        link.symlink_to(self.base / "my-provider")
+        settings = studio / "config.yaml"
+        settings.write_text("model: studio\n")
+        (plugins / paths.PLUGIN_ID).mkdir()
+        (plugins / paths.PLUGIN_ID / "plugin.yaml").touch()
+        marker = studio / studio_profile.MARKER
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text('{"from_profile":"default"}')
+        self.assertTrue(studio_profile.is_finished(studio))
+        with (
+            mock.patch.object(studio_profile, "studio_dir", return_value=studio),
+            mock.patch.object(studio_profile.hermes_api, "profile_is_deleted", return_value=False),
+            mock.patch.object(studio_profile.hermes_api, "profile_has_identity", return_value=True) as lookup,
+            mock.patch("threading.Thread.start", side_effect=AssertionError("background sync")),
+        ):
+            for params in ({"sync": False}, {}, {"sync": True}):
+                looked = status(params)
+                lookup.assert_not_called()
+                self.assertEqual((looked["plugin"]["root"], looked["restart_needed"]), (str(paths.PLUGIN_ROOT), False))
+                self.assertEqual(settings.read_text(), "model: studio\n")
+                self.assertEqual(link.readlink(), self.base / "my-provider")
+                self.assertEqual(set(studio.iterdir()), {plugins, settings, studio / "plugin-data"})

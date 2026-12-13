@@ -1,8 +1,6 @@
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
 import { restoreWorkspace, studioWorkspace } from '#app/workspace.js'
 import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#app/returning.js'
-import { reconcilePreference } from './provider-preference.js'
-import { recordProviders } from '#app/models/selection.js'
 import { busyChats } from '#app/update/flow.js'
 import { activeVisit, routeRevisions } from '#app/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#app/rpc.js'
@@ -19,12 +17,9 @@ export function canDraft(data) {
     ['imported', 'empty', 'skipped'].includes(data.provider_decision)
 }
 
-// Every path that opens Build must apply the studio's provider list and initial
-// navigation together, even when the separate installer request failed.
-function buildAccess(owner, data, code) {
+function buildAccess(data, code) {
   const buildReady = Boolean(canDraft(data) && data.studio_route && data.build_ready && !stepPending(data) &&
     !['STUDIO_REQUIRED', 'RESTART_REQUIRED'].includes(code))
-  if (buildReady) recordProviders(owner, data.provider_ids)
   return { buildReady, arrived: buildReady }
 }
 
@@ -52,6 +47,7 @@ export function useFirstRun(ctx) {
   const owner = useValue(activeVisit)
   const tools = useValue(toolChanges)
   const live = useRef(null)
+  const [choice, setChoice] = useState(null)
   const workspace = useRef(null)
   const [snapshot, setSnapshot] = useState(null)
   const [refresh, setRefresh] = useState(0)
@@ -123,7 +119,6 @@ export function useFirstRun(ctx) {
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     function ready(data) {
-      recordProviders(owner, data.provider_ids)
       confirmed = { owner, revision, data, workspace: workspace.current }
       const arrived = Boolean(data.session && visited.current === data.session)
       publish({ data, state: 'ready', returning: arrived ? null : returningStudio(live.current), arrived })
@@ -144,7 +139,7 @@ export function useFirstRun(ctx) {
         }
         if (progress?.state === 'running' && data.build_ready && data.state === 'installing') {
           live.current = { ...binding, data }
-          publish({ data, state: data.state, progress, ...buildAccess(owner, data) })
+          publish({ data, state: data.state, progress, ...buildAccess(data) })
           later(500)
           return
         }
@@ -166,13 +161,12 @@ export function useFirstRun(ctx) {
         const data = binding.data
         lastOperation.current = { installation: data.installation, session: data.session, operation: data.operation }
         if (!sameOperation(reconnect.current, data)) reconnect.current = null
-        reconcilePreference(ctx, data)
         if (uncertainVerification) {
           const before = uncertainVerification.data
           if (binding.data.installation === before.installation && binding.data.state === before.state &&
               binding.data.snapshot === before.snapshot && binding.data.studio_route === before.studio_route &&
               binding.data.session === before.session && binding.data.operation === before.operation) {
-            publish({ state: 'error', data, ...buildAccess(owner, data),
+            publish({ state: 'error', data, ...buildAccess(data),
               error: uncertainVerification.problem || 'Studio verification could not be confirmed.' })
             later(4000)
             return
@@ -251,7 +245,7 @@ export function useFirstRun(ctx) {
           later(1500)
           return
         }
-        publish({ data, state: 'installing', progress, retry, ...buildAccess(owner, data) })
+        publish({ data, state: 'installing', progress, retry, ...buildAccess(data) })
         // Image generation stays opt-in in Settings. Older setup records also need a decision before verification.
         if (canDraft(data) && data.image_decision === 'pending') {
           deferring = true
@@ -279,7 +273,7 @@ export function useFirstRun(ctx) {
           lastReadySig = ''
           const binding = live.current
           const data = binding?.owner === owner && binding.revision === revision ? binding.data : null
-          const access = buildAccess(owner, data, error.code)
+          const access = buildAccess(data, error.code)
           // Keep the active picker mounted, but discard stale progress and controls. Draft and
           // demo continuity follow the last confirmed studio data even in the error state.
           const picking = !verifying && !deferring && data?.state === 'installing' &&
@@ -313,6 +307,8 @@ export function useFirstRun(ctx) {
   return { ...state, workspace: reopened ? confirmed.workspace : workspace.current, awaiting, reconciling,
     state: gateway === 'open' || state.state === 'ready' ? state.state : 'offline', request, reload, restartNeeded: stale,
     binding,
+    selectModel: pick => setChoice({ owner, session: state.data.session, pick }),
+    setupModel: choice?.owner === owner && choice.session === state.data?.session ? choice.pick : null,
     read: binding ? (method, params, timeout) => requestAt(binding, method, params, timeout) : null,
     adopt: () => requestAt(state.shown, RPC_FIRST_RUN, {
       action: 'adopt', session: state.data.session, snapshot: state.data.snapshot, adoptable: state.data.adoptable

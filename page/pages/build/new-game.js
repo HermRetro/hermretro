@@ -10,7 +10,7 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ ctx, draftFocus, onStart, picker = null, updating = false }) {
+export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, picker = null, updating = false }) {
   const { value, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
   const idea = draft.idea
@@ -49,7 +49,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, picker = null, updating
   const start = async () => {
     // The atom, not this screen's state: a second Enter before the re-render, or the screen remounted while the first
     // start runs, sees it at once.
-    if (!onStart || starting.get() || !idea.trim() || updating) {
+    if (!onStart || !modelReady || starting.get() || !idea.trim() || updating) {
       return
     }
 
@@ -103,7 +103,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, picker = null, updating
               jsx('button', {
                 'aria-label': mode === 'plan' ? 'Start planning' : 'Start building',
                 className: 'cs-b-send',
-                disabled: !onStart || busy || updating || !idea.trim(),
+                disabled: !onStart || !modelReady || busy || updating || !idea.trim(),
                 onClick: () => void start(),
                 title: !onStart ? 'Installing game tools' : updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start planning' : 'Start building',
                 type: 'button',

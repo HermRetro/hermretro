@@ -1,53 +1,42 @@
-"""Runs only in Hermes's own Python: the providers, models and writers are Hermes's."""
+"""The studio uses Hermes's image settings and never supplies provider secrets."""
 
 import importlib.util
 import os
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from backend.hermes import api
 from tests.support import isolated_home
 
 
-@unittest.skipUnless(importlib.util.find_spec("hermes_cli"), "this Python is not Hermes's")
-class ImageApi(unittest.TestCase):
+class StudioAccounts(unittest.TestCase):
     def setUp(self):
-        root = isolated_home(self).base / "hermes"
-        self.enterContext(mock.patch.dict(os.environ, {"HERMES_HOME": str(root)}))
-        self.home = root / "profiles" / "hermretro"
-        self.home.mkdir(parents=True)
-        (self.home / "config.yaml").write_text("model:\n  provider: openrouter\n")
+        self.home = isolated_home(self).base
+        self.enterContext(
+            mock.patch.dict(os.environ, {"HOME": str(self.home), "HERMES_HOME": str(self.home / "hermes")})
+        )
 
-    def status(self, provider):
-        return next(row for row in api.image_options(self.home)["providers"] if row["id"] == provider)["status"]
+    @unittest.skipUnless(importlib.util.find_spec("hermes_cli"), "requires the Hermes runtime")
+    def test_bootstrap_does_not_seed_the_installing_profiles_model(self):
+        from hermes_cli import profiles
 
-    def test_a_provider_is_ready_once_the_profile_has_its_key_and_the_choice_is_what_hermes_reads(self):
-        before = api.image_options(self.home)
-        self.assertEqual(before["selected"], {"provider": None, "model": None})
-        self.assertLessEqual({"nous", "fal", "openai", "openai-codex"}, {row["id"] for row in before["providers"]})
-        self.assertEqual(self.status("fal"), "needs_key")
-        self.assertFalse([row["label"] for row in before["providers"] if row["label"].endswith("(image)")])
-        self.assertEqual(self.status("nous"), "needs_sign_in")
-        self.assertEqual(api.image_key_names(self.home, "fal"), ["FAL_KEY"])
-        with self.assertRaises(ValueError):
-            api.select_image(self.home, "fal", api.image_models(self.home, "fal")["default"])
-        api.set_profile_env(self.home, "FAL_KEY", "not-a-real-key")
-        self.assertEqual(self.status("fal"), "ready")
-        catalog = api.image_models(self.home, "fal")
-        model = catalog["models"][-1]
-        self.assertIn(catalog["default"], [entry["id"] for entry in catalog["models"]])
-        self.assertTrue(model["label"])
-        api.select_image(self.home, "fal", model["id"])
-        self.assertEqual(api.image_options(self.home)["selected"], {"provider": "fal", "model": model["id"]})
-        self.assertEqual(api.read_profile_config(self.home)["model"], {"provider": "openrouter"})
-        for provider, name in (("fal", "no-such-model"), ("no-such-provider", model["id"])):
-            with self.assertRaises(ValueError):
-                api.select_image(self.home, provider, name)
-        self.assertNotIn("FAL_KEY", os.environ)
+        staging = self.home / "hermes" / "profiles" / "studio"
+        staging.parent.mkdir(parents=True)
+        with mock.patch.object(profiles, "_bootstrap_profile_dir", wraps=profiles._bootstrap_profile_dir) as bootstrap:
+            api.prepare_profile(staging, description="test", soul="test")
+        bootstrap.assert_called_once_with(staging, None, seed_model=False)
 
-    def test_a_provider_that_takes_a_sign_in_or_a_key_names_the_key(self):
-        self.assertEqual(self.status("xai"), "needs_sign_in")
-        self.assertEqual(api.image_key_names(self.home, "xai"), ["XAI_API_KEY"])
-        self.assertEqual(api.image_key_names(self.home, "openai-codex"), [])
-        api.set_profile_env(self.home, "XAI_API_KEY", "not-a-real-key")
-        self.assertEqual(self.status("xai"), "ready")
+    def test_provider_settings_belong_to_hermes(self):
+        root = Path(__file__).resolve().parents[3]
+        image = (root / "page/app/setup/first-run/image.js").read_text()
+        self.assertIn("ToolsetConfigPanel", image)
+        self.assertIn("toolset: 'image_gen'", image)
+        for folder in ("backend/setup", "backend/hermes", "page/app/setup"):
+            for path in (root / folder).rglob("*"):
+                if path.suffix in (".py", ".js", ".jsx"):
+                    self.assertNotRegex(
+                        path.read_text(),
+                        r"\b(?:auth_store|load_auth|save_auth|read_dotenv|dotenv_values|set_env_value|api_key|oauth_token|access_token|refresh_token)\b",
+                        str(path),
+                    )

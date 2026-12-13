@@ -53,7 +53,8 @@ await runScenario(async helpers => {
     const initialGames = scenario.games
     const pending = { storedId: 'stored-from-shelf', name: 'Shelf game', exists: true }
     const idea = 'A frog runs a post office'
-    scenario.byMethod['session.create'] = { session_id: 'runtime-from-shelf', stored_session_id: pending.storedId }
+    scenario.models = { data: { provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] } }
+    scenario.byMethod['session.create'] = info => ({ info, session_id: 'runtime-from-shelf', stored_session_id: pending.storedId })
     scenario.byMethod['plugin.hermretro.build'] = () => {
       scenario.games = answered({ ...initialGames.data, pending: [pending] })
       return { ok: true }

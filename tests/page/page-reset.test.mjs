@@ -382,7 +382,7 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
       if (route === ordinary && method === statusRpc) {
         return { ...readAmbient(), profile: { name: 'work', studio: { installed: studioInstalled } } }
       }
-      if (route === STUDIO && method === statusRpc && params.sync !== false) {
+      if (route === STUDIO && method === statusRpc && params.sync === false && scenario.byMethod[statusRpc] !== readAmbient) {
         probeStarted.resolve()
         return studioProbe.promise
       }
@@ -451,7 +451,7 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
         offlineCalls++
         throw new Error('The other gateway timed out')
       }
-      if (method === statusRpc && params.sync !== false &&
+      if (method === statusRpc && params.sync === false && (route !== STUDIO || scenario.byMethod[statusRpc] !== readAmbient) &&
         (route === probed || route === recreated || route === survivor)) {
         if (++probeCalls === 1) {
           started.resolve()

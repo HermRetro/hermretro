@@ -1,6 +1,8 @@
 // The sandbox's named endpoint uses the built-in scripted workshop turn. Measure only
 // visible milestones, never the contents of provider or gateway messages.
-import { lstat } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { lstat, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 export async function timeSetup(page, sandbox) {
@@ -28,13 +30,18 @@ export async function timeSetup(page, sandbox) {
   mark('setup')
   await app.locator('[data-scene="installing"]').waitFor({ timeout: 60_000 })
   mark('installing')
-  const provider = button('Add sandbox')
-  await provider.waitFor()
+  await app.getByRole('heading', { name: 'Model defaults' }).waitFor()
   mark('providers')
-  await provider.click()
-  await button('Import 1 provider').click()
-  mark('import')
-  const save = button('Save defaults')
+  const port = Number(await readFile(path.join(sandbox, 'model.port'), 'utf8'))
+  const profile = path.join(sandbox, 'hermes', 'profiles', 'hermretro')
+  if (!(await lstat(profile)).isDirectory() || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid sandbox studio')
+  for (const [key, value] of Object.entries({
+    api: `http://127.0.0.1:${port}/benchmark/v1`, api_key: 'sandbox', transport: 'chat_completions', default_model: 'script', context_length: '128000'
+  })) {
+    await promisify(execFile)('hermes', ['config', 'set', 'providers.sandbox.' + key, value], { env: { ...process.env, HERMES_HOME: profile } })
+  }
+  await button('Refresh models').click()
+  const save = button('Use for new games')
   await save.waitFor()
   mark('models')
   await save.click()

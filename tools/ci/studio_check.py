@@ -27,9 +27,9 @@ def setup():
     if created["profile_state"] != "owned" or not session:
         raise SystemExit("the installed plugin did not create its studio")
     params = {"session": session, "snapshot": created["snapshot"]}
-    visit = rpc("first_run", {**params, "action": "manage_providers"})
-    rpc("first_run", {**params, "action": "skip_providers", "visit": visit["visit"]})
-    rpc("first_run", {**params, "action": "skip_image"})
+    finished = rpc("first_run", {**params, "action": "finish_models", "operation": created["operation"]})
+    if finished["provider_decision"] == "pending" or finished["image_decision"] == "pending":
+        raise SystemExit("clean setup still requires provider configuration")
     env = {**os.environ, "HERMES_HOME": str(PROFILE)}
     for action in ("play", "reopen"):
         subprocess.run([sys.executable, "-I", __file__, action, session], env=env, check=True)

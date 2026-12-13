@@ -21,6 +21,7 @@ export {
   SegmentedControl,
   SIDEBAR_NAV_AREA,
   Tip,
+  ToolsetConfigPanel,
   useQuery,
   useQueryClient,
   useTheme,

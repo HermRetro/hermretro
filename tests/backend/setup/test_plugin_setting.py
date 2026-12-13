@@ -5,7 +5,6 @@ from unittest import mock
 from backend.setup import plugin_settings
 from backend.setup import rpcs as setup_rpcs
 from backend.setup.profile import studio_profile
-from backend.setup.providers import studio_providers
 from tests.support import isolated_home
 
 
@@ -26,7 +25,6 @@ class Context:
 class PluginSetting(unittest.TestCase):
     def setUp(self):
         isolated_home(self)
-        self.enterContext(mock.patch.object(studio_providers, "sync_soon"))
         self.enterContext(mock.patch.object(studio_profile, "describe", return_value={}))
         self.ctx = Context()
 

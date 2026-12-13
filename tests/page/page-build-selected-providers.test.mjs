@@ -11,7 +11,7 @@ await runScenario(
       provider_decision: 'imported',
       provider_ids: ['custom:sandbox', 'off', 'custom:ambiguous']
     }
-    const other = { provider: 'west', model: 'script' }
+    const other = { provider: 'custom:ambiguous', model: 'script' }
     const endpoint = (slug, aliases) => ({
       slug,
       name: slug.toUpperCase(),
@@ -44,6 +44,7 @@ await runScenario(
       await settle()
     }
     await typeInto(idea(), 'a racing game')
+    check('Start waits for model discovery', () => assert.ok(view.node.querySelector('.cs-b-new .cs-b-send').disabled))
     await send()
     check('pending catalog never uses the previous pick', () => assert.equal(calls.length, 0))
     scenario.models = { isError: true, data: { ...other, providers: rows } }
@@ -56,18 +57,26 @@ await runScenario(
     scenario.models = answered({ ...other, providers: rows })
     await view.rerender()
     await send()
-    check('saved west and the unselected studio default cannot capture a shared alias', () =>
+    check('a saved ambiguous alias cannot capture another endpoint', () =>
       assert.equal(calls.length, 0)
     )
+    scenario.models = answered({ provider: 'sandbox', model: 'script', providers: rows })
+    scenario.storage.buildModel = { provider: 'west', model: 'retired' }
+    await view.rerender()
+    await send()
+    check('a retired model cannot silently fall back to a different provider', () => assert.equal(calls.length, 0))
+    scenario.models = answered({ ...other, providers: rows })
     delete scenario.storage.buildModel
     await view.rerender()
     await send()
     check('skipping defaults does not allow an implicit provider', () => assert.equal(calls.length, 0))
     await press('.cs-b-mp-chip')
-    check('only the exact custom endpoint is offered', () => {
+    check('all authenticated providers are offered regardless of legacy selection', () => {
       const offered = [...view.node.querySelectorAll('.cs-b-mp-prov')].map((node) => node.getAttribute('aria-label'))
-      assert.deepEqual(offered, ['SANDBOX'])
+      assert.deepEqual(offered.sort(), ['LAB', 'SANDBOX', 'WEST'])
+      assert.ok(!offered.includes('Real off'))
     })
+    await press('.cs-b-mp-prov[aria-label="SANDBOX"]')
     await press('.cs-b-mp-row[title="script · SANDBOX"]')
     await send()
     check('the explicitly selected endpoint is sent to Hermes', () => {

@@ -6,14 +6,6 @@ from backend.setup.profile import studio_profile as sp
 from tests.support import fake_profile_config, isolated_home
 
 
-def read_profile_env(home):
-    try:
-        lines = (home / ".env").read_text().splitlines()
-    except FileNotFoundError:
-        return {}
-    return dict(line.split("=", 1) for line in lines if "=" in line)
-
-
 class StudioFixture(unittest.TestCase):
     """A profile the plugin was installed into, a studio profile to finish, and Hermes's commands played on it."""
 
@@ -31,8 +23,6 @@ class StudioFixture(unittest.TestCase):
         for name, effect in (
             ("prepare_profile", self.prepare_profile),
             ("notify_profile_created", self.notifications.append),
-            ("read_profile_env", read_profile_env),
-            ("provider_env_keys", lambda: {"MY_PROVIDER_API_KEY"}),
         ):
             patch = unittest.mock.patch.object(sp.hermes_api, name, side_effect=effect)
             patch.start()
@@ -75,7 +65,6 @@ class StudioFixture(unittest.TestCase):
         return sp.finish(
             self.home,
             target=self.target,
-            enabled=["my-provider", "other", "gone"],
             run=run or self.run_command,
             create=create,
         )

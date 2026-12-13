@@ -39,7 +39,8 @@ await runScenario(async ({ buildScenario, act, dom, emit, scenario, page, click,
   scenario.games = answered({ games: lib14, device: { hardwareEnabled: false, skipped: true } })
   const submits = []
   let created = 0
-  scenario.byMethod['session.create'] = params => { created += 1; scenario.lastCreate = params; return { session_id: `rt-new-${created}`, stored_session_id: `st-new-${created}`, messages: [] } }
+  scenario.models = { data: { provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] } }
+  scenario.byMethod['session.create'] = params => { created += 1; scenario.lastCreate = params; return { info: params, session_id: `rt-new-${created}`, stored_session_id: `st-new-${created}`, messages: [] } }
   scenario.byMethod['prompt.submit'] = params => { submits.push(params); return { ok: true } }
   scenario.byMethod['session.resume'] = params => ({ session_id: `rt-of-${params.session_id}`, messages: [
     { role: 'user', content: 'make the frog jump' }, { role: 'assistant', content: [{ type: 'text', text: 'Added a jump.' }],
@@ -95,7 +96,7 @@ await runScenario(async ({ buildScenario, act, dom, emit, scenario, page, click,
     assert.equal(build14.node.querySelector('.cs-b-user').textContent, 'a lighthouse keeper in a storm')
   })
   check('sending makes a hidden New game session, records it as a New Game with no name, then sends the idea as written', () => {
-    assert.deepEqual(scenario.lastCreate, { hidden: true, source: 'gui' })
+    assert.deepEqual(scenario.lastCreate, { hidden: true, source: 'gui', provider: 'test', model: 'script' })
     assert.deepEqual(buildCalls.at(-1), { action: 'start', stored: 'st-new-1', name: null, plan: false })
     assert.equal(submits.at(-1).session_id, 'rt-new-1'); assert.match(submits.at(-1).submission_id, /^[0-9a-f-]{36}$/)
     assert.equal(submits.at(-1).text, 'a lighthouse keeper in a storm', 'the backend tells the agent how to start')

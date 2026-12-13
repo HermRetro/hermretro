@@ -17,7 +17,7 @@ hermretro needs Hermes 1.0 or later.
    the dialog opens already reviewing the repository, so press **Install**. This installs the latest release (`main`).
 2. Open **HermRetro** from the sidebar (if it is not there, turn on **hermretro** under Hermes Market → Plugins).
 3. Review the tools and storage estimate, then press **Setup HermRetro**. This creates the studio profile and installs its game tools.
-4. While the tools install, choose the provider connections found in your Hermes profiles. When a provider has multiple sources, choose the profile you want. You can also choose **Skip for now**.
+4. Choose **Manage in Hermes** to configure providers for **hermretro**. **Refresh models** loads the models Hermes makes available to the studio. You can also choose **Skip for now**.
 5. Choose your default model and reasoning level, or leave them for later. Start drafting in **Build** or play **Hello Color** in **Emulator** while the tools install. Sending unlocks when the studio verifies the tools. You can set up image generation in plugin settings.
 
 ### What to expect
@@ -33,7 +33,7 @@ hermretro needs Hermes 1.0 or later.
 - **Node.js.** The tools need Node.js 22 or newer. Hermes installs its own Node.js and hermretro uses it, so this is
   normally already met; the download list says "Node.js not found" when it is not.
 - **Sign-in for the model.** Installing and playing games need no model. Build needs a provider available in the
-  **hermretro** profile; do not assume a provider set up elsewhere will carry over. Use **Open provider settings**
+  **hermretro** profile. Providers configured elsewhere may be unavailable. Use **Manage in Hermes**
   and check that **Applies to** is set to `hermretro`, or run `hermes -p hermretro model` in a terminal.
 - **Hardware is optional.** Device detection, streaming, flashing and capture stay off until you turn on
   **Chromatic hardware tools** in the plugin settings, and writing a cartridge, streaming and driver setup ask for your approval first (unless Approvals are
@@ -102,8 +102,8 @@ Tested so far on Linux x64 (including the Desktop install above); macOS (Apple S
   `pages/` with its tabs and areas inside, `shared/` and `frame/`. `tools/bundle/bundle.mjs` bundles it into
   `desktop/plugin.js`, the single file the app loads (generated and committed, because installing a plugin
   runs no build). On first use, **Setup HermRetro** explains which tools it will install and how much
-  space they need. Starting setup creates the studio profile and downloads the tools. You can import
-  providers from other Hermes profiles while the download runs. Draft a new game or play the demo during setup.
+  space they need. Starting setup creates the studio profile and downloads the tools. You can choose a model,
+  draft a new game or play the demo during setup.
   Open the progress menu to pause or resume. Plugin settings hold studio maintenance, image generation and optional Chromatic setup.
   The studio has three pages:
   - **Games**: your library as cartridges, in two sections: **My games** and **Downloaded**.
