@@ -361,15 +361,23 @@ test('a correction Hermes rejects ends the turn here, and the words that still c
   })
   t.after(register(watchBuildChats))
   buildRuntime.set('rejected-rt', 'rejected')
-  BUILD_CHATS.set({ rejected: { stored: 'rejected', runtime: 'rejected-rt', busy: true, items: [], reply: { text: 'Half a ', at: 1 }, segments: {} } })
+  BUILD_CHATS.set({ rejected: { stored: 'rejected', runtime: 'rejected-rt', busy: true, turn: 'T1', items: [], reply: { text: 'Half a ', at: 1 }, segments: {} } })
   await sendBuildChat('rejected', 'make it blue')
-  emit({ type: 'message.delta', session_id: 'rejected-rt', payload: { text: 'table.' } })
-  emit({ type: 'message.complete', session_id: 'rejected-rt', payload: { status: 'complete' } })
+
+  const ended = BUILD_CHATS.get().rejected.items.length
+  const say = (type, payload) => emit({ type, session_id: 'rejected-rt', payload: { turn_id: 'T1', ...payload } })
+
+  say('message.delta', { text: 'table.' })
+  say('tool.start', { tool_id: 'a', name: 'chromatic_sprite_edit' })
+  say('tool.complete', { tool_id: 'a', name: 'chromatic_sprite_edit' })
+  say('message.delta', { text: 'Done.' })
+  say('message.complete', { status: 'complete' })
 
   const { items, reply } = BUILD_CHATS.get().rejected
 
-  assert.deepEqual(items.filter(item => item.kind === 'assistant').map(item => item.text), ['Half a ', 'table.'])
-  assert.equal(items.at(-1).kind, 'end')
+  assert.equal(items[ended - 1].kind, 'end')
+  assert.equal(items[ended - 2].text, 'Half a ')
+  assert.deepEqual(items.slice(ended).map(item => item.text ?? item.tools?.map(tool => tool.state) ?? item.kind), ['table.', ['done'], 'Done.', 'end'])
   assert.equal(reply, null)
 })
 

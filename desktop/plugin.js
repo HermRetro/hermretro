@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 6cd7daa8835edad6510c06f6e64304db26395681656426494f68baf37bee6764
- * body: sha256 3fe8b8022d58bc770fda8aa1f4f55fb158f99708c70effd0ca4a48ee28fc0656
+ * sources: sha256 db6488a6060d213d5e6d8157159a9c82ffd0379cfa080dd72e973f897251dc58
+ * body: sha256 90d7ed459407aa8860f5231ea9fe9a2dfe18b512f4a7a753b3a8c4fe28211615
  */
 var _k=Object.defineProperty;var o=(e,t)=>_k(e,"name",{value:t,configurable:!0});import{atom as he,Button as U,Codicon as O,CopyButton as ns,Dialog as ct,DialogContent as dt,DialogFooter as Ut,DialogHeader as it,DialogTitle as at,host as G,Input as Na,ListRow as ym,MessageTextContent as ci,
 PALETTE_AREA as wm,randomUuid as Yn,ROUTES_AREA as vm,SandboxedFrame as km,ScrollArea as Am,SegmentedControl as Sm,SIDEBAR_NAV_AREA as Em,Tip as St,ToolsetConfigPanel as Cm,useQuery as ve,useQueryClient as je,
@@ -425,8 +425,8 @@ turnStartedAt:null,lastCompleteAt:n,lastEventAt:n}}o(ws,"endTurn");function xl(e
 []}o(xl,"lostTurns");function ng(e,t){return(Array.isArray(e)?e:[]).filter(n=>n?.status==="queued"&&typeof n.text=="string"&&n.text).map(n=>nl(n)?{kind:"user",text:n.text,at:t,helperNotice:!0}:{kind:"\
 user",text:n.text,at:t})}o(ng,"queuedTurns");var pp=o(e=>(e?.queued??[]).filter(t=>!t.helperNotice),"waitingMessages");function rg(e,t){let n=t.payload??{},r=t.replay_epoch??n.replay_epoch;if(typeof r==
 "string"&&r!==e.epoch&&(e={...e,epoch:r,seq:null,segments:{}}),typeof t.seq=="number"){if(typeof e.seq=="number"&&t.seq<=e.seq)return e;e={...e,seq:t.seq}}let s=Date.now();if(t.type?.startsWith("tool.")&&
-n.turn_id&&e.turn&&(n.turn_id!==e.turn||!e.busy&&ys(e)?.kind==="end"))return e;if(tl.includes(t.type)){let i=Mh(e.helpers,t,s);return i===e.helpers?e:UA(e)?Ro({...e,helpers:i},s):{...e,helpers:i}}switch(t.
-type){case"message.start":{let i=!e.busy||ys(e)?.kind==="end",[l,...c]=i?e.queued??[]:[];if(n.display_kind===np){let d=rl(n);e={...st(e),items:[...st(e).items,{kind:"user",text:d.title,at:s,notice:d}],
+n.turn_id&&e.turn&&(n.turn_id!==e.turn||!e.busy&&ys(e)?.kind==="end"&&!e.reply))return e;if(tl.includes(t.type)){let i=Mh(e.helpers,t,s);return i===e.helpers?e:UA(e)?Ro({...e,helpers:i},s):{...e,helpers:i}}
+switch(t.type){case"message.start":{let i=!e.busy||ys(e)?.kind==="end",[l,...c]=i?e.queued??[]:[];if(n.display_kind===np){let d=rl(n);e={...st(e),items:[...st(e).items,{kind:"user",text:d.title,at:s,notice:d}],
 queued:l?.helperNotice?c:e.queued}}else if(l){let d=l.helperNotice?{kind:"user",text:l.text,at:s}:{...l,at:s};e={...st(e),items:[...st(e).items,d],queued:c}}return{...st(e),busy:!0,turn:n.turn_id??null,
 turnText:0,segments:{},activity:"thinking",turnStartedAt:e.busy&&e.turnStartedAt?e.turnStartedAt:s,lastEventAt:s}}case"message.delta":{if(n.text==null)return st(e);let i=String(n.text);if(typeof n.offset==
 "number"){let l=`${n.turn_id??""}:${n.segment??0}`,c=e.segments?.[l]??0;if(n.offset+i.length<=c)return e;i=n.offset<c?i.slice(c-n.offset):i,e={...e,segments:{...e.segments,[l]:n.offset+n.text.length}}}

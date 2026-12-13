@@ -215,11 +215,15 @@ await runScenario(async ({ buildScenario, act, dom, emit, scenario, page, click,
     assert.equal([...build14.node.querySelectorAll('.cs-b-agent')].at(-1).textContent, 'After restart')
   })
   await ev('approval.request', { request_id: 'ap-1', command: 'flash', description: 'Flash the cart' }, { seq: 3, replay_epoch: 'E2' })
-  check('an approval seen both by the poll and as an event is one card', () => {
+  await clock.fire()
+  check('an approval seen by the poll, as an event and by the poll again is one card', () => {
     assert.equal(build14.node.querySelectorAll('.cs-b-card.warn').length, 1)
     assert.match(build14.node.querySelector('.cs-b-comp.asking .cs-b-card.warn').textContent, /needs your OK/)
   })
   await ev('approval.settled', { request_id: 'ap-1' }, { seq: 4, replay_epoch: 'E2' })
+  check('and once settled it is one answered row in its turn', () => {
+    assert.equal([...build14.node.querySelectorAll('.cs-b-turn')].at(-1).textContent.match(/You answered an approval/g)?.length, 1)
+  })
   scenario.byMethod['session.resume'] = plainResume
   // A second approval the turn never settles: when the turn ends it has expired and must not hold the message box.
   await ev('approval.request', { request_id: 'ap-2', command: 'flash', description: 'Flash again' }, { seq: 5, replay_epoch: 'E2' })

@@ -152,7 +152,7 @@ export function reduceChat(chat, event) {
   const now = Date.now()
 
   if (event.type?.startsWith('tool.') && payload.turn_id && chat.turn && (
-    payload.turn_id !== chat.turn || (!chat.busy && lastItem(chat)?.kind === 'end')
+    payload.turn_id !== chat.turn || (!chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply)
   )) {
     return chat
   }
