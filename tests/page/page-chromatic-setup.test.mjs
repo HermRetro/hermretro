@@ -12,10 +12,11 @@ await runScenario(async helpers => {
   let plan = { ok: true, download, hardware_enabled: false }
   let install = () => ({ ok: false, error: 'Checksum mismatch' })
   let enable = false
+  let scan
   scenario.byMethod['plugin.hermretro.device_install'] = params => {
     actions.push(params.action)
     if (params.action === 'prepare') return plan
-    if (params.action === 'devices') return { ok: true, session: 'one', devices: [{ choice: 'a', player: 1 }] }
+    if (params.action === 'devices') return scan?.promise ?? { ok: true, session: 'one', devices: [{ choice: 'a', player: 1 }] }
     if (params.action === 'confirm') return { ok: true, title: 'Comet Drift', confirm: 'single-use', sha256: 'ab'.repeat(32), sizeBytes: 1024 }
     return { ok: true }
   }
@@ -83,6 +84,18 @@ await runScenario(async helpers => {
     assert.deepEqual(actions, ['prepare', 'devices', 'confirm', 'cancel'])
     assert.deepEqual(scenario.paramsByMethod['plugin.hermretro.device_install'], { action: 'cancel', session: 'one' })
     assert.ok(!doc.querySelector('.cs-flash'))
+  })
+  scan = Promise.withResolvers()
+  await start()
+  await act(async () => { scenario.connectionId = 'elsewhere' })
+  await act(async () => scan.resolve({ ok: true, session: 'late', devices: [{ choice: 'a' }] }))
+  await settle()
+  assert.deepEqual(actions, ['prepare', 'devices'], 'no cancellation on the other connection')
+  await act(async () => { scenario.connectionId = null })
+  await settle()
+  check('a scan that finishes while away releases only its session on return', () => {
+    assert.deepEqual(actions, ['prepare', 'devices', 'cancel'])
+    assert.deepEqual(scenario.paramsByMethod['plugin.hermretro.device_install'], { action: 'cancel', session: 'late' })
   })
   plan = { ok: true, hardware_enabled: false, download }
   const held = Promise.withResolvers()
