@@ -16,6 +16,7 @@ export function pageShell(overrides = {}) {
     ambientStudio: true,
     draftFocus: { current: null },
     preparing: null,
+    setupModel: null,
     ctx: { storage: { get: (key, fallback) => fallback, set: noop }, os: {} },
     page: 'games',
     go: noop,
