@@ -5,7 +5,9 @@ description: hermretro's tests, checks and CI, and Hermes's install scanner. Use
 
 # Testing
 
-`python tools/check.py` runs the fast checks; every failure ends with a `FIX:` line. Read CI with
+`python tools/check.py` runs the fast checks; every failure ends with a `FIX:` line. Use
+`python tools/check.py plan` to see affected checks and `python tools/check.py affected` to run them.
+Read CI with
 `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flaky failure again with
 `gh run rerun <run> --failed`, never the whole run.
 

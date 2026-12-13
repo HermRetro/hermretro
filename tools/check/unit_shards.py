@@ -163,11 +163,19 @@ def save(path: Path, times: dict[str, float]) -> None:
         pass
 
 
-def run_suite(root: Path, run: Callable, temp_base: str, part: tuple[int, int] | None = None) -> tuple[str, str]:
+def run_suite(
+    root: Path, run: Callable, temp_base: str, part: tuple[int, int] | None = None, *, selected: list[str] | None = None
+) -> tuple[str, str]:
     times = root / TIMES
     modules = unit_home.test_modules(root)
+    if selected is not None:
+        if not selected or set(selected) - set(modules):
+            return "", "empty or stale unit selection\nFIX: refresh the plan or run python tools/check.py unit"
+        modules = selected
     if part:
         modules = part_modules(root, modules, *part)
+    if not modules:
+        return "", "no unit modules\nFIX: check discovery and shard counts"
     intel = sys.platform == "darwin" and platform.machine() == "x86_64" and os.getenv("GITHUB_ACTIONS") == "true"
     # Leave room for compiler, broker and server children on shared Intel hosts.
     cpus = os.cpu_count()
@@ -218,7 +226,8 @@ def run_suite(root: Path, run: Callable, temp_base: str, part: tuple[int, int] |
             rerun = lambda cmd, env: run(cmd, env=env)  # unit_home's runner takes env positionally
             return "", "\n".join(unit_home.leaks(h, t, root, temp_base, rerun, modules=shards[i]) for i, h, t in dirty)
     stderr = "\n".join(result.stderr for result in results)
-    save(times, {**load(times), **module_times(stderr)})
+    if selected is None:
+        save(times, {**load(times), **module_times(stderr)})
     counts = [int(found) for found in re.findall(r"^Ran (\d+) tests? in ", stderr, re.M)]
     of = ", part {} of {}".format(*part) if part else ""
     ran = f"Ran {sum(counts)} tests in {wall:.3f}s ({len(shards)} processes{of})" if counts else "ok"

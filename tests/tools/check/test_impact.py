@@ -1,0 +1,261 @@
+"""Selectors must cover the failures that a full run would catch, including across file boundaries."""
+
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from check import cli, common, dependencies, impact, unit_shards
+
+
+class Impact(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.files = set()
+        for path in (
+            "tests/__init__.py",
+            "tests/repo/__init__.py",
+            "tests/repo/test_layout.py",
+            "tests/engine/native-capture-swift.test.mjs",
+            "tests/engine/native-capture-benchmark.test.mjs",
+            "tests/engine/native-replay.test.mjs",
+            "tests/engine/emulator-play.test.mjs",
+            "tests/engine/build.test.mjs",
+            "tests/engine/engine-root.test.mjs",
+            "tests/engine/imports.test.mjs",
+            "tests/engine/c-game-project.test.mjs",
+        ):
+            self.write(path)
+
+    def write(self, path, text=""):
+        self.files.add(path)
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+    def choice(self, *names):
+        for name in names:
+            if name not in self.files:
+                self.write(name)
+        choice = impact.select(self.root, set(names), self.files)
+        self.assertTrue({"scan", "credentials", "unit"} <= set(choice.checks))
+        if choice.modules is not None:
+            self.assertIn("tests.repo.test_layout", choice.modules)
+        return choice
+
+    def test_independent_groups_and_shared_boundaries(self):
+        docs = self.choice("AGENTS.md")
+        self.assertEqual(docs.jobs, ["unit", "scan"])
+        page = self.choice("desktop/plugin.js", "page/pages/build/chat/store.js")
+        self.assertIsNone(page.page)
+        self.assertEqual(page.engine, [])
+        self.assertNotIn("macos", page.jobs)
+        capture = self.choice("engine/native/capture/session.swift", "engine/contract/manifest.json")
+        self.assertIn("macos", capture.jobs)
+        self.assertIn("tests/engine/native-capture-swift.test.mjs", capture.engine)
+        self.assertEqual(capture.parts, [])
+        combined = self.choice("engine/scripts/emulator_worker/worker.py", "engine/src/device/native-capture-http.js")
+        self.assertEqual(combined.parts, list(impact.PARTS))
+        self.assertIn("tests/engine/emulator-play.test.mjs", combined.engine)
+        self.assertIn("tests/engine/native-capture-swift.test.mjs", combined.engine)
+        self.assertEqual(self.choice("engine/src/build/build.js").parts, list(impact.PARTS))
+        for name in (
+            "plugin.yaml",
+            "tools/ci/selection.py",
+            "page/app/rpc-names.js",
+            "engine/dist/server.js",
+            "desktop/plugin.js",
+            "new/area",
+            ".github/workflows/ci.yml",
+        ):
+            self.assertEqual(self.choice(name).areas, ["full"], name)
+
+    def test_capture_and_replay_select_every_swift_build(self):
+        builds = {
+            "tests/engine/native-capture-swift.test.mjs",
+            "tests/engine/native-capture-benchmark.test.mjs",
+            "tests/engine/native-replay.test.mjs",
+        }
+        for path in (
+            "engine/native/capture/session.swift",
+            "tests/engine/native-capture/replay/Archive.swift",
+            "tools/engine/replay_capture.mjs",
+            "tests/engine/native-replay.test.mjs",
+        ):
+            with self.subTest(path=path):
+                choice = self.choice(path)
+                self.assertIn("macos", choice.jobs)
+                self.assertEqual(set(choice.engine), builds)
+        self.assertTrue(builds <= set(impact.select(self.root, set(), self.files, "capture").engine))
+        self.files.remove("tests/engine/native-replay.test.mjs")
+        self.assertEqual(self.choice("engine/native/capture/session.swift").areas, ["full"])
+
+    def test_every_engine_module_change_checks_paths_and_cycles(self):
+        for folder in ("build", "device-capture", "emulator", "recording"):
+            choice = self.choice(f"engine/src/{folder}/example.js")
+            self.assertIn("tests/engine/imports.test.mjs", choice.engine)
+            self.assertIn("tests/engine/engine-root.test.mjs", choice.engine)
+
+    def test_real_compiler_tests_and_executable_guides_select_their_acceptance_parts(self):
+        real = "tests/engine/c-pieces-real.test.mjs"
+        self.assertEqual(self.choice(real).parts, ["compiler"])
+        skill = self.choice("skills/c-game-development/templates/pieces/example.c")
+        self.assertIn(real, skill.engine)
+        self.assertEqual(skill.parts, ["compiler"])
+        for page in ("event-cookbook", "shooting", "custom-scene-types"):
+            self.assertEqual(self.choice(f"skills/game-development/references/{page}.md").parts, ["author"])
+        self.assertEqual(self.choice("skills/rom-debugging/references/plan-replay.md").parts, ["play"])
+        focused = impact.select(self.root, set(), self.files, "emulator")
+        self.assertEqual(focused.parts, ["author", "compiler", "repeat", "play"])
+        self.assertNotIn("tests/engine/native-capture-swift.test.mjs", focused.engine)
+        for worker in ("engine/src/recording/session.js", "engine/scripts/emulator_worker/worker.py"):
+            self.assertEqual(self.choice(worker).parts, list(impact.PARTS))
+
+    def test_file_consumers_outside_the_import_graph(self):
+        self.write("tests/backend/__init__.py")
+        for name, module in (
+            ("page/shared/art/providers/index.js", "setup.test_page_art"),
+            ("art/providers/openai.png", "setup.test_page_art"),
+            (".agents/skills/hermretro-dev-page/references/build-page.md", "assets.test_asset_versions"),
+            ("skills/game-planning/templates/TEST-PLAN.md", "benchmark.test_driver_complete"),
+            ("tests/engine/c-sample-game-real.test.mjs", "hermes.test_c_game_skill"),
+        ):
+            self.write("tests/backend/" + module.split(".")[0] + "/__init__.py")
+            self.write("tests/backend/" + module.replace(".", "/") + ".py")
+            self.assertIn("tests.backend." + module, self.choice(name).modules)
+
+    def test_shared_player_changes_rebuild_the_shim_and_keep_player_tests(self):
+        self.write("tests/engine/player-view.test.mjs")
+        choice = self.choice("page/shared/player/keys.js", "player/frame-shim.js", "desktop/plugin.js")
+        self.assertIn("player", choice.areas)
+        self.assertIn("bundle", choice.checks)
+        self.assertIn("tests/engine/player-view.test.mjs", choice.engine)
+
+    def test_acceptance_edit_keeps_the_complete_matrix_without_unrelated_native_build(self):
+        alone = self.choice("tests/acceptance/checkpoints.py")
+        self.assertIn("acceptance", alone.checks)
+        self.assertEqual(alone.parts, list(impact.PARTS))
+        choice = self.choice("engine/scripts/emulator_worker/worker.py", "tests/acceptance/checkpoints.py")
+        self.assertEqual(choice.parts, list(impact.PARTS))
+        self.assertNotIn("tests/engine/native-capture-swift.test.mjs", choice.engine)
+        self.assertIn("tests/engine/emulator-play.test.mjs", choice.engine)
+
+    def test_runtime_subscribers_and_skin_assets(self):
+        self.write("tests/engine/player-view.test.mjs")
+        for name in ("backend/setup/maintenance.py", "backend/broker/server.py", "backend/library/rpcs.py"):
+            choice = self.choice(name)
+            self.assertEqual(choice.parts, list(impact.PARTS))
+            self.assertIsNone(choice.modules)
+            self.assertIsNone(choice.page)
+            self.assertIn("update", choice.jobs)
+        skins = self.choice("player/skins/cloud/skin.webp")
+        self.assertIn("tests/engine/player-view.test.mjs", skins.engine)
+        self.assertNotIn("macos", skins.jobs)
+        self.assertEqual(self.choice("page/backgrounds/index.js").engine, [])
+
+    def test_page_alias_literal_dynamic_import_and_reverse_reexport(self):
+        self.write("page/shared/value.js")
+        self.write("page/app/export.js", "export {value} from '#shared/value.js'")
+        self.write("tests/page/value.test.mjs", "await import('#app/export.js')")
+        users = dependencies.consumers(self.root, {"page/shared/value.js"}, self.files)
+        self.assertIn("tests/page/value.test.mjs", users)
+        self.assertEqual(self.choice("tests/page/value.test.mjs").page, ["tests/page/value.test.mjs"])
+
+    def test_computed_import_and_unavailable_group_cannot_narrow(self):
+        self.write("engine/src/emulator/new.js", "await import(target)")
+        self.assertEqual(self.choice("engine/src/emulator/new.js").areas, ["full"])
+        self.files.remove("tests/engine/native-capture-swift.test.mjs")
+        self.assertEqual(self.choice("engine/native/capture/session.swift").areas, ["full"])
+
+    def test_reverse_import_widens_engine_and_python_tests(self):
+        self.write("engine/src/emulator/play.js")
+        self.write("tests/engine/other.test.mjs", "import '../../engine/src/emulator/play.js'")
+        self.assertIn("tests/engine/other.test.mjs", self.choice("engine/src/emulator/play.js").engine)
+        self.write("tests/test_one.py", "import tests.test_two")
+        self.write("tests/test_two.py", "from . import test_one")
+        choice = self.choice("tests/test_one.py")
+        self.assertIn("tests.test_one", choice.modules)
+        self.assertIn("tests.test_two", choice.modules)
+
+    def git(self, *args):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=test",
+                "-c",
+                "user.email=test@example.org",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                *args,
+            ],
+            cwd=self.root,
+            capture_output=True,
+            check=True,
+        )
+
+    def test_both_sides_of_rename_and_all_working_tree_layers(self):
+        self.git("init")
+        self.write("README.md")
+        self.git("add", ".")
+        self.git("commit", "-m", "base")
+        self.git("mv", "README.md", "AGENTS.md")
+        self.git("commit", "-m", "move")
+        self.write("staged")
+        self.git("add", "staged")
+        self.write("tests/repo/test_layout.py", "# unstaged")
+        self.write("new\nname")
+        self.assertEqual(
+            impact.changes(self.root, "HEAD^"),
+            {"README.md", "AGENTS.md", "staged", "tests/repo/test_layout.py", "new\nname"},
+        )
+        self.assertEqual(impact.changes(self.root, "HEAD^", False), {"README.md", "AGENTS.md"})
+        self.assertEqual(impact.plan("HEAD^", root=self.root).areas, ["full"])
+        self.assertEqual(impact.plan("missing", root=self.root).areas, ["full"])
+        self.git("add", ".")
+        self.git("commit", "-m", "other")
+        self.write("tests/test_added.py")
+        self.assertIn("tests.test_added", impact.plan("HEAD", root=self.root).modules)
+
+    def test_empty_and_stale_selections_cannot_pass_or_overwrite_times(self):
+        for selected in ([], ["tests.gone"]):
+            with patch.object(unit_shards, "save") as save:
+                _, failure = unit_shards.run_suite(self.root, None, "/tmp", selected=selected)
+                self.assertIn("FIX:", failure)
+                save.assert_not_called()
+            args = SimpleNamespace(selection=SimpleNamespace(engine=selected))
+            with self.assertRaisesRegex(AssertionError, "FIX:"):
+                common.test_files(args, "engine", "*")
+
+    def test_affected_uses_the_plan_and_reports_selected_failure(self):
+        plan = self.choice("tests/test_added.py")
+        output = io.StringIO()
+
+        def fail(args):
+            self.assertIn("tests.test_added", args.selection.modules)
+            raise AssertionError("selected failure")
+
+        with patch.object(impact, "plan", return_value=plan), redirect_stdout(output):
+            self.assertEqual(cli.main(["plan", "--json"]), 0)
+            self.assertEqual(json.loads(output.getvalue())["modules"], plan.modules)
+            checks = dict.fromkeys(plan.checks, lambda _: "ok")
+            with (
+                patch.dict(cli.CHECKS, {**checks, "unit": fail}),
+                patch.object(cli.step_summary, "write"),
+                patch.object(cli, "lint_tools_missing", return_value=[]),
+            ):
+                self.assertEqual(cli.main(["affected"]), 1)
+            self.assertIn("selected failure", output.getvalue())

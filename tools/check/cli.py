@@ -1,6 +1,9 @@
 """Run hermretro's checks, the same way here and in CI.
 
     python tools/check.py                fast checks: unit, bundle, engine, lint, page, credentials, scan
+    python tools/check.py plan           explain affected checks (--json for machine output)
+    python tools/check.py affected       run the plan against origin/dev or --base REF
+    python tools/check.py capture        focus on capture (also emulator or compiler)
     python tools/check.py full           fast checks plus the real-engine acceptance run
     python tools/check.py unit page      only the named checks
     python tools/check.py fix            apply the linters' automatic fixes and the Python formatting, then lint
@@ -31,12 +34,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import partial
 
-from check import check_resources, step_summary
+from check import check_resources, impact, step_summary
 from check.acceptance import check_acceptance
 from check.bundle import check_bundle
 from check.common import ROOT, Skip, run, shipped_files, tail
 from check.credentials import check_credentials
-from check.engine import SWIFT_TESTS, check_engine, check_swift
+from check.engine import check_engine, check_swift, engine_schedule
 from check.lint import check_lint
 from check.lint_tools import LINT_SETUP, RUFF_CHECK, RUFF_FORMAT, RUFF_SETUP, lint_tools_missing, ruff_missing
 from check.page import check_page
@@ -122,7 +125,10 @@ def unit_part(text: str) -> tuple[int, int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").strip().splitlines()[0])
     parser.add_argument(
-        "checks", nargs="*", help="fast (default), full, fix, finish, or check names: " + ", ".join(ALL)
+        "checks",
+        nargs="*",
+        help="fast (default), full, plan, affected, capture, emulator, compiler, fix, finish, or check names: "
+        + ", ".join(ALL),
     )
     parser.add_argument("--hermes-source")
     parser.add_argument("--strict", action="store_true")
@@ -131,16 +137,37 @@ def main(argv: list[str] | None = None) -> int:
         "--part", action="append", default=[], help="acceptance: author, compiler, repeat or play (default all)"
     )
     parser.add_argument("--unit-part", type=unit_part, metavar="K/N", help="unit: machine K's part, of N sharing them")
+    parser.add_argument("--base", help="compare plan or affected with the merge base of REF (default origin/dev)")
+    parser.add_argument("--json", action="store_true", help="print the plan as JSON")
     args = parser.parse_args(argv)
+    if args.json and args.checks != ["plan"]:
+        parser.error("--json requires plan")
+    if args.base is not None and args.checks not in (["plan"], ["affected"]):
+        parser.error("--base requires plan or affected")
+    if set(args.checks) & {"plan", "affected", *impact.FOCUS} and (
+        args.part or args.unit_part or len(args.checks) != 1
+    ):
+        parser.error("use one selector without --part or --unit-part")
     if args.bounded:
         check_args = (
             (["--strict"] if args.strict else [])
             + ([f"--hermes-source={args.hermes_source}"] if args.hermes_source is not None else [])
+            + ([f"--base={args.base}"] if args.base is not None else [])
+            + (["--json"] if args.json else [])
             + [f"--part={part}" for part in args.part]
             + (["--unit-part={}/{}".format(*args.unit_part)] if args.unit_part else [])
         )
         return check_resources.run_bounded(ROOT, check_args + args.checks)
     names = args.checks or ["fast"]
+    if names[0] in ("plan", "affected", *impact.FOCUS):
+        focus = names[0] if names[0] in impact.FOCUS else None
+        choice = impact.plan(args.base or "origin/dev", focus=focus)
+        print(choice.report(args.json), flush=True)
+        if names == ["plan"]:
+            return 0
+        args.selection = choice
+        args.part = choice.parts
+        names = choice.checks
     if names == ["fix"]:
         return fix(args)
     if names == ["finish"]:
@@ -157,7 +184,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     checks = dict(CHECKS)
-    args.swift_tests = SWIFT_TESTS if "engine" in wanted and sys.platform == "darwin" else {}
+    args.swift_tests = {}
+    if "engine" in wanted:
+        try:
+            args.engine_files, args.swift_tests = engine_schedule(args, macos=sys.platform == "darwin")
+        except AssertionError as error:
+            print(error, flush=True)
+            step_summary.write([("engine", "FAILED", 0.0, str(error))])
+            return 1
     for name in args.swift_tests:
         checks[name] = partial(check_swift, name=name)
         wanted.append(name)

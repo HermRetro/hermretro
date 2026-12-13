@@ -181,6 +181,30 @@ exclude`), so the engine keeps its own layout.
 - Editors: the root `pyrightconfig.json` puts `tools/` and `tools/dev/` on pyright's (and Pylance's) import path,
   as the tools put them at run time, and leaves out the vendored and installed folders.
 
+## Affected checks
+
+Use `python tools/check.py plan` or add `--json` for the selected modules, Node tests, jobs and acceptance
+groups. `python tools/check.py affected` runs the local checks it names. Both compare with the merge base
+of `origin/dev` (or `--base REF`), including staged, unstaged and new files. `capture`, `emulator` and
+`compiler` select those groups directly. On Linux use `--bounded` when running tests in a shared session.
+Capture includes recording, scaling and offline replay. On Mac, each selected Swift test file runs
+once after the parallel checks. Unselected Swift tests stay out of the run. No live device is opened.
+The emulator and compiler groups need the acceptance toolchain. All four acceptance groups drive
+the shared emulator worker, including the collision check in repeat. Changes to executable skill
+examples select their consumers, including author for custom scenes and compiler for C templates. `--strict` fails on missing prerequisites.
+
+`tools/check/impact.py` maps shared data, RPCs, generated files and worker boundaries. Reverse imports
+add tests. The page bundle shares navigation and storage, so a page source change keeps all page tests.
+A deleted file, unpaired generated file, unknown area or uncertain history selects the full suite.
+All plans keep the repository checks, credentials and install scan. Partial runs leave unit timings alone.
+Keep `fast` and `full` for independent verification before opening a pull request.
+
+The Linux and Mac summaries preview selection without skipping any existing job. A pull request compares
+with the tested merge commit's first parent. Forks, manual runs and forced pushes get full plans.
+A dev push spans previous unsuccessful or cancelled pushes back to the most recent verified successful
+push of that workflow in the available first-parent history. Missing evidence selects everything.
+Use the existing performance report for actual runner time, queue and setup measurements.
+
 ## CI tiers
 
 Pull requests and merges are tested on Linux; macOS and the newest Hermes are tested each night and on a release's

@@ -71,7 +71,9 @@ def run_bounded(root: Path, check_args: list[str]) -> int:
     memory = min(MAX_MEMORY, total // (4 * MIB) * MIB)
     unit = f"hermretro-check-{uuid.uuid4().hex}.scope"
     log = shlex.join(["journalctl", "--user", "-u", unit])
-    print(f"Bounded checks in {unit} ({memory // MIB} MiB RAM, {MAX_SWAP // MIB} MiB swap)", flush=True)
+    print(
+        f"Bounded checks in {unit} ({memory // MIB} MiB RAM, {MAX_SWAP // MIB} MiB swap)", file=sys.stderr, flush=True
+    )
     command = [
         runner,
         "--user",

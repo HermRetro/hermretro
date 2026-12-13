@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import shlex
 
-from check.common import ROOT, Skip, need, run, tail
+from check.common import ROOT, Skip, need, run, tail, test_files
 
 SWIFT_TESTS = {
     "swift": "tests/engine/native-capture-swift.test.mjs",
@@ -24,6 +24,24 @@ ENGINE_TESTS = [
 ]
 
 
+def engine_schedule(args, *, macos: bool) -> tuple[list[str], dict[str, str]]:
+    """Validate before splitting. A Swift-only plan leaves just the bundle check in the parallel phase."""
+    pattern = ENGINE_TESTS[-1]
+    files = test_files(args, "engine", pattern)
+    if files == [pattern]:
+        found = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob(pattern))
+        if not found:
+            raise AssertionError(
+                f"no engine tests match {pattern}\nFIX: point ENGINE_TESTS in tools/check/engine.py at them"
+            )
+        if macos:
+            files = found
+    if not macos:
+        return files, {}
+    swift = {name: path for name, path in SWIFT_TESTS.items() if path in files}
+    return [path for path in files if path not in swift.values()], swift
+
+
 def check_engine(args) -> str:
     node = need("node")
     result = run([node, "tools/engine/bundle.mjs", "--check"])
@@ -42,14 +60,9 @@ def check_engine(args) -> str:
             "with the engine's modules (never edit it by hand)"
         )
     built = output.splitlines()[-1] if output else "ok"
-    files = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob(ENGINE_TESTS[-1]))
-    if args.swift_tests:
-        files = [path for path in files if path not in args.swift_tests.values()]
-    if not files:
-        raise AssertionError(
-            f"no engine tests match {ENGINE_TESTS[-1]}\nFIX: point ENGINE_TESTS in tools/check/engine.py at them"
-        )
-    tests = [*ENGINE_TESTS[:-1], *files] if args.swift_tests else ENGINE_TESTS
+    if not args.engine_files:
+        return built
+    tests = [*ENGINE_TESTS[:-1], *args.engine_files]
     return f"{built}; {run_tests(node, tests)}"
 
 

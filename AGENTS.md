@@ -58,6 +58,9 @@ bundler also refuses a page JavaScript/JSX source file above 400 (`page/` suppor
 ```sh
 python tools/dev setup           # once per checkout, again when a tools/ lockfile changes (Node 22 or newer)
 python tools/check.py            # fast checks: unit, bundle, engine, lint, page, credentials, scan
+python tools/check.py plan       # affected tests and CI groups (--json for scripts, --base REF to change origin/dev)
+python tools/check.py affected   # run that selection, including any real-engine parts
+python tools/check.py capture    # focused tests without devices, also emulator or compiler
 python tools/check.py credentials # check credential handling without Hermes
 python tools/check.py --bounded  # run local Linux checks in their own memory-limited scope
 python tools/check.py fix        # automatic lint fixes, the Python formatting and the engine's format
@@ -78,6 +81,7 @@ python tools/dev ui time-reopen  # time returning to that game with the gateway 
 python tools/dev remote <host>   # the unit tests of this commit on another machine over ssh (macOS from Linux)
 ```
 
+The Actions summary previews the affected checks while the existing job rules still apply.
 Linux CI runs unit tests on Python 3.11 and 3.14. The 3.14 job also runs the Node engine suite.
 The install scan and credential checks always run. On same-repository pull requests,
 `tools/ci/changes.py --hermes` can skip Hermes validation and upgrades for page-only changes and also skip

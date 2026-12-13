@@ -7,6 +7,7 @@ import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,7 +23,7 @@ SWIFT_BUILDS = [CAPTURE, SCALER, REPLAY]
 
 
 class EngineSchedule(unittest.TestCase):
-    def run_checks(self, platform, names, *, fail_path=None):
+    def run_checks(self, platform, names, *, fail_path=None, selected=None):
         calls = []
         owner = threading.current_thread()
 
@@ -34,7 +35,9 @@ class EngineSchedule(unittest.TestCase):
             calls.append(command)
             return subprocess.CompletedProcess(command, int(fail_path in command), "", "")
 
+        plan = SimpleNamespace(checks=["engine"], engine=selected, parts=[], report=lambda _: "test selection")
         with (
+            patch.object(cli.impact, "plan", return_value=plan),
             patch.object(cli.sys, "platform", platform),
             patch.object(engine, "need", return_value="node"),
             patch.object(engine, "run", node),
@@ -76,6 +79,33 @@ class EngineSchedule(unittest.TestCase):
                 self.assertIn(f"FAILED  {name}", output)
                 self.assertIn(path, output)
                 self.assertEqual([cmd[-1] for cmd in calls[1:]], SWIFT_BUILDS)
+
+    def test_selected_mac_files_run_once_in_their_own_phase(self):
+        plain = "tests/engine/imports.test.mjs"
+        for selected in ([CAPTURE], [SCALER], [REPLAY], [plain], [REPLAY, plain, CAPTURE]):
+            with self.subTest(selected=selected):
+                result, calls, output = self.run_checks("darwin", ["affected"], selected=selected)
+                self.assertEqual(result, 0, output)
+                expected = ([plain] if plain in selected else []) + [path for path in SWIFT_BUILDS if path in selected]
+                self.assertEqual([cmd[-1] for cmd in calls], expected)
+                self.assertEqual(
+                    [arg for cmd in calls for arg in cmd if arg.endswith(".mjs") and arg.startswith("tests/")], expected
+                )
+                self.assertIn("bundle ok", output)
+
+    def test_invalid_selection_cannot_launch_a_full_node_run_or_a_partial_swift_run(self):
+        for selected in ([], [REPLAY, "tests/engine/gone.test.mjs"]):
+            with self.subTest(selected=selected):
+                result, calls, output = self.run_checks("darwin", ["affected"], selected=selected)
+                self.assertEqual(result, 1)
+                self.assertIn("empty or stale engine selection", output)
+                self.assertEqual(calls, [])
+
+    def test_selected_linux_files_use_one_node_process(self):
+        files = [REPLAY, "tests/engine/imports.test.mjs"]
+        result, calls, output = self.run_checks("linux", ["affected"], selected=files)
+        self.assertEqual(result, 0, output)
+        self.assertEqual(calls, [["node", *engine.ENGINE_TESTS[:-1], *files]])
 
     def test_mac_unit_only_and_linux_have_no_extra_invocation(self):
         self.assertEqual(self.run_checks("darwin", ["unit"])[0:2], (0, ["unit"]))
