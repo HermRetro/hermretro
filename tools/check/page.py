@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 from check import page_summary
-from check.common import ROOT, Skip, need, run, tail
+from check.common import ROOT, Skip, need, run, tail, test_files
 
 PAGE_TESTS = "tests/page/**/*test*.mjs"  # node's glob and Python's agree: ** also matches tests/page/ itself
 # The reporter is named: without it node picks TAP whenever its output is captured (CI, this script), spec only on a
@@ -13,13 +13,14 @@ PAGE_COMMAND = ["--test", "--test-reporter=spec", PAGE_TESTS]
 
 def check_page(args) -> str:
     node = need("node")
-    result = run([node, *PAGE_COMMAND])
+    files = test_files(args, "page", PAGE_TESTS)
+    result = run([node, *PAGE_COMMAND[:-1], *files])
     output = result.stdout + result.stderr
     if "were not found" in output and result.returncode and not args.strict:
         raise Skip("react, react-dom and jsdom were not found (npm ci --prefix tools/npm --ignore-scripts)")
     if result.returncode:
         raise AssertionError(page_failure(output))
-    return page_summary.summary(output, len(list(ROOT.glob(PAGE_TESTS))))
+    return page_summary.summary(output, len(list(ROOT.glob(PAGE_TESTS))) if files == [PAGE_TESTS] else len(files))
 
 
 FAILING_AT = re.compile(r"^test at (tests/page/\S+?\.mjs):\d+:\d+$")

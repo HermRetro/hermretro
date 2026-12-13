@@ -54,7 +54,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
+      - name: Preview affected checks
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PUSH_FORCED: ${{ toJSON(github.event.forced) }}
+        run: python3 -I tools/ci/selection.py ci
       - name: Pin the released commit for the update job
         id: base
         if: github.event_name != 'pull_request'

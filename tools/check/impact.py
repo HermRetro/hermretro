@@ -1,0 +1,254 @@
+"""One conservative plan for the developer loop and Actions. No path is a shell command."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from check import dependencies, unit_home
+from check.common import ROOT
+
+PARTS = ("author", "compiler", "repeat", "play")
+FOCUS = ("capture", "emulator", "compiler")
+GENERATED = {
+    "desktop/plugin.js": "page/",
+    "player/frame-shim.js": "page/frame/",
+    "engine/dist/server.js": "engine/src/",
+    "engine/contract/manifest.json": "engine/",
+}
+# These boundaries include relationships invisible to imports (RPC dispatch, JS bundles, worker
+# processes, the capture protocol and the files the player serves). An unmapped change is full.
+CAPTURE = (
+    "engine/native/capture/",
+    "engine/src/device-capture/",
+    "engine/src/device/native-",
+    "tools/engine/compare_capture.",
+    "tools/engine/capture_approval.",
+    "tools/engine/InspectCapture.",
+)
+NATIVE_TEST = ("native-capture", "native-client", "native-timing", "linux-helper", "chromatic-service")
+ENGINE = {
+    "capture": (*NATIVE_TEST, "player-", "web-preview", "entry."),
+    "emulator": ("emulator-", "player-", "recording-", "web-preview", "direct-player", "step-watch", "entry."),
+    "compiler": ("build", "bundled-compiler", "c-", "web-build", "toolchain-prepare", "entry."),
+    "skills": ("c-game-", "c-sample-"),
+}
+PYTHON = {
+    "capture": (
+        "tests.engine.",
+        "tests.tools.engine.",
+        "tests.backend.player.test_capture",
+        "tests.backend.broker.test_page_flash",
+        "tests.backend.hermes.test_hardware",
+        "tests.backend.library.test_device",
+        "tests.backend.library.test_flash",
+    ),
+    "compiler": (
+        "tests.engine.",
+        "tests.tools.engine.",
+        "tests.backend.toolchain.",
+        "tests.backend.hermes.test_c_game",
+    ),
+    "emulator": ("tests.engine.", "tests.tools.engine.", "tests.backend.player.", "tests.backend.library."),
+    "skills": ("tests.backend.hermes.", "tests.backend.library.", "tests.tools.engine."),
+    "page": ("tests.backend.player.", "tests.backend.library.test_skins", "tests.backend.hermes.test_image"),
+    "publishing": ("tests.backend.library.", "tests.backend.hermes.", "tests.backend.broker."),
+}
+JOBS = ("unit", "compatibility", "engine", "page", "lint", "scan", "validate", "install", "update", "macos")
+
+
+@dataclass(frozen=True)
+class Plan:
+    areas: list[str]
+    reason: str
+    checks: list[str]
+    jobs: list[str]
+    parts: list[str]
+    # None means whole suite, [] means the suite was not requested.
+    modules: list[str] | None = None
+    engine: list[str] | None = None
+    page: list[str] | None = None
+
+    def report(self, machine=False) -> str:
+        if machine:
+            return json.dumps(asdict(self), sort_keys=True)
+
+        def count(names):
+            return "all" if names is None else len(names)
+
+        return "\n".join(
+            [
+                f"Areas: {', '.join(self.areas)} ({self.reason})",
+                "Checks: " + ", ".join(self.checks),
+                f"Test files: Python {count(self.modules)}, engine {count(self.engine)}, page {count(self.page)}",
+                "Jobs: " + ", ".join(self.jobs),
+                "Skip: " + (", ".join(j for j in JOBS if j not in self.jobs) or "none"),
+                "Acceptance: " + (", ".join(self.parts) or "none"),
+            ]
+        )
+
+
+def full(reason: str) -> Plan:
+    return Plan(
+        ["full"],
+        reason,
+        ["unit", "bundle", "engine", "lint", "page", "credentials", "scan", "acceptance"],
+        list(JOBS),
+        list(PARTS),
+    )
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.PIPE).decode("utf-8")
+
+
+def paths(root, *args):
+    return set(git(root, *args).split("\0")) - {""}
+
+
+def changes(root, base, local=True):
+    old = git(root, "rev-parse", "--verify", "--end-of-options", base + "^{commit}").strip()
+    if local:
+        old = git(root, "merge-base", old, "HEAD").strip()
+    diff = ("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z")
+    names = paths(root, *diff, old, "HEAD", "--")
+    if local:
+        names |= paths(root, *diff, "--cached", "HEAD", "--")
+        names |= paths(root, *diff, "--")
+        names |= paths(root, "ls-files", "--others", "--exclude-standard", "-z")
+    return names
+
+
+def area(name):
+    if name.startswith(("skills/", "profile/")):
+        return "skills" if name.startswith("skills/") else "full"
+    if name in ("README.md", "AGENTS.md", "CONTRIBUTING.md") or (
+        name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
+    ):
+        return "docs"
+    if name.startswith(("backend/catalog/publish/", "tests/backend/library/publish/")):
+        return "publishing"
+    if name.startswith(CAPTURE) or name.startswith("tests/engine/") and name.split("/", 2)[2].startswith(NATIVE_TEST):
+        return "capture"
+    if name.startswith(("engine/src/emulator/", "engine/scripts/emulator_worker/", "engine/src/recording/")):
+        return "emulator"
+    if name.startswith("engine/src/build/"):
+        return "compiler"
+    if name.startswith(("page/app/rpc-names.", "page/app/tool-words.", "page/frame/")):
+        return "full"
+    if name.startswith(("page/", "art/")):
+        return "page"
+    if name.startswith("tests/page/") and name.endswith(".test.mjs"):
+        return "page-tests"
+    if name.startswith("tests/engine/") and name.endswith(".test.mjs"):
+        return "engine-tests"
+    if (
+        name.startswith("tests/")
+        and not name.startswith("tests/acceptance/")
+        and name.endswith(".py")
+        and Path(name).name.startswith("test")
+    ):
+        return "unit-tests"
+    return "full"
+
+
+def select(root, names, files, focus=None):
+    if focus is not None and focus not in FOCUS:
+        raise ValueError("unknown test group")
+    if not focus:
+        if not names:
+            return full("no change to compare")
+        if names - files:
+            return full("removed or moved file")
+        source = names - GENERATED.keys()
+        for name in names & GENERATED.keys():
+            if not any(path.startswith(GENERATED[name]) for path in source):
+                return full("unpaired generated file")
+        areas = {area(name) for name in source}
+        if "full" in areas:
+            return full("shared contract, infrastructure or unclassified path")
+        related = dependencies.consumers(root, source, files)
+        if any(p.startswith(("engine/src/device-capture/", "engine/src/device/native-")) for p in related):
+            areas.add("capture")
+    else:
+        areas = {focus}
+        related = set()
+    modules = unit_home.test_modules(root)
+    prefixes = ("tests.repo.", *(p for group in areas for p in PYTHON.get(group, ())))
+    if areas & set(FOCUS):
+        prefixes += ("tests.backend.system.", "tests.backend.setup.test_prepared", "tests.backend.setup.test_provision")
+    selected = [m for m in modules if m.startswith(prefixes) or m.replace(".", "/") + ".py" in related]
+    if any(m.replace(".", "/") + ".py" in related and not m.startswith("tests.repo.") for m in modules):
+        areas.add("unit-tests")
+    if not any(m.startswith("tests.repo.") for m in selected):
+        return full("repository tests missing")
+    if any(area(n) == "unit-tests" and n[:-3].replace("/", ".") not in selected for n in names):
+        return full("undiscovered Python test")
+    if "capture" in areas and "tests/engine/native-capture-swift.test.mjs" not in files:
+        return full("missing native test")
+    engine = set()
+    for group in areas & ENGINE.keys():
+        tests = {
+            p
+            for p in files
+            if p.startswith("tests/engine/")
+            and p.endswith(".test.mjs")
+            and p.split("/", 2)[2].startswith(ENGINE[group])
+        }
+        if not tests:
+            return full("missing engine group")
+        engine.update(tests)
+    engine.update(p for p in related if p.startswith("tests/engine/") and p.endswith(".test.mjs"))
+    page = sorted(p for p in related if p.startswith("tests/page/") and p.endswith(".test.mjs"))
+    # The bundled UI, shared storage and navigation cross page boundaries at runtime.
+    if areas & {"page", "emulator", "publishing"}:
+        page = None
+    checks = {"unit", "credentials", "scan"}
+    jobs = {"unit", "scan"}
+    parts = set()
+    if areas - {"docs"}:
+        jobs.add("lint")
+        checks.add("lint")
+    if engine:
+        jobs.add("engine")
+        checks.add("engine")
+    if page is None or page:
+        jobs.add("page")
+        checks.update(("page", "bundle"))
+    if areas & {"unit-tests", *FOCUS, "engine-tests", "skills", "publishing"}:
+        jobs.update(("compatibility", "macos"))
+    if areas & {"skills", "page", *FOCUS, "publishing"}:
+        jobs.add("install")
+    if areas & {"skills", "publishing", *FOCUS}:
+        jobs.update(("validate", "update"))
+    if "publishing" in areas:
+        parts.add("compiler")
+    if "emulator" in areas:
+        parts.add("play")
+    if "compiler" in areas:
+        parts.update(PARTS)
+    if parts:
+        checks.add("acceptance")
+    return Plan(
+        sorted(areas),
+        "focused" if focus else f"{len(names)} changed files",
+        sorted(checks),
+        [j for j in JOBS if j in jobs],
+        [p for p in PARTS if p in parts],
+        selected,
+        sorted(engine),
+        page,
+    )
+
+
+def plan(base="origin/dev", *, root=ROOT, focus=None, local=True):
+    try:
+        names = set() if focus else changes(root, base, local)
+        files = paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        if any((root / name).is_symlink() or not (root / name).is_file() for name in names):
+            return full("missing file or changed symlink")
+        return select(root, names, files, focus)
+    except (OSError, ValueError, SyntaxError, KeyError, subprocess.CalledProcessError):
+        return full("unavailable history or uncertain dependencies")

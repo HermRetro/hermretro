@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import shlex
 
-from check.common import ROOT, Skip, need, run, tail
+from check.common import ROOT, Skip, need, run, tail, test_files
 
 ENGINE_TESTS = [
     "--import",
@@ -38,10 +38,11 @@ def check_engine(args) -> str:
         raise AssertionError(
             f"no engine tests match {ENGINE_TESTS[-1]}\nFIX: point ENGINE_TESTS in tools/check/engine.py at them"
         )
-    tested = run([node, *ENGINE_TESTS])
+    command = [node, *ENGINE_TESTS[:-1], *test_files(args, "engine", ENGINE_TESTS[-1])]
+    tested = run(command)
     said = (tested.stdout + tested.stderr).strip()
     counts = dict(re.findall(r"^\u2139 (pass|fail|skipped) (\d+)$", said, re.M))
     if tested.returncode:
-        raise AssertionError(tail(said, 40) + f"\nFIX: {shlex.join(['node', *ENGINE_TESTS])}, and fix what fails")
+        raise AssertionError(tail(said, 40) + f"\nFIX: {shlex.join(command)}, and fix what fails")
     skipped = f", {counts['skipped']} skipped" if counts.get("skipped", "0") != "0" else ""
     return f"{built}; {counts.get('pass', '?')} engine tests passed{skipped}"

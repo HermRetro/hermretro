@@ -38,3 +38,13 @@ def shipped_files() -> list[str]:
     if result.returncode:
         raise Skip("not a git checkout")
     return [name for name in result.stdout.split("\0") if name and (ROOT / name).is_file()]
+
+
+def test_files(args, suite: str, pattern: str) -> list[str]:
+    selection = getattr(args, "selection", None)
+    tests = getattr(selection, suite, None)
+    if tests is None:
+        return [pattern]
+    if not tests or any(not (ROOT / path).is_file() for path in tests):
+        raise AssertionError(f"empty or stale {suite} selection\nFIX: run python tools/check.py {suite}")
+    return tests
