@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 81f90bcae888f7f07b02c9898eaab53474d41d0954cc541be3d7c65d5612b659
- * body: sha256 dee7c09bfed2cea1605a10a9c4b11ed778e6213d49e6e2936d8f95a665ad86a4
+ * sources: sha256 c7324926f6aac3d37decbee28f99726081ee05a4028e894b40c242de8958bc24
+ * body: sha256 90c542041017f6695b684d3edb1305b86d1ac6bd7c2a1a436200d59e9347d7cd
  */
 var Pk=Object.defineProperty;var o=(e,t)=>Pk(e,"name",{value:t,configurable:!0});import{atom as he,Button as U,Codicon as O,CopyButton as ts,Dialog as ct,DialogContent as dt,DialogFooter as Ut,DialogHeader as st,DialogTitle as it,host as G,Input as Ka,ListRow as gm,MessageTextContent as li,
 PALETTE_AREA as bm,randomUuid as Yn,ROUTES_AREA as xm,SandboxedFrame as ym,ScrollArea as wm,SegmentedControl as vm,SIDEBAR_NAV_AREA as km,Tip as St,ToolsetConfigPanel as Am,useQuery as ve,useQueryClient as je,
@@ -110,10 +110,10 @@ t.slug),"rowOf");function Pf(e){Kd=e??null,Cd.clear()}o(Pf,"keepCatalogs");funct
 find(([t])=>t===e)?.[1]},"settledOn");function If(e,t){let n=bi(e),r=bi(t);if(n.every(i=>r.includes(i)))return t;let s=[...n,...r.filter(i=>!n.includes(i))];return{...t,models:s,capabilities:{...e.capabilities,
 ...t.capabilities},total_models:Math.max(t.total_models??0,s.length),partial:t.total_models>r.length}}o(If,"keepListed");function qk(e,t){let n=_f(e),r=Ua(t).map(s=>s.total_models>bi(s).length?If(Nd(n,
 s),s):s).map(({slug:s,models:i,capabilities:l})=>({slug:s,models:i,capabilities:l}));Cd.set(e,{providers:r}),Ce(Kd,Mf,[...Tf().filter(([s])=>s!==e).slice(1-Wk),[e,r]])}o(qk,"settle");var $k=o((e,t)=>Ua(
-t).length?{...t,providers:t.providers.map(n=>If(Nd(e,n),n))}:t,"keepModels"),Hk=o((e,t)=>Ua(t).some(n=>bi(Nd(e,n)).some(r=>!bi(n).includes(r))),"leavesOut");function Wa(e,t,n,r){return{queryKey:t,queryFn:o(
-async()=>{let s=e.getQueryCache().find?.({queryKey:t,exact:!0}),i=s?.promise,l=n(),c=Date.now(),d=e.getQueryData(t),p=d&&d.source===l?d:{answer:_f(l),since:null},u=await r(),h=p.since!==null,f=h&&c-p.
-since<Rf;return h&&!f&&!Hk(p.first,u)?(s?.promise===i&&qk(l,u),{answer:u,source:l,since:null}):{answer:$k(p.answer,u),latest:u,source:l,since:f?p.since:Date.now(),first:f?p.first:h?null:u}},"queryFn"),
-refetchInterval:o(s=>s.state.status==="success"&&s.state.data.since!==null?Rf:!1,"refetchInterval"),select:o(s=>s.answer,"select")}}o(Wa,"catalogRead");var Tt=he(null),qa=new Set,xi=new Map;function $a(e,t=()=>{}){let n=[...qa].map(i=>i()).filter(Boolean),r=o(()=>n.forEach(i=>i.resume()),"resume");if(!n.length){e();return}let s=!0;return Promise.all(
+t).length?{...t,providers:t.providers.map(n=>If(Nd(e,n),n))}:t,"keepModels"),Hk=o((e,t)=>Ua(t).some(n=>bi(Nd(e,n)).some(r=>!bi(n).includes(r))),"leavesOut");function Wa(e,t,n,r,s=()=>!0){return{queryKey:t,
+queryFn:o(async()=>{let i=e.getQueryCache().find?.({queryKey:t,exact:!0}),l=i?.promise,c=n(),d=Date.now(),p=e.getQueryData(t),u=p&&p.source===c?p:{answer:_f(c),since:null},h=await r(),f=u.since!==null,
+g=f&&d-u.since<Rf;return f&&!g&&!Hk(u.first,h)?(i?.promise===l&&s()&&qk(c,h),{answer:h,source:c,since:null}):{answer:$k(u.answer,h),latest:h,source:c,since:g?u.since:Date.now(),first:g?u.first:f?null:
+h}},"queryFn"),refetchInterval:o(i=>i.state.status==="success"&&i.state.data.since!==null?Rf:!1,"refetchInterval"),select:o(i=>i.answer,"select")}}o(Wa,"catalogRead");var Tt=he(null),qa=new Set,xi=new Map;function $a(e,t=()=>{}){let n=[...qa].map(i=>i()).filter(Boolean),r=o(()=>n.forEach(i=>i.resume()),"resume");if(!n.length){e();return}let s=!0;return Promise.all(
 n.map(({kept:i})=>i)).then(i=>{s&&(s=!1,i.every(Boolean)?e():(r(),t()))}),()=>{s&&(s=!1,r())}}o($a,"afterSaves");var Ct=o((e,t=()=>{})=>{if(Tt.get()!==e&&!xi.has(e)){let n=o(s=>()=>{xi.delete(e),s()},
 "settled"),r=$a(n(()=>Tt.set(e)),n(t));r&&xi.set(e,r)}},"claimLive"),nn=o(e=>{xi.get(e)?.(),xi.delete(e),Tt.get()===e&&Tt.set(null)},"releaseLive"),cs=o((e,t)=>Tt.get()===e?$a(t):t(),"leaveLive");var ds=he({});function Df({gameId:e,...t}){ds.set({...ds.get(),[e]:t})}o(Df,"notePresented");function Of(e=null,t=void 0){let n=he(Number.isFinite(t)?t:void 0),r=null,s=o(()=>(n.get()==null&&!r&&(r=Ne(
 Ra,{cursorOnly:!0},3e3).then(i=>{n.set(i?.ok&&Number.isFinite(i.now)?i.now:null)}).catch(i=>n.set(ye(i).notLoaded?-1/0:null)).finally(()=>{r=null})),r),"capture");return{openFor:null,seen:ds.get(),since:n,
@@ -1168,10 +1168,10 @@ r.name??r.slug??"?").replace(/[^A-Za-z0-9]/g,"")),n=t.map(r=>(r[0]??"?").toUpper
 "visibilitychange",r),()=>{window.removeEventListener("focus",r),document.removeEventListener("visibilitychange",r)}},[e])}o(Pl,"useModelReturn");var Op=0,Bb=he(0);function Rb(e,t){let n=de(()=>he(++Op),
 [e,t]);return Pl(!0,()=>n.set(++Op)),me(()=>()=>n.set(++Op),[n]),n}o(Rb,"useDraftCatalogVisit");function Os(e,t=!0,n=Bb){let r=ie(ls),s=ie(G.state.gateway),i=ie(pt),l=ie(yo),c=ut(),d=er(),p=je(),u=ie(
 n),h=[q,"models",d,e??"profile",r.id,i,l,u],f=t&&s==="open"&&!!c,g=o(()=>n.get()===u&&er()===d&&_e()===r&&pt.get()===i&&yo.get()===l,"current"),b=Wa(p,h,()=>d,()=>Ne("model.options",e?{session_id:e}:{},
-3e4,{spawnPriority:"foreground"})),x=ve({...b,select:e?b.select:w=>w.latest??w.answer,queryFn:o(w=>Ao(w,g,b.queryFn),"queryFn"),enabled:f,staleTime:5*6e4,refetchOnWindowFocus:!1,retry:1});Pl(f&&n===Bb,
-()=>x.refetch?.({cancelRefetch:!1}));let y=p.getQueryState?.(h)?.dataUpdateCount,A=de(()=>{if(e)return x.data;if(x.isError||x.isPending||!x.data||!c)return null;let w=o(()=>{if(!g())return!1;let E=p.getQueryState?.(
-h);return!p.getQueryState||E?.status==="success"&&E.fetchStatus==="idle"&&!E.isInvalidated&&E.dataUpdateCount===y},"latest");return{...x.data,owner:r,revision:i,studio:l,source:d,latest:w}},[e,x.data,
-x.isError,x.isPending,c,r,i,l,d,y,n,u]);return{...x,data:A}}o(Os,"useModelOptions");var Pb="buildModel",Gp=he({saves:0,unsaved:null});function Fp(e){let t=Qe(e,Pb);return t&&typeof t=="object"?t:{}}o(Fp,"savedDraftModel");function zp(e,t){Gp.set({saves:Gp.get().saves+1,unsaved:Ce(e,Pb,
+3e4,{spawnPriority:"foreground"}),g),x=ve({...b,select:e?b.select:w=>w.latest??w.answer,queryFn:o(w=>Ao(w,g,b.queryFn),"queryFn"),enabled:f,staleTime:5*6e4,refetchOnWindowFocus:!1,retry:1});Pl(f&&n===
+Bb,()=>x.refetch?.({cancelRefetch:!1}));let y=p.getQueryState?.(h)?.dataUpdateCount,A=de(()=>{if(e)return x.data;if(x.isError||x.isPending||!x.data||!c)return null;let w=o(()=>{if(!g())return!1;let E=p.
+getQueryState?.(h);return!p.getQueryState||E?.status==="success"&&E.fetchStatus==="idle"&&!E.isInvalidated&&E.dataUpdateCount===y},"latest");return{...x.data,owner:r,revision:i,studio:l,source:d,latest:w}},
+[e,x.data,x.isError,x.isPending,c,r,i,l,d,y,n,u]);return{...x,data:A}}o(Os,"useModelOptions");var Pb="buildModel",Gp=he({saves:0,unsaved:null});function Fp(e){let t=Qe(e,Pb);return t&&typeof t=="object"?t:{}}o(Fp,"savedDraftModel");function zp(e,t){Gp.set({saves:Gp.get().saves+1,unsaved:Ce(e,Pb,
 t)?null:t})}o(zp,"saveDraftModel");var tE=o((e,t)=>!e||!Yr(e)&&Qr(e).some(([n])=>n===t),"effortAllowed");function Mb({effort:e,...t},n){return e&&tE(n,e)?{...t,effort:e}:t}o(Mb,"withEffort");var Gs=o(
 e=>Array.isArray(e?.providers)?e.providers.filter(t=>t?.authenticated&&Array.isArray(t.models)&&t.models.length):[],"signedInProviders"),Tl=o((e,t)=>e.find(n=>n.slug===t)??(t?.startsWith("custom:")?e.
 find(n=>n.is_user_defined&&`custom:${n.slug}`===t)??e.find(n=>n.aliases?.includes(t)):null)??null,"sessionProvider"),Lp=o((e,t,n)=>Tl(e,t)?.capabilities?.[n]??null,"modelCaps"),_l=o((e,t)=>!!(e.model&&

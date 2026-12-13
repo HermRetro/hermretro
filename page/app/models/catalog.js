@@ -57,7 +57,7 @@ const keepModels = (last, answer) => (rows(answer).length ? { ...answer, provide
 
 const leavesOut = (before, answer) => rows(answer).some(row => listed(rowOf(before, row)).some(model => !listed(row).includes(model)))
 
-export function catalogRead(client, queryKey, from, read) {
+export function catalogRead(client, queryKey, from, read, current = () => true) {
   return {
     queryKey,
     queryFn: async () => {
@@ -72,7 +72,7 @@ export function catalogRead(client, queryKey, from, read) {
       const early = waiting && asked - held.since < AGAIN_MS
 
       if (waiting && !early && !leavesOut(held.first, answer)) {
-        if (query?.promise === fetch) {
+        if (query?.promise === fetch && current()) {
           settle(source, answer)
         }
 

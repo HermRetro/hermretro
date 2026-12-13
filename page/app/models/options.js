@@ -48,7 +48,8 @@ export function useModelOptions(runtime, needed = true, visit = sessionCatalog) 
   const key = [ID, 'models', source, runtime ?? 'profile', owner.id, revision, studio, generation]
   const enabled = needed && gateway === 'open' && Boolean(target)
   const current = () => visit.get() === generation && studioConnection() === source && routingVisit() === owner && routeRevisions.get() === revision && ambientStudioRevision.get() === studio
-  const read = catalogRead(client, key, () => source, () => callStudioOnly('model.options', runtime ? { session_id: runtime } : {}, 30_000, { spawnPriority: 'foreground' }))
+  const read = catalogRead(client, key, () => source,
+    () => callStudioOnly('model.options', runtime ? { session_id: runtime } : {}, 30_000, { spawnPriority: 'foreground' }), current)
 
   const query = useQuery({
     ...read,
