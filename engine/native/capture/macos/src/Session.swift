@@ -138,7 +138,14 @@ final class Session {
                 recording == nil, recordings.count < Limits.recordings,
                 !recordings.contains(id), (1000...maxDurationMs).contains(duration)
             else { throw Failure.invalid }
-            let clip = try Recording(files, id, duration, image: frame.image, sound: connection.feed.snapshot.format)
+            #if RECORD_REPLAY
+            guard recordings.isEmpty, duration <= 60_000 else { throw Failure.invalid }
+            let renderer = AccelerateRenderer()
+            #else
+            let renderer = CoreImageRenderer()
+            #endif
+            let clip = try Recording(files, id, duration, image: frame.image,
+                                     sound: connection.feed.snapshot.format, renderer: renderer)
             recording = clip
             recordings.insert(id)
             receipt = nil

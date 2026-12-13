@@ -1,0 +1,62 @@
+// Manual comparison only. An anonymous file shared by descriptor bounds RAM
+// and disappears on last close, including when the driver is interrupted.
+import { execFileSync, spawn } from "node:child_process";
+import { open, unlink, mkdtemp, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { NativeHelperProcess, verifyExecutable } from "../../engine/src/device-capture/native-helper.js";
+import { build } from "../../tests/engine/native-capture/build.mjs";
+
+export async function withArchive(root, body) {
+  const name = path.join(root, "replay.tmp");
+  const file = await open(name, "wx+", 0o600);
+  try {
+    await unlink(name);
+    return await body(file);
+  } finally {
+    await file.close();
+  }
+}
+
+export function replayCount(report, durationMs) {
+  const clip = report.recording;
+  if (
+    !report.released || report.manualDisconnect !== "disconnected" || report.error || report.lastError ||
+    report.interrupted || !report.file || !report.decoded?.audio || clip?.state !== "complete" ||
+    clip.reason !== "duration" || clip.requestedDurationMs !== durationMs ||
+    !Number.isSafeInteger(durationMs) || durationMs < 1000 || durationMs > 60000 ||
+    clip.droppedVideoSamples !== 0 || clip.droppedAudioSamples !== 0 ||
+    !Number.isSafeInteger(clip.videoSamples) || clip.videoSamples < 1 || clip.videoSamples > 3601 ||
+    report.decoded.video?.samples !== clip.videoSamples
+  ) throw Error("Replay requires a verified, complete paired recording and confirmed release.");
+  return clip.videoSamples;
+}
+
+export async function replay(root, durationMs, compare) {
+  const hardware = await build(path.join(root, "instrumented"), false, "recordReplay");
+  const offline = await build(path.join(root, "offline"), false, "replay");
+  await withArchive(root, async (file) => {
+    const report = await compare("Accelerate", async (onEvent) => {
+      await verifyExecutable(hardware.executable, hardware.sha256);
+      const child = spawn(hardware.executable, ["--stdio"], {
+        cwd: path.dirname(hardware.executable),
+        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", TMPDIR: root },
+        stdio: ["pipe", "pipe", "pipe", file.fd],
+      });
+      return NativeHelperProcess.attach(child, onEvent);
+    });
+    const count = replayCount(report, durationMs);
+    const work = await mkdtemp(path.join(root, "movies-"));
+    try {
+      await verifyExecutable(offline.executable, offline.sha256);
+      const output = execFileSync(offline.executable, [String(count), String(durationMs)], {
+        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", TMPDIR: work },
+        stdio: ["ignore", "pipe", "inherit", file.fd], timeout: 600000, maxBuffer: 1024 * 1024,
+      });
+      const result = JSON.parse(output);
+      await writeFile(path.join(root, "Replay.json"), JSON.stringify(result) + "\n", { mode: 0o600, flag: "wx" });
+      console.log("Matched video bytes", { coreImage: result.coreImage.videoBytes, accelerate: result.accelerate.videoBytes });
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+  });
+}

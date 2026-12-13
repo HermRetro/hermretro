@@ -183,3 +183,34 @@ Compare callback-to-publication timing only when both helpers report it. Connect
 can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
 the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
 matching binary digests cannot establish readiness to switch.
+
+### Matched recording replay
+
+Use the same isolated manual setup above. On the Mac, the following requests one minute of paired
+capture and a temporary raw video copy for offline comparison. Each action still requires approval.
+
+```sh
+HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 paired 60 replay
+```
+
+Choose the connected player. Replay accepts 1–60 seconds, paired audio and one recording. It builds
+an instrumented helper and a separate offline executable locally. Neither is selected by normal capture.
+Only the instrumented build receives the open descriptor for a private file unlinked before launch.
+It writes the accepted packed video rows, source color description and rational timestamps
+(up to 3,601 frames, about 634 MiB). Audio stays in the normal MP4. Allow additional disk space for
+that MP4 and one temporary replay MP4. The raw copy disappears on last close. The driver removes
+offline movies after analysis or failure. A forced termination can leave a replay movie in the
+private comparison folder.
+
+After verified completion, disconnect and release, the offline executable replays the same frames
+through tagged Core Image and Accelerate in sequence, with the same video settings. It requires
+320 × 288 video-range 2vuy with a stable supported color description. Incorrect tags, missing samples,
+fallback, unsupported inputs or a timestamp mismatch invalidate the trial. The live recording
+and inspection report remain private as in the ordinary comparison.
+
+`Replay.json` contains the input digest, per-frame video bytes (excluding audio and container),
+scene totals, decoded errors and timestamp checks. The decoder checks every timestamp and measures
+all pixels on every 30th frame, the last frame and the first occurrence of each scene. The floating-point
+reference uses the input matrix and transfer with shared chroma for each pair. Capture Lab's upper-left
+signature enables automatic scene grouping. Other footage can be unknown. A matching signature
+does not authenticate the cartridge. Assess audio and preview from the live report separately.
