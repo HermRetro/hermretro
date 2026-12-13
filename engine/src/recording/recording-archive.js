@@ -168,8 +168,7 @@ export function readRecording(root, resolvePath) {
   let totalFrames = 0;
   const eventHasher = createHash("sha256");
   let eventBytes = 0;
-  const flags =
-    constants.O_RDONLY | (process.platform === "win32" ? 0 : (constants.O_NOFOLLOW ?? 0)) | (constants.O_NONBLOCK ?? 0);
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
   const descriptor = openSync(eventPath, flags);
   try {
     const opened = fstatSync(descriptor);

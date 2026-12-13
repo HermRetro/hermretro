@@ -19,14 +19,6 @@ function resourceLockError(resourcePath, detail) {
   );
 }
 function resourceLockOwner() {
-  if (process.platform === "win32") {
-    const user = userInfo();
-    const identity = createHash("sha256")
-      .update(`${user.homedir.toLowerCase()}\0${user.username.toLowerCase()}`)
-      .digest("hex");
-    // os.tmpdir() honors caller-controlled TEMP; independent plugin processes must choose the same root.
-    return { key: identity, temporaryBase: path.join(user.homedir, "AppData", "Local", "Temp") };
-  }
   const uid = BigInt(process.geteuid?.() ?? process.getuid?.() ?? userInfo().uid);
   // /tmp is the host-owned shared namespace; on macOS realpath resolves it to /private/tmp.
   return { uid, key: String(uid), temporaryBase: "/tmp" };

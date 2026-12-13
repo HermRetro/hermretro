@@ -1,24 +1,16 @@
-import {
-  isPathWithinRoot,
-  readPlatformEnvironmentVariable,
-  assertSafePlatformPath,
-  runtimeExecutablePaths,
-} from "../platform.js";
+import { isPathWithinRoot, assertSafePlatformPath, runtimeExecutablePaths } from "../platform.js";
 import path from "node:path";
 import { lstat, realpath, stat } from "node:fs/promises";
 import { isSystemError } from "../shared/files.js";
 import { ENGINE_ROOT } from "../engine-root.js";
-export function isInside(root, candidate, platform = process.platform) {
-  return isPathWithinRoot(root, candidate, platform);
+export function isInside(root, candidate) {
+  return isPathWithinRoot(root, candidate);
 }
-export function samePath(left, right, platform = process.platform) {
-  if (platform === "win32") {
-    return path.win32.normalize(left).toLowerCase() === path.win32.normalize(right).toLowerCase();
-  }
+export function samePath(left, right) {
   return left === right;
 }
-export function environmentValue(environment, name, platform) {
-  const value = readPlatformEnvironmentVariable(environment, name, platform);
+export function environmentValue(environment, name) {
+  const value = environment[name];
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 export async function exists(candidate) {

@@ -19,7 +19,7 @@ import {
   MAX_STATIC_FILE_BYTES,
   secureHeaders,
 } from "./web-preview-common.js";
-import { assertSafePlatformPath, isPathWithinRoot } from "../platform.js";
+import { isPathWithinRoot } from "../platform.js";
 import path from "node:path";
 import { serveCaptures, serveDevice, serveHistory, servePlayer } from "./web-preview-routes.js";
 import { constants } from "node:fs";
@@ -29,7 +29,7 @@ function matchesCapability(received, expected) {
   if (!/^[a-f0-9]{64}$/.test(received)) return false;
   return timingSafeEqual(Buffer.from(received, "ascii"), Buffer.from(expected, "ascii"));
 }
-function relativeAssetPath(target, capability, platform) {
+function relativeAssetPath(target, capability) {
   if (!target.startsWith("/") || target.startsWith("//") || target.includes("#")) return null;
   const pathname = target.split("?", 1)[0];
   if (pathname === undefined) return null;
@@ -57,13 +57,6 @@ function relativeAssetPath(target, capability, platform) {
     ) {
       return null;
     }
-    if (platform === "win32") {
-      try {
-        assertSafePlatformPath(value, platform);
-      } catch {
-        return null;
-      }
-    }
     decoded.push(value);
   }
   return decoded.join(path.sep);
@@ -78,7 +71,7 @@ export async function serveAsset(request, response, active) {
     reject(response, 414, "Invalid request target");
     return;
   }
-  const relative = relativeAssetPath(target, active.capability, active.platform);
+  const relative = relativeAssetPath(target, active.capability);
   if (relative === null) {
     reject(response, 403, "Forbidden");
     return;
@@ -162,7 +155,7 @@ export async function serveAsset(request, response, active) {
     active.annotations &&
     (foldedRelative === ANNOTATION_MOUNT || foldedRelative.startsWith(`${ANNOTATION_MOUNT}${path.sep}`))
   ) {
-    // Case aliases too: on Windows an authored export file must not shadow a trusted, pinned module response.
+    // Case aliases too: an authored export file must not shadow a trusted, pinned module response.
     const canonicalMount = relative.startsWith(`${ANNOTATION_MOUNT}${path.sep}`);
     const asset = canonicalMount
       ? active.annotations.assets.get(relative.slice(ANNOTATION_MOUNT.length + path.sep.length))
@@ -187,9 +180,7 @@ export async function serveAsset(request, response, active) {
   }
   let handle;
   try {
-    // Windows has no O_NOFOLLOW: reparse checks, confinement and the descriptor's identity protect its fallback.
-    const noFollow = active.platform === "win32" ? 0 : constants.O_NOFOLLOW;
-    handle = await open(assetPath, constants.O_RDONLY | noFollow);
+    handle = await open(assetPath, constants.O_RDONLY | constants.O_NOFOLLOW);
     const metadata = await handle.stat();
     // The opened descriptor is checked against its canonical path, so a swapped parent link cannot escape (TOCTOU).
     const openedPath = await realpath(assetPath);

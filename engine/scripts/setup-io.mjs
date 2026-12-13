@@ -17,7 +17,7 @@ export const SETUP_IO_LIMITS = Object.freeze({
 });
 const WINDOWS_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const key = (filename) => (process.platform === "win32" ? filename.toLowerCase() : filename);
+const key = (filename) => filename;
 const progress = (context, event) => {
   context.onProgress?.(event);
 };
@@ -745,7 +745,7 @@ export async function copySetupTree(
 // Keep installed Python files independent of the cache even on filesystems
 // where uv would fall back from clones to hard links.
 async function wheelLinkMode(context) {
-  if (context.platform === "win32" || !constants.COPYFILE_FICLONE_FORCE) return "copy";
+  if (!constants.COPYFILE_FICLONE_FORCE) return "copy";
   const source = path.join(context.setupRoot, "config", "empty-user-npmrc");
   const destination = path.join(context.stageRoot, "wheel-clone-check");
   try {
@@ -794,35 +794,20 @@ export async function setupEnvironment(context) {
   const original = new Map();
   for (const [name, value] of Object.entries(context.environment ?? process.env)) {
     if (value === undefined) continue;
-    const upper = name.toUpperCase();
-    if (context.platform === "win32" && original.has(upper) && original.get(upper) !== value)
-      throw new SetupIoError("UNSAFE_CONFIGURATION", "Conflicting Windows environment aliases.", { name: upper });
-    original.set(upper, String(value));
+    original.set(name.toUpperCase(), String(value));
   }
   const env = {};
   for (const name of ["LANG", "LC_ALL", "LC_CTYPE", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY"])
     if (original.has(name)) env[name] = original.get(name);
-  const windows = context.platform === "win32";
-  let executables;
-  if (windows) {
-    const system = original.get("SYSTEMROOT");
-    if (!system || !path.isAbsolute(system))
-      throw new SetupIoError("MISSING_PREREQUISITE", "Windows setup requires an explicit absolute SystemRoot.");
-    env.SystemRoot = system;
-    env.WINDIR = system;
-    env.COMSPEC = path.join(system, "System32", "cmd.exe");
-    executables = [path.dirname(context.nodeExecutable), path.join(system, "System32"), system];
-  } else executables = [path.dirname(context.nodeExecutable), "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+  const executables = [path.dirname(context.nodeExecutable), "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
   Object.assign(env, {
-    PATH: executables.join(windows ? ";" : ":"),
+    PATH: executables.join(":"),
     TMP: path.join(context.setupRoot, "tmp"),
     TEMP: path.join(context.setupRoot, "tmp"),
     TMPDIR: path.join(context.setupRoot, "tmp"),
     XDG_CACHE_HOME: path.join(context.setupRoot, "cache"),
     XDG_CONFIG_HOME: path.join(context.setupRoot, "config", "xdg"),
     XDG_DATA_HOME: path.join(context.setupRoot, "data", "xdg"),
-    APPDATA: path.join(context.setupRoot, "config"),
-    LOCALAPPDATA: path.join(context.setupRoot, "cache"),
     npm_config_cache: path.join(context.setupRoot, "cache", "npm"),
     npm_config_userconfig: userConfig,
     npm_config_globalconfig: globalConfig,
@@ -864,68 +849,42 @@ export async function setupEnvironment(context) {
   return env;
 }
 
-async function killTree(child, force, options) {
+async function killTree(child, force) {
   if (!child.pid) return;
-  if (options.platform !== "win32") {
-    const alive = () => {
-      try {
-        process.kill(-child.pid, 0);
-        return true;
-      } catch (error) {
-        if (error.code === "ESRCH") return false;
-        throw error;
-      }
-    };
-    const send = (signal) => {
-      try {
-        process.kill(-child.pid, signal);
-      } catch (error) {
-        if (error.code !== "ESRCH") throw error;
-      }
-    };
-    if (!alive()) return;
-    const started = Date.now();
-    send(force ? "SIGKILL" : "SIGTERM");
-    let escalated = force;
-    while (alive()) {
-      const elapsed = Date.now() - started;
-      if (!escalated && elapsed >= 1500) {
-        send("SIGKILL");
-        escalated = true;
-      }
-      if (elapsed >= 6500)
-        throw new SetupIoError(
-          "PROCESS_CLEANUP_UNCONFIRMED",
-          "The owned setup process group is still present after cancellation.",
-          { pid: child.pid },
-        );
-      await new Promise((resolve) => setTimeout(resolve, 50));
+  const alive = () => {
+    try {
+      process.kill(-child.pid, 0);
+      return true;
+    } catch (error) {
+      if (error.code === "ESRCH") return false;
+      throw error;
     }
-    return;
+  };
+  const send = (signal) => {
+    try {
+      process.kill(-child.pid, signal);
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  };
+  if (!alive()) return;
+  const started = Date.now();
+  send(force ? "SIGKILL" : "SIGTERM");
+  let escalated = force;
+  while (alive()) {
+    const elapsed = Date.now() - started;
+    if (!escalated && elapsed >= 1500) {
+      send("SIGKILL");
+      escalated = true;
+    }
+    if (elapsed >= 6500)
+      throw new SetupIoError(
+        "PROCESS_CLEANUP_UNCONFIRMED",
+        "The owned setup process group is still present after cancellation.",
+        { pid: child.pid },
+      );
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  const command = path.join(options.env.SystemRoot, "System32", "taskkill.exe");
-  await new Promise((resolve, reject) => {
-    // Windows has no group signal: force the owned tree, as close messages cannot stop headless installers.
-    const killer = spawn(command, ["/PID", String(child.pid), "/T", "/F"], {
-      shell: false,
-      windowsHide: true,
-      stdio: "ignore",
-      env: options.env,
-    });
-    const timer = setTimeout(() => {
-      killer.kill();
-      reject(new Error("taskkill did not complete"));
-    }, 5000);
-    killer.once("error", (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    killer.once("close", (code) => {
-      clearTimeout(timer);
-      if (code === 0 || code === 128) resolve();
-      else reject(new Error("taskkill exited " + code));
-    });
-  });
 }
 
 /** Bounded logs and cancellation of the owned process group, not only its shell. */
@@ -979,7 +938,7 @@ export async function runSetupCommand(command, args, options = {}) {
         env,
         shell: false,
         windowsHide: true,
-        detached: platform !== "win32",
+        detached: true,
         stdio: ["ignore", "pipe", "pipe"],
       });
     } catch (error) {
@@ -1023,7 +982,7 @@ export async function runSetupCommand(command, args, options = {}) {
         exitObserved: exitObserved && cleanupErrors.length === 0,
         pid: child.pid,
         cleanupErrors,
-        cleanupMechanism: platform === "win32" ? "windows-taskkill-tree" : "unix-process-group",
+        cleanupMechanism: "unix-process-group",
       };
       if (primary || code !== 0 || cleanupErrors.length)
         reject(
@@ -1096,7 +1055,7 @@ export async function runSetupCommand(command, args, options = {}) {
     child.once("close", (code, exitSignal) => {
       closed = true;
       // A normal leader exit must not leave daemons in its Unix group; cancellation already cleans the group.
-      if (child.pid && cleanup.length === 0 && platform !== "win32") terminate(true);
+      if (child.pid && cleanup.length === 0) terminate(true);
       void finish(code, exitSignal, true);
     });
     signal?.addEventListener("abort", abort, { once: true });

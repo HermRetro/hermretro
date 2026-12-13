@@ -1,14 +1,13 @@
 import { open, realpath, lstat } from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
-import { isPathWithinRoot, assertSafePlatformPath } from "../platform.js";
+import { isPathWithinRoot } from "../platform.js";
 import { verifyAssetPath, pathsMatch } from "./web-preview-common.js";
 const MAX_ANNOTATION_FILE_BYTES = 1024 * 1024;
 // The rejection is handled here: each page that awaits the promise gets the error.
 export function readBrowserFiles(root, names, platform) {
   const reading = (async () => {
     const resolved = path.resolve(root);
-    if (platform === "win32") assertSafePlatformPath(resolved, platform);
     const directory = await lstat(resolved);
     if (
       !directory.isDirectory() ||
@@ -29,10 +28,7 @@ export async function readAnnotationFile(root, relative, platform, maximum = MAX
   const filename = await verifyAssetPath(root, relative, platform);
   if (filename === null) throw new Error(`Annotation input must be a canonical regular file: ${relative}`);
   // Nonblocking, so a regular file swapped for a FIFO cannot hold startup before its type is checked.
-  const handle = await open(
-    filename,
-    constants.O_RDONLY | (platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK),
-  );
+  const handle = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const before = await handle.stat();
     if (!before.isFile() || !Number.isSafeInteger(before.size) || before.size < 1 || before.size > maximum) {

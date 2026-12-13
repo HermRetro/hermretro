@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assertSafePlatformPath, isPathWithinRoot } from "../platform.js";
+import { isPathWithinRoot } from "../platform.js";
 import { lstat, realpath } from "node:fs/promises";
 export const LOOPBACK_ADDRESS = "127.0.0.1";
 export const CAPABILITY_BYTES = 32;
@@ -40,9 +40,8 @@ const MIME_TYPES = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
 };
-export function pathsMatch(left, right, platform) {
-  if (platform !== "win32") return left === right;
-  return path.win32.normalize(left).toLowerCase() === path.win32.normalize(right).toLowerCase();
+export function pathsMatch(left, right) {
+  return left === right;
 }
 export function secureHeaders(response) {
   response.setHeader("X-Content-Type-Options", "nosniff");
@@ -90,10 +89,6 @@ export function assetContentType(relative) {
 }
 export async function verifyAssetPath(root, relative, platform) {
   try {
-    if (platform === "win32") {
-      assertSafePlatformPath(root, platform);
-      assertSafePlatformPath(relative, platform);
-    }
     const rootMetadata = await lstat(root);
     if (
       !rootMetadata.isDirectory() ||
@@ -111,10 +106,6 @@ export async function verifyAssetPath(root, relative, platform) {
       if (metadata.isSymbolicLink()) return null;
       if (index < components.length - 1 && !metadata.isDirectory()) return null;
       if (index === components.length - 1 && !metadata.isFile()) return null;
-      // Some Windows reparse points are not reported as links: resolve every component so none redirects a path.
-      if (platform === "win32" && !pathsMatch(await realpath(candidate), candidate, platform)) {
-        return null;
-      }
     }
     const canonical = await realpath(candidate);
     if (!pathsMatch(canonical, candidate, platform) || !isPathWithinRoot(root, canonical, platform)) {

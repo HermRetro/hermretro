@@ -22,14 +22,8 @@ function operationDiagnostics(operation) {
     attempted.length > 0 &&
     attempted.every((command) => {
       const process = isObject(command.process) ? command.process : {};
-      const elevation = isObject(process.elevation) ? process.elevation : {};
       return (
-        command.processStart === "not-started" ||
-        (isObject(process.close) &&
-          typeof process.close.at === "string" &&
-          (elevation.method !== "windows-run-as" ||
-            command.elevatedClosure === "vendor-exit-observed" ||
-            command.elevatedClosure === "not-started"))
+        command.processStart === "not-started" || (isObject(process.close) && typeof process.close.at === "string")
       );
     });
   const boundary = (value) =>

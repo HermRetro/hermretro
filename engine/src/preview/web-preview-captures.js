@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants, openAsBlob } from "node:fs";
 import { link, lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
-import { assertSafePlatformPath, isPathWithinRoot, platformPath } from "../platform.js";
+import path from "node:path";
+import { assertSafePlatformPath, isPathWithinRoot } from "../platform.js";
 import { sha256Hex } from "../shared/bytes.js";
 import { sameFile } from "../shared/files.js";
 import {
@@ -41,7 +42,6 @@ export class PreviewCaptureStore {
   directory;
   identity;
   platform;
-  paths;
   directoryPins = new Map();
   filePins = new Map();
   videoUploads = new Map();
@@ -64,7 +64,7 @@ export class PreviewCaptureStore {
       if (sequence !== 0 || this.videoUploads.size >= 32)
         fail("INVALID_MEDIA", "Video must begin with chunk zero within the session limit.");
       // Insert before yielding so a second writer cannot race exclusive creation.
-      const file = { path: this.paths.join(this.directory, `.${id}.video.tmp`), final: "", published: false };
+      const file = { path: path.join(this.directory, `.${id}.video.tmp`), final: "", published: false };
       upload = { file, directories: [], mimeType: type.mimeType, bytes: 0, hashes: [], busy: true, sealed: false };
       this.videoUploads.set(id, upload);
       try {
@@ -158,12 +158,11 @@ export class PreviewCaptureStore {
   }
   constructor(options) {
     this.platform = options.platform ?? process.platform;
-    assertSafePlatformPath(options.projectRoot, this.platform);
-    this.paths = platformPath(options.projectRoot, this.platform);
-    if (!this.paths.isAbsolute(options.projectRoot)) unsafe();
-    this.root = this.paths.resolve(options.projectRoot);
+    assertSafePlatformPath(options.projectRoot);
+    if (!path.isAbsolute(options.projectRoot)) unsafe();
+    this.root = path.resolve(options.projectRoot);
     this.identity = captureIdentity(options.identity);
-    this.directory = this.paths.join(this.root, "captures", sha256Hex(JSON.stringify(this.identity)));
+    this.directory = path.join(this.root, "captures", sha256Hex(JSON.stringify(this.identity)));
   }
   async save(input) {
     const type = mediaType(input.kind, input.mimeType);
@@ -189,8 +188,8 @@ export class PreviewCaptureStore {
       bytes: size,
       sha256: "0".repeat(64),
       createdAt,
-      path: this.paths.join(this.directory, `${id}.${type.extension}`),
-      metadataPath: this.paths.join(this.directory, `${id}.json`),
+      path: path.join(this.directory, `${id}.${type.extension}`),
+      metadataPath: path.join(this.directory, `${id}.json`),
     };
     const document = () =>
       JSON.stringify({
@@ -208,9 +207,9 @@ export class PreviewCaptureStore {
     if (Buffer.byteLength(document()) > MAX_PREVIEW_CAPTURE_METADATA_BYTES)
       fail("TOO_LARGE", "Capture metadata including its identity exceeds 2 MiB.");
     const directories = await this.directories(true);
-    const media = { path: this.paths.join(this.directory, `.${id}.media.tmp`), final: record.path, published: false };
+    const media = { path: path.join(this.directory, `.${id}.media.tmp`), final: record.path, published: false };
     const sidecar = {
-      path: this.paths.join(this.directory, `.${id}.metadata.tmp`),
+      path: path.join(this.directory, `.${id}.metadata.tmp`),
       final: record.metadataPath,
       published: false,
     };
@@ -292,14 +291,12 @@ export class PreviewCaptureStore {
       try {
         for (const file of files) this.filePins.set(file.final, await this.namedFile(file.final, file.stat));
         await this.checkDirectories(directories);
-        if (this.platform !== "win32") {
-          const parent = await open(this.directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
-          try {
-            if (!sameFile(await parent.stat(), directories.at(-1).stat)) unsafe();
-            await parent.sync();
-          } finally {
-            await parent.close();
-          }
+        const parent = await open(this.directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+        try {
+          if (!sameFile(await parent.stat(), directories.at(-1).stat)) unsafe();
+          await parent.sync();
+        } finally {
+          await parent.close();
         }
       } catch (error) {
         failure = error;
@@ -333,7 +330,7 @@ export class PreviewCaptureStore {
     if (part !== "media" && part !== "metadata") fail("INVALID_ID", "Unknown capture part.");
     const directories = await this.directories(false);
     if (!directories) return null;
-    const metadataPath = this.paths.join(this.directory, `${id}.json`);
+    const metadataPath = path.join(this.directory, `${id}.json`);
     let sidecar;
     try {
       sidecar = await this.openVerified(metadataPath, MAX_PREVIEW_CAPTURE_METADATA_BYTES, directories, true);
@@ -375,7 +372,7 @@ export class PreviewCaptureStore {
         bytes: value.bytes,
         sha256: value.sha256,
         createdAt: value.createdAt,
-        path: this.paths.join(this.directory, `${id}.${type.extension}`),
+        path: path.join(this.directory, `${id}.${type.extension}`),
         metadataPath,
       };
     } catch (error) {
@@ -461,16 +458,12 @@ export class PreviewCaptureStore {
       }
     }
   }
-  matches(a, b) {
-    return this.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
-  }
   async directoryStat(filename, expected) {
     const before = await lstat(filename);
     if (before.isSymbolicLink() || !before.isDirectory() || !owned(before)) unsafe();
     const canonical = await realpath(filename),
       after = await lstat(filename);
-    if (!this.matches(canonical, filename) || !sameFile(before, after) || (expected && !sameFile(expected, after)))
-      unsafe();
+    if (canonical !== filename || !sameFile(before, after) || (expected && !sameFile(expected, after))) unsafe();
     return after;
   }
   async checkDirectories(directories) {
@@ -478,7 +471,7 @@ export class PreviewCaptureStore {
   }
   async directories(create) {
     const directories = [];
-    for (const filename of [this.root, this.paths.dirname(this.directory), this.directory]) {
+    for (const filename of [this.root, path.dirname(this.directory), this.directory]) {
       if (!isPathWithinRoot(this.root, filename, this.platform)) unsafe();
       await this.checkDirectories(directories);
       const expected = this.directoryPins.get(filename);
@@ -509,7 +502,7 @@ export class PreviewCaptureStore {
       !owned(before) ||
       before.nlink !== links ||
       !isPathWithinRoot(this.directory, filename, this.platform) ||
-      !this.matches(await realpath(filename), filename)
+      (await realpath(filename)) !== filename
     )
       unsafe();
     const after = await lstat(filename);
@@ -520,10 +513,7 @@ export class PreviewCaptureStore {
     await this.checkDirectories(directories);
     file.handle = await open(
       file.path,
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        (this.platform === "win32" ? 0 : constants.O_NOFOLLOW),
+      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
       0o600,
     );
     file.stat = await file.handle.stat();
@@ -543,10 +533,7 @@ export class PreviewCaptureStore {
     if (!Number.isSafeInteger(named.size) || named.size < 1 || named.size > limit)
       fail("CORRUPT_FILE", "The saved capture exceeds its supported size.");
     await this.checkDirectories(directories);
-    const handle = await open(
-      filename,
-      constants.O_RDONLY | (this.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK),
-    );
+    const handle = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const before = await handle.stat();
       if (!sameVersion(named, before) || before.nlink !== 1 || !before.isFile() || !owned(before)) unsafe();

@@ -3,7 +3,6 @@ import { randomBytes } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
-import { assertSafePlatformPath } from "../platform.js";
 import { PreviewCaptureStore } from "./web-preview-captures.js";
 import { PreviewFlashControl } from "./web-preview-flash.js";
 import { listenLoopback } from "./loopback-listener.js";
@@ -249,17 +248,12 @@ export class WebPreviewService {
       if (typeof outputRoot !== "string" || outputRoot.trim().length === 0) {
         throw new Error("A game web-export directory is required.");
       }
-      if (this.#platform === "win32") assertSafePlatformPath(outputRoot, this.#platform);
       const candidate = path.resolve(outputRoot);
-      if (this.#platform === "win32") assertSafePlatformPath(candidate, this.#platform);
       const requested = await lstat(candidate);
       if (requested.isSymbolicLink() || !requested.isDirectory()) {
         throw new Error("The game web-export directory must be a real directory.");
       }
       const root = await realpath(candidate);
-      if (this.#platform === "win32" && !pathsMatch(root, candidate, this.#platform)) {
-        throw new Error("The game web-export directory must not contain a reparse point.");
-      }
       if ((await verifyAssetPath(root, "index.html", this.#platform)) === null) {
         throw new Error("The game web export must contain a real index.html file.");
       }

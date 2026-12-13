@@ -215,7 +215,6 @@ async function slim(context, root, extras) {
 }
 
 export async function slimManaged(context, executable, previous) {
-  if (context.platform === "win32") return [];
   const directory = path.dirname(path.dirname(await realpath(executable)));
   const name = path.basename(directory);
   if (
@@ -228,7 +227,6 @@ export async function slimManaged(context, executable, previous) {
 }
 
 export async function slimWheels(context, version) {
-  if (context.platform === "win32") return [];
   const minor = version.split(".").slice(0, 2).join(".");
   return slim(context, path.join(context.finalPath, "lib", "python" + minor, "site-packages"), wheelExtras);
 }

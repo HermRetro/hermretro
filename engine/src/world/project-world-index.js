@@ -236,10 +236,7 @@ export class ProjectWorldIndex {
     await this.ensureFresh();
     for (const candidate of paths) {
       assertWithinProject(this.projectRoot, candidate, this.#platform);
-      const platformCandidate = this.#platform === "win32" ? candidate.replace(/\\/g, path.sep) : candidate;
-      const absolute = path.isAbsolute(platformCandidate)
-        ? platformCandidate
-        : path.join(this.projectRoot, platformCandidate);
+      const absolute = path.isAbsolute(candidate) ? candidate : path.join(this.projectRoot, candidate);
       assertWithinProject(this.projectRoot, absolute, this.#platform);
       const relative = this.#census.canonicalRelativePath(
         projectRelativePath(this.projectRoot, absolute, this.#platform),
@@ -283,20 +280,8 @@ export class ProjectWorldIndex {
     return this.#snapshot;
   }
   async #initialize() {
-    let discovery = await discoverProject(this.#requestedPath);
+    const discovery = await discoverProject(this.#requestedPath);
     this.projectRoot = discovery.projectRoot;
-    if (this.#platform === "win32") {
-      const canonicalDescriptor = await realpath(discovery.projectPath);
-      assertWithinProject(this.projectRoot, canonicalDescriptor, this.#platform);
-      if (!this.#census.pathsMatch(canonicalDescriptor, discovery.projectPath)) {
-        throw new GameStudioProjectError(
-          "STALE_PROJECT",
-          "The selected native game project descriptor changed during collection",
-          discovery.projectPath,
-        );
-      }
-      discovery = { ...discovery, projectPath: canonicalDescriptor };
-    }
     this.#discovery = discovery;
     this.projectPath = discovery.projectPath;
     this.#census.root = this.projectRoot;

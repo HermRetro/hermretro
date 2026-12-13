@@ -1,11 +1,5 @@
-import { promisify } from "node:util";
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
-import { readPlatformEnvironmentVariable } from "../platform.js";
-import { realpath, lstat } from "node:fs/promises";
-import path from "node:path";
-import { samePlatformPath } from "./build-paths.js";
-const execFileAsync = promisify(execFile);
 function processRunning(child) {
   return child.pid !== undefined && child.exitCode === null && child.signalCode === null;
 }
@@ -39,58 +33,29 @@ async function waitForProcessGroupExit(pid, timeoutMs) {
   }
   return true;
 }
-/** Terminate only the compiler process group/tree created for this invocation. */
-async function terminateBuildCommand(child, environment) {
+/** Terminate only the compiler process group created for this invocation. */
+async function terminateBuildCommand(child) {
   const pid = child.pid;
   if (pid === undefined) return undefined;
-  if (process.platform !== "win32") {
-    try {
-      process.kill(-pid, "SIGTERM");
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ESRCH") return undefined;
-      child.kill("SIGTERM");
-    }
-    if (!(await waitForProcessGroupExit(pid, 750))) {
-      try {
-        process.kill(-pid, "SIGKILL");
-      } catch {
-        // The group may have exited already; the wait below is what says whether it did.
-      }
-      if (!(await waitForProcessGroupExit(pid, 1_000))) {
-        return `Compiler process cleanup could not be confirmed for process group ${pid}.`;
-      }
-    }
-    if (!(await waitForProcessExit(child, 1_000)))
-      return `Compiler process cleanup could not be confirmed for process ${pid}.`;
-    return undefined;
-  }
-  // Windows has no negative-PID groups: the trusted taskkill runs before the parent dies, to still find its descendants.
-  let treeTerminated = false;
   try {
-    const systemRoot = readPlatformEnvironmentVariable(environment, "SystemRoot", "win32");
-    if (!systemRoot) throw new Error("No trusted Windows SystemRoot is available");
-    const canonicalRoot = await realpath(systemRoot);
-    const taskkill = path.join(canonicalRoot, "System32", "taskkill.exe");
-    const metadata = await lstat(taskkill);
-    if (!metadata.isFile() || metadata.isSymbolicLink() || !samePlatformPath(taskkill, await realpath(taskkill))) {
-      throw new Error("The Windows process-tree terminator is not a real system executable");
-    }
-    await execFileAsync(taskkill, ["/PID", String(pid), "/T", "/F"], {
-      cwd: canonicalRoot,
-      env: environment,
-      windowsHide: true,
-      encoding: "utf8",
-      timeout: 5_000,
-      maxBuffer: 64 * 1024,
-    });
-    treeTerminated = true;
-  } catch {
-    if (processRunning(child)) child.kill("SIGKILL");
+    process.kill(-pid, "SIGTERM");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return undefined;
+    child.kill("SIGTERM");
   }
-  const exited = await waitForProcessExit(child, 1_000);
-  return treeTerminated && exited
-    ? undefined
-    : `Compiler process cleanup could not be confirmed for Windows process tree ${pid}.`;
+  if (!(await waitForProcessGroupExit(pid, 750))) {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      // The group may have exited already; the wait below is what says whether it did.
+    }
+    if (!(await waitForProcessGroupExit(pid, 1_000))) {
+      return `Compiler process cleanup could not be confirmed for process group ${pid}.`;
+    }
+  }
+  if (!(await waitForProcessExit(child, 1_000)))
+    return `Compiler process cleanup could not be confirmed for process ${pid}.`;
+  return undefined;
 }
 export async function runBuildCommand(command, args, options) {
   if (options.signal?.aborted) {
@@ -104,7 +69,7 @@ export async function runBuildCommand(command, args, options) {
   }
   if (options.evidence) options.evidence.startedAt = new Date().toISOString();
   // With `started`, the compiler waits on its standard input until `started` has seen its process id and returned.
-  const gated = options.started !== undefined && process.platform !== "win32";
+  const gated = options.started !== undefined;
   const child = gated
     ? spawn("/bin/sh", ["-c", 'read -r go && [ "$go" = go ] && exec "$0" "$@"', command, ...args], {
         cwd: options.cwd,
@@ -115,8 +80,7 @@ export async function runBuildCommand(command, args, options) {
     : spawn(command, args, {
         cwd: options.cwd,
         env: options.environment,
-        windowsHide: true,
-        detached: process.platform !== "win32",
+        detached: true,
         stdio: ["ignore", "pipe", "pipe"],
       });
   const evidence = options.evidence;
@@ -173,7 +137,7 @@ export async function runBuildCommand(command, args, options) {
     rejectExecution(failure);
   };
   const terminate = () =>
-    terminateBuildCommand(child, options.environment).catch(
+    terminateBuildCommand(child).catch(
       (error) =>
         `Compiler process cleanup could not be confirmed for process ${child.pid ?? "unknown"}: ${error instanceof Error ? error.message.slice(0, 200) : "termination failed"}.`,
     );

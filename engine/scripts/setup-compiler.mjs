@@ -8,12 +8,8 @@ function systemError(error, code) {
   return typeof error === "object" && error !== null && "code" in error && error.code === code;
 }
 
-function samePath(left, right, platform = process.platform) {
-  const resolvedLeft = path.resolve(left);
-  const resolvedRight = path.resolve(right);
-  return platform === "win32"
-    ? resolvedLeft.toLowerCase() === resolvedRight.toLowerCase()
-    : resolvedLeft === resolvedRight;
+function samePath(left, right) {
+  return path.resolve(left) === path.resolve(right);
 }
 
 async function metadataIfPresent(candidate) {
@@ -25,47 +21,19 @@ async function metadataIfPresent(candidate) {
   }
 }
 
-async function requireRealFile(candidate, label, platform) {
+async function requireRealFile(candidate, label) {
   const metadata = await metadataIfPresent(candidate);
   if (!metadata || metadata.isSymbolicLink() || !metadata.isFile()) {
     throw new Error(`${label} must be a real regular file: ${candidate}`);
   }
-  if (!samePath(await realpath(candidate), candidate, platform)) {
-    throw new Error(`${label} must not resolve through a symbolic link or junction: ${candidate}`);
+  if (!samePath(await realpath(candidate), candidate)) {
+    throw new Error(`${label} must not resolve through a symbolic link: ${candidate}`);
   }
   return candidate;
 }
 
 function normalizeSourceNewlines(value) {
   return value.replace(/\r\n/g, "\n");
-}
-
-const ORIGINAL_CLI_TEST = 'const isCli = __dirname.indexOf("out/cli") > -1;';
-const ORIGINAL_CLI_ROOT = 'rootDir = __dirname.substring(0, __dirname.lastIndexOf("out/cli"));';
-const PATCHED_CLI_TEST =
-  'const normalizedCliDirectory = __dirname.replace(/\\\\/g, "/");\nconst isCli = normalizedCliDirectory.indexOf("out/cli") > -1;';
-const PATCHED_CLI_ROOT = 'rootDir = __dirname.substring(0, normalizedCliDirectory.lastIndexOf("out/cli"));';
-
-function patchedWindowsCliSource(original) {
-  if (
-    original.split(ORIGINAL_CLI_TEST).length !== 2 ||
-    original.split(ORIGINAL_CLI_ROOT).length !== 2 ||
-    original.includes("normalizedCliDirectory")
-  ) {
-    throw new Error("The pinned GB Studio CLI constants do not match the expected Windows compatibility patch.");
-  }
-  return original.replace(ORIGINAL_CLI_TEST, PATCHED_CLI_TEST).replace(ORIGINAL_CLI_ROOT, PATCHED_CLI_ROOT);
-}
-
-/** Patch only the exact verified GB Studio 4.3.2 CLI separator defect. */
-export async function patchWindowsCliConstants(constantsPath, options = {}) {
-  const platform = options.platform ?? process.platform;
-  await requireRealFile(constantsPath, "The verified GB Studio constants source", platform);
-  const original = await readFile(constantsPath, "utf8");
-  if (original.includes(PATCHED_CLI_TEST) && original.includes(PATCHED_CLI_ROOT)) return false;
-  const updated = patchedWindowsCliSource(original);
-  await writeFile(constantsPath, updated, { encoding: "utf8", flag: "r+" });
-  return true;
 }
 
 // The compiler's repeatable save signature: GB Studio hashes `JSON.stringify(projectData)`, which holds
@@ -190,9 +158,8 @@ export function patchedSaveSignatureSource(original) {
   return original.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text;
 }
 
-export async function patchSaveSignature(compileDataPath, options = {}) {
-  const platform = options.platform ?? process.platform;
-  await requireRealFile(compileDataPath, "The verified GB Studio compiler source", platform);
+export async function patchSaveSignature(compileDataPath) {
+  await requireRealFile(compileDataPath, "The verified GB Studio compiler source");
   const original = await readFile(compileDataPath, "utf8");
   if (saveSignaturePatched(original)) return false;
   const replacement = `${compileDataPath}.hermretro-${randomUUID()}`;

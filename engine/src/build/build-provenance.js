@@ -37,10 +37,7 @@ async function hashRegularFile(filename, observation, signal) {
   if (!before.isFile() || before.isSymbolicLink() || !samePath(await realpath(filename), filename)) {
     throw new Error(`Source provenance requires a real regular file: ${filename}`);
   }
-  const descriptor = await open(
-    filename,
-    constants.O_RDONLY | (process.platform === "win32" ? 0 : (constants.O_NOFOLLOW ?? 0)),
-  );
+  const descriptor = await open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     const opened = await descriptor.stat({ bigint: true });
     if (

@@ -1,4 +1,4 @@
-import { isPathWithinRoot, readPlatformEnvironmentVariable, assertSafePlatformPath } from "../platform.js";
+import { isPathWithinRoot, assertSafePlatformPath } from "../platform.js";
 import path from "node:path";
 import { constants } from "node:fs";
 import { realpath, access, lstat, open } from "node:fs/promises";
@@ -6,13 +6,10 @@ export function isInside(root, candidate) {
   return isPathWithinRoot(root, candidate);
 }
 export function samePlatformPath(first, second) {
-  if (process.platform !== "win32") {
-    return first === second;
-  }
-  return isPathWithinRoot(first, second, "win32") && isPathWithinRoot(second, first, "win32");
+  return first === second;
 }
 export function configuredEnvironmentValue(name) {
-  return readPlatformEnvironmentVariable(process.env, name);
+  return process.env[name];
 }
 export async function resolveExistingWithinRoot(root, input) {
   assertSafePlatformPath(input);

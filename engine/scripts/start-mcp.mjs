@@ -48,78 +48,35 @@ const unsafeLauncherVariables = new Set([
   "VIRTUAL_ENV",
 ]);
 
-function readEnvironment(environment, name, platform) {
-  if (platform !== "win32") return environment[name];
-  const target = name.toUpperCase();
-  let value;
-  let found = false;
-
-  for (const [key, candidate] of Object.entries(environment)) {
-    if (key.toUpperCase() !== target) continue;
-    if (found && candidate !== value) {
-      throw new Error(`Conflicting case-insensitive Windows environment values exist for ${name}.`);
-    }
-    found = true;
-    value = candidate;
-  }
-  return value;
-}
-
-function deleteEnvironmentAliases(environment, name, platform) {
-  if (platform !== "win32") {
-    delete environment[name];
-    return;
-  }
-  const normalized = name.toUpperCase();
-  for (const key of Object.keys(environment)) {
-    if (key.toUpperCase() === normalized) delete environment[key];
-  }
-}
-
 /** Preserve enterprise registry/CA settings without inheriting executable hooks. */
 export function prepareMcpLauncherEnvironment({
   environment = process.env,
-  platform = process.platform,
   runtimeRoot,
   pluginRoot = packageRoot,
   defaultToolchainRoot,
   workingDirectory = process.cwd(),
 }) {
   const childEnvironment = {};
-  const seen = new Map();
-
   for (const [key, value] of Object.entries(environment)) {
-    const normalized = platform === "win32" ? key.toUpperCase() : key;
-    if (unsafeLauncherVariables.has(normalized)) continue;
-
-    if (platform === "win32") {
-      const previous = seen.get(normalized);
-      if (previous !== undefined) {
-        if (previous.value !== value) {
-          throw new Error(`Conflicting case-insensitive Windows environment values exist for ${key}.`);
-        }
-        continue;
-      }
-      seen.set(normalized, { value });
-    }
+    if (unsafeLauncherVariables.has(key)) continue;
     childEnvironment[key] = value;
   }
 
-  for (const name of ["GB_STUDIO_RUNTIME_ROOT", "GB_STUDIO_TOOLCHAIN_ROOT", "GB_STUDIO_PLUGIN_ROOT"]) {
-    deleteEnvironmentAliases(childEnvironment, name, platform);
-  }
+  delete childEnvironment.GB_STUDIO_RUNTIME_ROOT;
+  delete childEnvironment.GB_STUDIO_TOOLCHAIN_ROOT;
+  delete childEnvironment.GB_STUDIO_PLUGIN_ROOT;
   childEnvironment.GB_STUDIO_RUNTIME_ROOT = runtimeRoot;
   childEnvironment.GB_STUDIO_PLUGIN_ROOT = pluginRoot;
 
-  const configuredToolchain = readEnvironment(environment, "GB_STUDIO_TOOLCHAIN_ROOT", platform)?.trim();
+  const configuredToolchain = environment.GB_STUDIO_TOOLCHAIN_ROOT?.trim();
   childEnvironment.GB_STUDIO_TOOLCHAIN_ROOT = configuredToolchain
     ? path.resolve(workingDirectory, configuredToolchain)
     : defaultToolchainRoot;
 
   // The host replaces cwd for cached plugins: only explicitly configured roots authorize a workspace.
   for (const variable of ["GB_STUDIO_WORKSPACE_ROOT", "GB_STUDIO_PROJECT_ROOT"]) {
-    const configuredRoot = readEnvironment(environment, variable, platform)?.trim();
-    deleteEnvironmentAliases(childEnvironment, variable, platform);
+    const configuredRoot = environment[variable]?.trim();
+    delete childEnvironment[variable];
     if (configuredRoot) {
       childEnvironment[variable] = path.resolve(workingDirectory, configuredRoot);
     }
@@ -149,8 +106,7 @@ function resolvePreparedRuntime(candidate) {
 }
 
 function canonicalPathKey(candidate) {
-  const resolved = path.resolve(candidate);
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  return path.resolve(candidate);
 }
 
 function isObject(value) {
@@ -276,7 +232,7 @@ function verifyLauncherPlatform(root) {
 async function startMcpLauncher() {
   verifyLauncherPlatform(packageRoot);
   const platform = process.platform;
-  const requestedRuntimeRoot = readEnvironment(process.env, "GB_STUDIO_RUNTIME_ROOT", platform)?.trim();
+  const requestedRuntimeRoot = process.env.GB_STUDIO_RUNTIME_ROOT?.trim();
   const candidateRoot = path.resolve(requestedRuntimeRoot || packageRoot);
   const preparedRuntime = resolvePreparedRuntime(candidateRoot);
 
@@ -294,15 +250,12 @@ async function startMcpLauncher() {
   const { runtimeRoot, serverPath } = preparedRuntime;
   verifyLauncherPlatform(runtimeRoot);
   const localToolchainPath = path.join(runtimeRoot, ".local");
-  const home = readEnvironment(process.env, platform === "win32" ? "USERPROFILE" : "HOME", platform) || os.homedir();
+  const home = process.env.HOME || os.homedir();
   const dataRoot =
     platform === "darwin"
       ? path.join(home, "Library", "Application Support")
-      : platform === "win32"
-        ? readEnvironment(process.env, "LOCALAPPDATA", platform) || path.join(home, "AppData", "Local")
-        : readEnvironment(process.env, "XDG_DATA_HOME", platform) || path.join(home, ".local", "share");
-  const setupRoot =
-    readEnvironment(process.env, "GB_STUDIO_SETUP_ROOT", platform) || path.join(dataRoot, "modretro-chromatic");
+      : process.env.XDG_DATA_HOME || path.join(home, ".local", "share");
+  const setupRoot = process.env.GB_STUDIO_SETUP_ROOT || path.join(dataRoot, "modretro-chromatic");
   if (!path.isAbsolute(setupRoot)) throw new Error("The dependency setup root must be absolute.");
   let defaultToolchainRoot = path.join(setupRoot, "toolchain");
   if (existsSync(localToolchainPath)) {

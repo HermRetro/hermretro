@@ -1,7 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
 import { prepareToolchain } from "../build/toolchain-prepare.js";
-import { readPlatformEnvironmentVariable } from "../platform.js";
 import { inventoryProject } from "../project/project.js";
 import { resolveProjectBuildInput, doctor, buildRom } from "../build/build.js";
 import { buildCGame } from "../build/c-build.js";
@@ -233,10 +232,9 @@ export function registerBuildTools(server, context) {
           ...input,
           runtimeRoot: session.runtimeRoot,
           signal: extra.signal,
-          toolchainRoot:
-            readPlatformEnvironmentVariable(process.env, "GB_STUDIO_TOOLCHAIN_ROOT") ?? session.runtimeRoot,
+          toolchainRoot: process.env.GB_STUDIO_TOOLCHAIN_ROOT || session.runtimeRoot,
           nodeExecutable: process.execPath,
-          pythonPath: readPlatformEnvironmentVariable(process.env, "GB_STUDIO_PYTHON"),
+          pythonPath: process.env.GB_STUDIO_PYTHON || undefined,
         }),
       ),
   );

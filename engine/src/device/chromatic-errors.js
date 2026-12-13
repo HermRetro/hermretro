@@ -68,9 +68,7 @@ function hidRecovery(error, causes, platform) {
   const checks = [
     platform === "linux"
       ? "Check that the selected Chromatic exposes streaming USB (VID 0x374e, PID 0x010f) and a HID gamepad with readable hidraw permissions."
-      : platform === "win32"
-        ? "Check that the selected Chromatic's USB and HID gamepad interfaces appear in Device Manager without device-access errors."
-        : "Check that the selected Chromatic's USB and HID gamepad interfaces are visible and accessible to this application.",
+      : "Check that the selected Chromatic's USB and HID gamepad interfaces are visible and accessible to this application.",
   ];
   const access = deviceAccessRecovery(platform);
   return {

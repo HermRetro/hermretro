@@ -95,11 +95,9 @@ export function defaultSetupRoot(environment = process.env, platform = process.p
     return path.resolve(configured);
   }
   const parent =
-    platform === "win32"
-      ? environment.LOCALAPPDATA
-      : platform === "darwin"
-        ? path.join(os.homedir(), "Library", "Application Support")
-        : environment.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+    platform === "darwin"
+      ? path.join(os.homedir(), "Library", "Application Support")
+      : environment.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
   if (!parent || !path.isAbsolute(parent))
     throw usageError("A per-user data directory is unavailable; supply --root with an absolute owned directory.");
   return path.join(parent, "modretro-chromatic");
@@ -339,14 +337,7 @@ export async function planSetup(options = {}) {
     setupRoot: root,
     runtimeRoot: packageRoot,
     toolchainRoot: path.join(root, "toolchain"),
-    pythonPath: path.join(
-      root,
-      "toolchain",
-      ".local",
-      "pyboy-venv",
-      platform === "win32" ? "Scripts" : "bin",
-      platform === "win32" ? "python.exe" : "python",
-    ),
+    pythonPath: path.join(root, "toolchain", ".local", "pyboy-venv", "bin", "python"),
     environment,
     platform,
     arch,
@@ -355,7 +346,7 @@ export async function planSetup(options = {}) {
   const target = `${platform}-${arch}`;
   const targets = destinations(root, platform, arch);
   const supported = SUPPORTED_SETUP_PLATFORMS.includes(target);
-  const brokerPython = platform !== "win32" && options.environment?.HERMRETRO_BROKER_PYTHON;
+  const brokerPython = options.environment?.HERMRETRO_BROKER_PYTHON;
   const components = componentOrder(groups).map((id) => {
     const ready = id === "uv" && metadataReady(report, "emulator") ? true : metadataReady(report, id);
     return {
@@ -420,16 +411,16 @@ async function hashFile(filename) {
   return hash.digest("hex");
 }
 
-function primaryFile(id, destination, platform) {
+function primaryFile(id, destination) {
   return path.join(
     destination,
     ...(id === "cli"
       ? ["out", "cli", "gb-studio-cli.js"]
       : id === "gbdk"
-        ? ["bin", platform === "win32" ? "lcc.exe" : "lcc"]
+        ? ["bin", "lcc"]
         : id === "emulator"
-          ? [platform === "win32" ? "Scripts" : "bin", platform === "win32" ? "python.exe" : "python"]
-          : [platform === "win32" ? "uv.exe" : "uv"]),
+          ? ["bin", "python"]
+          : ["uv"]),
   );
 }
 
@@ -524,8 +515,7 @@ export async function applySetup(options = {}) {
       code: "SETUP_PREFLIGHT",
       plan,
     });
-  if (Number(process.versions.node.split(".")[0]) < 22)
-    throw new Error("Use Node.js 22 or newer; on Windows, the packaged PowerShell bootstrap installs one first.");
+  if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Use Node.js 22 or newer.");
   const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;

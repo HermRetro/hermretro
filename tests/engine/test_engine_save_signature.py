@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import shutil
 import subprocess
 import unittest
@@ -135,14 +134,13 @@ class CompiledCli(NodeScripts):
         arch = (
             arch or {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}[os.uname().machine.lower()]
         )
-        lcc = "lcc.exe" if platform == "win32" else "lcc"
         files = {
             "out/cli/gb-studio-cli.js": "// cli\n",
             "out/cli/buildWorker.js": worker,
             "package.json": json.dumps({"name": "gb-studio", "version": "4.3.2"}),
             "appData/engine/engine.json": "{}",
             "appData/engine/gbvm/include/vm.h": "// vm\n",
-            f"buildTools/{platform}-{arch}/gbdk/bin/{lcc}": "#!/bin/sh\n",
+            f"buildTools/{platform}-{arch}/gbdk/bin/lcc": "#!/bin/sh\n",
             f"buildTools/{platform}-{arch}/gbdk/include/gbdk/version.h": "#define __GBDK_VERSION 450\n",
             **({".codex-setup-source.json": "{}"} if packaged else {".git/HEAD": "ref: refs/heads/main\n"}),
         }
@@ -150,7 +148,7 @@ class CompiledCli(NodeScripts):
             path = cli / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
-        (cli / f"buildTools/{platform}-{arch}/gbdk/bin/{lcc}").chmod(0o755)
+        (cli / f"buildTools/{platform}-{arch}/gbdk/bin/lcc").chmod(0o755)
         return self.tmp, toolchain, cli / "out" / "cli" / "gb-studio-cli.js"
 
     def doctor(self, worker: str, *, packaged: bool = True, platform: str = "", arch: str = "") -> dict:
@@ -174,27 +172,6 @@ class CompiledCli(NodeScripts):
         self.assertIn("setup.mjs' plan", cli["nextSteps"][0])
         self.assertIn(
             "until GB_STUDIO_TOOLCHAIN_ROOT names the toolchain folder that setup prepared.", cli["nextSteps"][0]
-        )
-
-    def test_a_standalone_windows_cli_built_without_it_ends_with_the_compiler_command(self):
-        cli = self.doctor("// old worker\n", packaged=False, platform="win32", arch="x64")
-        self.assertEqual(cli["status"], "incompatible", cli)
-        engine = ROOT / "engine"
-        quoted = [
-            "'" + re.sub("['\u2018\u2019\u201a\u201b]", lambda found: found[0] * 2, str(value)) + "'"
-            for value in (
-                engine,
-                self.tmp / "Jo\u2019s toolchain",
-                os.path.realpath(self.node),
-                engine / "scripts" / "setup-compiler.mjs",
-            )
-        ]
-        self.assertTrue(
-            cli["nextSteps"][0].endswith(
-                f"without --use-existing, from PowerShell: Set-Location -LiteralPath {quoted[0]}; "
-                f"$env:GB_STUDIO_TOOLCHAIN_ROOT = {quoted[1]}; & {quoted[2]} {quoted[3]}"
-            ),
-            cli["nextSteps"][0],
         )
 
     def test_reuse_needs_the_patched_worker(self):

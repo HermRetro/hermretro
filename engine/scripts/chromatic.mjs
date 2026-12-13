@@ -21,39 +21,24 @@ function vendorEnvironment() {
 
 export function systemElevationExecutable(
   platform,
-  environment,
+  _environment,
   { lstat = lstatSync, realpath = realpathSync.native } = {},
 ) {
-  let filename;
-  if (platform === "linux") filename = "/usr/bin/pkexec";
-  else {
-    const roots = Object.entries(environment)
-      .filter(([name]) => name.toUpperCase() === "SYSTEMROOT")
-      .map(([, value]) => value);
-    if (
-      !roots.length ||
-      roots.some((value) => value !== roots[0]) ||
-      !/^[A-Za-z]:[\\/]/u.test(roots[0]) ||
-      /[\0\r\n]/u.test(roots[0])
-    ) {
-      throw new Error("Driver setup needs one unambiguous absolute Windows SystemRoot.");
-    }
-    filename = path.win32.join(roots[0], "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  }
-  const paths = platform === "win32" ? path.win32 : path.posix;
+  if (platform !== "linux") throw new Error("Driver elevation is only supported on Linux.");
+  const filename = "/usr/bin/pkexec";
   let current = filename;
   while (true) {
     const entry = lstat(current);
-    // Windows servicing hardlinks PowerShell into WinSxS: trust the host's SystemRoot (these checks are no signature).
     if (
       entry.isSymbolicLink() ||
-      (current === filename ? !entry.isFile() || (platform !== "win32" && entry.nlink !== 1) : !entry.isDirectory()) ||
-      paths.relative(current, realpath(current)) !== "" ||
-      (platform === "linux" && (entry.uid !== 0 || entry.mode & 0o022))
+      (current === filename ? !entry.isFile() || entry.nlink !== 1 : !entry.isDirectory()) ||
+      path.posix.relative(current, realpath(current)) !== "" ||
+      entry.uid !== 0 ||
+      entry.mode & 0o022
     ) {
       throw new Error(`Driver setup requires an unredirected OS elevation executable: ${filename}`);
     }
-    const parent = paths.dirname(current);
+    const parent = path.posix.dirname(current);
     if (parent === current) break;
     current = parent;
   }
@@ -72,27 +57,25 @@ export function chromaticInvocation(
   } = {},
 ) {
   validateChromaticArguments(args);
-  if (args[0] !== "install-drivers" || args.length !== 4 || !["linux", "win32"].includes(platform)) {
+  if (args[0] !== "install-drivers" || args.length !== 4 || platform !== "linux") {
     return { command: runtime.executable, args, environment };
   }
   const executable = resolveElevationExecutable(platform, environment);
   if (typeof operationId !== "string" || !/^[A-Za-z0-9-]{1,128}$/u.test(operationId))
     throw new Error("Invalid driver operation identity.");
-  if (platform === "linux")
-    return {
-      command: executable,
-      args: ["--disable-internal-agent", runtime.executable, ...args],
-      environment,
-      elevation: {
-        method: "polkit",
-        operationId,
-        requestedExecutable: runtime.executable,
-        requestedArgs: [...args],
-        outputScope: "vendor-or-polkit",
-        note: "OS desktop consent only; no terminal/password fallback. Numeric exit codes alone do not distinguish a polkit refusal from a vendor exit.",
-      },
-    };
-  throw new Error("Windows driver elevation is not supported in hermretro.");
+  return {
+    command: executable,
+    args: ["--disable-internal-agent", runtime.executable, ...args],
+    environment,
+    elevation: {
+      method: "polkit",
+      operationId,
+      requestedExecutable: runtime.executable,
+      requestedArgs: [...args],
+      outputScope: "vendor-or-polkit",
+      note: "OS desktop consent only; no terminal/password fallback. Numeric exit codes alone do not distinguish a polkit refusal from a vendor exit.",
+    },
+  };
 }
 
 export function validateChromaticArguments(args) {
@@ -318,8 +301,6 @@ export async function runChromaticCaptured(
     };
     emit({ type: "started", ...result });
     const streams = {};
-    let elevationProgress = "";
-    let progressOverflow = false;
     for (const name of ["stdout", "stderr"]) {
       const state = {
         bytes: 0,
@@ -342,43 +323,6 @@ export async function runChromaticCaptured(
         }
         state.truncated = state.bytes > state.retainedBytes;
         observe("output", () => onOutput(name, bytes));
-        if (name === "stderr" && launch.elevation?.method === "windows-run-as" && !progressOverflow) {
-          elevationProgress += bytes.toString("utf8");
-          if (Buffer.byteLength(elevationProgress) > 4096) {
-            progressOverflow = true;
-            elevationProgress = "";
-            observationErrors.push({
-              name: "ElevationProgressOverflow",
-              message: "OS-broker progress exceeded its bound; raw stderr continues draining.",
-            });
-          }
-          let newline;
-          while ((newline = elevationProgress.indexOf("\n")) >= 0) {
-            const line = elevationProgress.slice(0, newline);
-            elevationProgress = elevationProgress.slice(newline + 1);
-            try {
-              const event = JSON.parse(line);
-              if (
-                event.source === "codex-chromatic-uac" &&
-                event.operationId === launch.elevation.operationId &&
-                ["consent-requested", "vendor-started", "vendor-exited"].includes(event.event)
-              ) {
-                emit({
-                  type: "elevation-progress",
-                  scope: "os-broker-observation",
-                  source: event.source,
-                  operationId: event.operationId,
-                  event: event.event,
-                  at: event.at,
-                  ...(Object.hasOwn(event, "pid") ? { pid: event.pid } : {}),
-                  ...(Object.hasOwn(event, "exitCode") ? { exitCode: event.exitCode } : {}),
-                });
-              }
-            } catch {
-              /* Non-protocol diagnostics remain in the complete raw stderr. */
-            }
-          }
-        }
       });
       stream.once("end", () => {
         state.endObserved = true;

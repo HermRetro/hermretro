@@ -10,7 +10,7 @@ function saveOwned(info, directory) {
     info.isSymbolicLink() ||
     (directory ? !info.isDirectory() : !info.isFile() || info.nlink !== 1) ||
     (typeof process.getuid === "function" && info.uid !== process.getuid()) ||
-    (process.platform !== "win32" && info.mode & 0o022)
+    info.mode & 0o022
   ) {
     throw new Error("Live-demo saves require owned, unredirected directories and regular files.");
   }
