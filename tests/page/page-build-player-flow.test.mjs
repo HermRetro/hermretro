@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { buildView, playable, playerUrl, presentation } from './build-player-fixture.mjs'
-import { frogPost, lamplight, resumeConversation } from './frog-post-fixture.mjs'
+import { frogJumpMessages, frogPost, lamplight, resumeConversation } from './frog-post-fixture.mjs'
 import { runScenarios } from './harness.mjs'
 
 await runScenarios([
@@ -796,6 +796,108 @@ await runScenarios([
         assert.deepEqual([creates.at(-1).model, creates.at(-1).provider, creates.at(-1).fast], ['gpt-6.2', 'openai-api', true])
       })
       await api.close()
+    }
+  },
+  {
+    name: 'page-build-player-saves',
+    body: async ({ act, answered, buildScenario, check, currentTab, dom, frameAnswersWait, mount, page, scenario, settle, tab }) => {
+      // The Build player loads a rebuilt game by itself, and Studio's navigation leaves it, once the frame running the game
+      // kept its battery save.
+      const frog = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1', builtAt: 2100, buildId: 'frog-build' } })
+      const library = game => answered({ games: [{ ...game, session: { storedId: 'st-old' } }], device: { hardwareEnabled: false, skipped: true } })
+      const url = 'http://127.0.0.1:4567/tok/fff666fff666/index.html'
+      buildScenario({ selected: frog.id })
+      scenario.byMethod['plugin.hermretro.presentations'] = { ok: true, now: 98, presentations: [] }
+      scenario.byMethod['session.resume'] = resumeConversation(frogJumpMessages)
+      scenario.games = library(frog)
+      scenario.player = answered({ url, romSha256: 'w1', buildId: 'frog-build', title: 'Frog Post' })
+      frameAnswersWait()
+      const conversation = await mount(page)
+      await settle(100)
+      const inlineFrame = () => conversation.node.querySelector('.cs-ip iframe')
+      await act(async () => { conversation.node.querySelector('.cs-b-pc-go').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+      await settle()
+
+      const flushes = []
+      const says = (frame, data) => act(async () => { dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame.contentWindow, data })) })
+      const keepsSave = async frame => {
+        frame.contentWindow.postMessage = command => command.type === 'flush' && flushes.push(command.id)
+        globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+        await says(frame, { cs: 'listening', saves: true })
+        delete globalThis.getComputedStyle
+        return frame
+      }
+      const earlier = await keepsSave(inlineFrame())
+
+      scenario.games = library({ ...frog, rom: { sha256: 'w2' }, web: { sha256: 'w2', builtAt: 2200, buildId: 'frog-build-2' } })
+      await conversation.rerender()
+      check('a rebuilt game waits for the running frame to keep its save', () => {
+        assert.ok(inlineFrame() === earlier); assert.equal(flushes.length, 1)
+      })
+      await says(earlier, { cs: 'flushed', id: flushes[0], kept: true })
+      scenario.player = answered({ url, romSha256: 'w2', buildId: 'frog-build-2', title: 'Frog Post' })
+      await conversation.rerender()
+      check('then the new build plays in a new frame', () => { assert.ok(inlineFrame()); assert.ok(inlineFrame() !== earlier) })
+
+      const rebuilt = await keepsSave(inlineFrame())
+      await tab('Games')
+      check("Studio's navigation stays on Build until the playing frame kept its save", () => {
+        assert.equal(currentTab(), 'Build'); assert.ok(inlineFrame() === rebuilt); assert.equal(flushes.length, 2)
+      })
+      await says(rebuilt, { cs: 'flushed', id: flushes[1], kept: true })
+      await settle()
+      check('then it opens the page', () => { assert.equal(currentTab(), 'Games'); assert.ok(!inlineFrame()) })
+      await conversation.close()
+    }
+  },
+  {
+    name: 'page-build-play-artwork',
+    body: async ({ act, answered, buildScenario, check, mount, page, scenario }) => {
+      const game = frogPost({ imageVersion: 'art-version', web: { sha256: 'w1' } })
+      buildScenario({ selected: game.id })
+      scenario.games = answered({ games: [game] })
+      const targets = new Set()
+      let intersect
+      globalThis.IntersectionObserver = class {
+        constructor(callback) { intersect = target => callback([{ target, isIntersecting: true }]) }
+        observe(node) { targets.add(node) }
+        unobserve(node) { targets.delete(node) }
+        disconnect() { targets.clear() }
+      }
+
+      const view = await mount(page)
+      const play = () => view.node.querySelector('.cs-b-pc-screen')
+      const artwork = () => scenario.queries.filter(query => query.key === 'gameImage' && query.queryKey[3] === game.id).at(-1)
+      const target = [...targets].find(node => play()?.contains(node))
+      check('a Play card stands by with its image request disabled outside the viewport', () => {
+        assert.ok(target)
+        assert.equal(artwork().enabled, false)
+        assert.ok(play().querySelector('img') === null, 'the Play control does not show an image')
+      })
+
+      const cover = 'data:image/png;base64,COVER'
+      scenario.byMethod['plugin.hermretro.game_image'] = { ok: true, thumb: cover, cover: true }
+      await act(async () => intersect(target))
+      const answer = await scenario.fns.gameImage()
+      scenario.gameImage = answered(answer)
+      await view.rerender()
+      check('the visible Play card reads and displays the versioned cover', () => {
+        assert.equal(artwork().enabled, true)
+        assert.deepEqual(scenario.paramsByMethod['plugin.hermretro.game_image'], { id: game.id, version: game.imageVersion })
+        assert.equal(play().querySelector('img').getAttribute('src'), cover)
+        assert.equal(play().querySelector('img').alt, 'Frog Post cover art')
+        const interval = artwork().refetchInterval
+        assert.equal(interval({ state: { error: { code: 'UNAVAILABLE' } } }), 30_000)
+        assert.equal(interval({ state: { error: null } }), false)
+      })
+
+      scenario.games = answered({ games: [{ ...game, imageVersion: null, cover: false }] })
+      await view.rerender()
+      check('a game without artwork shows no image and makes no artwork request', () => {
+        assert.equal(artwork().enabled, false)
+        assert.equal(play().querySelector('img') === null, true)
+      })
+      await view.close()
     }
   }
 ])
