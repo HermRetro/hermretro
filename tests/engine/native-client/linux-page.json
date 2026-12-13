@@ -185,9 +185,13 @@
         "role": "tabpanel"
       },
       "#capture-consent-help": {},
-      "#capture-permission-help": {
-        "hidden": true,
-        "text": "Allow camera and microphone access to use live capture."
+      "#capture-mode-field": {
+        "hidden": true
+      },
+      "#capture-mode": {
+        "value": "audio",
+        "aria-label": "Capture mode",
+        "text": "Video + USB AudioVideo Only"
       },
       "#permission-status": {
         "hidden": true,
@@ -316,6 +320,12 @@
         "aria-label": "Record physical feed",
         "title": "Record 8× video at native device cadence; keep streaming when recording ends",
         "data-tooltip": "Record 8× video at native device cadence; keep streaming when recording ends"
+      },
+      "#capture-mode": {
+        "disabled": true,
+        "value": "audio",
+        "aria-label": "Capture mode",
+        "text": "Video + USB AudioVideo Only"
       },
       "#refresh": {
         "disabled": true,
@@ -548,6 +558,11 @@
       },
       "#settings-dialog": {
         "open": true
+      },
+      "#capture-mode": {
+        "value": "audio",
+        "aria-label": "Capture mode",
+        "text": "Video + USB AudioVideo Only"
       },
       "#refresh": {
         "aria-label": "Refresh devices",

@@ -3,7 +3,6 @@ import AVFoundation
 // Only the test target supplies an entry point and a source. No device or permission APIs.
 @main
 enum Synthetic: FrameSource {
-    static let permissions: Message = ["video": "authorized", "audio": "authorized"]
     static let width = 160, height = 144, fps = 30
     static let video = "synthetic-video", audio = "synthetic-audio", label = "Chromatic - Player 01"
     static let maxDurationMs = 5000
@@ -11,8 +10,9 @@ enum Synthetic: FrameSource {
     static func main() throws {
         guard CommandLine.arguments == [CommandLine.arguments[0], "--stdio"] else { exit(2) }
         umask(0o077)
+        try InventoryChecks.run()
         let transport = Transport()
-        transport.run(try Session(transport, source: Synthetic.self))
+        transport.run(try Session(transport, devices: FixtureDevices(), source: Synthetic.self))
     }
 
     static func time(_ index: Int) -> CMTime {
@@ -56,5 +56,19 @@ enum Synthetic: FrameSource {
             CMSampleBufferSetDataReady(sample) == noErr
         else { throw Failure.encoding }
         return sample
+    }
+}
+
+final class FixtureDevices: DeviceProvider {
+    var permissions = ["video": "authorized", "audio": "authorized"]
+    func request(_ media: String, completed: @escaping () -> Void) { completed() }
+    func observe(_ changed: @escaping (String) -> Void) {}
+
+    func discover() -> [Device] {
+        let video = Input(id: Synthetic.video, label: Synthetic.label, player: "01")
+        let audio = Input(id: Synthetic.audio, label: Synthetic.label, player: "01")
+        return [Device(video: video, audio: audio, instance: 1, formats: [
+            ["width": Synthetic.width, "height": Synthetic.height, "minFps": Synthetic.fps, "maxFps": Synthetic.fps]
+        ])]
     }
 }

@@ -197,9 +197,14 @@
         "role": "tabpanel"
       },
       "#capture-consent-help": {},
-      "#capture-permission-help": {
-        "hidden": true,
-        "text": "Allow camera and microphone access to use live capture."
+      "#capture-mode-field": {
+        "hidden": true
+      },
+      "#capture-mode": {
+        "disabled": true,
+        "value": "audio",
+        "aria-label": "Capture mode",
+        "text": "Video + USB AudioVideo Only"
       },
       "#permission-status": {
         "hidden": true,

@@ -10,18 +10,29 @@ const fixture = fileURLToPath(new URL(".", import.meta.url));
 const src = fileURLToPath(new URL("../../../engine/native/capture/macos/src/", import.meta.url));
 const run = promisify(execFile);
 
-export async function build(folder, universal) {
+export async function build(folder, universal, target = "synthetic") {
   await mkdir(folder);
   const sources = (await readdir(src)).filter((file) => file.endsWith(".swift")).sort();
   for (const file of sources) await copyFile(path.join(src, file), path.join(folder, file));
-  await copyFile(path.join(fixture, "Synthetic.swift"), path.join(folder, "Synthetic.swift"));
+  const flags = [];
+  const hardware = path.resolve(src, "../hardware");
+  if (target === "hardware") {
+    await copyFile(path.join(hardware, "Info.plist"), path.join(folder, "Info.plist"));
+    flags.push(...["-sectcreate", "__TEXT", "__info_plist", "Info.plist"].flatMap((arg) => ["-Xlinker", arg]));
+  }
+  const entry = target === "hardware" ? hardware : fixture;
+  for (const file of (await readdir(entry)).sort()) {
+    if (!file.endsWith(".swift") || file === "Decode.swift") continue;
+    await copyFile(path.join(entry, file), path.join(folder, file));
+    sources.push(file);
+  }
   const host = process.arch === "arm64" ? "arm64" : "x86_64";
   const architectures = universal ? ["arm64", "x86_64"] : [host];
   const executable = path.join(folder, "capture");
   for (const arch of architectures) {
     await run("xcrun", [
       "swiftc", "-O", "-whole-module-optimization", "-module-name", "Capture",
-      "-target", arch + "-apple-macosx13.0", ...sources, "Synthetic.swift", "-o", universal ? arch : "capture",
+      "-target", arch + "-apple-macosx13.0", ...sources, ...flags, "-o", universal ? arch : "capture",
     ], { cwd: folder, timeout: 90000 });
   }
   if (universal) {

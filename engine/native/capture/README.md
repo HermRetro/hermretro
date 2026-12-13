@@ -31,7 +31,7 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 
 ## HermRetro development helper (macOS, synthetic only)
 
-The Swift sources in `macos/src/` have no executable entry point on their own.
+The Swift sources in `macos/src/` are shared between two separate entry points.
 The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
 Its only inputs are numbered moving stripes at 160 × 144 and a 1 kHz tone. Its device names and permission
 answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
@@ -67,7 +67,7 @@ HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests
 ```
 
 This builds twice in different directories, checks both universal slices and compares SHA-256 before testing
-the host slice. The ordinary macOS engine test builds once for its host. Matching bytes establish repeatability
+the host slice. The ordinary macOS engine test builds both targets for its host. Matching bytes establish repeatability
 only for this source and toolchain. A hardware target, signing, cold builds across runners and actual device
 permissions still need separate qualification.
 
@@ -77,3 +77,14 @@ the shipped file, attest the built bytes with GitHub Actions and list the path i
 The [catalog check](https://github.com/NousResearch/hermes-agent/blob/b7373cf86d2336f8add7ab57823d7e91ca5d17d3/scripts/ci/catalog_validate_pinned_entries.py#L171-L186)
 verifies the packaged file with `gh attestation verify FILE --repo ThePickle31/hermretro --source-digest SHA --predicate-type https://slsa.dev/provenance/v1`.
 The runtime manifest separately checks integrity. This development test publishes no executable or attestation.
+
+### Development hardware target
+
+The separate `macos/hardware/` entry point embeds the macOS usage descriptions. The engine test compiles
+this target without launching it. Only an explicit request can prompt for access. Discovery matches the
+Chromatic player and the UVC location, vendor and product against IOKit. Unsupported identifier layouts
+are omitted. Only a single physically linked USB input can supply audio. The connection request must
+still match the original USB registry instance. Real device mappings require manual verification.
+
+The viewer defaults to paired USB audio on macOS. Video Only omits microphone authorization and audio
+selection. The shipped helper remains pinned. The development target currently stops at device selection.

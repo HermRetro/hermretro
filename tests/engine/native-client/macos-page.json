@@ -185,8 +185,11 @@
         "role": "tabpanel"
       },
       "#capture-consent-help": {},
-      "#capture-permission-help": {
-        "text": "Allow camera and microphone access to use live capture."
+      "#capture-mode-field": {},
+      "#capture-mode": {
+        "value": "audio",
+        "aria-label": "Capture mode",
+        "text": "Video + USB AudioVideo Only"
       },
       "#permission-status": {
         "role": "status"
@@ -339,9 +342,11 @@
       "#settings-dialog": {
         "open": false
       },
-      "#capture-permission-help": {
-        "hidden": true,
-        "text": "Allow camera and microphone access to use live capture."
+      "#capture-mode": {
+        "disabled": true,
+        "value": "audio",
+        "aria-label": "Capture mode",
+        "text": "Video + USB AudioVideo Only"
       },
       "#capture-device-field": {},
       "#camera": {
@@ -632,6 +637,11 @@
       },
       "#settings-connection-panel": {
         "role": "tabpanel"
+      },
+      "#capture-mode": {
+        "value": "audio",
+        "aria-label": "Capture mode",
+        "text": "Video + USB AudioVideo Only"
       },
       "#refresh": {
         "aria-label": "Refresh devices",

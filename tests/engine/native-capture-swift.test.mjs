@@ -92,6 +92,13 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
     }
   });
   const universal = process.env.HERMRETRO_CAPTURE_REPRO === "1";
+  // Compile the real adapter and embedded usage descriptions, never launch it in tests.
+  const hardware = await build(path.join(root, "hardware"), universal, "hardware");
+  if (universal) {
+    const again = await build(path.join(root, "hardware-rebuild"), true, "hardware");
+    assert.equal(again.sha256, hardware.sha256);
+    t.diagnostic("Matching hardware build SHA-256 " + hardware.sha256);
+  }
   const binary = await build(path.join(root, "first"), universal);
   if (universal) {
     const second = await build(path.join(root, "second"), true);
