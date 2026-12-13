@@ -38,12 +38,13 @@ final class Recording {
     private var first: (() -> Void)?
     private var stop: ((String) -> Void)?
 
-    init(_ files: SessionFiles, _ id: String, _ duration: Int, image: CGImage, sound: AudioFormat?) throws {
+    init(_ files: SessionFiles, _ id: String, _ duration: Int, image: CGImage, sound: AudioFormat?,
+         renderer: MovieRenderer = CoreImageRenderer()) throws {
         self.files = files
         self.id = id
         self.duration = duration
         movie = try Movie(url: files.newFile("mp4"), width: image.width, height: image.height,
-                          sound: sound, durationMs: duration)
+                          sound: sound, durationMs: duration, renderer: renderer)
         started = uptime()
         deadline = Int(Date().timeIntervalSince1970 * 1000) + duration * clockScale
     }

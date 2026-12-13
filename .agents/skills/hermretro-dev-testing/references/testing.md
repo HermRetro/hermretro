@@ -133,7 +133,9 @@ a capture service whose native helper is a stand-in (`native-capture-fixture.mjs
 compiles the synthetic Swift capture helper with Xcode and decodes its generated images, video and audio.
 The Mac runs this test alone after the parallel checks and before acceptance. Each compiler invocation
 gets 90 seconds within the five-minute test limit. Other engine tests keep their two-minute limit.
-See `engine/native/capture/README.md` for the separate two-build check and the manual Mac comparison.
+The scaler test checks exact pixels, padded rows, rejected surfaces and generated BT.601 color conversion.
+See `engine/native/capture/README.md` for the separate two-build check, the generated recording benchmark
+(`node tests/engine/native-capture/benchmark.mjs smoke`, `suite` or `endurance`) and the manual Mac comparison.
 The comparison requires an interactive Hermes approval for each hardware action and stays out of tests and CI.
 A C game's build runs a stand-in
 for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one

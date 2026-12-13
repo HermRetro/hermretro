@@ -39,32 +39,6 @@ enum Synthetic {
         guard let image = context.makeImage() else { throw Failure.encoding }
         return image
     }
-
-    // One 1 kHz mono PCM packet per video frame, sharing its exact time base.
-    static func tone(_ index: Int) throws -> CMSampleBuffer {
-        let count = 48000 / fps
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1),
-            let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
-            let samples = pcm.floatChannelData?[0]
-        else { throw Failure.encoding }
-        pcm.frameLength = pcm.frameCapacity
-        for i in 0..<count {
-            samples[i] = Float(0.5 * sin(Double(index * count + i) * .pi / 24))
-        }
-        var sample: CMSampleBuffer?
-        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 48000),
-                                        presentationTimeStamp: time(index), decodeTimeStamp: .invalid)
-        guard CMSampleBufferCreate(allocator: nil, dataBuffer: nil, dataReady: false,
-            makeDataReadyCallback: nil, refcon: nil, formatDescription: format.formatDescription,
-            sampleCount: count, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
-            sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &sample) == noErr,
-            let sample,
-            CMSampleBufferSetDataBufferFromAudioBufferList(sample, blockBufferAllocator: nil,
-                blockBufferMemoryAllocator: nil, flags: 0, bufferList: pcm.audioBufferList) == noErr,
-            CMSampleBufferSetDataReady(sample) == noErr
-        else { throw Failure.encoding }
-        return sample
-    }
 }
 
 final class FixtureDevices: DeviceProvider {
@@ -111,7 +85,7 @@ final class GeneratedStream: Stream {
                 if self.devices.audioGap > 0 {
                     self.devices.audioGap -= 1
                 } else if selection.audio != nil {
-                    feed.audio(try Synthetic.tone(self.index))
+                    feed.audio(try Tone.packet(self.index))
                 }
                 feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
                                       subtype: kCVPixelFormatType_32BGRA))
