@@ -10,7 +10,6 @@ from . import batches, kinds, store
 
 # The engine tools that reach a physical Chromatic, as the broker classes them (backend/broker/broker.py HARDWARE).
 HARDWARE = frozenset({"device", "setup", "flash", "play", "device_capture"})
-CREATORS = frozenset({"project_create", "project_create_blank"})
 
 
 @dataclass(frozen=True)

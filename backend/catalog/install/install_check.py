@@ -106,15 +106,6 @@ def _project_problem(checkout: Path, projects: list[str], sources: list[str], mo
     return None
 
 
-def payload_bytes(game: Path) -> int:
-    total = 0
-    for directory, _folders, names in os.walk(game):
-        for name in names:
-            info = Path(directory, name).lstat()
-            total += info.st_size if stat.S_ISREG(info.st_mode) else 0
-    return total
-
-
 def source_only(card: dict) -> bool:
     return (
         card.get("romAvailable") is False

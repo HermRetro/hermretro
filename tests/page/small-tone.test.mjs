@@ -10,7 +10,7 @@ import { registerAliases } from './aliases.mjs'
 
 registerAliases()
 
-const { Small, Facts } = await import('#shared/ui/text.jsx')
+const { Lede, Small } = await import('#shared/ui/text.jsx')
 const { JSDOM } = await import('jsdom')
 const { PAGES } = await import('#pages/index.js')
 const { composeStyles } = await import('#app/style.js')
@@ -37,9 +37,8 @@ test('the page stylesheet defines real warning, error and success colours', t =>
 })
 
 test('JSX source renders through the same React runtime as the page', () => {
-  const [term, detail] = Facts({ rows: [['version', '1.0']] }).props.children
-  assert.deepEqual([term.type, term.key, term.props.children], ['dt', 't-version', 'version'])
-  assert.deepEqual([detail.type, detail.key, detail.props.children], ['dd', 'd-version', '1.0'])
+  const lede = Lede({ children: 'Ready' })
+  assert.deepEqual([lede.type, lede.props.className, lede.props.children], ['p', 'cs-lede', 'Ready'])
 })
 
 const modules = findModules(['typescript'])

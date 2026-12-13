@@ -21,9 +21,9 @@ def is_left_beside(name: str) -> bool:
     return is_bytecode(name) or name == ".DS_Store"
 
 
-# hermretro's record and archived history inside engine/, which no prepared copy or runtime manifest hashes:
-# editing the changelog, README, or historical ModRetro skills never changes ENGINE_IDENTITY.
-ENGINE_RECORD = ("contract", "CHANGES.md", "skills", "README.md")
+# hermretro's record inside engine/, which no prepared copy or runtime manifest hashes:
+# editing the changelog or README never changes ENGINE_IDENTITY.
+ENGINE_RECORD = ("contract", "CHANGES.md", "README.md")
 
 
 def is_engine_record(root: Path | str, path: Path | str) -> bool:

@@ -8,7 +8,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DEPENDENCY_CATALOG,
-  DESKTOP_RELEASES,
   GBDK_RELEASES,
   bundledCompiler,
   SOURCE_RELEASES,
@@ -24,7 +23,7 @@ const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 // Keep the existing ownership schema so explicitly selected legacy roots remain reusable.
 const OWNER = "codex-gb-studio-setup";
 const MARKER = ".gb-studio-setup.json";
-const GROUPS = ["runtime", "build", "emulator", "desktop"];
+const GROUPS = ["runtime", "build", "emulator"];
 const PROBES = ["cli-version", "gbdk-version", "emulator-import"];
 const DEFAULT_COMPONENTS = ["runtime", "build", "emulator"];
 const MAX_JSON_BYTES = 1024 * 1024;
@@ -251,7 +250,6 @@ function componentOrder(groups) {
   const result = [];
   if (groups.includes("build")) result.push("gbdk", "cli");
   if (groups.includes("emulator")) result.push("uv", "emulator");
-  if (groups.includes("desktop")) result.push("desktop");
   return result;
 }
 
@@ -260,7 +258,6 @@ function tasksFor(groups) {
     groups.includes("runtime") && "authoring",
     groups.includes("build") && "projectBuild",
     groups.includes("emulator") && "play",
-    groups.includes("desktop") && "desktop",
   ].filter(Boolean);
 }
 
@@ -281,15 +278,6 @@ function destinations(root, platform, arch) {
     cli: path.join(toolchain, "vendor", "gb-studio"),
     uv: path.join(root, "uv", target),
     emulator: path.join(toolchain, "pyboy-venv"),
-    desktop: path.join(
-      toolchain,
-      "apps",
-      platform === "darwin"
-        ? "GB Studio.app"
-        : platform === "win32"
-          ? "GB Studio"
-          : (DESKTOP_RELEASES[target]?.archive ?? "GB Studio"),
-    ),
   };
 }
 
@@ -300,7 +288,6 @@ function sourcesFor(id, target, buildFromSource, brokerPython) {
     return bundled ? [bundled] : Object.values(SOURCE_RELEASES);
   }
   if (id === "uv") return [UV_RELEASES[target]].filter(Boolean);
-  if (id === "desktop") return [DESKTOP_RELEASES[target]].filter(Boolean);
   return [
     ...(brokerPython ? [{ source: "Hermes CPython", version: "3.13 or 3.14" }] : []),
     { source: DEPENDENCY_CATALOG.python.source, version: DEPENDENCY_CATALOG.python.installVersion },
@@ -323,7 +310,7 @@ export async function planSetup(options = {}) {
   const groups = (options.components ?? DEFAULT_COMPONENTS).filter((entry) => entry !== "runtime");
   if (groups.some((entry) => !GROUPS.includes(entry)) || new Set(groups).size !== groups.length)
     throw usageError("Invalid setup components.");
-  if (!groups.length) throw usageError("Choose build, emulator or desktop: the runtime needs no setup.");
+  if (!groups.length) throw usageError("Choose build or emulator: the runtime needs no setup.");
   let rootIssue;
   let bindingIssue;
   try {
@@ -609,7 +596,7 @@ export async function applySetup(options = {}) {
     async function reusable(id, prior) {
       if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id])) return false;
       if (["installing", "prepared", "failed", "blocked", "cancelled"].includes(prior?.status)) return false;
-      if (!prior?.primarySha256 || id === "desktop") return true;
+      if (!prior?.primarySha256) return true;
       return hashFile(primaryFile(id, targets[id], platform)).then(
         (hash) => hash === prior.primarySha256,
         () => false,
@@ -769,7 +756,6 @@ export async function applySetup(options = {}) {
                   code: "COMPONENT_PROBE_FAILED",
                 });
             }
-            if (id === "desktop") return;
             const digest = hashFile(primaryFile(id, targets[id], platform));
             return prepared.provenance?.interpreter ? digest.catch(pythonAccessError) : digest;
           }
@@ -847,23 +833,6 @@ export async function applySetup(options = {}) {
             );
           if (!prepared || typeof prepared.preparedPath !== "string" || !within(root, prepared.preparedPath))
             throw new Error("Installer returned a path outside its owned dependency root.");
-          if (prepared.promotion === "manual" || prepared.status === "downloaded-not-installed") {
-            Object.assign(entry, {
-              status: "manual-step-required",
-              preparedPath: prepared.preparedPath,
-              nextSteps: prepared.nextSteps ?? [
-                "Extract the verified optional desktop archive using the operating system. The editor was not launched.",
-              ],
-            });
-            await atomicJson(receiptPath, {
-              ...intent,
-              status: "downloaded-not-installed",
-              provenance: prepared.provenance,
-              preparedPath: prepared.preparedPath,
-            });
-            await persist();
-            continue;
-          }
           if (prepared.promotion === "already-final") {
             if (prepared.preparedPath !== targets[id] || id !== "emulator")
               throw new Error("Unexpected non-relocatable component result.");
@@ -941,11 +910,8 @@ export async function applySetup(options = {}) {
     // Even a journal failure must drain every sibling before cleanup releases the root.
     const outcomes = await Promise.allSettled(chains);
     for (const outcome of outcomes) if (outcome.status === "rejected") throw outcome.reason;
-    await installChain(["desktop"]);
     run.report = await detect(reportOptions);
-    const errors = run.components.filter((entry) =>
-      ["failed", "blocked", "cancelled", "manual-step-required"].includes(entry.status),
-    );
+    const errors = run.components.filter((entry) => ["failed", "blocked", "cancelled"].includes(entry.status));
     // A prior probe never overrides a later missing dependency; uv is installer-only, unneeded by a usable emulator.
     const notReady = plan.components
       .filter((entry) => entry.id !== "uv" && !metadataReady(run.report, entry.id))
@@ -1012,7 +978,7 @@ export async function applySetup(options = {}) {
 
 export const SETUP_USAGE = `hermretro engine packaged setup (installs dependencies only, never the plugin)
 Usage: node setup.mjs [doctor|plan|apply] [--root ABSOLUTE_PATH]
-  --components runtime,build,emulator,desktop  Default: runtime,build,emulator
+  --components runtime,build,emulator  Default: runtime,build,emulator
   --probes cli-version,gbdk-version,emulator-import  Doctor only; explicitly executes these checks
   --build-from-source  Rebuild the CLI from pinned sources, even if already installed
   --yes      Required by apply before downloads or changes

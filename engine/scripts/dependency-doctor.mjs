@@ -210,6 +210,8 @@ function nextStep(id, roots, platform = process.platform) {
     return `Use Node.js 22 or newer; on Windows, the packaged setup bootstrap provisions a compatible one under ${roots.nodeRoot}. Selecting or activating a different bound executable is separate.`;
   if (id === "runtime")
     return `The engine is bundled: check the engine installation at ${roots.runtimeRoot}, or point the runtime root at a valid bundled engine.`;
+  if (id === "desktop")
+    return "The optional GB Studio desktop editor is not installed by setup; download it directly from GB Studio's releases if you want it.";
   const group = ["python", "pyboy", "pillow", "uv"].includes(id)
     ? "emulator"
     : ["cli", "gbdk"].includes(id)

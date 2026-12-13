@@ -385,10 +385,6 @@ def _aliased(binding: dict, ids) -> bool:
     return bool(added)
 
 
-def bound_in(profile: str | None, ids):
-    return lambda data: _binding_in(data, profile, set(ids))[2]
-
-
 def plan_in(profile: str | None, *, game: str | None = None, ids=()):
     def find(data: dict):
         bound = data["games"].get(game) if game else _binding_in(data, profile, set(ids))[2]

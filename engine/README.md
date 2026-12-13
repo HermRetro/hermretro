@@ -30,7 +30,6 @@ tag `engine-upstream-1.0.34` holds that release as published.
 | `contract/` | hermretro's record of the engine: its tool contracts and file manifest |
 | `CHANGES.md` | Also part of the record: where the engine came from and how to read hermretro's changes to it |
 | `scripts/` | The launcher, setup and doctor, the emulator worker and the Chromatic CLI runtime, used as they are (the bundle imports some of them) |
-| `skills/` | ModRetro's original agent skills, archived as published: they describe ModRetro's plugin, including parts this engine no longer has (Wrecklight, `native_graphics_update`). The ones hermretro gives its agent are adapted from them, in the repository's `skills/` |
 | `examples/` | The templates new games are made from (`starter`, GB Studio; `c`, a game written in C) and the `hello-color` demo ROM |
 | `assets/music/` | The bundled music tracks |
 | `native/capture/` | The macOS and Linux helpers that capture a Chromatic's video |

@@ -4,7 +4,7 @@ import test from 'node:test'
 
 registerAliases()
 
-const { checklist, progress, withReport, withTick } = await import('../../page/pages/build/player/checks.js')
+const { checklist, withReport, withTick } = await import('../../page/pages/build/player/checks.js')
 const { playerSize } = await import('../../page/shared/player/scale.js')
 const { cleanImage, cleanMarks, cleanNote } = await import('../../page/shared/player/frame-values.js')
 const { DEVICE_SCREEN_SHARE } = await import('../../page/shared/player/protocol.js')
@@ -36,8 +36,7 @@ test('ticks and reports are kept per build; a reported check comes back as fixed
   let saved = withTick({}, 2, 'fly up to the canaries', true)
 
   saved = withReport(saved, 2, 'fly into a blue jay', 'Fly into a blue jay')
-  assert.deepEqual(progress(checklist(r2, 2, saved)), { done: 1, total: 3, left: 1, complete: false })
-  assert.equal(checklist(r2, 2, saved)[0].state, 'reported')
+  assert.deepEqual(checklist(r2, 2, saved).map(item => item.state), ['reported', 'done', 'todo'])
 
   const r3 = { tested: ['Bounce off'], untested: [] }
 
@@ -52,7 +51,7 @@ test('a check that is only reported is not "all checked"; one ticked after its r
   const one = { tested: [], untested: ['Fly into a blue jay'] }
   let saved = withReport({}, 2, 'fly into a blue jay', 'Fly into a blue jay')
 
-  assert.deepEqual(progress(checklist(one, 2, saved)), { done: 0, total: 1, left: 0, complete: false })
+  assert.deepEqual(checklist(one, 2, saved).map(item => item.state), ['reported'])
   saved = withTick(saved, 2, 'fly into a blue jay', true)
   assert.deepEqual(checklist({ tested: [], untested: [] }, 3, saved), [], 'it worked after all: it does not come back')
 })
