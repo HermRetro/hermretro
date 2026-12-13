@@ -708,11 +708,11 @@ page scenario starts with `buildScenario({ selected })` (setup finished, the Bui
 test of one page module goes in `tests/page/<page>-<module>.test.mjs` with `node:test`, imports
 the module with `import()` after `registerAliases()` from `./aliases.mjs` (the page's `#app/`… aliases, React and
 the SDK stand-in; it uses `module.registerHooks`, or `register('./aliases.mjs', import.meta.url)` on a Node without
-it), like `tests/page/build-player.test.mjs`.
+it), like `tests/page/build-model-player-unit.test.mjs`.
 
 **Test a plain page helper** (a page test of a pure function, e.g. in `page/shared/`): add
 `tests/page/<name>.test.mjs` (`node:test`), call `registerAliases()` from `./aliases.mjs`, then
-`await import('#shared/...')`, as `tests/page/time.test.mjs` does; `check.py page` runs every
+`await import('#shared/...')`, as `tests/page/shared-utils.test.mjs` does; `check.py page` runs every
 `tests/page/**/*test*.mjs`, so the name must contain `test`.
 The SDK stand-in's react-query (`tests/page/sdk-stub.mjs`, listed in its header): `useQuery` (answers
 `scenario[queryKey[1]]`, or, when that is a function, what it returns for the whole `queryKey`: a per-game query

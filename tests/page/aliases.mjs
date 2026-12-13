@@ -77,7 +77,11 @@ export function load(url, context, next) {
   return next(url, context)
 }
 
+let registered = false
+
 export function registerAliases() {
+  if (registered) return
+  registered = true
   if (typeof module.registerHooks === 'function') {
     module.registerHooks({ resolve, load })
   } else {

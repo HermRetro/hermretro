@@ -37,10 +37,7 @@ show (`visiblePages` in `registry.js`, read from the status answer's `flags`).
 pages, only `#pages/index.js`. Pages may use the plumbing and hubs, never the shell modules (`studio-page.js`,
 `nav.js`, `not-running.js`, `registry.js`, `page-view.js`, `shell.css.js`, `background-layer.js`).
 
-**Tests:** `tests/page/registry.test.mjs` (registry, events, slots, tabs, feature flags, stylesheet order); `tests/page/page-options*.test.mjs` (the OPTIONS menu, its row kinds and hints, and each tab: [Tests](../../.agents/skills/hermretro-dev-page/references/settings.md#tests); `page-options-rows` reads the sources); `tests/page/page-update.test.mjs`
-(the update chip and its steps), `tests/page/page-update-busy.test.mjs` (no update while a game is being built),
-`tests/page/page-update-retry.test.mjs` (approvals kept, a half-done update finished); `tests/page/page-reset.test.mjs` (the factory reset: choices, confirm, its steps in order, the restart), `tests/page/page-reset-benchmark.test.mjs` (its Benchmark part); every
-other `tests/page/page-*.test.mjs` drives the shell through the built bundle.
+**Tests:** `tests/page/registry.test.mjs` (registry, events, slots, tabs, feature flags, stylesheet order); `tests/page/page-options*.test.mjs` (the OPTIONS menu, its row kinds and hints, and each tab: [Tests](../../.agents/skills/hermretro-dev-page/references/settings.md#tests); `page-options-rows` reads the sources); `tests/page/page-update.test.mjs` (the update chip, busy guards, reload and retry); `tests/page/page-reset.test.mjs` and `tests/page/page-reset-flows.test.mjs` (the factory reset: choices, confirm, steps, restart, Benchmark part, route recovery); every other `tests/page/page-*.test.mjs` drives the shell through the built bundle.
 
 ## Adding a tab
 

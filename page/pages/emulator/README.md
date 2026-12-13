@@ -30,7 +30,7 @@ presentation and refreshes the live beside-chat tab after builds. Both players c
 **Uses from other pages:** `#pages/build/index.js` (is a session a Build conversation, which game Build shows,
 tool results).
 
-**Tests:** `tests/page/page-emulator.test.mjs` (the Emulator page), `tests/page/page-emulator-side.test.mjs` (the tab beside the chat),
+**Tests:** `tests/page/page-emulator.test.mjs` (the Emulator page, game picking and chatless players), `tests/page/page-emulator-panels.test.mjs` (the tab beside the chat, tool panel and Chromatic setup),
 `tests/page/slots.test.mjs` (the slot's props, the same on the Emulator page and beside the chat, and a host recipe
 for each place it is drawn); the first two also show Games' Install in each bar.
 
