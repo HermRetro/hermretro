@@ -10,7 +10,7 @@ from pathlib import Path
 
 import studio
 
-VERBS = ("time-setup", "shot", "text", "go", "click", "hover", "scroll", "type", "key", "say", "wait", "idle", "eval", "resize",
+VERBS = ("time-setup", "time-reopen", "shot", "text", "go", "click", "hover", "scroll", "type", "key", "say", "wait", "idle", "eval", "resize",
          "theme", "reload", "errors", "url")  # fmt: skip
 
 

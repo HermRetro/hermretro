@@ -3,6 +3,7 @@ import { describeRequestError } from '#app/backend.js'
 import { useDraftPick } from '#app/models/default.js'
 import { playerSelection } from '#app/player/inline-visit.js'
 import { isUpdating, UPDATING_MESSAGE } from '#app/update/lock.js'
+import { bindDraft } from './composer/draft.js'
 import { buildRpc } from './binding.js'
 import { createBuildChat, openBuildChat, sendBuildChat } from './chat/actions.js'
 import { settleThoughts } from './chat/history-answers.js'
@@ -264,7 +265,7 @@ export function useBuildConversation({
         cursor
       ])
       inlinePlayer.onBound(target)
-      options?.onBound?.(stored ?? id, target)
+      bindDraft(ctx, stored, game, target)
       setLocal(current => ({ ...current, bound: { ...current.bound, [id]: { stored: target, replaces: stored } } }))
       onLibraryChanged()
       return await sendBuildChat(target, text, shown, attachments, options)

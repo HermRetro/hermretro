@@ -1,4 +1,5 @@
 import { atom, createContext, host, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
+import { IDLE_INTERVAL } from './returning.js'
 import { createRegistration } from './events.js'
 import { ID, STUDIO_PROFILE } from './ids.js'
 import {
@@ -201,7 +202,7 @@ function cancelQuery({ client, queryKey, signal }) {
   if (!signal.aborted) void client.cancelQueries({ queryKey, exact: true })
 }
 
-async function fetchStatusForQuery(query, profile, connectionId) {
+async function fetchStatusForQuery(query, profile, connectionId, returning) {
   const owner = routingVisit()
   if (owner.profile !== profile || owner.connectionId !== connectionId) {
     cancelQuery(query) // A host refetch can run an outgoing observer before React updates its key.
@@ -216,7 +217,7 @@ async function fetchStatusForQuery(query, profile, connectionId) {
   const current = () => currentRouting() === discovery &&
     (!request || (cached.promise === request && cached.state.fetchStatus === 'fetching'))
   while (current()) {
-    const status = await fetchStatus(owner, discovery, current)
+    const status = returning ? await returning.status(discovery, current) : await fetchStatus(owner, discovery, current)
     if (!current() || !status) return null
     // A deleted transport no longer owns this result. Let callers sharing the key await the next backend.
     if (status.stillPresent()) {
@@ -269,15 +270,15 @@ export function doctorQueryOptions(data, profile = activeProfile()) {
 }
 
 /** What the shell draws with while the focused chat's own status read is under way. */
-function lastStatus(client, profile, connectionId) {
+function lastStatus(client, profile, connectionId, returning) {
   const settled = ({ state }) => Math.max(state.dataUpdatedAt, state.errorUpdatedAt)
   const newest = client.getQueryCache().findAll({ queryKey: STATUS_QUERY })
-    .filter(({ queryKey }) => queryKey[3] === profile && queryKey[4] === connectionId)
+    .filter(({ queryKey }) => queryKey[3] === profile && queryKey[4] === connectionId && queryKey[5] === returning?.key)
     .sort((a, b) => settled(b) - settled(a))[0]?.state
   return newest?.status === 'success' && newest.data?.ok ? newest.data : undefined
 }
 
-export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true }) {
+export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true, returning, awaiting }) {
   const client = useQueryClient()
   useEffect(() => { statusClient = client }, [client])
   const gateway = useValue(host.state.gateway)
@@ -291,14 +292,15 @@ export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true
   const isCurrentGateway = () => owner === routingVisit()
 
   const statusKey = [...STATUS_QUERY, sessionId ?? null, profile, connectionId]
+  if (returning) statusKey.push(returning.key)
   const status = useQuery({
     queryKey: statusKey,
-    queryFn: query => fetchStatusForQuery(query, profile, connectionId),
+    queryFn: query => fetchStatusForQuery(query, profile, connectionId, returning),
     enabled: enabled && connected,
     // Cheap and passive. Poll quickly during setup so a finished step is noticed at once.
-    refetchInterval: fast ? 4_000 : 30_000,
+    refetchInterval: query => fast ? 4_000 : returning && query.state?.data?.ok && !query.state.error ? IDLE_INTERVAL : 30_000,
     staleTime: 2_000,
-    placeholderData: () => lastStatus(client, profile, connectionId),
+    placeholderData: () => lastStatus(client, profile, connectionId, returning),
     retry: false
   })
 
@@ -312,23 +314,31 @@ export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true
   const targetReady = Boolean(target && statusTargetPresent(owner, data) &&
     (target.route || (target.connectionId === connectionId && target.profile === profile)))
 
-  const doctor = useQuery({
-    ...doctorQueryOptions(status.data, profile),
-    enabled: enabled && checkTools && connected && statusOk && !status.isError && targetReady,
+  const verified = returning && targetReady && statusOk && !status.isError && !data.restart_needed &&
+    data.engine?.present && data.engine.verified && data.engine.identity ? returning.operation : null
+  const options = doctorQueryOptions(status.data, profile)
+  const cached = client.getQueryState?.(options.queryKey)
+  const retryReport = cached?.status === 'error' || (cached?.data && (!cached.data.ok || cached.data.missing_required?.length !== 0))
+  const report = useQuery({
+    ...options,
+    enabled: enabled && checkTools && (!verified || pollDoctor || Boolean(retryReport)) && connected && statusOk && !status.isError && targetReady,
     refetchInterval: pollDoctor ? 8_000 : false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false
   })
 
+  const doctor = { ...report, verified }
   let backend = 'checking'
 
   if (!connected) {
     backend = 'offline'
+  } else if (awaiting) {
+    backend = 'checking'
   } else if (status.isError) {
     backend = describeRequestError(status.error).notLoaded ? 'unavailable' : 'failed'
   } else if (status.data && !status.data.ok) {
     backend = 'error'
-  } else if (statusOk) {
+  } else if (statusOk && (!returning || (targetReady && statusMatchesSelection(owner, target)))) {
     backend = 'ok'
   }
 

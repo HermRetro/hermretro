@@ -9,10 +9,12 @@ export function noProviderReady(data) {
   return Boolean(data && Array.isArray(data.providers) && !data.providers.some(item => item?.authenticated && Array.isArray(item.models) && item.models.length))
 }
 
-export function ProviderNotice() {
-  // Asked again each time New Game shows (coming back from Settings after signing in), and silent until it answers:
-  // the answer from before the sign-in is not shown again.
-  const options = useModelOptions(null, true, { refetchOnMount: 'always' })
+export function ProviderNotice({ openedAt }) {
+  // Refresh on return from Settings. Internal tab switches can use this visit's answer
+  // while the catalog's own follow-up and expiry still apply.
+  const options = useModelOptions(null, true, {
+    refetchOnMount: query => openedAt && query.state.dataUpdatedAt >= openedAt && !query.state.error ? true : 'always'
+  })
 
   if (options.isPending || options.isError || (options.isFetching && !options.isFetchedAfterMount) || !noProviderReady(options.data)) {
     return null

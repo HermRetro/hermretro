@@ -456,7 +456,9 @@ def up(desktop: Path, sync: bool = True) -> None:
         start("gateway", ["hermes", "gateway", "run", "--external-supervisor"], record=serves)
     wait_for(lambda: answers(f"http://127.0.0.1:{ports['webapp']}/"), "the sandbox's gateway")
     serving = "{pid} {started}".format(**tracked()["gateway"])  # the pid too: macOS's start mark is to the second
-    browser = studio_sync.stamp(("tools/dev/studio_browser.mjs", "tools/dev/time_setup.mjs"), desktop)
+    browser = studio_sync.stamp(
+        ("tools/dev/studio_browser.mjs", "tools/dev/time_setup.mjs", "tools/dev/time_reopen.mjs"), desktop
+    )
     stop_older("browser", browser)
     port = SANDBOX / "browser.port"
     # The browser's entry names the gateway whose page it shows, so a page of an earlier gateway is reloaded even

@@ -32,7 +32,7 @@ with `shell.go('build', game.id)`.
 (Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#app/tool-results.js`.)
 
 **Starts with the plugin** (`register`): `watchBuildChats(ctx)`, the gateway listeners that keep a conversation
-streaming while the page is closed, and `restoreNewGameDraft(ctx)`, the New Game box's kept draft.
+streaming while the page is closed, and `registerDrafts(ctx)`, which restores the default planning mode.
 Replacing the listeners preserves queued tokens, open-request checks and the retained profile connection.
 Final disposal cancels queued renders and prompt timers and releases each connection, including handles
 still being acquired. Replies from those checks cannot update the chat, apply held model choices or
@@ -56,6 +56,12 @@ conversation's unsent draft and attachments (they never follow into another conv
 opened or folded, and the turn that was at the top of their view when they left it anywhere but its end. A stored conversation not attached yet shows "Opening the conversation…" from its first frame. A
 turn's key is its place among the turns (`deriveTurns`). A trace that opens or closes in view moves
 (`transcript/fold-body.js`); one already there when its turn is drawn does not.
+
+**Drafts.** Build restores the selection and New Game idea once setup identifies the studio.
+A workspace follows the connection, studio profile, installation and setup session through tool repairs.
+`composer/draft.js` stores up to 20 unsent messages of up to 32,768 UTF-16 code units each in
+`buildDrafts`. Longer edits, attachments and game drafts without a stable game identity stay in memory. Binding moves an edit from its game to its
+conversation. The transcript taking a message clears only that edit, including when the transcript offers Retry.
 
 **Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the OPTIONS menu's Game tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Game tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the OPTIONS menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 

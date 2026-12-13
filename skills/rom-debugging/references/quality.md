@@ -9,7 +9,8 @@ split a longer hold before its last frame with identical buttons and `sample:tru
 frame numbers and whether sprites flicker, disappear or obscure the HUD.
 
 For counted gates, verify rejection one pickup short and entry both at the goal and with an extra
-where reachable. Check the HUD shows the real count and unlock state, e.g. `7 OPEN` instead of `7/6`.
+where reachable. [Reuse the approach](plan-replay.md#reuse-an-approach) before the last pickup.
+Check the real count and unlock cue, e.g. `7 OPEN` instead of `7/6`.
 
 Batch applicable checks into the same route. If the player can fully overlap a target, trigger it
 there and check that the result stays visible. If the game has a restart button, tap a direction
@@ -25,8 +26,9 @@ against the design once play resumes.
 | Is failure fair? | Lose with a key or partial count, retry and finish. Try pausing during recovery. | No trapped spawn, double damage, stale input, lost required item, repeated reward or soft lock. |
 | Does the finish feel complete? | Watch the transition settle. Continue, restart and return to the first screen. | Legible ending, a deliberate next action and correct reset of score, camera, lives and music. |
 
-If active play in a new game falls short of the plan or the opening tactic trivializes the finale,
-vary a pattern or route within scope and retest. Avoid padding with waits, repeated rooms or inflated health.
+Compare each level's active play to the plan, excluding retries. Investigate repeated misses.
+If a new game falls short or the opening tactic trivializes the finale, vary a pattern or route
+within scope and retest. Avoid padding with waits, repeated rooms or inflated health.
 
 In a shooter, hold fire without steering through the challenge, then steer and fire. Idling tests
 inactivity. In a platformer, bypass a gate or revisit a pickup after damage. Compare tap and held jumps

@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from tests.acceptance import checkpoints
 from tests.acceptance.fixture import OWNER_B, structured
 
@@ -25,12 +28,58 @@ def check_replay(suite, client_b, rom_b):
     source, played = check_same_rom(suite, client_b, rom_b)
     check_branch_and_cutoff(suite, client_b, rom_b, source)
     check_without_session(suite, client_b, rom_b, source, played)
+    check_reused_approach(suite, client_b, rom_b)
     cross = checkpoints.check_signature_only_rebuild(suite, client_b, rom_b)
     checkpoints.check_restored_replay(suite, client_b, rom_b, cross)
     checkpoints.check_unverified_symbols(suite, client_b, rom_b, cross)
     checkpoints.check_archived_checkpoint(suite, client_b, rom_b, cross)
     check_rebuild(suite, client_b, rom_b, source, played)
     checkpoints.check_changed_rebuild(suite, client_b, cross)
+
+
+def check_reused_approach(suite, client_b, rom_b):
+    """Run the skill's examples. The alternative must start at the saved step, not at the end of the source."""
+    root = Path(__file__).resolve().parents[2] / "skills/rom-debugging"
+    guide = (root / "references/plan-replay.md").read_text().split("## Reuse an approach\n")[1].split("\n## ")[0]
+    examples = dict(line.split(" ", 1) for line in guide.splitlines() if line.startswith("chromatic_"))
+    start = structured(
+        client_b.call(OWNER_B, "emulator_run", {"romPath": rom_b, "restart": True, "recording": checkpoints.SMALL})
+    )
+    approach = structured(
+        client_b.call(OWNER_B, "emulator_step", {"buttons": ["left"], "frames": 8, "includeImages": False})
+    )
+    span = approach["recordingSpan"]
+    source = start["recording"]["recordingPath"]
+    original = structured(client_b.call(OWNER_B, "emulator_step", {"buttons": ["up"], "frames": 12}))
+    stopped = client_b.call(OWNER_B, "emulator_recording", {"action": "stop"})
+    example = json.loads(examples["chromatic_emulator_replay"])
+    values = dict(romPath=rom_b, recordingPath=source, branchId=span["branchId"], toActionIndex=span["toActionIndex"])
+    replay = {key: values.get(key, value) for key, value in example.items()}
+    response = client_b.call(OWNER_B, "emulator_replay", replay)
+    resumed = structured(response)
+    result = client_b.call(OWNER_B, "emulator_step", json.loads(examples["chromatic_emulator_step"]))
+    onward = structured(result)
+    frame = approach["frame"]
+    suite.check(
+        "M27",
+        "The route example replays to the decision without an image and returns both new samples in one sheet",
+        values.keys() <= example.keys()
+        and original.get("frame") == frame + 12
+        and not refused(stopped)
+        and resumed.get("replay", {}).get("status") == "matched"
+        and resumed["replay"].get("replayedActions") == span["toActionIndex"]
+        and resumed.get("frame") == frame
+        and resumed.get("activeButtons") == ["left"]
+        and not images(response)
+        and resumed["recording"]["recordingPath"] != source
+        and onward["recordingSpan"]["sessionId"] == resumed["recording"]["sessionId"]
+        and [sample["frame"] for sample in onward["samples"]] == [frame + 25, frame + 57]
+        and onward.get("activeButtons") == ["right"]
+        and onward.get("contactSheet", {}).get("status") == "available"
+        and len(images(result)) == 1,
+        resumed=resumed.get("replay"),
+        samples=onward.get("samples"),
+    )
 
 
 def check_same_rom(suite, client_b, rom_b):
