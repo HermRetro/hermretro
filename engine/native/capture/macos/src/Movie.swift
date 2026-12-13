@@ -1,84 +1,158 @@
 import AVFoundation
+import CoreImage
 
-// Input timestamps are relative to the beginning of this movie.
+// Only the recording worker touches the writer. Both tracks share the video
+// origin on the capture session clock, even if their callbacks arrive apart.
 final class Movie {
     let url: URL
     private let writer: AVAssetWriter
     private let video: AVAssetWriterInput
     private let pixels: AVAssetWriterInputPixelBufferAdaptor
     private let audio: AVAssetWriterInput?
+    private let sound: AudioFormat?
+    private let size: CGSize
+    private let context = CIContext(options: [.cacheIntermediates: false])
+    private var origin: CMTime?
+    private var discontinuous = false
+    private var firstVideo: CMTime?
+    private var lastVideo: CMTime?
+    private var lastAudio: CMTime?
+    private var firstAudio: CMTime?
+    private var audioEnd: CMTime?
+    private var pendingAudio: [CMSampleBuffer] = []
+    private(set) var skippedAudio = 0
+    private var interval = CMTime(value: 1, timescale: 60)
     private(set) var videoSamples = 0
     private(set) var audioSamples = 0
+    private let duration: CMTime
 
-    init(url: URL, width: Int, height: Int, withAudio: Bool) throws {
+    init(url: URL, width: Int, height: Int, sound: AudioFormat?, durationMs: Int) throws {
+        guard ChromaticFormat.supports(width, height) else { throw Failure.encoding }
         self.url = url
+        self.sound = sound
+        size = CGSize(width: width, height: height)
+        duration = CMTime(value: Int64(durationMs), timescale: 1000)
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        // Reserve ten percent for container overhead and bitrate variation.
+        let budget = Int(Double(Limits.recording) * 7200 / Double(durationMs))
+        let audioRate = sound == nil ? 0 : 128000
         video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false],
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width * 8, AVVideoHeightKey: height * 8,
+            AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false,
+                                             AVVideoAverageBitRateKey: min(8_000_000, budget - audioRate)] as Message,
         ])
         video.expectsMediaDataInRealTime = true
         pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
+            kCVPixelBufferWidthKey as String: width * 8, kCVPixelBufferHeightKey as String: height * 8,
         ])
         guard writer.canAdd(video) else { throw Failure.encoding }
         writer.add(video)
-        if withAudio {
+        if let sound {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1,
-                AVSampleRateKey: 48000, AVEncoderBitRateKey: 64000,
+                AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: sound.channels,
+                AVSampleRateKey: sound.rate, AVEncoderBitRateKey: audioRate,
             ])
             input.expectsMediaDataInRealTime = true
             guard writer.canAdd(input) else { throw Failure.encoding }
             writer.add(input)
             audio = input
-        } else {
-            audio = nil
-        }
+        } else { audio = nil }
         guard writer.startWriting() else { throw Failure.encoding }
-        writer.startSession(atSourceTime: .zero)
     }
 
-    var ready: Bool {
-        video.isReadyForMoreMediaData && (audio?.isReadyForMoreMediaData ?? true)
+    var elapsed: CMTime {
+        guard let origin, let lastVideo else { return .zero }
+        return CMTimeMinimum(lastVideo - origin + interval, duration)
     }
 
-    func append(_ image: CGImage, pts: CMTime, sound: CMSampleBuffer?) throws {
+    func append(_ frame: VideoFrame) throws -> Bool {
+        guard writer.status == .writing, frame.image.extent.size == size else { throw Failure.encoding }
+        let pts = frame.time
+        if origin == nil {
+            writer.startSession(atSourceTime: pts)
+            origin = pts
+            for sample in pendingAudio {
+                if try !append(sample) { skippedAudio += 1 }
+            }
+            pendingAudio.removeAll()
+        }
+        guard let origin, pts - origin < duration else { return true }
+        guard video.isReadyForMoreMediaData, lastVideo.map({ pts > $0 }) ?? true else { return false }
         var buffer: CVPixelBuffer?
         guard let pool = pixels.pixelBufferPool,
-            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess,
-            let buffer, CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer
         else { throw Failure.encoding }
-        do {
-            defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-            let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
-            guard let context = CGContext(
-                data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height,
-                bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-            ) else { throw Failure.encoding }
-            context.interpolationQuality = .none
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
+        let scaled = frame.image.samplingNearest().transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        context.render(scaled, to: buffer)
         guard pixels.append(buffer, withPresentationTime: pts) else { throw Failure.encoding }
-        videoSamples += 1
-        if let audio {
-            guard let sound, audio.append(sound) else { throw Failure.encoding }
-            audioSamples += 1
+        if let lastVideo {
+            let delta = pts - lastVideo
+            if delta.seconds > 0.1 { discontinuous = true }
+            interval = CMTimeMinimum(delta, CMTime(value: 1, timescale: 10))
         }
+        firstVideo = firstVideo ?? pts
+        lastVideo = pts
+        videoSamples += 1
+        return true
     }
 
-    func finish(at end: CMTime) throws {
-        guard writer.status == .writing, videoSamples > 0 else { throw Failure.encoding }
-        writer.endSession(atSourceTime: end)
+    func append(_ sample: CMSampleBuffer) throws -> Bool {
+        guard let audio, AudioFormat(sample) == sound, writer.status == .writing else { throw Failure.encoding }
+        guard let origin else {
+            if pendingAudio.count == 12 {
+                pendingAudio.removeFirst()
+                skippedAudio += 1
+            }
+            pendingAudio.append(sample)
+            return true
+        }
+        let stamp = sample.presentationTimeStamp
+        guard stamp - origin < duration else { return true }
+        // Preserve the in-range part of a packet that straddles the video origin.
+        let packet: CMSampleBuffer
+        if stamp < origin {
+            guard let sound else { throw Failure.encoding }
+            let offset = ceil((origin - stamp).seconds * sound.rate)
+            guard offset < Double(sample.numSamples) else { return true }
+            let start = Int(offset)
+            let range = CFRange(location: start, length: sample.numSamples - start)
+            var trimmed: CMSampleBuffer?
+            guard CMSampleBufferCopySampleBufferForRange(allocator: nil, sampleBuffer: sample,
+                sampleRange: range, sampleBufferOut: &trimmed) == noErr, let trimmed else { throw Failure.encoding }
+            packet = trimmed
+        } else {
+            packet = sample
+        }
+        let pts = packet.presentationTimeStamp
+        guard audio.isReadyForMoreMediaData, lastAudio.map({ pts > $0 }) ?? true else { return false }
+        guard audio.append(packet) else { throw Failure.encoding }
+        if let audioEnd, (pts - audioEnd).seconds > 0.1 { discontinuous = true }
+        firstAudio = firstAudio ?? pts
+        lastAudio = pts
+        audioEnd = pts + packet.duration
+        audioSamples += 1
+        return true
+    }
+
+    // Allow a few callback intervals at the boundaries, never a stalled track.
+    func covers(_ seconds: Double) -> Bool {
+        let tolerance = 0.075
+        guard let origin, let firstVideo, !discontinuous, (firstVideo - origin).seconds <= tolerance,
+            elapsed.seconds >= seconds - tolerance else { return false }
+        guard audio != nil else { return true }
+        guard let firstAudio, let audioEnd else { return false }
+        return (firstAudio - origin).seconds <= tolerance && (audioEnd - origin).seconds >= seconds - tolerance
+    }
+
+    func finish(_ completed: @escaping (Bool) -> Void) {
+        guard writer.status == .writing, let origin, videoSamples > 0 else {
+            if writer.status == .writing { writer.cancelWriting() }
+            return completed(false)
+        }
+        writer.endSession(atSourceTime: origin + elapsed)
         video.markAsFinished()
         audio?.markAsFinished()
-        let done = DispatchSemaphore(value: 0)
-        writer.finishWriting { done.signal() }
-        guard done.wait(timeout: .now() + 3) == .success, writer.status == .completed else {
-            throw Failure.encoding
-        }
+        writer.finishWriting { completed(self.writer.status == .completed) }
     }
 }

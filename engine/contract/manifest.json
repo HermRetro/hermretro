@@ -2,16 +2,16 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 374,
+ "file_count": 378,
  "symlink_count": 0,
- "total_bytes": 33833419,
+ "total_bytes": 33863606,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
   ".mjs": 14,
-  ".swift": 9,
+  ".swift": 13,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "60d2a26fcb1bdc8bdccc3446e75dfe1435015204401dfc266fe99f4763b7189a",
+ "aggregate_sha256": "374fa428bc74045cdc2a4935a2928cb8ea0a81f22e70c9d89d4700da53f88330",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 9604,
+   "size": 10807,
    "mode": "0o644",
-   "sha256": "66157c933d8123d453ca6cd71b6ba0b07630383821e7b281ef74b85fe83c8761"
+   "sha256": "cd3a65c6f047c79ea18e75132fea82782f52f93bbd4fc0b2b2377a0b6d8b09a4"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -484,11 +484,18 @@
    "sha256": "5f9ed0e95ccefd318207ff12ce7a2fd7523a8d3f0578b548f8c2c2ab441d19a7"
   },
   {
+   "path": "native/capture/macos/hardware/CaptureSession.swift",
+   "type": "file",
+   "size": 6433,
+   "mode": "0o644",
+   "sha256": "fbc88e428aa7212ca75ab26a26b3cd15e2f559e301fbaed3a8545da78501033e"
+  },
+  {
    "path": "native/capture/macos/hardware/DeviceDiscovery.swift",
    "type": "file",
-   "size": 5289,
+   "size": 7229,
    "mode": "0o644",
-   "sha256": "b46f04f48aabde899fbd8c367d11d70dad016a92e8a74989bf62f8c66e20a0ca"
+   "sha256": "447eb9096d496cbab0c173aa397c76d7c9cbc2a684c00986fa1dde245ed4d92c"
   },
   {
    "path": "native/capture/macos/hardware/Info.plist",
@@ -500,9 +507,9 @@
   {
    "path": "native/capture/macos/hardware/Main.swift",
    "type": "file",
-   "size": 299,
+   "size": 328,
    "mode": "0o644",
-   "sha256": "5a3c9df777a72715f922e188fa98638f5d251770598837a0ff986305b733d62b"
+   "sha256": "f938635c4ff5ec3f3f99b16a8ec0db64d09c55f15e700e9821fd6565a123326e"
   },
   {
    "path": "native/capture/macos/manifest.json",
@@ -512,11 +519,18 @@
    "sha256": "17fa39b21b1de990beb1d26869c31a761a3bf5ca1ad4c38cdd309a42c37549f4"
   },
   {
+   "path": "native/capture/macos/src/Connection.swift",
+   "type": "file",
+   "size": 3479,
+   "mode": "0o644",
+   "sha256": "f23f30dfee310e6f7c7acd6a77a46088e5c4a3e79e1e1d7db4a412145eba04f8"
+  },
+  {
    "path": "native/capture/macos/src/DeviceIdentity.swift",
    "type": "file",
-   "size": 677,
+   "size": 1402,
    "mode": "0o644",
-   "sha256": "1e41adfc2b99d3328eae93acbbb88e3cc04bdc2bccf397a598e0c7dadaff7a7b"
+   "sha256": "9bace19e33bf1a6c157219367635f6d3ed7979cbdbc2ce6679ab063e1b2c4c89"
   },
   {
    "path": "native/capture/macos/src/Inventory.swift",
@@ -528,37 +542,51 @@
   {
    "path": "native/capture/macos/src/Movie.swift",
    "type": "file",
-   "size": 3861,
+   "size": 7483,
    "mode": "0o644",
-   "sha256": "b08e945147a698871c56b5f0279b7431fdf43a6ce02e1e1f663985c896b1d02a"
+   "sha256": "8aaa126d5aaee2e4d24d13570a3104483fda4b641199667d84502169772da057"
+  },
+  {
+   "path": "native/capture/macos/src/Preview.swift",
+   "type": "file",
+   "size": 5815,
+   "mode": "0o644",
+   "sha256": "c66e9ae57c44be13a52a81b07745dc6656ab57d56bf3e844c6316e75ef5cfbf8"
   },
   {
    "path": "native/capture/macos/src/Protocol.swift",
    "type": "file",
-   "size": 5172,
+   "size": 5877,
    "mode": "0o644",
-   "sha256": "ee4088556c96e9e360faa7dccd8750783d545511cf3a7a01a95890c5ae1b1d26"
+   "sha256": "3d5215d48a828870891cb5735db81b9b4364d209b09a503d3fe6176d9ce864d4"
   },
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 3294,
+   "size": 5701,
    "mode": "0o644",
-   "sha256": "1f7a546c64cda20f992f9918ab5fc6b867c96e78d7ca452d6b8235668dedcb2b"
+   "sha256": "63a003140b124e72817d2daad718a9f44f4930fddc9a8eb114507e463a1b9ba6"
   },
   {
    "path": "native/capture/macos/src/Session.swift",
    "type": "file",
-   "size": 7246,
+   "size": 8351,
    "mode": "0o644",
-   "sha256": "cb5b0fd75b11d3368606f4ed04180231d6c85d221217a95c072718d5d38bbcb3"
+   "sha256": "87763a5d3e8031543c2377982a8f3b0dd227b89dea930d27f87ae7a60e0a163c"
   },
   {
    "path": "native/capture/macos/src/SessionFiles.swift",
    "type": "file",
-   "size": 2490,
+   "size": 2534,
    "mode": "0o644",
-   "sha256": "68b3a2acfb59895d2ab5c74adbb93b03b12722c889b2ce399f9f032c97817406"
+   "sha256": "04fbe5a7d83a1aa6a31bb0a7842f7b815e00cc1749d3d6a8577e375ae54f348e"
+  },
+  {
+   "path": "native/capture/macos/src/Stream.swift",
+   "type": "file",
+   "size": 2426,
+   "mode": "0o644",
+   "sha256": "796dc92ffaba9244197f7447bce59eb4715dbf349d74620305df2194ae7e0083"
   },
   {
    "path": "package.json",
@@ -1501,9 +1529,9 @@
   {
    "path": "src/device-capture/native-timing-diagnostics.js",
    "type": "file",
-   "size": 14332,
+   "size": 14586,
    "mode": "0o644",
-   "sha256": "1866a9485391f814c2f227d63d444c1e944fc04027b90792329f6833828ff3d0"
+   "sha256": "cf4da0208c4c80bed12667c58069602429a8e2dde631c2b54326318e58661bb3"
   },
   {
    "path": "src/device-capture/page.js",

@@ -37,13 +37,14 @@ struct SessionFiles {
                 "sha256": hash.finalize().map { String(format: "%02x", $0) }.joined()]
     }
 
-    func image(_ image: CGImage, png: Bool) throws -> (URL, Message) {
+    func image(_ image: CGImage, png: Bool, encoded: () -> Void = {}) throws -> (URL, Message) {
         let data = NSMutableData()
         let type = png ? UTType.png : UTType.jpeg
         guard let encoder = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil)
         else { throw Failure.encoding }
         CGImageDestinationAddImage(encoder, image, nil)
         guard CGImageDestinationFinalize(encoder) else { throw Failure.encoding }
+        encoded()
         let url = newFile(png ? "png" : "jpg")
         try (data as Data).write(to: url, options: .withoutOverwriting)
         do {

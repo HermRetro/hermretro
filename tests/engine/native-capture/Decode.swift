@@ -46,10 +46,10 @@ func movie(_ url: URL, frames: Int, audio: Bool) async throws {
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
         reader.add(output)
         check(reader.startReading(), "reader start")
-        var index = 0, crossings = 0
+        var index = 0, crossings = 0, offset = 0
         var previous: Int16 = 0
         while let sample = output.copyNextSampleBuffer() {
-            let expected = Double(index) / (video ? 30 : 48000)
+            let expected = Double(index) / (video ? 60 : 48000)
             check(abs(sample.presentationTimeStamp.seconds - expected) < 0.001, "sample timestamp")
             if video {
                 guard let pixels = sample.imageBuffer,
@@ -58,7 +58,10 @@ func movie(_ url: URL, frames: Int, audio: Bool) async throws {
                 defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
                 check(CVPixelBufferGetWidth(pixels) == 1280 && CVPixelBufferGetHeight(pixels) == 1152, "8x scale")
                 guard let bytes = CVPixelBufferGetBaseAddress(pixels) else { throw CocoaError(.fileReadCorruptFile) }
-                checkStripe(bytes.assumingMemoryBound(to: UInt8.self), index, scale: 8)
+                let raw = bytes.assumingMemoryBound(to: UInt8.self)
+                if index == 0 { offset = (0..<10).first { raw[($0 * 16 + 8) * 8 * 4] > 220 } ?? -1 }
+                check(offset >= 0, "missing initial stripe")
+                checkStripe(raw, index + offset, scale: 8)
                 index += 1
             } else {
                 guard let block = sample.dataBuffer else { throw CocoaError(.fileReadCorruptFile) }
@@ -76,7 +79,7 @@ func movie(_ url: URL, frames: Int, audio: Bool) async throws {
         if video {
             check(index == frames, "frame count")
         } else {
-            check(abs(index - frames * 1600) <= 1024, "audio duration")
+            check(abs(index - frames * 800) <= 1024, "audio duration")
             check(abs(Double(crossings) * 48000 / Double(index) - 1000) < 20, "tone frequency")
         }
     }

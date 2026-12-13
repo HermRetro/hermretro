@@ -3,6 +3,10 @@ import Foundation
 // Pure checks. The fixture executable never links the hardware adapter.
 enum InventoryChecks {
     static func run() throws {
+        precondition(ChromaticFormat.supports(160, 144))
+        precondition(ChromaticFormat.supports(320, 288))
+        precondition(!ChromaticFormat.supports(320, 144))
+        precondition(!ChromaticFormat.supports(4096, 2048))
         let player = USBIdentity(location: 0x01140000, vendor: 0x374e, product: 0x0101, instance: 1)
         precondition(player.matches(id: "0x1140000374e0101", label: Synthetic.label))
         let usb = USBIdentity(location: 0x12340000, vendor: 0x374e, product: 0x0101, instance: 1)
@@ -11,6 +15,12 @@ enum InventoryChecks {
         precondition(!usb.matches(id: id, label: "Chromatic - Player 02"))
         precondition(!usb.matches(id: "0x12350000374e0101", label: Synthetic.label))
         precondition(!usb.matches(id: "default", label: Synthetic.label))
+
+        let sound = AudioIdentity(instance: player.instance, uid: "same-serial-and-interface")
+        let duplicate = AudioIdentity(instance: 2, uid: sound.uid)
+        precondition(sound.belongs(to: player, among: [sound]))
+        precondition(!duplicate.belongs(to: player, among: [duplicate]))
+        precondition(!sound.belongs(to: player, among: [sound, duplicate]))
 
         let devices = FixtureDevices()
         let device = devices.discover()[0]

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm, watch } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -49,16 +49,33 @@ async function connect({ helper, status }, audio, inventory) {
   return connected;
 }
 
+// Wait for publication even if the decoder finishes before the next frame.
+async function nextPreview({ files, status }, sequence) {
+  const updates = watch(files.directory, { signal: AbortSignal.timeout(4000) });
+  for await (const change of updates) {
+    if (!change.filename?.endsWith(".jpg")) continue;
+    const current = await status("status");
+    if (current.latestFrame.previewSequence > sequence) return current;
+  }
+  throw Error("Preview stopped");
+}
+
 async function images(session, decode) {
   const { helper, files, status } = session;
   const frame = nativeImageSchema.parse(await helper.request("live_frame"));
   const { leaseId } = frame;
-  assert.equal((await status("status")).latestFrame.frameId, frame.frameId);
+  assert.ok((await status("status")).latestFrame.frameId >= frame.frameId);
   await assert.rejects(helper.request("release_frame", { leaseId: randomUUID() }));
   await assert.rejects(helper.request("live_frame"));
   await assert.rejects(helper.request("disconnect"), { code: "FRAME_LEASED" });
   await files.image(frame);
   await decode(path.join(files.directory, frame.basename), frame.frameId);
+  const latest = await nextPreview(session, frame.previewSequence);
+  assert.ok(latest.latestFrame.previewSequence > frame.previewSequence);
+  assert.equal(latest.latestFrame.connectionId, frame.connectionId);
+  assert.equal(latest.videoFormat.width, 160);
+  assert.ok(latest.latestFrame.timing.encodeStartedAtMs >= latest.latestFrame.timing.callbackReceivedAtMs);
+  await files.image(frame); // The leased file outlives replacement.
   const released = nativeFrameReleaseSchema.parse(await helper.request("release_frame", { leaseId }));
   assert.equal(released.leaseId, leaseId);
   await assert.rejects(helper.request("release_frame", { leaseId }));
@@ -66,13 +83,73 @@ async function images(session, decode) {
   const { data, width, height } = PNG.sync.read(shot.bytes);
   assert.deepEqual([width, height], [160, 144]);
   for (let x = 0; x < width; x++) {
-    const expected = Math.floor(x / 16) === frame.frameId % 10 ? 255 : 0;
+    const expected = Math.floor(x / 16) === shot.metadata.frameId % 10 ? 255 : 0;
     assert.deepEqual([...data.subarray(x * 4, x * 4 + 4)], [expected, expected, expected, 255]);
   }
   const updated = await status("status");
   assert.ok(updated.latestFrame.frameId > frame.frameId);
   const preview = await readImage(session, "live_frame");
-  assert.equal(preview.metadata.frameId, updated.latestFrame.frameId);
+  assert.ok(preview.metadata.frameId >= updated.latestFrame.frameId);
+}
+
+// Only the generated source accepts scenario arguments. No permission API or
+// device is linked into this executable.
+async function interruptionChecks(binary, helpers) {
+  const fixture = async (scenario) => {
+    const bus = new EventEmitter();
+    const child = spawn(binary.executable, [scenario], { stdio: "pipe" });
+    const helper = await NativeHelperProcess.attach(child, (event) => bus.emit(event.event, event));
+    helpers.push(helper);
+    const status = async (action, fields) => nativeStatusSchema.parse(await helper.request(action, fields));
+    const next = async (event) => (await once(bus, event, { signal: AbortSignal.timeout(8000) }))[0];
+    return { helper, status, next };
+  };
+  const blocked = await fixture("--pending");
+  const permission = blocked.status("request_permission", { media: "video" });
+  await Promise.all([assert.rejects(permission, { code: "CANCELLED" }), blocked.helper.close()]);
+
+  for (const scenario of ["--gap", "--stall"]) {
+    const stalled = await fixture(scenario);
+    await connect(stalled, true, await list(stalled.helper));
+    const first = stalled.next("status");
+    const expiry = stalled.next("recording_finished");
+    await stalled.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
+    await first;
+    await stalled.status("request_permission", { media: "video" });
+    const partial = (await expiry).recording;
+    assert.equal(partial.state, "partial");
+    assert.equal(partial.reason, "duration");
+    if (scenario === "--gap") {
+      assert.equal(partial.videoSamples, 60);
+      assert.equal(partial.audioSamples, 36);
+    }
+    await stalled.helper.close();
+  }
+
+  const session = await fixture("--interrupt");
+  const { helper, status, next } = session;
+  await connect(session, true, await list(helper));
+  const files = await NativeCaptureFiles.create(helper.ready.sessionDir);
+  const frame = nativeImageSchema.parse(await helper.request("live_frame"));
+  const started = next("status");
+  await status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
+  await started;
+  const finished = next("recording_finished");
+  const disconnected = next("status");
+  await status("request_permission", { media: "video" }); // Simulated unplug.
+  const { recording } = await finished;
+  assert.equal(recording.state, "partial");
+  assert.equal(recording.reason, "error");
+  assert.equal(recording.devicesReleased, true);
+  assert.equal(recording.streamContinues, false);
+  const retained = await files.verifiedFile(recording);
+  await retained.handle.close();
+  assert.equal((await disconnected).status.connection, "disconnected");
+  const retry = await connect(session, false, await list(helper));
+  assert.notEqual(retry.latestFrame.connectionId, frame.connectionId);
+  await files.image(frame);
+  await helper.request("release_frame", { leaseId: frame.leaseId });
+  await helper.close();
 }
 
 const mac = { skip: process.platform !== "darwin" && "macOS system encoders required" };
@@ -111,6 +188,7 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
     const [ready, fatal] = child.stdout.trim().split("\n").map((line) => JSON.parse(line));
     assert.equal(nativeFatalSchema.parse(fatal).sessionId, ready.sessionId);
   }
+  await interruptionChecks(binary, helpers);
   const decode = await decoder(root);
   const session = await launch(binary, helpers);
   const { helper, status, events, next, files } = session;
@@ -134,8 +212,10 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
   assert.equal(recording.reason, "duration");
   assert.equal(recording.captureId, captureId);
   assert.equal(recording.streamContinues, true);
-  assert.equal(recording.videoSamples, 30);
-  assert.equal(recording.audioSamples, 30);
+  assert.equal(recording.videoSamples, 60);
+  assert.equal(recording.durationMs, 1000);
+  assert.equal(recording.audioSamples, recording.videoSamples);
+  assert.equal(recording.droppedAudioSamples + recording.droppedVideoSamples, 0);
   assert.deepEqual((await status("stop_recording")).recording, recording);
   assert.equal((await status("disconnect")).connection, "disconnected");
   // The settings dialog keeps the current list across manual disconnects.
