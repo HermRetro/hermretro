@@ -11,7 +11,7 @@ final class Movie {
     private let audio: AVAssetWriterInput?
     private let sound: AudioFormat?
     private let size: CGSize
-    private let context = CIContext(options: [.cacheIntermediates: false])
+    private let renderer: MovieRenderer
     private var origin: CMTime?
     private var discontinuous = false
     private var firstVideo: CMTime?
@@ -26,7 +26,9 @@ final class Movie {
     private(set) var audioSamples = 0
     private let duration: CMTime
 
-    init(url: URL, width: Int, height: Int, sound: AudioFormat?, durationMs: Int) throws {
+    init(url: URL, width: Int, height: Int, sound: AudioFormat?, durationMs: Int,
+         renderer: MovieRenderer) throws {
+        self.renderer = renderer
         guard ChromaticFormat.supports(width, height) else { throw Failure.encoding }
         self.url = url
         self.sound = sound
@@ -83,8 +85,7 @@ final class Movie {
         guard let pool = pixels.pixelBufferPool,
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer
         else { throw Failure.encoding }
-        let scaled = frame.image.samplingNearest().transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-        context.render(scaled, to: buffer)
+        try renderer.render(frame, into: buffer)
         guard pixels.append(buffer, withPresentationTime: pts) else { throw Failure.encoding }
         if let lastVideo {
             let delta = pts - lastVideo

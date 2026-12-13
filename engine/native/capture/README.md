@@ -102,6 +102,44 @@ gets a partial receipt for recovery. Shutdown joins outstanding encoder work bef
 No hardware is opened by the automated suite. Live comparison, both Mac architectures and full-duration
 capture remain required before changing which helper ships.
 
+### Generated recording benchmark
+
+From the repository root on macOS with Xcode and Node 22 or newer, run one of the following.
+
+```sh
+node tests/engine/native-capture/benchmark.mjs smoke
+node tests/engine/native-capture/benchmark.mjs suite
+node tests/engine/native-capture/benchmark.mjs endurance
+```
+
+The benchmark links no device adapter. It builds in a private temporary directory and removes each
+movie after analysis. Redirect stdout to a file under `notes/` to keep the JSON lines. Each line
+contains the configuration, changes relative to Core Image and all individual measurements. A negative
+size change means a smaller MP4. A negative error change means a closer match to the original palette.
+
+- Smoke runs a one-second menu and scroll. Suite runs two seconds each of title, scrolling tiles,
+  sprites, menu, palette cycling, transitions, particles and noise. Each case runs twice in reverse
+  order on the second pass, in separate processes, at 160 × 144 and 320 × 288 BGRA, and 320 × 288
+  packed 4:2:2. Endurance runs three ten-minute mixed clips at the full-duration bitrate budget.
+  Allow time for offline decode in addition to the recording time.
+- `coreImage` is the development helper's existing transform. `integer` uses HermRetro's exact
+  8× pixel and row replication after native-size conversion when needed. `vImage` uses Accelerate
+  for the fixture's known video-range BT.601 conversion before the same integer scaler. Its input
+  contains pairs of equal pixels sharing chroma. That assumption requires separate USB verification.
+- All trials use the same recording queue, H.264 settings, AAC tone, 60 Hz timestamps and concurrent
+  JPEG preview. The benchmark rejects different input hashes, drops, incomplete receipts, missing
+  frames, discontinuous audio and decode failures. A busy Mac can fail the real-time trial. CI runs
+  deterministic surface and comparison checks without imposing a throughput requirement.
+- Raw errors cover two preflight frames. Decoded errors cover every RGB channel of every frame
+  against the original uncompressed colors, including any conversion error. Edge error covers blocks
+  that differ from their left or upper neighbor. PSNR is omitted at zero error. Per-frame byte counts
+  and zero-based keyframe indices come from compressed samples. Preview timing samples the latest
+  publication at each source tick. CPU and wall time cover recording and finalization. Peak memory is
+  the process high-water mark before decode. The OS GPU counter delta is optional and has no assumed units.
+
+These runs compare development renderers under generated load. Keep the existing renderer and shipped
+helper in place pending physical qualification.
+
 ### Manual Mac comparison
 
 Run only on a Mac with a connected Chromatic, a configured Hermes runtime and a dedicated hardware-enabled

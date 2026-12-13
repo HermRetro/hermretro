@@ -2,16 +2,16 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 378,
+ "file_count": 379,
  "symlink_count": 0,
- "total_bytes": 33865927,
+ "total_bytes": 33872399,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
   ".json": 16,
   ".gbsres": 15,
   ".mjs": 14,
-  ".swift": 13,
+  ".swift": 14,
   ".py": 8,
   ".txt": 8,
   "(none)": 6,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "d0d955d6af7fd0e0fb177c9dc443843e5ac8c9fe69a8d1827bfb57c0a3343acc",
+ "aggregate_sha256": "0f4a5a1e7f1f6b7d177068a819d94279d458dfdfef76ff7eb5a69b6fec1b3828",
  "entries": [
   {
    "path": "LICENSE",
@@ -444,9 +444,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 13128,
+   "size": 15836,
    "mode": "0o644",
-   "sha256": "aa2f103e701503c495b18864527b72007805656f4bf65d8e3c4a08c9ccd86cc1"
+   "sha256": "cf5ab00196a1379678ba6817bce51c97268a1acb083476bcf57e1773fa1ce298"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -542,9 +542,16 @@
   {
    "path": "native/capture/macos/src/Movie.swift",
    "type": "file",
-   "size": 7483,
+   "size": 7418,
    "mode": "0o644",
-   "sha256": "8aaa126d5aaee2e4d24d13570a3104483fda4b641199667d84502169772da057"
+   "sha256": "b81ffaeabfbfb0c4ccc9a8b2743717975d4a530881f4216de0664c82a609a8e9"
+  },
+  {
+   "path": "native/capture/macos/src/PixelScaler.swift",
+   "type": "file",
+   "size": 3753,
+   "mode": "0o644",
+   "sha256": "c68bd0b7fe7c5da2bd827cd31f2c5f2ba6e31f05bae3160a4563a04533d42f82"
   },
   {
    "path": "native/capture/macos/src/Preview.swift",
@@ -563,9 +570,9 @@
   {
    "path": "native/capture/macos/src/Recording.swift",
    "type": "file",
-   "size": 5701,
+   "size": 5777,
    "mode": "0o644",
-   "sha256": "63a003140b124e72817d2daad718a9f44f4930fddc9a8eb114507e463a1b9ba6"
+   "sha256": "7018b81fdc2c25bcdb3fef42d4efa825e375f10a69bad6912f603416035b49ba"
   },
   {
    "path": "native/capture/macos/src/Session.swift",
