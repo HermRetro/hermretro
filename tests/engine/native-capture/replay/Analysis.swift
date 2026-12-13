@@ -22,7 +22,7 @@ struct Analysis {
         try CaptureColor.verifyOutput(format)
         var scenes = [String: SceneMetrics]()
         let reader = TrackReader(asset: asset)
-        let (sizes, _) = try reader.videoPackets(track, expected: input.times.count)
+        let (sizes, keyframes) = try reader.videoPackets(track, expected: input.times.count)
         for (scene, bytes) in zip(input.scenes, sizes) {
             scenes[scene, default: SceneMetrics()].frames += 1
             scenes[scene]?.bytes += bytes
@@ -42,14 +42,17 @@ struct Analysis {
             let scene = input.scenes[i]
             if i % 30 == 0 || i == sizes.count-1 || scenes[scene]?.sampled == 0 {
                 let reference = ReferencePixels(input, i)
-                try total.measure(buffer, source: reference, index: i)
-                try scenes[scene]?.fidelity.measure(buffer, source: reference, index: i)
+                var frame = PixelFidelity()
+                try frame.measure(buffer, source: reference, index: i)
+                total.include(frame)
+                scenes[scene]?.fidelity.include(frame)
                 scenes[scene]?.sampled += 1
                 sampled += 1
             }
         }
         guard decoded == input.times.count else { throw Failure.encoding }
-        return ["frameBytes": sizes, "videoBytes": sizes.reduce(0,+), "maxTimestampErrorMs": maxDelta*1000,
+        return ["frameBytes": sizes, "keyframes": keyframes, "videoBytes": sizes.reduce(0,+),
+                "maxTimestampErrorMs": maxDelta*1000,
                 "sampled": sampled, "decoded": total.report, "scenes": scenes.mapValues { $0.report }]
     }
 }

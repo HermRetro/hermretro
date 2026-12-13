@@ -14,6 +14,7 @@ struct PixelFidelity {
     private var squared: Int64 = 0
     private var worst: Double = 0
     private var peak = 0
+    private var peakLocation: Message?
     private var channels: Int64 = 0
     private var varied = 0
     private var incorrect = 0
@@ -45,7 +46,11 @@ struct PixelFidelity {
                             for shift in [0, 8, 16] {
                                 let d = Int((pixel >> shift) & 255) - Int((expected >> shift) & 255)
                                 block += d * d
-                                peak = max(peak, abs(d))
+                                if abs(d) > peak {
+                                    peak = abs(d)
+                                    peakLocation = ["frame": index, "x": x*8+i, "y": y*8+line,
+                                                    "channel": ["B", "G", "R"][shift/8], "delta": d]
+                                }
                             }
                         }
                     }
@@ -63,10 +68,26 @@ struct PixelFidelity {
         channels += count
     }
 
+    // Merge raw counts so a sparse scene and a long one contribute in proportion to their samples.
+    mutating func include(_ frame: PixelFidelity) {
+        squared += frame.squared
+        channels += frame.channels
+        edgeSquared += frame.edgeSquared
+        edgeChannels += frame.edgeChannels
+        varied += frame.varied
+        incorrect += frame.incorrect
+        worst = max(worst, frame.worst)
+        if frame.peak > peak {
+            peak = frame.peak
+            peakLocation = frame.peakLocation
+        }
+    }
+
     var report: Message {
         let mse = Double(squared) / Double(channels)
         var result: Message = ["rgbRMSE": sqrt(mse), "worstFrameRMSE": sqrt(worst),
                                "maxChannelError": peak, "differentPixels": incorrect, "nonuniformPixels": varied]
+        if let peakLocation { result["peakLocation"] = peakLocation }
         if mse > 0 { result["psnrDb"] = 10 * log10(65025 / mse) }
         if edgeChannels > 0 { result["edgeRMSE"] = sqrt(Double(edgeSquared) / Double(edgeChannels)) }
         return result
