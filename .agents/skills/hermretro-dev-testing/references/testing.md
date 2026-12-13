@@ -1,6 +1,6 @@
 # Testing
 
-`python tools/check.py` runs the fast checks (unit, bundle, engine, lint, page, scan) at the same time; CI runs the same ones. Every failure ends with a `FIX:` line. This page gives no times: they depend on the machine.
+`python tools/check.py` runs the fast checks (unit, bundle, engine, lint, page, credentials, scan) at the same time; CI runs the same ones. Every failure ends with a `FIX:` line. This page gives no times: they depend on the machine.
 
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, run local checks from a shared agent session
 with `python tools/check.py --bounded`. Pass named checks, `full` or `--strict` as usual. The test run and its
@@ -30,7 +30,8 @@ One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unitt
 | engine | `python tools/check.py engine` | The engine's `dist/server.js` is byte for byte what `node tools/engine/bundle.mjs` builds from its `src/` modules (`src/entry.js` is the server's own), with the esbuild and packages pinned in `tools/npm/`; then the engine's own tests (below) |
 | lint | `python tools/check.py lint` | ESLint over `page/` (`tools/bundle/lint-page.mjs`): the boundaries between pages, the shell, `shared/` and the frame (`tools/bundle/lint-rules.mjs`), and a few correctness rules (undefined names, hooks order, duplicate keys…; unused names warn). ESLint over the engine's `src/` and `.mjs` scripts (`tools/engine/lint.mjs`): ESLint's recommended correctness rules but `no-control-regex` (the engine matches control characters on purpose), unused names failing, browser globals for the scripts the player's and capture pages run, and Prettier's format for layout (`tools/engine/prettier.json`: its defaults at 120 columns; `node tools/engine/lint.mjs --fix` applies it); fixing a report is an engine change (its bundle and manifest again). Both use `tools/bundle/eslint-run.mjs`, so both take `// hermretro: allow <rule> — <reason>`; `node tools/bundle/lint-page.mjs` and `node tools/engine/lint.mjs` list every exception in use with its reason (the lint row counts them), and exit 3 when ESLint is not installed. At the same time ruff over the Python (`tools/py/ruff.toml`): `ruff check` (syntax errors, unused or undefined names, likely bugs, older syntax) and `ruff format --check` (one formatting for everyone). `python tools/check.py fix` applies ruff's and the page lint's automatic fixes and the formatting, and the engine's format |
 | page | `python tools/check.py page` | Every `tests/page/**/*test*.mjs` with `node --test --test-reporter=spec`; it reports `N files, M checks passed, K failed` (each scenario file's checks, from its last line, plus each `node:test` test; TAP output is read too, and output it cannot count says `N files passed (check count unavailable)`). The built page in jsdom (`tests/page/page-*.test.mjs`, the files run in parallel), the inline player, and the page registry, events, slots and tabs from the sources (`tests/page/registry.test.mjs`) |
-| scan | `python tools/check.py scan` | Hermes's install scanner on exactly what a commit ships says `safe` |
+| credentials | `python tools/check.py credentials` | Check shipped code for credential handling without starting Hermes |
+| scan | `python tools/check.py scan` | The credential check passes, Hermes agrees on sample reads and its install scanner says `safe` |
 | acceptance | `[HERMRETRO_DEPS_ROOT=<folder>] python tools/check.py acceptance` | The real engine, compiler and emulator through the broker |
 | clean install | `python tools/ci/clean_install_check.py` | A throwaway Hermes home installs the commit; tools register only in `hermretro` |
 | Desktop Git install | `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py` | Desktop reviews and installs the committed tree in an empty home. Add `--github` to test the public link. |
@@ -177,7 +178,7 @@ for the whole account), and waiting for one was most of a run's time.
 - **Every pull request into `dev`, and every push to `dev`** (`.github/workflows/ci.yml`), on Linux, each in a job of its own
   (checks that share a runner share its four cores, and the unit tests took three times as long beside the page
   tests): the unit and engine tests on Python 3.14 and again on Python 3.11, the bundle, lint and page checks, the
-  install scan (apart, so no test of the change can reach the scanner), and with the oldest supported Hermes
+  install scan with the credential check (apart, so no test of the change can reach the scanner), and with the oldest supported Hermes
   `plugins validate`, CLI and Desktop Git installs and the update from the newest release.
   A pull request also updates from its `dev` base (`HEAD^1`). Job `gate` decides whether the
   run needs the real engine (for a fork, job `finish` decides: below). A change that breaks only on macOS shows it after the merge (below): for a

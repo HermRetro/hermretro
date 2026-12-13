@@ -7,6 +7,23 @@ verdict is `safe`; CI runs it on every pull request, and nightly against the new
 Hermes (the default, `~/.hermes/hermes-agent`) it runs in the Python of the package environment that Hermes recorded,
 which it only reads: it never starts Hermes, so it repairs and installs nothing.
 
+## Credential checks
+
+`python tools/check.py credentials` checks for regressions against [catalog rule 11](https://hermesagent.com/docs/developer-guide/plugins/catalog-submission).
+It reads tracked and unignored new text files, including generated bundles and the skills and profile shipped to the
+agent. It skips test and sandbox fixtures, contributor guides, workflow files and the checker itself. A credential
+file name fails even in those locations. Diagnostics give paths and line numbers without quoting the source.
+
+`python tools/check.py scan` also runs this check. In a separate temporary directory, Hermes's actual plugin
+scanner and our checker must both flag sample Python, JavaScript and shell reads of credential files and allow a
+public key. Those samples are never run. The required install scan uses the oldest supported Hermes and the
+nightly checks the newest. Without Hermes the local credential check still runs.
+
+The plugin scanner allows some access that hermretro avoids, including direct reads of secret environment
+variables. Our check also flags raw CLI token requests and common credential copying or storage patterns.
+These are text matches. Review indirect access and dynamically assembled names by hand. For a false positive,
+test the safe case and the forbidden case together and keep any exception specific to the reviewed use.
+
 ## What trips it
 
 - A download piped straight into a shell (download to a file, then run it).

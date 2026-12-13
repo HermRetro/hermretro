@@ -57,7 +57,8 @@ bundler also refuses a page JavaScript/JSX source file above 400 (`page/` suppor
 
 ```sh
 python tools/dev setup           # once per checkout, again when a tools/ lockfile changes (Node 22 or newer)
-python tools/check.py            # fast checks: unit, bundle, engine, lint, page, scan
+python tools/check.py            # fast checks: unit, bundle, engine, lint, page, credentials, scan
+python tools/check.py credentials # check credential handling without Hermes
 python tools/check.py --bounded  # run local Linux checks in their own memory-limited scope
 python tools/check.py fix        # automatic lint fixes, the Python formatting and the engine's format
 python tools/check.py finish     # the same fixes, then the generated files and the engine's manifest rebuilt
@@ -119,7 +120,10 @@ See the testing guide for the checks and recovery.
    Every engine change comes with the rebuilt bundle when a module changed and a fresh manifest
    (`python tools/check.py finish` makes both): the plugin starts only an engine that matches it. The engine has no
    version of its own; the manifest's digest names it.
-3. **Install scanner.** `python tools/check.py scan` must say `safe`: one line rated high makes every install ask,
+3. **Credentials and install scanner.** Leave provider credentials to Hermes and GitHub authentication to the CLI.
+   `python tools/check.py credentials` flags direct credential access and transfer. The required install scan
+   runs this check too and compares sample file reads with Hermes's own scanner.
+   `python tools/check.py scan` must say `safe`: one line rated high makes every install ask,
    one rated critical blocks installs. What trips it: `.agents/skills/hermretro-dev-testing/references/install-scanner.md` (instruction verbs aimed at
    agent configuration file names: write "this guide" instead).
 4. **Linux and macOS, Apple Silicon and Intel.** Every change works on both. Locations come from

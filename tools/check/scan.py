@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from check.common import ROOT, Skip, shipped_files, short_tmp, tail
+from check.credentials import probe_sources, verify_probes
 
 SCAN = """
 import json, sys
@@ -16,9 +17,11 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from tools.plugin_guard import scan_plugin
 result = scan_plugin(Path(sys.argv[2]))
-bad = [{"severity": f.severity, "id": f.pattern_id, "file": f.file, "line": getattr(f, "line", None),
-        "match": str(getattr(f, "match", ""))[:120]} for f in result.findings if f.severity in ("high", "critical")]
-print(json.dumps({"verdict": result.verdict, "findings": len(result.findings), "bad": bad}))
+bad = [{"severity": f.severity, "id": f.pattern_id, "file": f.file, "line": getattr(f, "line", None)}
+       for f in result.findings if f.severity in ("high", "critical")]
+probes = scan_plugin(Path(sys.argv[3]))
+flagged = [(f.file, f.pattern_id, f.severity) for f in probes.findings if f.severity in ("high", "critical")]
+print(json.dumps({"verdict": result.verdict, "findings": len(result.findings), "bad": bad, "probes": flagged}))
 """
 
 
@@ -53,7 +56,12 @@ def scanner_python(source: Path) -> str:
 def run_scan(source: Path, target: Path) -> subprocess.CompletedProcess:
     python = scanner_python(source)
     try:
-        return subprocess.run([python, "-I", "-c", SCAN, str(source), str(target)], text=True, capture_output=True)
+        with tempfile.TemporaryDirectory(prefix="hermretro-probes-", dir=short_tmp()) as tmp:
+            for name, source_bytes in probe_sources().items():
+                (Path(tmp) / name).write_bytes(source_bytes)
+            return subprocess.run(
+                [python, "-I", "-c", SCAN, str(source), str(target), tmp], text=True, capture_output=True
+            )
     except OSError as error:
         raise AssertionError(
             f"{error}\nFIX: the Python of the Hermes at {source} cannot start: `hermes pm repair`, or pass --hermes-source"
@@ -75,11 +83,12 @@ def check_scan(args) -> str:
         raise AssertionError(tail(result.stderr) + "\nFIX: the scanner itself failed; check --hermes-source")
     report = json.loads(result.stdout.strip().splitlines()[-1])
     if report["verdict"] != "safe":
-        lines = [f"  {b['severity']}: {b['id']} in {b['file']}:{b['line']}  {b['match']}" for b in report["bad"]]
+        lines = [f"  {b['severity']}: {b['id']} in {b['file']}:{b['line']}" for b in report["bad"]]
         would = "be refused" if report["verdict"] == "dangerous" else "ask for confirmation"
         raise AssertionError(
             f"verdict {report['verdict']}; installs would {would}:\n"
             + "\n".join(lines)
             + '\nFIX: reword or remove those lines (see rule 3 in AGENTS.md#rules-that-protect-users); medium findings are fine'
         )
-    return f"safe ({report['findings']} minor notes)"
+    verify_probes(report["probes"])
+    return f"safe ({report['findings']} minor notes, credential probes passed)"
