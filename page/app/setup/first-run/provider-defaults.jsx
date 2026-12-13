@@ -2,40 +2,38 @@ import { useState } from '#sdk'
 import { confirmedProvider } from '#app/models/selection.js'
 import { effortLevels, fixedEffort, modelTitle } from '#app/models/names.js'
 
-export function ProviderDefaults({ connections, models, save, refresh, back, localOnly }) {
-  const [pick, setPick] = useState(null)
-  const options = connections.map(row => ({ ...row, studio: confirmedProvider(models, row.provider) }))
-    .filter(row => row.studio?.authenticated && row.studio.models?.length)
-  // Only suggest the first option until the user makes a choice. A refresh cannot choose on their behalf.
-  const row = pick ? options.find(item => item.provider === pick.provider) : options[0]
-  const studio = row?.studio
-  const model = pick ? (studio?.models.includes(pick.model) ? pick.model : '') : studio?.models[0]
+export function ProviderDefaults({ options, catalog, save, refresh, manage, settings, busy, saving, saved }) {
+  const [pick, setPick] = useState(saved?.provider ? saved : null)
+  const resolved = confirmedProvider(catalog?.providers ?? [], pick?.provider ?? catalog?.provider)
+  const preferred = options.includes(resolved) ? resolved : null
+  const studio = pick ? preferred : preferred ?? options[0]
+  const initial = preferred?.models.includes(catalog?.model) ? catalog.model : studio?.models[0]
+  const model = pick ? (studio?.models.includes(pick.model) ? pick.model : '') : initial
   const caps = studio?.capabilities?.[model]
   const levels = !model || fixedEffort(caps) ? [] : effortLevels(caps)
   const effort = pick?.effort ?? ''
   const valid = model && (!effort || levels.some(([id]) => id === effort))
   const submit = () => {
     if (!valid) return
-    const choice = { provider: row.provider, model, ...(effort ? { effort } : {}) }
+    const choice = { provider: studio.slug, model, ...(effort ? { effort } : {}) }
     setPick(choice)
     save(choice)
   }
   const chooseProvider = provider => {
-    const option = options.find(item => item.provider === provider)
-    setPick({ provider, model: option.studio.models[0] })
+    const option = options.find(item => item.slug === provider)
+    setPick({ provider, model: option.models[0] })
   }
 
-  return <>
-    <h2>Model defaults</h2>
+  return <fieldset disabled={saving}>
     {options.length ? <>
       <label className="cs-fr-field">Provider
-        <select value={row?.provider ?? ''} onChange={e => chooseProvider(e.target.value)}>
-          {!row && <option disabled value="">Choose a provider</option>}
-          {options.map(option => <option key={option.provider} value={option.provider}>{option.label} · {option.profile}</option>)}
+        <select value={studio?.slug ?? ''} onChange={e => chooseProvider(e.target.value)}>
+          {!studio && <option disabled value="">Choose a provider</option>}
+          {options.map(option => <option key={option.slug} value={option.slug}>{option.name || option.slug}</option>)}
         </select>
       </label>
       {studio && <label className="cs-fr-field">Default model
-        <select value={model} onChange={e => setPick({ provider: row.provider, model: e.target.value })}>
+        <select value={model} onChange={e => setPick({ provider: studio.slug, model: e.target.value })}>
           {!model && <option disabled value="">Choose a model</option>}
           {studio.models.map(id => <option key={id} value={id}>{modelTitle(id)}</option>)}
         </select>
@@ -43,16 +41,16 @@ export function ProviderDefaults({ connections, models, save, refresh, back, loc
       {!!model && (!!levels.length || !valid) && <div className="cs-fr-field">Reasoning level
         <div role="group" aria-label="Reasoning level" className="cs-fr-efforts">
           {[['', 'Default'], ...levels].map(([id, label]) => <button key={id} aria-pressed={id === effort}
-            onClick={() => setPick({ provider: row.provider, model, effort: id })}>{label}</button>)}
+            onClick={() => setPick({ provider: studio.slug, model, effort: id })}>{label}</button>)}
         </div>
       </div>}
-    </> : <p role="status">No studio models available</p>}
+    </> : !busy && catalog && <p role="status">No studio models available</p>}
     <div className="cs-fr-actions">
-      <button onClick={back}>Back</button>
-      <button onClick={refresh}>Refresh models</button>
-      <button onClick={() => save(null)}>Skip for now</button>
-      {!!options.length && <button className="cs-fr-primary" disabled={!valid}
-        onClick={submit}>{localOnly ? 'Use for new games' : 'Save defaults'}</button>}
+      <button onClick={manage}>Manage in Hermes</button>
+      <button disabled={busy} onClick={refresh}>Refresh models</button>
+      <button onClick={() => save(null)}>{settings ? 'Back' : 'Skip for now'}</button>
+      {!!options.length && <button className="cs-fr-primary" disabled={busy || !valid}
+        onClick={submit}>Use for new games</button>}
     </div>
-  </>
+  </fieldset>
 }

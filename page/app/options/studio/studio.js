@@ -3,7 +3,6 @@ import { useHermesSetting } from '#app/options/hermes-setting.js'
 import { OptionsDialog } from '#app/options/menu/options-dialog.js'
 import { actionRow, infoRow, screenRow } from '#app/options/rows.js'
 import { repairable } from '#app/setup/first-run/route.js'
-import { useImageProvider } from '#app/setup/first-run/use-image-provider.js'
 import { useStudioSetup } from '#app/setup/first-run/use-studio-setup.js'
 import { REMOVE_TOOLS_QUESTION, useRemoveTools } from '#app/setup/remove-tools.js'
 import { IMAGES_SCREEN } from './images-screen.js'
@@ -29,8 +28,6 @@ function useStudioRows({ studio }) {
   const removal = useRemoveTools({ status: { refetch: setup.refresh }, removeTools: () => held.current.removeTools() })
   const first = setup.state?.first
   const live = Boolean(first?.completed && first.studio_route)
-  const images = live && first.image_decision !== undefined
-  const imageProvider = useImageProvider({ request: setup.request, ready: images })
   const repair = first?.state === 'repair'
   const run = (action, timeout) => () => !setup.busy && void setup.act(() => setup.request(action, {}, timeout))
 
@@ -41,7 +38,7 @@ function useStudioRows({ studio }) {
       useHermesSetting({ studio, setting: 'auto_update', label: 'Auto update' }),
       infoRow({ id: 'version', label: 'Version', value: studio.status?.plugin?.version ?? '' }),
       live && screenRow({ id: 'providers', label: 'Model providers', gap: true, screen: PROVIDERS_SCREEN }),
-      images && screenRow({ id: 'images', label: 'Image generation', value: imageProvider, screen: IMAGES_SCREEN }),
+      live && screenRow({ id: 'images', label: 'Image generation', screen: IMAGES_SCREEN }),
       actionRow({
         id: 'tools',
         label: 'Game tools',

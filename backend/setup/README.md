@@ -5,9 +5,7 @@ exposes them to the page.
 
 - `profile/` creates and updates the studio (`profile/studio_profile.py`, `profile/studio_settings.py`), stages and publishes
   it (`profile/first_run_profile.py`, `profile/profile_publication.py`) and adopts a restored profile (`profile/first_run_adopt.py`).
-- `providers/` inventories, imports and synchronizes provider connections. `providers/studio_providers.py` runs
-  `providers/provider_sync.py` after setup while the installing profile exists. `providers/claude_login.py` handles the
-  DirectSDK login and `providers/image_setup.py` selects the image provider and model at setup or from settings.
+- The studio uses Hermes’s own provider configuration. Setup can finish without any models.
 - `reset/parts.py` plans and clears the selected data. `reset/rpcs.py` handles the page's reset requests.
   `broker_stop.py` stops the broker before removal and `downloads.py` removes downloads.
 - `plugin_settings.py` owns the booleans in `plugin.yaml`'s `config_schema`. `releases.py` reads the published
@@ -17,7 +15,7 @@ Shared provisioning, runtime copies, install progress and recovery, and first-ru
 
 ## What it adds
 
-- RPCs (`rpcs.py`): `first_run`, `status`, `plugin_setting` (one of hermretro's own settings in Hermes, `plugin_settings.py`), `doctor`, `studio_profile`, `studio_claude_sign_in`, `install` (`status`, `prepare_start`, `start_admitted`, `cancel`), `remove_tools`, `releases` (hermretro's published releases and their notes, read from GitHub by `releases.py`), `page_art` (the cartridge and the provider logos as data URLs, `page_art.py`).
+- RPCs (`rpcs.py`): `first_run`, `status`, `plugin_setting` (one of hermretro's own settings in Hermes, `plugin_settings.py`), `doctor`, `studio_profile`, `install` (`status`, `prepare_start`, `start_admitted`, `cancel`), `remove_tools`, `releases` (hermretro's published releases and their notes, read from GitHub by `releases.py`), `page_art` (the cartridge and the provider logos as data URLs, `page_art.py`).
 - RPCs (`reset/rpcs.py`): `reset_plan` and `reset` (the factory reset on hermretro's settings page, `reset/parts.py`; its benchmark part empties the Benchmark page's store (`benchmark.reset_places`, under `benchmark.batches_paused`), never while a batch runs (`parts.refusal`, asked before the broker is stopped), then tells the open Benchmark pages; its games part, which also deletes the update cache and what changes kept in `.hermretro-installs/`, is refused with `GAME_BUSY` while an install, update, go back, publish or update check runs, and none starts while it runs: `catalog.install_locks.changes_paused`).
 - Tools (`tools.py`): `chromatic_studio_device_cli`.
 - Hooks (`hooks.py`): `pre_tool_call` — asks before downloading ModRetro's CLI (chained after the Hermes layer's hardware approvals).
@@ -36,8 +34,7 @@ the record's session.
 
 First-run uses passive `restart_only` status reads and `progress_only` installer reads. The latter
 skip disk estimates and download metadata. Admission and verification keep their own checks.
-Fresh profiles can use the Hermes grouped settings writer before publication. Provider imports pass
-the source as `source_profile` independently of the gateway's routing profile.
+Fresh profiles can use the Hermes grouped settings writer before publication.
 
 ## Front door
 

@@ -27,7 +27,7 @@ Every folder in the repository.
 | `backend/hermes/` | Everything that touches Hermes: tools, hooks, prompt, contracts, results, SQLite chat reads (`api_chats.py`) |
 | `backend/toolchain/` | Stdlib-only toolchain provisioning, verified worker runtimes, install recovery, and first-run storage (shared by `broker/` and `setup/`) |
 | `backend/broker/` | The per-user broker process and its engine workers, composed from collaborator classes (stdlib only) |
-| `backend/setup/` | Setup page RPCs, first-run flow and removal, with `profile/` for the studio, `providers/` for model and image connections and `reset/` for factory reset |
+| `backend/setup/` | Setup page RPCs, first-run flow and removal, with `profile/` for the studio and `reset/` for factory reset |
 | `backend/catalog/` | Shared game registry, project files, workflow checks and install records |
 | `backend/library/` | Games and Build RPCs, studio tools and hooks, deletion and game management |
 | `backend/library/workflow/` | Planning, playtesting and build reports |
@@ -96,7 +96,7 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 |---|---|---|
 | `backend/hermes/` | the engine tools (`tools.py`), `pre_tool_call` (hardware approvals, and every publish's push), `subagent_start`, `subagent_stop`, `post_tool_call`, `post_compaction` (where a chat stands after a compaction, `chat_state.py`, carried by the next engine result) (`hooks.py`), the skills and the `hermretro.guide` section (`prompt.py`) | `host.py` (shared helpers: data folder, profile, library, the chat's project, broker client, and for a hook `tool_result_payload` and `library_game_for`), `declare.py`; `api.py` is the one door to Hermes (with `api_chats.py`, a profile's chats, whose names it answers) |
 | `backend/toolchain/` | nothing (stdlib-only shared layer) | `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `select_engine`, `hold_copy`, `prune_prepared_copies`, `first_run_store`, `provision`, `prepared_copies`, `recovery`, `progress`, `copy_lease`, `seed`; no events |
-| `backend/setup/` | RPCs `first_run`, `status`, `plugin_setting`, `doctor`, `studio_profile`, `studio_claude_sign_in`, `install`, `remove_tools`, `releases`, `page_art` (`rpcs.py`), `reset_plan`, `reset` (`reset/rpcs.py`); tool `chromatic_studio_device_cli`; `pre_tool_call` (the CLI download's approval); `@on_studio_start` (`hooks.py`) | nothing (`__all__ = []`); no events |
+| `backend/setup/` | RPCs `first_run`, `status`, `plugin_setting`, `doctor`, `studio_profile`, `install`, `remove_tools`, `releases`, `page_art` (`rpcs.py`), `reset_plan`, `reset` (`reset/rpcs.py`); tool `chromatic_studio_device_cli`; `pre_tool_call` (the CLI download's approval); `@on_studio_start` (`hooks.py`) | nothing (`__all__ = []`); no events |
 | `backend/catalog/` | no registrations | shared game registry and files, install records, project and workflow checks, device records, reset places |
 | `backend/library/` | Games and Build RPCs, plugin tools and hooks, install, publish and deletion | `library.build_reported`, `library.game_moved`, `library.game_deleted` |
 | `backend/assets/` | RPCs `asset`, `asset_info`, `asset_restore`, `assets`; `post_llm_call`, `post_tool_call` (kept image versions) | `reset_places`; listens to `library.build_reported`, `library.game_moved`, `library.game_deleted` (the fence, `fence.py`) |

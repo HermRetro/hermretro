@@ -1,14 +1,12 @@
-"""Every place hermretro reaches into Hermes itself, behind one door (with api_chats.py and api_images.py).
+"""Every place hermretro reaches into Hermes itself, behind one door (with api_chats.py).
 
 Hermes is imported inside each function, so this module loads anywhere (the broker, tests, CI without Hermes). Some of
-these names are not a public plugin API yet: `tools/ci/hermes_api_check.py` checks every name in ``USED``, and one
-whole group of each ``USED_ONE_OF``, against the oldest supported Hermes and Hermes `main`.
+these names are not a public plugin API yet: `tools/ci/hermes_api_check.py` checks every name in ``USED`` against the oldest supported Hermes and Hermes `main`.
 """
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import functools
 import importlib
 import os
@@ -29,9 +27,8 @@ from .api_chats import (  # noqa: F401 - re-exported
     listed_chat_count,
     root_chat_ids,
 )
-from .api_images import image_key_names, image_models, image_options, select_image  # noqa: F401 - re-exported
 
-# (module, attribute) for every Hermes name used below, in api_chats.py and in api_images.py; a dotted attribute is a
+# (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a
 # class's method.
 USED = (
     ("hermes_cli.plugins_cmd_update", "dashboard_update_user_plugin"),
@@ -40,41 +37,15 @@ USED = (
     ("hermes_constants", "get_default_hermes_root"),
     ("hermes_constants", "get_scratch_dir"),
     ("hermes_cli.profiles", "get_profile_dir"),  # not in the plugin API yet
-    ("hermes_cli.config", "load_config_readonly"),
     ("hermes_cli.config", "read_user_config_raw"),
     ("hermes_cli.config_backend", "write_config_key"),
-    ("hermes_cli.auth", "PROVIDER_REGISTRY"),
-    ("hermes_cli.auth", "ProviderConfig"),
-    ("hermes_cli.auth", "has_usable_secret"),
-    ("hermes_cli.config", "_CONFIG_LOCK"),
-    ("hermes_cli.config_backend", "CONFIG_MUTATION_LOCK"),
-    ("agent.credential_persistence", "fingerprint_secret_value"),
-    ("hermes_cli.auth_plugin_providers", "canonical_registry_rows"),
-    ("hermes_cli.config_secret_refs", "endpoint_api_key_env"),
-    ("hermes_cli.config_secret_refs", "env_reference_owners"),
-    ("hermes_cli.config_secret_refs", "provider_name_key_env"),
     ("hermes_constants", "set_hermes_home_override"),
     ("hermes_constants", "reset_hermes_home_override"),
-    ("hermes_yaml", "safe_load"),
-    ("hermes_cli.profiles", "list_profile_names"),
-    ("hermes_cli.profiles_run_elsewhere", "home_runs_elsewhere"),
-    ("hermes_cli.models", "static_catalog"),
-    ("agent.secret_scope", "load_env_file"),
-    # Private: Hermes's .env writer for an explicit path. Its public save_env_value also changes os.environ, which here
-    # would be the installing profile's process.
-    ("hermes_cli.config", "_env_write_lock"),
-    ("hermes_cli.config", "_read_env_lines"),
-    ("hermes_cli.config", "_write_env_lines"),
-    ("hermes_cli.config", "_quote_env_value"),
-    ("hermes_cli.config", "_env_line_defines_key"),
-    ("hermes_cli.config", "validate_env_var_name_for_write"),
     ("hermes_cli.default_soul", "DEFAULT_SOUL_MD"),
     ("hermes_cli.profiles", "_bootstrap_profile_dir"),
     ("hermes_cli.profiles", "seed_profile_skills"),
     ("hermes_cli.profiles", "NO_BUNDLED_SKILLS_MARKER"),
     ("hermes_cli.profiles_initialization", "finish_profile_layout"),
-    ("hermes_cli.profile_provision", "inherit_launch_model"),
-    ("hermes_cli.profile_provision", "mirror_launch_credentials"),
     ("hermes_cli.config_backend", "supports_file_tooling"),
     ("hermes_constants", "named_profile_has_identity"),
     ("hermes_constants", "named_profile_is_deleted"),
@@ -90,26 +61,6 @@ USED = (
     ("hermes_cli.fallback_config", "get_fallback_chain"),
     ("hermes_cli.config_effective", "load_user_config_effective"),
     ("hermes_cli.providers", "normalize_provider"),
-    # Not plugin API: what `hermes tools` and Hermes's own settings page list and write for image generation.
-    ("agent.secret_scope", "build_profile_secret_scope"),
-    ("agent.secret_scope", "set_secret_scope"),
-    ("agent.secret_scope", "reset_secret_scope"),
-    ("hermes_cli.config", "load_config"),
-    ("hermes_cli.config", "save_config"),
-    ("hermes_cli.tools_config", "TOOL_CATEGORIES"),
-    ("hermes_cli.tools_config", "IMAGEGEN_BACKENDS"),
-    ("hermes_cli.tools_config", "_visible_providers"),  # private: no public list of a toolset's providers yet
-    ("hermes_cli.tools_config", "_plugin_image_gen_catalog"),  # private: no public catalog of a provider's models yet
-    ("hermes_cli.tools_config_providers", "provider_readiness_status"),
-    ("hermes_cli.tools_config_providers", "apply_provider_selection"),
-    ("tools.tool_backend_helpers", "read_selection"),
-)
-# Names Hermes moved, oldest home first: a Hermes has one group whole.
-USED_ONE_OF = (
-    (
-        (("agent.secret_scope", "_decode_env_bytes"), ("agent.secret_scope", "_parse_env_text")),
-        (("hermes_cli.dotenv_parser", "decode_dotenv_bytes"), ("hermes_cli.dotenv_parser", "parse_dotenv_text")),
-    ),
 )
 
 
@@ -125,12 +76,7 @@ def _lacking(names) -> list[str]:
 
 def missing() -> list[str]:
     """The names above that this Hermes does not have (empty when everything is there)."""
-    gone = _lacking(USED)
-    for groups in USED_ONE_OF:
-        lacking = [_lacking(names) for names in groups]
-        if all(lacking):
-            gone += lacking[-1]
-    return gone
+    return _lacking(USED)
 
 
 def plugin_data_dir(plugin_id: str) -> Path:
@@ -174,16 +120,6 @@ def profile_dir(name: str) -> Path:
     return Path(get_profile_dir(name))
 
 
-def enabled_plugins() -> list[str]:
-    try:
-        from hermes_cli.config import load_config_readonly
-
-        enabled = ((load_config_readonly() or {}).get("plugins") or {}).get("enabled") or []
-        return [str(name) for name in enabled]
-    except Exception:  # an unreadable config means no plugins are on
-        return []
-
-
 def fallback_routes(profile_home: Path) -> list[dict]:
     """What a profile's Hermes turns to when a model's sign-in fails, each provider under its canonical id. Raises when
     the config cannot be read."""
@@ -217,37 +153,6 @@ def write_profile_config_key(profile_home: Path, key: str, value) -> None:
     write_config_key(profile_home / "config.yaml", key, value)
 
 
-def read_profile_env(profile_home: Path) -> dict[str, str]:
-    """A profile's .env as Hermes reads it (empty when it has none). Never touches ``os.environ``."""
-    from agent.secret_scope import load_env_file
-
-    return dict(load_env_file(profile_home / ".env"))
-
-
-def set_profile_env(profile_home: Path, name: str, value: str | None) -> None:
-    """Set (or with None remove) one name in a profile's .env, as Hermes writes it, without touching ``os.environ``."""
-    from hermes_cli.config import (
-        _env_line_defines_key,
-        _env_write_lock,
-        _quote_env_value,
-        _read_env_lines,
-        _write_env_lines,
-        validate_env_var_name_for_write,
-    )
-
-    validate_env_var_name_for_write(name)
-    path = profile_home / ".env"
-    with _env_write_lock(path):
-        existed = path.exists()
-        lines = [line for line in (_read_env_lines(path) if existed else []) if not _env_line_defines_key(line, name)]
-        if value is not None:
-            if lines and not lines[-1].endswith("\n"):
-                lines[-1] += "\n"
-            single_line = value.replace("\n", "").replace("\r", "")
-            lines.append(f"{name}={_quote_env_value(single_line)}\n")
-        _write_env_lines(path, lines, preserve_mode=existed)
-
-
 def update_studio_plugin(owner, name):
     from hermes_cli.plugins_cmd_update import dashboard_update_user_plugin
     from hermes_constants import reset_hermes_home_override, set_hermes_home_override
@@ -264,112 +169,6 @@ def update_studio_plugin(owner, name):
     if not result.get("ok"):
         raise ValueError("The plugin update did not finish")
     return "current" if result.get("unchanged") else "updated"
-
-
-def local_profile_names():
-    from hermes_cli.profiles import list_profile_names
-    from hermes_cli.profiles_run_elsewhere import home_runs_elsewhere
-
-    return [name for name in list_profile_names() if not home_runs_elsewhere(profile_dir(name))]
-
-
-def inference_providers(home):
-    """Capture this home's own provider declarations and offline catalog in its Hermes context."""
-    from hermes_cli.auth import ProviderConfig
-    from hermes_cli.config_backend import supports_file_tooling
-    from hermes_cli.auth_plugin_providers import canonical_registry_rows
-    from hermes_cli.models import static_catalog
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-
-    token = set_hermes_home_override(str(home))
-    try:
-        if not supports_file_tooling():
-            raise ValueError("This profile uses remote configuration")
-        rows = dict(canonical_registry_rows())
-        rows.setdefault(
-            "openrouter",
-            ProviderConfig(
-                "openrouter",
-                "OpenRouter",
-                "api_key",
-                inference_base_url="https://openrouter.ai/api/v1",
-                api_key_env_vars=("OPENROUTER_API_KEY",),
-                base_url_env_var="OPENROUTER_BASE_URL",
-            ),
-        )
-        return {key: (row, static_catalog(key)) for key, row in rows.items()}
-    finally:
-        reset_hermes_home_override(token)
-
-
-def usable_provider_key(value):
-    from hermes_cli.auth import has_usable_secret
-
-    return has_usable_secret(value) and not value.strip().startswith(("${", "op://"))
-
-
-def provider_key_slots(name, endpoint):
-    from hermes_cli.config_secret_refs import endpoint_api_key_env, provider_name_key_env
-
-    return provider_name_key_env(name), endpoint_api_key_env(endpoint) if endpoint else None
-
-
-def pool_fingerprint(value):
-    from agent.credential_persistence import fingerprint_secret_value
-
-    return fingerprint_secret_value(value)
-
-
-@contextlib.contextmanager
-def import_file_lock(home, name):
-    from hermes_cli.config import _CONFIG_LOCK, _env_write_lock
-
-    from hermes_cli.config_backend import CONFIG_MUTATION_LOCK
-
-    if name == "env":
-        with _env_write_lock(home / ".env"):
-            yield
-    else:
-        with CONFIG_MUTATION_LOCK, _CONFIG_LOCK:
-            yield
-
-
-def provider_slot_owners(cfg, slot):
-    from hermes_cli.config_secret_refs import env_reference_owners
-
-    return env_reference_owners(cfg, slot)
-
-
-def parse_provider_files(config_bytes, env_bytes):
-    from hermes_yaml import safe_load
-
-    config = safe_load(config_bytes) or {}
-    if not isinstance(config, dict):
-        raise ValueError("Invalid provider configuration")
-    return config, _env_values(env_bytes)
-
-
-def _env_values(env_bytes) -> dict[str, str]:
-    try:
-        from agent.secret_scope import _decode_env_bytes, _parse_env_text
-    except ImportError:
-        from hermes_cli.dotenv_parser import decode_dotenv_bytes, parse_dotenv_text
-
-        return {name: value for name, value in parse_dotenv_text(decode_dotenv_bytes(env_bytes)) if value is not None}
-    return _parse_env_text(_decode_env_bytes(env_bytes))
-
-
-def provider_env_keys() -> set[str]:
-    """The .env names Hermes's model providers read their API key and endpoint from (``OPENROUTER_API_KEY``...).
-    Messaging bot tokens are not among them."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
-
-    names = {"OPENROUTER_API_KEY"}  # OpenRouter, Hermes's built-in default route, is not in the registry
-    for provider in PROVIDER_REGISTRY.values():
-        names.update(name for name in getattr(provider, "api_key_env_vars", ()) or () if name)
-        if base_url := getattr(provider, "base_url_env_var", None):
-            names.add(base_url)
-    return names
 
 
 def seed_profile_config(staging: Path, defaults: dict) -> bool:
@@ -391,34 +190,22 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
     return True
 
 
-def prepare_profile(staging: Path, *, description: str, soul: str, inherit_providers: bool = True) -> None:
-    """Build a private profile with the same model and sign-in setup as Hermes's profiles.create."""
+def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
+    """Build a private profile without inheriting credentials or a model from the caller."""
     from hermes_cli.config_backend import supports_file_tooling
-    from hermes_cli.profile_provision import inherit_launch_model, mirror_launch_credentials
     from hermes_cli.profiles import _bootstrap_profile_dir, seed_profile_skills
     from hermes_cli.profiles_initialization import finish_profile_layout
 
     if not supports_file_tooling():
         raise ValueError("Creating the studio profile requires Hermes's local file configuration backend.")
-    if inherit_providers:
-        _bootstrap_profile_dir(staging, None)
-    else:
-        _bootstrap_profile_dir(staging, None, seed_model=False)
+    _bootstrap_profile_dir(staging, None, seed_model=False)
     finish_profile_layout(staging, no_skills=True, clone_all=False, description=description, soul=soul)
-    if not inherit_providers:
-        from hermes_cli.profiles import NO_BUNDLED_SKILLS_MARKER
+    from hermes_cli.profiles import NO_BUNDLED_SKILLS_MARKER
 
-        marker = staging / NO_BUNDLED_SKILLS_MARKER
-        if marker.is_symlink() or not marker.is_file():
-            raise ValueError("Hermes could not mark the studio as opted out of bundled skills.")
+    marker = staging / NO_BUNDLED_SKILLS_MARKER
+    if marker.is_symlink() or not marker.is_file():
+        raise ValueError("Hermes could not mark the studio as opted out of bundled skills.")
     seed_profile_skills(staging, quiet=True)
-    if not inherit_providers:
-        return
-
-    mirror_launch_credentials(staging, {}, share_auth=True)
-    # Hermes treats a model it cannot inherit as an optional part of creating the profile.
-    with contextlib.suppress(Exception):
-        inherit_launch_model(staging)
 
 
 def default_soul() -> bytes | None:
@@ -538,32 +325,3 @@ def on_gateway(profile_home: Path, work):
     if "value" not in outcome:
         raise GatewayError("The gateway did not answer in time.")
     return outcome["value"]
-
-
-def provider_manifest(raw):
-    from hermes_yaml import safe_load
-
-    try:
-        data = safe_load(raw)
-    except Exception:
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def registered_plugin_providers(home, folder):
-    """Use Hermes's owner map when available. Older Hermes only identifies plugins by name."""
-    try:
-        from providers import _bound_home_layer, _user_module_name
-        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    except ImportError:
-        return None
-    token = set_hermes_home_override(str(home))
-    try:
-        layer, _, key = _bound_home_layer()
-        owners = getattr(layer, "owner", None)
-        if owners is None:
-            return None
-        module = _user_module_name(folder, key)
-        return {provider for provider, owner in owners.copy().items() if owner == module}
-    finally:
-        reset_hermes_home_override(token)

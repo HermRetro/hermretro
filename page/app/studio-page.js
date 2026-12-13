@@ -41,7 +41,6 @@ import {
   computeSteps,
   FirstRunScreen,
   RepairBanner,
-  useClaudeSignIn,
   useFirstRun,
   useInstall,
   useSetupMemory
@@ -217,7 +216,6 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const optionsFor = String(useValue(activeVisit).id)
   const showingOptions = !gated && optionsOpen
   const reset = useReset(ctx)
-  const claudeSignIn = useClaudeSignIn({ canUseBackend, ready: actionsReady, scope: continuity.metadataScope, onSignedIn: refresh })
   const deviceSoftware = useSendPrompt(ctx, DEVICE_CLI_PROMPT, studioChat(status.data?.doctorTarget?.route ?? null, canOpenPlayer))
 
   const emulator = useStudioEmulator({
@@ -238,6 +236,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     ambientStudio: Boolean(isAmbientStudio),
     draftFocus,
     preparing: preparing ? flow.data : null,
+    setupModel: flow.setupModel,
     ctx: preparing || page === 'build' ? buildCtx : ctx,
     page,
     go,
@@ -366,7 +365,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
             inert: showingOptions || undefined,
             children: [
               jsx(BackgroundLayer, { ctx }, 'background'),
-              broken ? jsx(RepairBanner, { step: broken, profile: status.data?.profile, signIn: claudeSignIn }, 'repair') : null,
+              broken ? jsx(RepairBanner, { step: broken }, 'repair') : null,
               body,
               gated ? null : stage,
               !gated && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,

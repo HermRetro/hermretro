@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { runScenario } from './harness.mjs'
-import { FIRST_RUN, IMAGES, PLAN, SETTINGS, STUDIO, studioMenu } from './options-studio-fixture.mjs'
+import { FIRST_RUN, PLAN, SETTINGS, STUDIO, studioMenu } from './options-studio-fixture.mjs'
 
 const SETTING = 'plugin.hermretro.plugin_setting'
 
@@ -10,17 +10,11 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   scenario.status = answered({ ...complete, ...SETTINGS, hardware_enabled: false })
 
   let first = { ...scenario.firstRun, state: 'ready', image_decision: 'set', snapshot: 's1', operation: 'op1' }
-  let images = IMAGES
   const sent = []
   const parts = []
   scenario.byMethod[FIRST_RUN] = (params = {}) => {
     if (params.action) sent.push(params)
     switch (params.action) {
-      case 'image_options': return { ok: true, selected: { provider: 'fal', model: 'klein' }, providers: images }
-      case 'image_models': return { ok: true, default: 'klein', models: [{ id: 'klein', label: 'Default', price: '' }, { id: 'pro', label: 'Pro', price: '' }] }
-      case 'image_key':
-        images = IMAGES.map(row => (row.id === 'openai' ? { ...row, status: 'ready' } : row))
-        return { ok: true, providers: images }
       case 'retry_install':
         first = { ...first, state: 'ready' }
         return first
@@ -47,7 +41,7 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   })
   check('a repair found while the menu is open shows the game tools in the warning colour', () => {
     assert.deepEqual(rows(), [
-      'Auto update: On', 'Version: 9.9.9', 'Model providers:', 'Image generation: FAL', 'Game tools: Repair', 'Remove downloaded tools:', 'Factory reset:'
+      'Auto update: On', 'Version: 9.9.9', 'Model providers:', 'Image generation:', 'Game tools: Repair', 'Remove downloaded tools:', 'Factory reset:'
     ])
     assert.equal(tone('Game tools'), 'warn')
     assert.equal(tone('Factory reset'), 'danger')
@@ -109,44 +103,9 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   })
 
   await open('Image generation')
-  check('Image generation lists the provider in use, its model and the others', () => {
-    assert.equal(title(), 'Options › Images')
-    assert.deepEqual(rows(), ['FAL: ✓ Ready', 'Model: Default', 'OpenAI: Add key', 'xAI: Add key'])
-  })
-  await point('Model')
-  await press('ArrowRight')
-  check('changing the model saves it', () => {
-    const { provider, model } = sent.at(-1)
-    assert.deepEqual({ action: sentActions().at(-1), provider, model }, { action: 'image_select', provider: 'fal', model: 'pro' })
-    assert.equal(rows()[1], 'Model: Pro')
-  })
-  await press('ArrowDown')
-  await press('ArrowDown')
-  await press('ArrowRight')
-  check('a provider with a key or a sign-in switches between them with the arrows', () => {
-    assert.equal(box().querySelector('.cs-opt-row.on b').textContent, 'xAI')
-    assert.equal(rows()[3], 'xAI: Sign in')
-    assert.ok(!dialog(), 'no dialog')
-  })
-  await press('Enter')
-  check('Enter on Sign in opens Hermes accounts', () => {
-    assert.equal(scenario.navigations.at(-1), '/settings?tab=providers')
-    assert.ok(!dialog(), 'no key dialog')
-  })
-  await enter('OpenAI')
-  const key = () => dialog().querySelector('input[type=password]')
-  check('Add key opens the existing key form', () => {
-    assert.equal(key().getAttribute('aria-label'), 'OPENAI_API_KEY')
-  })
-  await typeInto(key(), 'sk-test')
-  await act(async () => { key().form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })) })
-  await settle(60)
-  check('the key goes through the existing image_key call and the provider is then used', () => {
-    const saved = sent.find(params => params.action === 'image_key')
-    assert.deepEqual({ provider: saved.provider, name: saved.name, value: saved.value }, { provider: 'openai', name: 'OPENAI_API_KEY', value: 'sk-test' })
-    const { provider, model } = sent.findLast(params => params.action === 'image_select')
-    assert.deepEqual({ provider, model }, { provider: 'openai', model: 'klein' })
-    assert.ok(!dialog(), 'no dialog')
+  check('Image generation is owned by Hermes and bound to the studio', () => {
+    assert.equal(doc.querySelector('[data-toolset="image_gen"]').dataset.profile, 'hermretro')
+    assert.ok(!sentActions().some(name => name.startsWith('image_')))
   })
   await press('Escape')
 

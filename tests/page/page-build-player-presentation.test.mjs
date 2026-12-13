@@ -19,7 +19,8 @@ async function presentPendingGame({ act, answered, buildScenario, check, emit, m
   const named = name => (historyOnly ? `${name} (its presentation only in history)` : name)
   buildScenario()
   scenario.games = answered({ games: [otherGame], pending: [], device })
-  scenario.byMethod['session.create'] = { session_id: runtime, stored_session_id: stored, messages: [] }
+  scenario.models = { data: { provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] } }
+  scenario.byMethod['session.create'] = info => ({ info, session_id: runtime, stored_session_id: stored, messages: [] })
   scenario.byMethod['plugin.hermretro.build'] = historyOnly ? { ok: true } : { ok: true, pending: { storedId: stored, name: null, createdAt: 100 } }
   let cursorAvailable = false
   if (historyOnly) {
@@ -97,7 +98,8 @@ async function presentOnFirstEdit({ act, answered, buildScenario, check, click, 
   const runtime = `rt-of-${stored}`
   buildScenario({ selected: game.id })
   scenario.games = answered({ games: [game] })
-  scenario.byMethod['session.create'] = { session_id: runtime, stored_session_id: stored, messages: [] }
+  scenario.models = { data: { provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] } }
+  scenario.byMethod['session.create'] = info => ({ info, session_id: runtime, stored_session_id: stored, messages: [] })
   scenario.byMethod['plugin.hermretro.build'] = { ok: true }
   scenario.byMethod['prompt.submit'] = () => {
     emit(presentation(game, runtime, 102))

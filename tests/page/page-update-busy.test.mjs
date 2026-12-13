@@ -5,6 +5,8 @@ import { localStudioRoute } from './update-route-fixture.mjs'
 
 await runScenario(async ({ act, dom, scenario, root, render, settle, click, button, check, shows, tab, typeInto, answered, status, doctor, installAnswer, holdTimers }) => {
   localStudioRoute(scenario)
+  scenario.models = { data: { provider: 'example', model: 'Example 1',
+    providers: [{ slug: 'example', name: 'Example', authenticated: true, models: ['Example 1'] }] } }
   const document = dom.window.document
   scenario.byMethod['plugin.hermretro.install'] = () => installAnswer({ state: 'idle' }).data
   const chip = () => document.querySelector('.cs-upd-chip')

@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import stat
 import subprocess
 import tempfile
@@ -22,7 +21,6 @@ from ...system import file_identity, paths
 from ...system.profiles import STUDIO_PROFILE, is_studio, profile_name  # noqa: F401 - is_studio: callers read it here
 from ...toolchain import first_run_store
 from . import profile_publication, studio_settings
-from ..providers import claude_login, provider_sync
 from .studio_settings import COMPACT_AT_TOKENS, DISABLED_TOOLSETS, MARKER
 
 DESCRIPTION = "hermretro: Game Boy Color development for the ModRetro Chromatic"
@@ -170,7 +168,6 @@ def describe(home: Path, target: Path | None = None) -> dict:
                 "exists": True,
                 "installed": True,
                 "ours": True,
-                "claude_login": claude_login.state(home),
             },
         }
     target = target or studio_dir()
@@ -189,27 +186,8 @@ def describe(home: Path, target: Path | None = None) -> dict:
             # Someone else's profile has the name: finishing it would be refused (NAME_TAKEN), so the page says so
             # before it downloads anything.
             "conflict": exists and not resumable and (deleted or (not ours and not _has_plugin(target))),
-            "claude_login": claude_login.state(target) if exists and not deleted and is_finished(target) else None,
         },
     }
-
-
-def provider_plugins(home: Path, enabled: list[str]) -> list[Path]:
-    """Without them the new profile could not use the model the user works with."""
-    found = []
-    for name in enabled:
-        folder = home / "plugins" / str(name)
-        try:
-            manifest = (folder / "plugin.yaml").read_text(encoding="utf-8")
-        except OSError:
-            continue
-        if re.search(r"^kind:\s*[\"']?model-provider[\"']?\s*$", manifest, re.MULTILINE):
-            found.append(folder)
-    return found
-
-
-def _enabled_plugins() -> list[str]:
-    return hermes_api.enabled_plugins()
 
 
 def _link(source: Path, destination: Path) -> str:
@@ -242,33 +220,6 @@ def _target_is_gone(link: Path) -> bool:
     except FileNotFoundError:
         return True
     return False
-
-
-def link_providers(home: Path, target: Path, enabled: list[str], run, *, check=lambda: None) -> list[str]:
-    """A copy Hermes installed into the studio profile on its own drifts from the installing profile's version, so it
-    is replaced by the link, keeping the studio's own settings for it (removing a plugin drops them)."""
-    providers = []
-    for folder in provider_plugins(home, enabled):
-        check()
-        destination = target / "plugins" / folder.name
-        if _link(folder, destination) == "own copy" and _installed_by_hermes(target, folder.name):
-            entry = ((hermes_api.read_profile_config(target).get("plugins") or {}).get("entries") or {}).get(
-                folder.name
-            )
-            run("plugins", "remove", folder.name)
-            _link(folder, destination)
-            if entry:
-                run("config", "set", f"plugins.entries.{folder.name}", json.dumps(entry))
-        providers.append(folder.name)
-    return providers
-
-
-def _installed_by_hermes(profile_home: Path, name: str) -> bool:
-    try:
-        installed = json.loads((profile_home / "plugins" / ".install-metadata.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(installed, dict) and name in installed
 
 
 def run_hermes(target: Path, *arguments: str) -> None:
@@ -325,9 +276,7 @@ def finish(home: Path, **options) -> dict:
         flight["done"].set()
 
 
-def _finish(
-    home: Path, *, target: Path | None = None, enabled: list[str] | None = None, run=run_hermes, create: bool = False
-) -> dict:
+def _finish(home: Path, *, target: Path | None = None, run=run_hermes, create: bool = False) -> dict:
     if profile_name(home) == STUDIO_PROFILE:
         return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
     target = target or studio_dir()
@@ -342,9 +291,7 @@ def _finish(
             if not create:
                 profile_publication.require_entry(pinned, profiles, expected)
 
-            return _finish_locked(
-                home, pinned, enabled, commands_in_profile(target.parent, profiles, run), create, profiles
-            )
+            return _finish_locked(home, pinned, commands_in_profile(target.parent, profiles, run), create, profiles)
     except FileExistsError:
         raise _name_taken() from None
 
@@ -358,9 +305,7 @@ def commands_in_profile(parent, profiles, run):
     return run_in_profile
 
 
-def _finish_locked(
-    home: Path, target: Path, enabled: list[str] | None, run, create: bool, profiles: int, *, sync_providers=True
-) -> dict:
+def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -> dict:
     expected = profile_publication.profile_entry(target, profiles)
     deleted = profile_publication.Tombstone(target, profiles)
     if expected is not None and not stat.S_ISDIR(expected.st_mode):
@@ -388,7 +333,7 @@ def _finish_locked(
     if not exists:
         if not create:
             raise _not_created()
-        return _create(home, target, enabled, run, profiles, deleted)
+        return _create(home, target, run, profiles, deleted)
 
     ready = is_finished(target)
     if deleted.identity is not None:
@@ -415,11 +360,9 @@ def _finish_locked(
             return _configure(
                 home,
                 target,
-                enabled,
                 run,
                 workspace=(target / WORKSPACE).resolve(),
                 check=check,
-                sync_providers=sync_providers,
             )
         finally:
             # Every CLI subprocess can seed Hermes's own SOUL while initializing its home.
@@ -444,7 +387,6 @@ def _name_taken() -> StudioProfileError:
 def _create(
     home: Path,
     target: Path,
-    enabled: list[str] | None,
     run,
     profiles: int,
     deleted: profile_publication.Tombstone,
@@ -459,14 +401,12 @@ def _create(
     # together so a retry can tell a cleared setting from an unseeded one.
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=f".{target.name}-") as directory:
         staging = Path(directory)
-        options = {"inherit_providers": False} if session else {}
         hermes_api.prepare_profile(
             staging,
             description=DESCRIPTION,
             soul=SOUL_FILE.read_text(encoding="utf-8"),
-            **options,
         )
-        answer = _configure(home, staging, enabled, run, workspace=workspace, session=session)
+        answer = _configure(home, staging, run, workspace=workspace, session=session)
         deleted.record(staging)
         (publish or profile_publication.publish)(staging, target, expected, profiles, deleted)
     hermes_api.notify_profile_created(target)
@@ -476,13 +416,11 @@ def _create(
 def _configure(
     home: Path,
     target: Path,
-    enabled: list[str] | None,
     run,
     *,
     workspace: Path,
     check=lambda: None,
     session=None,
-    sync_providers=True,
 ) -> dict:
     def configure(*args):
         check()
@@ -494,24 +432,7 @@ def _configure(
     # Only _create supplies an explicit session. A repair can recover a session from its marker.
     fresh = bool(session and not finished)
     session = session or (finished or {}).get("setup_session")
-    sync_providers = sync_providers and not session
-    providers = (
-        []
-        if not sync_providers
-        else link_providers(
-            home,
-            target,
-            _enabled_plugins() if enabled is None else enabled,
-            configure,
-            check=check,
-        )
-    )
-    for name in (paths.PLUGIN_ID, *providers):
-        configure("plugins", "enable", name)
-    synced = {}
-    if sync_providers:
-        with provider_sync.lock:
-            synced = provider_sync.sync(home, target, configure, plugins=providers)
+    configure("plugins", "enable", paths.PLUGIN_ID)
     # A finished profile keeps its own toolset and workspace choices during repair.
     set_toolsets = studio_settings.toolsets_are_the_plugins(hermes_api.read_profile_config(target), finished)
     if fresh:
@@ -580,8 +501,6 @@ def _configure(
         "ok": True,
         "profile": STUDIO_PROFILE,
         "plugin": plugin,
-        "providers": providers,
-        "provider_sync": synced,
         "disabled_toolsets": list(DISABLED_TOOLSETS),
         "soul_written": write_soul,
         "workspace": str(workspace),

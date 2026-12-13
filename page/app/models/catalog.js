@@ -81,6 +81,7 @@ export function catalogRead(client, queryKey, from, read) {
 
       return {
         answer: keepModels(held.answer, answer),
+        latest: answer,
         source,
         since: early ? held.since : Date.now(),
         first: early ? held.first : waiting ? null : answer

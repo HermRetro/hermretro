@@ -1,9 +1,8 @@
 // `model.options` lists providers without calling a model: nothing is billed to find out.
 import { Button, Codicon, host, jsx, jsxs } from '#sdk'
-import { AGENT, STUDIO_PROFILE } from '#app/ids.js'
+import { studioConnection } from '#app/routing.js'
+import { AGENT, STUDIO_PROFILE, providerSettings } from '#app/ids.js'
 import { useModelOptions } from '#app/models/options.js'
-
-export const PROVIDERS_HREF = '/settings?tab=providers'
 
 export function noProviderReady(data) {
   return Boolean(data && Array.isArray(data.providers) && !data.providers.some(item => item?.authenticated && Array.isArray(item.models) && item.models.length))
@@ -35,7 +34,7 @@ export function ProviderNotice({ openedAt }) {
         ]
       }),
       jsxs(Button, {
-        onClick: () => host.navigate?.(PROVIDERS_HREF),
+        onClick: () => host.navigate?.(providerSettings('accounts', undefined, studioConnection())),
         size: 'sm',
         variant: 'outline',
         children: [jsx(Codicon, { name: 'settings-gear', size: 14 }), 'Open provider settings']

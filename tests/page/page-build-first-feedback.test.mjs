@@ -12,7 +12,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, moun
   scenario.games = answered({ games: [game] })
   scenario.player = { isPending: true, isFetching: true }
   const stored = 'st-fresh-feedback'
-  scenario.byMethod['session.create'] = { session_id: 'rt-of-' + stored, stored_session_id: stored, messages: [] }
+  scenario.models = { data: { provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] } }
+  scenario.byMethod['session.create'] = info => ({ info, session_id: 'rt-of-' + stored, stored_session_id: stored, messages: [] })
   scenario.byMethod['session.resume'] = resumeConversation()
   scenario.byMethod['plugin.hermretro.presentations'] = { ok: true, now: 98, presentations: [] }
   scenario.byMethod['plugin.hermretro.build'] = () => {

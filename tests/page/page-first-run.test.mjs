@@ -5,28 +5,31 @@ import { runScenario } from './harness.mjs'
 await runScenario(async ({ scenario, answered, complete, doctor, render, click, check, shows, hides, nav, settle, holdTimers, act, dom }) => {
   let state = 'welcome', profile = 'missing', decision = null, admitted = false, install = 'idle'
   const methods = []
-  let opening = null, searchFails = true, lag = 0
+  let searchFails = true
   scenario.status = answered(complete)
   scenario.doctor = answered(doctor([]))
   const project = () => ({ ok: true, state, studio_route: profile === 'owned', profile_state: profile, installation: 'installation',
     manifest: { bytes: 62145617, disk_bytes: 210000000 }, completed: state === 'ready', admitted,
-    provider_decision: lag-- > 0 ? 'pending' : decision, session: state === 'welcome' ? null : 'session', snapshot: 'snapshot', operation: 'run' })
-  const sources = ['One', 'Two', 'Three'].map(label => ({ label, provider: label, sources: [
-    { id: label, profile: 'default', kind: 'api_key', models: [] }] }))
-  scenario.byMethod['plugin.hermretro.status'] = { ok: true, restart_needed: false }
+    provider_decision: decision, session: state === 'welcome' ? null : 'session', snapshot: 'snapshot', operation: 'run' })
+  scenario.byMethod['model.options'] = () => {
+    if (searchFails) throw new Error('Catalog offline')
+    return { providers: [{ slug: 'arbitrary-plugin', name: 'Studio Relay', authenticated: true, models: ['relay-model'] }] }
+  }
+  scenario.byMethod['plugin.hermretro.status'] = params => {
+    assert.equal(params.sync, false)
+    return { ok: true, restart_needed: false }
+  }
   scenario.byMethod['plugin.hermretro.first_run'] = async params => {
     const action = params.action ?? 'status'
     methods.push(action)
     if (action === 'begin') { state = 'installing'; decision = 'pending' }
     if (action === 'profile') profile = 'owned'
     if (action === 'install') { admitted = true; install = 'running'; return { ok: true, install: { state: install, run_id: 'run' } } }
-    if (action === 'manage_providers') { await opening?.promise; return { ...project(), visit: 'v1' } }
-    if (action === 'discover_providers') {
-      assert.equal(params.visit, 'v1')
-      if (searchFails) { searchFails = false; return { ok: false, code: 'INVENTORY_UNAVAILABLE', error: 'Hermes could not read the provider list.' } }
-      return { ok: true, providers: sources }
+    if (action === 'finish_models') {
+      assert.deepEqual(Object.keys(params).sort(), ['action', 'operation', 'session', 'snapshot'])
+      decision = 'skipped'
+      throw new Error('Lost setup acknowledgement')
     }
-    if (action === 'import_providers') { assert.deepEqual([params.visit, params.sources], ['v1', ['Two']]); decision = 'imported'; lag = 1; return { ok: true } }
     if (action === 'verify') {
       state = 'ready'
       throw new Error('Verification acknowledgement lost')
@@ -41,54 +44,37 @@ await runScenario(async ({ scenario, answered, complete, doctor, render, click, 
     shows('Game tools'); shows('62.1 MB'); shows('210 MB')
     assert.ok(!scenario.calls.some(call => ['plugin.hermretro.doctor', 'plugin.hermretro.install'].includes(call[1])))
   })
-  let release
-  opening = { promise: new Promise(resolve => { release = resolve }) }
-  const skip = () => [...dom.window.document.querySelectorAll('.cs-fr-actions button')].find(node => node.textContent === 'Skip for now')
-  await click('Setup HermRetro')
-  await settle()
-  check('Skip waits for the provider visit to open', () => assert.equal(skip().disabled, true))
-  release()
-  await settle(40)
-  check('once the visit opens, Skip works even when the provider search failed', () => {
-    shows('Hermes could not read the provider list.')
-    assert.equal(skip().disabled, false)
-  })
-  await click('Refresh')
-  await settle(40)
-  check('profile publication and tool installation follow a single Begin', () => {
-    assert.equal(methods.filter(a => a === 'begin').length, 1)
-    assert.ok(methods.includes('profile'))
-    assert.ok(methods.includes('install')); shows('3 found'); assert.equal(nav(), null)
-  })
-  const rows = () => [...dom.window.document.querySelectorAll('.cs-fr-row')]
-  const second = rows()[1]
-  await act(async () => second.querySelector('button').click())
-  check('selecting a discovered provider preserves the row and its position', () => {
-    assert.ok(rows()[1] === second)
-    assert.equal(second.querySelector('button').getAttribute('aria-pressed'), 'true')
-  })
   const clock = holdTimers(1500)
+  await click('Setup HermRetro')
+  await settle(40)
+  check('model discovery failure can be skipped or retried', () => {
+    for (const action of ['begin', 'profile', 'install']) assert.equal(methods.filter(item => item === action).length, 1)
+    shows('Catalog offline')
+    shows('Skip for now')
+  })
+  searchFails = false
+  await click('Refresh models')
+  await settle()
+  shows('Studio Relay')
+  await click('High')
+  await click('Use for new games')
+  await settle()
+  await clock.fire()
+  await settle()
+  check('early Build shows the model selected during this setup', () => shows('relay-model · high'))
   install = 'done'
-  await click('Import 1 provider')
+  await clock.fire()
   await settle()
-  check('a picker whose visit has ended offers no more actions while setup reads its decision', () => {
-    assert.equal(skip().disabled, true)
-    assert.equal(methods.filter(a => a === 'skip_providers').length, 0)
+  check('only a model preference is saved and setup verifies', () => {
+    assert.deepEqual(scenario.storage.buildModel, { provider: 'arbitrary-plugin', model: 'relay-model', effort: 'high' })
+    assert.ok(methods.includes('verify'))
+    assert.ok(!methods.some(method => /provider|image|sign_in/.test(method)))
   })
   await clock.fire()
-  check('the next setup poll reads the import and sends the verification', () => assert.equal(methods.at(-1), 'verify'))
-  await clock.fire()
-  check('a lost verification reply recovers from passive status without repeating the probe', () => {
-    assert.deepEqual(methods.slice(methods.indexOf('verify')), ['verify', 'status'])
-  })
-  check('the provider step opens its own visit, imports with it and skips nothing after', () => {
-    assert.equal(methods.filter(a => a === 'manage_providers').length, 2)
-    assert.ok(!methods.includes('skip_providers'))
-  })
   await settle()
-  check('verified setup opens the real New Game composer without another timer', () => {
+  check('a lost verification reply recovers without repeating the probe', () => {
+    assert.equal(methods.filter(action => action === 'verify').length, 1)
     assert.ok(nav())
     assert.ok(dom.window.document.querySelector('.cs-b-new textarea'))
-    hides('HermRetro is ready')
   })
 })

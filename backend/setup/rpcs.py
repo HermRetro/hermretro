@@ -15,7 +15,6 @@ from ..toolchain import (
 )
 from . import downloads, first_run, page_art, plugin_settings, releases
 from .profile import studio_profile
-from .providers import claude_login, studio_providers
 from .broker_stop import broker_stopped
 
 logger = host.logger
@@ -103,10 +102,6 @@ def rpc_status(ctx):
                 # The files changed since it loaded them, or it loaded them across a change to the engine.
                 "restart_needed": restart,
             }
-            # Each look at Setup brings the studio profile up to date with the installing profile's providers; a
-            # caller that only reads (`sync: false`, the benchmark's check) writes nothing.
-            if (params or {}).get("sync", True) is not False:
-                studio_providers.sync_soon(host.profile_home())
             return answer
         except Exception as error:
             logger.exception("hermretro status failed")
@@ -203,20 +198,6 @@ def rpc_studio_profile(ctx):
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
 
     return finish
-
-
-@rpc("studio_claude_sign_in")
-def rpc_studio_claude_sign_in(ctx):
-    def sign_in(params, **_kwargs):
-        try:
-            return studio_providers.sign_in_to_claude(host.profile_home())
-        except (studio_profile.StudioProfileError, claude_login.SignInError) as error:
-            return {"ok": False, "code": error.code, "error": str(error)}
-        except Exception as error:
-            logger.exception("hermretro Claude sign-in failed")
-            return {"ok": False, "error": f"{type(error).__name__}: {error}"}
-
-    return sign_in
 
 
 _START_WINDOW = 60.0

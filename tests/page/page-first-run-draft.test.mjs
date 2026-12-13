@@ -5,6 +5,8 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   buildScenario({ selected: 'old' })
   scenario.storage.page = 'games'
   scenario.storage.buildModel = { provider: 'example', model: 'Example 1', effort: 'high' }
+  scenario.models = { data: { provider: 'example', model: 'Example 1',
+    providers: [{ slug: 'example', name: 'Example', authenticated: true, models: ['Example 1'] }] } }
   const clock = holdTimers()
   const sent = []
   let pausedParts = {
@@ -23,8 +25,8 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
     }
     if (params.action === 'verify') verified = true
     return { ok: true, state: verified ? 'ready' : 'installing', studio_route: true, completed: verified,
-      profile_state: 'owned', session: 'fresh', operation, admitted: true, provider_decision: 'imported',
-      provider_ids: ['example'], image_decision: 'set', installation: 'install', snapshot: 'snapshot' }
+      profile_state: 'owned', session: 'fresh', operation, admitted: true, provider_decision: 'skipped',
+      image_decision: 'skipped', installation: 'install', snapshot: 'snapshot' }
   }
   scenario.byMethod['plugin.hermretro.install'] = params => {
     if (params.action === 'cancel') {
@@ -46,8 +48,8 @@ await runScenario(async ({ scenario, render, check, buildScenario, typeInto, key
   await typeInto(field(), idea)
   await click('Plan first')
   await key('keydown', 'Enter', field())
-  check('early Build keeps the selected model, saves the draft and cannot submit', () => {
-    shows('Example 1 · high')
+  check('after Skip early Build hides the previous studio’s model, saves the draft and cannot submit', () => {
+    hides('Example 1')
     assert.ok(doc.querySelector('.cs-b-send').disabled)
     assert.ok([...doc.querySelectorAll('.cs-seg button')].find(b => b.textContent === 'Games').disabled)
     assert.deepEqual(Object.entries(scenario.storage).find(([name]) => name.startsWith('buildNewGame:'))?.[1], { idea, plan: true })

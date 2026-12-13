@@ -50,7 +50,7 @@ await runScenario(async ({ act, answered, complete, doctor, host, scenario, sett
   }
   scenario.requestProfileHook = (route, method, params) => {
     if (method === statusRpc) {
-      if (route === deleted && params.sync !== false && holdOldRequest) {
+      if (route === deleted && params.sync === false && holdOldRequest) {
         oldRequestStarted.resolve()
         return oldReply.promise
       }
@@ -203,7 +203,7 @@ await runScenario(async ({ act, answered, complete, doctor, host, scenario, sett
     let deletedReads = 0
     let survivorReads = 0
     scenario.requestProfileHook = (route, method, params) => {
-      if (method === statusRpc && params.sync !== false) {
+      if (method === statusRpc && params.sync === false) {
         if (route === deleted) {
           if (++deletedReads > 1) return unavailable()
           probeStarted.resolve()
