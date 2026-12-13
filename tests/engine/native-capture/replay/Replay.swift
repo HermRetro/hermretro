@@ -50,19 +50,48 @@ enum Replay {
         do {
             let args = CommandLine.arguments
             if args.count == 2 && args[1] == "--fixture" {
+                let cycle = Analysis.samples(Array(repeating: "game", count: 2048))
+                guard Set(cycle.map { $0 % 30 }).count == 30,
+                      [30, 60, 120].allSatisfy({ step in
+                          let hits = cycle.filter { $0 % step == 0 }.count
+                          return hits > 0 && hits < 5
+                      }),
+                      Analysis.samples(["a", "b", "a"]) == [0, 1, 2] else { throw Failure.invalid }
                 try checkGroupedFrames()
                 try checkLabSync()
                 try fixture()
                 return
             }
-            guard args.count == 3, let count = Int(args[1]), let duration = Int(args[2]) else { throw Failure.invalid }
+            let count: Int, duration: Int, profile: ReplayProfile?
+            if args.dropFirst().first == "--mixed" {
+                profile = try ReplayProfile(Array(args.dropFirst(2)))
+                count = 840
+                duration = 14_000
+                let archive = FrameArchive()
+                let source = Source(scene: .mixed, width: 320, yuv: true)
+                var hash = SHA256()
+                for i in 0..<count {
+                    try autoreleasepool { try archive.append(source.make(i, hash: &hash)) }
+                }
+            } else {
+                guard args.count == 3 || args.count == 6, let frames = Int(args[1]), let ms = Int(args[2])
+                else { throw Failure.invalid }
+                count = frames
+                duration = ms
+                profile = args.count == 6 ? try ReplayProfile(Array(args.suffix(3))) : nil
+            }
             let input = try ReplayInput(count: count, durationMs: duration)
-            let baseline = try await trial(input, duration, CoreImageRenderer(rec709: true))
-            let accelerated = try await trial(input, duration, AccelerateRenderer())
-            let result: Message = ["inputSHA256": input.digest, "frames": count, "matrix": input.color.matrix,
+            let samples = Analysis.samples(input.scenes)
+            let baseline = try await trial(input, duration, profile, samples) { CoreImageRenderer(rec709: true) }
+            let accelerated = try await trial(input, duration, profile, samples) { AccelerateRenderer() }
+            var result: Message = ["inputSHA256": input.digest, "frames": count, "matrix": input.color.matrix,
                                    "transfer": input.color.transfer, "primaries": input.color.primaries,
                                    "chroma": input.color.chroma ?? "unspecified",
                                    "coreImage": baseline, "accelerate": accelerated]
+            if let profile {
+                result["profile"] = ["maxKeyFrameInterval": profile.interval, "bitrate": profile.bitrate,
+                                     "requireHardware": profile.hardware] as Message
+            }
             FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result, options: .sortedKeys))
         } catch {
             FileHandle.standardError.write(Data("Replay failed: \(error)\n".utf8))
@@ -70,14 +99,19 @@ enum Replay {
         }
     }
 
-    static func trial(_ input: ReplayInput, _ duration: Int, _ renderer: MovieRenderer) async throws -> Message {
+    static func trial(_ input: ReplayInput, _ duration: Int, _ profile: ReplayProfile?, _ samples: Set<Int>,
+                      makeRenderer: () -> MovieRenderer) async throws -> Message {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(uuid() + ".mp4")
         defer { try? FileManager.default.removeItem(at: url) }
+        let renderer = ReplayRenderer(makeRenderer(), profile, samples)
+        let usage = Usage()
         let encoder = try Encoder(input, url, duration, renderer)
         try await encoder.encode()
-        let accelerated = renderer as? AccelerateRenderer
+        let resources = usage.report()
+        let accelerated = renderer.base as? AccelerateRenderer
         try accelerated?.requireConversions(input.times.count)
-        var report = try await Analysis(input: input, asset: AVURLAsset(url: url)).read()
+        var report = try await Analysis(input: input, asset: AVURLAsset(url: url)).read(renderer, inspector: makeRenderer())
+        report["encodeResources"] = resources
         report["acceleratedFrames"] = accelerated?.converted ?? 0
         report["fallbackFrames"] = accelerated?.fallbackFrames ?? 0
         return report

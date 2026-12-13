@@ -1,11 +1,21 @@
 import AVFoundation
 
-private struct SceneMetrics {
+private struct Metrics {
     var frames = 0, bytes = 0, sampled = 0
-    var fidelity = PixelFidelity()
+    var decoded = PixelFidelity(), rendered = PixelFidelity()
+
+    mutating func include(_ output: PixelFidelity, _ input: PixelFidelity) {
+        decoded.include(output)
+        rendered.include(input)
+        sampled += 1
+    }
+
     var report: Message {
         var value: Message = ["frames": frames, "videoBytes": bytes, "sampled": sampled]
-        if sampled > 0 { value["decoded"] = fidelity.report }
+        if sampled > 0 {
+            value["decoded"] = decoded.report
+            value["rendered"] = rendered.report
+        }
         return value
     }
 }
@@ -14,23 +24,35 @@ struct Analysis {
     let input: ReplayInput
     let asset: AVAsset
 
-    func read() async throws -> Message {
+    // Move through all 30 offsets instead of always sampling the GOP boundary.
+    // Source labels alone determine the extra samples, even for very short scenes.
+    static func samples(_ scenes: [String]) -> Set<Int> {
+        var seen = Set<String>(), indices = Set<Int>()
+        for (i, scene) in scenes.enumerated() {
+            if seen.insert(scene).inserted || i == scenes.count - 1 || i % 30 == (i / 30 * 7) % 30 {
+                indices.insert(i)
+            }
+        }
+        return indices
+    }
+
+    func read(_ writer: ReplayRenderer, inspector: MovieRenderer) async throws -> Message {
         guard let track = try await asset.loadTracks(withMediaType: .video).first,
               let format = try await track.load(.formatDescriptions).first,
               format.mediaSubType.rawValue == kCMVideoCodecType_H264,
               format.dimensions.width == 2560, format.dimensions.height == 2304 else { throw Failure.encoding }
         try CaptureColor.verifyOutput(format)
-        var scenes = [String: SceneMetrics]()
+        var scenes = [String: Metrics]()
+        var classes = ["sync": Metrics(), "nonSync": Metrics()]
         let reader = TrackReader(asset: asset)
         let (sizes, keyframes) = try reader.videoPackets(track, expected: input.times.count)
-        for (scene, bytes) in zip(input.scenes, sizes) {
-            scenes[scene, default: SceneMetrics()].frames += 1
-            scenes[scene]?.bytes += bytes
-        }
-        var total = PixelFidelity(), maxDelta = 0.0, last = -1.0, sampled = 0
+        let sync = Set(keyframes)
+        var total = Metrics(), maxDelta = 0.0, last = -1.0
         let scale = try await track.load(.naturalTimeScale)
         guard scale > 0 else { throw Failure.encoding }
         let settings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        let scaled = try surface(2560, 2304)
+        var times = [CMTime]()
         let decoded = try reader.read(track, settings: settings) { sample, i in
             guard i < input.times.count, sample.numSamples == 1 else { throw Failure.encoding }
             let time = sample.presentationTimeStamp.seconds
@@ -38,21 +60,37 @@ struct Analysis {
             guard time > last, delta <= min(0.002, 1 / Double(scale)) + 1e-7,
                   let buffer = sample.imageBuffer else { throw Failure("REPLAY_TIMING", "Frame \(i) is out of sequence.") }
             last = time
+            times.append(sample.presentationTimeStamp)
             maxDelta = max(maxDelta, delta)
-            let scene = input.scenes[i]
-            if i % 30 == 0 || i == sizes.count-1 || scenes[scene]?.sampled == 0 {
+            let scene = input.scenes[i], kind = sync.contains(i) ? "sync" : "nonSync"
+            scenes[scene, default: Metrics()].frames += 1
+            scenes[scene]?.bytes += sizes[i]
+            classes[kind]?.frames += 1
+            classes[kind]?.bytes += sizes[i]
+            if writer.indices.contains(i) {
                 let reference = ReferencePixels(input, i)
-                var frame = PixelFidelity()
-                try frame.measure(buffer, source: reference, index: i)
-                total.include(frame)
-                scenes[scene]?.fidelity.include(frame)
-                scenes[scene]?.sampled += 1
-                sampled += 1
+                try inspector.render(input.frame(i), into: scaled)
+                guard try ReplayRenderer.digest(scaled) == writer.digests[i] else {
+                    throw Failure("REPLAY_RENDER", "Writer input differed at frame \(i).")
+                }
+                var frame = PixelFidelity(), rendered = PixelFidelity()
+                try frame.measure(buffer, source: reference, index: i, rendered: scaled)
+                try rendered.measure(scaled, source: reference, index: i)
+                total.include(frame, rendered)
+                scenes[scene]?.include(frame, rendered)
+                classes[kind]?.include(frame, rendered)
             }
         }
-        guard decoded == input.times.count else { throw Failure.encoding }
-        return ["frameBytes": sizes, "keyframes": keyframes, "videoBytes": sizes.reduce(0,+),
-                "maxTimestampErrorMs": maxDelta*1000,
-                "sampled": sampled, "decoded": total.report, "scenes": scenes.mapValues { $0.report }]
+        guard decoded == input.times.count, total.sampled == writer.indices.count else { throw Failure.encoding }
+        try (inspector as? AccelerateRenderer)?.requireConversions(total.sampled)
+        var result: Message = ["frameBytes": sizes, "keyframes": keyframes, "videoBytes": sizes.reduce(0,+),
+                               "maxTimestampErrorMs": maxDelta*1000, "sampled": total.sampled,
+                               "sampleIndices": writer.indices.sorted(), "frameClasses": classes.mapValues { $0.report },
+                               "decoded": total.decoded.report, "rendered": total.rendered.report,
+                               "scenes": scenes.mapValues { $0.report }]
+        if writer.profile != nil {
+            result["seek"] = try reader.seeks(track, settings: settings, times: times)
+        }
+        return result
     }
 }

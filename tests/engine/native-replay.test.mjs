@@ -43,9 +43,37 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         stdio: ["ignore", "pipe", "pipe", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" }, timeout: 30000,
       });
       run("--fixture");
+      assert.throws(() => run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
+      assert.throws(() => run("12", "1000", "60", "0", "auto"), /Replay failed/);
+      assert.throws(() => run("12", "1000", "60", "8000000", "other"), /Replay failed/);
+      // Make the final packed pair ambiguous. Accelerate must reject fallback
+      // after encoding, remove both movies and permit a clean retry on the same fd.
+      const last = (await file.stat()).size - 1;
+      const luma = Buffer.alloc(1);
+      await file.read(luma, 0, 1, last);
+      await file.write(Buffer.from([luma[0] ^ 1]), 0, 1, last);
+      assert.throws(() => run("12", "1000"), /Replay failed/);
+      assert.deepEqual(await readdir(root), ["offline"]);
+      await file.write(luma, 0, 1, last);
       const result = JSON.parse(run("12", "1000"));
+      assert.equal(result.profile, undefined);
       for (const trial of [result.accelerate, result.coreImage]) {
         assert.equal(trial.frameBytes.length, 12);
+        assert.deepEqual(trial.sampleIndices, [0, 5, 11]);
+        assert.equal(trial.sampled, trial.sampleIndices.length);
+        assert.ok(trial.encodeResources.wallMs > 0);
+        assert.equal(trial.seek, undefined);
+        const { sync, nonSync } = trial.frameClasses;
+        assert.equal(sync.frames, trial.keyframes.length);
+        assert.equal(sync.frames + nonSync.frames, 12);
+        assert.equal(sync.videoBytes, trial.keyframes.reduce((sum, i) => sum + trial.frameBytes[i], 0));
+        assert.equal(sync.videoBytes + nonSync.videoBytes, trial.videoBytes);
+        assert.equal(sync.sampled, trial.sampleIndices.filter((i) => trial.keyframes.includes(i)).length);
+        assert.equal(sync.sampled + nonSync.sampled, trial.sampled);
+        for (const group of [sync, nonSync]) {
+          assert.equal(Boolean(group.decoded), group.sampled > 0);
+          assert.equal(Boolean(group.rendered), group.sampled > 0);
+        }
         assert.equal(trial.scenes.scroll.frames, 5);
         assert.equal(trial.scenes.game.frames, 7);
         assert.equal(trial.keyframes[0], 0);
@@ -55,6 +83,8 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         assert.ok(Math.abs(trial.decoded.rgbRMSE ** 2 * trial.sampled - expected) < 1e-6);
         assert.equal(trial.decoded.differentPixels, scroll.decoded.differentPixels + game.decoded.differentPixels);
         const peak = trial.decoded.peakLocation;
+        assert.equal(peak.renderDelta + peak.decodeDelta, peak.delta);
+        assert.ok(Math.abs(peak.renderDelta) <= trial.rendered.maxChannelError);
         assert.equal(Math.abs(peak.delta), trial.decoded.maxChannelError);
         assert.ok(peak.x >= 0 && peak.x < 2560 && peak.y >= 0 && peak.y < 2304);
         assert.ok(["R", "G", "B"].includes(peak.channel));
@@ -64,7 +94,19 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       }
       assert.equal(result.accelerate.acceleratedFrames, 12);
       assert.equal(result.accelerate.fallbackFrames, 0);
-      await file.truncate((await file.stat()).size - 1);
+      const tuned = JSON.parse(run("12", "1000", "60", "4000000", "auto"));
+      assert.deepEqual(tuned.profile, { maxKeyFrameInterval: 60, bitrate: 4000000, requireHardware: false });
+      assert.equal(tuned.inputSHA256, result.inputSHA256);
+      for (const name of ["accelerate", "coreImage"]) {
+        const { seek, sampleIndices, rendered } = tuned[name];
+        assert.deepEqual(sampleIndices, result[name].sampleIndices);
+        assert.deepEqual(rendered, result[name].rendered);
+        assert.deepEqual(seek.indices, tuned.coreImage.seek.indices);
+        assert.equal(new Set(seek.indices).size, 11);
+        assert.equal(seek.latencyMs.count, 11);
+        assert.ok(seek.delaysMs.every((ms) => ms > 0));
+      }
+      await file.truncate(last);
       assert.throws(() => run("12", "1000"), /Replay failed/);
     });
     assert.deepEqual(await readdir(root), ["offline"]);

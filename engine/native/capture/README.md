@@ -219,9 +219,17 @@ fallback, unsupported inputs or a timestamp mismatch invalidate the trial. The l
 and inspection report remain private as in the ordinary comparison.
 
 `Replay.json` contains the input digest, per-frame video bytes (excluding audio and container),
-scene totals, decoded errors and timestamp checks. The decoder checks every timestamp and measures
-all pixels on every 30th frame, the last frame and the first occurrence of each scene. The floating-point
-reference uses the input matrix and transfer with shared chroma for each pair. Capture Lab's upper-left
+scene totals, timestamp checks and separate sync and non-sync counts, bytes and errors. The decoder
+checks every timestamp. Both trials inspect the same full frames. The offset advances by seven in
+each 30-frame window to cover all phases. The last frame and the first occurrence of each scene
+are always included. Check `sampleIndices` and each class's `sampled` count before interpreting
+errors. A class without samples has no error estimate.
+
+The independent floating-point reference uses the input matrix and transfer with shared chroma
+for each pair. `rendered` compares the scaled pixels with that reference. A fresh render must match
+the SHA-256 of the active rows passed to the writer. `decoded` compares decoded video with the same
+reference. At a decoded peak, `renderDelta` plus `decodeDelta` equals the signed channel error.
+The latter includes color conversion, compression and decoding. Capture Lab's upper-left
 signature enables automatic scene grouping. Other footage can be unknown. A matching signature
 does not authenticate the cartridge. Assess audio and preview from the live report separately.
 
@@ -232,3 +240,25 @@ index. A negative offset means the tone started first. A null entry means no mat
 The inspector skips scene entry and gaps, checks up to 96 flashes and uses decoded presentation times
 for both tracks, including any initial MP4 edit. Allow about one video frame of uncertainty. A track
 end offset alone cannot measure sync. These measurements never adjust playback or capture.
+
+### Offline encoder trials
+
+On macOS with the test dependencies installed, run one generated profile at a time.
+
+```sh
+node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs profile 60 8000000 auto
+```
+
+Choose a maximum keyframe interval of 30, 60 or 120 frames, a video target of 1,000,000 to
+8,000,000 bits per second and `auto` or `hardware`. The latter requires a hardware encoder.
+Automatic selection does not identify the encoder used. Only the offline test executable
+accepts these settings. The benchmark generates a 14-second loop of seven scenes (840 frames
+at 320 × 288, 60 Hz, packed 4:2:2) in an anonymous file and replays it through both renderers.
+No device, audio or live preview participates. The private temporary directory is removed on exit.
+
+Compare matching input digests and sample indices. Check actual sync indices as the encoder can
+insert extra keyframes. `encodeResources` includes rendering, hashing and writer finalization,
+excludes later analysis and reports process lifetime peak memory. `seek` measures opening a fresh
+reader on a warm file through the first decoded picture at each of 11 validated movie timestamps.
+Repeat trials before interpreting small differences. A lower target does not guarantee a smaller
+file. Use the paced benchmark for drops, audio and long recordings.

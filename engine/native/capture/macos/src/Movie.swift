@@ -50,6 +50,9 @@ final class Movie {
                 AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
             ]
         }
+        #if OFFLINE_REPLAY
+        try (renderer as? ReplayRenderer)?.profile?.apply(to: &settings)
+        #endif
         video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         #if OFFLINE_REPLAY
         video.expectsMediaDataInRealTime = false
