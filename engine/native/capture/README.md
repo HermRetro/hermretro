@@ -28,3 +28,52 @@ A small carried patch uses V4L2 node-specific capabilities when the kernel suppl
 The FFmpeg configuration disables network, GPL and nonfree components. FFmpeg remains LGPL-2.1-or-later; libvpx, musl and zlib carry their own notices in `licenses/native-capture/`. This configuration is not a patent, signing or redistribution clearance claim. ModRetro keeps the original source archives, the two build scripts, image definitions and source checksums in its source repository.
 
 ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg-v4l2-device-caps.patch` and `SOURCE-SHA256`; run them inside their corresponding Docker image. Build products, package lists and configuration logs remain in that work directory. The recipe is provided for rebuilding; byte-for-byte reproducibility across changed build tools is not claimed. The x64 validation runs through Linux instruction translation on an ARM host, which is not native x64 hardware evidence. Neither architecture's synthetic tests establish a real USB capture result.
+
+## HermRetro development helper (macOS, synthetic only)
+
+The Swift sources in `macos/src/` have no executable entry point on their own.
+The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
+Its only inputs are numbered moving stripes at 160 × 144 and a 1 kHz tone. Its device names and permission
+answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
+
+### Protocol v1
+
+The wire schemas live in `engine/src/device-capture/native-protocol.js`. The engine launches the verified
+helper with `--stdio`. Standard input and output carry one UTF-8 JSON object per line, with one outstanding
+request, an 8192-byte request limit including newline and a 64 KiB output limit. The initial `ready` event
+announces the session UUID, private directory and protocol limits. Replies echo the exact request UUID.
+The engine checks session identity and nondecreasing state sequence on replies and events.
+
+- `permission_status` and `request_permission` (media video or audio) return status. `clock` reports uptime.
+- `list` issues an inventory valid across manual reconnects for 60 seconds or until replaced.
+  `connect` takes its ID, exact video and optional paired audio IDs and a preview rate.
+  The fixture advances preview on `status` requests, independently of movie time.
+- `live_frame` leases one immutable JPEG until `release_frame` returns its lease ID. `screenshot` encodes
+  the same source pixels directly as PNG. The engine checks private file modes, sizes and SHA-256 digests.
+- `start_recording` accepts a capture UUID and duration in milliseconds. The fixture restricts clips to
+  1–5 seconds within the v1 limits. A `status` event signals the first sample. The MP4 uses 8× integer
+  scaling, H.264 at 30 fps and optional mono AAC. `stop_recording` or expiry keeps the connection open.
+  Each accepted recording produces one `recording_finished` event before any terminating command's reply.
+- `disconnect` clears the connection. `close` or input EOF finalizes active work before `closed` and exit.
+  Invalid commands return errors. Invalid framing terminates with `fatal`. The test owns the temporary
+  tree until helpers exit and the engine has verified the artifacts.
+
+### Rebuilding and provenance
+
+After development setup on macOS with Xcode, run the following from the repository root.
+
+```sh
+HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests/engine/native-capture-swift.test.mjs
+```
+
+This builds twice in different directories, checks both universal slices and compares SHA-256 before testing
+the host slice. The ordinary macOS engine test builds once for its host. Matching bytes establish repeatability
+only for this source and toolchain. A hardware target, signing, cold builds across runners and actual device
+permissions still need separate qualification.
+
+For a future bundled helper, [catalog rule 17](https://hermesagent.com/docs/developer-guide/plugins/catalog-submission)
+requires public builds from this repository. Rebuild at the exact catalog revision, compare the output with
+the shipped file, attest the built bytes with GitHub Actions and list the path in `attested_binaries`.
+The [catalog check](https://github.com/NousResearch/hermes-agent/blob/b7373cf86d2336f8add7ab57823d7e91ca5d17d3/scripts/ci/catalog_validate_pinned_entries.py#L171-L186)
+verifies the packaged file with `gh attestation verify FILE --repo ThePickle31/hermretro --source-digest SHA --predicate-type https://slsa.dev/provenance/v1`.
+The runtime manifest separately checks integrity. This development test publishes no executable or attestation.
