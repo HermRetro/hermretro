@@ -118,7 +118,7 @@ export async function rememberNativeRom(before, projectPath, rom, toolchainRoot)
   if (romPath.startsWith("../") || path.isAbsolute(romPath) || !/^[a-f\d]{64}$/u.test(rom.sha256 ?? "")) return;
   if ((await nativeRomRevision(before.root, projectPath)).revision !== before.revision) return;
   const runtime = runtimeOptions();
-  const official = await findOfficialCli(before.root, runtime, toolchainRoot);
+  const official = await findOfficialCli(before.root, toolchainRoot);
   const receipt = { version: 1, sourceRevision: before.revision, romPath, sha256: rom.sha256 };
   const key = await compilerBoundKey(await signingKey(before.root, official.toolchainRoot, runtime), official.cliPath);
   const signature = nativeRomSignature(key, receipt);
@@ -188,7 +188,7 @@ export async function buildWeb(options) {
   const outputPath = await resolveOutput(root, options.outputPath ?? path.join("build", "web"), runtime);
   return withOutputLock(outputPath, async () => {
     const sourceRevision = await sourceFingerprint(root, source, options.revision);
-    const official = await findOfficialCli(root, runtime, options.toolchainRoot);
+    const official = await findOfficialCli(root, options.toolchainRoot);
     const cli = official.cliPath;
     const signing = await signingKey(root, official.toolchainRoot, runtime);
     const attestationKey = await compilerBoundKey(signing, cli);

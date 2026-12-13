@@ -1,5 +1,4 @@
-#!/usr/bin/env node
-/** Explicit vendor CLI entrypoint. No startup probe, retries, reset or forced timeout. */
+/** Wrapper for the bundled Chromatic CLI. No startup probe, retries, reset or forced timeout. */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { lstatSync, realpathSync } from "node:fs";

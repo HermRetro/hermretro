@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 380,
  "symlink_count": 0,
- "total_bytes": 33797540,
+ "total_bytes": 33797008,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "37a6901c924f793b5294f5526ef89620e7467b09665d5653dc3b290df8618033",
+ "aggregate_sha256": "824a0955f9f1d322e175ba65d3f68e7a717bc979aa48306799246c8e5484cd6a",
  "entries": [
   {
    "path": "LICENSE",
@@ -80,9 +80,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1882571,
+   "size": 1882451,
    "mode": "0o644",
-   "sha256": "31d71a838d9842273348213b6edde2f778156e047833fd5714dca992adcf8d9b"
+   "sha256": "da0badcf1aa08ce0db2f78183163da8f198def5075d230dc21d796468af75fa9"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -619,9 +619,9 @@
   {
    "path": "scripts/chromatic.mjs",
    "type": "file",
-   "size": 11249,
+   "size": 11236,
    "mode": "0o644",
-   "sha256": "6236ecd92a5d2fcb90656092284db5c97acb639af834a9d27e31a504317498d0"
+   "sha256": "e6228d9cb4782200c32ee449b6d4e4c0c5c3bb37685680a243579128ee57f79f"
   },
   {
    "path": "scripts/dependency-catalog.mjs",
@@ -633,9 +633,9 @@
   {
    "path": "scripts/dependency-doctor.mjs",
    "type": "file",
-   "size": 36442,
+   "size": 36406,
    "mode": "0o644",
-   "sha256": "ccd2ae20e7eba71dff99b6dc058d66b350a95c5af51de1ccda1df51fbe5d583a"
+   "sha256": "871aef318b2351101c12a6a149776be5b80c20ce746b9ea6f61b4a94d6e839d7"
   },
   {
    "path": "scripts/emulator-wheels.lock",
@@ -766,9 +766,9 @@
   {
    "path": "scripts/setup-io.mjs",
    "type": "file",
-   "size": 34377,
+   "size": 34341,
    "mode": "0o644",
-   "sha256": "cfd47ce49f43450d0da5c444829ff43faa9aa5340ec05ab244b3c45d890fb0c2"
+   "sha256": "6bfab7d7b9b019f35daa86c3efbfe04ca7f3261ae325cecf9e5e9d5f1a880627"
   },
   {
    "path": "scripts/setup-python.mjs",
@@ -1144,9 +1144,9 @@
   {
    "path": "src/build/web-build-paths.js",
    "type": "file",
-   "size": 5442,
+   "size": 5388,
    "mode": "0o644",
-   "sha256": "397a505bbc051e656a1415d18341d980b2866e8dd6dc344acb0a48341b3a970e"
+   "sha256": "f061cd87d311efef81aff30c3b62df9c8dafef28928ca272ca605b0cb04e8c12"
   },
   {
    "path": "src/build/web-build-signing.js",
@@ -1158,9 +1158,9 @@
   {
    "path": "src/build/web-build.js",
    "type": "file",
-   "size": 15540,
+   "size": 15522,
    "mode": "0o644",
-   "sha256": "ebc0713fc66c274f207413eeb901e8a13716a0e64b32929a7857be0ae22f058e"
+   "sha256": "114b3382d7246b9a2ecf792a40c5d2b9d54f34e52953461552084fd14a2b1e9b"
   },
   {
    "path": "src/debug/c-symbols.js",
@@ -1368,9 +1368,9 @@
   {
    "path": "src/device/native-device-capture.js",
    "type": "file",
-   "size": 22912,
+   "size": 22874,
    "mode": "0o644",
-   "sha256": "c8a217a146058741ff5f402ad4185ffced7435b80301b01c049e46379fa3add4"
+   "sha256": "a793428d4352e18ceac89b08fd9adbe6f5fde7c21a6122855d07940a3609c12a"
   },
   {
    "path": "src/device-capture/device-picker.js",
@@ -1830,9 +1830,9 @@
   {
    "path": "src/preview/browser-files.js",
    "type": "file",
-   "size": 2916,
+   "size": 2870,
    "mode": "0o644",
-   "sha256": "fde3d60440e73a8ab36fa1e92a0560bafa049ad1a491ad3110404136623b6698"
+   "sha256": "0436b6a30da8ef09fa388b829d48f95cc7f1400cbafcf5d1687f692b60e2b6c7"
   },
   {
    "path": "src/preview/loopback-listener.js",
@@ -1844,9 +1844,9 @@
   {
    "path": "src/preview/web-preview-annotations.js",
    "type": "file",
-   "size": 10244,
+   "size": 10158,
    "mode": "0o644",
-   "sha256": "967064c5e2b9dbd211f4e662f5a93d4e9159531703d66b42c0f3473b74bfefdc"
+   "sha256": "e684ed4bd86f55acac3e58bbc4bc0abda461ae2a1a19920d6ac2583f3ba1563a"
   },
   {
    "path": "src/preview/web-preview-capture-checks.js",
@@ -1914,9 +1914,9 @@
   {
    "path": "src/preview/web-preview-router.js",
    "type": "file",
-   "size": 7774,
+   "size": 7757,
    "mode": "0o644",
-   "sha256": "1ee6681c4e5094bafc8bb1c555bd3e6dc8be5b3e5fb05ce461ed740c847fc8ad"
+   "sha256": "b7abed4031dc5d80092c5a427109de9d467dee4dad7c9b3a0155856360e917c1"
   },
   {
    "path": "src/preview/web-preview-routes.js",
@@ -1935,9 +1935,9 @@
   {
    "path": "src/preview/web-preview.js",
    "type": "file",
-   "size": 22244,
+   "size": 22176,
    "mode": "0o644",
-   "sha256": "5e57641fa439fe9c8f429b004664d3370df2bd74a23da5bf0590c1c98324a4f1"
+   "sha256": "726660b46386ef7f57e37b11afa325bfbd177d9c17b4e2c586bab0c9848c0147"
   },
   {
    "path": "src/project/inventory.js",

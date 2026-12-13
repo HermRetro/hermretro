@@ -419,7 +419,7 @@ async function firstPresent(candidates) {
 
 async function detectCli(result, context) {
   const root = context.roots.toolchainRoot;
-  const candidates = cliCandidates(root, context.platform);
+  const candidates = cliCandidates(root);
   result.path = await firstPresent(candidates.map((candidate) => candidate.executable));
   await detectFile(result, async () => {
     await regular(result.path, root);
@@ -440,7 +440,7 @@ async function detectCli(result, context) {
       `CLI artifact, package version, engine metadata, VM header and platform GBDK resources: ${packagePath}; --version was not run.`,
     );
     // Setup rebuilds a CLI compiled before the repeatable save signature; a desktop application's CLI is used as it is.
-    if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root, context.platform)[0].directory)) {
+    if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root)[0].directory)) {
       const worker = await boundedText(
         path.join(cliRoot, ...CLI_SAVE_SIGNATURE_PATCH.worker.split("/")),
         root,

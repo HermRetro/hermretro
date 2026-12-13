@@ -12,7 +12,6 @@ export const SETUP_IO_LIMITS = Object.freeze({
   archiveBytes: 512 * 1024 * 1024,
   entries: 32768,
   extractedBytes: 2 * 1024 * 1024 * 1024,
-  directoryBytes: 64 * 1024 * 1024,
   fileBytes: 512 * 1024 * 1024,
 });
 const WINDOWS_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;

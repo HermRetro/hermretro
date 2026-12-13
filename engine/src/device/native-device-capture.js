@@ -31,7 +31,7 @@ export class NativeDeviceCaptureService {
   #view = new NativeCaptureView(this);
   constructor(options) {
     this.options = options;
-    this.scripts = readBrowserFiles(options.assetsRoot, ASSETS, options.platform ?? process.platform);
+    this.scripts = readBrowserFiles(options.assetsRoot, ASSETS);
   }
   get permissionRequired() {
     return (this.options.platform ?? process.platform) !== "linux";
