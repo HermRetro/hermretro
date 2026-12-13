@@ -96,7 +96,7 @@ async function images(session, decode) {
 
 // Only the generated source accepts scenario arguments. No permission API or
 // device is linked into this executable.
-async function interruptionChecks(binary, helpers) {
+async function interruptionChecks(binary, helpers, decode) {
   const fixture = async (scenario) => {
     const bus = new EventEmitter();
     const child = spawn(binary.executable, [scenario], { stdio: "pipe" });
@@ -179,7 +179,21 @@ async function interruptionChecks(binary, helpers) {
   assert.notEqual(retry.latestFrame.connectionId, frame.connectionId);
   await files.image(frame);
   await helper.request("release_frame", { leaseId: frame.leaseId });
+  const resumed = next("recording_finished");
+  const captureId = randomUUID();
+  await status("start_recording", { captureId, durationMs: 1000 });
+  const recovered = (await resumed).recording;
+  assert.equal(recovered.captureId, captureId);
+  assert.equal(recovered.state, "complete");
+  assert.equal(recovered.videoSamples, 60);
+  assert.equal(recovered.audioSamples, 0);
   await helper.close();
+  const saved = await files.verifiedFile(recovered);
+  await saved.handle.close();
+  await decode(saved.path, recovered.videoSamples, false);
+  // Retrying and closing must not invalidate the original recovery file.
+  const original = await files.verifiedFile(recording);
+  await original.handle.close();
 }
 
 async function limitCheck(t, binary, decode) {
@@ -253,8 +267,8 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
     const [ready, fatal] = child.stdout.trim().split("\n").map((line) => JSON.parse(line));
     assert.equal(nativeFatalSchema.parse(fatal).sessionId, ready.sessionId);
   }
-  await interruptionChecks(binary, helpers);
   const decode = await decoder(root);
+  await interruptionChecks(binary, helpers, decode);
   const inspect = await inspector(root);
   await t.test("a clean size stop publishes one downloadable, synchronized MP4", (t) => limitCheck(t, binary, decode));
   const session = await launch(binary, helpers);

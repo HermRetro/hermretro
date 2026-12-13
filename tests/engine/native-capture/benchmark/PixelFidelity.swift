@@ -21,12 +21,14 @@ struct PixelFidelity {
     private var edgeSquared: Int64 = 0
     private var edgeChannels: Int64 = 0
 
-    mutating func measure<T: PixelReference>(_ buffer: CVPixelBuffer, source: T, index: Int) throws {
+    mutating func measure<T: PixelReference>(_ buffer: CVPixelBuffer, source: T, index: Int,
+                                             rendered: CVPixelBuffer? = nil) throws {
         guard CVPixelBufferGetWidth(buffer) == source.width * 8,
             CVPixelBufferGetHeight(buffer) == source.height * 8,
             CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA
         else { throw Failure.encoding }
         var sum: Int64 = 0
+        var point: (x: Int, y: Int, channel: Int, expected: Int, delta: Int)?
         try withBytes(buffer, .readOnly) { base, stride in
             for y in 0..<source.height {
                 let first = base.advanced(by: y * 8 * stride)
@@ -48,8 +50,7 @@ struct PixelFidelity {
                                 block += d * d
                                 if abs(d) > peak {
                                     peak = abs(d)
-                                    peakLocation = ["frame": index, "x": x*8+i, "y": y*8+line,
-                                                    "channel": ["B", "G", "R"][shift/8], "delta": d]
+                                    point = (x*8+i, y*8+line, shift/8, Int((expected >> shift) & 255), d)
                                 }
                             }
                         }
@@ -59,6 +60,22 @@ struct PixelFidelity {
                         edgeSquared += Int64(block)
                         edgeChannels += 192
                     }
+                }
+            }
+        }
+        if let point {
+            peakLocation = ["frame": index, "x": point.x, "y": point.y,
+                            "channel": ["B", "G", "R"][point.channel], "delta": point.delta]
+            if let rendered {
+                guard CVPixelBufferGetWidth(rendered) == source.width * 8,
+                      CVPixelBufferGetHeight(rendered) == source.height * 8,
+                      CVPixelBufferGetPixelFormatType(rendered) == kCVPixelFormatType_32BGRA else { throw Failure.encoding }
+                // Attribute the peak at the same pixel and channel, never by subtracting two maxima.
+                try withBytes(rendered, .readOnly) { base, stride in
+                    let offset = point.y * stride + point.x * 4 + point.channel
+                    let delta = Int(base.load(fromByteOffset: offset, as: UInt8.self)) - point.expected
+                    peakLocation?["renderDelta"] = delta
+                    peakLocation?["decodeDelta"] = point.delta - delta
                 }
             }
         }

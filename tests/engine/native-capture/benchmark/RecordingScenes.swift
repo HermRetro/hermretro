@@ -7,6 +7,8 @@ enum Scene: String, CaseIterable {
 
     private static let sequence: [Scene] = [.title, .scroll, .sprites, .menu, .palette, .transitions, .particles]
 
+    static func mixedScene(_ frame: Int) -> Scene { sequence[(frame / 120) % sequence.count] }
+
     func color(_ x: Int, _ y: Int, _ frame: Int) -> Int {
         switch self {
         case .title:
@@ -32,7 +34,7 @@ enum Scene: String, CaseIterable {
             n = (n ^ (n >> 16)) &* 0x45d9f3b
             return Int(n >> 29)
         case .mixed:
-            return Self.sequence[(frame / 120) % Self.sequence.count].color(x, y, frame)
+            return Self.mixedScene(frame).color(x, y, frame)
         }
     }
 }

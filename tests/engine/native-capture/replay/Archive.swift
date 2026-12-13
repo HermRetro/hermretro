@@ -30,7 +30,9 @@ final class FrameArchive {
         if let profile {
             guard profile == color else { throw Failure("REPLAY_CHANGED", "Color changed during replay capture.") }
         } else {
-            let data = try JSONEncoder().encode(color)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            let data = try encoder.encode(color)
             guard data.count <= ArchiveLayout.maxHeader, try file.offset() == 0 else { throw Failure.invalid }
             try withUnsafeBytes(of: UInt32(data.count).littleEndian) { try file.write(contentsOf: $0) }
             try file.write(contentsOf: data)

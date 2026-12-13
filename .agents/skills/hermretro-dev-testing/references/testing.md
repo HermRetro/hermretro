@@ -132,13 +132,16 @@ reads, well formed and not, and a reviewed plugin event. The capture page's clie
 a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). On macOS the engine suite also
 compiles the synthetic Swift capture helper with Xcode and decodes its generated images, video and audio.
 The scaler test checks exact pixels, padded rows, rejected surfaces and generated BT.601 color conversion.
-Offline replay verifies irregular timestamps, rejects incomplete archives and checks Capture Lab flash
+Offline replay verifies irregular timestamps, sampled writer pixels, sync and non-sync metrics and exact seeks.
+It rejects incomplete archives, retries after a failed encode and checks Capture Lab flash
 and tone offsets against generated stereo packets with known presentation times. On a Mac the three Swift
 test files run one at a time after the parallel checks and before acceptance.
 Each compiler invocation gets 90 seconds. The recording test builds four programs and gets five minutes.
 The scaler, replay and other engine tests keep their two-minute limit.
 See `engine/native/capture/README.md` for the separate two-build check, the generated recording benchmark
-(`node tests/engine/native-capture/benchmark.mjs smoke`, `suite` or `endurance`) and the manual Mac comparison.
+(`node tests/engine/native-capture/benchmark.mjs smoke`, `suite` or `endurance`), offline encoder profiles
+(`node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs profile 60 8000000 auto`)
+and the manual Mac comparison.
 The comparison requires an interactive Hermes approval for each hardware action and stays out of tests and CI.
 A C game's build runs a stand-in
 for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one
