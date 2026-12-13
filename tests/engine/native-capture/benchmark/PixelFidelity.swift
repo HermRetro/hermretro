@@ -101,6 +101,7 @@ struct PixelFidelity {
             try fidelity.measure(output, source: source, index: index)
             if renderer is PixelScaler && source.yuv { try checkConverted(frame, output) }
         }
+        try (renderer as? AccelerateRenderer)?.requireConversions(2)
         if renderer is PixelScaler || renderer is AccelerateRenderer {
             guard fidelity.varied == 0, source.yuv || fidelity.incorrect == 0 else {
                 throw Failure("PIXEL_MISMATCH", "Integer replication changed source pixels.")

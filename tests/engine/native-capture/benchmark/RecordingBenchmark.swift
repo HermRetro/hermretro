@@ -88,7 +88,7 @@ final class Trial {
         report["inputSHA256"] = hash.finalize().map { String(format: "%02x", $0) }.joined()
         report["raw"] = raw
         if let accelerated = renderer.base as? AccelerateRenderer {
-            guard accelerated.converted == index, accelerated.fallbackFrames == 0 else { throw Failure.encoding }
+            try accelerated.requireConversions(index)
             report["acceleratedFrames"] = accelerated.converted
             report["fallbackFrames"] = accelerated.fallbackFrames
         }

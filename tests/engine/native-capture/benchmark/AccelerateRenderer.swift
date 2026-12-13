@@ -11,6 +11,13 @@ final class AccelerateRenderer: MovieRenderer {
     private var scratch: CVPixelBuffer?
     private(set) var converted = 0, fallbackFrames = 0, direct = 0
 
+    func requireConversions(_ frames: Int) throws {
+        guard converted == frames, fallbackFrames == 0, direct == 0 else {
+            throw Failure("ACCELERATE_COVERAGE",
+                          "Expected \(frames) conversions. Accelerated \(converted), fallback \(fallbackFrames), direct \(direct).")
+        }
+    }
+
     private func configure(_ next: CaptureColor) throws {
         if color == next { return }
         var range = vImage_YpCbCrPixelRange(Yp_bias: 16, CbCr_bias: 128, YpRangeMax: 235, CbCrRangeMax: 240,
