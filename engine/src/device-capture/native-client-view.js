@@ -147,7 +147,7 @@ export function renderControls(element, picker, notices, page) {
               ? "Refresh devices to connect."
               : "");
   element("audio-hint").textContent =
-    state.enabled && !busy && audio && selectedVideo && matches.length !== 1
+    state.enabled && !needsEnable && !busy && audio && selectedVideo && matches.length !== 1
       ? matches.length
         ? "Multiple matching USB audio inputs found. Check the connection, then refresh."
         : "USB audio not found. Check the connection, then refresh."

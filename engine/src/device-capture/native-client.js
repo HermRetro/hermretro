@@ -388,7 +388,7 @@ export function mountNativeCapture(root, options = {}) {
       run(() => request("stop_recording"));
   });
   element("empty-settings").addEventListener("click", () => {
-    if (state.permissionRequired !== false && !state.enabled) {
+    if (state.permissionRequired !== false) {
       settings.open();
       return;
     }

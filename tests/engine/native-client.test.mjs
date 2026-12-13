@@ -552,6 +552,11 @@ test("macOS video only skips microphone permission and omits audio from connect"
   await c.inSettings("disconnect");
   await c.answered();
   assert.equal(mode.disabled, false);
+  await c.click("settings-close");
+  await c.click("empty-settings");
+  assert.equal(c.element("settings-dialog").open, true);
+  assert.equal(mode.value, "video");
+  assert.equal(asked(c.helper()).filter((entry) => entry.connect).length, 1);
   mode.value = "audio";
   mode.dispatchEvent(new Event("change"));
   await c.click("capture-enable");

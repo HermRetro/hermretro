@@ -29,7 +29,11 @@ final class DeviceDiscovery: DeviceProvider {
     func observe(_ changed: @escaping (String) -> Void) {
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { note in
-                if let device = note.object as? AVCaptureDevice { changed(device.uniqueID) }
+                guard let device = note.object as? AVCaptureDevice,
+                    device.localizedName.hasPrefix("Chromatic - Player ") ||
+                    device.localizedName.hasPrefix("Microphone (Chromatic - Player ")
+                else { return }
+                changed(device.uniqueID)
             })
         }
     }

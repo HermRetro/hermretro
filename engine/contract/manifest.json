@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 374,
  "symlink_count": 0,
- "total_bytes": 33832666,
+ "total_bytes": 33832873,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -26,7 +26,7 @@
   ".lock": 1,
   ".plist": 1
  },
- "aggregate_sha256": "a417e401d78acf86e57646a0622fa539eb23f04cabc5b35516ab840862e2a6b6",
+ "aggregate_sha256": "9c34888d12c166045133c9aed9045a638ba473bad2c87a226e11c2a86d714c72",
  "entries": [
   {
    "path": "LICENSE",
@@ -486,9 +486,9 @@
   {
    "path": "native/capture/macos/hardware/DeviceDiscovery.swift",
    "type": "file",
-   "size": 5078,
+   "size": 5289,
    "mode": "0o644",
-   "sha256": "54a887ee1337ef530d69e128749e9c32ab5112e5a74a71fbd4ced428ef229676"
+   "sha256": "b46f04f48aabde899fbd8c367d11d70dad016a92e8a74989bf62f8c66e20a0ca"
   },
   {
    "path": "native/capture/macos/hardware/Info.plist",
@@ -514,9 +514,9 @@
   {
    "path": "native/capture/macos/src/DeviceIdentity.swift",
    "type": "file",
-   "size": 679,
+   "size": 677,
    "mode": "0o644",
-   "sha256": "0b9d45c41cb2185f3673176a2cd73d9ac4d0d8be4f13ed0501d0bc0858b67c8d"
+   "sha256": "1e41adfc2b99d3328eae93acbbb88e3cc04bdc2bccf397a598e0c7dadaff7a7b"
   },
   {
    "path": "native/capture/macos/src/Inventory.swift",
@@ -1445,16 +1445,16 @@
   {
    "path": "src/device-capture/native-client-view.js",
    "type": "file",
-   "size": 8550,
+   "size": 8566,
    "mode": "0o644",
-   "sha256": "6d5c19f42a46d5ded7e31d8fbc8f97a35f947d2c0132ac8723d9feb284cbfcd6"
+   "sha256": "963c74124336828d834592f420adec4d51b0711c237f29b99e4b7c52a06b1764"
   },
   {
    "path": "src/device-capture/native-client.js",
    "type": "file",
-   "size": 19668,
+   "size": 19650,
    "mode": "0o644",
-   "sha256": "42767148c6f238c1824077e38118c6d07e464ba41af9af645912579e0c0c4b74"
+   "sha256": "2886094c8e147e41765e9db1aa4bea57ee2a25fd7712252caf48556500d8c17e"
   },
   {
    "path": "src/device-capture/native-entry.js",

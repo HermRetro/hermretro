@@ -13,6 +13,6 @@ struct USBIdentity {
         guard location != 0, vendor == 0x374e, (1...99).contains(player),
             label == String(format: "Chromatic - Player %02d", player)
         else { return false }
-        return id.lowercased() == String(format: "0x%08x%04x%04x", location, vendor, product)
+        return id.lowercased() == String(format: "0x%x%04x%04x", location, vendor, product)
     }
 }
