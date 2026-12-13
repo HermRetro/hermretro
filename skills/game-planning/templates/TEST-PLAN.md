@@ -12,9 +12,10 @@ physical capture, flashed cartridge (human-observed).
 
 ## Checks
 
-Adapt T1 and Q1. Test the genre's likeliest shortcut in Q1. In a shooter, hold
-fire without steering for Q1. If dodging matters, add a separate Q2 row for
-firing while sweeping back and forth at a fixed rhythm. Predict how far each gets.
+Adapt T1 and Q1. Test the genre's likeliest shortcut in Q1. In a shooter, fire
+without steering for Q1. If dodging matters, add Q2 for a fixed back-and-forth
+sweep. For both, hold for autofire or repeat single presses and releases at
+a fixed rate. Predict how far each gets.
 Log expected and actual results. Bind the passing recording. After fixes or
 tuning, repeat the same inputs and verify the intended route on the final ROM.
 

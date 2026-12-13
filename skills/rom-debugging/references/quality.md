@@ -27,17 +27,18 @@ against the design once play resumes.
 | Does the finish feel complete? | Watch the transition settle. Continue, restart and return to the first screen. | Legible ending, a deliberate next action and correct reset of score, camera, lives and music. |
 
 Use entry and exit frames from the winning run to compare each level's active time with its target.
-Exclude menus, fades, idle time and retried sections. Investigate repeated misses. If play falls short
-or a later level gets easier, check for a bypass or a decision the player can ignore. Keep earned
-time savings. For unintended shortcuts, vary a pattern or route within scope and retest. Avoid
-padding with waits, repeated rooms or inflated health.
+Exclude menus, fades, idle time and retried sections. Investigate repeated misses. If a level falls
+short of its target or is much shorter or easier than the previous one, check for a bypass or a
+decision the player can ignore. Keep intentional or earned time savings. For unintended shortcuts,
+vary a pattern or route within scope and retest. Avoid padding with waits, repeated rooms or inflated health.
 
-In a shooter, hold fire without steering through the challenge (Q1), then steer and fire. Idling tests
-inactivity. If dodging matters, reuse the start for one fixed rhythm (Q2). Estimate the frames to cross
-the playfield. Hold fire and sweep back and forth at that interval without reacting to enemies.
-From the centre, use half the interval for the first leg. Batch inputs through the challenge or until
-defeat. Log the interval and outcome. If the sweep trivializes the finale, vary a late pattern within
-scope and retest both the sweep and intended route.
+In a shooter, fire without steering (Q1). If dodging matters, reuse the start for one sweep test (Q2).
+Estimate the frames to cross the playfield. Reverse at that fixed interval, ignoring enemies.
+From the centre, use half the interval for the first leg. For both tests, hold fire for autofire or
+repeat presses and releases at a fixed rate for single shots. Keep steering when releasing fire in Q2.
+Confirm repeated shots. Batch inputs until defeat or the end of the challenge. Log the outcome and
+both intervals. If the sweep trivializes the finale, vary a late pattern within scope and replay the
+exact inputs. Verify the intended route with active steering and firing.
 
 In a platformer, bypass a gate or revisit a pickup after damage. Compare tap and held jumps with
 the design. In a puzzle, try skipping a prerequisite and check recovery.
