@@ -48,6 +48,17 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         assert.equal(trial.frameBytes.length, 12);
         assert.equal(trial.scenes.scroll.frames, 5);
         assert.equal(trial.scenes.game.frames, 7);
+        assert.equal(trial.keyframes[0], 0);
+        assert.ok(trial.keyframes.every((i) => i >= 0 && i < 12));
+        const { scroll, game } = trial.scenes;
+        const expected = (scroll.decoded.rgbRMSE ** 2 * scroll.sampled + game.decoded.rgbRMSE ** 2 * game.sampled);
+        assert.ok(Math.abs(trial.decoded.rgbRMSE ** 2 * trial.sampled - expected) < 1e-6);
+        assert.equal(trial.decoded.differentPixels, scroll.decoded.differentPixels + game.decoded.differentPixels);
+        const peak = trial.decoded.peakLocation;
+        assert.equal(Math.abs(peak.delta), trial.decoded.maxChannelError);
+        assert.ok(peak.x >= 0 && peak.x < 2560 && peak.y >= 0 && peak.y < 2304);
+        assert.ok(["R", "G", "B"].includes(peak.channel));
+        assert.deepEqual(peak, (peak.frame < 5 ? scroll : game).decoded.peakLocation);
         assert.ok(trial.maxTimestampErrorMs < 0.01);
         assert.equal(trial.videoBytes, trial.frameBytes.reduce((a, b) => a + b));
       }
