@@ -122,7 +122,24 @@ class Progress:
                 and built.get("cached") is False
                 and built.get("execution", {}).get("status") == "started"
             )
-            if adaptive and cold and status == "success" and os.getenv("GITHUB_RUN_ATTEMPT", "1") == "1":
+            # A live refresh can do a second, broker-owned export after the native build.
+            # Its error and URL belong only in failure diagnostics, never in streamed progress.
+            player = reply.get("player")
+            if player is not None:
+                self.emit(
+                    "player",
+                    number=number,
+                    ready=player.get("ready") is True,
+                    stale=player.get("stale") is True,
+                    direct=player.get("mode") == "direct",
+                )
+            if (
+                player is None
+                and adaptive
+                and cold
+                and status == "success"
+                and os.getenv("GITHUB_RUN_ATTEMPT", "1") == "1"
+            ):
                 with self.lock:
                     self.samples.append(milliseconds)
             self.emit(

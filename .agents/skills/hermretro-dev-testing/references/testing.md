@@ -233,7 +233,9 @@ for the whole account), and waiting for one was most of a run's time.
   caps concurrent unit processes at three and runs the timeout stress module separately.
   Intel acceptance starts ordinary GB Studio ROM, web export and preview open calls at 240 seconds. After three successful cold samples
   it uses three times the rolling median of up to seven, bounded to 180–300 seconds. Explicit timeouts,
-  cache hits and retries never train this estimate. C builds keep their original limits. Unchanged suite and job deadlines still apply.
+  cache hits, live refreshes and retries never train this estimate. C builds keep their original limits.
+  V4 exercises the broker's internal web export at the production 120-second limit. Progress records the player's
+  readiness separately from native compilation. The suite and job deadlines still apply.
   The release shards stop on failed repeatability prerequisites. An incomplete run fails. Only a first runner
   setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a step of the Python 3.14 unit job, pull requests only):

@@ -229,6 +229,19 @@ class Compile(unittest.TestCase):
             progress.outcome({"execution": {"child": {"stopReason": "output-limit"}}, "exitCode": 2}), "output limit"
         )
 
+    def test_player_failure_is_separate_and_combined_duration_is_never_a_sample(self):
+        native = {"success": True, "builder": "gb-studio-cli"}
+        player = {"ready": False, "error": "private details", "url": "private URL"}
+        call = Mock(return_value={"result": {"structuredContent": native}, "player": player})
+        with patch.object(progress, "compiled", return_value={"engine": 57, "game": 20}):
+            self.log.observe(call)(None, None, "rom_build", policy={"live_player": True})
+        records = [json.loads(line) for line in self.log.path.read_text().splitlines()]
+        self.assertEqual(records[-1]["status"], "success")
+        self.assertEqual(records[-2]["event"], "player")
+        self.assertFalse(records[-2]["ready"])
+        self.assertNotIn("private", self.log.path.read_text())
+        self.assertFalse(self.log.samples)
+
     def test_corrupt_install_is_never_prepared(self):
         folder = self.root / "hermretro-deps"
         tool = folder / "toolchain" / "compiler"

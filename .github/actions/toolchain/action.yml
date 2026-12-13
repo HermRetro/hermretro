@@ -38,7 +38,11 @@ runs:
     - name: python tools/ci/prepare_toolchain.py
       if: steps.verify.outcome == 'success'
       shell: bash
-      run: python tools/ci/prepare_toolchain.py
+      run: |
+        python tools/ci/prepare_toolchain.py || {
+          echo "FIX: inspect the installer progress and failed download or setup step before retrying"
+          exit 1
+        }
     - id: seal
       if: inputs.save == 'true' && steps.verify.outputs.state == 'cold' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
       shell: bash

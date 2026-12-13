@@ -353,6 +353,7 @@ def check_rom_after_restart(suite, client_b):
             and status == 200
             and played is not None
             and played != (batteryless.get("rom") or {}).get("sha256"),
+            player_errors=[player.get("error") for player in (first, second)],
             built=(batteryless.get("rom") or {}).get("sha256"),
             played=played,
         )
