@@ -13,6 +13,7 @@ import urllib.request
 from pathlib import Path
 
 from ..game_card import MAX_CARD_BYTES
+from ..organization import finding as _finding
 from .install_source import GITHUB, Source, SourceError
 
 CLONE_TIMEOUT = 300
@@ -243,10 +244,6 @@ def remote_commit(source: Source) -> str:
         if name in found:
             return found[name]
     raise SourceError("NO_BRANCH", f"The repository has no branch {source.ref}.")
-
-
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):

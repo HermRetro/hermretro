@@ -7,6 +7,7 @@ from pathlib import Path
 from ..broker import BrokerNotRunning, BrokerRestarting, BrokerUnavailable, request_shutdown
 from ..hermes import host
 from ..system import paths
+from ..system.locks import LockBusy, file_lock
 from ..toolchain import recovery
 
 BROKER_STOP_WAIT = 15.0  # seconds a stopping broker gets to close its workers
@@ -21,24 +22,15 @@ WORKER_LEFT = (
 @contextlib.contextmanager
 def broker_lock(run: Path):
     """Waits for a stopping broker to let go of it. Yields False on timeout."""
-    import fcntl
-
-    with open(run / "broker.lock", "a+") as handle:
-        deadline = time.monotonic() + BROKER_STOP_WAIT
-        while True:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() >= deadline:
-                    yield False
-                    return
-                time.sleep(0.1)
+    with contextlib.ExitStack() as stack:
         try:
+            stack.enter_context(file_lock(run / "broker.lock", timeout=BROKER_STOP_WAIT))
+        except LockBusy:
+            held = False
+        else:
             time.sleep(0.5)  # workers exit when the broker's pipe closes; give them a moment
-            yield True
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            held = True
+        yield held
 
 
 @contextlib.contextmanager

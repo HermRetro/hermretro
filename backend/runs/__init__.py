@@ -1,13 +1,14 @@
 """Benchmark storage and chat policy shared by the broker, gateway and page."""
 
 from . import batches, deletions, kinds, sessions, store
-from .locations import in_benchmark, registry_dir
 from .sessions import (
     EMULATOR_ONLY,
     destination,
     hardware_refusal,
+    in_benchmark,
     made_in,
     project_refusal,
+    registry_dir,
     selection_refusal,
     session_of,
 )

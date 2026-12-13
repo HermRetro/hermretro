@@ -2,7 +2,6 @@ import os
 import unittest
 from unittest import mock
 
-from backend.setup import plugin_settings
 from backend.setup import rpcs as setup_rpcs
 from backend.setup.profile import studio_profile
 from tests.support import isolated_home
@@ -33,7 +32,7 @@ class PluginSetting(unittest.TestCase):
 
     def test_every_bool_in_the_config_schema_is_a_setting_with_its_default(self):
         self.assertEqual(
-            plugin_settings.DEFAULTS,
+            setup_rpcs.PLUGIN_SETTING_DEFAULTS,
             {
                 "auto_update": True,
                 "hardware_enabled": False,
@@ -47,15 +46,15 @@ class PluginSetting(unittest.TestCase):
     def test_a_setting_is_written_through_hermes_and_answered_at_once(self):
         answer = self.set({"key": "live_player", "value": False})
         self.assertEqual(self.ctx.written, [("live_player", False)])
-        self.assertEqual(answer, {"ok": True, "settings": {**plugin_settings.DEFAULTS, "live_player": False}})
+        self.assertEqual(answer, {"ok": True, "settings": {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "live_player": False}})
 
     def test_the_status_reads_every_setting(self):
         self.set({"key": "hardware_enabled", "value": True})
         self.set({"key": "flag_benchmark", "value": True})
         status = setup_rpcs.rpc_status(self.ctx)({"sync": False})
         self.assertEqual(
-            {key: status[key] for key in plugin_settings.DEFAULTS},
-            {**plugin_settings.DEFAULTS, "hardware_enabled": True, "flag_benchmark": True},
+            {key: status[key] for key in setup_rpcs.PLUGIN_SETTING_DEFAULTS},
+            {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "hardware_enabled": True, "flag_benchmark": True},
         )
         self.assertIn("benchmark", status["flags"])
 

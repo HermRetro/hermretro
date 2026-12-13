@@ -228,5 +228,4 @@ def _unknown(path: str, message: str) -> dict:
     return _finding("SOURCE_UNREADABLE", path, message + " Until then the ROM cannot be held to its sources.")
 
 
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
+_finding = layout.finding

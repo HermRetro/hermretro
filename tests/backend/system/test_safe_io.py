@@ -1,8 +1,11 @@
+import fcntl
 import os
+import stat
+import threading
 import unittest
 from unittest import mock
 
-from backend.system import safe_io
+from backend.system import locks, safe_io
 from tests.support import isolated_home
 
 
@@ -43,3 +46,110 @@ class SafeIO(unittest.TestCase):
 
         with mock.patch.object(os, "open", side_effect=checked_open), self.assertRaises(OSError):
             safe_io.read_nofollow(self.path, max_bytes=3)
+
+    def test_read_nofollow_closes_descriptor_when_fdopen_fails(self):
+        self.path.write_bytes(b"ok")
+        real_open, opened = os.open, []
+
+        def tracked_open(*args, **kwargs):
+            fd = real_open(*args, **kwargs)
+            opened.append(fd)
+            return fd
+
+        with (
+            mock.patch.object(os, "open", side_effect=tracked_open),
+            mock.patch.object(os, "fdopen", side_effect=OSError("fdopen failed")),
+            self.assertRaises(OSError),
+        ):
+            safe_io.read_nofollow(self.path, max_bytes=16)
+        [fd] = opened
+        with self.assertRaises(OSError):
+            os.fstat(fd)
+
+    def test_atomic_write_options_and_json_format(self):
+        missing = self.folder / "missing" / "file.json"
+        with self.assertRaises(FileNotFoundError):
+            safe_io.atomic_write_json(missing, {"a": 1}, create_parent=False)
+        safe_io.atomic_write_json(self.path, {"name": "café"}, indent=None, ensure_ascii=False, create_parent=False)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), '{"name": "café"}\n')
+        events = []
+        safe_io.atomic_write_bytes(
+            self.path,
+            b"mode-kept",
+            mode=0o640,
+            create_parent=False,
+            before_replace=lambda: events.append("before"),
+        )
+        self.assertEqual(
+            (events, self.path.read_bytes(), stat.S_IMODE(self.path.stat().st_mode)), (["before"], b"mode-kept", 0o640)
+        )
+        with self.assertRaises(RuntimeError):
+            safe_io.atomic_write_bytes(
+                self.path,
+                b"aborted",
+                create_parent=False,
+                before_replace=mock.Mock(side_effect=RuntimeError("abort")),
+            )
+        self.assertEqual(self.path.read_bytes(), b"mode-kept")
+        self.assertEqual(list(self.folder.iterdir()), [self.path])
+
+
+class FileLocks(unittest.TestCase):
+    def setUp(self):
+        self.folder = isolated_home(self).base / "locks"
+        self.folder.mkdir()
+        self.lock = self.folder / "item.lock"
+
+    def test_nonblocking_and_timeout_raise_lock_busy_when_contended(self):
+        with locks.file_lock(self.lock):
+            with self.assertRaises(locks.LockBusy):
+                locks.file_lock(self.lock, blocking=False).__enter__()
+            with self.assertRaises(locks.LockBusy):
+                locks.file_lock(self.lock, timeout=0.02, poll=0.01).__enter__()
+
+    def test_timeout_acquires_once_holder_releases(self):
+        ready = threading.Event()
+        release = threading.Event()
+
+        def hold():
+            with locks.file_lock(self.lock):
+                ready.set()
+                release.wait(5)
+
+        worker = threading.Thread(target=hold)
+        worker.start()
+        ready.wait(5)
+        try:
+            threading.Timer(0.05, release.set).start()
+            with locks.file_lock(self.lock, timeout=2.0, poll=0.01) as fd:
+                self.assertGreaterEqual(fd, 0)
+        finally:
+            release.set()
+            worker.join(timeout=5)
+
+    def test_refuses_symlinks_and_fifos_and_sets_dir_mode(self):
+        target = self.folder / "real"
+        target.write_text("")
+        link = self.folder / "link.lock"
+        link.symlink_to(target)
+        with self.assertRaises(OSError) as link_err:
+            with locks.file_lock(link):
+                pass
+        self.assertNotIsInstance(link_err.exception, locks.LockBusy)
+        fifo = self.folder / "pipe.lock"
+        os.mkfifo(fifo)
+        with self.assertRaises(OSError) as fifo_err:
+            with locks.file_lock(fifo):
+                pass
+        self.assertNotIsInstance(fifo_err.exception, locks.LockBusy)
+        nested = self.folder / "private" / "x.lock"
+        with locks.file_lock(nested, dir_mode=0o700):
+            self.assertEqual(stat.S_IMODE(nested.parent.stat().st_mode), 0o700)
+        with open(self.lock, "a+") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                with self.assertRaises(locks.LockBusy):
+                    with locks.file_lock(self.lock, blocking=False):
+                        pass
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)

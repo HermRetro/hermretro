@@ -382,5 +382,4 @@ def _refusal(found: list[dict], code: str | None = None) -> PublishError:
     return PublishError(code or found[0]["code"], " ".join(item["message"] for item in found), problems=found)
 
 
-def _finding(code: str, path: str, message: str, **details) -> dict:
-    return {"code": code, "path": path, "message": message, **details}
+_finding = layout.finding

@@ -13,11 +13,22 @@ from ..toolchain import (
     provision,
     recovery,
 )
-from . import downloads, first_run, page_art, plugin_settings, releases
+from . import downloads, first_run, page_art, releases
 from .profile import studio_profile
 from .broker_stop import broker_stopped
 
 logger = host.logger
+
+PLUGIN_SETTING_DEFAULTS = {
+    key: entry.get("default") == "true"
+    for key, entry in flags.config_schema((paths.PLUGIN_ROOT / "plugin.yaml").read_text(encoding="utf-8")).items()
+    if entry.get("type") == "bool"
+}
+
+
+def _plugin_settings(ctx) -> dict[str, bool]:
+    return {key: bool(ctx.get_config(key, default)) for key, default in PLUGIN_SETTING_DEFAULTS.items()}
+
 
 # host's helpers are looked up at call time, so one patch of host.<name> reaches every module.
 
@@ -94,7 +105,7 @@ def rpc_status(ctx):
                 },
                 "engine": engine_check.verify_engine(),
                 "deps": prepared_copies.summary(),
-                **plugin_settings.values(ctx),
+                **_plugin_settings(ctx),
                 # The feature flags that are on (page/app/flags.js): the page shows what they hide.
                 "flags": flags.enabled(ctx.get_config),
                 "env_flags": sorted(flags.from_environment()),
@@ -117,7 +128,7 @@ def rpc_plugin_setting(ctx):
         key, value = params.get("key"), params.get("value")
         if ctx.profile_name != STUDIO_PROFILE:
             return {"ok": False, "code": "NOT_STUDIO", "error": "hermretro's settings change in the hermretro profile."}
-        if not isinstance(key, str) or key not in plugin_settings.DEFAULTS:
+        if not isinstance(key, str) or key not in PLUGIN_SETTING_DEFAULTS:
             return {"ok": False, "code": "UNKNOWN_SETTING", "error": f"{key!r} is not one of hermretro's settings."}
         if not isinstance(value, bool):
             return {"ok": False, "code": "BAD_VALUE", "error": "value is true or false."}
@@ -128,7 +139,7 @@ def rpc_plugin_setting(ctx):
         except Exception as error:
             logger.exception("hermretro plugin_setting failed")
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
-        return {"ok": True, "settings": plugin_settings.values(ctx)}
+        return {"ok": True, "settings": _plugin_settings(ctx)}
 
     return setting
 
@@ -363,3 +374,31 @@ def rpc_page_art(ctx):
             return {"ok": False, "code": "UNAVAILABLE", "error": str(error)}
 
     return answer
+
+
+@rpc("device_software")
+def rpc_device_software(ctx):
+    """Desktop software setup only. Hardware access and cartridge writes have their own confirmations."""
+
+    def software(params, **_kwargs):
+        if ctx.profile_name != STUDIO_PROFILE:
+            return {"ok": False, "code": "NOT_STUDIO", "error": "Open the hermretro profile to set up a Chromatic."}
+        params = params if isinstance(params, dict) else {}
+        try:
+            if params.get("action") == "prepare":
+                return {
+                    "ok": True,
+                    "download": prepared_copies.device_setup(),
+                    "hardware_enabled": bool(ctx.get_config("hardware_enabled", False)),
+                }
+            if params.get("action") != "install" or not isinstance(params.get("reviewed"), dict):
+                return {"ok": False, "code": "BAD_PARAMS", "error": "Review the Chromatic download first."}
+            provision.install_device_cli(params.get("acceptVendorTerms") is True, reviewed=params["reviewed"])
+            return {"ok": True, "installed": True}
+        except provision.ProvisionError as error:
+            return {"ok": False, "code": error.code, "error": str(error)}
+        except Exception:
+            host.logger.exception("Chromatic software setup failed")
+            return {"ok": False, "code": "SETUP_FAILED", "error": "Could not set up the Chromatic software."}
+
+    return software

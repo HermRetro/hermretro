@@ -12,6 +12,7 @@ from stat import S_ISREG
 
 from ..system import paths
 from . import game_card, licence, organization, shelf_reads
+from .organization import finding as finding
 from .project import (
     C_PROJECT_FILE,
     GAME_FILES,
@@ -460,5 +461,4 @@ def _missing_source(root: Path, descriptor: Path) -> str | None:
     return None if (root / "project").is_dir() or "scenes" in _json(descriptor) else "project"
 
 
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
+_finding = finding

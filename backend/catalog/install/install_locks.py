@@ -8,15 +8,14 @@ they hold while a game folder is renamed. All are ``fcntl`` file locks, on Linux
 
 from __future__ import annotations
 
-import fcntl
 import os
 import re
 import threading
-import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from ...system import paths
+from ...system.locks import LockBusy, file_lock
 
 # The games folder's own record folder: the install locks, the previous versions kept for Go back and what a change
 # left that the user may need (recovered/).
@@ -51,32 +50,15 @@ def id_lock(games: Path, identifier: str, *, wait: float | None = None):
     if key in held:
         yield
         return
-    folder = Path(games) / STATE
-    with changes_open():
-        folder.mkdir(exist_ok=True)
-        with open(folder / f"{identifier}.lock", "a+") as handle:
-            _take(handle, wait)
-            held.add(key)
-            try:
-                yield
-            finally:
-                held.discard(key)
-                fcntl.flock(handle, fcntl.LOCK_UN)
-
-
-def _take(handle, wait: float | None, *, kind: int = fcntl.LOCK_EX) -> None:
-    if wait is None:
-        fcntl.flock(handle, kind)
-        return
-    deadline = time.monotonic() + wait
-    while True:
+    with ExitStack() as stack:
+        stack.enter_context(changes_open())
         try:
-            fcntl.flock(handle, kind | fcntl.LOCK_NB)
-            return
-        except BlockingIOError:
-            if time.monotonic() >= deadline:
-                raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.") from None
-            time.sleep(0.1)
+            stack.enter_context(file_lock(Path(games) / STATE / f"{identifier}.lock", timeout=wait))
+        except LockBusy:
+            raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.") from None
+        held.add(key)
+        stack.callback(held.discard, key)
+        yield
 
 
 @contextmanager
@@ -84,31 +66,21 @@ def root_lock(library_id: str, *, shared: bool = False, create: bool = True):
     """Guard a library path even while its folder, game identity or registry entry is away. A probe by library id
     can skip creating a lock file: every change that moves the path already has one before the move."""
     path = paths.runtime_dir() / f"game-root-{library_id}.lock"
-    try:
-        handle = path.open("a+" if create else "r")
-    except FileNotFoundError:
-        if create:
-            raise
-        yield
-        return
-    with handle:
-        _take(handle, 0, kind=fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
+    with ExitStack() as stack:
         try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            stack.enter_context(file_lock(path, shared=shared, create=create, blocking=False))
+        except FileNotFoundError:
+            if create:
+                raise
+        except LockBusy:
+            raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.") from None
+        yield
 
 
 @contextmanager
 def games_lock(games: Path):
-    folder = Path(games) / STATE
-    folder.mkdir(exist_ok=True)
-    with open(folder / "games.lock", "a+") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    with file_lock(Path(games) / STATE / "games.lock"):
+        yield
 
 
 @contextmanager
@@ -118,7 +90,7 @@ def changes_open():
     if getattr(_held, "changes", False):
         yield
         return
-    with _changes(fcntl.LOCK_SH, RESETTING):
+    with _changes(True, RESETTING):
         _held.changes = True
         try:
             yield
@@ -128,21 +100,18 @@ def changes_open():
 
 @contextmanager
 def changes_paused():
-    with _changes(fcntl.LOCK_EX, BUSY_FOR_RESET):
+    with _changes(False, BUSY_FOR_RESET):
         yield
 
 
 @contextmanager
-def _changes(kind: int, busy: str):
-    with open(paths.runtime_dir() / CHANGES_LOCK, "a+") as handle:
+def _changes(shared: bool, busy: str):
+    with ExitStack() as stack:
         try:
-            fcntl.flock(handle, kind | fcntl.LOCK_NB)
-        except BlockingIOError:
+            stack.enter_context(file_lock(paths.runtime_dir() / CHANGES_LOCK, shared=shared, blocking=False))
+        except LockBusy:
             raise SwapError("GAME_BUSY", busy) from None
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+        yield
 
 
 MAX_FOLDER_CHARS = 60

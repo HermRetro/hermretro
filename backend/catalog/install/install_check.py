@@ -308,5 +308,4 @@ def _project_json(folder: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
+_finding = layout.finding

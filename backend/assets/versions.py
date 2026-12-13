@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 import os
 import re
 import shutil
-import tempfile
 import unicodedata
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -14,9 +12,9 @@ from stat import S_ISDIR
 
 from ..hermes import host
 from ..catalog import valid_id
-from ..system.locks import history_lock
+from ..system.locks import file_lock, history_lock
 from ..system.paths import write_json_atomic
-from ..system.safe_io import FileTooLarge, read_nofollow, same_folder as _same_folder
+from ..system.safe_io import FileTooLarge, atomic_write_bytes, read_nofollow, same_folder as _same_folder
 from . import fence
 from .writer_lock import RestoreConflict, project_writer_lock
 
@@ -186,12 +184,9 @@ def _version_lock(real: Path):
     """Serialize all keep, adoption and restore operations for one asset across Hermes processes."""
     data = host.data_dir()
     with history_lock(data):
-        locks = data / "asset-version-locks"
-        locks.mkdir(parents=True, exist_ok=True)
         # A different spelling on macOS can name the same file, even after os.replace changes its inode.
         name = _digest(unicodedata.normalize("NFC", str(real).casefold()))
-        with (locks / name).open("ab") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
+        with file_lock(data / "asset-version-locks" / name):
             yield
 
 
@@ -262,16 +257,7 @@ def _same_image_bytes(path: Path, data: bytes) -> bool:
 
 
 def _write_image(path: Path, data: bytes, suffix: str, *, before_replace=None) -> None:
-    handle, partial = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=suffix)
-    try:
-        with os.fdopen(handle, "wb") as writer:
-            writer.write(data)
-        if before_replace is not None:
-            before_replace()
-        os.replace(partial, path)
-    except BaseException:
-        Path(partial).unlink(missing_ok=True)
-        raise
+    atomic_write_bytes(path, data, create_parent=False, suffix=suffix, before_replace=before_replace)
 
 
 def _save_version(real: Path, folder: Path, *, required=False) -> tuple[Path | None, bool]:

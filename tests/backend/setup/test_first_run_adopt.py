@@ -3,7 +3,7 @@ import shutil
 from unittest import mock
 
 from backend.setup import first_run
-from backend.setup.profile import first_run_adopt, first_run_profile, studio_profile
+from backend.setup.profile import first_run_profile, studio_profile
 from backend.toolchain import first_run_store as store
 from tests.backend.setup import test_first_run
 
@@ -131,7 +131,7 @@ class Adopt(test_first_run.FirstRunFixture):
         self.verified_session_studio()
         self.move()
         self.restart()
-        with mock.patch.object(first_run_adopt, "_write_incarnation", side_effect=OSError("interrupted")):
+        with mock.patch.object(first_run_profile, "_write_incarnation", side_effect=OSError("interrupted")):
             self.assertFalse(self.adopt()["ok"])
         view = self.rpc({})
         self.assertEqual(view["state"], "conflict")
@@ -146,7 +146,7 @@ class Adopt(test_first_run.FirstRunFixture):
         self.assertEqual(self.adopt()["state"], "ready")
 
     def interrupt(self, view=None):
-        with mock.patch.object(first_run_adopt, "_write_incarnation", side_effect=OSError("interrupted")):
+        with mock.patch.object(first_run_profile, "_write_incarnation", side_effect=OSError("interrupted")):
             self.assertFalse(self.adopt(view)["ok"])
 
     def test_a_folder_replaced_again_after_an_interrupted_adoption_is_adoptable(self):
@@ -215,7 +215,7 @@ class Adopt(test_first_run.FirstRunFixture):
     def test_a_folder_replaced_during_adoption_gets_no_write(self):
         self.verified_session_studio()
         self.move()
-        replace = first_run_adopt._replace
+        replace = first_run_profile._replace
         pinned = self.base / "pinned"
 
         def replace_after_swap(*args):
@@ -223,7 +223,7 @@ class Adopt(test_first_run.FirstRunFixture):
             self.replacement = (self.target / studio_profile.MARKER).read_bytes()
             replace(*args)
 
-        with mock.patch.object(first_run_adopt, "_replace", side_effect=replace_after_swap):
+        with mock.patch.object(first_run_profile, "_replace", side_effect=replace_after_swap):
             self.assertEqual(self.adopt()["code"], "SETUP_CHANGED")
         self.assertEqual((self.target / studio_profile.MARKER).read_bytes(), self.replacement)
         self.assertEqual(

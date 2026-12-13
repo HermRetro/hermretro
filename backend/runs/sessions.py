@@ -5,8 +5,46 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from .locations import in_benchmark
+from ..system.paths import benchmark_dir
 from . import batches, kinds, store
+
+
+def in_benchmark(path) -> bool:
+    """Decided by the folders' identity, not by spelling, so another case on a volume that ignores it, or a link into
+    the folder, is still inside."""
+    try:
+        home = os.stat(benchmark_dir())
+    except (OSError, ValueError):
+        return False
+    real = Path(os.path.realpath(path))
+    for folder in (real, *real.parents):
+        try:
+            info = os.stat(folder)
+        except (OSError, ValueError):
+            continue
+        if (info.st_dev, info.st_ino) == (home.st_dev, home.st_ino):
+            return True
+    return False
+
+
+def registry_dir(game, default: Path) -> Path | None:
+    """Use the library outside Benchmark, per-run records for games, and no registry elsewhere inside."""
+    if not in_benchmark(game):
+        return default
+    real = Path(os.path.realpath(game))
+    try:
+        batches_dir = real.parents[2]
+        run = (
+            real.name == "game"
+            and batches_dir.name == "batch"
+            and os.path.samefile(batches_dir.parent, benchmark_dir())
+        )
+    except (IndexError, OSError, ValueError):
+        return None
+    records = real.parent / "records"
+    # A link in its place would send the records somewhere else: then the game has none.
+    return records if run and not records.is_symlink() else None
+
 
 # The engine tools that reach a physical Chromatic, as the broker classes them (backend/broker/broker.py HARDWARE).
 HARDWARE = frozenset({"device", "setup", "flash", "play", "device_capture"})

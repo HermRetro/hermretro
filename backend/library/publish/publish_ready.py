@@ -155,5 +155,4 @@ def installable(root: Path, *, source: bool) -> list[dict]:
     return [{**item, "code": f"INSTALL_{item['code']}"} for item in problems]
 
 
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
+_finding = layout.finding

@@ -6,7 +6,6 @@ until its server exits. The engine checks the files itself before each vendor co
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import io
 import json
@@ -19,11 +18,12 @@ import tarfile
 import tempfile
 import time
 import urllib.request
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from functools import lru_cache
 from pathlib import Path
 
 from ..system import engine_check, engine_tree, host as host_os, node_discovery, paths
+from ..system.locks import LockBusy, file_lock
 from . import copy_lease
 
 CLI_DIR = "third-party/chromatic-cli"
@@ -177,12 +177,11 @@ def _cli_problems(folder: Path, pins: dict) -> list[str]:
 @contextmanager
 def lock(*, wait: bool = False):
     """One setup at a time changes the download folder: an install, a refresh, a pruning or emptying it."""
-    paths.DEPS_ROOT.mkdir(mode=0o755, parents=True, exist_ok=True)
-    with open(paths.DEPS_ROOT / ".provision.lock", "a+") as handle:
+    with ExitStack() as stack:
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
-        except OSError:
-            raise ProvisionError("BUSY", "Another hermretro setup is running. Wait for it to finish.")
+            stack.enter_context(file_lock(paths.DEPS_ROOT / ".provision.lock", blocking=wait, dir_mode=0o755))
+        except LockBusy:
+            raise ProvisionError("BUSY", "Another hermretro setup is running. Wait for it to finish.") from None
         yield
 
 

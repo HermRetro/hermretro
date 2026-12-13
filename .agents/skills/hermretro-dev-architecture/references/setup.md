@@ -101,7 +101,7 @@ Status never starts a broker, worker or provider sync.
 Sets one of hermretro's own settings in Hermes, as Hermes's Settings → Plugins → hermretro does:
 `plugins.entries.hermretro.settings.<key>` in this profile's `config.yaml`, through the plugin context's `set_config`,
 the writer Hermes's own settings page uses (its lock, and its refusals of a managed install and of a key an
-administrator manages). `key` is a bool in `plugin.yaml`'s `config_schema` (`backend/setup/plugin_settings.py`),
+administrator manages). `key` is a bool in `plugin.yaml`'s `config_schema` (`backend/setup/rpcs.py`),
 `value` true or false. Only in the profile named `hermretro`, `HERMRETRO_EVERY_PROFILE` or not: the studio profile's
 settings are the ones its tools read. Called with `callStudioOnly`.
 

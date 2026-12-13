@@ -16,6 +16,7 @@ import stat
 import threading
 from pathlib import Path
 
+from ..system.safe_io import read_nofollow
 from . import freshness, layout, release
 from .cartridge import MAX_ROM_BYTES
 from .project import ROM_STEM, timestamp, written_in_c
@@ -75,18 +76,10 @@ def read_rom(root: Path, relative: str) -> bytes | None:
     if path is None:
         return None
     try:
-        handle = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        data, _ = read_nofollow(path, max_bytes=MAX_ROM_BYTES)
     except OSError:
         return None
-    try:
-        info = os.fstat(handle)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_ROM_BYTES:
-            return None
-        with os.fdopen(handle, "rb", closefd=False) as stream:
-            data = stream.read(MAX_ROM_BYTES + 1)
-        return data if len(data) <= MAX_ROM_BYTES else None
-    finally:
-        os.close(handle)
+    return data
 
 
 _ROM_META_LOCK = threading.Lock()

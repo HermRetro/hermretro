@@ -9,9 +9,9 @@ from functools import lru_cache
 import json
 import os
 import stat
-import tempfile
 from pathlib import Path
 
+from ..system.safe_io import atomic_write_bytes
 from .project import PYTHON_CACHE, SAVE_LEFTOVERS, written_in_c
 
 ART = "art"
@@ -69,7 +69,7 @@ def check(root: Path) -> list[dict]:
         if not custom_folders and len(parts) > 1 and parts[0] not in KINDS and parts[0] not in folders:
             folders.add(parts[0])
             warnings.append(
-                _finding(
+                finding(
                     "ART_FOLDER",
                     f"{ART}/{parts[0]}",
                     f"{ART}/{parts[0]}/ is not one of art/'s folders ({', '.join(KINDS)}): move its files to the "
@@ -78,17 +78,17 @@ def check(root: Path) -> list[dict]:
             )
         if not well_named(root, parts, _stems_cache=stems_cache):
             warnings.append(
-                _finding("ART_NAME", relative, f"Rename {relative} in lowercase with dashes, without spaces.")
+                finding("ART_NAME", relative, f"Rename {relative} in lowercase with dashes, without spaces.")
             )
         suffix = path.suffix.lower()
         if suffix not in FILE_KINDS:
             warnings.append(
-                _finding("ART_FILE", relative, f"{relative} is not a kind of file art/ holds: keep it in scratch/.")
+                finding("ART_FILE", relative, f"{relative} is not a kind of file art/ holds: keep it in scratch/.")
             )
         elif suffix in TIDY_KINDS or suffix == ".json":
             problem = _cached_format_problem(path)
             if problem:
-                warnings.append(_finding("ART_FORMAT", relative, f"{relative} {problem}."))
+                warnings.append(finding("ART_FORMAT", relative, f"{relative} {problem}."))
     return warnings
 
 
@@ -279,17 +279,8 @@ def _text_bytes(path: Path) -> bytes | None:
 
 
 def _replace(path: Path, data: bytes) -> None:
-    mode = path.stat().st_mode & 0o7777
-    handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(handle, "wb") as stream:
-            stream.write(data)
-        os.chmod(temporary, mode)
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
+    atomic_write_bytes(path, data, create_parent=False, mode=stat.S_IMODE(path.stat().st_mode))
 
 
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
+def finding(code: str, path: str, message: str, **details) -> dict:
+    return {"code": code, "path": path, "message": message, **details}

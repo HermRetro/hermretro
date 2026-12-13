@@ -22,13 +22,13 @@ commit, romSha256, sizeBytes, device, phase, outcome, t}``; ``phase`` ``dispatch
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from ..system.locks import file_lock
 from ..system.paths import write_json_atomic
 from . import shelf_reads
 
@@ -56,14 +56,8 @@ def _read(path: Path) -> dict:
 
 @contextmanager
 def _locked(device: Path):
-    device = Path(device)
-    device.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with open(device / "flashes.lock", "a+") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    with file_lock(Path(device) / "flashes.lock", dir_mode=0o700):
+        yield
 
 
 def page_records(device: Path) -> dict:

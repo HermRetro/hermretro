@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from backend.setup.device_rpcs import rpc_device_software
+from backend.setup.rpcs import rpc_device_software
 from backend.toolchain import prepared_copies, provision
 from tests.support import isolated_home
 

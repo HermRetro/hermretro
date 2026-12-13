@@ -1,8 +1,11 @@
-"""Shared stdlib-only filesystem helpers: no-follow reads, atomic writes, hashing, and path checks."""
+"""Shared stdlib-only filesystem helpers: no-follow reads, atomic writes, renames, hashing, and path checks."""
 
 from __future__ import annotations
 
+import ctypes
+from functools import cache
 import hashlib
+import json
 import os
 import shutil
 import stat
@@ -32,25 +35,69 @@ def file_sha256(path: Path | str, *, chunk_size: int = 1 << 20) -> str:
     return digest.hexdigest()
 
 
-def atomic_write_bytes(path: Path, data: bytes, *, replace: bool = True) -> None:
+def atomic_write_bytes(
+    path: Path,
+    data: bytes,
+    *,
+    replace: bool = True,
+    create_parent: bool = True,
+    mode: int | None = None,
+    prefix: str | None = None,
+    suffix: str = ".tmp",
+    before_replace=None,
+) -> None:
     """Publish complete bytes from a private sibling file. With replace=False the first writer wins."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    target = Path(path)
+    if create_parent:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(
+        dir=target.parent,
+        prefix=f".{target.name}." if prefix is None else prefix,
+        suffix=suffix,
+    )
     replaced = False
     try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
+        try:
+            with os.fdopen(fd, "wb", closefd=False) as stream:
+                stream.write(data)
+        finally:
+            os.close(fd)
+        if mode is not None:
+            os.chmod(temporary, mode)
+        if before_replace is not None:
+            before_replace()
         if replace:
-            os.replace(temporary, path)
+            os.replace(temporary, target)
             replaced = True
         else:
             try:
-                os.link(temporary, path)
+                os.link(temporary, target)
             except FileExistsError:
                 pass
     finally:
         if not replaced:
             Path(temporary).unlink(missing_ok=True)
+
+
+def atomic_write_json(
+    path: Path,
+    data,
+    *,
+    indent: int | None = 2,
+    ensure_ascii: bool = True,
+    create_parent: bool = True,
+    prefix: str | None = None,
+    suffix: str = ".tmp",
+) -> None:
+    """Serialize JSON to UTF-8 with a trailing newline and publish atomically."""
+    payload = (json.dumps(data, indent=indent, ensure_ascii=ensure_ascii) + "\n").encode("utf-8")
+    atomic_write_bytes(
+        path,
+        payload,
+        create_parent=create_parent,
+        prefix=prefix,
+        suffix=suffix,
+    )
 
 
 class FileTooLarge(OSError):
@@ -59,15 +106,40 @@ class FileTooLarge(OSError):
 
 def read_nofollow(path: Path, *, max_bytes: int) -> tuple[bytes, os.stat_result]:
     """Read a regular file and its metadata from the same descriptor. Never wait on a pipe."""
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
-        info = os.fstat(stream.fileno())
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode):
             raise OSError(f"Not a regular file: {path}")
-        if info.st_size <= max_bytes:
+        if info.st_size > max_bytes:
+            raise FileTooLarge(f"File exceeds {max_bytes} bytes: {path}")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
             data = stream.read(max_bytes + 1)
-            if len(data) <= max_bytes:
-                return data, info
-    raise FileTooLarge(f"File exceeds {max_bytes} bytes: {path}")
+        if len(data) > max_bytes:
+            raise FileTooLarge(f"File exceeds {max_bytes} bytes: {path}")
+        return data, info
+    finally:
+        os.close(fd)
+
+
+@cache
+def _rename_fn():
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == "darwin":
+        rename, flag = libc.renameatx_np, 0x4  # RENAME_EXCL
+    else:
+        rename, flag = libc.renameat2, 1  # RENAME_NOREPLACE
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    return rename, flag
+
+
+def rename_unoccupied(source: str, target: str, *, source_dir: int, target_dir: int) -> None:
+    """An empty destination directory also counts as occupied."""
+    rename, flag = _rename_fn()
+    if rename(source_dir, os.fsencode(source), target_dir, os.fsencode(target), flag):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), target)
 
 
 def remove_tree(path: Path) -> None:

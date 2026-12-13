@@ -4,7 +4,7 @@ from unittest import mock
 
 from backend.system import paths
 from backend.toolchain import first_run_store as store
-from backend.toolchain import python_runtime
+from backend.toolchain import progress
 from tests.support import isolated_home
 
 
@@ -22,10 +22,10 @@ class PythonRuntime(unittest.TestCase):
             implementation=sys.implementation,
         )
         runtime.version_info = mock.MagicMock(releaselevel="final")
-        with mock.patch.object(python_runtime, "sys", runtime):
+        with mock.patch.object(progress, "sys", runtime):
             for version in ((3, 13), (3, 14)):
                 runtime.version_info.__getitem__.return_value = version
-                self.assertEqual(python_runtime.broker_python(), str(self.python))
+                self.assertEqual(progress.broker_python(), str(self.python))
             for key, value in (
                 ("platform", "win32"),
                 ("abiflags", "t"),
@@ -33,9 +33,9 @@ class PythonRuntime(unittest.TestCase):
                 ("_base_executable", str(self.base / "missing")),
             ):
                 with mock.patch.object(runtime, key, value):
-                    self.assertIsNone(python_runtime.broker_python())
+                    self.assertIsNone(progress.broker_python())
             runtime.version_info.__getitem__.return_value = (3, 12)
-            self.assertIsNone(python_runtime.broker_python())
+            self.assertIsNone(progress.broker_python())
 
     def test_replacing_or_losing_the_base_invalidates_play_but_not_build(self):
         root = self.base / "tools"
