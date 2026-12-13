@@ -29,6 +29,7 @@ STORE = re.compile(
     rb"credentials?\.(?:json|ya?ml)|tokens?\.(?:json|ya?ml)|login data\b|cookies\.sqlite|logins\.json|"
     rb"\.env(?!\w)(?<!\w\.env)"  # .env and .env.local, but not process.env
 )
+ENV_FILE = re.compile(rb"""(?:['"]|cat\s+)[\w./\\-]+\.env\b""")
 CREDENTIAL_PATH = re.compile(rb"""(?:[/\\]|cat\s+|(?:open|path|readfile(?:sync)?)\s*\(\s*['"])credentials\b""")
 # Fold snake_case, camelCase and kebab-case. Use fast literal searches even on minified JS.
 # Each group has a common substring so most files skip the whole group.
@@ -79,7 +80,11 @@ def findings(name: str, source: bytes):
         yield raw.count(b"\n", 0, match.start()) + 1, "authorization header"
     if match := ENV.search(raw) or SHELL.search(source):
         yield raw.count(b"\n", 0, match.start()) + 1, "secret from the environment"
-    if match := STORE.search(raw) or (b"credentials" in raw and CREDENTIAL_PATH.search(raw)):
+    if match := (
+        STORE.search(raw)
+        or (b"credentials" in raw and CREDENTIAL_PATH.search(raw))
+        or (b".env" in raw and ENV_FILE.search(raw))
+    ):
         yield raw.count(b"\n", 0, match.start()) + 1, "credential file"
 
 
@@ -93,7 +98,7 @@ def inspect(root: Path, names: list[str]) -> str:
 
     for name in names:
         path = root / name
-        if path.name.lower() == "credentials" or STORE.search(name.lower().encode()):
+        if path.name.lower() == "credentials" or path.suffix.lower() == ".env" or STORE.search(name.lower().encode()):
             issues.append(f"{name}: credential file must not ship")
             continue
         if name.startswith(("tests/", ".github/", ".agents/")) or name in FIXTURES:
@@ -139,7 +144,7 @@ def probe_sources() -> dict[str, bytes]:
         "async.js": 'readFile("{}")',
         "read.sh": "cat {}",
     }
-    stores = (".env", ".netrc", ".pgpass", ".npmrc", ".pypirc", "credentials")
+    stores = (".env", "local.env", ".netrc", ".pgpass", ".npmrc", ".pypirc", "credentials")
     sources = {
         f"{index}-{name}": (reader.format(store) + "\n").encode()
         for index, store in enumerate(stores)
@@ -150,13 +155,19 @@ def probe_sources() -> dict[str, bytes]:
     return sources
 
 
-def verify_probes(flagged: list[str]) -> None:
+PROBE_RULES = {".py": "py_read_secrets_file", ".js": "js_read_secrets_file", ".sh": "read_secrets_file"}
+
+
+def verify_probes(flagged: list[list[str]]) -> None:
     sources = probe_sources()
     expected = set(sources) - {"public.py"}
     local = {name for name, source in sources.items() if any(findings(name, source))}
-    for scanner, actual in (("Hermes", set(flagged)), ("HermRetro", local)):
-        if actual != expected:
+    # A warning about something else in the same file must never stand in for the credential finding.
+    wanted = {(name, PROBE_RULES[Path(name).suffix], "critical") for name in expected}
+    drift = {name for name, _, _ in wanted ^ {tuple(hit) for hit in flagged}}
+    for scanner, differences in (("Hermes", drift), ("HermRetro", expected ^ local)):
+        if differences:
             raise AssertionError(
-                f"{scanner} credential scan disagrees on {', '.join(sorted(expected ^ actual))}"
+                f"{scanner} credential scan disagrees on {', '.join(sorted(differences))}"
                 "\nFIX: compare the credential probes with this Hermes version's plugin scanner."
             )

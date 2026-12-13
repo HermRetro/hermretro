@@ -20,7 +20,7 @@ result = scan_plugin(Path(sys.argv[2]))
 bad = [{"severity": f.severity, "id": f.pattern_id, "file": f.file, "line": getattr(f, "line", None)}
        for f in result.findings if f.severity in ("high", "critical")]
 probes = scan_plugin(Path(sys.argv[3]))
-flagged = [f.file for f in probes.findings if f.severity in ("high", "critical")]
+flagged = [(f.file, f.pattern_id, f.severity) for f in probes.findings if f.severity in ("high", "critical")]
 print(json.dumps({"verdict": result.verdict, "findings": len(result.findings), "bad": bad, "probes": flagged}))
 """
 

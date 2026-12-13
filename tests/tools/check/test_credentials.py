@@ -127,10 +127,12 @@ class Credentials(unittest.TestCase):
 
     def test_real_scanner_disagreement_is_a_failure_in_either_direction(self):
         blocked = set(credentials.probe_sources()) - {"public.py"}
-        credentials.verify_probes(list(blocked))
-        for different in (blocked - {"private.py"}, blocked | {"public.py"}):
+        hits = [[name, credentials.PROBE_RULES[Path(name).suffix], "critical"] for name in blocked]
+        credentials.verify_probes(hits)
+        unrelated = [[name, "other", severity] for name, _, severity in hits]
+        for different in (hits[1:], hits + [["public.py", "other", "high"]], unrelated):
             with self.assertRaisesRegex(AssertionError, "Hermes credential scan disagrees"):
-                credentials.verify_probes(list(different))
+                credentials.verify_probes(different)
         with mock.patch.object(credentials, "findings", return_value=[]):
             with self.assertRaisesRegex(AssertionError, "HermRetro credential scan disagrees"):
-                credentials.verify_probes(list(blocked))
+                credentials.verify_probes(hits)
