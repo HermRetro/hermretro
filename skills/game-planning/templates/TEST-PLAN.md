@@ -12,8 +12,10 @@ physical capture, flashed cartridge (human-observed).
 
 ## Checks
 
-Adapt T1 and Q1. Test the genre's likeliest shortcut in Q1. In a shooter,
-hold fire without steering through the challenge. Idling tests something else.
+Adapt T1 and Q1. Test the genre's likeliest shortcut in Q1. In a shooter, fire
+without steering for Q1. If dodging matters, add Q2 for a fixed back-and-forth
+sweep. For both, hold for autofire or repeat single presses and releases at
+a fixed rate. Predict how far each gets.
 Log expected and actual results. Bind the passing recording. After fixes or
 tuning, repeat the same inputs and verify the intended route on the final ROM.
 
@@ -47,11 +49,12 @@ Changing a check's wording makes its binding stale.
 
 ## Difficulty
 
-Set an active time target per level. From the final F1 run, log time to finish,
-active play versus target excluding retries, where deaths or retries occurred,
-what the finale added and tuning changes with reasons.
+Budget active time per level or wave before layout. From the final F1 run,
+log total time and one line per stage comparing active time to target.
+Exclude retries. Note deaths, repeated sections, what the finale added and
+why you tuned it.
 
--
+- Wave 3 (example) · f1800–2699 · ~12s active / 20s planned · 3s retry · left edge always safe
 
 ## Results log
 
