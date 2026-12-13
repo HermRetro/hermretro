@@ -1,7 +1,9 @@
-import Foundation
+import AVFoundation
+import CoreImage
 
 // Reuse one URL across successive checks, as the recording worker does.
 func checkRecordingLimit() throws {
+    try checkDropOrdering()
     let files = try SessionFiles()
     let url = files.newFile("mp4")
     try Data([0]).write(to: url)
@@ -20,4 +22,24 @@ func checkRecordingLimit() throws {
     try FileManager.default.removeItem(at: url)
     guard (try? limit.reached(url, frames: 45, now: start + 270)) == nil else { throw Failure.encoding }
     try FileManager.default.removeItem(at: files.directory)
+}
+
+// Simulate the queue filling after admission but before the last frame
+// finishes encoding. Only losses within the recorded interval count.
+private func checkDropOrdering() throws {
+    let frame = Sample.video(VideoFrame(image: CIImage(cgImage: try Synthetic.frame(0)),
+        time: Synthetic.time(0), received: uptime(), subtype: kCVPixelFormatType_32BGRA))
+    var drops = RecordingDrops()
+    let admitted = drops.missedVideo
+    drops.missVideo()
+    drops.reject(frame, queued: false)
+    drops.reject(.audio(try Tone.packet(16)), queued: false)
+    drops.wroteFrame(missedAtAdmission: admitted)
+    var earlier = drops
+    drops.limit(to: Synthetic.time(16))
+    precondition(drops.video == 0 && drops.audio == 0)
+    earlier.reject(frame, queued: true)
+    earlier.wroteFrame(missedAtAdmission: earlier.missedVideo)
+    earlier.limit(to: Synthetic.time(17))
+    precondition(earlier.video == 3 && earlier.audio == 1)
 }

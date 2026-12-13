@@ -3,7 +3,6 @@ import AVFoundation
 enum Sample {
     case video(VideoFrame)
     case audio(CMSampleBuffer)
-    var isVideo: Bool { if case .video = self { return true }; return false }
 }
 
 // A bounded worker protects both the capture callbacks and the protocol queue
@@ -25,7 +24,8 @@ final class Recording {
     private let deadline: Int
     private let worker = DispatchQueue(label: "capture.recording", qos: .userInitiated)
     private let lock = NSLock()
-    private var queued = 0, videoCount = 0, audioCount = 0, lostVideo = 0, lostAudio = 0
+    private var queued = 0, videoCount = 0, audioCount = 0
+    private var drops = RecordingDrops()
     private var elapsed = 0.0, target = 0.0
     private var finishing = false
     private enum Cutoff: String { case limit, error }
@@ -57,14 +57,8 @@ final class Recording {
 
     func sourceDrop() {
         lock.lock()
-        if !finishing && cutoff == nil { lostVideo += 1 }
+        if !finishing && cutoff == nil { drops.missVideo() }
         lock.unlock()
-    }
-
-    // Caller holds the admission lock. Count already admitted work even
-    // when the worker drains after the input cutoff.
-    private func countDrop(_ sample: Sample) {
-        if sample.isVideo { lostVideo += 1 } else { lostAudio += 1 }
     }
 
     private func accepts(_ sample: Sample) -> Bool {
@@ -79,19 +73,20 @@ final class Recording {
         defer { lock.unlock() }
         guard !finishing, accepts(sample) else { return }
         guard queued < 12 else {
-            countDrop(sample)
+            drops.reject(sample, queued: false)
             return
         }
+        let missed = drops.missedVideo
         queued += 1
         worker.async {
-            autoreleasepool { self.write(sample, received: received) }
+            autoreleasepool { self.write(sample, received: received, missed: missed) }
             self.lock.lock()
             self.queued -= 1
             self.lock.unlock()
         }
     }
 
-    private func write(_ sample: Sample, received: Double) {
+    private func write(_ sample: Sample, received: Double, missed: Int) {
         // Discard backlog beyond the same endpoint as new submissions.
         guard accepts(sample) else { return }
         do {
@@ -101,7 +96,8 @@ final class Recording {
             case .audio(let buffer): accepted = try movie.append(buffer)
             }
             lock.lock()
-            if !accepted { countDrop(sample) }
+            if !accepted { drops.reject(sample, queued: true) }
+            if movie.videoSamples > videoCount { drops.wroteFrame(missedAtAdmission: missed) }
             let initial = videoCount == 0 && movie.videoSamples > 0
             videoCount = movie.videoSamples
             audioCount = movie.audioSamples
@@ -123,6 +119,7 @@ final class Recording {
     private func cutOff(_ cause: Cutoff) {
         let endpoint = cause == .limit ? movie.trailingAudioEnd : nil
         lock.lock()
+        if cause == .limit, let end = movie.videoEnd { drops.limit(to: end) }
         cutoff = cause
         audioUntil = endpoint
         lock.unlock()
@@ -137,7 +134,7 @@ final class Recording {
         defer { lock.unlock() }
         return ["captureId": id, "state": finishing ? "finishing" : "recording", "requestedDurationMs": duration,
                 "durationMs": elapsed, "deadlineUnixMs": deadline, "videoSamples": videoCount,
-                "audioSamples": audioCount, "droppedVideoSamples": lostVideo, "droppedAudioSamples": lostAudio]
+                "audioSamples": audioCount, "droppedVideoSamples": drops.video, "droppedAudioSamples": drops.audio]
     }
 
     func finish(_ reason: String, completed: @escaping (Message) -> Void) {
@@ -167,11 +164,11 @@ final class Recording {
         do {
             guard written else { throw Failure.encoding }
             result.merge(try files.receipt(movie.url, limit: Limits.recording)) { _, new in new }
-            result["droppedAudioSamples"] = lostAudio + movie.skippedAudio
+            result["droppedAudioSamples"] = drops.audio + movie.skippedAudio
             let limited = reason == "limit"
             let expected = limited ? min(limitTime, Double(duration) / 1000) : target
             let partial = reason == "error" || !movie.covers(expected)
-                || (limited && (!movie.tracksAligned || lostVideo + lostAudio + movie.skippedAudio > 0))
+                || (limited && (!movie.tracksAligned || drops.video + drops.audio + movie.skippedAudio > 0))
             result["state"] = partial ? "partial" : "complete"
             result["error"] = partial ? Failure.encoding.payload as Any : NSNull()
         } catch {

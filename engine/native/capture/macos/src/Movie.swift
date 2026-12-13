@@ -136,10 +136,11 @@ final class Movie {
         return true
     }
 
+    var videoEnd: CMTime? { origin.map { $0 + elapsed } }
+
     // The worker snapshots this endpoint when video admission closes.
     var trailingAudioEnd: CMTime? {
-        guard audio != nil, let origin else { return nil }
-        let end = origin + elapsed
+        guard audio != nil, let end = videoEnd else { return nil }
         if let audioEnd, audioEnd >= end { return nil }
         return end
     }
