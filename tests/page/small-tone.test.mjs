@@ -14,16 +14,15 @@ const { Small, Facts } = await import('#shared/ui/text.jsx')
 const { JSDOM } = await import('jsdom')
 const { PAGES } = await import('#pages/index.js')
 const { composeStyles } = await import('#app/style.js')
-const { DeviceSoftwareBody } = await import('#app/setup/hardware-steps.js')
+const { deviceSoftware } = await import('#app/setup/device-setup.jsx')
 
 test('small print stays readable and an unsupported device uses the warning colour', () => {
   assert.equal(Small({ children: 'plain' }).props.className, 'cs-small')
   assert.equal(Small({ children: 'plain', tone: 'unknown' }).props.className, 'cs-small')
   const cli = { state: 'unsupported', detail: 'Unavailable' }
-  const warning = DeviceSoftwareBody({ status: { data: { deps: { device_cli: cli } } }, step: {} })
-  assert.equal(warning.type, Small)
-  assert.equal(Small(warning.props).props.className, 'cs-small cs-warn')
-  assert.equal(Small(warning.props).props.children, cli.detail)
+  assert.equal(deviceSoftware(cli).tone, 'warn')
+  assert.equal(deviceSoftware(cli).missing, undefined)
+  assert.equal(Small({ tone: 'warn' }).props.className, 'cs-small cs-warn')
 })
 
 test('the page stylesheet defines real warning, error and success colours', t => {

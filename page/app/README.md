@@ -11,7 +11,7 @@ A hidden page falls back to the first visible page with its own visit, selection
 (`Background`: a background behind the page, drawn by the shell's `background-layer.js`), `art.js` (`usePageArt`, the
 pictures the backend sends once per session, `page_art`; `useProviderLogo`, a provider's logo from them).
 **Plumbing:** `backend.js` (RPC queries), `rpc.js` (RPC names from the generated `rpc-names.js`), `routing.js`
-(the hermretro profile), `chat-insert.js` and `prompt-block.js` (prompts into chats),
+(the hermretro profile), `chat-insert.js` (prompts into chats),
 `ids.js`, `tools.js` (agent tool names), `tool-words.js` (step labels generated from backend tool declarations), `game-prompts.js`, `format.js`, `paths.js`. `models/` holds the model browser, stars, catalog and provider logos for Build and Benchmark.
 `update/`: updating hermretro
 from the page (the header chip, the corner card, the update dialog and its steps, the release notes, the state pages
@@ -66,4 +66,4 @@ On a new installation the studio shell opens the welcome screen under `setup/`. 
 - `first-run/image.js` embeds Hermes’s image toolset settings for the studio.
 - `first-run/settings.js` provides profile, tool, provider and image generation maintenance and the optional Chromatic setup in plugin settings.
 - `repair-banner.js` opens plugin settings when a game step needs repair.
-- `install/install-status.js` reconciles the install's admission for callers checking whether update or repair can run. `hardware-steps.js` contains the four optional device steps.
+- `install/install-status.js` reconciles the install's admission for callers checking whether update or repair can run. `device-setup.jsx` reviews the optional ModRetro download and hardware opt-in for Options, plugin settings and games.

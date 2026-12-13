@@ -499,7 +499,8 @@ names them in `DELETE_UNFINISHED` and the cache retries their removal after the 
 ## Install on Chromatic
 
 `device_install` (`device_rpcs.py`) is the Games page's button: no chat and no agent turn, hermretro's own confirm
-dialog every time. `backend/catalog/flash_rules.py` says which ROM it may flash, from the game's own records (`advisory` for the page,
+dialog every time. Its `prepare` action checks the game before the page offers any missing software or hardware opt-in.
+It never starts a scan. `backend/catalog/flash_rules.py` says which ROM it may flash, from the game's own records (`advisory` for the page,
 `checked` for the broker, which reads the bytes): a game of the user's own its current build, a downloaded game its
 checked ROM exactly (with its source, only with its author's checksum or a build here of those bytes), a remix of a game
 alone its kept ROM. The broker does the rest (`backend/broker/page_flash.py`). `backend/catalog/device_records.py` holds what this

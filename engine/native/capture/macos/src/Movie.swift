@@ -38,11 +38,19 @@ final class Movie {
         // Reserve ten percent for container overhead and bitrate variation.
         let budget = Int(Double(Limits.recording) * 7200 / Double(durationMs))
         let audioRate = sound == nil ? 0 : 128000
-        video = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        var settings: Message = [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width * 8, AVVideoHeightKey: height * 8,
             AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false,
                                              AVVideoAverageBitRateKey: min(8_000_000, budget - audioRate)] as Message,
-        ])
+        ]
+        if renderer.rec709 {
+            settings[AVVideoColorPropertiesKey] = [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ]
+        }
+        video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         #if OFFLINE_REPLAY
         video.expectsMediaDataInRealTime = false
         #else
@@ -99,6 +107,10 @@ final class Movie {
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer
         else { throw Failure.encoding }
         try renderer.render(frame, into: buffer)
+        if renderer.rec709 {
+            CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+            CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        }
         guard pixels.append(buffer, withPresentationTime: pts) else { throw Failure.encoding }
         if let lastVideo {
             let delta = pts - lastVideo

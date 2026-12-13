@@ -323,12 +323,11 @@ jobs:
       - uses: ./.github/actions/hermes
         with:
           ref: ${{ env.HERMES_REF }}
-      - name: python tools/ci/clean_install_check.py
-        run: python3 tools/ci/clean_install_check.py --hermes-python "$HERMES_RUNTIME_PY"
-      - name: Desktop Install from Git
+      - name: Install pinned Desktop tools
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository tools from tools/npm/package-lock.json"; exit 1; }
-          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py
+      - name: CLI, Desktop clean installs
+        run: python3 tools/ci/install_matrix.py --clean-only
 
   update:
     name: Update from ${{ needs.gate.outputs.baseline || matrix.from.name }}

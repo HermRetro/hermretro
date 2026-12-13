@@ -9,6 +9,7 @@ func percentiles(_ samples: [Double]) -> Message {
 // The renderer sees a frame only after admission by the recording queue.
 final class TimedRenderer: MovieRenderer {
     let base: MovieRenderer
+    var rec709: Bool { base.rec709 }
     var queue: [Double] = [], render: [Double] = []
 
     init(_ base: MovieRenderer) { self.base = base }

@@ -9,10 +9,11 @@ from __future__ import annotations
 from ..broker import page_flash_request
 from ..hermes import host
 from ..hermes.declare import rpc
+from ..toolchain import prepared_copies, provision
 from ..catalog import flash_rules, layout
 from .studio_rpcs import answered_with_ctx, bad, game_param, game_root
 
-ACTIONS = ("devices", "confirm", "flash", "status", "cancel", "check")
+ACTIONS = ("prepare", "devices", "confirm", "flash", "status", "cancel", "check")
 
 
 def _broker(action: str, **fields) -> dict:
@@ -43,12 +44,12 @@ def rpc_device_install(params: dict, ctx) -> dict:
     profile = host.profile_identity()
     if action == "status":
         return _broker("status")
-    if action in ("devices", "check"):
+    if action in ("prepare", "devices", "check"):
         game = game_param(params, "game")
         root = game_root(game)
         if action == "check":
             return _broker("check", identity=layout.game_identity(root))
-        if not _hardware(ctx):
+        if action == "devices" and not _hardware(ctx):
             return {
                 "ok": False,
                 "code": "HARDWARE_DISABLED",
@@ -58,6 +59,11 @@ def rpc_device_install(params: dict, ctx) -> dict:
         found = flash_rules.checked(root, entry.get("lastBuild"))
         if not found["ok"]:
             return found
+        if action == "prepare":
+            try:
+                return {"ok": True, "download": prepared_copies.device_setup(), "hardware_enabled": _hardware(ctx)}
+            except provision.ProvisionError as error:
+                return {"ok": False, "code": error.code, "error": str(error)}
         return _broker("devices", game=game, root=str(root), profile=profile, hardware_enabled=True)
     session = params.get("session")
     if not isinstance(session, str) or not session:
