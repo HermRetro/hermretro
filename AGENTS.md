@@ -86,7 +86,8 @@ and actions. Nightly runs on a pull request only for changes to `nightly.yml` it
 The scheduled night also installs the public GitHub URL anonymously.
 A new release rehearsal cancels the previous automatic rehearsal of the same pull request. Frozen candidates
 and manual retries run independently. Each acceptance group checks its IDs against `tools/ci/acceptance_ids.json`.
-Update that list with intentional coverage changes. Rehearsals compare parallel and sequential runs.
+Update that list with intentional coverage changes. On pull requests, CI and release rehearsals compare
+parallel and sequential runs when the grouping, runner or coverage checks change.
 The performance report and compiler benchmark are advisory. Qualification checks
 the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use

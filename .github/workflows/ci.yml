@@ -76,11 +76,10 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             said=$(python3 tools/ci/changes.py HEAD^1 HEAD)
-            if ! git diff --quiet HEAD^1 HEAD -- tests/acceptance tools/check/acceptance.py tools/ci/{coverage_ids.py,acceptance_ids.json} .github/actions/toolchain .github/workflows/{ci,integration,release}.yml; then
-              echo "compare=true" >> "$GITHUB_OUTPUT"
-            fi
+            python3 tools/ci/changes.py --compare ci HEAD^1 HEAD >> "$GITHUB_OUTPUT"
           else
             said=engine=true
+            echo "compare=false" >> "$GITHUB_OUTPUT"
           fi
           echo "$said"
           # The decision must be there, true or false, or this job fails (and with it All checks pass).
@@ -410,6 +409,7 @@ jobs:
           echo "$RESULTS" | jq -e '
             (if .finish.result == "success" then .finish.outputs.engine else .gate.outputs.engine end) as $engine |
             (.gate.outputs.compare == "true") as $compare |
+            (.gate.outputs.compare == "true" or .gate.outputs.compare == "false") and
             ($engine == "true" or $engine == "false") and
             (.finish.result == "success" or .finish.result == "skipped") and
             (.integration.result == (if $engine == "true" then "success" else "skipped" end)) and

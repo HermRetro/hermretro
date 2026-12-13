@@ -93,6 +93,39 @@ class Changes(unittest.TestCase):
         self.git("mv", "backend/library/core.py", "docs/moved/core.py")
         self.assertEqual(self.engine({}), "engine=true")
 
+    def test_comparisons_follow_the_partition_and_coverage_for_each_workflow(self):
+        both = {"ci", "release"}
+        for name, expected in (
+            ("tests/acceptance/broker_acceptance.py", both),
+            ("tests/acceptance/fixture.py", both),
+            ("tools/ci/acceptance_ids.json", both),
+            ("tools/ci/coverage_ids.py", both),
+            ("tools/check/acceptance.py", both),
+            ("tools/ci/changes.py", both),
+            (".github/workflows/integration.yml", both),
+            (".github/workflows/ci.yml", {"ci"}),
+            (".github/workflows/release.yml", {"release"}),
+            ("tools/ci/release_gate.py", {"release"}),
+            (".github/actions/toolchain/action.yml", set()),
+            ("tools/ci/performance.py", set()),
+            ("tests/acceptance/watches.py", set()),
+        ):
+            with self.subTest(name=name):
+                selected = {w for w in both if changes.needs_comparison(w, ["README.md", name])}
+                self.assertEqual(selected, expected)
+                self.assertTrue(changes.ENGINE.match(name))
+
+    def test_comparison_uses_both_sides_of_moves_and_requires_a_real_base(self):
+        path = "tests/acceptance/fixture.py"
+        self.commit({path: "value = 1\n"})
+        self.git("mv", path, "tests/acceptance/helper.py")
+        self.commit({})
+        for base, expected in (("HEAD^1", "compare=true"), ("0" * 40, "")):
+            command = [sys.executable, "-I", str(SCRIPT), "--compare", "ci", base, "HEAD"]
+            done = subprocess.run(command, cwd=self.repo, capture_output=True, text=True)
+            self.assertEqual(done.returncode == 0, bool(expected), done.stderr)
+            self.assertEqual(done.stdout.strip(), expected)
+
     def test_only_one_version_line_out_and_one_in_counts(self):
         bump = "--- a/plugin.yaml\n+++ b/plugin.yaml\n@@ -2 +2 @@\n-version: 0.0.1\n+version: 0.0.2\n"
         self.assertTrue(changes.only_version_line(bump))

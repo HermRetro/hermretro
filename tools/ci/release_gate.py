@@ -18,7 +18,7 @@ LINUX = ("author", "compiler", "repeat", "play")
 REPOSITORY = "ThePickle31/hermretro"
 
 
-def required_release(apple: str, rehearsal=False) -> set[str]:
+def required_release(apple: str, compare=False) -> set[str]:
     names = {
         "Candidate revisions",
         "Audit / Dependency advisories",
@@ -31,7 +31,7 @@ def required_release(apple: str, rehearsal=False) -> set[str]:
     }
     if apple == "fresh":
         names.add("Apple unit and engine")
-    if rehearsal:
+    if compare:
         names.add("Sequential comparison / Broker acceptance (macos-15-intel)")
     return names
 
@@ -147,18 +147,22 @@ def revisions(branch: str, rehearsal: bool):
 
 def ready(sha: str, branch: str, rehearsal: bool):
     apple = os.environ["APPLE"]
+    results = json.loads(os.environ["RESULTS"])
+    compare = results["revisions"]["outputs"].get("compare") if rehearsal else "false"
+    if compare not in ("true", "false"):
+        raise ValueError("missing or invalid sequential comparison decision")
     skipped = set()
-    if not rehearsal:
+    if compare == "false":
         skipped.add("sequential")
     if apple != "fresh":
         skipped.add("apple-unit")
-    for key, info in json.loads(os.environ["RESULTS"]).items():
+    for key, info in results.items():
         if info["result"] != ("skipped" if key in skipped else "success"):
             raise ValueError(f"{key}: {info['result']}")
     items = jobs(int(os.environ["GITHUB_RUN_ID"]))
     # Pull requests check out the synthetic merge, but the Jobs API records the contributor's head.
     job_sha = os.environ["JOB_SHA"] if rehearsal else sha
-    require(items, required_release(apple, rehearsal), job_sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))
+    require(items, required_release(apple, compare == "true"), job_sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))
     if not rehearsal:
         claim = CANDIDATE.fullmatch(branch)
         if not claim or claim["apple"] != apple:
