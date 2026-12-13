@@ -30,12 +30,26 @@ CAPTURE = (
 )
 NATIVE_TEST = ("native-capture", "native-client", "native-timing", "linux-helper", "chromatic-service")
 ENGINE = {
+    "skins": ("player-", "web-preview", "native-capture-routes"),
+    "player": ("player-", "direct-player", "web-preview", "recording-", "native-capture-routes", "native-client"),
+    "device": ("chromatic-", "player-flash", "web-preview-flash", "linux-helper", "native-capture-routes"),
     "capture": (*NATIVE_TEST, "player-", "web-preview", "entry."),
     "emulator": ("emulator-", "player-", "recording-", "web-preview", "direct-player", "step-watch", "entry."),
     "compiler": ("build", "bundled-compiler", "c-", "web-build", "toolchain-prepare", "entry."),
     "skills": ("c-game-", "c-sample-"),
 }
 PYTHON = {
+    "skins": ("tests.backend.player.", "tests.backend.library.test_skins"),
+    "backgrounds": ("tests.backend.assets.",),
+    "player": ("tests.backend.player.", "tests.backend.library.", "tests.engine.", "tests.tools.engine."),
+    "device": (
+        "tests.backend.broker.",
+        "tests.backend.library.",
+        "tests.backend.hermes.",
+        "tests.engine.",
+        "tests.tools.engine.",
+    ),
+    "acceptance": ("tests.tools.ci.", "tests.tools.check.test_check_acceptance"),
     "capture": (
         "tests.engine.",
         "tests.tools.engine.",
@@ -56,6 +70,9 @@ PYTHON = {
     "page": ("tests.backend.player.", "tests.backend.library.test_skins", "tests.backend.hermes.test_image"),
     "publishing": ("tests.backend.library.", "tests.backend.hermes.", "tests.backend.broker."),
 }
+# These features communicate via hooks, events and RPC names. Their subscribers may have
+# no static imports, so retain every Python module, page scenario and acceptance group.
+SERVICES = {"broker", "backend", "hermes", "installation", "toolchain"}
 JOBS = ("unit", "compatibility", "engine", "page", "lint", "scan", "validate", "install", "update", "macos")
 
 
@@ -71,18 +88,29 @@ class Plan:
     engine: list[str] | None = None
     page: list[str] | None = None
 
+    def coverage(self, root=ROOT):
+        totals = {
+            "unit": len(unit_home.test_modules(root)),
+            "engine": len(list(root.glob("tests/engine/**/*.test.mjs"))),
+            "page": len(list(root.glob("tests/page/**/*test*.mjs"))),
+        }
+        suites = {"unit": self.modules, "engine": self.engine, "page": self.page}
+        return {
+            name: {"selected": total if suites[name] is None else len(suites[name]), "total": total}
+            for name, total in totals.items()
+        }
+
     def report(self, machine=False) -> str:
         if machine:
-            return json.dumps(asdict(self), sort_keys=True)
+            return json.dumps({**asdict(self), "coverage": self.coverage()}, sort_keys=True)
 
-        def count(names):
-            return "all" if names is None else len(names)
+        counts = ", ".join(f"{name} {row['selected']}/{row['total']}" for name, row in self.coverage().items())
 
         return "\n".join(
             [
                 f"Areas: {', '.join(self.areas)} ({self.reason})",
                 "Checks: " + ", ".join(self.checks),
-                f"Test files: Python {count(self.modules)}, engine {count(self.engine)}, page {count(self.page)}",
+                f"Test files selected: {counts}",
                 "Jobs: " + ", ".join(self.jobs),
                 "Skip: " + (", ".join(j for j in JOBS if j not in self.jobs) or "none"),
                 "Acceptance: " + (", ".join(self.parts) or "none"),
@@ -122,8 +150,16 @@ def changes(root, base, local=True):
 
 
 def area(name):
-    if name.startswith(("skills/", "profile/")):
-        return "skills" if name.startswith("skills/") else "full"
+    if name.startswith("skills/"):
+        return "skills"
+    if name.startswith("tests/acceptance/"):
+        return "acceptance"
+    if name.startswith("player/skins/"):
+        return "skins"
+    if name.startswith(("player/web/", "page/frame/")):
+        return "player"
+    if name.startswith(("page/backgrounds/", "page/app/background")):
+        return "backgrounds"
     if name in ("README.md", "AGENTS.md", "CONTRIBUTING.md") or (
         name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
     ):
@@ -132,11 +168,28 @@ def area(name):
         return "publishing"
     if name.startswith(CAPTURE) or name.startswith("tests/engine/") and name.split("/", 2)[2].startswith(NATIVE_TEST):
         return "capture"
+    if name.startswith("engine/src/device/"):
+        return "device"
+    if name.startswith(("backend/broker/", "backend/hermes/", "backend/toolchain/")):
+        return name.split("/")[1]
+    if name.startswith("backend/setup/"):
+        return "installation"
+    if name.startswith(
+        (
+            "backend/assets/",
+            "backend/history/",
+            "backend/library/",
+            "backend/catalog/",
+            "backend/runs/",
+            "backend/benchmark/",
+        )
+    ):
+        return "backend"
     if name.startswith(("engine/src/emulator/", "engine/scripts/emulator_worker/", "engine/src/recording/")):
         return "emulator"
     if name.startswith("engine/src/build/"):
         return "compiler"
-    if name.startswith(("page/app/rpc-names.", "page/app/tool-words.", "page/frame/")):
+    if name.startswith(("page/app/rpc-names.", "page/app/tool-words.")):
         return "full"
     if name.startswith(("page/", "art/")):
         return "page"
@@ -203,7 +256,7 @@ def select(root, names, files, focus=None):
     engine.update(p for p in related if p.startswith("tests/engine/") and p.endswith(".test.mjs"))
     page = sorted(p for p in related if p.startswith("tests/page/") and p.endswith(".test.mjs"))
     # The bundled UI, shared storage and navigation cross page boundaries at runtime.
-    if areas & {"page", "emulator", "publishing"}:
+    if areas & {"page", "emulator", "publishing", "player", "device", "skins", "backgrounds", *SERVICES}:
         page = None
     checks = {"unit", "credentials", "scan"}
     jobs = {"unit", "scan"}
@@ -217,17 +270,17 @@ def select(root, names, files, focus=None):
     if page is None or page:
         jobs.add("page")
         checks.update(("page", "bundle"))
-    if areas & {"unit-tests", *FOCUS, "engine-tests", "skills", "publishing"}:
+    if areas & {"unit-tests", *FOCUS, "engine-tests", "skills", "publishing", "player", "device", *SERVICES}:
         jobs.update(("compatibility", "macos"))
-    if areas & {"skills", "page", *FOCUS, "publishing"}:
+    if areas & {"skills", "page", *FOCUS, "publishing", "player", "device", *SERVICES}:
         jobs.add("install")
-    if areas & {"skills", "publishing", *FOCUS}:
+    if areas & {"skills", "publishing", *FOCUS, "player", "device", *SERVICES}:
         jobs.update(("validate", "update"))
     if "publishing" in areas:
         parts.add("compiler")
-    if "emulator" in areas:
+    if areas & {"emulator", "player", "device"}:
         parts.add("play")
-    if "compiler" in areas:
+    if areas & {"compiler", "acceptance", *SERVICES}:
         parts.update(PARTS)
     if parts:
         checks.add("acceptance")
@@ -237,7 +290,7 @@ def select(root, names, files, focus=None):
         sorted(checks),
         [j for j in JOBS if j in jobs],
         [p for p in PARTS if p in parts],
-        selected,
+        None if areas & SERVICES else selected,
         sorted(engine),
         page,
     )

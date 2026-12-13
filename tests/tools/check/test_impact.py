@@ -69,13 +69,31 @@ class Impact(unittest.TestCase):
             "plugin.yaml",
             "tools/ci/selection.py",
             "page/app/rpc-names.js",
-            "tests/acceptance/fixture.py",
             "engine/dist/server.js",
             "desktop/plugin.js",
             "new/area",
             ".github/workflows/ci.yml",
         ):
             self.assertEqual(self.choice(name).areas, ["full"], name)
+
+    def test_acceptance_edit_keeps_the_complete_matrix_without_unrelated_native_build(self):
+        choice = self.choice("engine/scripts/emulator_worker/worker.py", "tests/acceptance/checkpoints.py")
+        self.assertEqual(choice.parts, list(impact.PARTS))
+        self.assertNotIn("tests/engine/native-capture-swift.test.mjs", choice.engine)
+        self.assertIn("tests/engine/emulator-play.test.mjs", choice.engine)
+
+    def test_runtime_subscribers_and_skin_assets(self):
+        self.write("tests/engine/player-view.test.mjs")
+        for name in ("backend/setup/maintenance.py", "backend/broker/server.py", "backend/library/rpcs.py"):
+            choice = self.choice(name)
+            self.assertEqual(choice.parts, list(impact.PARTS))
+            self.assertIsNone(choice.modules)
+            self.assertIsNone(choice.page)
+            self.assertIn("update", choice.jobs)
+        skins = self.choice("player/skins/cloud/skin.webp")
+        self.assertIn("tests/engine/player-view.test.mjs", skins.engine)
+        self.assertNotIn("macos", skins.jobs)
+        self.assertEqual(self.choice("page/backgrounds/index.js").engine, [])
 
     def test_page_alias_literal_dynamic_import_and_reverse_reexport(self):
         self.write("page/shared/value.js")
