@@ -42,11 +42,25 @@ test('words are kept out of the transcript until they are whole: a step, a thoug
   assert.deepEqual(landed(['message.complete', { text: 'Drawing the bird.', status: 'complete' }]), [['assistant', 'Drawing the bird.'], ['end', 'complete']])
   assert.deepEqual(landed(['message.complete', { status: 'interrupted' }]), [['assistant', 'Drawing the bird.'], ['end', 'interrupted']], 'a stopped turn keeps what was written')
 
-  const whole = stream(...writing, ['tool.generating', {}], ['message.delta', { text: 'And a nest.' }], ['message.complete', {}])
+  const more = [['tool.generating', {}], ['message.delta', { text: 'And a nest.' }], ['message.complete', {}]]
+  const whole = more.reduce((chat, [type, payload]) => reduceChat(chat, { type, payload }), { ...held, reply: { ...held.reply, at: 5 } })
 
   assert.deepEqual(shape(whole.items), [['assistant', 'Drawing the bird.'], ['assistant', 'And a nest.'], ['end', 'complete']])
   assert.equal(whole.reply, null)
-  assert.equal(whole.items[0].at, held.reply.at, 'a message keeps when its words began')
+  assert.equal(whole.items[0].at, 5, 'a message keeps when its words began')
+})
+
+test('words written after the page ended their turn itself still land, and a lost turn keeps its own', () => {
+  const ended = stream(['message.start', {}], ['error', { message: 'gone' }], ['message.delta', { text: 'Late.' }], ['message.complete', {}])
+
+  assert.deepEqual(shape(ended.items), [['error', 'gone'], ['end', 'error'], ['assistant', 'Late.'], ['end', 'complete']])
+  assert.deepEqual(shape(stream(['message.start', {}], ['message.complete', {}], ['message.complete', {}]).items), [['end', 'complete']], 'a repeated end is still one')
+
+  const lost = stream(['message.start', {}], ['message.delta', { text: 'Halfway' }], ['session.info', { running: false, pending: [{ admission_id: 'a', status: 'unknown' }] }])
+
+  assert.deepEqual(shape(lost.items), [['assistant', 'Halfway']])
+  assert.equal(lost.busy, false)
+  assert.equal(lost.reply, null)
 })
 
 test('a wait notice, reasoning without text and reasoning outside a turn are not thoughts', () => {

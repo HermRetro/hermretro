@@ -350,6 +350,29 @@ test('a correction sent while words are being written leaves them waiting, and t
   assert.deepEqual(BUILD_CHATS.get().writing.items.map(item => item.text ?? item.kind), ['Hm.', 'make it blue', 'Half a table.', 'end'])
 })
 
+test('a correction Hermes rejects ends the turn here, and the words that still come land', async t => {
+  scenario.appProfile = 'hermretro'
+  scenario.byMethod['prompt.submit'] = () => { throw new Error('Rejected') }
+  t.after(() => {
+    scenario.appProfile = undefined
+    delete scenario.byMethod['prompt.submit']
+    buildRuntime.delete('rejected-rt')
+    BUILD_CHATS.set({})
+  })
+  t.after(register(watchBuildChats))
+  buildRuntime.set('rejected-rt', 'rejected')
+  BUILD_CHATS.set({ rejected: { stored: 'rejected', runtime: 'rejected-rt', busy: true, items: [], reply: { text: 'Half a ', at: 1 }, segments: {} } })
+  await sendBuildChat('rejected', 'make it blue')
+  emit({ type: 'message.delta', session_id: 'rejected-rt', payload: { text: 'table.' } })
+  emit({ type: 'message.complete', session_id: 'rejected-rt', payload: { status: 'complete' } })
+
+  const { items, reply } = BUILD_CHATS.get().rejected
+
+  assert.deepEqual(items.filter(item => item.kind === 'assistant').map(item => item.text), ['Half a ', 'table.'])
+  assert.equal(items.at(-1).kind, 'end')
+  assert.equal(reply, null)
+})
+
 for (const failure of ['model switch', 'submit']) {
   test('a rejected ' + failure + ' keeps the retry and attachments through reattachment', async t => {
     scenario.appProfile = 'hermretro'

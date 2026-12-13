@@ -5,7 +5,7 @@ import { assetKind, capturedFrames, BUILD_STEPS, HIDDEN_STEPS, shortTool, stepIm
 
 /** The flat transcript as turns, keeping mid-turn user corrections with the work they redirected. A turn is keyed
  *  by its place among the turns, which stays its own when thoughts or steps before it come or go. A turn at work
- *  that has nothing to show yet (`busy`, after the last one's end) is a turn of its own. */
+ *  that has nothing to show yet (`busy`, with no turn or after the last one's end) is a turn of its own. */
 export function deriveTurns(items, busy = false) {
   const turns = []
   let current = null
@@ -24,7 +24,7 @@ export function deriveTurns(items, busy = false) {
     }
   }
 
-  if (busy && current?.ended) {
+  if (busy && (!current || current.ended)) {
     turns.push({ key: `t${turns.length}`, user: null, items: [], ended: false })
   }
 

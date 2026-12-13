@@ -117,6 +117,7 @@ await runScenario(async ({ act, answered, buildScenario, button, check, click, e
   await act(async () => { emit({ type: 'message.complete', session_id: 'rt-of-st-lost', payload: { text: 'Done.' } }) })
   // Lost again with nothing waiting: Continue asks HermRetro to pick up where it stopped.
   await act(async () => { emit({ type: 'message.start', session_id: 'rt-of-st-lost', payload: { turn_id: 'L2' } }) })
+  await act(async () => { emit({ type: 'message.delta', session_id: 'rt-of-st-lost', payload: { turn_id: 'L2', text: 'Halfway' } }) })
   await settle()
   check('while a turn runs the message box offers Stop', () => { assert.ok(interrupted.node.querySelector('.cs-b-comp button[aria-label="Stop"]')) })
   lostRunning = false
@@ -126,13 +127,14 @@ await runScenario(async ({ act, answered, buildScenario, button, check, click, e
   check('a turn lost while the page watched stops the working state and shows the card', () => {
     assert.match(interrupted.node.querySelector('.cs-b-card.warn')?.textContent ?? '', /pick up where it stopped/)
     assert.ok(!interrupted.node.querySelector('.cs-b-comp button[aria-label="Stop"]'))
+    assert.equal([...interrupted.node.querySelectorAll('.cs-b-agent')].at(-1).textContent, 'Halfway', 'with the words it had written')
   })
   await click('Continue', interrupted.node.querySelector('.cs-b-card.warn'))
   await settle()
   check('with nothing waiting, Continue drops the lost turn and asks to continue', () => {
     assert.deepEqual(resolved.at(-1), { session_id: 'rt-of-st-lost', admission_id: 'adm-lost-2' })
     assert.match(submits.at(-1).text, /cut off when Hermes restarted\. Continue where you left off/)
-    assert.equal([...interrupted.node.querySelectorAll('.cs-b-turn .cs-b-user')].at(-1).textContent, 'Continue')
+    assert.deepEqual([...interrupted.node.querySelectorAll('.cs-b-agent, .cs-b-turn .cs-b-user')].slice(-2).map(node => node.textContent), ['Halfway', 'Continue'], 'the lost turn keeps its words')
   })
   await interrupted.close()
 })

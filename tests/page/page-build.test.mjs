@@ -205,16 +205,17 @@ await runScenario(async ({ buildScenario, act, dom, emit, scenario, page, click,
     assert.ok(!turns[1].querySelector('.cs-b-agent'), 'its words wait until they are whole')
     assert.equal(build14.node.querySelectorAll('.cs-b-turn .cs-b-her').length, 2, 'the earlier turn stays in the conversation')
   })
-  // A question announced as an event and then seen again by the poll is one card; settling it answers it.
-  await ev('approval.request', { request_id: 'ap-1', command: 'flash', description: 'Flash the cart' }, { seq: 3, replay_epoch: 'E2' })
+  // A question found by the poll and then announced as an event is one card; settling it answers it.
   scenario.byMethod['session.resume'] = params => (params.omit_messages
     ? { session_id: params.session_id, running: true, open_requests: [{ id: 'ap-1', method: 'approval', params: { command: 'flash' } }] }
     : plainResume(params))
   await clock.fire()
-  check('a question lands the words written before it', () => {
+  check('a question found by the poll lands the words written before it', () => {
+    assert.equal(build14.node.querySelectorAll('.cs-b-card.warn').length, 1)
     assert.equal([...build14.node.querySelectorAll('.cs-b-agent')].at(-1).textContent, 'After restart')
   })
-  check('an approval seen both as an event and by the poll is one card', () => {
+  await ev('approval.request', { request_id: 'ap-1', command: 'flash', description: 'Flash the cart' }, { seq: 3, replay_epoch: 'E2' })
+  check('an approval seen both by the poll and as an event is one card', () => {
     assert.equal(build14.node.querySelectorAll('.cs-b-card.warn').length, 1)
     assert.match(build14.node.querySelector('.cs-b-comp.asking .cs-b-card.warn').textContent, /needs your OK/)
   })

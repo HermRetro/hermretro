@@ -319,7 +319,7 @@ export function reduceChat(chat, event) {
 
     case 'message.complete': {
       // A turn ends once: a repeat (a second listener, a replay) changes nothing.
-      if (!chat.busy && lastItem(chat)?.kind === 'end') {
+      if (!chat.busy && lastItem(chat)?.kind === 'end' && !chat.reply) {
         return chat
       }
 
@@ -381,7 +381,7 @@ export function reduceChat(chat, event) {
 
       // Paused on a lost turn: nothing runs until it is dropped, so the page is not working.
       return lost.length && out.busy && payload.running === false
-        ? { ...out, busy: false, waiting: false, activity: null, turnStartedAt: null }
+        ? { ...sealText(out), busy: false, waiting: false, activity: null, turnStartedAt: null }
         : out
     }
 

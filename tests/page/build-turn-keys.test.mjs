@@ -25,7 +25,8 @@ test('a turn at work with nothing to show yet is a turn of its own, under the ke
   assert.deepEqual(keys([...ended, { kind: 'assistant', text: 'more' }], true), ['t0', 't1'])
   assert.deepEqual(keys(ended, false), ['t0'])
   assert.deepEqual(keys([{ kind: 'user', text: 'one' }], true), ['t0'], 'a turn that has its message is the one at work')
-  assert.deepEqual(keys([], true), [])
+  assert.deepEqual(keys([], true), ['t0'], 'a conversation attached while its first turn writes')
+  assert.deepEqual(keys([], false), [])
 })
 
 const box = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) })
