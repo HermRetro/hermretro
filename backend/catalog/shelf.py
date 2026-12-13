@@ -279,4 +279,5 @@ def mark_duplicates(games: list[dict]) -> None:
     for game in games:
         identity, folder = keys.get(id(game), (None, None))
         others = [root for key, root in folders.get(identity or "", {}).items() if key != folder]
+        game["gameIdentity"] = identity
         game["duplicateId"] = others or None

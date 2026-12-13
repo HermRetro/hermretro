@@ -41,7 +41,7 @@ function playerBackend(owner, target) {
 const sameMetadataBackend = (first, second) => first.key === second.key && first.viaProfile === second.viaProfile
 
 /** Only a mounted frame can outlive Studio's status check, within the backend that last answered it. */
-export function usePlayerContinuity({ backend, canOpenPlayer, status, page, buildPlayer }) {
+export function usePlayerContinuity({ backend, canOpenPlayer, status, statusKey, page, buildPlayer }) {
   const queryClient = useQueryClient()
   const previous = useRef(null)
   const available = useRef(false)
@@ -100,7 +100,7 @@ export function usePlayerContinuity({ backend, canOpenPlayer, status, page, buil
   const metadataCurrent = () => {
     if (!stillCurrent() || !sameMetadataBackend(current, previous.current)) return false
     const chat = host.state.focusedSessionId.get() ?? null
-    const latest = queryClient.getQueryData([...STATUS_QUERY, chat, owner.profile, owner.connectionId])
+    const latest = queryClient.getQueryData([...STATUS_QUERY, chat, owner.profile, owner.connectionId, ...statusKey.slice(5)])
     return latest?.routeVisit !== owner.stamp || sameMetadataBackend(current, playerBackend(owner, latest.doctorTarget))
   }
   const readMetadata = (query, read) => fetchWhileCurrent(query, metadataCurrent, () => read((method, params) => {

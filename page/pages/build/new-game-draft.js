@@ -1,55 +1,38 @@
-// Kept until the game is started, so leaving the Build page or a reload never loses what the user wrote.
 import { atom } from '#sdk'
 import { restoreStartPlan, setStartPlanListener, START_PLAN } from '#app/models/start-plan.js'
-import { remember } from '#shared/storage.js'
+import { workspaceKey } from '#app/workspace.js'
+import { remember, stored } from '#shared/storage.js'
 
-// { idea, plan, rev }: rev changes on every change, so a start clears only the draft it sent.
-export const NEW_GAME_DRAFT = atom({ idea: '', plan: false, rev: 0 })
-// A start in flight, kept outside the screen: leaving Build and coming back must not start the same game twice.
-export const NEW_GAME_STARTING = atom(false)
+const drafts = new Map()
 
-const KEY = 'buildNewGame'
-let page = null
-
-const clean = value => ({
-  idea: typeof value?.idea === 'string' ? value.idea : '',
-  plan: value?.plan === true,
-  rev: Number.isFinite(value?.rev) ? value.rev : 0
-})
-
-function save(draft) {
-  remember(page, KEY, draft.idea || draft.plan !== START_PLAN.get() ? { idea: draft.idea, plan: draft.plan } : null)
-}
-
-export function restoreNewGameDraft(ctx) {
-  page = ctx ?? null
+export function registerDrafts(ctx) {
+  drafts.clear()
   restoreStartPlan(ctx)
   setStartPlanListener(plan => {
-    if (!NEW_GAME_DRAFT.get().idea) {
-      editNewGameDraft({ plan })
+    for (const draft of drafts.values()) {
+      if (!draft.value.get().idea) draft.edit({ plan })
     }
   })
-
-  try {
-    const saved = page?.storage?.get(KEY, null)
-
-    NEW_GAME_DRAFT.set({ ...clean(saved && typeof saved === 'object' ? saved : { plan: START_PLAN.get() }), rev: NEW_GAME_DRAFT.get().rev })
-  } catch {
-    // nothing saved
-  }
 }
 
-export function editNewGameDraft(change) {
-  const current = NEW_GAME_DRAFT.get()
-  const next = { ...current, ...change, rev: current.rev + 1 }
-
-  NEW_GAME_DRAFT.set(next)
-  save(next)
-}
-
-/** A draft changed since `rev` is a newer idea: it is kept. */
-export function clearNewGameDraft(rev) {
-  if (NEW_GAME_DRAFT.get().rev === rev) {
-    editNewGameDraft({ idea: '', plan: START_PLAN.get() })
+// Each workspace keeps its own pending start. A late reply can only clear the exact edit it sent.
+export function newGameDraft(ctx) {
+  const key = workspaceKey(ctx, 'buildNewGame')
+  if (!drafts.has(key)) {
+    const saved = stored(ctx, key)
+    const value = atom({
+      idea: typeof saved?.idea === 'string' ? saved.idea : '',
+      plan: typeof saved?.plan === 'boolean' ? saved.plan : START_PLAN.get()
+    })
+    const edit = change => {
+      const next = { ...value.get(), ...change }
+      value.set(next)
+      remember(ctx, key, next.idea || next.plan !== START_PLAN.get() ? next : null)
+    }
+    const clear = sent => {
+      if (value.get() === sent) edit({ idea: '', plan: START_PLAN.get() })
+    }
+    drafts.set(key, { value, starting: atom(false), edit, clear })
   }
+  return drafts.get(key)
 }

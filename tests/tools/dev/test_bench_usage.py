@@ -207,6 +207,42 @@ class UsageTest(Fixture):
         self.assertTrue(lines[1].startswith(f"    {SYSTEM}: 1k tokens in, $"))
 
 
+class CacheDropTest(unittest.TestCase):
+    def test_report_counts_uncached_input_on_affected_calls_including_new_input(self):
+        calls = [
+            ApiCall(1, 1, 151259, 180, 150400, 0),
+            ApiCall(2, 2, 149202, 112, 52992, 0),
+            ApiCall(3, 3, 149921, 99, 149120, 0),
+            ApiCall(4, 4, 150000, 80, 128120, 1000),
+        ]
+        self.assertEqual(
+            usage.where_it_went(usage.Usage(calls))[-1],
+            "  large cache drops at #2, #4 (117,090 uncached input tokens on those calls)",
+        )
+
+    def test_repeated_call_numbers_include_their_position_in_the_session(self):
+        calls = [
+            ApiCall(1, 1, 90000, 8, 80000, 0),
+            ApiCall(2, 2, 90000, 8, 50000, 0),
+            ApiCall(3, 1, 90000, 8, 80000, 0),
+            ApiCall(4, 2, 90000, 8, 50000, 0),
+        ]
+        self.assertEqual(
+            usage.where_it_went(usage.Usage(calls))[-1],
+            "  large cache drops at #2 (2 of 4), #2 (4 of 4) (80,000 uncached input tokens on those calls)",
+        )
+
+    def test_growth_prompt_shrink_writes_and_process_restarts_are_not_drops(self):
+        calls = [
+            ApiCall(1, 1, 90000, 8, 0, 0),
+            ApiCall(2, 2, 140000, 8, 90000, 0),
+            ApiCall(3, 3, 65000, 8, 64000, 0),
+            ApiCall(4, 4, 65000, 8, 40000, 5000),
+            ApiCall(5, 1, 65000, 8, 0, 0),
+        ]
+        self.assertEqual(usage.cache_drops(calls), [])
+
+
 class MeasuredTest(unittest.TestCase):
     def test_an_attached_image_weighs_as_text(self):
         def measured(content):

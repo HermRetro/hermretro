@@ -26,8 +26,8 @@ await runScenario(async ({ act, scenario, render, check, buildScenario, dom, hol
   operation = 'replacement'
   await clock.fire()
   check('reconnect evidence cannot cross operations', () => assert.deepEqual(actions, []))
-  connectivity('online')
   await act(async () => { scenario.gateway = 'closed' })
+  connectivity('online')
   await act(async () => { scenario.gateway = 'open' })
   await settle()
   check('a reconnect survives gateway reopening for this operation', () => {

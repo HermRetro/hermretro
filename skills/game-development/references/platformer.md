@@ -5,6 +5,18 @@ settings are engine fields: read them with `chromatic_engine_field_inspect` (it 
 anything not listed has GB Studio's default, given here) and change them with `chromatic_engine_field_update`.
 Positions inside the engine are in subpixels: 32 to a pixel, 256 to a tile.
 
+## Pace the route
+
+Budget each level before drawing. Horizontal travel in seconds ≈ tiles × 8 ÷ run speed (px/frame)
+÷ 59.73. At default speed 144 tiles take just 7.5 seconds. Running jumps overlap that travel.
+Time the first playable stretch at a run, excluding fades, waits and retries.
+
+If short, add decisions within scope, e.g. climb for a battery, then choose a landing around a
+moving hazard. Avoid empty corridors or slowing the player. For repeated misses, check the run-up,
+widen a tight landing or move the hazard and retest.
+
+## Movement
+
 GB Studio's default jump and run, worked out from its platformer code at the default field values:
 
 | Move | Default |
