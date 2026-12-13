@@ -15,7 +15,7 @@ export function attachToBuild(stored, attachments, text = '') {
 }
 
 /** What is typed and attached but not sent is kept with this game or chat, and never follows into another conversation. */
-export function BuildComposer({ busy, disabled, draftOnly = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
+export function BuildComposer({ busy, disabled, draftOnly = false, awaitingModel = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
   const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game)
   const [mention, setMention] = useState(null)
   const [pick, setPick] = useState(0)
@@ -55,6 +55,10 @@ export function BuildComposer({ busy, disabled, draftOnly = false, placeholder, 
       element.style.height = `${Math.min(element.scrollHeight, 200)}px`
     }
   }, [text])
+
+  useLayoutEffect(() => {
+    if (draftOnly) setMention(null)
+  }, [draftOnly])
 
   const track = (value, caret) => {
     const found = game ? MENTION_AT.exec(value.slice(0, caret ?? value.length)) : null
@@ -104,7 +108,7 @@ export function BuildComposer({ busy, disabled, draftOnly = false, placeholder, 
   const send = async () => {
     const value = text.trim()
 
-    if ((!value && !attachments.length) || disabled) {
+    if ((!value && !attachments.length) || disabled || awaitingModel) {
       return
     }
 
@@ -157,7 +161,7 @@ export function BuildComposer({ busy, disabled, draftOnly = false, placeholder, 
           if (!disabled) track(event.target.value, event.target.selectionStart)
         },
         onKeyDown: event => {
-          if (mention && game) {
+          if (!disabled && mention && game) {
             const count = matches?.length ?? 0
 
             if (event.key === 'Escape') {
@@ -215,7 +219,7 @@ export function BuildComposer({ busy, disabled, draftOnly = false, placeholder, 
           jsx('button', {
             'aria-label': 'Send',
             className: 'cs-b-send',
-            disabled: disabled || (!text.trim() && !attachments.length),
+            disabled: disabled || awaitingModel || (!text.trim() && !attachments.length),
             onClick: send,
             type: 'button',
             children: [jsx(Codicon, { name: 'arrow-up', size: 14 }, 'icon'), jsx('span', { className: 'cs-sr', children: 'Send' }, 'label')]

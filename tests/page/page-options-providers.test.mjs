@@ -14,7 +14,7 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   scenario.byMethod['model.options'] = params => {
     lookups.push(params)
     if (!connected) return { providers: [] }
-    const slug = params.refresh ? 'new-plugin' : 'earlier'
+    const slug = lookups.length > 1 ? 'new-plugin' : 'earlier'
     return { providers: [{ slug, authenticated: true, models: ['one'] }, { slug: 'inactive', authenticated: false, models: ['two'] }] }
   }
   await render()

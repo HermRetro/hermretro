@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { runScenario } from './harness.mjs'
 import { frogPost, resumeConversation } from './frog-post-fixture.mjs'
 
-await runScenario(async ({ act, buildScenario, check, complete, dom, holdTimers, mount, page, scenario, settle, typeInto }) => {
+await runScenario(async ({ act, buildScenario, check, complete, dom, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
   holdTimers()
   const game = frogPost({ session: { storedId: 'chat', exists: true, thisProfile: true } })
   buildScenario({ selected: game.id })
@@ -12,7 +12,8 @@ await runScenario(async ({ act, buildScenario, check, complete, dom, holdTimers,
   const ready = { ok: true, completed: true, state: 'ready', studio_route: true, profile_state: 'owned',
     installation: 'here', session: 'session', snapshot: 'files', operation: 'install' }
   const connect = { ...ready, state: 'connect', studio_route: false }
-  const attach = Promise.withResolvers()
+  let attach = Promise.withResolvers()
+  const sessions = []
   let ambient = connect, routed = ready
   const calls = []
   scenario.byMethod['plugin.hermretro.first_run'] = () => ambient
@@ -23,8 +24,9 @@ await runScenario(async ({ act, buildScenario, check, complete, dom, holdTimers,
     if (method === 'plugin.hermretro.status') return complete
     if (method === 'plugin.hermretro.games') return { ok: true, games: [game] }
     if (method === 'session.resume') return attach.promise
+    if (method === 'plugin.hermretro.assets') return { ok: true, assets: [{ name: 'Frog', kind: 'sprite', path: 'frog.png' }] }
     if (method === 'model.options') {
-      assert.equal(params.session_id, 'rt-of-chat')
+      sessions.push(params.session_id)
       return { providers: [] }
     }
     return { ok: true }
@@ -45,13 +47,28 @@ await runScenario(async ({ act, buildScenario, check, complete, dom, holdTimers,
     assert.ok(view.node.querySelector('.cs-b-send').disabled)
     assert.equal(count('prompt.submit'), 0)
   })
-  attach.resolve(resumeConversation()({ session_id: 'chat' }))
+  const resume = resumeConversation(() => [{ role: 'user', content: 'Start', timestamp: 1000 }])
+  attach.resolve(resume({ session_id: 'chat' }))
   await settle()
   check('the attached conversation keeps edits and loads its own catalog', () => {
     assert.equal(field(view).value, 'A lantern in the cave')
     assert.ok(!view.node.querySelector('.cs-b-send').disabled)
-    assert.equal(count('model.options'), 1)
+    assert.deepEqual(sessions, ['rt-of-chat'])
     assert.equal(count('prompt.submit'), 0)
+  })
+  await typeInto(field(view), 'Use @Fro')
+  await settle()
+  assert.ok(view.node.querySelector('.cs-b-mention-row'))
+  attach = Promise.withResolvers()
+  await act(async () => emit({ type: 'session.replay_gap', session_id: 'rt-of-chat' }))
+  await settle()
+  await typeInto(field(view), 'A lantern in the cave')
+  attach.resolve(resume({ session_id: 'chat' }))
+  await settle()
+  check('a replay gap retires the old mention and never asks for unrelated profile models', () => {
+    assert.ok(!view.node.querySelector('.cs-b-mention'))
+    assert.equal(field(view).value, 'A lantern in the cave')
+    assert.deepEqual(sessions, ['rt-of-chat'])
   })
   await view.close()
 
@@ -63,7 +80,7 @@ await runScenario(async ({ act, buildScenario, check, complete, dom, holdTimers,
   check('warm verification overlaps the two reads and waits for the installing profile', () => {
     assert.equal(count('plugin.hermretro.first_run'), 2)
     assert.ok(!field(again))
-    assert.equal(count('session.resume'), 1)
+    assert.equal(count('session.resume'), 2)
   })
   wait.resolve(connect)
   await settle()

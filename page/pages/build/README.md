@@ -89,6 +89,7 @@ conversation. The transcript taking a message clears only that edit, including w
 `tests/page/build-model-catalog.test.mjs` (the read of `model.options`: asked again, twice when the second answer leaves out models, the models kept until then, and what is saved of a settled answer),
 `tests/page/page-build-model-gateway.test.mjs` (New Game's models follow the gateway the app is on, and a read for the one it left is not sent),
 `tests/page/page-model-return.test.mjs` (provider changes and recovery with a saved model and effort),
+`tests/page/page-first-edit-models.test.mjs` (a same-window sign-out before the first edit and a failed catalog retry),
 `tests/page/page-reopen-live.test.mjs` (overlapping live checks and drafting during resume),
 `tests/page/page-build-model-routing.test.mjs` (fresh sessions and the picked route),
 `tests/page/build-player.test.mjs`, `tests/page/registry.test.mjs` (its listeners), `tests/page/platformer-run.test.mjs`

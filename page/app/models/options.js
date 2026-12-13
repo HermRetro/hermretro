@@ -24,7 +24,7 @@ export function useModelReturn(active, refresh) {
 }
 
 /** `needed: false` reads nothing (the picker's draft before New Game). */
-export function useModelOptions(runtime, needed = true, more = {}) {
+export function useModelOptions(runtime, needed = true, openedAt) {
   const owner = useValue(activeVisit)
   const gateway = useValue(host.state.gateway)
   const revision = useValue(routeRevisions)
@@ -43,10 +43,9 @@ export function useModelOptions(runtime, needed = true, more = {}) {
     select: runtime ? read.select : data => data.latest ?? data.answer,
     queryFn: query => fetchWhileCurrent(query, current, read.queryFn),
     enabled,
-    staleTime: 5 * 60_000,
+    staleTime: query => openedAt && query.state.dataUpdatedAt < openedAt ? 0 : 5 * 60_000,
     refetchOnWindowFocus: false,
-    retry: 1,
-    ...more
+    retry: 1
   })
   useModelReturn(enabled, () => query.refetch?.({ cancelRefetch: false }))
   const version = client.getQueryState?.(key)?.dataUpdateCount

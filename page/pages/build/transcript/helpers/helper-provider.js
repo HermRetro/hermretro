@@ -45,7 +45,7 @@ const NONE = () => null
 export const HelperProviders = createContext(NONE)
 
 export function useHelperProviders(chat) {
-  const options = useModelOptions(chat?.runtime ?? null)
+  const options = useModelOptions(chat?.runtime ?? null, Boolean(chat?.runtime))
   const providers = options?.data?.providers
   const model = chat?.info?.model ?? null
   const provider = chat?.info?.provider ?? null

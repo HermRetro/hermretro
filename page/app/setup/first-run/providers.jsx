@@ -41,7 +41,7 @@ export function ProviderPicker({ ctx, binding, request, selectModel, onDone }) {
       if (read === cycle.current) setBusy(false)
     }
   }
-  useModelReturn(!busy && !saving && !restart && ready, () => load(true))
+  useModelReturn(!busy && !saving && !restart && ready, () => load(false))
   useEffect(() => {
     void load(false)
     return () => { cycle.current++ }

@@ -165,7 +165,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
         className: `cs-b-mp-chip${open ? ' open' : ''}${signedOut ? ' warn' : ''}`,
         disabled,
         onClick: () => {
-          if (!open && options?.data && !options.isFetching) void options.refetch?.({ cancelRefetch: false })
+          if (!open && (options?.data || options?.isError) && !options.isFetching) void options.refetch?.({ cancelRefetch: false })
           setOpen(!open)
         },
         title: shown.model ? `${shown.model} · ${current?.name ?? shown.provider ?? ''}` : 'Model and effort',
