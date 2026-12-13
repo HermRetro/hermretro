@@ -119,7 +119,7 @@ export function useFirstRun(ctx) {
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
     function ready(data) {
-      confirmed = { owner, revision, data, workspace: workspace.current }
+      confirmed = { owner, revision, route: live.current.route, data, workspace: workspace.current }
       const arrived = Boolean(data.session && visited.current === data.session)
       publish({ data, state: 'ready', returning: arrived ? null : returningStudio(live.current), arrived })
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') readyPaused = true
@@ -146,14 +146,19 @@ export function useFirstRun(ctx) {
       }
       later(0)
     }
+    // Only the first read on remount can reuse a route. Periodic checks,
+    // gateway reconnects and explicit retries rediscover the roster.
+    let reopening = !snapshot && !lastOperation.current ? confirmed : null
     async function tick() {
       readyScheduled = false
+      const previous = reopening
+      reopening = null
       let verifying = false, deferring = false
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
         const binding = uncertainVerification
           ? { ...uncertainVerification, data: await requestAt(uncertainVerification, RPC_FIRST_RUN) }
-          : await readFirstRun(owner)
+          : await readFirstRun(owner, previous)
         if (!mounted) return
         live.current = binding
         workspace.current = studioWorkspace(binding)

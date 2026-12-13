@@ -25,16 +25,17 @@ async function visit(page) {
     await wait(() => !find('.cs-page') && nav())
     const start = Math.round(performance.now())
     nav().click()
-    const [shell, chat] = await Promise.all([
+    const [shell, chat, attached] = await Promise.all([
       wait(() => button('.cs-page nav', 'Games')),
-      wait(() => find('.cs-b-body textarea:enabled'))
+      wait(() => find('.cs-b-body textarea[aria-label="Message Hermes"]:enabled')),
+      wait(() => find('.cs-b-body .cs-b-comp button[aria-label="Mention an asset"]:enabled'))
     ])
     const gamesStart = Math.round(performance.now())
     button('.cs-page nav', 'Games').click()
     const games = await wait(() => find('.cs-page[data-page="games"] .info')?.textContent.includes('Tinker Shop'))
     button('.cs-page nav', 'Build').click()
     await wait(() => find('.cs-b-body textarea:enabled'))
-    return { shell: shell - start, chat: chat - start, games: games - gamesStart }
+    return { shell: shell - start, chat: chat - start, attached: attached - start, games: games - gamesStart }
   })
 }
 

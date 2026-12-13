@@ -24,6 +24,7 @@ import { flagsOn } from './flags.js'
 import { AGENT_SETTINGS_HREF, ID } from './ids.js'
 import { StudioNav } from './nav.js'
 import { NotRunning } from './not-running.js'
+import { useDraftCatalogVisit } from './models/options.js'
 import { OptionsMenu } from './options/menu/options-menu.js'
 import { PageView } from './page-view.js'
 import { usePlayerContinuity } from './player/continuity.js'
@@ -70,7 +71,8 @@ export function StudioPage({ ctx }) {
   const [polling, setPolling] = useState({ fast: true, pollDoctor: false })
   const flow = useFirstRun(ctx)
   const workspace = flow.workspace
-  const buildCtx = useMemo(() => ({ ...ctx, workspace, openedAt: Date.now() }), [ctx, workspace, flow.awaiting])
+  const modelVisit = useDraftCatalogVisit(workspace, flow.awaiting)
+  const buildCtx = useMemo(() => ({ ...ctx, workspace, modelVisit }), [ctx, workspace, modelVisit])
   const backendState = useBackend({ ...polling, returning: flow.returning, awaiting: flow.awaiting,
     enabled: (flow.state === 'ready' && !flow.awaiting) || !!flow.buildReady, checkTools: !flow.buildReady })
 
@@ -350,7 +352,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
                     if (!optionsOpen && doctor.verified) void doctor.refetch()
                     setOptionsOpen(open => !open)
                   },
-                  menu: optionsOpen ? jsx(OptionsMenu, { ctx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, steps, updateSetup: update, deviceSoftware, reset } }, optionsFor) : null
+                  menu: optionsOpen ? jsx(OptionsMenu, { ctx: buildCtx, onClose: () => setOptionsOpen(false), studio: { games: emulator.gameList, read: readMetadata, ready: actionsReady, scope: continuity.metadataScope, status: status.data, statusKey, steps, updateSetup: update, deviceSoftware, reset } }, optionsFor) : null
                 },
                 pages,
                 update: pluginUpdate,

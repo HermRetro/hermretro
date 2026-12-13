@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { runScenario } from './harness.mjs'
 import { frogPost } from './frog-post-fixture.mjs'
 
-await runScenario(async ({ act, buildScenario, check, complete, mount, page, scenario, settle }) => {
+await runScenario(async ({ act, buildScenario, check, complete, dom, mount, page, scenario, settle }) => {
   const games = Array.from({ length: 500 }, (_, i) => frogPost({ title: 'Workshop ' + i, id: i.toString(16).padStart(12, '0') }))
   buildScenario({ selected: 'new' })
   scenario.storage.buildModel = { provider: 'anthropic', model: 'claude-sonnet-4-6', effort: 'high' }
@@ -37,9 +37,21 @@ await runScenario(async ({ act, buildScenario, check, complete, mount, page, sce
   })
   await select('Build')
   check('switching pages reuses this visit’s model catalog', () => assert.equal(reads(), 1))
+  await select('Games')
+  scenario.byMethod['model.options'] = { providers: [] }
+  Object.defineProperty(dom.window.document, 'visibilityState', { value: 'visible' })
+  await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+  await settle()
+  assert.equal(reads(), 1)
+  await select('Build')
+  await settle()
+  check('returning while Build was absent retires the inactive draft catalog', () => {
+    assert.equal(reads(), 2)
+    assert.ok(view.node.querySelector('.cs-b-provider'))
+  })
   await view.close()
   const again = await mount(page)
   await settle()
-  check('a new visit can see changed provider settings', () => assert.equal(reads(), 2))
+  check('a new visit can see changed provider settings', () => assert.equal(reads(), 3))
   await again.close()
 }, { liveQueries: ['games', 'models', 'status', 'doctor'] })

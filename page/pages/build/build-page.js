@@ -183,10 +183,16 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
     }, shownStored ?? 'none')
   }
 
+  // A known conversation can accept local edits while Hermes attaches it.
+  // Keep submission, attachments and model changes behind the live session.
+  const modelReady = Boolean(draftPick.model && !draftOptions.isFetching)
+  const blocked = !backendReady || updating || startingGame || elsewhere || shownChat?.missing || shownChat?.failure || shownChat?.deleted
   const composer = !waitingForSelection && jsx(BuildComposer, {
     busy: Boolean(shownChat?.busy),
     game,
-    disabled: Boolean(!backendReady || updating || startingGame || elsewhere || shownChat?.opening || shownChat?.missing || shownChat?.failure || (!fresh && !shownChat?.runtime)),
+    disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),
+    awaitingModel: fresh && !modelReady,
+    draftOnly: Boolean(!blocked && shownStored && opening && game?.session?.exists !== false),
     onSend: send,
     onStop: () => void stopBuildChat(shownStored),
     picker: elsewhere || shownChat?.missing
@@ -219,7 +225,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
             jsx(Background, { id: 'platformer' }, 'level'),
             header,
             libraryNotice,
-            jsx(BuildNewGame, { ctx, draftFocus, onStart: startGame, modelReady: Boolean(draftPick.model), updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
+            jsx(BuildNewGame, { ctx, draftFocus, onStart: startGame, modelReady, options: draftOptions, updating, picker: jsx(DraftModelPicker, { ctx, onPick: setDraftPick, options: draftOptions, pick: draftPick, up: false }) }, 'new'),
             jsx(CartShelf, { entries, onAll: view => setSwitcherRequest(current => ({ view, seq: (current?.seq ?? 0) + 1 })), onSelect: select, others: library }, 'shelf')
           ]
         })

@@ -21,7 +21,7 @@ const SHORT = ['gpt-6.1-sol']
 const full = { providers: [codex(FULL)] }
 const short = { providers: [codex(SHORT)] }
 
-function catalog(context, answers, stored = {}) {
+function catalog(context, answers, stored = {}, current = () => true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const gateway = { id: 'gateway' }
   const options = queryKey => ({ ...catalogRead(client, queryKey, () => gateway.id, async () => {
@@ -32,7 +32,7 @@ function catalog(context, answers, stored = {}) {
     }
 
     return typeof answer === 'function' ? answer() : answer
-  }), staleTime: 0 })
+  }, () => current(queryKey)), staleTime: 0 })
   const read = async (queryKey = KEY) => options(queryKey).select(await client.fetchQuery(options(queryKey)))
   const later = () => context.mock.timers.tick(5_000)
 
@@ -300,4 +300,24 @@ test('a read that failed is not asked again', async context => {
   await read()
   assert.equal(await failed(), true)
   assert.equal(again(), false)
+})
+
+test('a retired follow-up cannot replace the newer visit’s saved or in-memory models', async context => {
+  const previous = [...KEY, 1]
+  const next = [...KEY, 2]
+  let active = previous
+  const delayed = Promise.withResolvers()
+  const { read, stored, later } = catalog(context, [full, delayed.promise, short, short, short], {}, key => key === active)
+  await read(previous)
+  later()
+  const late = read(previous)
+  active = next
+  await read(next)
+  later()
+  await read(next)
+  assert.deepEqual(stored.modelCatalogs[0][1][0].models, SHORT)
+  delayed.resolve(full)
+  await late
+  assert.deepEqual(stored.modelCatalogs[0][1][0].models, SHORT)
+  assert.deepEqual((await read(['hermretro', 'models', 'rt-1'])).providers[0].models, SHORT)
 })

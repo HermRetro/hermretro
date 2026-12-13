@@ -44,6 +44,10 @@ prompt controls, and a fresh check restores questions and approvals that are sti
 `Tool.step_words` on the backend declaration and run `node tools/bundle/bundle.mjs` to update it.
 
 Build and Benchmark share `ModelBrowser`, starred models, provider logos and the model catalog in `page/app/models/`.
+Build asks the studio for its current models on return to the window or opening the picker. A new session
+requires an available model in the latest studio response. Existing conversations wait for their own session
+catalog. Once the verified library identifies the conversation, its local draft can be edited during resume.
+Send and attachments wait for the conversation to attach.
 The Benchmark page also draws a run's chat with the chat's own parts (`historyItems`, whose steps keep `sent`, `returned`
 and `call`; `deriveTurns`, `turnParts`, `Worked`, `TraceRow`, `Said`, `StepRow`, `AgentText`) and switches its readings
 with `radioProps` from `#shared/ui/arrow-keys.js`.
@@ -84,6 +88,9 @@ conversation. The transcript taking a message clears only that edit, including w
 `tests/page/page-build-speed.test.mjs` (the model panel's rail, stars and Standard / Fast),
 `tests/page/build-model-catalog.test.mjs` (the read of `model.options`: asked again, twice when the second answer leaves out models, the models kept until then, and what is saved of a settled answer),
 `tests/page/page-build-model-gateway.test.mjs` (New Game's models follow the gateway the app is on, and a read for the one it left is not sent),
+`tests/page/page-model-return.test.mjs` (provider changes and recovery with a saved model and effort),
+`tests/page/page-first-edit-models.test.mjs` (a same-window sign-out before the first edit and a failed catalog retry),
+`tests/page/page-reopen-live.test.mjs` (overlapping live checks and drafting during resume),
 `tests/page/page-build-model-routing.test.mjs` (fresh sessions and the picked route),
 `tests/page/build-player.test.mjs`, `tests/page/registry.test.mjs` (its listeners), `tests/page/platformer-run.test.mjs`
 (the New Game form over the platformer),
