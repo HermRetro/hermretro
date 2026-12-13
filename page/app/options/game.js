@@ -1,9 +1,8 @@
 import { useNewChatModel } from '#app/models/default.js'
 import { effortLabel, effortLevels, fixedEffort, modelTitle } from '#app/models/names.js'
 import { useStartPlan } from '#app/models/start-plan.js'
-import { useHermesSetting } from '#app/options/hermes-setting.js'
-import { choiceRow, infoRow, screenRow, toggleRow } from '#app/options/rows.js'
-import { MODEL_SCREEN } from './model-screen.js'
+import { useHermesSetting } from './hermes-setting.js'
+import { choiceRow, infoRow, itemRow, screenRow, toggleRow } from './rows.js'
 
 const START = [{ id: false, label: 'Build it' }, { id: true, label: 'Plan first' }]
 
@@ -12,6 +11,27 @@ function efforts(caps) {
 
   return [{ id: '', label: effortLabel('') }, ...levels]
 }
+
+function useModelRows({ ctx, back }) {
+  const { pick, providers, slug, chooseModel } = useNewChatModel(ctx)
+  const rows = providers.flatMap(provider =>
+    provider.models.map(model => itemRow({
+      id: `${provider.slug}:${model}`,
+      label: modelTitle(model),
+      title: model,
+      value: provider.name,
+      picked: provider.slug === slug && model === pick.model,
+      choose: () => {
+        chooseModel(provider, model)
+        back()
+      }
+    }))
+  )
+
+  return { rows, start: Math.max(0, rows.findIndex(row => row.picked)) }
+}
+
+const MODEL_SCREEN = { title: 'Model', useRows: useModelRows }
 
 function useGameRows({ ctx, studio }) {
   const [plan, setPlan] = useStartPlan()

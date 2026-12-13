@@ -296,7 +296,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   The bar under it saves a note on the piece while a Plan review shows the Art card, from any opener (`Save note`,
   into the session's notes; empty removes it), or asks for a change elsewhere (`Send`, into the conversation naming
   the image; disabled while the agent works). Either works only on the current version (the `asset_info` entry
-  matching the shown `versionId` with `current`, `viewer/current-version.js`). A live image whose numeric `versionId`
+  matching the shown `versionId` with `current`, `viewer/pieces.js`). A live image whose numeric `versionId`
   is higher than the current entry's counts too: a rewrite with identical bytes keeps the last kept copy marked
   current under its older id, while the live file answers with its new modification time. An earlier version, a
   file that is gone or metadata still loading leave the box and N disabled. Every turn that ends asks for the

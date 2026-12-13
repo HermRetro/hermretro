@@ -1,6 +1,6 @@
 import { atom, host, useCallback, useLayoutEffect, useQueryClient, useRef, useValue } from '#sdk'
 import { fetchWhileCurrent, STATUS_QUERY } from '#app/backend.js'
-import { currentRouting, routeStillPresent, routingVisit } from '#app/routing.js'
+import { currentRouting, requestRoute, routeStillPresent, routingVisit } from '#app/routing.js'
 import { LIVE_PLAYER } from '#shared/player/live.js'
 import { stored } from '#shared/storage.js'
 
@@ -107,7 +107,7 @@ export function usePlayerContinuity({ backend, canOpenPlayer, status, statusKey,
     const selected = playerBackend(owner, currentRouting().selection)
     // Reuse a refreshed descriptor for this backend. A different provisional target cannot take the read.
     const route = sameMetadataBackend(current, selected) ? selected.route : current.route
-    return route ? host.requestProfile(route, method, params) : host.request(method, params)
+    return requestRoute(route, method, params)
   }))
   const canMovePlayer = () => metadataCurrent() && sameMetadataBackend(current, playerBackend(owner, currentRouting().selection))
 

@@ -1,5 +1,6 @@
-import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
+import { Codicon, jsx, jsxs, useRef, useState } from '#sdk'
 import { formatBytes } from '#app/format.js'
+import { useDismiss } from '#shared/ui/pop.js'
 import { repairable } from './route.js'
 
 export const component = { gbdk: 'GBDK', cli: 'GB Studio', uv: 'uv', emulator: 'Python and PyBoy' }
@@ -68,14 +69,7 @@ export function InstallStatus({ flow, onBuild }) {
   const percent = progress?.run?.staged ? activity?.percent : Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
   const blocked = flow.state === 'error' || flow.state === 'offline'
   const label = statusLabel(flow, failed, percent, activity)
-  useEffect(() => {
-    if (!open) return undefined
-    const close = event => {
-      if (!ref.current?.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [open])
+  useDismiss(open, ref, () => setOpen(false), { capture: false, target: document, escape: false })
   const act = async fn => {
     setBusy(true)
     setError('')

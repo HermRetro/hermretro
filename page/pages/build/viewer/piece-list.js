@@ -3,7 +3,7 @@ import { useAsset } from '#pages/build/assets/cache.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { baseName } from '#app/paths.js'
 import { stateAnimation } from './pieces.js'
-import { SpriteFrameCanvas } from './sprite-canvas.js'
+import { SpriteFrameCanvas } from './stage.js'
 
 export function useInList(rootOf = node => node.parentElement) {
   const ref = useRef(null)

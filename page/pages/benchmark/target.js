@@ -1,7 +1,6 @@
 // Every later request of a read goes to the same gateway or is not sent, so a draft read from one Hermes never travels
 // to another when the Desktop app changes its connection or profile.
-import { host } from '#sdk'
-import { routingVisit, StudioProfileMissing, studioTarget } from '#app/routing.js'
+import { requestRoute, routingVisit, StudioProfileMissing, studioTarget } from '#app/routing.js'
 
 export function benchmarkTarget() {
   const owner = routingVisit()
@@ -23,7 +22,7 @@ export function benchmarkTarget() {
         throw new Error('The connection changed.')
       }
 
-      return route ? host.requestProfile(route, method, params) : host.request(method, params)
+      return requestRoute(route, method, params)
     }
   }
 }

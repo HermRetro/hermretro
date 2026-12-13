@@ -1,4 +1,5 @@
 import { jsx, jsxs, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
+import { useVisibleInterval } from '#shared/ui/time.js'
 import { useAsset, useAssetPreview } from './cache.js'
 import { drawSpriteFrame, paintSheet, spriteFrameMs } from './sprite.js'
 
@@ -29,39 +30,7 @@ export function AssetThumb({ asset, onOpen, size = 'sm', fresh = false }) {
 export function useSpriteTick(moving, frameMs) {
   const [frame, setFrame] = useState(0)
 
-  useEffect(() => {
-    if (!moving) {
-      return undefined
-    }
-
-    const motion = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null
-    let id = null
-    const stop = () => {
-      if (id !== null) {
-        clearInterval(id)
-        id = null
-      }
-    }
-    const sync = () => {
-      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || motion?.matches) {
-        stop()
-        return
-      }
-      if (id === null) {
-        id = setInterval(() => setFrame(value => value + 1), frameMs)
-      }
-    }
-
-    sync()
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync)
-    motion?.addEventListener?.('change', sync)
-
-    return () => {
-      stop()
-      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
-      motion?.removeEventListener?.('change', sync)
-    }
-  }, [moving, frameMs])
+  useVisibleInterval(moving, frameMs, () => setFrame(value => value + 1), { reducedMotion: true })
 
   return frame
 }

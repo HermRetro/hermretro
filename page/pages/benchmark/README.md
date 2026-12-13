@@ -5,32 +5,32 @@ Behind the `benchmark` flag (`page/app/flags.js`): out of the nav until the stat
 **Shows:** the setup over the `platformer` background (`jsx(Background, { id: 'platformer' })`, `page/backgrounds/`),
 with its own padding and no footer (`pad: 'flush'`). Under the title, centred, one glass box at most 780px wide with
 what a benchmark is set up with (`setup/setup.js`): the prompt (`setup/prompt-box.js`: the saved prompts' menu, then the text) and
-a row with the models' pill (`setup/models-box.js`), the effort's pill (`setup/effort-menu.js`) and Run. The models' pill shows the
+a row with the models' pill (`setup/models-box.js`), the effort's pill (`setup/menus.js`) and Run. The models' pill shows the
 lineup's provider marks and how many models it holds (Add models when none), and opens the lineup in a dialog: the
-saved lineups' menu and Done, the chips in the order picked, and `setup/model-panel.js`, the panel that adds models. Both
-saved menus are `setup/saved-menu.js`: a button named for the chosen one (Unsaved prompt, Unsaved lineup) that opens the
+saved lineups' menu and Done, the chips in the order picked, and the panel that adds models (`setup/models-box.js`). Both
+saved menus (`SavedMenu`) and `EffortMenu` live in `setup/menus.js`: a button named for the chosen one (Unsaved prompt, Unsaved lineup) that opens the
 saved ones to choose from, then Save changes (with one chosen), Save as new (which asks for a name in the menu) and
 Delete; a change asked by a click goes through `use-store-change.js`, and a save or a delete the store refused is
 said in the menu that asked, under its actions (only the saved ones scroll), which stays open (a name being typed stays too) and forgets the refusal when it closes; an answer that comes after the menu was closed moves no focus and says nothing. The
-effort's menu lists the Build page's efforts. A menu (`setup/pop.js`) closes on Escape, a press outside it or focus leaving
+effort's menu lists the Build page's efforts. A menu (`#shared/ui/pop.js`) closes on Escape, a press outside it or focus leaving
 it, the arrow keys move through it, and a choice or Escape puts focus back on its button; it is never wider than the
 page, and a long name wraps in it. A draft that could not be saved and a Run that was refused are each a line under
 the box.
 `benchmark-page.js` reads the `benchmark`
 RPC (`backend/benchmark/README.md`) and shows the setup, or the reason the saved prompts could not be read. The saved
 prompts and lineups have one home, that read's answer in the query cache: a save or a delete puts its new list there.
-Run (`setup/run-box.js`) starts a batch from what the box holds (off without text and a model, while one runs, or before
+Run (`setup/setup.js`) starts a batch from what the box holds (off without text and a model, while one runs, or before
 the batches were read) and the page opens it. Run carries a request id kept by the page until a start succeeds,
 so the same start asked again makes no second batch, also after a visit to a batch's results; a changed setup
 (other words, models or effort; not the name the words are saved under) is a new start with a new id.
 
 The batches run before stand on the level's floor (`batches/batch-shelf.js`, marked `data-at-flat` so the level keeps its
 ground flat under them), newest first: each a stack of its runs' cartridges (five at most) over its title and its
-state (`batches/batch-state.js`: Running, Stopped, else how many of its runs finished), which opens its results. As many
+state (`batches/batch-shelf.js`: Running, Stopped, else how many of its runs finished), which opens its results. As many
 stand there as the page is wide (`stacksThatFit`, six at most; the shelf is only as wide as they are, so the level is flat only under them), and after them a tile with how many batches there are
-opens All batches (`batches/all-batches.js`): every batch as a row (`batches/batch-row.js`: title, date, cartridges, state) that
+opens All batches (`batches/all-batches.js`): every batch as a row (`batches/batch-shelf.js`: title, date, cartridges, state) that
 opens its results. Select there gives each row a tick box, with Delete and Compare (two to eight, never one that
-runs) and Done; a batch opened from that list goes back to it. A cartridge (`batches/strip-cart.js`) shows
+runs) and Done; a batch opened from that list goes back to it. A cartridge (`batches/batch-shelf.js`) shows
 its run's cover (`benchmark_cover`, under the key the batch's cartridges use, so they read it from there), kept once read,
 for a run that started and has ended, while its stack or row is on screen; a run without one is a ghost. A batch's own cartridge shows a
 cover only for a run that made a game.
@@ -104,7 +104,7 @@ chat) lists the run's tool calls as steps in the Build page's words (`stepWords`
 its mistakes. Compare (`batches/compare-view.js`, `benchmark_compare`) lists the ticked batches (two to eight), each with
 the kind it made its games in (GBDK or GB Studio, as the Games page names them), and is a row per provider, model and kind across them: how many of
 its runs finished, the mean of each number over those that finished with a game, the lowest among that kind's rows
-marked, and the mean of the ratings given. Delete (`batches/delete-batches.js`,
+marked, and the mean of the ratings given. Delete (`batches/all-batches.js`,
 `benchmark_batch_delete`), in a batch and for the ticked batches, asks once in a dialog; the batches deleted leave
 the list, and a refusal is said under the button's row. A deletion accepted in any window (`{ batches, deleted }`)
 closes whatever of those batches is open there: the batch, its run or game, a comparison with one of them.

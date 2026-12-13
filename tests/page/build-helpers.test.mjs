@@ -371,9 +371,8 @@ test('with less room beside the chat than the panel needs, the width is still th
 
 test('the helper panel\'s header is exactly the chat header\'s height, so the lines under them meet', async () => {
   const { JSDOM } = await import('jsdom')
-  const { HELPER_PANEL_CSS } = await import('#pages/build/helper-panel.css.js')
-  const { TRANSCRIPT_CSS } = await import('#pages/build/transcript/transcript.css.js')
-  const { document } = new JSDOM(`<!doctype html><style>${TRANSCRIPT_CSS}${HELPER_PANEL_CSS}</style>`).window
+  const { HELPERS_CSS, TRANSCRIPT_CSS } = await import('#pages/build/transcript/transcript.css.js')
+  const { document } = new JSDOM(`<!doctype html><style>${TRANSCRIPT_CSS}${HELPERS_CSS}</style>`).window
   const rule = selector => [...document.styleSheets[0].cssRules].find(each => each.selectorText === selector).style
   const heads = ['.cs-b-head', '.cs-b-hp-panel-head'].map(rule)
   for (const head of heads) {

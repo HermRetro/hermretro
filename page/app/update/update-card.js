@@ -1,39 +1,13 @@
-import { Button, jsx, useEffect, useRef } from '#sdk'
+import { Button, jsx, useRef } from '#sdk'
+import { useDismiss } from '#shared/ui/pop.js'
 import { ReleaseNotes } from './release-notes.js'
 import { Fill, UpdateButton, UpdateFoot, UpdateHead, WaitLine } from './update-parts.js'
 
 export function UpdateCard({ update }) {
   const root = useRef(null)
   const { card, later } = update
-  // The listeners below outlive renders; the card remembers the version it shows now, never an earlier one.
-  const latestLater = useRef(later)
 
-  latestLater.current = later
-
-  useEffect(() => {
-    if (!card) {
-      return undefined
-    }
-
-    const away = event => {
-      if (!root.current?.contains(event.target)) {
-        latestLater.current()
-      }
-    }
-    const escape = event => {
-      if (event.key === 'Escape') {
-        latestLater.current()
-      }
-    }
-
-    window.addEventListener('pointerdown', away, true)
-    window.addEventListener('keydown', escape, true)
-
-    return () => {
-      window.removeEventListener('pointerdown', away, true)
-      window.removeEventListener('keydown', escape, true)
-    }
-  }, [card])
+  useDismiss(Boolean(card), root, later)
 
   if (!card) {
     return null

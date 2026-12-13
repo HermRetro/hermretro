@@ -11,7 +11,7 @@ const { SHELL_CSS } = await import('../../page/app/shell.css.js')
 
 const NIGHT = 'rgb(16, 18, 24)', DAY = 'rgb(250, 250, 250)'
 // The stylesheet the Build page actually gets (after the shell's): a rule dropped from its composition fails here
-// even if it is still in new-game-glass.css.js.
+// even if it is still in build.css.js.
 const BUILD_CSS = SHELL_CSS + BUILD_PAGE.css.join('\n')
 
 function setup({ still = false, hidden = false } = {}) {

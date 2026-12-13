@@ -1,7 +1,7 @@
 import { Button, Codicon, jsx, jsxs, Tip, useEffect, useRef, useState } from '#sdk'
 import { AGENT } from '#app/ids.js'
-import { timeOfDay } from '#shared/ui/time.js'
-import { Elapsed } from '#shared/ui/time.js'
+import { Elapsed, timeOfDay } from '#shared/ui/time.js'
+import { useDismiss } from '#shared/ui/pop.js'
 import { requestBuildSnapshots, snapshotFor } from './build-snapshots.js'
 
 export function BuildPill({ builds, chat, game }) {
@@ -52,6 +52,8 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
   const [working, setWorking] = useState(false)
   const wrap = useRef(null)
 
+  useDismiss(open, wrap, () => setOpen(false), { event: 'mousedown', capture: false })
+
   useEffect(() => {
     if (!open) {
       setConfirm(null)
@@ -66,24 +68,8 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
       .then(answer => live && setSnapshots(answer))
       .catch(() => live && setSnapshots(false))
 
-    const onDown = event => {
-      if (wrap.current && !wrap.current.contains(event.target)) {
-        setOpen(false)
-      }
-    }
-    const onKey = event => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-      }
-    }
-
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-
     return () => {
       live = false
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
     }
   }, [open, game.id, stored, builds])
 
