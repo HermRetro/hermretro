@@ -62,6 +62,24 @@ class CReady(unittest.TestCase):
         self.assertEqual(ready["problems"], [])
         self.assertEqual(publish_ready.installable(self.root, source=True), [])
 
+    def test_source_includes_binary_assets_and_custom_art_folders_without_warnings(self):
+        files = {
+            "assets/courses/line.bin": b"\x80\x00\x01",
+            "art/grid/draw.py": b"draw()\n",
+            "art/title/start.png": b"png",
+        }
+        for name, data in files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        ready = self.readiness(last_build(self.root))
+        self.assertEqual(ready["problems"], [])
+        self.assertEqual(ready["warnings"], [])
+        self.assertLessEqual(set(files), {item["path"] for item in ready["manifest"]})
+
+        (self.root / "art/grid/Bad Name.txt").write_bytes(b"missing newline")
+        self.assertEqual(codes(layout.check(self.root)["warnings"]), ["ART_NAME", "ART_FORMAT"])
+
     def test_its_publish_holds_its_kinds_files_and_nothing_local(self):
         for name in (
             "scratch/tool.py", "docs/plan.md", "captures/shot.png", "save-states/one.state", "artifacts/x.bin",

@@ -12,11 +12,11 @@ import stat
 import tempfile
 from pathlib import Path
 
-from .project import PYTHON_CACHE, SAVE_LEFTOVERS
+from .project import PYTHON_CACHE, SAVE_LEFTOVERS, written_in_c
 
 ART = "art"
 CODES = frozenset({"ART_FOLDER", "ART_NAME", "ART_FILE", "ART_FORMAT"})
-# The folders of art/: assets/'s own (one per kind of asset), and the cover's.
+# GB Studio's folders under art/: assets/'s own (one per kind of asset), and the cover's.
 KINDS = ("avatars", "backgrounds", "cover", "emotes", "fonts", "music", "sounds", "sprites", "tilesets", "ui")
 # The kinds of file art/ holds: images, their metadata and data, the scripts that draw them, audio sources, and
 # editors' own files and palettes.
@@ -61,11 +61,12 @@ def check(root: Path) -> list[dict]:
     stems_cache: dict[Path, frozenset[str] | None] = {}
     try:
         files = art_files(root)
+        custom_folders = written_in_c(root)
     except OSError:
         return []
     for relative, path in files:
         parts = relative.split("/")[1:]
-        if len(parts) > 1 and parts[0] not in KINDS and parts[0] not in folders:
+        if not custom_folders and len(parts) > 1 and parts[0] not in KINDS and parts[0] not in folders:
             folders.add(parts[0])
             warnings.append(
                 _finding(
