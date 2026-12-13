@@ -24,8 +24,12 @@ SAFE_LINES = {
     "tools/dev/studio_browser.mjs": b"const token = process.env.STUDIO_TOKEN",
 }
 
+# A literal path, a Path division, or adjacent arguments to a path join.
+PATH_SEPARATOR = rb"""(?:[/\\]+|['"\x60]\s*[,/]\s*['"\x60])"""
 STORE = re.compile(
-    rb"\.(?:netrc|pgpass|git-credentials|npmrc|pypirc|aws[/\\]+credentials|ssh[/\\]+id_(?:rsa|ed25519|ecdsa|dsa)(?!\.pub))|auth\.json|hosts\.ya?ml|"
+    rb"\.(?:netrc|pgpass|git-credentials|npmrc|pypirc)|auth\.json|hosts\.ya?ml|"
+    rb"\.aws" + PATH_SEPARATOR + rb"credentials|"
+    rb"\.ssh" + PATH_SEPARATOR + rb"id_(?:rsa|ed25519|ecdsa|dsa)(?!\.pub)|"
     rb"credentials?\.(?:json|ya?ml)|tokens?\.(?:json|ya?ml)|login data\b|cookies\.sqlite|logins\.json|"
     rb"\.env(?!\w)(?<!\w\.env)"  # .env and .env.local, but not process.env
 )
@@ -34,9 +38,9 @@ CREDENTIAL_PATH = re.compile(rb"""(?:[/\\]|cat\s+|(?:open|path|readfile(?:sync)?
 # Fold snake_case, camelCase and kebab-case. Use fast literal searches even on minified JS.
 # Each group has a common substring so most files skip the whole group.
 MARKERS = {
-    b"auth": b"loadauth saveauth readauth writeauth authstore refreshoauth rotateoauth",
+    b"auth": b"loadauth saveauth readauth writeauth authstore refreshoauth rotateoauth shareauth",
     b"credential": (
-        b"credentialpool credentialstore getcredential readcredential loadcredential copycredential "
+        b"mirrorlaunchcredentials credentialpool credentialstore getcredential readcredential loadcredential copycredential "
         b"savecredential storecredential exportcredential importcredential synccredential writecredential"
     ),
     b"provider": b"importproviders syncproviders providersync copyproviders",
@@ -49,7 +53,11 @@ RULES = [(needle, markers.split()) for needle, markers in MARKERS.items()]
 DIRECT = (b"dotenv", b"setenvvalue", b"extraheader", b"bearer ")
 AUTH_COMMAND = re.compile(rb"""auth[\s,'"\x60]+(?:token|git-credential|export)\b""")
 GIT_COMMAND = re.compile(rb"""credential[\s,'"\x60]+(?:fill|approve|store)\b""")
-HEADER = re.compile(rb"""(?:['"]authorization['"]\s*[:,]|authorization\s*[:=])(?!\s*\[redacted\])""")
+HEADER = re.compile(rb"""(?:['"]authorization['"]\s*(?:[:,]|\]\s*=)|authorization\s*[:=])(?!\s*\[redacted\])""")
+STORAGE = re.compile(
+    rb"""(?:local|session)storage\s*(?:\.\s*(?:get|set)item\s*\(\s*['"\x60]|\[\s*['"\x60]|\.\s*)"""
+    rb"""(?:[\w-]+[_-])?(?:password|passwd|passphrase|secret|token|credentials?)\b"""
+)
 ENV = re.compile(
     rb"""env(?:iron)?(?:\.(?:get|pop|setdefault))?\s*[.\[(]\s*['"]?\w*(?:token|secret|password|passwd|_key)\b"""
 )
@@ -78,6 +86,8 @@ def findings(name: str, source: bytes):
         yield raw.count(b"\n", 0, match.start()) + 1, "command requesting credentials"
     if b"authorization" in raw and (match := HEADER.search(raw)):
         yield raw.count(b"\n", 0, match.start()) + 1, "authorization header"
+    if b"storage" in raw and (match := STORAGE.search(raw)):
+        yield raw.count(b"\n", 0, match.start()) + 1, "browser credential storage"
     if match := ENV.search(raw) or SHELL.search(source):
         yield raw.count(b"\n", 0, match.start()) + 1, "secret from the environment"
     if match := (

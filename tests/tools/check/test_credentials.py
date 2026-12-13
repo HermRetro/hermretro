@@ -71,6 +71,50 @@ class Credentials(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(list(credentials.findings("new.py", text.encode())))
 
+    def test_profile_mirroring_is_blocked_even_without_any_store_names(self):
+        for code in (
+            b"from hermes_cli.profile_provision import mirror_launch_credentials",
+            b"mirror_launch_credentials(staging, {}, share_auth=True)",
+            b"provision(staging, share_auth=True)",
+        ):
+            with self.subTest(code=code):
+                self.assertTrue(list(credentials.findings("backend/hermes/api.py", code)))
+
+    def test_joined_private_paths_and_public_keys(self):
+        for pattern in (
+            '(Path.home() / "{}" / "{}").read_bytes()',
+            'os.path.join(home, "{}", "{}")',
+            "readFileSync(path.join(home, '{}', '{}'))",
+        ):
+            for folder, name in ((".aws", "credentials"), (".ssh", "id_ed25519"), (".ssh", "id_ed25519.pub")):
+                with self.subTest(pattern=pattern, name=name):
+                    source = pattern.format(folder, name).encode()
+                    results = list(credentials.findings("new", source))
+                    self.assertEqual(bool(results), not name.endswith(".pub"))
+
+    def test_browser_storage_checks_the_key_and_allows_preferences(self):
+        for name in ("page/new.js", "desktop/plugin.js"):
+            for operation in (
+                "localStorage.setItem('password', value)",
+                'sessionStorage.getItem("token")',
+                'localStorage["password"] = value',
+                'sessionStorage.secret',
+            ):
+                with self.subTest(name=name, operation=operation):
+                    self.assertIn(
+                        (1, "browser credential storage"), list(credentials.findings(name, operation.encode()))
+                    )
+            for safe in (
+                b'localStorage.getItem("theme")',
+                b'sessionStorage.setItem("showPassword", false)',
+                b'localStorage.setItem("theme", choice)',
+            ):
+                self.assertEqual(list(credentials.findings(name, safe)), [])
+
+    def test_setting_an_authorization_header(self):
+        for assignment in (b'headers["Authorization"] = value', b"headers['authorization']=value"):
+            self.assertIn((1, "authorization header"), list(credentials.findings("new.py", assignment)))
+
     def test_metadata_checks_redaction_and_cli_handoff_stay_narrow(self):
         for name, statement in credentials.SAFE_LINES.items():
             with self.subTest(name=name):
