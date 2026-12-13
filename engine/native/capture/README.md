@@ -101,3 +101,35 @@ A stalled input, interruption or selected device change shuts down both inputs. 
 gets a partial receipt for recovery. Shutdown joins outstanding encoder work before reporting release.
 No hardware is opened by the automated suite. Live comparison, both Mac architectures and full-duration
 capture remain required before changing which helper ships.
+
+### Manual Mac comparison
+
+Run only on a Mac with a connected Chromatic, a configured Hermes runtime and a dedicated hardware-enabled
+HermRetro profile. Keep the same player, scene, cable and audio mode throughout. In a local interactive
+terminal at the repository root after development setup, use an explicit player, mode and duration in seconds.
+
+```sh
+HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 paired 8
+```
+
+Before running, create a private temporary root with `mktemp -d` under the system temporary directory.
+Set `HERMRETRO_QUALIFICATION_ROOT` to that directory, `HERMES_HOME` to its `profiles/hermretro` subdirectory
+and `HERMES_RUNTIME_PY` to the absolute path of a Python that imports Hermes. Prepare only that temporary
+profile with hardware enabled. The regular Hermes home is refused. Each connection and recording requires
+a fresh Hermes approval. Use `video` for Video Only. The automated suite never launches the hardware target.
+
+The default run compares the pinned helper with a temporary build. For an interruption trial, append
+`candidate reconnect` or `shipped reconnect` to run just that helper. After the interruption, restore the
+device and confirm readiness in the terminal for a fresh inventory and approval. A denial stops the action.
+Recovery requires a detected interruption, a new connection with verified video and any selected audio,
+and a confirmed disconnect. The original interruption code remains in the report.
+The private report records failures, any available receipt, the result of verifying and decoding any
+retained movie, release confirmation and preview counter changes during the measured interval. An
+incomplete recording still fails the comparison. Review the printed private directory before removing
+the files and temporary profile. Keep recordings local.
+
+Check the decoded frame rate, resolution, audio channels, audio end offset, drops and preview gaps.
+Compare callback-to-publication timing only when both helpers report it. Connection acknowledgement
+can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
+the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
+matching binary digests cannot establish readiness to switch.
