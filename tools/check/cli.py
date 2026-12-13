@@ -29,13 +29,14 @@ import shutil
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import partial
 
 from check import check_resources, step_summary
 from check.acceptance import check_acceptance
 from check.bundle import check_bundle
 from check.common import ROOT, Skip, run, shipped_files, tail
 from check.credentials import check_credentials
-from check.engine import check_engine, check_swift
+from check.engine import SWIFT_TESTS, check_engine, check_swift
 from check.lint import check_lint
 from check.lint_tools import LINT_SETUP, RUFF_CHECK, RUFF_FORMAT, RUFF_SETUP, lint_tools_missing, ruff_missing
 from check.page import check_page
@@ -156,10 +157,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     checks = dict(CHECKS)
-    args.isolate_swift = "engine" in wanted and sys.platform == "darwin"
-    if args.isolate_swift:
-        checks["swift"] = check_swift
-        wanted.append("swift")
+    args.swift_tests = SWIFT_TESTS if "engine" in wanted and sys.platform == "darwin" else {}
+    for name in args.swift_tests:
+        checks[name] = partial(check_swift, name=name)
+        wanted.append(name)
 
     def one(name: str) -> tuple[str, str, float, str]:
         start = time.monotonic()
@@ -185,7 +186,9 @@ def main(argv: list[str] | None = None) -> int:
         wanted.append("credentials")
     ordered = list(dict.fromkeys(wanted))
     # Swift compilation and real-time encoding need the Mac to themselves, as does acceptance.
-    alone = [name for name in ("swift", "acceptance") if name in ordered]
+    alone = [*args.swift_tests]
+    if "acceptance" in ordered:
+        alone.append("acceptance")
     together = [name for name in ordered if name not in alone]
     rows = []
     with ThreadPoolExecutor(max_workers=max(1, len(together))) as pool:

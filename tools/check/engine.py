@@ -5,7 +5,10 @@ import shlex
 
 from check.common import ROOT, Skip, need, run, tail
 
-SWIFT_TEST = "tests/engine/native-capture-swift.test.mjs"
+SWIFT_TESTS = {
+    "swift": "tests/engine/native-capture-swift.test.mjs",
+    "scaler": "tests/engine/native-capture-benchmark.test.mjs",
+}
 ENGINE_FLAGS = [
     "--import",
     "./tests/engine/register.mjs",
@@ -39,19 +42,20 @@ def check_engine(args) -> str:
         )
     built = output.splitlines()[-1] if output else "ok"
     files = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob(ENGINE_TESTS[-1]))
-    if args.isolate_swift:
-        files = [path for path in files if path != SWIFT_TEST]
+    if args.swift_tests:
+        files = [path for path in files if path not in args.swift_tests.values()]
     if not files:
         raise AssertionError(
             f"no engine tests match {ENGINE_TESTS[-1]}\nFIX: point ENGINE_TESTS in tools/check/engine.py at them"
         )
-    tests = [*ENGINE_TESTS[:-1], *files] if args.isolate_swift else ENGINE_TESTS
+    tests = [*ENGINE_TESTS[:-1], *files] if args.swift_tests else ENGINE_TESTS
     return f"{built}; {run_tests(node, tests)}"
 
 
-def check_swift(args) -> str:
-    # Two optimized builds, the decoder and the inspector each have their own 90 s limit.
-    return run_tests(need("node"), [*ENGINE_FLAGS, "--test-timeout=300000", SWIFT_TEST])
+def check_swift(args, *, name: str) -> str:
+    # Only the recording test builds four programs. The scaler uses the regular engine timeout.
+    flags = [*ENGINE_FLAGS, "--test-timeout=300000"] if name == "swift" else ENGINE_TESTS[:-1]
+    return run_tests(need("node"), [*flags, args.swift_tests[name]])
 
 
 def run_tests(node: str, tests: list[str]) -> str:
