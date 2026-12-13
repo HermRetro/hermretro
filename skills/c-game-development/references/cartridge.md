@@ -39,15 +39,24 @@ four.
 Each background or window cell has an attribute byte, written through the same calls with VRAM bank 1 selected:
 bits 0 to 2 the palette (`BKGF_CGB_PAL0` to `7`), bit 3 the tile's VRAM bank (`BKGF_BANK1`), bit 5 and 6 flips
 (`BKGF_XFLIP`, `BKGF_YFLIP`), bit 7 over sprites (`BKGF_PRI`). `set_bkg_attributes(x, y, w, h, attributes)` and
-`set_bkg_submap_attributes` do the switching for you. From [hud.c](../templates/pieces/hud.c):
+`set_bkg_submap_attributes` switch banks for the background.
+
+For a window HUD, `set_win_tiles(0, 0, 20, 1, attrs)` writes one row of 20 attribute bytes with
+`VBK_REG = VBK_BANK_1`. Restore `VBK_REG = VBK_BANK_0` to write tile IDs at the same coordinates.
+For a uniform row, [hud.c](../templates/pieces/hud.c) uses `fill_win_rect` for both writes.
 
 ```c
+void hud_init(uint8_t rows) {
     VBK_REG = VBK_BANK_1;
     set_1bpp_colors(3, 0);
     set_bkg_1bpp_data(HUD_FONT_TILE, GLYPHS, font);
     /* In VRAM bank 1 a map holds each cell's attributes: bit 3 takes the tile from bank 1, bits 0-2 the palette. */
     fill_win_rect(0, 0, DEVICE_SCREEN_WIDTH, rows, 0x08 | HUD_PALETTE);
     VBK_REG = VBK_BANK_0;
+    fill_win_rect(0, 0, DEVICE_SCREEN_WIDTH, rows, glyph(' '));
+    move_win(DEVICE_WINDOW_PX_OFFSET_X, DEVICE_SCREEN_PX_HEIGHT - rows * 8);
+    SHOW_WIN;
+}
 ```
 
 The colour hardware's palettes can be written but not read back: keep the colours in your own arrays (the fade
