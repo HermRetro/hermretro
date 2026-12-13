@@ -23,10 +23,13 @@ Use the returned root. Keep the source in this project even if a feature is diff
    from `projectRoot`.
 2. Get input, movement, one mechanic, failure, retry and a win working early. Use the pieces below
    selectively. Author controls and game state in C. Scene, event and asset-import tools are for other projects.
-   GBDK declares `mode()` in `<gb/gb.h>`. Use `game_state` or `game_phase` for the state global.
+   Prefix file-scope names by purpose, e.g. `uint8_t game_state;` and `static uint8_t music_wait;`.
+   `<gb/gb.h>` already declares `mode()` and `delay()`.
 3. For art, keep PNGs under `assets/`. Run `chromatic_graphics_analyze` without `colorMode`, then
    `chromatic_graphics_to_c`. Follow the returned `use` instructions. Load a sprite sheet once, then show
    its frames. Convert again after changing a PNG.
+   For [window HUD attributes](references/cartridge.md#palettes-and-attributes), call `set_win_tiles` with
+   `VBK_REG = VBK_BANK_1`. Restore `VBK_REG = VBK_BANK_0` before writing tile IDs.
 4. Use only `chromatic_rom_build {}`. Read the first diagnostic's `code` and `suggestedAction`, fix it
    and rebuild. See `logPath` for truncated diagnostics or compiler details. Changes to `gbdk.json`, `src/`
    or `assets/` need another build.
