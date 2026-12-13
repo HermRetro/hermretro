@@ -80,4 +80,7 @@ def main(mode):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    try:
+        main(sys.argv[1])
+    except Exception as error:
+        sys.exit(f"{error}\nFIX: check runner storage and the restored toolchain before preparing it")

@@ -26,9 +26,12 @@ def outcome(result):
         return "timeout"
     if result.get("cancelled") or "BUILD_CANCELLED" in codes or reason == "cancelled":
         return "cancelled"
-    if "BUILD_OUTPUT_LIMIT" in codes or reason == "output":
+    if "BUILD_OUTPUT_LIMIT" in codes or reason == "output-limit":
         return "output limit"
-    return "compiler error" if codes else "refused or unknown"
+    exit_code = result.get("exitCode")
+    if codes or (type(exit_code) is int and exit_code != 0):
+        return "compiler error"
+    return "refused or unknown"
 
 
 def compiled(built: dict) -> dict | None:
@@ -85,14 +88,17 @@ class Progress:
 
     def observe(self, call):
         def measured(client, owner, tool, arguments=None, *args, **kwargs):
-            if tool not in ("rom_build", "web_build"):
+            preview = tool == "web_preview" and (arguments or {}).get("action", "open") == "open"
+            if not preview and tool not in ("rom_build", "web_build"):
                 return call(client, owner, tool, arguments, *args, **kwargs)
             options = dict(arguments or {})
             explicit = "timeoutMs" in options
+            # The compiler group builds C projects. The standalone C check supplies sourcePath.
+            adaptive = self.intel and not explicit and self.part != "compiler" and "sourcePath" not in options
             with self.lock:
                 self.number += 1
                 number = self.number
-                if self.intel and not explicit:
+                if adaptive:
                     options["timeoutMs"] = self.limit()
             self.emit(
                 "compile",
@@ -112,15 +118,11 @@ class Progress:
             files = compiled(built) if built.get("success") and built.get("builder") == "gb-studio-cli" else None
             milliseconds = round(1000 * (time.monotonic() - start))
             cold = bool(files and files["engine"]) or (
-                tool == "web_build" and built.get("cached") is False and options.get("force") is True
+                (preview or tool == "web_build")
+                and built.get("cached") is False
+                and built.get("execution", {}).get("status") == "started"
             )
-            if (
-                self.intel
-                and not explicit
-                and cold
-                and status == "success"
-                and os.getenv("GITHUB_RUN_ATTEMPT", "1") == "1"
-            ):
+            if adaptive and cold and status == "success" and os.getenv("GITHUB_RUN_ATTEMPT", "1") == "1":
                 with self.lock:
                     self.samples.append(milliseconds)
             self.emit(

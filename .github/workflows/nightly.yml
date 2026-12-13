@@ -159,6 +159,30 @@ jobs:
           checks: ${{ matrix.checks || 'unit engine' }}
           part: ${{ matrix.part }}
 
+  benchmark:
+    name: Intel compiler experiment
+    if: github.event_name == 'workflow_dispatch' && inputs.cold
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/toolchain
+        with:
+          restore: "false"
+      - name: Compare cold compiler concurrency
+        timeout-minutes: 15
+        run: python tools/ci/compiler_benchmark.py
+
   report:
     name: Report the night
     needs: [dispatch, revisions, latest-hermes, integration, checks, dependency-advisories, unit-macos]
@@ -190,7 +214,7 @@ jobs:
           # incomplete, but not passed.
           asked=true
           cancelled=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.conclusion == "cancelled") | .name') || asked=false
+            --jq '.jobs[] | select(.conclusion == "cancelled" and .name != "Intel compiler experiment" and (.name | endswith("Performance report") | not)) | .name') || asked=false
           if [ "$FAILED" = true ]; then
             since=""
             if [ "$NIGHT" = true ]; then

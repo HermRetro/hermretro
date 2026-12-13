@@ -8,6 +8,7 @@ import os
 import re
 import statistics
 import subprocess
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,7 @@ WORK = (
     "python tools/ci/clean_install",
 )
 AGGREGATES = {
+    "Intel compiler experiment",
     "All checks pass",
     "Release ready",
     "Report the night",
@@ -297,4 +299,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        sys.exit(f"{error}\nFIX: check read access to the run and its job attempts")

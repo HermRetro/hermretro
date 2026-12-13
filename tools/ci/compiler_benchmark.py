@@ -60,4 +60,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        sys.exit(f"{error}\nFIX: check compiler setup, selected project copies and ROM identities")

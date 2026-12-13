@@ -176,7 +176,7 @@ class Compile(unittest.TestCase):
                 repeatable.current_rom(result, self.root, "outputPath")
 
     def test_successful_cold_samples_only_and_explicit_timeouts_win(self):
-        reply = {"success": True, "cached": False, "stderr": "private details"}
+        reply = {"success": True, "cached": False, "stderr": "private details", "execution": {"status": "started"}}
         call = Mock(return_value={"result": {"structuredContent": reply}})
         measure = self.log.observe(call)
 
@@ -207,6 +207,26 @@ class Compile(unittest.TestCase):
         self.assertEqual(
             progress.outcome({"execution": {"child": {"stopReason": "timeout"}}}),
             "timeout",
+        )
+
+    def test_only_preview_opens_take_the_export_limit_and_c_deadlines_stay_fixed(self):
+        call = Mock(return_value={"result": {"structuredContent": {"success": True, "cached": True}}})
+        measured = self.log.observe(call)
+        for options in ({}, {"action": "open"}, {"action": "open", "timeoutMs": 1000}):
+            measured(None, None, "web_preview", options)
+            self.assertEqual(call.call_args.args[3]["timeoutMs"], options.get("timeoutMs", 240000))
+        self.assertFalse(self.log.samples)
+        for action in ("status", "recover", "capture_state"):
+            measured(None, None, "web_preview", {"action": action})
+            self.assertEqual(call.call_args.args[3], {"action": action})
+        measured(None, None, "rom_build", {"sourcePath": "main.c"})
+        self.assertNotIn("timeoutMs", call.call_args.args[3])
+        self.log.part = "compiler"
+        measured(None, None, "rom_build")
+        self.assertNotIn("timeoutMs", call.call_args.args[3])
+        self.assertEqual(progress.outcome({"exitCode": 2}), "compiler error")
+        self.assertEqual(
+            progress.outcome({"execution": {"child": {"stopReason": "output-limit"}}, "exitCode": 2}), "output limit"
         )
 
     def test_corrupt_install_is_never_prepared(self):

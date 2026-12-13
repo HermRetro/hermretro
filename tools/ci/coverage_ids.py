@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -124,5 +125,7 @@ def main(args: list[str]) -> None:
 if __name__ == "__main__":
     try:
         main(sys.argv[1:])
+    except subprocess.SubprocessError as exc:
+        sys.exit(f"{exc}\nFIX: check Actions access and retry the coverage attempt lookup")
     except (ValueError, KeyError, OSError) as exc:
         sys.exit(f"{exc}\nFIX: every acceptance part must run the same checks as the sequential suite")

@@ -105,8 +105,15 @@ jobs:
           path: notes/evidence/progress.jsonl
           if-no-files-found: ignore
           retention-days: 14
-      - name: Compare cold compiler concurrency
-        if: success() && !inputs.restore && matrix.os == 'macos-15-intel'
-        timeout-minutes: 15
-        continue-on-error: true
-        run: python tools/ci/compiler_benchmark.py
+      - name: Retain failed acceptance and installation diagnostics
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-${{ matrix.os }}-${{ matrix.part || 'whole' }}-attempt-${{ github.run_attempt }}
+          path: |
+            notes/evidence/broker-acceptance.json
+            /tmp/hermretro-prepare-*/*.jsonl
+            /tmp/hermretro-prepare-*/*.log
+            ${{ env.HERMRETRO_DEPS_ROOT || runner.temp }}/toolchain/last-run.json
+          if-no-files-found: ignore
+          retention-days: 14

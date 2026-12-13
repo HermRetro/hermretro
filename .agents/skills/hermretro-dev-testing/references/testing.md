@@ -217,6 +217,7 @@ for the whole account), and waiting for one was most of a run's time.
   check the seconds since the one before it, so work two checks share lands on the first).
   Pull requests changing the partition, workflow or suite compare the Linux check IDs with the sequential run.
   Each job saves its IDs and durations for 30 days and incremental progress for 14 days per attempt.
+  Failures retain the detailed acceptance report and installer diagnostics separately by attempt.
   Missing, extra, duplicate or skipped IDs fail the job. When changing coverage, update the corresponding group
   in `tools/ci/acceptance_ids.json` and verify against a full run. Only startup IDs repeat across groups.
   The comparison checks the run, SHA, architecture and producing attempt when successes carry over.
@@ -230,9 +231,9 @@ for the whole account), and waiting for one was most of a run's time.
   (medians of three local Linux suite runs, refresh from passing runs only). Smaller or new modules use size.
   Local measurements may rebalance processes within one machine only. Intel CI reserves one CPU where possible,
   caps concurrent unit processes at three and runs the timeout stress module separately.
-  Intel acceptance starts ordinary broker ROM and web calls at 240 seconds. After three successful cold samples
+  Intel acceptance starts ordinary GB Studio ROM, web export and preview open calls at 240 seconds. After three successful cold samples
   it uses three times the rolling median of up to seven, bounded to 180–300 seconds. Explicit timeouts,
-  cache hits and retries never train this estimate. Unchanged suite and job deadlines still apply.
+  cache hits and retries never train this estimate. C builds keep their original limits. Unchanged suite and job deadlines still apply.
   The release shards stop on failed repeatability prerequisites. An incomplete run fails. Only a first runner
   setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a step of the Python 3.14 unit job, pull requests only):
@@ -271,7 +272,7 @@ for the whole account), and waiting for one was most of a run's time.
   which then runs `dev`'s copy on `dev`'s code: a check added on `dev` runs that night. The
   Sunday night (`cold=true`) checks all three toolchains without the cache, while other nights can reuse it. An Intel
   Mac also compares concurrent and serial cold builds of the same games on cold nights. This advisory test
-  checks overlap and ROM hashes. Intel acceptance gets 45 minutes, the others 30 (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
+  runs in its own job and checks overlap and ROM hashes. Intel acceptance gets 45 minutes, the others 30 (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
   `nightly.yml`, `integration.yml` or `.github/actions/hermes/` runs this workflow too (the check named Nightly, not
   a required one), without the macOS unit tests: the one test of those workflows before they land.
 - **Release qualification** (`release.yml`) has read-only access. A workflow pull request rehearses it, including
