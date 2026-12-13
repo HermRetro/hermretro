@@ -21,6 +21,7 @@ enum InspectCapture {
         guard tracks.count == kinds.count else { throw CocoaError(.fileReadCorruptFile) }
         var report: [String: Any] = [:]
         var ends: [Double] = []
+        var sync = LabSync()
         for kind in kinds {
             guard let track = tracks.first(where: { $0.mediaType == kind }) else {
                 throw CocoaError(.fileReadCorruptFile)
@@ -67,6 +68,9 @@ enum InspectCapture {
                     end = pts + (sample.duration.isNumeric ? sample.duration.seconds : 0)
                 }
                 count += sample.numSamples
+                if video, audio, let buffer = sample.imageBuffer {
+                    sync.video(buffer, at: pts)
+                }
                 if !video {
                     guard let block = sample.dataBuffer else { throw CocoaError(.fileReadCorruptFile) }
                     let length = CMBlockBufferGetDataLength(block)
@@ -76,6 +80,9 @@ enum InspectCapture {
                     var pcm = [Int16](repeating: 0, count: length / 2)
                     guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: &pcm) == noErr
                     else { throw CocoaError(.fileReadCorruptFile) }
+                    if report["channels"] as? UInt32 == 2, let rate, rate > 0 {
+                        sync.audio(pcm, at: pts, rate: rate)
+                    }
                     for value in pcm { peak = max(peak, abs(Int(value))) }
                 }
             }
@@ -89,6 +96,7 @@ enum InspectCapture {
             ]
         }
         if audio { report["audioEndOffsetMs"] = (ends[1] - ends[0]) * 1000 }
+        if let result = sync.report { report["captureLab"] = result }
         FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: report))
     }
 }

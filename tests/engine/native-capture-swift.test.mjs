@@ -308,6 +308,7 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
     const report = await inspect(file.path, clip.audioSamples ? "paired" : "video");
     assert.deepEqual([report.width, report.height], [1280, 1152]);
     assert.equal(report.video.samples, clip.videoSamples);
+    assert.equal(report.captureLab, undefined);
     if (clip.audioSamples) {
       assert.equal(report.sampleRate, 48000);
       assert.equal(report.channels, 1);

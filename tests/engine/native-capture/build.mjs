@@ -69,8 +69,9 @@ export async function build(folder, universal, target = "synthetic") {
 export async function inspector(folder) {
   const executable = path.join(folder, "inspect");
   const source = path.resolve(fixture, "../../../tools/engine/InspectCapture.swift");
+  const sync = path.join(fixture, "replay/LabSync.swift");
   const arch = process.arch === "arm64" ? "arm64" : "x86_64";
-  await run("xcrun", ["swiftc", "-target", arch + "-apple-macosx13.0", "-parse-as-library", source, "-o", executable],
+  await run("xcrun", ["swiftc", "-target", arch + "-apple-macosx13.0", "-parse-as-library", "-O", source, sync, "-o", executable],
     { timeout: 90000 });
   return async (filename, mode) => {
     const { stdout } = await run(executable, [filename, mode], { timeout: 180000, maxBuffer: 65536 });
