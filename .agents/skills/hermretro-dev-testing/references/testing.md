@@ -282,8 +282,9 @@ for the whole account), and waiting for one was most of a run's time.
   Sunday night (`cold=true`) checks all three toolchains without the cache, while other nights can reuse it. An Intel
   Mac also compares concurrent and serial cold builds of the same games on cold nights. This advisory test
   runs in its own job and checks overlap and ROM hashes. Intel acceptance gets 45 minutes, the others 30 (`ACCEPTANCE_MINUTES` in `tools/check/acceptance.py`). A pull request that changes
-  `nightly.yml`, `integration.yml` or `.github/actions/hermes/` runs this workflow too (the check named Nightly, not
-  a required one), without the macOS unit tests: the one test of those workflows before they land.
+  `nightly.yml` itself runs Nightly without the macOS unit tests. Changes to shared workflows, actions and CI
+  helpers run the release rehearsal instead. A pull request touching both sets of paths runs both workflows.
+  Nightly remains optional on pull requests.
 - **Release qualification** (`release.yml`) has read-only access. A workflow pull request rehearses it, including
   the whole Intel suite beside the three jobs (`repeat`, `author`, `compiler+play`). All acceptance IDs must match.
   A new automatic rehearsal cancels the previous one on the same pull request. Each candidate push and manual
