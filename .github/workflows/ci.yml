@@ -50,7 +50,10 @@ jobs:
       engine: ${{ steps.needs.outputs.engine }}
       baseline: ${{ steps.base.outputs.sha }}
       compare: ${{ steps.needs.outputs.compare }}
-      hermes: ${{ steps.needs.outputs.hermes }}
+      # Only take a decision from PR code for a branch in this repository.
+      hermes: >-
+        ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+            && 'full' || steps.hermes.outputs.hermes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,17 +74,14 @@ jobs:
       # A pull request's checkout is its merge commit: the first parent is the base.
       # A push to dev always has the real-engine run, whatever it changed: a newer merge cancels the run before it,
       # so each run covers the commits whose runs never finished. So does a run started by hand.
-      - name: Select integration and Hermes checks
+      - name: Select Hermes checks
+        id: hermes
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: python3 tools/ci/changes.py --hermes HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+      - name: Select integration checks
         id: needs
         shell: bash
-        env:
-          LOCAL_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          if [ "$LOCAL_PR" = true ]; then
-            python3 tools/ci/changes.py --hermes HEAD^1 HEAD >> "$GITHUB_OUTPUT"
-          else
-            echo "hermes=full" >> "$GITHUB_OUTPUT"
-          fi
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             said=$(python3 tools/ci/changes.py HEAD^1 HEAD)
             python3 tools/ci/changes.py --compare ci HEAD^1 HEAD >> "$GITHUB_OUTPUT"

@@ -395,8 +395,9 @@ with the `FIX:` line that reruns it.
 
 `tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
 it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tools/ci/hermes_runtime.py`
-in `.github/actions/hermes`): on every pull request into `dev` at `HERMES_REF` (`ci.yml`, the oldest supported Hermes) and
-nightly on Hermes `main`. Locally it needs the Python of your Hermes install, which has Hermes's dependencies:
+in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the oldest supported Hermes) for the
+`full` Hermes checks. Nightly and release qualification run it against the newest Hermes.
+Locally it needs the Python of your Hermes install, which has Hermes's dependencies:
 
 ```sh
 hermes --run-module site | grep site-packages   # the .../venv/lib/python3.X/site-packages line: <venv>/bin/python
@@ -413,7 +414,7 @@ it: the scan job at `HERMES_REF`, the nightly on Hermes `main`. Another Python s
 home of its own. `tests/backend/hermes/test_image_api.py` checks the boundary between the studio page and Hermes image settings. The unit row says how many tests a run skipped (`Ran 1969 tests in
 41.400s (4 processes), 3 skipped`).
 
-CI and nightly also run `tools/ci/build_session_check.py` with that Python. The check starts
+The same jobs that check Hermes names run `tools/ci/build_session_check.py` with that Python. The check starts
 Hermes in a throwaway home, creates untitled Build sessions on the gateway Desktop dials, and checks that the
 sessions are distinct, empty, and on the requested model/provider. One pick is created twice with identical
 parameters, so a gateway that reuses an untitled session for the same route fails on its runtime or stored ID. It
