@@ -9,6 +9,8 @@ import re
 import stat
 from pathlib import Path
 
+from ..system.safe_io import FileTooLarge, read_nofollow
+
 IMMUTABLE = "private, max-age=31536000, immutable"
 REVALIDATE = "private, no-cache"
 ASSET_VERSION_PARAM = "hermretro_asset_sha256"
@@ -28,20 +30,11 @@ def digest(body: bytes) -> str:
 
 def read_asset(path: Path, limit: int | None = None) -> bytes | None:
     """Read the same bytes that will be validated and sent, with a bound on per-request memory."""
-    # O_NONBLOCK lets a FIFO be identified and refused before the reader waits for a writer.
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode):
-            raise OSError("Player asset is not a regular file")
-        size = info.st_size
-        if size > (MAX_ASSET_BYTES if limit is None else limit):
-            return None
-        with os.fdopen(fd, "rb", closefd=False) as stream:
-            body = stream.read(size + 1)
-    finally:
-        os.close(fd)
-    return body if len(body) == size else None
+        body, info = read_nofollow(path, max_bytes=MAX_ASSET_BYTES if limit is None else limit)
+    except FileTooLarge:
+        return None
+    return body if len(body) == info.st_size else None
 
 
 _digests = OrderedDict()

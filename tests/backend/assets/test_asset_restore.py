@@ -31,15 +31,15 @@ class AssetRestore(unittest.TestCase):
         self.write(PNG_A, 1000)
         old = self.asset(self.params)
         self.write(PNG_B, 2000)
-        original_open = Path.open
+        original_open = os.open
 
         def read_only_lock(path, *args, **kwargs):
-            if path.parent == self.data / "asset-version-locks":
+            if Path(path).parent == self.data / "asset-version-locks":
                 raise PermissionError("read-only lock directory")
             return original_open(path, *args, **kwargs)
 
         with (
-            mock.patch.object(Path, "open", read_only_lock),
+            mock.patch.object(os, "open", read_only_lock),
             mock.patch.object(assets_rpcs.logger, "exception"),
         ):
             live = self.asset(self.params)

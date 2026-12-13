@@ -6,23 +6,60 @@ import contextlib
 import fcntl
 import os
 import stat
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 
+class LockBusy(BlockingIOError):
+    """The advisory lock is held by another open file description."""
+
+
+def _acquire(fd: int, kind: int, *, blocking: bool, timeout: float | None, poll: float, target: Path) -> None:
+    if timeout is None:
+        try:
+            fcntl.flock(fd, kind | (0 if blocking else fcntl.LOCK_NB))
+        except BlockingIOError as error:
+            raise LockBusy(error.errno, error.strerror or "Resource temporarily unavailable", str(target)) from None
+        return
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fcntl.flock(fd, kind | fcntl.LOCK_NB)
+            return
+        except BlockingIOError as error:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise LockBusy(error.errno, error.strerror or "Resource temporarily unavailable", str(target)) from None
+            time.sleep(min(poll, remaining))
+
+
 @contextlib.contextmanager
-def file_lock(path: Path, *, shared: bool = False, create: bool = True, blocking: bool = True) -> Iterator[int]:
+def file_lock(
+    path: Path,
+    *,
+    shared: bool = False,
+    create: bool = True,
+    create_parent: bool = True,
+    blocking: bool = True,
+    timeout: float | None = None,
+    poll: float = 0.1,
+    dir_mode: int | None = None,
+) -> Iterator[int]:
     """Acquire an advisory ``fcntl.flock`` lock on ``path`` and release it on exit."""
     target = Path(path)
-    if create:
-        target.parent.mkdir(parents=True, exist_ok=True)
+    if create and create_parent:
+        if dir_mode is None:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        else:
+            target.parent.mkdir(mode=dir_mode, parents=True, exist_ok=True)
     flags = (os.O_RDONLY if shared else os.O_RDWR) | (os.O_CREAT if create else 0) | os.O_NOFOLLOW | os.O_NONBLOCK
     fd = os.open(target, flags, 0o600)
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise OSError(f"Not a regular lock file: {target}")
-        op = (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (0 if blocking else fcntl.LOCK_NB)
-        fcntl.flock(fd, op)
+        kind = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+        _acquire(fd, kind, blocking=blocking, timeout=timeout, poll=poll, target=target)
         try:
             yield fd
         finally:

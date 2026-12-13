@@ -3,20 +3,18 @@
 Setup prepares the machine and the studio profile. `first_run.py` coordinates the steps and `rpcs.py`
 exposes them to the page.
 
-- `profile/` creates and updates the studio (`profile/studio_profile.py`, `profile/studio_settings.py`), stages and publishes
-  it (`profile/first_run_profile.py`, `profile/profile_publication.py`) and adopts a restored profile (`profile/first_run_adopt.py`).
+- `profile/` creates and updates the studio (`profile/studio_profile.py`, `profile/studio_settings.py`), and stages, publishes,
+  and adopts it (`profile/first_run_profile.py`, `profile/profile_publication.py`).
 - The studio uses Hermes’s own provider configuration. Setup can finish without any models.
 - `reset/parts.py` plans and clears the selected data. `reset/rpcs.py` handles the page's reset requests.
   `broker_stop.py` stops the broker before removal and `downloads.py` removes downloads.
-- `plugin_settings.py` owns the booleans in `plugin.yaml`'s `config_schema`. `releases.py` reads the published
-  releases for the update card and `page_art.py` supplies the pictures in `art/`.
+- `releases.py` reads the published releases for the update card and `page_art.py` supplies the pictures in `art/`.
 
 Shared provisioning, runtime copies, install progress and recovery, and first-run storage live in `backend/toolchain/`.
 
 ## What it adds
 
-- RPCs (`rpcs.py`): `first_run`, `status`, `plugin_setting` (one of hermretro's own settings in Hermes, `plugin_settings.py`), `doctor`, `studio_profile`, `install` (`status`, `prepare_start`, `start_admitted`, `cancel`), `remove_tools`, `releases` (hermretro's published releases and their notes, read from GitHub by `releases.py`), `page_art` (the cartridge and the provider logos as data URLs, `page_art.py`).
-- RPCs (`device_rpcs.py`) — `device_software` previews the pinned download or installs the reviewed package with explicit terms acceptance. It leaves hardware settings and USB alone.
+- RPCs (`rpcs.py`): `first_run`, `status`, `plugin_setting` (one of hermretro's own bool settings in `plugin.yaml`'s `config_schema`), `doctor`, `studio_profile`, `install` (`status`, `prepare_start`, `start_admitted`, `cancel`), `remove_tools`, `releases` (hermretro's published releases and their notes, read from GitHub by `releases.py`), `page_art` (the cartridge and the provider logos as data URLs, `page_art.py`), and `device_software` (previews the pinned download or installs the reviewed package with explicit terms acceptance; leaves hardware settings and USB alone).
 - RPCs (`reset/rpcs.py`): `reset_plan` and `reset` (the factory reset on hermretro's settings page, `reset/parts.py`; its benchmark part empties the Benchmark page's store (`benchmark.reset_places`, under `benchmark.batches_paused`), never while a batch runs (`parts.refusal`, asked before the broker is stopped), then tells the open Benchmark pages; its games part, which also deletes the update cache and what changes kept in `.hermretro-installs/`, is refused with `GAME_BUSY` while an install, update, go back, publish or update check runs, and none starts while it runs: `catalog.install_locks.changes_paused`).
 - Tools (`tools.py`): `chromatic_studio_device_cli`.
 - Hooks (`hooks.py`): `pre_tool_call` — asks before downloading ModRetro's CLI (chained after the Hermes layer's hardware approvals).
@@ -27,7 +25,7 @@ Shared provisioning, runtime copies, install progress and recovery, and first-ru
 
 The `first_run` RPC reads the local studio and verification record, accepts explicit installation consent,
 admits a replayable installer run, publishes its profile and verifies the game tools on the studio route. Its
-`adopt` action (`profile/first_run_adopt.py`) rebinds a studio profile restored or copied to the same path, only when the
+`adopt` action (`profile/first_run_profile.py`) rebinds a studio profile restored or copied to the same path, only when the
 user chooses it on the conflict screen: the record first, then the marker, so every state between them is a conflict.
 A folder replaced again before the marker was written, or one from before the record's last adoption, is offered too:
 its marker names the folder that adoption began from (`adopted_from`) and, for a record that is not legacy, carries

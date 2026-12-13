@@ -65,7 +65,7 @@ The rules `backend/runs/store.py` keeps:
 
 ## Batches
 
-`backend/runs/batches.py` keeps the files, `driver.py` runs a batch, `told.py` is what a run's chat is sent, `backend/runs/sessions.py` says
+`backend/runs/batches.py` keeps the files, `driver.py` runs a batch and builds what each run's chat is sent, `backend/runs/sessions.py` says
 what a run's chat may reach, `backend/runs/kinds.py` what a batch and a result say a game is made in, `results.py` is what the
 page reads of one, `transcript.py` an ended run's stored turn, `removal.py` and `backend/runs/deletions.py` delete batches, and `reset.py` is the factory reset's
 part.
@@ -101,7 +101,7 @@ part.
     - `prompt.txt`: the text submitted: the batch's prompt, a blank line, then `ON_ITS_OWN`
       (`backend/hermes/workflow.py`), which tells the model to make the whole game without asking (nobody answers).
       Both kinds then get their own creator (`catalog.bindings.NEW_PROJECT`) and authoring rules (`KIND_RULES`)
-      from `told.kind_context`.
+      from `driver.kind_context`.
     - `run.json`: the pair, the effort and turn limit, `session`, `admission`, `started`; written before the prompt
       is submitted.
     - `result.json`: `state`, `ended`, `seconds`, and from Hermes's receipt `outcome`, `ending`, `error`, the model

@@ -18,7 +18,7 @@ import re
 import stat
 from pathlib import Path
 
-from ...catalog import install_check, install_git
+from ...catalog import install_check, install_git, layout
 
 MAX_READ_BYTES = install_git.MAX_FILE_BYTES
 ROM_SUFFIXES = frozenset({".gb", ".gbc"})
@@ -192,8 +192,7 @@ def looks_random(value: str) -> bool:
     return entropy >= 3.5
 
 
-def _finding(code: str, path: str, message: str) -> dict:
-    return {"code": code, "path": path, "message": message}
+_finding = layout.finding
 
 
 def _line(code: str, path: str, line: int, message: str) -> dict:

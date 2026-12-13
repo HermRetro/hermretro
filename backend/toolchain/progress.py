@@ -7,7 +7,22 @@ import time
 from pathlib import Path
 
 from ..system import host as host_os
-from .python_runtime import broker_python
+
+
+def broker_python() -> str | None:
+    """The only candidate for Python reuse is the interpreter running the broker."""
+    if sys.platform not in ("linux", "darwin") or sys.implementation.name != "cpython":
+        return None
+    if sys.version_info[:2] not in ((3, 13), (3, 14)) or sys.version_info.releaselevel != "final":
+        return None
+    executable = getattr(sys, "_base_executable", None)
+    if not executable or not os.path.isabs(executable) or "t" in getattr(sys, "abiflags", ""):
+        return None
+    try:
+        return os.path.realpath(executable, strict=True)
+    except OSError:
+        return None
+
 
 # What the engine's managed setup installs for ["build", "emulator"]. Versions are the pins in
 # engine/scripts/dependency-catalog.mjs (tests/backend/setup/test_onboarding.py keeps them in

@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import fcntl
-import os
 import re
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 from ..hermes import api
 from ..system import file_identity, paths
+from ..system.locks import LockBusy, file_lock
 from ..toolchain import first_run_store as store
 from .profile import studio_profile
 from .broker_stop import broker_stopped
@@ -16,17 +15,19 @@ from .broker_stop import broker_stopped
 
 @contextmanager
 def claim(*, update=False):
-    directory = store.record_path().parent
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(directory / "maintenance.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    try:
+    with ExitStack() as stack:
         try:
-            fcntl.flock(fd, (fcntl.LOCK_EX if update else fcntl.LOCK_SH) | fcntl.LOCK_NB)
-        except BlockingIOError:
+            stack.enter_context(
+                file_lock(
+                    store.record_path().parent / "maintenance.lock",
+                    shared=not update,
+                    blocking=False,
+                    dir_mode=0o700,
+                )
+            )
+        except LockBusy:
             raise store.FirstRunError("STUDIO_BUSY", "Studio maintenance is already running.") from None
         yield
-    finally:
-        os.close(fd)
 
 
 def update(target, profile, params):

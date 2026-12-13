@@ -1,11 +1,11 @@
 """The exact normalized sources at install, private to this copy and its rollback slot."""
 
 import hashlib
-import os
 import zipfile
 
 from ... import catalog
 from ...catalog import install_archive, install_check, layout, release
+from ...system.safe_io import FileTooLarge, read_nofollow
 from ..jobs import JobError
 from ..publish import publish_git, publish_scan
 
@@ -42,9 +42,13 @@ def original(root, record, folder, login=None):
     expected = record.get("baseArchive")
     if expected:
         path = root / layout.STATE_DIR / BASE
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
-            raw = stream.read(install_archive.MAX_ARCHIVE + 1)
-        if len(raw) > install_archive.MAX_ARCHIVE or hashlib.sha256(raw).hexdigest() != expected:
+        try:
+            raw, _ = read_nofollow(path, max_bytes=install_archive.MAX_ARCHIVE)
+        except FileTooLarge:
+            raise JobError(
+                "CHANGED", "The original source archive changed. Restore the download before sharing."
+            ) from None
+        if hashlib.sha256(raw).hexdigest() != expected:
             raise JobError("CHANGED", "The original source archive changed. Restore the download before sharing.")
         install_archive.unpack(raw, folder, github=True)
     else:

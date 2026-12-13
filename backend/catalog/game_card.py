@@ -9,13 +9,13 @@ import functools
 import json
 import os
 import re
-import tempfile
 import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
 from stat import S_ISREG
 
+from ..system.safe_io import atomic_write_bytes, atomic_write_json
 from . import categories, licence, shelf_reads
 from .categories import GENRES as GENRES  # public: the tool's schema and the contract
 from .categories import MAX_GENRES as MAX_GENRES  # public: the tool's schema
@@ -116,19 +116,9 @@ def card_text(data: dict) -> str:
 
 
 def _write(root: Path, data: dict) -> None:
-    path = card_path(root)
-    text = card_text(data)
-    handle, temporary = tempfile.mkstemp(prefix=".game-", suffix=".json", dir=str(path.parent))
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(text)
-        os.replace(temporary, path)
-    except BaseException:
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
+    atomic_write_json(
+        card_path(root), data, indent=2, ensure_ascii=False, create_parent=False, prefix=".game-", suffix=".json"
+    )
 
 
 @locked
@@ -325,17 +315,7 @@ def update(
     if cover is not None and source is not None:
         target = cover_path(root)
         if source.resolve() != target.resolve():
-            handle, temporary = tempfile.mkstemp(prefix=".cover-", suffix=".png", dir=str(root))
-            try:
-                with os.fdopen(handle, "wb") as stream:
-                    stream.write(source.read_bytes())
-                os.replace(temporary, target)
-            except BaseException:
-                try:
-                    os.unlink(temporary)
-                except OSError:
-                    pass
-                raise
+            atomic_write_bytes(target, source.read_bytes(), create_parent=False, prefix=".cover-", suffix=".png")
         data["cover"] = COVER_FILE
         data["coverSha256"] = cover["sha256"]
         data["coverForBuild"] = build_sha

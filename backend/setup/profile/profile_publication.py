@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ...hermes import api as hermes_api
 from ...system import file_identity
-from ...system.rename import rename_unoccupied
+from ...system.safe_io import rename_unoccupied
 
 
 _DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW

@@ -5,11 +5,11 @@ from functools import lru_cache
 import hashlib
 import os
 import stat
-import tempfile
 from pathlib import Path
 
 from ... import catalog
 from ...catalog import plan_stages
+from ...system.safe_io import atomic_write_bytes, read_nofollow
 
 MAX_IMAGE_BYTES = 512 * 1024
 SCREEN = (160, 144)
@@ -101,23 +101,16 @@ def _kept(data: bytes, root: Path) -> str:
         raise catalog.plan_stages.StageError("INVALID", "This project's record folder is not inside it.")
     path = folder / f"{hashlib.sha256(data).hexdigest()}.png"
     if _snapshot(path) is None:
-        handle, temporary = tempfile.mkstemp(dir=folder, suffix=".tmp")
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        os.replace(temporary, path)
+        atomic_write_bytes(path, data, create_parent=False)
     return str(path)
 
 
 def _read(path) -> bytes | None:
     try:
-        handle = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(handle, "rb") as file:
-            if not stat.S_ISREG(os.fstat(handle).st_mode):
-                return None
-            data = file.read(MAX_IMAGE_BYTES + 1)
+        data, _ = read_nofollow(Path(path), max_bytes=MAX_IMAGE_BYTES)
     except (OSError, TypeError, ValueError):
         return None
-    return data if 0 < len(data) <= MAX_IMAGE_BYTES else None
+    return data if data else None
 
 
 def _snapshot(path) -> bytes | None:

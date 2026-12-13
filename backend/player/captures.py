@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .. import catalog
 from ..system import capture_lock, capture_staging as staging, paths
-from ..system.rename import rename_unoccupied
+from ..system.safe_io import rename_unoccupied
 from .capture_upload import CHUNK
 from .frame import DEMO_ID, PlayerError, is_demo
 

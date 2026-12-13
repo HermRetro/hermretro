@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ...system import paths
+from ...system.locks import file_lock
 from .. import game_card, layout, release, shelf_reads
 from . import install_check, install_git, install_github
 from .install_locks import changes_open
@@ -38,18 +39,13 @@ def read() -> dict:
 @contextmanager
 def _changing():
     folder = paths.library_dir()
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with open(folder / LOCK, "a+") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    with file_lock(folder / LOCK, dir_mode=0o700):
         try:
-            try:
-                data = read()
-            except (OSError, ValueError):
-                data = {}  # an unreadable cache is only lost observations: the next check makes it again
-            yield data
-            paths.write_json_atomic(folder / CACHE, data)
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            data = read()
+        except (OSError, ValueError):
+            data = {}  # an unreadable cache is only lost observations: the next check makes it again
+        yield data
+        paths.write_json_atomic(folder / CACHE, data)
 
 
 def observe(root: Path, seen: dict, *, broadcast=None) -> bool:

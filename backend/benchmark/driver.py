@@ -19,8 +19,8 @@ import time
 import uuid
 from collections.abc import Callable
 from .. import catalog
+from ..hermes.workflow import KIND_RULES, ON_ITS_OWN
 from ..system import paths
-from . import told
 from ..runs import batches, kinds, store
 from ..runs import StoreError
 
@@ -36,6 +36,14 @@ DEFAULT_TURNS = 300
 MAX_TURNS = 2000
 
 logger = logging.getLogger(__name__)
+
+
+def kind_context(kind: str) -> str:
+    return f"Create its project with {catalog.bindings.NEW_PROJECT[kind]}. {KIND_RULES[kind]}"
+
+
+def sent(batch: dict) -> str:
+    return batch["prompt"]["text"].rstrip() + "\n\n" + ON_ITS_OWN + " " + kind_context(kinds.made_in(batch))
 
 
 class GatewayError(Exception):
@@ -143,7 +151,7 @@ def _one_run(batch: dict, run: dict, gateway, announce, pause) -> str:
         "admission": None,
         "started": started,
     }
-    text = told.sent(batch)
+    text = sent(batch)
     batches.write_prompt(batch_id, folder, text)
     batches.write_run(batch_id, folder, batches.RUN, record)
     _set_run(batch_id, place, "running")
@@ -457,7 +465,7 @@ def recover_locked(gateway, pause=time.sleep) -> bool:
             if session and not admission and record.get("submission"):
                 # The driver went between making the session and hearing of the prompt: Hermes is asked whether
                 # it holds it, and nothing is submitted.
-                admission = _reconcile(gateway, record, told.sent(body), pause, lambda: False, patient=False)
+                admission = _reconcile(gateway, record, sent(body), pause, lambda: False, patient=False)
                 if admission:
                     batches.write_run(batch_id, folder, batches.RUN, {**record, "admission": admission})
                 else:  # looked for, not proven gone: its chat stays under this run's rules

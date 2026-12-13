@@ -10,7 +10,7 @@ from ..system import file_identity, host as host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import first_run_store as store, progress, recovery
 from . import maintenance
-from .profile import first_run_adopt, first_run_profile, profile_publication, studio_profile
+from .profile import first_run_profile, profile_publication, studio_profile
 
 
 def _target() -> Path:
@@ -157,7 +157,7 @@ def _view(route, target, profile, record):
         "operation": record["operation"] if record else None,
         "provider_decision": store.provider_decision(record) if record else None,
         "image_decision": record.get("image_decision") if record else None,
-        "adoptable": first_run_adopt.proof(record, profile) if state == "conflict" else None,
+        "adoptable": first_run_profile.proof(record, profile) if state == "conflict" else None,
         "manifest": progress.manifest(),
         "blocker": _preflight() if state == "welcome" else None,
     }
@@ -299,7 +299,7 @@ def _handle(route, params, doctor, ensure_broker):
         with profile_publication.profiles_directory(target) as (pinned, profiles):
             profile_publication.lock_profiles(profiles)
             with store.locked():
-                first_run_adopt.adopt(pinned, profiles, _profile(pinned), store.read(), params)
+                first_run_profile.adopt(pinned, profiles, _profile(pinned), store.read(), params)
         return _view(route, target, _profile(target), store.read())
     if action == "profile":
         first_run_profile.create(host.profile_home(), studio_profile.studio_dir(), params.get("session"))

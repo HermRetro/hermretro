@@ -10,11 +10,10 @@ import json
 import os
 import re
 import secrets
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from ..system import file_identity, paths
+from ..system import file_identity, paths, safe_io
 
 
 def record_path() -> Path:
@@ -88,15 +87,7 @@ def locked():
 
 
 def save(record: dict) -> None:
-    path = record_path()
-    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".record-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as writer:
-            json.dump(record, writer)
-            writer.write("\n")
-        os.replace(temporary, path)
-    finally:
-        Path(temporary).unlink(missing_ok=True)
+    safe_io.atomic_write_json(record_path(), record, indent=None, create_parent=False, prefix=".record-")
 
 
 def new(profile_path: Path, snapshot: str, *, legacy: bool) -> dict:

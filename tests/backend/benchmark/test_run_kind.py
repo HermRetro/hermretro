@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend import runs
-from backend.benchmark import driver, rpcs, told
+from backend.benchmark import driver, rpcs
 from backend.runs import batches, kinds, store
 from backend.hermes.workflow import C_GAME_RULES, GAME_RULES, ON_ITS_OWN
 from tests.backend.benchmark.driving import DONE, OPUS, PREFIX, SENT, SOL, Gateway
@@ -116,12 +116,12 @@ class Context(unittest.TestCase):
     def test_a_gb_studio_runs_context_names_its_kind_and_no_c(self):
         for batch in ({"prompt": {"text": "Make a game."}}, {"prompt": {"text": "Make a game."}, "kind": "gbstudio"}):
             with self.subTest(batch=batch):
-                self.assertEqual(told.sent(batch), SENT)
-                self.assertEqual(foreign("gbstudio", told.sent(batch)), [])
-        self.assertIn(GAME_RULES, told.kind_context("gbstudio"))
+                self.assertEqual(driver.sent(batch), SENT)
+                self.assertEqual(foreign("gbstudio", driver.sent(batch)), [])
+        self.assertIn(GAME_RULES, driver.kind_context("gbstudio"))
 
     def test_a_c_runs_context_names_template_c_and_the_c_skill_and_no_gb_studio_creator(self):
-        sent = told.sent({"prompt": {"text": "Make a game."}, "kind": "gbdk"})
+        sent = driver.sent({"prompt": {"text": "Make a game."}, "kind": "gbdk"})
         self.assertEqual(sent, C_SENT)
         self.assertTrue(sent.startswith(PREFIX + " "))
         for words in ('chromatic_project_create, template "c"', "hermretro:c-game-development", C_GAME_RULES):
@@ -133,7 +133,7 @@ class Context(unittest.TestCase):
         for kind in ("rust", None, 2, "GBDK"):
             with self.subTest(kind=kind):
                 batch = {"prompt": {"text": "Make a game."}, "kind": kind}
-                self.assertEqual((kinds.made_in(batch), told.sent(batch)), ("gbstudio", SENT))
+                self.assertEqual((kinds.made_in(batch), driver.sent(batch)), ("gbstudio", SENT))
 
 
 class OldBatch(unittest.TestCase):
@@ -149,7 +149,7 @@ class OldBatch(unittest.TestCase):
     def test_it_reads_as_gb_studio_everywhere(self):
         body = batches.read(self.id)
         self.assertNotIn("kind", batches.record(self.id))
-        self.assertEqual((kinds.made_in(body), told.sent(body)), ("gbstudio", SENT))
+        self.assertEqual((kinds.made_in(body), driver.sent(body)), ("gbstudio", SENT))
         self.assertEqual(runs.made_in(["bench-chat"]), "gbstudio")
 
     def test_recovery_asks_hermes_for_the_text_it_was_sent(self):
