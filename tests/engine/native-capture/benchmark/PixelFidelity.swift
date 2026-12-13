@@ -70,7 +70,7 @@ struct PixelFidelity {
         let width = CVPixelBufferGetWidth(output) / 8
         let height = CVPixelBufferGetHeight(output) / 8
         let reference = try surface(width, height)
-        CIContext().render(frame.image, to: reference)
+        try PixelScaler(rec709: true).draw(frame.image, using: CIContext(), into: reference)
         try withBytes(reference, .readOnly) { input, inputStride in
             try withBytes(output, .readOnly) { dest, outputStride in
                 for y in 0..<height {

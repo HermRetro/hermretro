@@ -87,6 +87,11 @@ final class Trial {
         var report = try await TrackAnalysis(asset: asset, source: source, seconds: seconds).analyze()
         report["inputSHA256"] = hash.finalize().map { String(format: "%02x", $0) }.joined()
         report["raw"] = raw
+        if let accelerated = renderer.base as? AccelerateRenderer {
+            guard accelerated.converted == index, accelerated.fallbackFrames == 0 else { throw Failure.encoding }
+            report["acceleratedFrames"] = accelerated.converted
+            report["fallbackFrames"] = accelerated.fallbackFrames
+        }
         report["bytes"] = bytes
         report["resources"] = resources
         report["finalizeMs"] = finalized
@@ -105,7 +110,7 @@ enum RecordingBenchmark {
         umask(0o077)
         let args = CommandLine.arguments
         if args == [args[0], "--verify"] {
-            do { try ScalerChecks.run(); return }
+            do { try ScalerChecks.run(); try await ColorChecks.checkMovie(); return }
             catch {
                 FileHandle.standardError.write(Data("Scaler checks failed: \(error)\n".utf8))
                 exit(1)
@@ -118,14 +123,15 @@ enum RecordingBenchmark {
             ["integer", "coreImage", "vImage"].contains(args[5]), args[5] != "vImage" || args[3] == "2vuy" else { exit(2) }
         let source = Source(scene: scene, width: width, yuv: args[3] == "2vuy")
         do {
-            let renderer: MovieRenderer
-            switch args[5] {
-            case "integer": renderer = PixelScaler()
-            case "vImage": renderer = try AccelerateRenderer()
-            default: renderer = CoreImageRenderer()
+            func makeRenderer() -> MovieRenderer {
+                switch args[5] {
+                case "integer": return PixelScaler(rec709: source.yuv)
+                case "vImage": return AccelerateRenderer()
+                default: return CoreImageRenderer(rec709: source.yuv)
+                }
             }
-            let raw = try PixelFidelity.verify(renderer, source: source)
-            let trial = try Trial(source: source, seconds: seconds, renderer: renderer)
+            let raw = try PixelFidelity.verify(makeRenderer(), source: source)
+            let trial = try Trial(source: source, seconds: seconds, renderer: makeRenderer())
             let report = try await trial.run(raw)
             FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: report, options: .sortedKeys))
         } catch {
