@@ -41,6 +41,8 @@ func checkLabSync() throws {
     burst(3.995, gap: true) // 70 ms remaining, but the onset was lost
     burst(5.250)
     burst(6, end: 3700) // clipped during the pulse
+    guard let clipped = sync.report?["audioMinusVideoMs"] as? [Double?],
+          clipped.count == 7, clipped[5] == nil else { throw Failure.encoding }
     burst(7.020, side: 1) // final packet has only 9 ms of silence
     guard let report = sync.report, JSONSerialization.isValidJSONObject(report),
           let offsets = report["audioMinusVideoMs"] as? [Double?], offsets.count == 7,
