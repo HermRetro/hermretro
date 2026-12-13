@@ -693,10 +693,8 @@ the playable copy, the game card or the native ROM; the id comes back either way
 folder="sprites")` puts real PNGs where the `assets` RPC lists them (`tests/backend/assets/test_asset_list_limit.py`).
 A test that needs a running broker patches in a `FakeBrokerClient(answer)` from there (it records `asked` and `calls`).
 
-`python tools/check.py page` runs every `tests/page/**/*test*.mjs` with `node --test`. A scenario over the built
-page is a `page-<name>.test.mjs` on `harness.mjs`, with exactly one `runScenario(...)` call: it ends the process when
-its body finishes (the page's polling would keep it alive), so a second call in the same file never reports, and
-nothing says so; put another scenario in its own file. Run one with `node tests/page/<file>`; a harness scenario also accepts a node_modules folder as its last argument. Check the page's text with its
+`python tools/check.py page` runs every `tests/page/**/*test*.mjs` with `node --test`. A scenario file over the built
+page is a `page-<name>.test.mjs` on `harness.mjs`, with one top-level `runScenarios([...])` call (named `{ name, body, liveQueries }` entries, each run in a fresh jsdom window, sdk-stub, and plugin bundle instance) or one `runScenario(...)` call for a single case: either call ends the process when it finishes, so never put a second top-level call in the same file. Run one with `node tests/page/<file>`; a harness scenario also accepts a node_modules folder as its last argument. Check the page's text with its
 `shows(expected, message)` and
 `hides(...)` (a string or a RegExp), which fail with about 300 characters around the closest match instead of the
 whole page. `tab(name)` clicks the studio nav; `pageTab(label)` clicks a page's own tab bar (`.cs-tabs`, drawn by
@@ -718,7 +716,7 @@ The SDK stand-in's react-query (`tests/page/sdk-stub.mjs`, listed in its header)
 `scenario[queryKey[1]]`, or, when that is a function, what it returns for the whole `queryKey`: a per-game query
 such as `[ID, 'captures', gameId]` then answers each game differently) and `useQueryClient()` with `invalidateQueries` (a no-op), `setQueryData` and `getQueryData`
 (one cache, `scenario.queryData`); add what else a page starts to use.
-For a query scheduling test, pass `{ liveQueries: ['player'] }` as the second argument to `runScenario`. The
+For a query scheduling test, pass `liveQueries: ['player']` on a `runScenarios` entry (or as the second argument to `runScenario`). The
 named queries use the pinned `@tanstack/query-core` cache and observers alongside the usual fixture answers.
 
 ## Adding a test

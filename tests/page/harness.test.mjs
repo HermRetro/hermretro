@@ -36,14 +36,17 @@ await (async () => {
     assert.equal(modulesFrom(['node', 'page-a.test.mjs']), null)
   })
 
-  test('snapshotGlobals and restoreGlobals isolate added and replaced globals between scenarios', () => {
+  test('snapshotGlobals and restoreGlobals isolate added globals, replaced timers, and Date.now between scenarios', () => {
     const saved = snapshotGlobals()
     const origSetTimeout = globalThis.setTimeout
+    const origDateNow = Date.now
     globalThis.__hermretroTestLeak = 42
     globalThis.setTimeout = () => 0
+    Date.now = () => 123
     restoreGlobals(saved)
     assert.equal('__hermretroTestLeak' in globalThis, false)
     assert.equal(globalThis.setTimeout, origSetTimeout)
+    assert.equal(Date.now, origDateNow)
   })
 })()
 

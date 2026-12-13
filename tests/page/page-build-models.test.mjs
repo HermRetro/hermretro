@@ -63,7 +63,7 @@ await runScenarios([
         assert.deepEqual([...pop().querySelectorAll('.cs-b-mp-prov .cs-b-mp-pname')].map(node => node.textContent), ['Claude Subscription', 'ChatGPT or Codex Subscription', 'Custom:Sandbox', 'sandbox', 'OpenRouter', 'Router', 'Off'])
         assert.deepEqual([...pop().querySelectorAll('.cs-b-mp-row .cs-b-mp-label')].map(node => node.textContent), ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 4.5'])
         // A provider without an official logo keeps its letters (two when another starts the same); ChatGPT or Codex
-        // Subscription shows OpenAI's logo (page-build-logos.test.mjs).
+        // Subscription shows OpenAI's logo (see the `page-build-logos` scenario below).
         assert.deepEqual([...pop().querySelectorAll('.cs-b-mp-prov')].map(node => node.firstChild.textContent || node.firstChild.dataset.brand), ['Cl', 'OpenAI', 'Cu', 'S', 'OpenRouter', 'R', 'Of'], 'providers starting with C get two letters')
         assert.equal(pop().querySelector('.cs-b-mp-prov[aria-pressed="true"]').getAttribute('aria-label'), 'Claude Subscription')
         assert.equal(pop().querySelector('.cs-b-mp-row[aria-selected="true"]').textContent, 'ClClaude Opus 5.51M')

@@ -23,6 +23,7 @@ await runScenarios([
       const realNow = Date.now
 
       Date.now = () => realNow() + ahead
+      try {
 
       globalThis.setInterval = (fn, ms, ...args) => {
         if (ms !== 5_000) return realSetInterval(fn, ms, ...args)
@@ -134,6 +135,9 @@ await runScenarios([
         assert.equal(again.size, 0)
         assert.ok(!marked())
       })
+      } finally {
+        Date.now = realNow
+      }
     }
   },
   {

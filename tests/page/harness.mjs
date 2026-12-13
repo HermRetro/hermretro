@@ -131,11 +131,13 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   const registrations = []
   const settingsPages = []
   const intervals = []
+  const disposers = []
   const pendingTimeouts = new Set()
   const mountedRoots = new Set()
   const ctx = {
     registerMany: list => registrations.push(...list),
     registerSettingsPage: entry => settingsPages.push(entry),
+    onDispose: fn => { if (typeof fn === 'function') disposers.push(fn) },
     setTimeout: (fn, ms) => {
       const id = setTimeout(() => { pendingTimeouts.delete(id); fn() }, 0)
       pendingTimeouts.add(id)
@@ -252,6 +254,7 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
       await act(async () => { paneRoot.unmount() })
     }
     await act(async () => { root.unmount() })
+    for (const dispose of disposers.splice(0)) dispose()
     scenario.queryClient?.clear()
     globalThis.setTimeout = realSetTimeout
     globalThis.clearTimeout = realClearTimeout
@@ -319,22 +322,24 @@ const completeStatus = () => status({ hardware_enabled: true, deps: { toolchain_
 const GLOBAL_SNAPSHOT_SKIP = new Set(['window', 'document', 'IS_REACT_ACT_ENVIRONMENT', '__pageErrors'])
 
 export function snapshotGlobals() {
-  return Object.getOwnPropertyDescriptors(globalThis)
+  return { descriptors: Object.getOwnPropertyDescriptors(globalThis), dateNow: Date.now }
 }
 
 export function restoreGlobals(saved) {
+  const { descriptors, dateNow } = saved
   for (const key of Reflect.ownKeys(globalThis)) {
-    if (GLOBAL_SNAPSHOT_SKIP.has(key) || Object.prototype.hasOwnProperty.call(saved, key)) continue
+    if (GLOBAL_SNAPSHOT_SKIP.has(key) || Object.prototype.hasOwnProperty.call(descriptors, key)) continue
     try { delete globalThis[key] } catch {}
   }
-  for (const key of Reflect.ownKeys(saved)) {
+  for (const key of Reflect.ownKeys(descriptors)) {
     if (GLOBAL_SNAPSHOT_SKIP.has(key)) continue
     const current = Object.getOwnPropertyDescriptor(globalThis, key)
-    const before = saved[key]
+    const before = descriptors[key]
     if (!current || current.value !== before.value || current.get !== before.get || current.set !== before.set) {
       try { Object.defineProperty(globalThis, key, before) } catch {}
     }
   }
+  if (Date.now !== dateNow) Date.now = dateNow
 }
 
 // Runs one or more isolated scenarios in a single process, sharing the temp workspace, bundle stale check, and
@@ -353,20 +358,24 @@ export async function runScenarios(entries, defaults = {}) {
       const { name, body, liveQueries = [], activate } = list[index]
       const savedGlobals = snapshotGlobals()
       let env = null
+      let bodyError = null
       try {
         const loaded = await loadScenario(workspace, index, liveQueries, activate)
         env = await environment(loaded, activate, workspace.work)
         await body(env)
-        if (globalThis.__pageErrors) throw new Error(`${globalThis.__pageErrors} error(s) were thrown inside the page (see above)`)
       } catch (error) {
-        if (name) console.error(`scenario failed: ${name}`)
-        throw error
+        bodyError = error
       } finally {
         if (env) {
           allChecks.push(...env.checks)
           await env.cleanup()
         }
         restoreGlobals(savedGlobals)
+      }
+      const failure = bodyError ?? (globalThis.__pageErrors ? new Error(`${globalThis.__pageErrors} error(s) were thrown inside the page (see above)`) : null)
+      if (failure) {
+        if (name) console.error(`scenario failed: ${name}`)
+        throw failure
       }
     }
     console.log(JSON.stringify({ passed: true, checks: allChecks.length, names: allChecks }, null, 1))
