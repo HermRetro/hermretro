@@ -224,3 +224,11 @@ all pixels on every 30th frame, the last frame and the first occurrence of each 
 reference uses the input matrix and transfer with shared chroma for each pair. Capture Lab's upper-left
 signature enables automatic scene grouping. Other footage can be unknown. A matching signature
 does not authenticate the cartridge. Assess audio and preview from the live report separately.
+
+For paired Capture Lab recordings, the existing offline inspector adds `decoded.captureLab` when it
+recognizes a dark-to-light flash in the sync scene. `flashSeconds` and `audioMinusVideoMs` share an
+index. A negative offset means the tone started first. A null entry means no matching single-channel
+1,024 Hz pulse was found within 150 ms. The median excludes unmatched events and is absent without a match.
+The inspector skips scene entry and gaps, checks up to 96 flashes and uses decoded presentation times
+for both tracks, including any initial MP4 edit. Allow about one video frame of uncertainty. A track
+end offset alone cannot measure sync. These measurements never adjust playback or capture.

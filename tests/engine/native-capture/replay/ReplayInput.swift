@@ -35,7 +35,7 @@ struct ReplayInput {
                           (time - timestamps[0]).seconds * 1000 < Double(durationMs) else { throw Failure.invalid }
                 }
                 timestamps.append(time)
-                labels.append(Self.scene(raw, pos + 12))
+                labels.append(LabSync.scene { x, y in raw[pos + 12 + y * 1280 + x * 4 + 1] })
             }
         }
         data = bytes
@@ -43,25 +43,6 @@ struct ReplayInput {
         times = timestamps
         scenes = labels
         digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-    }
-
-    // Read the complete opaque 8 × 8 Capture Lab marker on the doubled grid.
-    // Reject ambiguous luminance, bad framing and inconsistent redundant rows.
-    private static func scene(_ raw: UnsafeRawBufferPointer, _ start: Int) -> String {
-        let names = ["color", "precision", "scroll", "objects", "text", "game", "stress", "sync"]
-        var rows = [Int]()
-        for y in 0..<8 {
-            var code = 0
-            for x in 0..<8 {
-                let value = raw[start + y * 1280 + x * 4 + 1]
-                if (80...175).contains(value) { return "unknown" }
-                code = code * 2 + (value < 80 ? 1 : 0)
-            }
-            rows.append(code)
-        }
-        let id = (rows[1] >> 4) & 7
-        let marker = 128 | (id << 4) | ((7-id) << 1)
-        return rows == [150] + Array(repeating: marker, count: 6) + [105] ? names[id] : "unknown"
     }
 
     func frame(_ index: Int) throws -> VideoFrame {

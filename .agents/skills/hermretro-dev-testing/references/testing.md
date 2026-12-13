@@ -132,7 +132,8 @@ reads, well formed and not, and a reviewed plugin event. The capture page's clie
 a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). On macOS the engine suite also
 compiles the synthetic Swift capture helper with Xcode and decodes its generated images, video and audio.
 The scaler test checks exact pixels, padded rows, rejected surfaces and generated BT.601 color conversion.
-Offline replay verifies irregular timestamps and rejects incomplete archives. On a Mac the three Swift
+Offline replay verifies irregular timestamps, rejects incomplete archives and checks Capture Lab flash
+and tone offsets against generated stereo packets with known presentation times. On a Mac the three Swift
 test files run one at a time after the parallel checks and before acceptance.
 Each compiler invocation gets 90 seconds. The recording test builds four programs and gets five minutes.
 The scaler, replay and other engine tests keep their two-minute limit.
