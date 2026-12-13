@@ -34,11 +34,14 @@ await runScenario(async ({ act, dom, scenario, buildScenario, render, click, che
   await press('Enter')
   check('the initial cursor opens Hermes for the studio', () => assert.match(scenario.navigations.at(-1), /agentProfile=hermretro/))
 
+  const refreshCount = () => lookups.filter(params => params.refresh).length
+  const before = refreshCount()
   const pending = later()
   catalog = pending.promise
   await press('ArrowDown')
   await press('Enter')
   check('refresh asks Hermes to rediscover providers once and disables its action', () => {
+    assert.equal(refreshCount(), before + 1)
     assert.deepEqual(lookups.at(-1), { refresh: true })
     assert.ok(!row('Refresh models').querySelector('button'))
   })
