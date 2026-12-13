@@ -78,7 +78,7 @@ function actions(state) {
   const cancel = jsx(Button, { disabled: state.step === 'sending', onClick: closeFlash, size: 'sm', variant: 'outline', children: 'Cancel' }, 'cancel')
 
   if (state.step === 'none') {
-    return [jsx(Button, { onClick: () => void startFlash(state.game, state.surface), size: 'sm', variant: 'default', children: 'Try again' }, 'again'), cancel]
+    return [jsx(Button, { onClick: () => void startFlash(state.game, state.surface, state.target), size: 'sm', variant: 'default', children: 'Try again' }, 'again'), cancel]
   }
 
   if (state.step === 'confirm' || state.step === 'sending') {

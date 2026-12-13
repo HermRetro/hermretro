@@ -1,4 +1,5 @@
 import { Button, Codicon, jsx, jsxs, useState } from '#sdk'
+import { useDeviceSetup } from '#app/setup/device-setup.jsx'
 import { emit } from '#app/events.js'
 import { Art } from '#shared/ui/art.js'
 import { AsyncButton, PageHead } from '#shared/ui/page.js'
@@ -29,13 +30,15 @@ function DeviceStrip({ hardwareOn, onSetUpDevice }) {
       })
 }
 
-export function InstallButton({ game, hardwareOn, label = 'Install' }) {
+export function InstallButton({ ctx, game, label = 'Install' }) {
+  const setup = useDeviceSetup(ctx)
   const { ops } = useDeviceOps([game])
-  const blocked = installBlocked(game, { hardwareOn, busy: running(game.job) || writing(ops[game.id] ?? game.deviceOp) })
+  const blocked = installBlocked(game, { busy: running(game.job) || writing(ops[game.id] ?? game.deviceOp) })
 
   return [
-    jsx(AsyncButton, { disabled: Boolean(blocked), icon: 'desktop-download', run: () => startFlash(game, 'bar'), title: blocked ?? undefined, variant: 'outline', children: label }, 'install'),
-    jsx(FlashDialog, { surface: 'bar' }, 'dialog')
+    jsx(AsyncButton, { disabled: Boolean(blocked), icon: 'desktop-download', run: () => setup.start(game, target => startFlash(game, 'bar', target)), title: blocked ?? undefined, variant: 'outline', children: label }, 'install'),
+    jsx(FlashDialog, { surface: 'bar' }, 'dialog'),
+    setup.dialog
   ]
 }
 
@@ -80,7 +83,9 @@ function NewGameCard({ onNewGame }) {
   })
 }
 
-export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: null }, libraryError, hardwareOn, onPlay, onNewGame, onSetUpDevice, onMakeCover }) {
+export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: null }, libraryError, hardwareOn, onPlay, onNewGame, onMakeCover }) {
+  const setup = useDeviceSetup(ctx)
+  const onSetUpDevice = () => void setup.start()
   const list = games.data?.games
   const folder = jsx(GamesFolder, { ctx, path: games.data?.gamesDir }, 'folder')
   const [dialog, open] = useState(null)
@@ -91,6 +96,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
   const dialogs = [
     dialog ? jsx(DownloadDialog, { ctx, initial: dialog, games: list ?? [], jobs, onPlay, onReview: setReviewing, close: () => { open(null); setReviewing(null) } }, 'download') : null,
     jsx(FlashDialog, { surface: 'shelf' }, 'flash'),
+    setup.dialog,
     jsx(DeleteDialog, { ctx }, 'delete'),
     jsx(FlashAnnouncer, { games: list ?? [], ops: device.ops }, 'announce')
   ]
@@ -104,7 +110,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
       hardwareOn,
       onCheck: device.check,
       onDelete: askDelete,
-      onInstall: game => startFlash(game, 'shelf'),
+      onInstall: game => setup.start(game, target => startFlash(game, 'shelf', target)),
       onMakeCover,
       onPlay
     }, game.id)
@@ -201,7 +207,6 @@ export function Games({ shell }) {
       shell.go('build', game.id)
     },
     onNewGame: () => shell.go('build', 'new'),
-    onPlay: shell.play,
-    onSetUpDevice: shell.setUpDevice
+    onPlay: shell.play
   })
 }

@@ -114,6 +114,7 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
 
 `device_install` (`backend/library/device_rpcs.py`; the broker's control op `page_flash`, `backend/broker/page_flash.py`),
 studio profile only, every action synchronous, `hardware_enabled` read from its own RPC's profile:
+- `{ action: "prepare", game }` checks the ROM before offering setup, then gives the [device software preview](setup.md#device_software). No device access.
 - `{ action: "devices", game }` → `{ ok, session, devices: [{ choice, player, location }], conflicts, unmatched,
   diagnostics }`, or `NO_DEVICE` (with the diagnostics), `HARDWARE_DISABLED`, `OPERATION_IN_PROGRESS`, or the game's
   refusal (`NOT_BUILT`, `CHANGED`, `ROM_CHANGED`, `NO_PROVENANCE`, `NOT_A_ROM`; `backend/catalog/flash_rules.py`).

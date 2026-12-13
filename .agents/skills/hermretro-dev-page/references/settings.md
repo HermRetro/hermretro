@@ -18,7 +18,7 @@ page/app/options/
   hermes-setting.js   useHermesSetting: a toggle row for one of hermretro's plugin settings in Hermes
   tabs.js             the tab list, one line per tab
   game/               game.js (GAME_TAB), model-screen.js (MODEL_SCREEN)
-  chromatic/          chromatic.js (CHROMATIC_TAB), setup-screen.js (SETUP_SCREEN)
+  chromatic/          chromatic.js (CHROMATIC_TAB)
   studio/             studio.js (STUDIO_TAB), providers-screen.js, images-screen.js, reset-screen.js, notify-error.js
   player/ look/ labs/ one file each: player.js, look.js, labs.js
 ```
@@ -48,9 +48,8 @@ A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a k
 
 The tabs: Game (the defaults for new games: Start with, the Model screen listing every signed-in model, effort,
 Fast, Playable copy), Player (the inline player's choices beside the skin's device art around the newest game's
-picture), Look (the background, previewed below), Chromatic (the hardware tools switch and Set up my Chromatic, whose
-Set up screen lists the hardware steps from `#app/setup/steps.js` with their states, each running the action the
-set-up steps run), Studio (Auto update, the version, connected providers and Hermes image settings, the game tools' check and repair, the studio profile's repair when it needs one, Remove downloaded tools, and the Reset screen over `studio.reset`, the studio page's own `#app/reset/use-reset.js`, with a typed confirmation; the page draws the reset's progress and result, so they stay up when the menu closes) and Labs (the Benchmark page's switch and Custom games, which the backend alone reads when a New Game starts or another studio chat has its first turn).
+picture), Look (the background, previewed below), Chromatic (the hardware switch, the verified Device software download
+and the Firmware & activation link), Studio (Auto update, the version, connected providers and Hermes image settings, the game tools' check and repair, the studio profile's repair when it needs one, Remove downloaded tools, and the Reset screen over `studio.reset`, the studio page's own `#app/reset/use-reset.js`, with a typed confirmation; the page draws the reset's progress and result, so they stay up when the menu closes) and Labs (the Benchmark page's switch and Custom games, which the backend alone reads when a New Game starts or another studio chat has its first turn).
 
 ## Add a setting
 
@@ -96,6 +95,6 @@ button keeps or gives back. The others drive the built
 bundle (`node tools/bundle/bundle.mjs` first): `page-options.test.mjs` (the menu: keys, tabs, values, saving, the
 Player and Look tabs), `page-options-labs.test.mjs` (a Hermes setting's row: its value, the write, a refusal),
 `page-options-game.test.mjs` (the Game tab, the Model screen, New Game following them),
-`page-options-chromatic.test.mjs` (the Chromatic tab, its progress, the Set up screen's states and actions), `page-options-studio.test.mjs` (the Studio tab, its repairs and removal, the Providers, Images and Reset screens and the typed reset), `page-options-studio-guards.test.mjs` (an inert menu behind a dialog, a changed reset plan, a reset outliving the menu, a connection switch), `page-options-providers.test.mjs` (connected provider rows, refreshing the catalog and opening Hermes settings without changing game defaults),
+`page-options-chromatic.test.mjs` (the Chromatic switch, download consent and guide), `page-options-studio.test.mjs` (the Studio tab, its repairs and removal, the Providers, Images and Reset screens and the typed reset), `page-options-studio-guards.test.mjs` (an inert menu behind a dialog, a changed reset plan, a reset outliving the menu, a connection switch), `page-options-providers.test.mjs` (connected provider rows, refreshing the catalog and opening Hermes settings without changing game defaults),
 `page-options-model-late.test.mjs` and `page-options-model-screen.test.mjs` (the Model screen's cursor, an effort the
 next model does not allow, clicks and focus). A new tab or screen gets its own `page-options-<name>.test.mjs`.

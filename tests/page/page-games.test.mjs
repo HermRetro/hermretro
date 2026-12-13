@@ -160,9 +160,9 @@ await runScenario(async helpers => {
   check('the split arrow is closed until pressed', () => { assert.ok(!cometCard().querySelector('.cs-gmenu')) })
   {
     const menu = await openGameMenu(cometCard())
-    check('without hardware tools Install is locked in the menu and the header chip offers to set up the Chromatic', () => {
+    check('without hardware tools Install can start setup in the menu and the header chip offers to set up the Chromatic', () => {
       const install = [...menu.querySelectorAll('button')].find(node => /Install on Chromatic/.test(node.textContent))
-      assert.ok(install.disabled); assert.match(install.textContent, /Needs your Chromatic/)
+      assert.ok(!install.disabled)
       assert.match(menu.textContent, /Open its chat/); assert.match(menu.textContent, /Show in folder/)
       assert.match(text(), /Emulator only · Set up my Chromatic/)
     })
@@ -189,6 +189,7 @@ await runScenario(async helpers => {
   const asked = []
   let discoveryTimeout = null
   scenario.byMethod['plugin.hermretro.device_install'] = params => {
+    if (params.action === 'prepare') return { ok: true, hardware_enabled: true, download: null }
     asked.push(params)
     if (params.action === 'devices') {
       discoveryTimeout = scenario.timeoutByMethod['plugin.hermretro.device_install']
