@@ -1,6 +1,6 @@
 """Run hermretro's checks, the same way here and in CI.
 
-    python tools/check.py                fast checks: unit, bundle, engine, lint, page, scan (together, about 15 s)
+    python tools/check.py                fast checks: unit, bundle, engine, lint, page, credentials, scan
     python tools/check.py full           fast checks plus the real-engine acceptance run
     python tools/check.py unit page      only the named checks
     python tools/check.py fix            apply the linters' automatic fixes and the Python formatting, then lint
@@ -9,7 +9,8 @@
 Checks: unit (Python unit tests), bundle (generated files match page/), engine (the engine's dist/server.js is what
 its modules build, and the engine's tests in tests/engine/ pass), lint (ESLint over page/: the boundaries between pages and a few correctness rules; ruff over the
 Python: likely bugs, then one formatting for everyone, from .dev/py, made by python tools/py/setup.py), page (page
-tests in jsdom), scan (Hermes's install scanner on exactly what a commit would ship: must be "safe"), acceptance
+tests in jsdom), credentials (plugin credential policy), scan (credentials and
+Hermes's install scanner on exactly what a commit would ship: must be "safe"), acceptance
 (real engine, compiler and emulator; needs a toolchain: tools/ci/prepare_toolchain.py; --part author, compiler, repeat or play
 runs that part of it alone). --unit-part K/N runs one machine's part of the unit tests, where N machines share them.
 
@@ -33,6 +34,7 @@ from check import check_resources, step_summary
 from check.acceptance import check_acceptance
 from check.bundle import check_bundle
 from check.common import ROOT, Skip, run, shipped_files, tail
+from check.credentials import check_credentials
 from check.engine import check_engine
 from check.lint import check_lint
 from check.lint_tools import LINT_SETUP, RUFF_CHECK, RUFF_FORMAT, RUFF_SETUP, lint_tools_missing, ruff_missing
@@ -40,7 +42,7 @@ from check.page import check_page
 from check.scan import check_scan
 from check.unit import check_unit
 
-FAST = ["unit", "bundle", "engine", "lint", "page", "scan"]
+FAST = ["unit", "bundle", "engine", "lint", "page", "credentials", "scan"]
 ALL = FAST + ["acceptance"]
 
 
@@ -103,6 +105,7 @@ CHECKS = {
     "engine": check_engine,
     "lint": check_lint,
     "page": check_page,
+    "credentials": check_credentials,
     "scan": check_scan,
     "acceptance": check_acceptance,
 }
@@ -171,8 +174,11 @@ def main(argv: list[str] | None = None) -> int:
         if state != "ok" and "\n" in detail:
             print("\n".join("         " + line for line in detail.splitlines()[1:]), flush=True)
 
-    # The real-engine run is heavy and goes alone, afterwards.
+    # CI runs the install scan as a required job. Check credentials even without a local Hermes.
+    if "scan" in wanted and "credentials" not in wanted:
+        wanted.append("credentials")
     ordered = list(dict.fromkeys(wanted))
+    # The real-engine run is heavy and goes alone, afterwards.
     together = [name for name in ordered if name != "acceptance"]
     rows = []
     with ThreadPoolExecutor(max_workers=max(1, len(together))) as pool:
