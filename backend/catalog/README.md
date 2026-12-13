@@ -205,7 +205,8 @@ as `layout`. A problem (`NO_PROJECT`, `NO_ROM` for a game without its source, `N
 `chromatic_present_game`'s `organization`). In GB Studio games, `art/` mirrors `assets/` with `art/<kind>/`,
 `art/cover/` and shared files directly in `art/`. Other folders give `ART_FOLDER`. C games can group art in
 custom folders. Both kinds of game check for `ART_FILE` (not a kind of file art keeps),
-`ART_NAME` (a space, a capital, or an underscore that is not the name of the asset it mirrors), `ART_FORMAT` (a
+`ART_NAME` (spaces, capitals or underscores, with underscores allowed for names that mirror assets under
+standard art folders) and `ART_FORMAT` (a
 script or note that is not UTF-8 with LF line endings and a final newline, or JSON the agent wrote that is not strict
 JSON indented by 2 spaces; GB Studio's own resources are not checked). `organization.tidy` fixes those line endings in place, never JSON (GB Studio's resources there are kept byte
 for byte) and nothing reached through a link.

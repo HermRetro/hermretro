@@ -64,7 +64,7 @@ class Scan(Base):
         name = "assets/map.bin"
         path = self.root / name
         path.parent.mkdir(exist_ok=True)
-        for data in (b"\x80\x00password=hunter2 /home/ada/map", "password=hunter2 /home/ada/map".encode("utf-16")):
+        for data in (b"\x80\x00password=hunter2 /home/u/map", "password=hunter2 /home/u/map".encode("utf-16")):
             with self.subTest(data=data):
                 path.write_bytes(data)
                 report = publish_scan.scan(self.root, [name])
