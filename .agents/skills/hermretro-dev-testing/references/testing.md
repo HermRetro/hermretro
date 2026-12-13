@@ -131,6 +131,8 @@ reads, well formed and not, and a reviewed plugin event. The capture page's clie
 (`native-client-browser.mjs`: jsdom comes from `tools/npm/` too, with stand-ins for what it leaves out) against
 a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). On macOS the engine suite also
 compiles the synthetic Swift capture helper with Xcode and decodes its generated images, video and audio.
+The Mac runs this test alone after the parallel checks and before acceptance. Each compiler invocation
+gets 90 seconds within the five-minute test limit. Other engine tests keep their two-minute limit.
 See `engine/native/capture/README.md` for the separate two-build check and the manual Mac comparison.
 The comparison requires an interactive Hermes approval for each hardware action and stays out of tests and CI.
 A C game's build runs a stand-in

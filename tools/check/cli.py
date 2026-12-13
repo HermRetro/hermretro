@@ -35,7 +35,7 @@ from check.acceptance import check_acceptance
 from check.bundle import check_bundle
 from check.common import ROOT, Skip, run, shipped_files, tail
 from check.credentials import check_credentials
-from check.engine import check_engine
+from check.engine import check_engine, check_swift
 from check.lint import check_lint
 from check.lint_tools import LINT_SETUP, RUFF_CHECK, RUFF_FORMAT, RUFF_SETUP, lint_tools_missing, ruff_missing
 from check.page import check_page
@@ -155,11 +155,17 @@ def main(argv: list[str] | None = None) -> int:
         step_summary.write([row])
         return 1
 
+    checks = dict(CHECKS)
+    args.isolate_swift = "engine" in wanted and sys.platform == "darwin"
+    if args.isolate_swift:
+        checks["swift"] = check_swift
+        wanted.append("swift")
+
     def one(name: str) -> tuple[str, str, float, str]:
         start = time.monotonic()
         state, detail = "FAILED", ""
         try:
-            state, detail = "ok", CHECKS[name](args)
+            state, detail = "ok", checks[name](args)
         except Skip as skip:
             state, detail = ("FAILED" if args.strict else "skipped"), str(skip)
             if args.strict and "\nFIX:" not in detail:
@@ -178,15 +184,16 @@ def main(argv: list[str] | None = None) -> int:
     if "scan" in wanted and "credentials" not in wanted:
         wanted.append("credentials")
     ordered = list(dict.fromkeys(wanted))
-    # The real-engine run is heavy and goes alone, afterwards.
-    together = [name for name in ordered if name != "acceptance"]
+    # Swift compilation and real-time encoding need the Mac to themselves, as does acceptance.
+    alone = [name for name in ("swift", "acceptance") if name in ordered]
+    together = [name for name in ordered if name not in alone]
     rows = []
     with ThreadPoolExecutor(max_workers=max(1, len(together))) as pool:
         for future in as_completed([pool.submit(one, name) for name in together]):
             rows.append(future.result())
             show(rows[-1])
-    if "acceptance" in ordered:
-        rows.append(one("acceptance"))
+    for name in alone:
+        rows.append(one(name))
         show(rows[-1])
     rows.sort(key=lambda row: ordered.index(row[0]))
     step_summary.write(rows)

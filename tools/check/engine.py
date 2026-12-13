@@ -5,11 +5,15 @@ import shlex
 
 from check.common import ROOT, Skip, need, run, tail
 
-ENGINE_TESTS = [
+SWIFT_TEST = "tests/engine/native-capture-swift.test.mjs"
+ENGINE_FLAGS = [
     "--import",
     "./tests/engine/register.mjs",
     "--test",
     "--test-reporter=spec",
+]
+ENGINE_TESTS = [
+    *ENGINE_FLAGS,
     # Node's default is no limit: a test that hangs would end only with the whole run, unnamed.
     "--test-timeout=120000",
     "tests/engine/**/*.test.mjs",
@@ -34,14 +38,27 @@ def check_engine(args) -> str:
             "with the engine's modules (never edit it by hand)"
         )
     built = output.splitlines()[-1] if output else "ok"
-    if not list(ROOT.glob(ENGINE_TESTS[-1])):
+    files = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob(ENGINE_TESTS[-1]))
+    if args.isolate_swift:
+        files = [path for path in files if path != SWIFT_TEST]
+    if not files:
         raise AssertionError(
             f"no engine tests match {ENGINE_TESTS[-1]}\nFIX: point ENGINE_TESTS in tools/check/engine.py at them"
         )
-    tested = run([node, *ENGINE_TESTS])
+    tests = [*ENGINE_TESTS[:-1], *files] if args.isolate_swift else ENGINE_TESTS
+    return f"{built}; {run_tests(node, tests)}"
+
+
+def check_swift(args) -> str:
+    # Two optimized builds, the decoder and the inspector each have their own 90 s limit.
+    return run_tests(need("node"), [*ENGINE_FLAGS, "--test-timeout=300000", SWIFT_TEST])
+
+
+def run_tests(node: str, tests: list[str]) -> str:
+    tested = run([node, *tests])
     said = (tested.stdout + tested.stderr).strip()
     counts = dict(re.findall(r"^\u2139 (pass|fail|skipped) (\d+)$", said, re.M))
     if tested.returncode:
-        raise AssertionError(tail(said, 40) + f"\nFIX: {shlex.join(['node', *ENGINE_TESTS])}, and fix what fails")
+        raise AssertionError(tail(said, 40) + f"\nFIX: {shlex.join(['node', *tests])}, and fix what fails")
     skipped = f", {counts['skipped']} skipped" if counts.get("skipped", "0") != "0" else ""
-    return f"{built}; {counts.get('pass', '?')} engine tests passed{skipped}"
+    return f"{counts.get('pass', '?')} engine tests passed{skipped}"
