@@ -118,13 +118,18 @@ class Credentials(unittest.TestCase):
         for operation in (
             "ctx.storage.set('{}', value)",
             'shell.ctx.storage.get("{}", null)',
+            "page?.storage?.get('{}', null)",
+            "page?.storage?.set('{}', value)",
+            "ctx.storage?.get?.('{}')",
             "remember(ctx, '{}', next)",
             'stored(shell.ctx, "{}", null)',
         ):
-            with self.subTest(operation=operation):
-                self.assertIn((1, "browser credential storage"), check(operation, "password"))
-                self.assertIn((1, "browser credential storage"), check(operation, "vendor_token"))
-                self.assertEqual(check(operation, "setup"), [])
+            for key in ("password", "vendor_token", "vendorToken", "providerPassword"):
+                with self.subTest(operation=operation, key=key):
+                    self.assertIn((1, "browser credential storage"), check(operation, key))
+            for key in ("setup", "showPassword", "buildModelStars"):
+                with self.subTest(operation=operation, key=key):
+                    self.assertEqual(check(operation, key), [])
         self.assertEqual(list(credentials.findings("page/new.js", b"stored(ctx, 'setup', 'password')")), [])
 
     def test_setting_an_authorization_header(self):

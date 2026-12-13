@@ -58,9 +58,9 @@ HEADER = re.compile(rb"""(?:['"]authorization['"]\s*(?:[:,]|\]\s*=)|authorizatio
 STORAGE_KEYS = (b"password", b"passwd", b"passphrase", b"secret", b"token", b"credential", b"credentials")
 STORAGE = re.compile(
     rb"""\b(?:(?:local|session)storage\s*(?:\.\s*(?:get|set)item\s*\(\s*['"\x60]|\[\s*['"\x60]|\.\s*)"""
-    rb"""|storage\s*\.\s*(?:get|set)\s*\(\s*['"\x60]"""
+    rb"""|storage\s*\??\.\s*(?:get|set)\s*(?:\?\.\s*)?\(\s*['"\x60]"""
     rb"""|(?:remember|stored)\s*\(\s*[\w$.]+\s*,\s*['"\x60])"""
-    rb"(?:[\w-]+[_-])?(?:" + b"|".join(STORAGE_KEYS) + rb")\b"
+    rb"(?:[\w-]+[_-]|vendor|provider)?(?:" + b"|".join(STORAGE_KEYS) + rb")\b"
 )
 ENV = re.compile(
     rb"""env(?:iron)?(?:\.(?:get|pop|setdefault))?\s*[.\[(]\s*['"]?\w*(?:token|secret|password|passwd|_key)\b"""
