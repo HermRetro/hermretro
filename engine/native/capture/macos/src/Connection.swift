@@ -57,7 +57,7 @@ final class Connection {
     private func checkHealth() {
         guard opening == nil, !stopping else { return }
         let stats = feed.snapshot
-        let now = uptime()
+        let now = feed.healthTime(uptime())
         if now - (stats.video ?? 0) > 2500 || (selection.audio != nil && now - (stats.audio ?? 0) > 2500) {
             interrupt(Failure("STALLED", "A selected Chromatic input stopped sending samples."))
         }

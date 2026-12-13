@@ -7,23 +7,23 @@ enum Synthetic {
     static let width = 160, height = 144, fps = 60
     static let video = "synthetic-video", audio = "synthetic-audio", label = "Chromatic - Player 01"
     static let maxDurationMs = 5000
-    static let stalled = CommandLine.arguments.last == "--stall"
+    static let scenario = CommandLine.arguments.last
+    static let stalled = scenario == "--stall"
 
-    static let limited = CommandLine.arguments.last == "--limit"
+    static let limited = scenario == "--limit" || scenario == "--limit-gap"
     static let stopAt = limited ? 1024 : RecordingLimit.threshold
 
     static func main() throws {
         let args = Array(CommandLine.arguments.dropFirst())
-        guard args.count == 1, ["--stdio", "--interrupt", "--pending", "--stall", "--gap", "--limit"].contains(args[0])
-        else { exit(2) }
+        let scenes = ["--stdio", "--interrupt", "--pending", "--stall", "--gap", "--video-gap", "--limit", "--limit-gap"]
+        guard args.count == 1, scenes.contains(args[0]) else { exit(2) }
         umask(0o077)
         try InventoryChecks.run()
         if limited { try checkRecordingLimit() }
         let transport = Transport()
         let fixtures = FixtureDevices()
-        fixtures.scenario = args[0]
         transport.run(try Session(transport, devices: fixtures, maxDurationMs: maxDurationMs,
-                                  stream: { GeneratedStream(devices: fixtures) }))
+                                  stream: { GeneratedStream() }))
     }
 
     static func time(_ index: Int) -> CMTime {
@@ -76,16 +76,11 @@ struct GeneratedClock {
 
 final class FixtureDevices: DeviceProvider {
     var permissions = ["video": "authorized", "audio": "authorized"]
-    var scenario = "--stdio"
-    var stalled = false
-    var audioGap = 0
     private var changed: ((String) -> Void)?
 
     func request(_ media: String, completed: @escaping () -> Void) {
-        if scenario == "--pending" { return }
-        if scenario == "--gap" || scenario == "--limit" { audioGap = 24 }
-        if scenario == "--stall" { stalled = true }
-        if scenario == "--interrupt" { changed?(Synthetic.video) }
+        if Synthetic.scenario == "--pending" { return }
+        if Synthetic.scenario == "--interrupt" { changed?(Synthetic.video) }
         completed()
     }
 
@@ -103,24 +98,38 @@ final class FixtureDevices: DeviceProvider {
 final class GeneratedStream: Stream {
     private let timer = DispatchSource.makeTimerSource(queue: .main)
     private var index = 0
-    private let devices: FixtureDevices
-
-    init(devices: FixtureDevices) { self.devices = devices }
+    private var recordingTick = 0
 
     func start(selection: Selection, feed: Feed, failed: @escaping (Failure) -> Void) {
         timer.setEventHandler { [weak self] in
-            guard let self, !self.devices.stalled, feed.readyForGeneratedPair else { return }
+            guard let self else { return }
+            // A stall stops the source even after the recording ends. Only the
+            // real-time connection watchdog can release this fixture.
+            if Synthetic.stalled && self.recordingTick > 0 { return }
+            if let clip = feed.generatedRecording {
+                guard clip.readyForGeneratedPair else { return }
+                self.recordingTick += 1
+            } else {
+                self.recordingTick = 0
+            }
             self.index += 1
             do {
                 let image = try Synthetic.frame(self.index)
-                let pts = CMTime(value: Int64(self.index), timescale: 60)
+                let pts = Synthetic.time(self.index)
+                if !Synthetic.stalled { feed.generatedTime = pts.seconds * 1000 }
+                // Inject gaps at fixed input positions, independent of IPC latency.
+                let tick = self.recordingTick
+                let missingAudio = (Synthetic.scenario == "--gap" && (2...25).contains(tick))
+                    || (Synthetic.scenario == "--limit-gap" && (1...24).contains(tick))
+                let missingVideo = Synthetic.scenario == "--video-gap" && (13...24).contains(tick)
                 // Exercise both callback orders, including a video cutoff
                 // with its matching audio still in flight.
-                let paired = selection.audio != nil && self.devices.audioGap == 0
-                if self.devices.audioGap > 0 { self.devices.audioGap -= 1 }
+                let paired = selection.audio != nil && !missingAudio
                 if paired && !Synthetic.limited { feed.audio(try Tone.packet(self.index)) }
-                feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
-                                      subtype: kCVPixelFormatType_32BGRA))
+                if !missingVideo {
+                    feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
+                                          subtype: kCVPixelFormatType_32BGRA))
+                }
                 if paired && Synthetic.limited { feed.audio(try Tone.packet(self.index)) }
             } catch { failed(.encoding) }
         }
