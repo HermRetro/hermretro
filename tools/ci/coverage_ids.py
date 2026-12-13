@@ -19,14 +19,28 @@ SYSTEMS = {
 GROUPS = ("author", "compiler", "repeat", "play")
 
 
-def validate(report, system, part, attempt):
+def comparison_manifest():
+    """Fork verification runs the base code and reads the tested merge's JSON as data."""
+    if os.environ.get("FORK_MERGE") != "true":
+        return None
+    blob = os.environ["GITHUB_SHA"] + ":tools/ci/acceptance_ids.json"
+    manifest = json.loads(subprocess.check_output(["git", "cat-file", "blob", blob]))
+    if not isinstance(manifest, dict) or any(
+        not isinstance(manifest.get(group), str) for group in ("startup", *GROUPS)
+    ):
+        raise ValueError("invalid merge acceptance manifest")
+    return manifest
+
+
+def validate(report, system, part, attempt, *, manifest=None):
     expected = (os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_SHA"], SYSTEMS[system], part, attempt)
     if tuple(report[k] for k in ("run", "sha", "platform", "part", "attempt")) != expected:
         raise ValueError("wrong run, revision, platform, part or producing attempt")
     groups = list(GROUPS) if part == "whole" else part.split("+")
     if report["groups"] != groups:
         raise ValueError("unexpected acceptance groups")
-    manifest = json.loads(Path(__file__).with_name("acceptance_ids.json").read_text())
+    if manifest is None:
+        manifest = json.loads(Path(__file__).with_name("acceptance_ids.json").read_text())
     wanted = [name for group in ["startup", *groups] for name in manifest[group].split()]
     found = [row["id"] for row in report["checks"]]
     if len(wanted) != len(set(wanted)) or Counter(found) != Counter(wanted):
@@ -52,7 +66,7 @@ def record(evidence: dict) -> dict:
     return report
 
 
-def producers(history, system, parts, sha):
+def producers(history, system, parts, sha, *, rehearsal=False):
     # A successful job copied into a later attempt has a new ID but the same execution interval.
     result = {}
     for part in parts:
@@ -61,6 +75,10 @@ def producers(history, system, parts, sha):
         )
         suffix = "" if part == "whole" else f", {part}"
         name = f"{prefix} / Broker acceptance ({system}{suffix})"
+        if rehearsal:
+            from release_gate import REHEARSAL
+
+            name = REHEARSAL + name
         original = {}
         for number, jobs in sorted(history.items()):
             matches = [j for j in jobs if j["name"] == name]
@@ -111,12 +129,20 @@ def main(args: list[str]) -> None:
             from performance import attempt_jobs
 
             history = {n: attempt_jobs(int(os.environ["GITHUB_RUN_ID"]), n) for n in range(1, attempt + 1)}
-            sources = producers(history, system, sources, os.environ["JOB_SHA"])
+            sources = producers(
+                history,
+                system,
+                sources,
+                os.environ["JOB_SHA"],
+                rehearsal=system == "macos-15-intel" and os.environ["GITHUB_EVENT_NAME"] == "pull_request",
+            )
+
+        manifest = comparison_manifest()
 
         def read(part):
             source = sources[part]
             report = json.loads(Path(f"coverage-{system}-{part}-attempt-{source}/coverage.json").read_text())
-            validate(report, system, part, source)
+            validate(report, system, part, source, manifest=manifest)
             return report
 
         compare(read("whole"), [read(part) for part in parts])

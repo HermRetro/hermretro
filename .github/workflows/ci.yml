@@ -33,10 +33,12 @@ concurrency:
   # A new push cancels the old run: a pull request's, and dev's too, so dev's newest commit is the one tested (a
   # release needs it green) and no merge waits behind another's run. A run started by hand and a push's run
   # started again are each in a group of their own: neither cancels the newest push's run.
-  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.run_attempt == 1 && github.ref) || github.run_id }}
+  group: ci-${{ (github.run_attempt == 1 && (github.event.pull_request.number || (github.event_name == 'push' && github.ref))) || format('run-{0}', github.run_id) }}
   cancel-in-progress: true
 
 env:
+  HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
   # The oldest Hermes this plugin supports (plugin.yaml requires_hermes): its install scanner and validator decide
   # whether users can install a commit.
   HERMES_REF: 2e0157dd930767521e3f9ed1a7f61a7b59a0576d
@@ -47,23 +49,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
-      engine: ${{ steps.needs.outputs.engine }}
+      plan: ${{ steps.selection.outputs.plan }}
       baseline: ${{ steps.base.outputs.sha }}
-      compare: ${{ steps.needs.outputs.compare }}
-      # Only take a decision from PR code for a branch in this repository.
-      hermes: >-
-        ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
-            && 'full' || steps.hermes.outputs.hermes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
-      - name: Preview affected checks
-        continue-on-error: true
-        timeout-minutes: 1
+          # A fork cannot decide what it can skip or verify its own plan.
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.base.sha || github.sha }}
+      - name: Read fork merge paths without running fork code
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: git fetch --no-tags --depth=2 origin "$GITHUB_SHA" || echo "Merge paths unavailable, requiring full rehearsal"
+      - name: Select affected checks
+        id: selection
         env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PUSH_FORCED: ${{ toJSON(github.event.forced) }}
         run: python3 -I tools/ci/selection.py ci
       - name: Pin the released commit for the update job
@@ -78,39 +78,12 @@ jobs:
           fi
           [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "FIX: supply the full previous commit"; exit 1; }
           echo "sha=$BASE" >> "$GITHUB_OUTPUT"
-      # A pull request's checkout is its merge commit: the first parent is the base.
-      # A push to dev always has the real-engine run, whatever it changed: a newer merge cancels the run before it,
-      # so each run covers the commits whose runs never finished. So does a run started by hand.
-      - name: Select Hermes checks
-        id: hermes
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: python3 tools/ci/changes.py --hermes HEAD^1 HEAD >> "$GITHUB_OUTPUT"
-      - name: Select integration checks
-        id: needs
-        shell: bash
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            said=$(python3 tools/ci/changes.py HEAD^1 HEAD)
-            python3 tools/ci/changes.py --compare ci HEAD^1 HEAD >> "$GITHUB_OUTPUT"
-          else
-            said=engine=true
-            echo "compare=false" >> "$GITHUB_OUTPUT"
-          fi
-          echo "$said"
-          # The decision must be there, true or false, or this job fails (and with it All checks pass).
-          if ! [[ "$said" =~ ^engine=(true|false)$ ]]; then
-            echo "::error::Invalid CI check selection. FIX: tools/ci/changes.py must print engine=true or engine=false, and nothing else"
-            exit 1
-          fi
-          echo "$said" >> "$GITHUB_OUTPUT"
 
   finish:
     name: Finish a fork's change
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      engine: ${{ steps.needs.outputs.engine }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,24 +106,11 @@ jobs:
           python tools/py/setup.py
       - name: python tools/check.py finish
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "FIX: check out the original merge revision before finishing the patch"; exit 1; }
           python tools/check.py finish
           git add --all
           git diff --cached --binary --no-renames > "$RUNNER_TEMP/finished.patch"
           git diff --cached --stat
-      # The gate read the change as it was sent. A generated file it left for this job can be what needs the real
-      # engine (player/frame-shim.js after a change to page/frame/), so a fork's answer comes from the finished tree.
-      - name: Does the finished change need the real engine?
-        id: needs
-        shell: bash
-        run: |
-          git -c user.name=ci -c user.email=ci@invalid commit --quiet --amend --no-edit || { echo "FIX: read git's error above: the finished change could not be committed in this checkout"; exit 1; }
-          said=$(python3 tools/ci/changes.py HEAD^1 HEAD)
-          echo "$said"
-          if ! [[ "$said" =~ ^engine=(true|false)$ ]]; then
-            echo "::error::Invalid CI check selection. FIX: tools/ci/changes.py must print engine=true or engine=false, and nothing else"
-            exit 1
-          fi
-          echo "$said" >> "$GITHUB_OUTPUT"
       # Kept as long as a failed job can be run again (30 days), and written over when this job runs again.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -162,47 +122,42 @@ jobs:
   # In jobs of their own: on one runner the five checks shared its four cores, and the unit tests took three times
   # as long.
   unit:
-    name: ${{ matrix.suite }} (Python ${{ matrix.python }})
-    needs: finish
-    if: ${{ !cancelled() && needs.finish.result != 'failure' }}
+    name: ${{ matrix.python == '3.11' && 'Unit tests' || fromJSON(needs.gate.outputs.plan).partial && 'Selected tests' || 'Unit and engine tests' }} (Python ${{ matrix.python }})
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - python: "3.14"
-            suite: Unit and engine tests
-            checks: unit engine
-          - python: "3.11"
-            suite: Unit tests
-            checks: unit
+        python: ${{ fromJSON(needs.gate.outputs.plan).python }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
       - if: needs.finish.result == 'success'
         uses: ./.github/actions/finished
       - uses: ./.github/actions/unit
         with:
           python: ${{ matrix.python }}
-          checks: ${{ matrix.checks }}
+          checks: ${{ matrix.python == '3.11' && 'unit' || 'unit engine' }}
+          plan: ${{ fromJSON(needs.gate.outputs.plan).partial && needs.gate.outputs.plan || '' }}
       - name: python tools/ci/flake_gate.py HEAD^1 HEAD
         if: github.event_name == 'pull_request' && matrix.python == '3.14'
         run: python tools/ci/flake_gate.py HEAD^1 HEAD
 
   page:
     name: Bundle, lint and page
-    needs: finish
-    if: ${{ !cancelled() && needs.finish.result != 'failure' }}
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).page }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2  # the base, for .github/actions/finished
+          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
       - if: needs.finish.result == 'success'
         uses: ./.github/actions/finished
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -221,7 +176,14 @@ jobs:
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund
           python tools/py/setup.py
       - name: python tools/check.py bundle lint page
-        run: python tools/check.py bundle lint page --strict
+        env:
+          TEST_PLAN: ${{ fromJSON(needs.gate.outputs.plan).partial && needs.gate.outputs.plan || '' }}
+        run: |
+          if [ -n "$TEST_PLAN" ]; then
+            python -I tools/ci/selection.py run page
+          else
+            python tools/check.py bundle lint page --strict
+          fi
 
   # A job of its own: the checks above run the change's own tests, which must not be able to reach the scanner's
   # checkout or the tree it reads.
@@ -269,7 +231,7 @@ jobs:
   validate:
     name: Hermes validation
     needs: [gate, finish]
-    if: ${{ !cancelled() && needs.finish.result != 'failure' && needs.gate.outputs.hermes == 'full' }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).hermes == 'full' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -314,7 +276,7 @@ jobs:
   install:
     name: Clean install
     needs: [gate, finish]
-    if: ${{ !cancelled() && needs.finish.result != 'failure' && needs.gate.outputs.hermes != 'scan' }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).hermes != 'scan' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -339,7 +301,7 @@ jobs:
   update:
     name: Update from ${{ needs.gate.outputs.baseline || matrix.from.name }}
     needs: [gate, finish]
-    if: ${{ !cancelled() && needs.finish.result != 'failure' && needs.gate.outputs.hermes == 'full' }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).hermes == 'full' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -369,17 +331,17 @@ jobs:
   integration:
     name: Integration
     needs: [gate, finish]
-    if: ${{ !cancelled() && needs.finish.result != 'failure' && (needs.finish.outputs.engine || needs.gate.outputs.engine) == 'true' }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).parts[0] != '' }}
     uses: ./.github/workflows/integration.yml
     with:
       systems: '["ubuntu-latest"]'
-      parts: '["author", "compiler", "repeat", "play"]'
+      parts: ${{ toJSON(fromJSON(needs.gate.outputs.plan).parts) }}
       finished: ${{ needs.finish.result == 'success' }}
 
   sequential:
     name: Sequential comparison
     needs: [gate, finish]
-    if: ${{ !cancelled() && needs.gate.outputs.compare == 'true' && needs.finish.result != 'failure' }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).compare }}
     uses: ./.github/workflows/integration.yml
     with:
       systems: '["ubuntu-latest"]'
@@ -398,56 +360,81 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.base.sha || github.sha }}
+      - name: Fetch the tested acceptance manifest as data
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA" || { echo "FIX: fetch the tested merge for the acceptance ID comparison"; exit 1; }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-ubuntu-latest-*
       - run: python3 tools/ci/coverage_ids.py ubuntu-latest author compiler repeat play
         env:
           GH_TOKEN: ${{ github.token }}
+          FORK_MERGE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  darwin:
+    name: Mac tests (${{ matrix.os }})
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).mac[0] != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.gate.outputs.plan).mac }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
+      - if: needs.finish.result == 'success'
+        uses: ./.github/actions/finished
+      - uses: ./.github/actions/unit
+        with:
+          python: "3.14"
+          plan: ${{ fromJSON(needs.gate.outputs.plan).partial && needs.gate.outputs.plan || '' }}
+
+  rehearsal:
+    name: Rehearsal
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).rehearsal }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/release.yml
+    with:
+      finished: ${{ needs.finish.result == 'success' }}
 
   all-checks-pass:
     name: All checks pass
     if: always()
-    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare]
+    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare, darwin, rehearsal]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
+          # A fork cannot decide what it can skip or verify its own plan.
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.base.sha || github.sha }}
+      - name: Read fork merge paths without running fork code
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && !fromJSON(needs.gate.outputs.plan || '{}').fork_fallback
+        run: git fetch --no-tags --depth=2 origin "$GITHUB_SHA" || echo "Merge paths unavailable, requiring full rehearsal"
       - name: Every check passed or was not needed
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # The run's summary page: each job's result, and what job `gate` (for a fork, `finish`) said this change needs, which is why
-          # the real-engine job ran or was skipped.
-          {
-            echo "$RESULTS" | jq -r '"Real engine: \(.finish.outputs.engine // .gate.outputs.engine // "unknown")"'
-            echo
-            echo "$RESULTS" | jq -r '"Hermes checks: \(.gate.outputs.hermes // "unknown")"'
-            echo
-            echo "| Job | Result |"
-            echo "| --- | --- |"
-            echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "$RESULTS" | jq -e '
-            (if .finish.result == "success" then .finish.outputs.engine else .gate.outputs.engine end) as $engine |
-            .gate.outputs.hermes as $hermes |
-            (.gate.outputs.compare == "true") as $compare |
-            ($hermes == "full" or $hermes == "install" or $hermes == "scan") and
-            (.install.result == (if $hermes == "scan" then "skipped" else "success" end)) and
-            (.update.result == (if $hermes == "full" then "success" else "skipped" end)) and
-            (.validate.result == .update.result) and
-            (.gate.outputs.compare == "true" or .gate.outputs.compare == "false") and
-            ($engine == "true" or $engine == "false") and
-            (.finish.result == "success" or .finish.result == "skipped") and
-            (.integration.result == (if $engine == "true" then "success" else "skipped" end)) and
-            (.compare.result == (if $compare then "success" else "skipped" end)) and
-            (.sequential.result == .compare.result) and
-            (del(.finish, .integration, .sequential, .compare, .install, .update, .validate) | all(.[]; .result == "success"))
-          ' > /dev/null || { echo "FIX: every selected check must have succeeded"; exit 1; }
+          JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I tools/ci/verify_selection.py ci
 
   performance:
-    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare]
+    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare, darwin, rehearsal]
     if: always() && github.event_name != 'schedule'
     permissions:
       contents: read

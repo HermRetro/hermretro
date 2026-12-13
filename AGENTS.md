@@ -81,16 +81,14 @@ python tools/dev ui time-reopen  # time returning to that game with the gateway 
 python tools/dev remote <host>   # the unit tests of this commit on another machine over ssh (macOS from Linux)
 ```
 
-The Actions summary previews the affected checks while the existing job rules still apply.
-Linux CI runs unit tests on Python 3.11 and 3.14. The 3.14 job also runs the Node engine suite.
-The install scan and credential checks always run. On same-repository pull requests,
-`tools/ci/changes.py --hermes` can skip Hermes validation and upgrades for page-only changes and also skip
-clean installs for documentation or test changes. Forks and pushes to `dev` keep the full Hermes checks.
-CLI and Desktop clean installs run in parallel in separate temporary homes. Both must pass when selected.
-The real engine runs for pull requests touching the backend, engine, player or toolchain and for every push to `dev`. macOS (Apple
-Silicon and Intel) and the newest Hermes run each night and on a release's commit, and on a pull request only when
-it changes relevant workflows, CI helpers or acceptance coverage. Release qualification rehearses shared workflows
-and actions. Nightly runs on a pull request only for changes to `nightly.yml` itself.
+CI uses the shared test plan for pull requests and pushes to `dev`. Python 3.14 runs the selected unit
+and engine tests. Compatibility checks add Python 3.11. The install scan, credential probes and repository
+tests always run. Page-only changes keep clean installs. CLI and Desktop use separate temporary homes.
+A fork gets full checks after CI finishes its patch. A cancelled push stays in the next comparison.
+The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
+Capture pull requests test synthetic media on Apple Silicon and Intel. A release rehearsal supplies those
+jobs when shared workflows, CI helpers or acceptance coverage change. Nightly runs on a pull request only
+for changes to `nightly.yml` itself. Nightly and frozen release qualification retain full coverage.
 The scheduled night also installs the public GitHub URL anonymously and prunes old Actions caches on `dev`.
 Pull requests and manual Nightly runs skip cache cleanup and cannot close a Nightly failure issue.
 A new release rehearsal cancels the previous automatic rehearsal of the same pull request. Frozen candidates
@@ -101,8 +99,7 @@ The performance report and compiler benchmark are advisory. Qualification checks
 the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
 `--tag TAG --expected-sha SHA` in place of `--github`.
-The unit and engine tests also run on Apple Silicon after each merge (which
-runs what, and when: `hermretro-dev-testing`, "CI tiers"). Every failure ends with a `FIX:` line.
+Apple Silicon runs selected checks after merges (see `hermretro-dev-testing`, "CI tiers"). Every failure ends with a `FIX:` line.
 Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flaky failure again with
 `gh run rerun <run> --failed`, never the whole run.
 

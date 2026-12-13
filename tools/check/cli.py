@@ -122,7 +122,7 @@ def unit_part(text: str) -> tuple[int, int]:
     return int(number), int(count)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").strip().splitlines()[0])
     parser.add_argument(
         "checks",
@@ -140,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", help="compare plan or affected with the merge base of REF (default origin/dev)")
     parser.add_argument("--json", action="store_true", help="print the plan as JSON")
     args = parser.parse_args(argv)
+    args.selection = selection
     if args.json and args.checks != ["plan"]:
         parser.error("--json requires plan")
     if args.base is not None and args.checks not in (["plan"], ["affected"]):

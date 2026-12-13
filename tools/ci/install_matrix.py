@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import time
@@ -39,9 +40,14 @@ def main(argv: list[str] | None = None) -> int:
     jobs = {"Clean install": cli, "Desktop Install from Git": desktop}
     if args.baseline:
         jobs[f"Update from {args.baseline}"] = [*cli, "--update-from", args.baseline]
-        # Desktop always verifies local HEAD. Only compatibility also pins it to the event SHA
-        # because CI can amend a fork's checkout with the finished patch.
-        desktop.extend(["--expected-sha", os.environ["GITHUB_SHA"]])
+        # A finished patch can amend the fork's merge. Freeze the revision reported by
+        # the patch step, before running any compatibility checks in that checkout.
+        finished = os.environ.get("FINISHED_SHA")
+        if finished and (
+            os.environ.get("GITHUB_EVENT_NAME") != "pull_request" or not re.fullmatch("[a-f0-9]{40}", finished)
+        ):
+            parser.error("FIX: only supply a finished commit from the pull request patch step")
+        desktop.extend(["--expected-sha", finished or os.environ["GITHUB_SHA"]])
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         results = list(pool.map(check, jobs, jobs.values()))
     if not all(results):

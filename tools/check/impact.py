@@ -74,13 +74,18 @@ PYTHON = {
 }
 # Input files read directly by tests, outside the import graph.
 READERS = {
+    "engine/src/build/c-diagnostics.js": "tests.backend.library.test_new_game_kind",
     "page/shared/art/providers/": "tests.backend.setup.test_page_art",
     "art/": "tests.backend.setup.test_page_art",
     ".agents/skills/hermretro-dev-page/references/build-page.md": "tests.backend.assets.test_asset_versions",
     "skills/game-planning/templates/TEST-PLAN.md": "tests.backend.benchmark.test_driver_complete",
     "tests/engine/c-sample-game-real.test.mjs": "tests.backend.hermes.test_c_game_skill",
 }
-ENGINE_INVARIANTS = {"tests/engine/imports.test.mjs", "tests/engine/engine-root.test.mjs"}
+ENGINE_INVARIANTS = {
+    "tests/engine/shared.test.mjs",
+    "tests/engine/imports.test.mjs",
+    "tests/engine/engine-root.test.mjs",
+}
 # These features communicate via hooks, events and RPC names. Their subscribers may have
 # no static imports, so retain every Python module, page scenario and acceptance group.
 SERVICES = {"broker", "backend", "hermes", "installation", "toolchain"}
@@ -337,7 +342,8 @@ def select(root, names, files, focus=None):
 def plan(base="origin/dev", *, root=ROOT, focus=None, local=True):
     try:
         names = set() if focus else changes(root, base, local)
-        files = paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        extra = ("--others", "--exclude-standard") if local else ()
+        files = paths(root, "ls-files", "-z", "--cached", *extra)
         if any((root / name).is_symlink() or not (root / name).is_file() for name in names):
             return full("missing file or changed symlink")
         return select(root, names, files, focus)
