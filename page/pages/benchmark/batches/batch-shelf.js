@@ -1,6 +1,6 @@
 import { jsx, jsxs, useEffect, useRef, useState } from '#sdk'
-import { CartridgeButton } from '#app/games/cartridge.js'
-import { modelName } from '#app/models/names.js'
+import { CartridgeButton } from '#areas/games/index.js'
+import { modelName } from '#areas/models/index.js'
 import { batchDate, batchTitle, STATES } from '#pages/benchmark/numbers.js'
 import { useCover } from '#pages/benchmark/run-cart.js'
 import { useOnScreen } from '#shared/ui/on-screen.js'

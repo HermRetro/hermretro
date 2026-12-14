@@ -29,7 +29,7 @@ await (async () => {
 // --- benchmark-target ---
 await (async () => {
   const { scenario } = await import('./sdk-stub.mjs')
-  const { routingVisit } = await import('#app/routing.js')
+  const { routingVisit } = await import('#core/routing.js')
   const { benchmarkTarget } = await import('#pages/benchmark/target.js')
 
   test('a target names the gateway its requests go to, also after the studio route is gone', () => {

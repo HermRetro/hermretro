@@ -101,7 +101,7 @@ trace (above), not these logs.
   alive by a live game; it retires when that chat's game closes. A forced restart kills open players.
 - **The player stays black.** Open the app's developer console: errors inside the player frame arrive as
   `[Chromatic player] <text>` warnings (`page/shared/player/bridge.js`; the frame forwards its `console.error`,
-  uncaught errors and rejections, `page/frame/sandbox.js`). The stage (`page/app/player/stage.js`) shows "Reading
+  uncaught errors and rejections, `page/frame/sandbox.js`). The stage (`page/areas/player/stage.js`) shows "Reading
   your games…" before the library answers, "Starting the player for <game>…" while the `player` RPC runs, "The
   player could not start" with Refresh above an empty stage when that RPC fails (with -32601: reload the plugin),
   and "The player could not start" with Build it in chat when there is no playable build. Check `webExport` and

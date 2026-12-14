@@ -1,4 +1,4 @@
-import { REPORT_TOOL } from '#app/tools.js'
+import { REPORT_TOOL } from '#core/tools.js'
 
 const REPORT_KINDS = new Set(['added', 'changed', 'removed'])
 const CHECK_RESULTS = new Set(['passed', 'failed', 'not run', 'blocked', 'needs review'])

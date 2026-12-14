@@ -120,7 +120,7 @@ await runScenario(async ({ scenario, render, tab, pageTab, currentTab, currentPa
 ## An event
 
 The page it happens in owns it: add `events: { '<page>.<name>': 'what happened; the payload' }`
-to `page/pages/<page>/index.js`, and call `emit('<page>.<name>', payload)` from `#app/events.js` where it
+to `page/pages/<page>/index.js`, and call `emit('<page>.<name>', payload)` from `#core/events.js` where it
 happens. To react to it in another page: from a component, `on(name, fn)` in an effect (it returns the
 unsubscribe); for the plugin's whole life (even while the page is not shown), `listens: { '<page>.<name>':
 (payload, ctx) => ... }` in that page's `index.js`. A listener that throws is logged and never breaks the
@@ -130,7 +130,7 @@ emitter. An undeclared name throws. List it in both READMEs.
 
 The host page declares it: `slots: { '<page>.<name>': 'where it is; the props it passes' }` in
 `page/pages/<page>/index.js`, and renders `jsx(Slot, { name: '<page>.<name>', props: { ... } })` (from
-`#app/slots.js`) where the contributions go. Empty, it renders nothing, so declaring one changes nothing on
+`#core/slots.js`) where the contributions go. Empty, it renders nothing, so declaring one changes nothing on
 screen. Write the props in the doc string as `Props: { a, b, ... }` (a prop
 passed only in one place: `plus x(...) on the <where> only`): `tests/page/slots.test.mjs` renders each host with a
 probe contribution and fails when the props passed differ from those, so give its `HOSTS` the new slot's host.
@@ -163,14 +163,14 @@ Test what the item does in the host page's scenario test, where the slot is draw
 
 ## Calling the backend from a page
 
-`page/app/backend.js`: `callStudio(method, params)` (and `callStudioOnly`, the
+`page/core/backend.js`: `callStudio(method, params)` (and `callStudioOnly`, the
 hermretro profile only) resolves to the RPC's answer itself. Pick `callStudioOnly` by what the RPC's handler reads,
 not by its feature or page: an answer that depends on the Build conversations or the plugin data folder
 (`host.data_dir()`, one per profile: history snapshots, asset versions) needs the hermretro profile; one that is the
 same from any profile with the plugin (`games`, `player`, `captures`: the shared hermretro home) uses `callStudio`.
 `callBackend(method, params)` resolves to `{ data, profile, target }`, so read `(await callBackend(...)).data`
 for the RPC answer. The target records the route, profile and connection used for that request. The method names
-are the generated `RPC_*` constants in `page/app/rpc.js`.
+are the generated `RPC_*` constants in `page/core/rpc.js`.
 
 ## Events and slots today
 

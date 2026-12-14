@@ -1,7 +1,7 @@
 # Review rules
 
 What a review of a hermretro change holds it to, by the paths each rule covers. Skip the generated files
-(`desktop/plugin.js`, `player/frame-shim.js`, `page/app/rpc-names.js`, `page/app/tool-words.js`,
+(`desktop/plugin.js`, `player/frame-shim.js`, `page/core/rpc-names.js`, `page/core/tool-words.js`,
 `engine/dist/server.js`), `engine/contract/manifest.json` and lockfiles: CI checks that they match their
 sources.
 
@@ -115,7 +115,7 @@ applies only where its paths cover the file. Don't report:
 
 - No supporting UI copy the owner didn't ask for: taglines, subtitles, helper or instructional text, process
   explanations, footers or repeated branding. Headings, labels, placeholders and action text stay concise.
-- An RPC the page calls exists in the backend with the shape the page reads (`page/app/rpc-names.js` is
+- An RPC the page calls exists in the backend with the shape the page reads (`page/core/rpc-names.js` is
   generated from them).
 
 ## `skills/**`, `profile/**`, `.agents/**`, `AGENTS.md`, `tools/review/**`

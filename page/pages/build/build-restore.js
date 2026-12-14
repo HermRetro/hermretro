@@ -1,6 +1,6 @@
 import { host } from '#sdk'
-import { callStudioOnly, describeRequestError } from '#app/backend.js'
-import { RPC_BUILD_RESTORE } from '#app/rpc.js'
+import { callStudioOnly, describeRequestError } from '#core/backend.js'
+import { RPC_BUILD_RESTORE } from '#core/rpc.js'
 
 /** A complete or incomplete restore already acted on the project. */
 export async function restoreProjectBuild(game, snapshot, target, title, rebuild, onLibraryChanged) {

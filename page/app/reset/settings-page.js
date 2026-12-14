@@ -1,6 +1,6 @@
 // Hermes folds the plugin's own settings (plugin.yaml config_schema) under this page as "Agent settings".
 import { Button, jsx, jsxs, ListRow } from '#sdk'
-import { SetupSettings } from '#app/setup/index.js'
+import { SetupSettings } from '#areas/setup/index.js'
 import { RESET_CSS } from './reset.css.js'
 import { ResetDialog } from './reset-dialog.js'
 import { useReset } from './use-reset.js'

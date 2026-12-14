@@ -1,5 +1,5 @@
 import { useEffect, useState } from '#sdk'
-import { workspaceKey } from '#app/workspace.js'
+import { workspaceKey } from '#core/workspace.js'
 import { remember, stored } from '#shared/storage.js'
 
 /** The shell owns the active selection across remounts. Storage remembers it for the next visit. */

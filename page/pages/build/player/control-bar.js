@@ -1,6 +1,6 @@
 // Every control the ModRetro player draws around the game lives here instead.
 import { Codicon, jsx, jsxs } from '#sdk'
-import { AGENT } from '#app/ids.js'
+import { AGENT } from '#core/ids.js'
 import { BarMenu } from './menu.js'
 import { scaleLabel, SCALES } from '#shared/player/scale.js'
 

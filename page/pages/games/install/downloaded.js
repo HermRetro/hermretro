@@ -1,6 +1,6 @@
 import { host, jsx, jsxs } from '#sdk'
-import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_UPDATE } from '#app/rpc.js'
-import { Cartridge } from '#app/games/cartridge.js'
+import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_UPDATE } from '#core/rpc.js'
+import { Cartridge } from '#areas/games/index.js'
 import { ChoiceDialog } from './choice.js'
 import { jobFor, jobLabel, running, startJob } from './use-jobs.js'
 

@@ -37,7 +37,7 @@ for each place it is drawn); the first two also show Games' Install in each bar.
 ## When the player stays black
 
 Errors inside the player frame reach the app's developer console as `[Chromatic player] <text>` warnings
-(`page/shared/player/bridge.js`, forwarded by `page/frame/sandbox.js`). The stage (`page/app/player/stage.js`)
+(`page/shared/player/bridge.js`, forwarded by `page/frame/sandbox.js`). The stage (`page/areas/player/stage.js`)
 says what it is waiting for: "Starting the player for <game>…" while the `player` RPC runs, "The player could not
 start" with Refresh when that RPC failed, and with Build it in chat when the game has no playable build. If a frame
 loads but stays black, compare the game's `web.buildId` or `web.sha256` (`game_build_status`) with `buildId` or

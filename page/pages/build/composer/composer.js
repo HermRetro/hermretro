@@ -1,7 +1,7 @@
 import { Button, Codicon, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, useState, useValue } from '#sdk'
 import { attachmentKey, mergeAttachments } from '#pages/build/chat/attachments.js'
 import { BUILD_INJECT } from '#pages/build/chat/store.js'
-import { AGENT } from '#app/ids.js'
+import { AGENT } from '#core/ids.js'
 import { useMessageDraft } from './draft.js'
 import { AttachmentChip } from './attachment-chip.js'
 import { later } from './later.js'

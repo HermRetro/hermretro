@@ -1,5 +1,5 @@
 import { Button, host, jsx, jsxs, useState } from '#sdk'
-import { createStudioProfileOnce } from '#app/setup/index.js'
+import { createStudioProfileOnce } from '#areas/setup/index.js'
 import { Lede } from '#shared/ui/text.jsx'
 import { Working } from '#shared/ui/working.js'
 

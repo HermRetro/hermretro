@@ -127,9 +127,9 @@ class LockStep(unittest.TestCase):
             "@rpc declarations differ from what the plugin registers",
         )
         self.assertEqual(
-            read("page/app/rpc-names.js"),
+            read("page/core/rpc-names.js"),
             generator.render(declared),
-            "page/app/rpc-names.js is stale\nFIX: " + generator.FIX,
+            "page/core/rpc-names.js is stale\nFIX: " + generator.FIX,
         )
 
     def test_nested_rpc_sources_and_duplicate_names(self):
@@ -209,7 +209,7 @@ class LockStep(unittest.TestCase):
         table = source[source.index("const STEP_WORDS = {") :]
         words = set(re.findall(r"^  (\w+): ", table[: table.index("\n}\n")], re.M))
         hidden, build = set_literal(source, "HIDDEN_STEPS"), set_literal(source, "BUILD_STEPS")
-        words.update(json.loads(read("page/app/tool-words.js").split("export const TOOL_WORDS = ")[1]))
+        words.update(json.loads(read("page/core/tool-words.js").split("export const TOOL_WORDS = ")[1]))
         short = {name.removeprefix("chromatic_") for name in self.tools}
         self.assertEqual(short - words - hidden, set(), "tools the Build page has no words for (step-words.js)")
         self.assertEqual(
@@ -224,7 +224,7 @@ class LockStep(unittest.TestCase):
     def test_plugin_tools_declare_the_step_words_the_page_shows(self):
         source = read("page/pages/build/transcript/step-words.js")
         table = source[source.index("const STEP_WORDS = {") :]
-        generated = read("page/app/tool-words.js").split("export const TOOL_WORDS = ")[1]
+        generated = read("page/core/tool-words.js").split("export const TOOL_WORDS = ")[1]
         labels = json.loads(generated)
         engine_names = {tool.name for tool in hermes_tools.TOOLS()}
         expected = {

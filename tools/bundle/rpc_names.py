@@ -21,9 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from backend.features import FEATURES, rpc_files
 
-OUTPUT = ROOT / "page" / "app" / "rpc-names.js"
-WORDS = ROOT / "page" / "app" / "tool-words.js"
-FIX = "python tools/bundle/rpc_names.py (node tools/bundle/bundle.mjs runs it too), then commit page/app/rpc-names.js and page/app/tool-words.js"
+OUTPUT = ROOT / "page" / "core" / "rpc-names.js"
+WORDS = ROOT / "page" / "core" / "tool-words.js"
+FIX = "python tools/bundle/rpc_names.py (node tools/bundle/bundle.mjs runs it too), then commit page/core/rpc-names.js and page/core/tool-words.js"
 
 
 def declared(root: Path = ROOT) -> list[tuple[str, str]]:

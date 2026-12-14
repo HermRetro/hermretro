@@ -1,6 +1,6 @@
 import { Button, Codicon, jsx, jsxs, useState } from '#sdk'
-import { useDeviceSetup } from '#app/setup/device-setup.jsx'
-import { emit } from '#app/events.js'
+import { useDeviceSetup } from '#areas/setup/index.js'
+import { emit } from '#core/events.js'
 import { Art } from '#shared/ui/art.js'
 import { AsyncButton, PageHead } from '#shared/ui/page.js'
 import { GamesFolder } from './games-folder.js'

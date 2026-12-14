@@ -1,5 +1,5 @@
 import { atom, host, useEffect, useMemo, useRef, useState, useValue } from '#sdk'
-import { saveCapture } from '#app/player/capture.js'
+import { saveCapture } from '#areas/player/index.js'
 import { checklist, withReport, withTick } from './checks.js'
 import { messageFor } from './feedback.js'
 

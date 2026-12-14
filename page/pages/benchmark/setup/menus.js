@@ -1,5 +1,5 @@
 import { Button, Codicon, jsx, jsxs, useEffect, useState } from '#sdk'
-import { EFFORTS } from '#app/models/names.js'
+import { EFFORTS } from '#areas/models/index.js'
 import { menuKeys, usePop } from '#shared/ui/pop.js'
 
 // The backend's own limit (backend/benchmark/store.py): the field stops at it, so a save is not refused for size.

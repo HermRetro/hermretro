@@ -112,7 +112,7 @@ class Credentials(unittest.TestCase):
 
     def test_page_storage_helpers_check_literal_keys_without_matching_values(self):
         def check(operation, key):
-            return list(credentials.findings("page/app/setup/steps.js", operation.format(key).encode()))
+            return list(credentials.findings("page/areas/setup/steps.js", operation.format(key).encode()))
 
         for operation in (
             "ctx.storage.set('{}', value)",

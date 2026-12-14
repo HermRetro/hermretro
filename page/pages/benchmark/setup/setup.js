@@ -1,5 +1,5 @@
 import { Button, Codicon, jsx, jsxs, useEffect, useValue } from '#sdk'
-import { RPC_BENCHMARK_RUN_START } from '#app/rpc.js'
+import { RPC_BENCHMARK_RUN_START } from '#core/rpc.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 import { useCatalog } from './catalog.js'
 import { draftFor } from './draft.js'

@@ -1,5 +1,5 @@
 import { jsx, jsxs, useEffect, useRef, useState } from '#sdk'
-import { CartridgeButton } from '#app/games/cartridge.js'
+import { CartridgeButton } from '#areas/games/index.js'
 import { BUTTON_KEYS } from '#shared/player/keys.js'
 import { ArtCard } from './art-card.js'
 import { PICKED_STAGES, STAGE_NAMES } from './plan-view.js'

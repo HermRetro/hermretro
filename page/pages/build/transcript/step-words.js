@@ -1,5 +1,5 @@
-import { TOOL_WORDS } from '#app/tool-words.js'
-import { baseName, isAbsolute, joinPath } from '#app/paths.js'
+import { TOOL_WORDS } from '#core/tool-words.js'
+import { baseName, isAbsolute, joinPath } from '#core/paths.js'
 
 const guideName = args => String(args?.name ?? 'a').replace(/^hermretro:/, '').replace(/[-_]/g, ' ')
 const fileWords = (running, done, fallback = 'a file') => args => {

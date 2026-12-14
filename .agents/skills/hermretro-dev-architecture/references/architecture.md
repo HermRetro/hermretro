@@ -41,9 +41,11 @@ Every folder in the repository.
 | `backend/benchmark/` | The Benchmark page, run tracking and startup recovery |
 | `backend/player/` | The loopback server and RPCs (`player`, `skins_folder`, `captures`, `capture_image`) for the page's emulator |
 | `page/` | Source of the Hermes Desktop page and the player frame script |
-| `page/app/` | The page shell and page-wide plumbing (registry, page events and slots, RPC names, routing) |
+| `page/app/` | The page shell (registry, nav, page view, stylesheet) and the areas only it uses (`options/`, `reset/`) |
+| `page/core/` | The plumbing pages, areas and the shell share (page events and slots, RPC names, backend calls, routing) |
+| `page/areas/` | The studio-wide features pages use (games, models, player, update, setup), each behind its `index.js` door |
 | `page/pages/` | One folder per page, its tabs and areas inside |
-| `page/shared/` | UI parts, styles, art and player helpers every page uses (imports no app/ or pages/) |
+| `page/shared/` | UI parts, styles, art and player helpers every page uses (imports nothing above it) |
 | `page/frame/` | The script injected into the emulator frame |
 | `page/backgrounds/` | What pages draw behind them, one folder each (`hermretro-dev-backgrounds`) |
 | `desktop/` | Generated page bundle (plugin.js) that Hermes Desktop loads |
@@ -149,8 +151,8 @@ the owner, `from .module import NAME`). Importing it from the module that define
 
 | To add | Touch |
 |---|---|
-| an RPC | `backend/<feature>/rpcs.py` (in its `gateway/` when it has one): `@rpc("name") def rpc_name(ctx)`, and the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. Then `node tools/bundle/bundle.mjs` (regenerates the page's names, `RPC_<NAME>` in `page/app/rpc-names.js`). |
-| a plugin tool | `backend/<feature>/tools.py` (in its `gateway/` when it has one; a gateway's `tools.py` may gather the `TOOLS` of its `<topic>_tools.py` modules): schema, handler, `Tool(SCHEMA, handler, step_words=(…))` in `TOOLS`; `plugin.yaml` `provides_tools`. Rebuild the page for `page/app/tool-words.js` (generated from `Tool.step_words`, with None for a hidden step). Update the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. A tool about the selected game resolves the project with `tool_project(tool, args, kwargs)`, then its library game with `host.library_game_for([root])`, and answers failures with `tool_error(message, code, next_step)` (`from ..hermes.tool_args import tool_error, tool_project`); `tool_project` keeps a game's Build conversation to its own game. A tool that calls engine tools does so as the chat with `host.engine_call(tool, args, kwargs)` (the broker's response and the chat's note after a compaction; `backend/build/gateway/playtest_tools.py`) |
+| an RPC | `backend/<feature>/rpcs.py` (in its `gateway/` when it has one): `@rpc("name") def rpc_name(ctx)`, and the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. Then `node tools/bundle/bundle.mjs` (regenerates the page's names, `RPC_<NAME>` in `page/core/rpc-names.js`). |
+| a plugin tool | `backend/<feature>/tools.py` (in its `gateway/` when it has one; a gateway's `tools.py` may gather the `TOOLS` of its `<topic>_tools.py` modules): schema, handler, `Tool(SCHEMA, handler, step_words=(…))` in `TOOLS`; `plugin.yaml` `provides_tools`. Rebuild the page for `page/core/tool-words.js` (generated from `Tool.step_words`, with None for a hidden step). Update the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. A tool about the selected game resolves the project with `tool_project(tool, args, kwargs)`, then its library game with `host.library_game_for([root])`, and answers failures with `tool_error(message, code, next_step)` (`from ..hermes.tool_args import tool_error, tool_project`); `tool_project` keeps a game's Build conversation to its own game. A tool that calls engine tools does so as the chat with `host.engine_call(tool, args, kwargs)` (the broker's response and the chat's note after a compaction; `backend/build/gateway/playtest_tools.py`) |
 | a split of a big `rpcs.py` | Move each decorated handler to `rpcs.py` or `<topic>_rpcs.py` anywhere under that feature. Gateway and generator share recursive discovery in `backend/features.py` (`rpc_files`). Give each name one declaration. |
 | a hook | `backend/<feature>/hooks.py` (in its `gateway/` when it has one): `@hook("name")`, or a `HOOKS` tuple of `(name, callback, needs_ctx)` where callbacks keep a set order; a name no feature hooked before also goes in `plugin.yaml` `provides_hooks`. A `post_tool_call` hook reads an engine tool's result with `host.tool_result_payload(result)` (the JSON text or the multimodal envelope's summary, as a dict) and finds its library game with `host.library_game_for(paths)` (`(game id, root)` of the game containing the first matching path; `backend/history/hooks.py` passes the result's `projectRoot`, the `projectPath` argument and the chat's project). A test of a chained hook asserts only the relative order it needs, so a feature's new callback does not break it |
 | an event | the owner's front door `EVENTS` + `emit(...)` where it happens: something the broker does is announced from the gateway side (the broker stays standard library only and emits nothing), in the RPC or hook that first learns of it, once per occurrence; listeners in `backend/<other>/listeners.py` (in its `gateway/` when it has one) with `@on(...)`. A listener goes in each feature that reacts (not `broker` or `system`, which stay standard library only) |
@@ -234,8 +236,8 @@ the broker the new files start instead of shutting each one down.
 
 ## The page half
 
-`page/` is the source: `app/` (shell and the page-wide plumbing), one folder per page under `pages/` with its
-tabs and areas inside, `shared/` and `frame/`, joined by import aliases (rules in [The page's source](../../hermretro-dev-page/references/source.md#the-pages-source));
+`page/` is the source: `app/` (the shell), `core/` (the plumbing), `areas/` (the studio-wide features), one folder
+per page under `pages/` with its tabs and areas inside, `shared/` and `frame/`, joined by import aliases (rules in [The page's source](../../hermretro-dev-page/references/source.md#the-pages-source));
 `tools/bundle/bundle.mjs` builds it into two committed files: `desktop/plugin.js` (the page, one ESM file, because
 Hermes's loader evaluates exactly one file that may import only the SDK and React) and `player/frame-shim.js`
 (injected into the emulator frame). Installs run no build step, so the built files are committed and CI proves
@@ -244,12 +246,12 @@ they match the source.
 Pages declare themselves: `page/pages/index.js` lists them (one line each), each page's `index.js` is its
 descriptor and front door, and the shell (`page/app/`) builds the nav, routing, tab bars and stylesheet from
 that list. Pages connect only through what another page exposes: its front door's exports, page events
-(`app/events.js`) and UI slots (`app/slots.js`); ESLint (`python tools/check.py lint`) enforces the import
+(`core/events.js`) and UI slots (`core/slots.js`); ESLint (`python tools/check.py lint`) enforces the import
 boundaries. How to add a page, tab, event or slot: [Adding to the page](../../hermretro-dev-page/references/adding.md#adding-to-the-page).
 
-The page talks to the backend only through `plugin.hermretro.*` RPCs (names in `page/app/rpc.js`, generated
+The page talks to the backend only through `plugin.hermretro.*` RPCs (names in `page/core/rpc.js`, generated
 from the backend's `@rpc` declarations; shapes in `.agents/skills/hermretro-dev-architecture/references/contract.md`). Build chats are ordinary Hermes sessions in the `hermretro` profile, driven through
-the gateway (`page/pages/build/chat/`), never in another profile (`app/routing.js` `studioTarget()`).
+the gateway (`page/pages/build/chat/`), never in another profile (`core/routing.js` `studioTarget()`).
 
 ## Where state lives
 

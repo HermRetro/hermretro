@@ -1,7 +1,7 @@
 // One draft per store as one connection answers it: two machines set up alike share a store id, never a connection.
 // A save names only the groups edited since the store last kept them, so another window's edit of a different group
 // is not put back.
-import { RPC_BENCHMARK_SETUP_SAVE } from '#app/rpc.js'
+import { RPC_BENCHMARK_SETUP_SAVE } from '#core/rpc.js'
 
 export const DRAFT_SAVE_AFTER_MS = 600
 // A save answered with one of these is the last sent until the store is read again.

@@ -1,8 +1,8 @@
 // Overwrite's choice carries the Delete plan's revision, so a game that changed since is refused.
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, Input, jsx, jsxs, useEffect, useState } from '#sdk'
-import { callStudioOnly, studioError } from '#app/backend.js'
-import { on } from '#app/events.js'
-import { RPC_GAME_DELETE } from '#app/rpc.js'
+import { callStudioOnly, studioError } from '#core/backend.js'
+import { on } from '#core/events.js'
+import { RPC_GAME_DELETE } from '#core/rpc.js'
 import { Working } from '#shared/ui/working.js'
 
 function blocker(plan) {

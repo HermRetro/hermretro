@@ -5,8 +5,8 @@ import { registerAliases } from './aliases.mjs'
 registerAliases()
 
 const { host, emit, scenario } = await import('./sdk-stub.mjs')
-const { startBackend } = await import('#app/backend.js')
-const { currentRouting } = await import('#app/routing.js')
+const { startBackend } = await import('#core/backend.js')
+const { currentRouting } = await import('#core/routing.js')
 const { openBuildChat, sendBuildChat } = await import('#pages/build/chat/actions.js')
 const { watchBuildChats } = await import('#pages/build/chat/events.js')
 const { buildRuntime, BUILD_CHATS, retainChatRoute } = await import('#pages/build/chat/store.js')
