@@ -549,15 +549,31 @@ test("enabling the Mac recorder never auto-connects the only device", async (t) 
   assert.equal(c.service.status().observation.connection, "disconnected");
 });
 
+test("an empty Recorder inventory does not direct the user to a hidden Refresh button", async (t) => {
+  const c = await opened(t, { platform: "darwin", recorder: {} });
+  await c.ready();
+  await c.service.control("permission_status");
+  c.helper().videoDevices = [];
+  await c.inSettings("capture-enable");
+  await until(() => c.service.status().devices, "the empty inventory");
+  await c.answered();
+  assert.equal(reachable(c.element("refresh")), false);
+  assert.equal(c.element("connection-hint").textContent, "");
+});
+
 for (const confirmed of [true, false]) {
   test(`hidden game preview after ${confirmed ? "confirmed" : "unconfirmed"} recorder shutdown`, async (t) => {
     const c = await opened(t, { platform: "darwin", recorder: {}, embedded: true });
     await c.ready();
+    await c.service.control("permission_status");
+    const cameras = c.helper().videoDevices;
+    cameras.unshift({ ...cameras[0], deviceId: "video-2", label: "Chromatic - Player 02", player: "02" });
     await c.inSettings("capture-enable");
     await until(() => c.service.status().devices, "the inventory");
     await c.answered();
     const devices = c.service.status().devices;
-    devices.videoDevices.unshift({ ...devices.videoDevices[0], deviceId: "other", label: "Player 02" });
+    assert.equal(devices.videoDevices.length, 2);
+    assert.equal(c.element("camera").value, "");
     assert.equal(c.element("capture-device-field").hidden, true);
     const connection = await c.service.control("connect", undefined, { inventoryId: devices.inventoryId, selection: VIDEO });
     assert.equal(connection.success, true, connection.error);

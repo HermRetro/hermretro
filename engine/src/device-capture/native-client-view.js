@@ -143,7 +143,7 @@ export function renderControls(element, picker, notices, page) {
       ? "Reopen the device view to connect."
       : !state.supported
         ? "Device capture is not supported on this platform."
-        : discovering || page.discoveryFailed
+        : state.requiresToolApproval || discovering || page.discoveryFailed
           ? ""
           : state.enabled && state.devices && !state.devices.videoDevices.length
             ? "Connect and power on your Chromatic, then refresh."
@@ -151,7 +151,13 @@ export function renderControls(element, picker, notices, page) {
               ? "Refresh devices to connect."
               : "");
   element("audio-hint").textContent =
-    state.enabled && !needsEnable && !busy && audio && selectedVideo && matches.length !== 1
+    !state.requiresToolApproval &&
+    state.enabled &&
+    !needsEnable &&
+    !busy &&
+    audio &&
+    selectedVideo &&
+    matches.length !== 1
       ? matches.length
         ? "Multiple matching USB audio inputs found. Check the connection, then refresh."
         : "USB audio not found. Check the connection, then refresh."

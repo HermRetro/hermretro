@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -97,13 +96,7 @@ test("the emulator's listener serves the same view for the selected project only
   const { service, projectRoot, deselect, normalize } = await captureService(t);
   const s = steps(matches, normalize);
   let generation = 1;
-  const listener = createServer((request, response) => {
-    const route = request.url.slice("/device/".length);
-    void service.servePreview(request, response, projectRoot, generation, route, `http://127.0.0.1:${listener.address().port}`);
-  });
-  await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => listener.close(resolve)));
-  const base = `http://127.0.0.1:${listener.address().port}/device/`;
+  const base = await sharedPreview(t, service, projectRoot, () => generation);
   assert.equal((await callAt(base, "status")).status, 404);
   assert.equal((await callAt(base, "control", { method: "POST", body: { action: "enable" } })).status, 404);
   assert.equal(service.busy, false);

@@ -24,13 +24,16 @@ const PERMISSIONS = {
   darwin: { video: "not_determined", audio: "not_determined" },
 };
 
-export async function sharedPreview(t, service, projectRoot) {
-  const listener = createServer((request, response) => {
-    void service.servePreview(request, response, projectRoot, 1, request.url.slice(1), `http://127.0.0.1:${listener.address().port}`);
-  });
+export async function sharedPreview(t, service, projectRoot, generation = () => 1) {
+  const listener = createServer();
   await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  // In-flight requests can finish after close() clears listener.address().
+  const origin = `http://127.0.0.1:${listener.address().port}`;
+  listener.on("request", (request, response) => {
+    void service.servePreview(request, response, projectRoot, generation(), request.url.slice(1), origin);
+  });
   t.after(() => new Promise((resolve) => listener.close(resolve)));
-  return `http://127.0.0.1:${listener.address().port}/`;
+  return origin + "/";
 }
 
 /**
