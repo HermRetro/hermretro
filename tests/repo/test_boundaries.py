@@ -261,14 +261,18 @@ def attribute_uses(root, path, rel, feature, units, exported):
     gateway`, `import backend.library as x`, `import backend.library.gateway as x` and plain `import backend.library`
     or `import backend.library.gateway`."""
     aliases = {}
+    qualified = False
     for _line, target, imported, asname in imports(root, path):
         if target.split(".")[0] != "backend":
             continue
         for name, alias in imported or []:
-            if module_import(target, name, units):
-                aliases[alias or name] = f"{target}.{name}".removeprefix("backend.")
-        if imported is None and target.removeprefix("backend.") in units:
-            aliases[asname or target] = target.removeprefix("backend.")
+            if (unit := f"{target}.{name}".removeprefix("backend.")) in units:
+                aliases[alias or name] = unit
+        if imported is None and asname and (unit := target.removeprefix("backend.")) in units:
+            aliases[asname] = unit
+        qualified = qualified or (imported is None and not asname)
+    if qualified:
+        aliases.update({f"backend.{unit}": unit for unit in units})
     aliases = {shown: unit for shown, unit in aliases.items() if unit.split(".")[0] not in (*SHARED, feature)}
     found = []
     if not aliases:
@@ -359,7 +363,9 @@ class Boundaries(unittest.TestCase):
                 "from ...library.gateway.jobs import cancel\nfrom ...library.gateway import file_guard\n"
                 "import backend.library.gateway\nfrom ...library import gateway\n\n"
                 "backend.library.gateway.file_guard\ngateway.file_guard\nbackend.library.gateway.jobs\ngateway.jobs\n"
+                "backend.catalog.observe\nbackend.library.EVENTS\n"
             )
+            (copy / "backend" / "hermes" / "planted.py").write_text("from .. import features\n\nfeatures.rpc_files\n")
             (copy / "backend" / "publish" / "planted.py").write_text("from . import gateway\n")
             text = report(check(copy))
             for expected in (
@@ -372,6 +378,8 @@ class Boundaries(unittest.TestCase):
                 "backend/install/gateway/planted.py:2: [front-door] imports 'file_guard' from backend.library.gateway",
                 "backend/install/gateway/planted.py:6: [front-door] uses backend.library.gateway.file_guard,",
                 "backend/install/gateway/planted.py:7: [front-door] uses gateway.file_guard,",
+                "backend/install/gateway/planted.py:10: [front-door] uses backend.catalog.observe,",
+                "backend/install/gateway/planted.py:11: [front-door] uses backend.library.EVENTS,",
                 "backend/publish/planted.py:1: [halves] imports backend.publish.gateway",
                 "__init__.py:1: [front-door] imports backend.benchmark.rpcs",
                 "planted.py:1: [front-door] imports backend.catalog.games",
@@ -385,5 +393,9 @@ class Boundaries(unittest.TestCase):
                 "backend/setup/planted_alias.py:5: [front-door] uses backend.library.games",
             ):
                 self.assertIn(expected, text)
-            for exported in ("backend/install/gateway/planted.py:8:", "backend/install/gateway/planted.py:9:"):
+            for exported in (
+                "backend/install/gateway/planted.py:8:",
+                "backend/install/gateway/planted.py:9:",
+                "backend/hermes/planted.py",
+            ):
                 self.assertNotIn(exported, text)
