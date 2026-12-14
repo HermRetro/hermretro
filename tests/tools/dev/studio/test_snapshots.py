@@ -17,6 +17,7 @@ from tests.support import isolated_home, throwaway_deps
 
 TOP = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(TOP / "tools" / "dev"))
+import mockup
 import studio
 from studio import inside as studio_inside
 from studio import snapshots as studio_states
@@ -521,7 +522,7 @@ class CommandOrderTest(unittest.TestCase):
             (studio_states, "scenario", lambda found, name, desktop: self.did.append(f"scenario {name}")),
             (studio_states, "seed", lambda found, desktop: self.did.append("seed")),
             (studio_states, "load", lambda found, name, desktop: self.did.append(f"load {name} {found}")),
-            (self.cli.mockup, "shoot", lambda folder, desktop, found, **asked: self.did.append(asked["states"])),
+            (mockup, "shoot", lambda folder, desktop, found, **asked: self.did.append(asked["states"])),
         ):
             self.enterContext(mock.patch.object(owner, name, value))
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))

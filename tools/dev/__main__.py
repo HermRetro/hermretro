@@ -43,20 +43,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
-import bench
 import local_hermes as hermes
-import mockup
-import remote
-import studio
-from bench import compare as bench_compare
-from bench import repair as bench_repair
-from studio import slot as studio_slot
-from studio import snapshots as studio_states
-from studio import ui as studio_ui
-from tools import review
 
 TOP = Path(__file__).resolve().parents[2]
 BUNDLE = TOP / "desktop" / "plugin.js"
+ERRORS = {
+    "studio": "StudioError",
+    "bench": "BenchError",
+    "tools.review": "ReviewError",
+    "tools.review.findings": "FindingsError",
+}
 
 
 def main_checkout() -> Path:
@@ -226,6 +222,9 @@ def cmd_watch(args) -> int:
 
 
 def cmd_studio(args) -> int:
+    import studio
+    from studio import snapshots as studio_states
+
     desktop = desktop_source(args.desktop)
     verb, name = args.verb, args.name
     if verb in {"save", "load", "scenario"} and not name:
@@ -264,6 +263,10 @@ def cmd_studio(args) -> int:
 
 
 def studio_status() -> None:
+    import studio
+    from studio import slot as studio_slot
+    from studio import snapshots as studio_states
+
     if studio_slot.holds(studio.SANDBOX, TOP):
         print(f"sandbox: {studio.SANDBOX}")
         for process in studio.MARKERS:
@@ -285,6 +288,10 @@ def listed(value: str | None) -> list[str]:
 
 
 def cmd_mockup(args) -> int:
+    import mockup
+    import studio
+    from studio import snapshots as studio_states
+
     folder = Path(args.folder).expanduser().resolve()
     if not (folder / "round.json").is_file():
         print(f"{folder} has no round.json", file=sys.stderr)
@@ -313,10 +320,14 @@ def cmd_mockup(args) -> int:
 
 
 def cmd_remote(args) -> int:
+    import remote
+
     return remote.run(TOP, args.host)
 
 
 def cmd_review(args) -> int:
+    from tools import review
+
     branch = review.Review(Path.cwd())
     if args.verb == "status":
         print(branch.status())
@@ -337,6 +348,10 @@ def cmd_review(args) -> int:
 
 
 def cmd_bench(args) -> int:
+    import bench
+    from bench import compare as bench_compare
+    from bench import repair as bench_repair
+
     root = hermes.hermes_root()
     profile = root / "profiles" / hermes.STUDIO
     repair = args.verb == "repair"
@@ -456,15 +471,24 @@ def parser() -> argparse.ArgumentParser:
     return top
 
 
+def known_errors() -> tuple[type[Exception], ...]:
+    return tuple(getattr(sys.modules[module], error) for module, error in ERRORS.items() if module in sys.modules)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    args = studio_ui.parsed(argv[1:]) if argv[:1] == ["ui"] else parser().parse_args(argv)
+    if argv[:1] == ["ui"]:
+        from studio import ui as studio_ui
+
+        args = studio_ui.parsed(argv[1:])
+    else:
+        args = parser().parse_args(argv)
     if shutil.which("node") is None and args.command in {"rpc", "watch", "setup", "studio", "ui", "mockup"}:
         print("needs Node.js 22 or newer on PATH", file=sys.stderr)
         return 1
     try:
         return args.run(args)
-    except (studio.StudioError, bench.BenchError, review.ReviewError, review.findings.FindingsError) as error:
+    except known_errors() as error:
         print(error, file=sys.stderr)
         return 1
 

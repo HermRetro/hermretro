@@ -596,7 +596,7 @@ class CommandTest(CliFixture):
             ["bench", "report", "bolt"],
         ):
             error = io.StringIO()
-            with mock.patch.object(self.cli.bench, "run") as run, redirect_stderr(error):
+            with mock.patch.object(bench, "run") as run, redirect_stderr(error):
                 self.assertEqual(self.cli.main(argv), 1)
             run.assert_not_called()
             self.assertIn("bench report", error.getvalue())
@@ -607,11 +607,11 @@ class CommandTest(CliFixture):
         error = io.StringIO()
         with (
             mock.patch.object(self.cli.shutil, "which", return_value="/bin/hermes"),
-            mock.patch.object(self.cli.bench, "current_gateway"),
-            mock.patch.object(self.cli.bench, "no_other_copy_games"),  # it would ask this machine's real broker
-            mock.patch.object(self.cli.bench.hermes, "plugin_rpc", return_value={"plugin": {"home": str(folder)}}),
-            mock.patch.object(self.cli.bench, "run", return_value=folder),
-            mock.patch.object(self.cli.bench, "reports", side_effect=sqlite3.OperationalError("no such column")),
+            mock.patch.object(bench, "current_gateway"),
+            mock.patch.object(bench, "no_other_copy_games"),  # it would ask this machine's real broker
+            mock.patch.object(bench.hermes, "plugin_rpc", return_value={"plugin": {"home": str(folder)}}),
+            mock.patch.object(bench, "run", return_value=folder),
+            mock.patch.object(bench, "reports", side_effect=sqlite3.OperationalError("no such column")),
             redirect_stderr(error),
         ):
             self.assertEqual(self.cli.main(["bench", "run"]), 1)
