@@ -205,3 +205,13 @@ class NodeDiscovery(unittest.TestCase):
         ):
             node_discovery.find_node()
         self.assertLess(tried.index("/opt/homebrew/bin/node"), tried.index("/usr/local/bin/node"))
+
+    def test_node_on_path_skips_the_other_stores(self):
+        with (
+            mock.patch.dict("os.environ", {"HERMRETRO_NODE": ""}),
+            mock.patch.object(Path, "glob", side_effect=AssertionError("unnecessary scan")),
+            mock.patch("shutil.which", return_value="/node"),
+            mock.patch.object(node_discovery, "_node_stamp", return_value=(1,)),
+            mock.patch.object(node_discovery, "_installed_node_version", return_value=(22, 1, 0)),
+        ):
+            self.assertTrue(node_discovery.find_node()["ok"])

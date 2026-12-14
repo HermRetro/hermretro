@@ -2,13 +2,16 @@
 shadow the real backend package."""
 
 import hashlib
+import io
 import json
 import os
 import secrets
 import shutil
+import stat
 import tempfile
 import time
 import unittest
+import zipfile
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +22,7 @@ from backend.hermes import host as hermes_host
 from backend.game import direct_play, freshness
 from backend.setup.profile import studio_profile
 from backend.system import paths
+from backend.toolchain import recorder
 
 
 # Set in a developer's shell, these would win over HERMRETRO_HOME.
@@ -126,6 +130,28 @@ class HomeCase(unittest.TestCase):
             mock.patch.object(studio_profile, "describe", return_value={}),
         ):
             self.enterContext(patch)
+
+
+def recorder_archive(version="1.0.0", *, extra=None, link=False):
+    binary = b"fixture " + version.encode()
+    files = {recorder.NAME: binary, "LICENSE": b"license", "ENGINE-LICENSE": b"engine license", **(extra or {})}
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as package:
+        for name, contents in files.items():
+            entry = zipfile.ZipInfo(name)
+            entry.external_attr = ((stat.S_IFLNK if link else stat.S_IFREG) | 0o755) << 16
+            package.writestr(entry, contents)
+    raw = data.getvalue()
+    return {
+        "name": recorder.NAME,
+        "version": version,
+        "protocolVersion": 1,
+        "architectures": ["arm64"],
+        "minimumMacOS": "13.0",
+        "archive": f"hermretro-recorder-{version}-macos-arm64.zip",
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "executableSHA256": hashlib.sha256(binary).hexdigest(),
+    }, raw
 
 
 class FakeBrokerClient:
