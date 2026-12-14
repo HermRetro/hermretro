@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from '#sdk'
 import { AssetGame, subscribeAsset, usePutBack } from '#pages/build/assets/cache.js'
-import { callStudioOnly } from '#app/backend.js'
-import { RPC_ASSET_INFO } from '#app/rpc.js'
+import { callStudioOnly } from '#core/backend.js'
+import { RPC_ASSET_INFO } from '#core/rpc.js'
 
 export function useAssetInfo(path, refresh) {
   const root = useContext(AssetGame)

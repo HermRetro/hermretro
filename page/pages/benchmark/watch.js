@@ -1,7 +1,7 @@
 // Both reads live with the page, above its views, so opening a batch never unmounts what follows it.
 import { host, useEffect, useQuery } from '#sdk'
-import { ID } from '#app/ids.js'
-import { RPC_BENCHMARK_RUN, RPC_BENCHMARK_RUNS } from '#app/rpc.js'
+import { ID } from '#core/ids.js'
+import { RPC_BENCHMARK_RUN, RPC_BENCHMARK_RUNS } from '#core/rpc.js'
 
 const WATCH_EVERY_MS = 2000
 // The gateway says so as each run starts and ends (backend/benchmark/driver.py) and after a factory reset

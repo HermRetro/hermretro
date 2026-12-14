@@ -1,6 +1,6 @@
 import { Button, jsx, jsxs } from '#sdk'
 import { openInFullChat } from '#pages/build/chat/actions.js'
-import { AGENT } from '#app/ids.js'
+import { AGENT } from '#core/ids.js'
 import { clock, useNow } from '#shared/ui/time.js'
 import { stepWords } from './step-words.js'
 

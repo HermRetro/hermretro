@@ -1,7 +1,7 @@
 // A Hermes that does not answer one of these leaves the chat as it was.
 import { host } from '#sdk'
-import { describeRequestError } from '#app/backend.js'
-import { DELEGATE_TOOL } from '#app/tools.js'
+import { describeRequestError } from '#core/backend.js'
+import { DELEGATE_TOOL } from '#core/tools.js'
 import { noticedTask, noticesOf, rosterHelpers } from './helpers.js'
 import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 

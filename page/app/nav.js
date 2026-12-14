@@ -1,6 +1,6 @@
 import { Codicon, jsx, jsxs, Tip, useEffect, useRef } from '#sdk'
 import { SettingsButton } from './options/menu/options-menu.js'
-import { UpdateChip } from './update/chip.js'
+import { UpdateChip } from '#areas/update/index.js'
 
 export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = null, viaProfile = null, update = null }) {
   const { page } = nav

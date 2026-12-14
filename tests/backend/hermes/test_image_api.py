@@ -29,10 +29,10 @@ class StudioAccounts(unittest.TestCase):
 
     def test_provider_settings_belong_to_hermes(self):
         root = Path(__file__).resolve().parents[3]
-        image = (root / "page/app/setup/first-run/image.js").read_text()
+        image = (root / "page/areas/setup/first-run/image.js").read_text()
         self.assertIn("ToolsetConfigPanel", image)
         self.assertIn("toolset: 'image_gen'", image)
-        for folder in ("backend/setup", "backend/hermes", "page/app/setup"):
+        for folder in ("backend/setup", "backend/hermes", "page/areas/setup"):
             for path in (root / folder).rglob("*"):
                 if path.suffix in (".py", ".js", ".jsx"):
                     self.assertNotRegex(

@@ -103,8 +103,9 @@ Tested so far on Linux x64 (including the Desktop install above); macOS (Apple S
 - `backend/` — the Hermes side, one folder per feature. `broker/` is the single authority on the machine: it gives each conversation
   its own engine worker, coordinates writers on the same project, and gates hardware. Tool handlers and the
   desktop page are its clients.
-- `page/` — the Hermes Desktop page: `app/` (shell, routing, backend calls), one folder per page under
-  `pages/` with its tabs and areas inside, `shared/` and `frame/`. `tools/bundle/bundle.mjs` bundles it into
+- `page/` — the Hermes Desktop page: `app/` (the shell), `core/` (routing, backend calls), `areas/` (games,
+  models, player, update, setup), one folder per page under `pages/` with its tabs and areas inside, `shared/`
+  and `frame/`. `tools/bundle/bundle.mjs` bundles it into
   `desktop/plugin.js`, the single file the app loads (generated and committed, because installing a plugin
   runs no build). On first use, **Setup HermRetro** explains which tools it will install and how much
   space they need. Starting setup creates the studio profile and downloads the tools. You can choose a model,
@@ -209,7 +210,7 @@ The bundler generates the Desktop's RPC names from the backend. Commit the sourc
 the rebuilt files together. The bundler and the page tests take esbuild,
 TypeScript, jsdom and React from the pinned `tools/npm/` (or a Hermes Desktop checkout; `tools/bundle/node-modules.mjs`
 has the search order). The plugin itself has no npm dependencies, and users never install `tools/npm/`. It also checks the source tree on every build: only `sdk.js` imports
-packages, imports across folders use the aliases (`#sdk`, `#app/`, `#pages/`, `#shared/`, `#frame/`, `#backgrounds/`) and none
+packages, imports across folders use the aliases (`#sdk`, `#app/`, `#core/`, `#areas/`, `#pages/`, `#shared/`, `#frame/`, `#backgrounds/`) and none
 climbs a folder, no import cycles, no file over 400 lines (two large components are
 listed as exceptions in `tools/bundle/lint.mjs` until they are split). Where code goes
 is described in `.agents/skills/hermretro-dev-page/references/source.md` ("The page's source").

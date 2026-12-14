@@ -9,7 +9,7 @@ const { act } = await import('react')
 const { jsx } = await import('react/jsx-runtime')
 const { createRoot } = await import('react-dom/client')
 const { AssetGame, forgetAsset, subscribeAsset, useAsset } = await import('#pages/build/assets/cache.js')
-const { RPC_ASSET } = await import('#app/rpc.js')
+const { RPC_ASSET } = await import('#core/rpc.js')
 const { scenario } = await import('./sdk-stub.mjs')
 
 scenario.appProfile = 'hermretro'

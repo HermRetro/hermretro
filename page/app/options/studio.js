@@ -1,12 +1,8 @@
 import { host, jsx, useEffect, useRef } from '#sdk'
 import { RESET_CHOICES, typedReset } from '#app/reset/reset-dialog.js'
-import { ImageSettings } from '#app/setup/first-run/image.js'
-import { bindingCurrent, repairable } from '#app/setup/first-run/route.js'
-import { useProviderCatalog } from '#app/setup/first-run/use-provider-catalog.js'
-import { useStudioSetup } from '#app/setup/first-run/use-studio-setup.js'
-import { REMOVE_TOOLS_QUESTION, useRemoveTools } from '#app/setup/remove-tools.js'
+import { bindingCurrent, ImageSettings, REMOVE_TOOLS_QUESTION, repairable, useProviderCatalog, useRemoveTools, useStudioSetup } from '#areas/setup/index.js'
 import { useHermesSetting } from './hermes-setting.js'
-import { OptionsDialog } from './menu/options-dialog.js'
+import { OptionsDialog } from '#shared/ui/options-dialog.js'
 import { actionRow, choiceRow, infoRow, screenRow } from './rows.js'
 
 const OPEN_PHASES = ['loading', 'choose', 'confirm']

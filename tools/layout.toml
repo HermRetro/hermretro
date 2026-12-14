@@ -6,7 +6,9 @@
 "THIRD_PARTY_NOTICES.md" = "Notices for the engine (started from ModRetro's) and the vendored player"
 "engine/CHANGES.md" = "where the engine came from and how to read hermretro's changes to it"
 "backend/*/README.md" = "Each backend feature: what it does, adds and exposes, where its tests are"
-"page/app/README.md" = "The page shell and page-wide plumbing"
+"page/app/README.md" = "The page shell"
+"page/core/README.md" = "The plumbing pages, areas and the shell share"
+"page/areas/README.md" = "The studio-wide features, each behind its door"
 "page/shared/README.md" = "What every page shares"
 "page/backgrounds/README.md" = "The backgrounds pages draw behind them"
 "page/pages/*/README.md" = "Each page: what it shows, tabs, events, slots, tests"
@@ -31,7 +33,7 @@ warn = 400
 fail = 600
 extensions = [".py", ".js", ".jsx", ".mjs", ".cjs"]
 # Generated, vendored, or the engine outside its modules ([size.engine] measures engine/src/).
-exempt = ["engine/", "desktop/plugin.js", "player/frame-shim.js", "page/app/rpc-names.js", "page/app/tool-words.js", "player/web/", "tests/"]
+exempt = ["engine/", "desktop/plugin.js", "player/frame-shim.js", "page/core/rpc-names.js", "page/core/tool-words.js", "player/web/", "tests/"]
 
 [size.engine]
 root = "engine/src/"

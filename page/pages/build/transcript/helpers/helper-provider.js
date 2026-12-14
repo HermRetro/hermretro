@@ -2,7 +2,7 @@
 // the chat's provider (a helper inherits it); else the one connected provider that offers its model; else its
 // model's maker, by name.
 import { createContext, useContext, useMemo } from '#sdk'
-import { useModelOptions } from '#app/models/options.js'
+import { useModelOptions } from '#areas/models/index.js'
 
 const MAKERS = [
   [/^(gpt|o\d|codex|chatgpt)/, 'openai-api'],

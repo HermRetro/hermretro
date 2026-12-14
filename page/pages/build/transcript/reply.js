@@ -1,7 +1,7 @@
 import { jsx, jsxs, memo, MessageTextContent, useId } from '#sdk'
 import { useAssetPreview } from '#pages/build/assets/cache.js'
 import { SheetFrame } from '#pages/build/assets/images.js'
-import { isAbsolute, joinPath } from '#app/paths.js'
+import { isAbsolute, joinPath } from '#core/paths.js'
 import { assetKind } from './step-words.js'
 
 // A line that is only `MEDIA:<image>` (the path may hold spaces, or sit in quotes or backticks).

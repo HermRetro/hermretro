@@ -36,7 +36,7 @@ with `shell.go('build', game.id)`.
 **Slots:** declares none, contributes none.
 
 **Exposes** (`index.js`): `isBuildSession(runtimeId)` and `buildShowing()`, for the Emulator page's tab beside the chat.
-(Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#app/tool-results.js`.)
+(Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#core/tool-results.js`.)
 
 **Starts with the plugin** (`register`): `watchBuildChats(ctx)`, the gateway listeners that keep a conversation
 streaming while the page is closed, and `registerDrafts(ctx)`, which restores the default planning mode.
@@ -47,10 +47,10 @@ restart polling after disposal. Disposal also detaches live sessions and invalid
 Selecting a conversation again retains its current studio route and reloads the transcript. A failed
 submission stays available for retry with its attachments. Only an attached running turn can show
 prompt controls, and a fresh check restores questions and approvals that are still open.
-`transcript/step-words.js` reads backend tool labels and hidden steps from `#app/tool-words.js`. Change
+`transcript/step-words.js` reads backend tool labels and hidden steps from `#core/tool-words.js`. Change
 `Tool.step_words` on the backend declaration and run `node tools/bundle/bundle.mjs` to update it.
 
-Build and Benchmark share `ModelBrowser`, starred models, provider logos and the model catalog in `page/app/models/`.
+Build and Benchmark share `ModelBrowser`, starred models, provider logos and the model catalog in `page/areas/models/`.
 Build asks the studio for its current models on return to the window or opening the picker. A new session
 requires an available model in the latest studio response. Existing conversations wait for their own session
 catalog. Once the verified library identifies the conversation, its local draft can be edited during resume.
@@ -59,7 +59,7 @@ The Benchmark page also draws a run's chat with the chat's own parts (`historyIt
 and `call`; `deriveTurns`, `turnParts`, `Worked`, `TraceRow`, `Said`, `StepRow`, `AgentText`) and switches its readings
 with `radioProps` from `#shared/ui/arrow-keys.js`.
 
-**Shared modules** `#app/games/cartridge.js` and `#app/games/model.js` (game states, and the `Cartridge` of the New Game shelf), `#app/setup/index.js` (creating the studio
+**Shared modules** `#areas/games/cartridge.js` and `#areas/games/model.js` (game states, and the `Cartridge` of the New Game shelf), `#areas/setup/index.js` (creating the studio
 profile).
 
 **Kept while the page lives** (in memory, `#shared/ui/kept-state.js` and `transcript/reading-place.js`): each

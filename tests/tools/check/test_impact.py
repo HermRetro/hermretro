@@ -75,7 +75,7 @@ class Impact(unittest.TestCase):
         for name in (
             "plugin.yaml",
             "tools/ci/selection.py",
-            "page/app/rpc-names.js",
+            "page/core/rpc-names.js",
             "engine/dist/server.js",
             "desktop/plugin.js",
             "new/area",
@@ -179,6 +179,8 @@ class Impact(unittest.TestCase):
         self.assertIn("tests/engine/player-view.test.mjs", skins.engine)
         self.assertNotIn("macos", skins.jobs)
         self.assertEqual(self.choice("page/backgrounds/index.js").engine, [])
+        for name in ("page/core/background.js", "page/app/background-layer.js"):
+            self.assertEqual(impact.area(name), "backgrounds", name)
 
     def test_page_alias_literal_dynamic_import_and_reverse_reexport(self):
         self.write("page/shared/value.js")

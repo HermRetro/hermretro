@@ -1,7 +1,7 @@
 // `model.options` lists providers without calling a model: nothing is billed to find out.
 import { Button, Codicon, host, jsx, jsxs } from '#sdk'
-import { studioConnection } from '#app/routing.js'
-import { AGENT, STUDIO_PROFILE, providerSettings } from '#app/ids.js'
+import { studioConnection } from '#core/routing.js'
+import { AGENT, STUDIO_PROFILE, providerSettings } from '#core/ids.js'
 
 export function noProviderReady(data) {
   return Boolean(data && Array.isArray(data.providers) && !data.providers.some(item => item?.authenticated && Array.isArray(item.models) && item.models.length))

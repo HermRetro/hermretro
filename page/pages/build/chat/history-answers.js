@@ -1,5 +1,5 @@
 // Asked together so the transcript is drawn once, as it will stay.
-import { ROM_BUILD_TOOL } from '#app/tools.js'
+import { ROM_BUILD_TOOL } from '#core/tools.js'
 import { requestBuildSnapshots, snapshotFor } from '#pages/build/build-snapshots.js'
 import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 import { settledThoughts } from './thoughts.js'

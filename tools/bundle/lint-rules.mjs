@@ -1,9 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-// app/ modules that are the shell itself: pages never import them (they would import every page back).
-const SHELL = new Set(['studio-page.js', 'nav.js', 'not-running.js', 'registry.js', 'page-view.js', 'shell.css.js', 'background-layer.js'])
-export const ALIAS = { '#sdk/jsx-runtime': 'page/sdk.js', '#sdk': 'page/sdk.js', '#app/': 'page/app/', '#pages/': 'page/pages/', '#shared/': 'page/shared/', '#frame/': 'page/frame/', '#backgrounds/': 'page/backgrounds/' }
+export const ALIAS = { '#sdk/jsx-runtime': 'page/sdk.js', '#sdk': 'page/sdk.js', '#app/': 'page/app/', '#core/': 'page/core/', '#areas/': 'page/areas/', '#pages/': 'page/pages/', '#shared/': 'page/shared/', '#frame/': 'page/frame/', '#backgrounds/': 'page/backgrounds/' }
 
 function target(file, spec) {
   for (const [alias, to] of Object.entries(ALIAS)) {
@@ -34,11 +32,15 @@ function zone(file) {
     return { layer: 'background', background: parts[2] }
   }
 
+  if (parts[1] === 'areas') {
+    return { layer: 'area', area: parts[2] }
+  }
+
   return parts[1] === 'pages' ? { layer: 'page', page: parts[2] } : { layer: parts[1] }
 }
 
-function frontDoorNames(root, name) {
-  const file = path.join(root, 'page', 'pages', name, 'index.js')
+function frontDoorNames(root, folder) {
+  const file = path.join(root, 'page', folder, 'index.js')
 
   if (!existsSync(file)) {
     return new Set()
@@ -57,14 +59,28 @@ function frontDoorNames(root, name) {
 const why = {
   crossPage: "pages connect only through each other's front door (index.js), so a page can change its insides without breaking another",
   registry: 'page/pages/index.js lists every page; only the shell reads it (a page importing it would import every other page)',
-  shell: 'the shell (app/studio-page.js, nav, registry, page-view) imports every page; a page importing it makes a cycle',
-  shared: 'shared/ is the bottom layer every page and the shell use; it must not depend on either',
+  area: "an area is reached only through its front door (index.js), so it can change its insides without breaking a page, another area or the shell",
+  shell: 'app/ is the shell: it imports every page (through the registry), so a page importing any of it makes a cycle',
+  shared: 'shared/ is the bottom layer every other folder uses; it must not depend on any of them',
+  core: 'core/ is the plumbing pages, areas and the shell share; it sits below all of them, so it imports only itself and #shared/',
+  areaUp: 'an area sits below the pages and the shell, which both use it; importing either (or the frame) makes a cycle or a wrong dependency',
   app: 'the shell reaches pages only through the registry, so adding a page never touches app/',
   frame: 'frame/ runs inside the player frame as a classic script, without React, the SDK, the shell or the pages',
   entry: 'the entry starts pages through their descriptors (register, listens), run by startPages in app/registry.js',
   registryOnly: 'the registry is one line per page and nothing else',
   background: 'a background is one folder that draws behind a page; it stands alone, so any page can show it and it can be moved or removed freely',
-  backgroundPick: 'pages choose a background by its id (app/background.js), so a page never depends on how one is drawn'
+  backgroundPick: 'pages choose a background by its id (core/background.js), so a page never depends on how one is drawn'
+}
+
+function throughDoor(spec, to, root, node, folder, reason, door = `#${folder}/index.js`) {
+  const names = node.specifiers?.filter(item => item.type === 'ImportSpecifier' || item.type === 'ExportSpecifier').map(item => (item.imported ?? item.local).name) ?? []
+  const exported = frontDoorNames(root, folder)
+  const fixable = names.length && names.length === (node.specifiers?.length ?? 0) && names.every(name => exported.has(name))
+
+  return {
+    message: `imports '${spec}': ${reason}. Fix: ${fixable ? `import '${door}' (it exports ${names.join(', ')}; --fix does it)` : `export what you need from page/${folder}/index.js (export { name } from './${to.slice(`page/${folder}/`.length)}') and import '${door}'`}.`,
+    fix: fixable ? door : null
+  }
 }
 
 function problem(file, spec, root, node) {
@@ -79,7 +95,7 @@ function problem(file, spec, root, node) {
 
   if ((dest.layer === 'background' || dest.layer === 'backgroundRegistry') && from.layer !== 'background' && from.layer !== 'backgroundRegistry') {
     if (!(from.layer === 'app' && to === 'page/backgrounds/index.js' && spec === '#backgrounds/index.js')) {
-      return { message: `imports '${spec}': ${why.backgroundPick}. Fix: render jsx(Background, { id }) from '#app/background.js'.` }
+      return { message: `imports '${spec}': ${why.backgroundPick}. Fix: render jsx(Background, { id }) from '#core/background.js'.` }
     }
   }
 
@@ -91,36 +107,42 @@ function problem(file, spec, root, node) {
     return { message: `imports '${spec}': page/backgrounds/index.js is one line per background. Fix: import only './<background>/index.js' here.` }
   }
 
+  if (from.layer === 'core' && !['core', 'shared', 'sdk'].includes(dest.layer)) {
+    return { message: `imports '${spec}': ${why.core}. Fix: move this module into the area or page that needs what it imports, or take that as a parameter.` }
+  }
+
+  if (from.layer === 'area' && !['area', 'core', 'shared', 'sdk'].includes(dest.layer)) {
+    return { message: `imports '${spec}': ${why.areaUp}. Fix: move what you need down into this area, another area or #core/, or take it as a prop.` }
+  }
+
+  if (from.layer === 'shared' && !['shared', 'sdk'].includes(dest.layer)) {
+    return { message: `imports '${spec}': ${why.shared}. Fix: move this module up into #core/ (plumbing), an area or the page that uses it, or take what it needs as a prop.` }
+  }
+
+  const areaDoor = from.layer === 'entry' ? `./areas/${dest.area}/index.js` : `#areas/${dest.area}/index.js`
+
+  if (dest.layer === 'area' && from.area !== dest.area && spec !== areaDoor) {
+    return throughDoor(spec, to, root, node, `areas/${dest.area}`, why.area, areaDoor)
+  }
+
   if (from.layer === 'page') {
     if (dest.layer === 'registry') {
       return { message: `imports '${spec}': ${why.registry}. Fix: import the page you need as '#pages/<page>/index.js'.` }
     }
 
-    if (dest.layer === 'app' && SHELL.has(to.slice('page/app/'.length))) {
-      return { message: `imports '${spec}': ${why.shell}. Fix: use what app/ plumbing exposes (events.js, slots.js, backend.js…) or put it in your descriptor.` }
+    if (dest.layer === 'app') {
+      return { message: `imports '${spec}': ${why.shell}. Fix: use #core/ plumbing (events.js, slots.js, backend.js…), an area's door (#areas/<area>/index.js), or put it in your descriptor.` }
     }
 
     if (dest.layer === 'page' && dest.page !== from.page && spec !== `#pages/${dest.page}/index.js`) {
-      const door = `#pages/${dest.page}/index.js`
-      const names = node.specifiers?.filter(item => item.type === 'ImportSpecifier' || item.type === 'ExportSpecifier').map(item => (item.imported ?? item.local).name) ?? []
-      const exported = frontDoorNames(root, dest.page)
-      const fixable = names.length && names.length === (node.specifiers?.length ?? 0) && names.every(name => exported.has(name))
-
-      return {
-        message: `imports '${spec}': ${why.crossPage}. Fix: ${fixable ? `import '${door}' (it exports ${names.join(', ')}; --fix does it)` : `export what you need from page/pages/${dest.page}/index.js (export { name } from './${to.slice(`page/pages/${dest.page}/`.length)}') and import '${door}'`}.`,
-        fix: fixable ? door : null
-      }
+      return throughDoor(spec, to, root, node, `pages/${dest.page}`, why.crossPage)
     }
 
     return null
   }
 
-  if (from.layer === 'shared' && (dest.layer === 'app' || dest.layer === 'page' || dest.layer === 'registry')) {
-    return { message: `imports '${spec}': ${why.shared}. Fix: move this module up into app/ (page-wide plumbing) or into the page that uses it, or take what it needs as a prop.` }
-  }
-
   if (from.layer === 'app' && dest.layer === 'page') {
-    return { message: `imports '${spec}': ${why.app}. Fix: move shared code to page/app/ or page/shared/, or make it part of the page's descriptor.` }
+    return { message: `imports '${spec}': ${why.app}. Fix: move shared code to #core/, an area or #shared/, or make it part of the page's descriptor.` }
   }
 
   if (from.layer === 'frame' && !(dest.layer === 'frame' || dest.layer === 'shared')) {

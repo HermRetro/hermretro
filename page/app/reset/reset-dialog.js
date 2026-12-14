@@ -1,5 +1,5 @@
 import { Button, Codicon, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, jsx, jsxs, SegmentedControl } from '#sdk'
-import { formatBytes } from '#app/format.js'
+import { formatBytes } from '#core/format.js'
 import { RESET_PARTS } from './reset-steps.js'
 
 export const RESET_CHOICES = [

@@ -6,8 +6,8 @@
 protocol with the frame, values from the frame checked before use, the live-player lock).
 
 **Tabs, events, slots:** none. shared/ is the bottom layer: it imports only `#sdk` and `#shared/`, never
-`#app/` or `#pages/` (`tools/bundle/lint-rules.mjs`). Code that needs the backend or a chat belongs in
-`app/` (page-wide) or in the page that uses it.
+`#core/`, `#areas/`, `#app/` or `#pages/` (`tools/bundle/lint-rules.mjs`). Code that needs the backend or a chat
+belongs in `core/` (page-wide), an area or the page that uses it.
 
 **Tests:** `tests/page/build-model-player-unit.test.mjs` (frame values, protocol, targets), `tests/page/shared-utils.test.mjs` (format, links, storage, time, watch-size, gateway-rpc, pixel-font, sprite-frame); the page tests cover the rest
 through the bundle.

@@ -1,6 +1,6 @@
 import { host, jsx, PALETTE_AREA, ROUTES_AREA, SIDEBAR_NAV_AREA } from './sdk.js'
-import { startBackend } from './app/backend.js'
-import { ID, ROUTE } from './app/ids.js'
+import { startBackend } from './core/backend.js'
+import { ID, ROUTE } from './core/ids.js'
 import { startPages } from './app/registry.js'
 import { SettingsPage } from './app/reset/settings-page.js'
 import { StudioPage } from './app/studio-page.js'

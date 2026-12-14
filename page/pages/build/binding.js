@@ -1,6 +1,6 @@
-import { callStudioOnly } from '#app/backend.js'
-import { RESTART_TO_LOAD } from '#app/setup/first-run/route.js'
-import { RPC_BUILD } from '#app/rpc.js'
+import { callStudioOnly } from '#core/backend.js'
+import { RESTART_TO_LOAD } from '#areas/setup/index.js'
+import { RPC_BUILD } from '#core/rpc.js'
 
 // The installer can exit between a timeout and Retry. That idle reply alone cannot
 // make the old provider list current. Keep the obligation on the originating visit.

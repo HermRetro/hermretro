@@ -41,8 +41,8 @@ the feature README and its tests together. `backend/features.py` lists features 
   the two agree. Keep entry pages within 800 words and link to details by task.
 
 Run `node tools/bundle/bundle.mjs` after changing declarations. `tools/bundle/rpc_names.py` uses the same
-RPC discovery order and collects tool declarations to generate `page/app/rpc-names.js` and
-`page/app/tool-words.js`. Commit both generated files and the rebuilt bundle with the change.
+RPC discovery order and collects tool declarations to generate `page/core/rpc-names.js` and
+`page/core/tool-words.js`. Commit both generated files and the rebuilt bundle with the change.
 
 `backend/catalog/` owns shared game records, project checks and installation metadata. `backend/library/`
 owns game operations, RPCs and tools. `backend/runs/` owns isolated Benchmark state and chat policy.
@@ -157,9 +157,9 @@ conversations or the plugin data folder (`host.data_dir()`, one per profile: his
 called with `callStudioOnly` (the hermretro profile only: `build`, `builds`, `build_restore`, `asset`, `asset_info`,
 `asset_restore`, `assets`, and the downloaded games' `game_inspect`, `game_install`, `game_update`, `game_go_back`,
 `game_check_updates`, `game_updates`, `game_jobs`, `game_share`, `game_share_setup`, `game_contributions`, which answer `NOT_STUDIO` in any other profile; the Benchmark RPCs use `page/pages/benchmark/target.js`); the others with `callStudio` or
-`callBackend` (`page/app/backend.js`).
-Use the generated `RPC_<NAME>` constants through `page/app/rpc.js`. Agent tool names that trigger
-page actions live in `page/app/tools.js`.
+`callBackend` (`page/core/backend.js`).
+Use the generated `RPC_<NAME>` constants through `page/core/rpc.js`. Agent tool names that trigger
+page actions live in `page/core/tools.js`.
 
 ## Studio pages (desktop) and their RPCs
 

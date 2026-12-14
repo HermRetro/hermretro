@@ -1,7 +1,7 @@
 // Every run that finished counts as finished; only those that finished with a game count toward a model's numbers.
 import { Button, jsx, jsxs, useMemo, useQuery } from '#sdk'
-import { ID } from '#app/ids.js'
-import { RPC_BENCHMARK_COMPARE } from '#app/rpc.js'
+import { ID } from '#core/ids.js'
+import { RPC_BENCHMARK_COMPARE } from '#core/rpc.js'
 import { Working } from '#shared/ui/working.js'
 import { batchDate, batchTitle, count, DASH, MADE_IN, METRICS } from '#pages/benchmark/numbers.js'
 import { runLabels, RunName } from '#pages/benchmark/run-cart.js'

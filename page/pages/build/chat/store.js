@@ -1,6 +1,6 @@
 import { atom, host, randomUuid } from '#sdk'
-import { describeRequestError } from '#app/backend.js'
-import { ambientConnection, requestRoute, routeProfile, StudioProfileMissing, studioTarget } from '#app/routing.js'
+import { describeRequestError } from '#core/backend.js'
+import { ambientConnection, requestRoute, routeProfile, StudioProfileMissing, studioTarget } from '#core/routing.js'
 import { HELPER_EVENTS } from './helpers.js'
 
 // The game the Build page is showing (its pane plays presentations), or null.

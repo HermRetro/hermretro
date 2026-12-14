@@ -1,8 +1,8 @@
 // Kept under the bound backend's key, never the Build page's own reading (which follows the studio's route as it is
 // at each read).
 import { useMemo, useQuery, useQueryClient } from '#sdk'
-import { ID } from '#app/ids.js'
-import { catalogRead } from '#app/models/catalog.js'
+import { ID } from '#core/ids.js'
+import { catalogRead } from '#areas/models/index.js'
 
 // The catalog's unnamed endpoint (whatever the profile's config points at today): its slug does not say which
 // endpoint a later run would reach, so it is not offered (backend/benchmark/store.py refuses it too).

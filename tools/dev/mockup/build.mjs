@@ -4,8 +4,8 @@
 // and `mockups/*.jsx`, each exporting a `title` and the same components as the module it replaces. The output is the
 // whole page (page/index.js, as tools/bundle/bundle.mjs builds it) where that module is a switch: it shows today's
 // version or a mockup, picked by the plugin storage key `mockup` and changed live by a `hermretro-mockup` window event
-// (its detail is the mockup's id). A mockup imports anything of the page through the usual aliases (#sdk, #app/,
-// #pages/, #shared/), and today's version of the module it replaces as `#original`.
+// (its detail is the mockup's id). A mockup imports anything of the page through the usual aliases (#sdk, #core/, #areas/,
+// #app/, #pages/, #shared/), and today's version of the module it replaces as `#original`.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
