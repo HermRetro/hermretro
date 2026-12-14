@@ -145,7 +145,9 @@ See the testing guide for the checks and recovery.
 6. **Hardware.** The hardware actions (`flash`, `play`, `setup`, capture) stay behind the user's `hardware_enabled`
    setting and go through Hermes's approval prompt (`pre_tool_call` in `backend/hermes/hooks.py`) or, for the Games
    page's Install on Chromatic, hermretro's own confirm dialog, every time (`backend/library/device_rpcs.py`,
-   `backend/broker/page_flash.py`); tests and CI never run them. Neither stops a process running as the user:
+   `backend/broker/page_flash.py`); tests and CI never run them. The sole exception to per-action prompts is the
+   developer-only Mac comparison (`01 batch` in `engine/native/capture/README.md`). One interactive Hermes approval
+   covers its fixed Player 01 clips for at most 45 minutes in a temporary profile. Neither stops a process running as the user:
    Hermes skips its prompt when Approvals are off, and the agent's terminal can run the toolchain's Chromatic CLI
    directly (a shell command is not checked).
 7. **Never the real Hermes home in tests.** A test that touches state calls `isolated_home(self)` from

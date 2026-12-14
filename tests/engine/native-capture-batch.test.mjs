@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { playerDevice, runBatch } from "../../tools/engine/compare_capture.batch.mjs";
+
+const registry = `+-o Chromatic - Player 01@01140000  <class IOUSBHostDevice, id 0xffffffffffffff01, registered, active>
+      "idProduct" = 257
+      "idVendor" = 14158`;
+const device = playerDevice(registry);
+const paired = { videoDeviceId: "0x1140000374E0101", audioDeviceId: "usb" };
+
+test("USB identity binds the location, model and full registry instance", () => {
+  assert.deepEqual(device, { instance: "0xffffffffffffff01", videoId: paired.videoDeviceId.toLowerCase() });
+  for (const invalid of ["", registry + "\n" + registry, registry.replace("257", "258"),
+    registry.replace("14158", "1"), registry.replace("01140000", "0")]) {
+    assert.throws(() => playerDevice(invalid));
+  }
+});
+
+test("one approval covers exactly nine ordered clips with per-action profile checks", async () => {
+  const approvals = [], clips = [];
+  await runBatch((request) => approvals.push(request), async (name, trial) => {
+    const selection = trial.mode === "paired" ? paired : { videoDeviceId: paired.videoDeviceId };
+    await trial.authorize("connect", selection);
+    await trial.verify(selection);
+    await trial.authorize("start_recording", selection);
+    clips.push([name, trial.mode, trial.durationMs]);
+    return { durationVerified: true };
+  }, () => device);
+  assert.deepEqual(approvals, [{ action: "comparison_batch" }, ...Array(18).fill(undefined)]);
+  assert.deepEqual(clips, [["paired", 45000], ["video", 45000], ["paired", 600000]].flatMap(([mode, ms]) =>
+    ["Shipped", "Candidate", "Accelerated"].map((name) => [name, mode, ms])));
+});
+
+test("denial, failed preflight and failed verification never advance", async () => {
+  for (const fail of ["deny", "disabled", "duration"]) {
+    let calls = 0;
+    await assert.rejects(runBatch((request) => {
+      if (fail === (request ? "deny" : "disabled")) throw Error(fail);
+    }, async (_, trial) => {
+      calls++;
+      await trial.authorize("connect", paired);
+      await trial.authorize("start_recording", paired);
+      return { durationVerified: false };
+    }, () => device), fail === "duration" ? /stopped/ : new RegExp(fail));
+    assert.equal(calls, fail === "deny" ? 0 : 1);
+  }
+});
+
+test("a session cannot reconnect, skip connect, extend, or substitute inputs", async () => {
+  for (const fault of ["repeat", "skip", "expired", "late", "instance", "audio", "video"]) {
+    let now = 0, current = device;
+    await assert.rejects(runBatch(() => {}, async (_, trial) => {
+      if (fault !== "skip") await trial.authorize("connect", paired);
+      if (fault === "expired") now = 45 * 60000 - 46000;
+      if (fault === "instance") current = { ...device, instance: "0xffffffffffffff02" };
+      const selection = { ...paired };
+      if (fault === "audio") selection.audioDeviceId = "other";
+      if (fault === "video") selection.videoDeviceId = "other";
+      await trial.authorize(fault === "repeat" ? "connect" : "start_recording", selection);
+      if (fault === "late") now = 45 * 60000;
+      return { durationVerified: true };
+    }, () => current, () => now), /Unexpected batch operation|expired|changed/);
+  }
+});

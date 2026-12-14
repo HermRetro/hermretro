@@ -53,7 +53,9 @@ def require_approval(context, request, gate) -> None:
     if request is None:
         return
     name = "chromatic_device_capture"
-    rule = make_pre_tool_call(context)(name, request)
+    batch = request == {"action": "comparison_batch"}
+    operation = {"action": "connect"} if batch else request
+    rule = make_pre_tool_call(context)(name, operation)
     if not rule or rule.get("action") != "approve":
         raise SystemExit("No hardware approval rule.")
     accepted = False
@@ -74,6 +76,13 @@ end run
         return "once" if accepted else "deny"
 
     message = rule["message"]
+    if batch:
+        message = (
+            "Run one comparison on Chromatic Player 01 for up to 45 minutes? "
+            "Shipped, Core Image and Accelerate will each preview and save three local clips: "
+            "45 seconds with USB audio, 45 seconds video only and 10 minutes with USB audio. "
+            "No raw replay, reconnect or cartridge writes."
+        )
     if request.get("replay") is True:
         message += " Temporarily store raw video locally for a matched Core Image and Accelerate comparison."
     result = gate(name, message, rule_key=rule["rule_key"], approval_callback=confirm)

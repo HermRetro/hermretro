@@ -177,8 +177,8 @@ HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/comp
 Before running, create a private temporary root with `mktemp -d` under the system temporary directory.
 Set `HERMRETRO_QUALIFICATION_ROOT` to that directory, `HERMES_HOME` to its `profiles/hermretro` subdirectory
 and `HERMES_RUNTIME_PY` to the absolute path of a Python that imports Hermes. Prepare only that temporary
-profile with hardware enabled. The regular Hermes home is refused. Each connection and recording requires
-a fresh Hermes approval. Use `video` for Video Only. The automated suite never launches the hardware target.
+profile with hardware enabled. The regular Hermes home is refused. By default, each connection and recording
+requires a fresh Hermes approval. Use `video` for Video Only. The automated suite never launches the hardware target.
 
 The default run compares the pinned helper with the Core Image build. Append `accelerated` for
 the standalone Accelerate build or `all` for shipped, Core Image and Accelerate in sequence.
@@ -208,6 +208,26 @@ Compare callback-to-publication timing only when both helpers report it. Connect
 can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
 the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
 matching binary digests cannot establish readiness to switch.
+
+### One approved comparison batch
+
+For the fixed Player 01 comparison only, use the same temporary setup with camera and microphone access
+already granted. Leave Capture Lab cycling automatically. Run this command in the foreground.
+
+```sh
+HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 batch
+```
+
+After building, one interactive Hermes approval covers nine clips. Each round runs the shipped helper,
+Core Image and Accelerate in that order. The rounds are 45 seconds with paired USB audio, 45 seconds
+video only and 600 seconds with paired USB audio. The driver checks the profile and USB instance before
+each connection and recording, pins the selected inputs and verifies release and duration before continuing.
+Each report includes the helper, mode and duration in its filename.
+
+Approval expires with this run or after 45 minutes, whichever comes first. Stop with Control-C.
+A changed device, insufficient remaining time, missing permission or failed trial stops the batch.
+No reconnect, replay, cartridge operation or automatic retry is included. A new run needs a fresh approval.
+The regular plugin and the other manual commands retain per-action prompts.
 
 ### Matched recording replay
 

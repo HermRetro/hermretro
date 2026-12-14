@@ -67,6 +67,27 @@ class ManualComparison(unittest.TestCase):
                 capture_approval.require_approval(self.context, self.request, gate)
         self.assertEqual(len(set(keys)), 4)
 
+    def test_batch_is_one_explicit_decision_for_the_fixed_comparison_only(self):
+        request = {"action": "comparison_batch"}
+
+        def gate(tool, reason, *, rule_key, approval_callback):
+            return {"approved": approval_callback(tool, reason) == "once"}
+
+        capture_approval.require_approval(self.context, request, gate)
+        self.dialog.assert_called_once()
+        prompt = self.dialog.call_args.args[0][-1]
+        for detail in ("Player 01", "45 minutes", "45 seconds video only", "10 minutes with USB audio", "Accelerate"):
+            self.assertIn(detail, prompt)
+        for extra in ({"replay": True}, {"player": "02"}, {"durationMs": 1}):
+            with self.assertRaisesRegex(SystemExit, "No hardware approval rule"):
+                capture_approval.require_approval(self.context, request | extra, gate)
+        with self.assertRaisesRegex(SystemExit, "No interactive approval"):
+            capture_approval.require_approval(self.context, request, Mock(return_value={"approved": True}))
+        self.dialog.assert_called_once()
+        self.dialog.return_value = "deny"
+        with self.assertRaisesRegex(SystemExit, "No interactive approval"):
+            capture_approval.require_approval(self.context, request, gate)
+
     def test_replay_discloses_temporary_raw_video_in_the_recording_dialog(self):
         def gate(tool, reason, *, rule_key, approval_callback):
             return {"approved": approval_callback(tool, reason) == "once"}
