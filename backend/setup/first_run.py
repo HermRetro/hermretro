@@ -118,10 +118,10 @@ def _studio_route(route, target, profile):
 
 def _preflight():
     if host_os.unsupported_reason() or host_os.native_arch() not in {"arm64", "x64"}:
-        return {"code": "UNSUPPORTED_PLATFORM", "error": "Requires Linux or macOS on x64 or arm64."}
+        return {"code": "UNSUPPORTED_PLATFORM", "error": "Requires Linux (x64 or arm64) or macOS on Apple Silicon."}
     node = node_discovery.find_node()
     if not node["ok"]:
-        return {"code": "NODE_REQUIRED", "error": f"Node.js {node['required']} or newer required."}
+        return {"code": "NODE_REQUIRED", "error": f"{node_discovery.node_requirement()} required."}
     space = recovery.free_space(paths.setup_root())
     if not space["enough"]:
         return {

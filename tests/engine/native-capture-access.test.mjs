@@ -106,5 +106,5 @@ test("a leased worker selects only an approved recorder under its dependency roo
   });
   await write(2);
   assert.equal(installedRecorder(runtime, digest), undefined);
-  await assert.rejects(launchNativeHelper({ platform: "darwin" }), /unavailable/);
+  await assert.rejects(launchNativeHelper({ platform: "darwin", arch: "arm64" }), /unavailable/);
 });

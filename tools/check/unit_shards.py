@@ -1,6 +1,5 @@
 """A module never runs in two shards, so a module that patches process-wide state is as alone in its shard as in a
-single process. The parts of `--unit-part K/N` are dealt by committed weights and file size, which every machine reads the same, so a
-module runs on exactly one of them whatever times each has recorded.
+single process.
 """
 
 from __future__ import annotations
@@ -8,7 +7,6 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import platform
 import re
 import subprocess
 import sys
@@ -47,19 +45,6 @@ def weights(root: Path, modules: list[str], times: dict[str, float]) -> dict[str
 
 def groups(root: Path, modules: list[str], *, times: dict[str, float], cpus: int | None) -> list[list[str]]:
     return deal(weights(root, modules, times), shard_count(cpus)) if modules else []
-
-
-def committed(root: Path, modules: list[str]) -> dict[str, float]:
-    # Only the long tail warrants a pinned weight. For the rest estimate 0.1 s per 10 KB.
-    pinned = load(root / "tools/check/unit_weights.json")
-    return {
-        name: pinned.get(name, (root / (name.replace(".", "/") + ".py")).stat().st_size / 100_000) for name in modules
-    }
-
-
-def part_modules(root: Path, modules: list[str], number: int, count: int) -> list[str]:
-    parts = deal(committed(root, modules), count)
-    return parts[number - 1] if number <= len(parts) else []
 
 
 def without_durations(stderr: str) -> str:
@@ -163,30 +148,16 @@ def save(path: Path, times: dict[str, float]) -> None:
         pass
 
 
-def run_suite(
-    root: Path, run: Callable, temp_base: str, part: tuple[int, int] | None = None, *, selected: list[str] | None = None
-) -> tuple[str, str]:
+def run_suite(root: Path, run: Callable, temp_base: str, *, selected: list[str] | None = None) -> tuple[str, str]:
     times = root / TIMES
     modules = unit_home.test_modules(root)
     if selected is not None:
         if not selected or set(selected) - set(modules):
             return "", "empty or stale unit selection\nFIX: refresh the plan or run python tools/check.py unit"
         modules = selected
-    if part:
-        modules = part_modules(root, modules, *part)
     if not modules:
         return "", "no unit modules\nFIX: check discovery and shard counts"
-    intel = sys.platform == "darwin" and platform.machine() == "x86_64" and os.getenv("GITHUB_ACTIONS") == "true"
-    # Leave room for compiler, broker and server children on shared Intel hosts.
-    cpus = os.cpu_count()
-    if intel:
-        cpus = min(3, max(1, (cpus or 2) - 1))
-    estimates = {**committed(root, modules), **load(times)} if part else load(times)
-    separate = [m for m in modules if intel and m == "tests.tools.ci.test_flake_gate"]
-    shards = groups(root, [m for m in modules if m not in separate], times=estimates, cpus=cpus)
-    concurrent = len(shards)
-    if separate:
-        shards.append(separate)
+    shards = groups(root, modules, times=load(times), cpus=os.cpu_count())
     durations = ["--durations", "0"] if sys.version_info >= (3, 12) else []
     started = time.monotonic()
     with contextlib.ExitStack() as stack:
@@ -201,10 +172,8 @@ def run_suite(
             env = unit_home.unit_env(home, bytecode, tmp)
             return run([sys.executable, "-B", "-m", "unittest", *shards[index], *durations], env=env)
 
-        with ThreadPoolExecutor(max_workers=max(1, concurrent)) as pool:
-            results = list(pool.map(one, range(concurrent)))
-        if separate:
-            results.append(one(concurrent))
+        with ThreadPoolExecutor(max_workers=len(shards)) as pool:
+            results = list(pool.map(one, range(len(shards))))
         wall = time.monotonic() - started
         if failed := [result for result in results if result.returncode]:
             said = "\n".join(
@@ -229,8 +198,7 @@ def run_suite(
     if selected is None:
         save(times, {**load(times), **module_times(stderr)})
     counts = [int(found) for found in re.findall(r"^Ran (\d+) tests? in ", stderr, re.M)]
-    of = ", part {} of {}".format(*part) if part else ""
-    ran = f"Ran {sum(counts)} tests in {wall:.3f}s ({len(shards)} processes{of})" if counts else "ok"
+    ran = f"Ran {sum(counts)} tests in {wall:.3f}s ({len(shards)} processes)" if counts else "ok"
     # A test skipped in every run is otherwise never seen: unittest's last line, "OK (skipped=3)", of each process
     # (in colour when the shell asks Python for it: PYTHON_COLORS=1).
     plain = ANSI.sub("", stderr)

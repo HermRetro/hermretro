@@ -23,6 +23,9 @@ export function linuxHelperPresent(manifest) {
   const helper = statSync(path.join(path.dirname(manifest), process.arch, "ffmpeg"), { throwIfNoEntry: false });
   return !!helper?.isFile() && (helper.mode & 0o111) !== 0;
 }
+export function macHelperSupported(options) {
+  return (options.platform ?? process.platform) === "darwin" && (options.arch ?? process.arch) === "arm64";
+}
 export async function launchNativeHelper(options, onEvent) {
   if (options.helperFactory) return options.helperFactory(onEvent);
   if ((options.platform ?? process.platform) === "linux") {
@@ -46,6 +49,7 @@ export async function launchNativeHelper(options, onEvent) {
   }
   if ((options.platform ?? process.platform) !== "darwin")
     throw new Error("Native device capture is available on macOS and Linux only. Emulator capture remains available.");
+  if (!macHelperSupported(options)) throw new Error("Native device capture on macOS requires Apple Silicon.");
   if (!options.recorder) throw new Error("Tool unavailable.");
   return NativeHelperProcess.launch({ ...options.recorder, onEvent });
 }

@@ -3,7 +3,7 @@
 ## macOS
 
 Physical capture uses [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder)
-on macOS 13 or later. The plugin does not ship a Mac executable. Options → External
+on Apple Silicon with macOS 13 or later. The plugin does not ship a Mac executable. Options → External
 manages the companion. An empty `macos/recorder.json` release list disables installation.
 For a reviewed release, verify the archive's build attestation against the exact companion
 commit and qualify the signed, notarized package before adding its `release.json` entry.
@@ -34,7 +34,7 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 The [companion repository](https://github.com/ThePickle31/hermretro-recorder) owns the development
 Mac helper, synthetic streams, Capture Lab, scaler and encoder benchmarks. It exercises the
 [protocol](https://github.com/ThePickle31/hermretro-recorder/blob/dev/docs/protocol.md) against a
-pinned HermRetro client. Update its HERMRETRO_REVISION and rerun both Mac architectures when the
+pinned HermRetro client. Update its HERMRETRO_REVISION and rerun the Apple Silicon tests when the
 client contract changes.
 
 For the manual commands below set `HERMRETRO_RECORDER_SOURCE` to the absolute path of a trusted
@@ -85,7 +85,7 @@ the files and temporary profile. Keep recordings local.
 
 Check the decoded frame rate, resolution, audio channels, audio end offset, drops and preview gaps.
 Compare callback-to-publication timing only when both helpers report it. Connection acknowledgement
-can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
+can precede the first frame. Repeat paired and silent runs on Apple Silicon, including
 the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
 matching binary digests cannot establish readiness to switch.
 

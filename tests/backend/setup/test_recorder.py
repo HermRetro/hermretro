@@ -28,12 +28,24 @@ def archive(version="1.0.0", *, extra=None, link=False):
         "name": recorder.NAME,
         "version": version,
         "protocolVersion": 1,
-        "architectures": ["arm64", "x86_64"],
+        "architectures": ["arm64"],
         "minimumMacOS": "13.0",
-        "archive": f"hermretro-recorder-{version}-macos-universal.zip",
+        "archive": f"hermretro-recorder-{version}-macos-arm64.zip",
         "sha256": hashlib.sha256(raw).hexdigest(),
         "executableSHA256": hashlib.sha256(binary).hexdigest(),
     }, raw
+
+
+class RecorderPlatform(unittest.TestCase):
+    def test_requires_apple_silicon_and_macos_13(self):
+        for arch, version, supported in [("arm64", "13.0", True), ("arm64", "12.6", False), ("x64", "15.0", False)]:
+            with (
+                self.subTest(arch=arch, version=version),
+                patch.object(recorder.host, "MACOS", True),
+                patch.object(recorder.host, "native_arch", return_value=arch),
+                patch.object(recorder.platform, "mac_ver", return_value=(version, (), "")),
+            ):
+                self.assertEqual(recorder.supported(), supported)
 
 
 class Recorder(unittest.TestCase):

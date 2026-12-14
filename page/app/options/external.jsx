@@ -81,7 +81,7 @@ function useRecorderRows({ ctx }) {
   return {
     rows: [
       version && infoRow({ id: 'version', label: 'Version', value: version }),
-      infoRow({ id: 'platform', label: 'Platform', value: 'macOS Universal' }),
+      infoRow({ id: 'platform', label: 'Platform', value: 'macOS (Apple Silicon)' }),
       infoRow({ id: 'status', label: 'Status', value: STATUS[plan?.state] ?? '…' }),
       install && actionRow({ id: 'install', label: install, value: plan.release.version, gap: true, run: busy ? null : () => ask(false) }),
       plan?.installed && actionRow({ id: 'verify', label: 'Verify', gap: !install, run: busy ? null : () => void run('verify') }),

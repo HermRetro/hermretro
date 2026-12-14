@@ -133,7 +133,7 @@ does not prove that a driver is missing or that installing one fixed access.
 
 | Platform | Bundled backend | Driver and runtime requirements |
 | --- | --- | --- |
-| macOS | arm64, x64 | No vendor driver installation required. |
+| macOS | arm64 | No vendor driver installation required. |
 | GNU/Linux | arm64, x64 | glibc 2.39+; vendor udev rules may be needed. musl is unsupported. |
 
 These are vendor binary targets, not full-plugin qualification claims.

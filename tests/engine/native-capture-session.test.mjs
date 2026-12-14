@@ -268,6 +268,14 @@ test("with no recorder, neither the tool nor a direct preview route can open a s
   }
 });
 
+test("Intel Macs cannot launch even an installed recorder", async (t) => {
+  const options = { platform: "darwin", arch: "x64", recorder: {}, helperFactory: undefined };
+  const { service } = await captureService(t, options);
+  assert.equal(service.availability().supported, false);
+  const { launchNativeHelper } = await import("../../engine/src/device/native-capture-launch.js");
+  await assert.rejects(launchNativeHelper(options), /Apple Silicon/);
+});
+
 test("Linux capture is supported only where the build has this architecture's helper, executable, not its manifest alone", async (t) => {
   const build = await mkdtemp(path.join(tmpdir(), "native-capture-build-"));
   t.after(() => rm(build, { recursive: true, force: true }));

@@ -14,7 +14,7 @@ import { HttpError, json } from "./native-capture-http.js";
 import { readImage, wakeFrameWaiters } from "./native-capture-frames.js";
 import { CaptureDisabledError, connectDevice, startRecording } from "./native-capture-control.js";
 import { takeHelperEvent } from "./native-capture-events.js";
-import { launchNativeHelper, linuxHelperPresent } from "./native-capture-launch.js";
+import { launchNativeHelper, linuxHelperPresent, macHelperSupported } from "./native-capture-launch.js";
 import { readStatusAndFrame } from "./native-capture-poll.js";
 import { SESSION_BYTES } from "./native-capture-recording.js";
 import { releaseSession } from "./native-capture-shutdown.js";
@@ -38,7 +38,7 @@ export class NativeDeviceCaptureService {
   }
   availability() {
     const platform = this.options.platform ?? process.platform;
-    return (platform === "darwin" && this.options.recorder) ||
+    return (macHelperSupported(this.options) && this.options.recorder) ||
       (platform === "linux" && linuxHelperPresent(this.options.linuxHelperManifest)) ||
       this.options.helperFactory
       ? { supported: true }
@@ -54,7 +54,7 @@ export class NativeDeviceCaptureService {
     const a = this.active;
     const platform = this.options.platform ?? process.platform;
     const capabilities =
-      platform === "darwin" || platform === "linux"
+      macHelperSupported(this.options) || platform === "linux"
         ? {
             backend: this.permissionRequired ? "native-macos" : "native-linux",
             permissionRequired: this.permissionRequired,

@@ -86,16 +86,16 @@ and engine tests. Compatibility checks add Python 3.11. The install scan, creden
 tests always run. Page-only changes keep clean installs. CLI and Desktop use separate temporary homes.
 A fork gets full checks after CI finishes its patch. A cancelled push stays in the next comparison.
 The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
-Capture pull requests test the client on Apple Silicon and Intel. [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
+Capture pull requests test the client on Apple Silicon. [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
 jobs when shared workflows, CI helpers or acceptance coverage change. Nightly runs on a pull request only
 for changes to `nightly.yml` itself. Nightly and frozen release qualification retain full coverage.
 The scheduled night also installs the public GitHub URL anonymously and prunes old Actions caches on `dev`.
 Pull requests and manual Nightly runs skip cache cleanup and cannot close a Nightly failure issue.
 A new release rehearsal cancels the previous automatic rehearsal of the same pull request. Frozen candidates
 and manual retries run independently. Each acceptance group checks its IDs against `tools/ci/acceptance_ids.json`.
-Update that list with intentional coverage changes. On pull requests, CI and release rehearsals compare
+Update that list with intentional coverage changes. On pull requests, Linux CI compares
 parallel and sequential runs when the grouping, runner or coverage checks change.
-The performance report and compiler benchmark are advisory. Qualification checks
+The performance report is advisory. Qualification checks
 the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
 `--tag TAG --expected-sha SHA` in place of `--github`.
@@ -137,7 +137,7 @@ See the testing guide for the checks and recovery.
    `python tools/check.py scan` must say `safe`: one line rated high makes every install ask,
    one rated critical blocks installs. What trips it: `.agents/skills/hermretro-dev-testing/references/install-scanner.md` (instruction verbs aimed at
    agent configuration file names: write "this guide" instead).
-4. **Linux and macOS, Apple Silicon and Intel.** Every change works on both. Locations come from
+4. **Linux (x64 and arm64) and macOS (Apple Silicon).** Every change works on both. Locations come from
    `backend/system/paths.py`; a call that exists on one system only gets a branch for the other in the same place.
 5. **One studio profile.** The plugin's tools, skills, hooks and prompt register only in the Hermes profile named
    `hermretro`; the page's chats go only there (`HERMRETRO_EVERY_PROFILE=1` in the gateway's environment lifts it

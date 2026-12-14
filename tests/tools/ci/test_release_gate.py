@@ -35,7 +35,7 @@ class ReleaseGate(unittest.TestCase):
         names = gate.required_release("fresh")
         self.assertIn("Audit / Dependency advisories", names)
         self.assertIn("Apple unit and engine", names)
-        self.assertIn("Intel unit 2/2", names)
+        self.assertIn("Apple / Broker acceptance (macos-latest)", names)
         self.assertIn("Compatibility / Newest Hermes (macos-latest)", names)
         self.assertIn("Installed studio", names)
         report = jobs(names)
@@ -90,7 +90,7 @@ class ReleaseGate(unittest.TestCase):
                 with self.subTest(key=key), self.assertRaises(ValueError):
                     evidence({**run, key: value})
 
-    def test_rehearsal_requires_the_selected_intel_jobs_and_no_prior_push(self):
+    def test_rehearsal_requires_apple_silicon_jobs_and_no_prior_push(self):
         env = {
             "APPLE": "fresh",
             "JOB_SHA": SHA,
@@ -103,33 +103,21 @@ class ReleaseGate(unittest.TestCase):
             patch.object(gate, "previous_checks") as previous,
         ):
 
-            def rehearse(compare, result):
-                outputs = {} if compare is None else {"compare": compare}
-                os.environ["RESULTS"] = json.dumps(
-                    {
-                        "revisions": {"result": "success", "outputs": outputs},
-                        "sequential": {"result": result},
-                    }
-                )
+            def rehearse(result):
+                os.environ["RESULTS"] = json.dumps({"apple": {"result": result}})
                 gate.ready(OLD, "123/merge", True)
 
-            fetch.return_value = jobs(gate.required_release("fresh"))
+            required = gate.required_release("fresh")
+            self.assertIn("Apple / Broker acceptance (macos-latest)", required)
+            self.assertIn("Apple unit and engine", required)
+            fetch.return_value = jobs(required)
             with self.assertRaisesRegex(ValueError, "missing required jobs"):
-                rehearse("false", "skipped")
-            fetch.return_value = jobs({gate.REHEARSAL + n for n in gate.required_release("fresh")})
-            rehearse("false", "skipped")
-            for decision, result in (
-                ("true", "success"),  # missing the actual job
-                ("true", "skipped"),
-                ("false", "success"),
-                ("false", "cancelled"),
-                (None, "skipped"),
-                ("unknown", "skipped"),
-            ):
-                with self.subTest(decision=decision, result=result), self.assertRaises(ValueError):
-                    rehearse(decision, result)
-            fetch.return_value = jobs({gate.REHEARSAL + n for n in gate.required_release("fresh", compare=True)})
-            rehearse("true", "success")
+                rehearse("success")
+            fetch.return_value = jobs({gate.REHEARSAL + n for n in required})
+            rehearse("success")
+            for result in ("skipped", "cancelled", "failure"):
+                with self.subTest(result=result), self.assertRaises(ValueError):
+                    rehearse(result)
             previous.assert_not_called()
 
     def test_only_the_previous_published_commit_can_be_the_upgrade_baseline(self):
@@ -146,12 +134,9 @@ class ReleaseGate(unittest.TestCase):
         linux = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("parts: ${{ toJSON(fromJSON(needs.gate.outputs.plan).parts) }}", linux)
         self.assertEqual(selection.impact.PARTS, gate.LINUX)
-        lines = (ROOT / ".github/workflows/release.yml").read_text().splitlines()
-        value = next(line.split("'", 2)[1] for line in lines if line.strip().startswith("parts:"))
-        self.assertEqual(json.loads(value), list(gate.INTEL))
-        self.assertCountEqual([part for group in gate.INTEL for part in group.split("+")], gate.LINUX)
-        for group in gate.INTEL:
-            self.assertEqual(group.split("+"), [part for part in gate.LINUX if part in group.split("+")])
+        release = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertNotIn("parts:", release)
+        self.assertIn('systems: \'["macos-latest"]\'', release)
 
 
 class Coverage(unittest.TestCase):
@@ -160,7 +145,7 @@ class Coverage(unittest.TestCase):
         report = dict(
             run="123",
             sha=SHA,
-            platform=["darwin", "x86_64"],
+            platform=["linux", "x86_64"],
             part="repeat",
             attempt=1,
             groups=["repeat"],
@@ -171,13 +156,13 @@ class Coverage(unittest.TestCase):
             patch.object(coverage_ids.subprocess, "check_output", return_value=json.dumps(manifest)) as read,
         ):
             with self.assertRaises(ValueError):
-                coverage_ids.validate(report, "macos-15-intel", "repeat", 1)
+                coverage_ids.validate(report, "ubuntu-latest", "repeat", 1)
             tested = coverage_ids.comparison_manifest()
             read.assert_called_once_with(["git", "cat-file", "blob", SHA + ":tools/ci/acceptance_ids.json"])
-            coverage_ids.validate(report, "macos-15-intel", "repeat", 1, manifest=tested)
+            coverage_ids.validate(report, "ubuntu-latest", "repeat", 1, manifest=tested)
             with self.assertRaises(ValueError):
                 coverage_ids.validate(
-                    dict(report, checks=[{"id": "S1"}]), "macos-15-intel", "repeat", 1, manifest=tested
+                    dict(report, checks=[{"id": "S1"}]), "ubuntu-latest", "repeat", 1, manifest=tested
                 )
             for invalid in ("null", "{}", json.dumps({**manifest, "repeat": []})):
                 read.return_value = invalid
@@ -188,20 +173,9 @@ class Coverage(unittest.TestCase):
                 self.assertIsNone(coverage_ids.comparison_manifest())
                 read.assert_not_called()
 
-    def test_retry_matches_only_the_exact_nested_intel_producer(self):
-        name = "Intel / Broker acceptance (macos-15-intel, repeat)"
-        job = dict(jobs([name])[0], started_at="start", completed_at="end")
-        duplicate = dict(job, name=gate.REHEARSAL + name)
-        history = {1: [job, duplicate], 2: [dict(duplicate, id=9)]}
-        self.assertEqual(
-            coverage_ids.producers(history, "macos-15-intel", ["repeat"], SHA, rehearsal=True), {"repeat": 1}
-        )
-        with self.assertRaises(ValueError):
-            coverage_ids.producers({1: [job]}, "macos-15-intel", ["repeat"], SHA, rehearsal=True)
-
     def test_common_setup_can_repeat_but_a_missing_check_or_different_machine_fails(self):
         def report(ids):
-            return {"sha": SHA, "platform": ["darwin", "x86_64"], "checks": [{"id": name} for name in ids]}
+            return {"sha": SHA, "platform": ["linux", "x86_64"], "checks": [{"id": name} for name in ids]}
 
         whole = report("abc")
         coverage_ids.compare(whole, [report("ab"), report("ac")])

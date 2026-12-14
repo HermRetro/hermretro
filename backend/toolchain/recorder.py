@@ -31,7 +31,7 @@ HASH = re.compile("[a-f0-9]{64}")
 
 
 def supported() -> bool:
-    return host.MACOS and host.native_arch() in ("arm64", "x64") and int(platform.mac_ver()[0].split(".")[0] or 0) >= 13
+    return host.MACOS and host.native_arch() == "arm64" and int(platform.mac_ver()[0].split(".")[0] or 0) >= 13
 
 
 def _pins() -> list[dict]:
@@ -47,8 +47,8 @@ def _pins() -> list[dict]:
             and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
             and pin["protocolVersion"] == 1
             and pin["minimumMacOS"] == "13.0"
-            and pin["architectures"] == ["arm64", "x86_64"]
-            and pin["archive"] == f"{NAME}-{version}-macos-universal.zip"
+            and pin["architectures"] == ["arm64"]
+            and pin["archive"] == f"{NAME}-{version}-macos-arm64.zip"
             and HASH.fullmatch(pin["sha256"])
             and HASH.fullmatch(pin["executableSHA256"])
         ):

@@ -15,7 +15,7 @@ Python: likely bugs, then one formatting for everyone, from .dev/py, made by pyt
 tests in jsdom), credentials (plugin credential policy), scan (credentials and
 Hermes's install scanner on exactly what a commit would ship: must be "safe"), acceptance
 (real engine, compiler and emulator; needs a toolchain: tools/ci/prepare_toolchain.py; --part author, compiler, repeat or play
-runs that part of it alone). --unit-part K/N runs one machine's part of the unit tests, where N machines share them.
+runs that part of it alone).
 
 Every failure ends with a line starting "FIX:". In GitHub Actions the results also go to the run summary.
 Options: --hermes-source DIR (a hermes-agent checkout for the scan; default $HERMES_SOURCE, then
@@ -114,13 +114,6 @@ CHECKS = {
 }
 
 
-def unit_part(text: str) -> tuple[int, int]:
-    number, _, count = text.partition("/")
-    if not (number.isdigit() and count.isdigit() and 1 <= int(number) <= int(count)):
-        raise argparse.ArgumentTypeError("K/N, with K from 1 to N")
-    return int(number), int(count)
-
-
 def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").strip().splitlines()[0])
     parser.add_argument(
@@ -135,7 +128,6 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
     parser.add_argument(
         "--part", action="append", default=[], help="acceptance: author, compiler, repeat or play (default all)"
     )
-    parser.add_argument("--unit-part", type=unit_part, metavar="K/N", help="unit: machine K's part, of N sharing them")
     parser.add_argument("--base", help="compare plan or affected with the merge base of REF (default origin/dev)")
     parser.add_argument("--json", action="store_true", help="print the plan as JSON")
     args = parser.parse_args(argv)
@@ -144,10 +136,8 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
         parser.error("--json requires plan")
     if args.base is not None and args.checks not in (["plan"], ["affected"]):
         parser.error("--base requires plan or affected")
-    if set(args.checks) & {"plan", "affected", *impact.FOCUS} and (
-        args.part or args.unit_part or len(args.checks) != 1
-    ):
-        parser.error("use one selector without --part or --unit-part")
+    if set(args.checks) & {"plan", "affected", *impact.FOCUS} and (args.part or len(args.checks) != 1):
+        parser.error("use one selector without --part")
     if args.bounded:
         check_args = (
             (["--strict"] if args.strict else [])
@@ -155,7 +145,6 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
             + ([f"--base={args.base}"] if args.base is not None else [])
             + (["--json"] if args.json else [])
             + [f"--part={part}" for part in args.part]
-            + (["--unit-part={}/{}".format(*args.unit_part)] if args.unit_part else [])
         )
         return check_resources.run_bounded(ROOT, check_args + args.checks)
     names = args.checks or ["fast"]

@@ -95,7 +95,6 @@ def rpc_status(ctx):
                     "root": str(paths.PLUGIN_ROOT),
                     "home": str(paths.hermretro_home()),
                 },
-                # Linux and macOS on arm64 or x64 are supported alike; Rosetta works but is slow.
                 "platform": _platform_report(),
                 "node": {
                     "found": node["found"],

@@ -13,7 +13,6 @@ from pathlib import Path
 
 SYSTEMS = {
     "ubuntu-latest": ["linux", "x86_64"],
-    "macos-15-intel": ["darwin", "x86_64"],
     "macos-latest": ["darwin", "arm64"],
 }
 GROUPS = ("author", "compiler", "repeat", "play")
@@ -66,19 +65,13 @@ def record(evidence: dict) -> dict:
     return report
 
 
-def producers(history, system, parts, sha, *, rehearsal=False):
+def producers(history, system, parts, sha):
     # A successful job copied into a later attempt has a new ID but the same execution interval.
     result = {}
     for part in parts:
-        prefix = (
-            "Sequential comparison" if part == "whole" else ("Intel" if system == "macos-15-intel" else "Integration")
-        )
+        prefix = "Sequential comparison" if part == "whole" else "Integration"
         suffix = "" if part == "whole" else f", {part}"
         name = f"{prefix} / Broker acceptance ({system}{suffix})"
-        if rehearsal:
-            from release_gate import REHEARSAL
-
-            name = REHEARSAL + name
         original = {}
         for number, jobs in sorted(history.items()):
             matches = [j for j in jobs if j["name"] == name]
@@ -134,7 +127,6 @@ def main(args: list[str]) -> None:
                 system,
                 sources,
                 os.environ["JOB_SHA"],
-                rehearsal=system == "macos-15-intel" and os.environ["GITHUB_EVENT_NAME"] == "pull_request",
             )
 
         manifest = comparison_manifest()

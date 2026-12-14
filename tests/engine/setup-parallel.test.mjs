@@ -34,6 +34,59 @@ async function fixture(t) {
   return { options, controller, root, stage };
 }
 
+async function previousMacSetup(t) {
+  const { root, options, stage } = await fixture(t);
+  const native = { ...options, platform: "darwin", arch: "arm64", components: ["emulator"], installComponent: stage };
+  const marker = { schemaVersion: 1, owner: "codex-gb-studio-setup" };
+  await writeFile(path.join(root, ".gb-studio-setup.json"), JSON.stringify(marker));
+  await mkdir(path.join(root, "receipts"));
+  const file = path.join(root, "receipts/uv.json");
+  const prior = { ...marker, id: "uv", ownedDestination: true, destination: path.join(root, "uv/darwin-x64") };
+  await writeFile(file, JSON.stringify(prior));
+  return { root, native, file, prior };
+}
+
+test("repair on Apple Silicon preserves the old Rosetta receipt and installs native uv", async t => {
+  const { root, native, file, prior } = await previousMacSetup(t);
+  const result = await applySetup(native);
+  assert.equal(result.status, "complete", JSON.stringify(result.components));
+  assert.equal(JSON.parse(await readFile(file)).destination, path.join(root, "uv/darwin-arm64"));
+  const saved = path.join(root, "quarantine", "uv-receipt-" + result.runId + ".json");
+  assert.deepEqual(JSON.parse(await readFile(saved)), prior);
+  assert.equal((await applySetup(native)).status, "complete");
+});
+
+test("a healthy emulator can skip uv after a Rosetta install", async t => {
+  const { native } = await previousMacSetup(t);
+  native.detect = async () => ({
+    components: ["python", "pyboy", "pillow"].map(id => ({ id, status: "ready" })),
+  });
+  native.installComponent = async () => assert.fail("no download needed");
+  const result = await applySetup(native);
+  assert.deepEqual(result.components.map(c => c.status), ["not-needed", "reused"]);
+});
+
+test("the Rosetta receipt grants no ownership of an occupied native destination", async t => {
+  const { root, native } = await previousMacSetup(t);
+  const folder = path.join(root, "uv/darwin-arm64");
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, "uv"), "unrelated");
+  const result = await applySetup(native);
+  assert.match(result.components[0].error.message, /unowned occupied/);
+  assert.equal(await readFile(path.join(folder, "uv"), "utf8"), "unrelated");
+});
+
+test("unrelated or unowned uv receipts still block setup", async t => {
+  const { root, native, file, prior } = await previousMacSetup(t);
+  for (const patch of [{ owner: "other" }, { id: "cli" }, { ownedDestination: false }, { destination: root }]) {
+    const value = { ...prior, ...patch };
+    await writeFile(file, JSON.stringify(value));
+    const result = await applySetup(native);
+    assert.match(result.components[0].error.message, /Invalid uv ownership/);
+    assert.deepEqual(JSON.parse(await readFile(file)), value);
+  }
+});
+
 for (const slow of ["uv", "gbdk"]) {
   test("both chains overlap and drain with " + slow + " finishing last", { timeout: 5000 }, async t => {
     const { options, stage, root } = await fixture(t);

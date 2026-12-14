@@ -31,6 +31,7 @@ await runScenarios([{
     await external()
     check('installation is discoverable only on External', () => assert.deepEqual(rows(), ['HermRetro Recorder: Install']))
     await enter('HermRetro Recorder')
+    check('the platform matches Recorder releases', () => assert.ok(rows().includes('Platform: macOS (Apple Silicon)')))
     await enter('Install')
     check('the exact version is confirmed before download', () => {
       assert.match(dialog().textContent, /Install HermRetro Recorder 1.0.0/)

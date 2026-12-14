@@ -134,6 +134,8 @@ def ignores_case(root: Path) -> bool:
 
 
 def unsupported_reason() -> str | None:
+    if MACOS and native_arch() != "arm64":
+        return "hermretro requires Apple Silicon on macOS. Intel Macs are not supported."
     if LINUX or MACOS:
         return None
     name = "Windows" if sys.platform.startswith(("win", "cygwin", "msys")) else platform.system() or sys.platform
@@ -259,11 +261,15 @@ def peer_credentials(sock: socket.socket) -> tuple[int | None, int | None]:
 
 @cache  # neither can change while the process runs
 def _sysctl_flag(name: str) -> bool:
-    try:
-        out = subprocess.run(["/usr/sbin/sysctl", "-n", name], capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return out.returncode == 0 and out.stdout.strip() == "1"
+    # Registration cannot launch processes, even when Hermes itself runs under Rosetta.
+    from ctypes import CDLL, byref, c_char_p, c_int, c_size_t, c_void_p, sizeof
+
+    read = CDLL(None).sysctlbyname
+    read.argtypes = [c_char_p, c_void_p, c_void_p, c_void_p, c_size_t]
+    read.restype = c_int
+    value = c_int()
+    size = c_size_t(sizeof(value))
+    return read(name.encode(), byref(value), byref(size), None, 0) == 0 and value.value == 1
 
 
 @cache
@@ -278,7 +284,7 @@ def native_arch() -> str:
     the Node.js and tools that run natively."""
     machine = platform.machine().lower()
     arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(machine, machine)
-    if arch == "x64" and (rosetta() or (MACOS and _sysctl_flag("hw.optional.arm64"))):
+    if MACOS and arch == "x64" and (rosetta() or _sysctl_flag("hw.optional.arm64")):
         return "arm64"
     return arch
 

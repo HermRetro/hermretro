@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 5c8aa2dd6c2de4df66a5f1626661f4374a567b7fb686069f86866a7b3e8cc0a7
- * body: sha256 b642d06dbb5b8882efd5f3bbe47cbffe25ce53ec1b4f01ecba61bf72ae71ea16
+ * sources: sha256 a1d5c88ea568f9259a09f339958e0bd6f997ebe131a48ee5bc34fb44f8e1aada
+ * body: sha256 fe8910dd1d4620f6695f6f646d3794214ffef2cf6667e01a16dd1f06ea9460f3
  */
 var ak=Object.defineProperty;var s=(e,t)=>ak(e,"name",{value:t,configurable:!0});import{atom as me,Button as j,Codicon as G,CopyButton as za,Dialog as ft,DialogContent as mt,DialogFooter as Bt,DialogHeader as ct,DialogTitle as dt,host as F,Input as Ua,ListRow as zf,MessageTextContent as di,
 PALETTE_AREA as Uf,randomUuid as Qn,ROUTES_AREA as jf,SandboxedFrame as qf,ScrollArea as Wf,SegmentedControl as $f,SIDEBAR_NAV_AREA as Hf,Tip as Rt,ToolsetConfigPanel as Yf,useQuery as ve,useQueryClient as Le,
@@ -4460,10 +4460,10 @@ rror",message:h.message}))}finally{c.current=!1,m===l.current&&(r(!1),u!=="prepa
 get(),route:u.route},d("status"),()=>{l.current=null}},[]),{plan:e,busy:n,review:o,run:d,cancel:s(()=>{n||i(null)},"cancel")}}s($1,"useRecorder");function UB({ctx:e}){let{plan:t,busy:n,review:r,run:o,
 cancel:i}=$1(),[l,c]=K(!1),d=t?.release&&If[t.state],u=t?.installed?.version??t?.release?.version,p=s(b=>{c(b),o("prepare")},"ask"),m=l?"Uninstall":r&&If[r.state],h=l?r?.installed:r?.release,g=m&&h&&a(
 Oo,{title:`${m} ${Df} ${h.version}?`,onCancel:i,actions:[{label:"Cancel",run:i,disabled:n},{label:n?"…":m,danger:l,disabled:n,run:s(()=>{o(l?"remove":"install",r)},"run")}]});return{rows:[u&&xn({id:"\
-version",label:"Version",value:u}),xn({id:"platform",label:"Platform",value:"macOS Universal"}),xn({id:"status",label:"Status",value:W1[t?.state]??"…"}),d&&Nt({id:"install",label:d,value:t.release.version,
-gap:!0,run:n?null:()=>p(!1)}),t?.installed&&Nt({id:"verify",label:"Verify",gap:!d,run:n?null:()=>{o("verify")}}),t?.installed&&Nt({id:"remove",label:"Uninstall",tone:"danger",run:n?null:()=>p(!0)}),Nt(
-{id:"github",label:"GitHub",run:s(()=>{e.os.openExternal(zB)},"run")})],dialog:g}}s(UB,"useRecorderRows");var jB={title:Df,useRows:UB};function qB(){let{plan:e}=$1(),t=e?.release&&If[e.state]||W1[e?.state]||
-"…";return{rows:[mo({id:"recorder",label:Df,value:t,screen:jB})]}}s(qB,"useRows");var H1={id:"external",label:"External",useRows:qB};var WB=["loading","choose","confirm"];function Of(e){I(()=>{e&&F.notify({kind:"error",message:e})},[e])}s(Of,"useNotifyError");function $B(){let e=Lo({checks:!1}),t=e.binding.current,n=t?.data.completed&&
+version",label:"Version",value:u}),xn({id:"platform",label:"Platform",value:"macOS (Apple Silicon)"}),xn({id:"status",label:"Status",value:W1[t?.state]??"…"}),d&&Nt({id:"install",label:d,value:t.release.
+version,gap:!0,run:n?null:()=>p(!1)}),t?.installed&&Nt({id:"verify",label:"Verify",gap:!d,run:n?null:()=>{o("verify")}}),t?.installed&&Nt({id:"remove",label:"Uninstall",tone:"danger",run:n?null:()=>p(
+!0)}),Nt({id:"github",label:"GitHub",run:s(()=>{e.os.openExternal(zB)},"run")})],dialog:g}}s(UB,"useRecorderRows");var jB={title:Df,useRows:UB};function qB(){let{plan:e}=$1(),t=e?.release&&If[e.state]||
+W1[e?.state]||"…";return{rows:[mo({id:"recorder",label:Df,value:t,screen:jB})]}}s(qB,"useRows");var H1={id:"external",label:"External",useRows:qB};var WB=["loading","choose","confirm"];function Of(e){I(()=>{e&&F.notify({kind:"error",message:e})},[e])}s(Of,"useNotifyError");function $B(){let e=Lo({checks:!1}),t=e.binding.current,n=t?.data.completed&&
 t.data.studio_route&&Ve(t),{catalog:r,busy:o,error:i,refresh:l,manage:c}=Xi(n?t:null);Of(e.error||i);let u=(n?r?.providers??[]:[]).filter(p=>p?.authenticated).map(p=>xn({id:`provider:${p.slug}`,label:p.
 name||p.slug,value:"Connected",tone:"good"}));if(!u.length){let m=i||e.error||t&&!n?"Unavailable":o||!n?"…":"None";u.push(xn({id:"providers",label:"Connected providers",value:m}))}return{start:u.length,
 rows:[...u,Nt({id:"manage",label:"Manage in Hermes",gap:!0,run:n?c:null}),Nt({id:"refresh",label:"Refresh models",value:o?"…":"",run:n&&!o?l:null})]}}s($B,"useProvidersRows");var HB={title:"Provider\

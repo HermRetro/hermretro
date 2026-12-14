@@ -34,7 +34,7 @@ applies only where its paths cover the file. Don't report:
 
 - A finding is about what the changed lines introduce. Older code is Pre-existing at most; don't ask for
   cleanup outside the change.
-- Linux and macOS, Apple Silicon and Intel, behave the same. A call that exists on one system only has its
+- Linux (x64 and arm64) and macOS (Apple Silicon) behave the same. A call that exists on one system only has its
   branch for the other in the same place, and locations come from `backend/system/paths.py`. Tests too: no
   file name that isn't UTF-8 (APFS refuses one), no path that exists on one system only.
 - Flag a change that leaves `AGENTS.md`, a skill, a README, a reference page or this folder saying something
