@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.broker import client
+from tests.support import PROXY
 
 
 class BrokerScope(unittest.TestCase):
@@ -76,3 +77,16 @@ class BrokerScope(unittest.TestCase):
             client.spawn_broker(Path(run), "node", deadline=0.05)
         scope.assert_called_once_with(mock.ANY, deadline=0.05)
         popen.assert_not_called()
+
+
+class ProxySettingsReachDownloads(unittest.TestCase):
+    def test_the_broker_gets_them(self):
+        with (
+            mock.patch.dict(os.environ, PROXY),
+            mock.patch.object(client.subprocess, "Popen") as popen,
+            mock.patch.object(client, "own_scope", return_value=[]),
+            tempfile.TemporaryDirectory() as run,
+        ):
+            client.spawn_broker(Path(run), "/usr/bin/node")
+        env = popen.call_args.kwargs["env"]
+        self.assertEqual({k: env.get(k) for k in PROXY}, PROXY)

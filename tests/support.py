@@ -8,6 +8,7 @@ import secrets
 import shutil
 import tempfile
 import time
+import unittest
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from unittest import mock
 from backend.hermes import api as hermes_api
 from backend.hermes import host as hermes_host
 from backend.game import direct_play, freshness
+from backend.setup.profile import studio_profile
 from backend.system import paths
 
 
@@ -95,6 +97,35 @@ def throwaway_deps(base: Path):
         stack.enter_context(mock.patch.object(paths, "DEPS_ROOT", cache))
         stack.enter_context(mock.patch.object(paths, "setup_root", lambda: cache / "toolchain"))
         yield cache
+
+
+CTX = mock.Mock(get_config=lambda key, default=None: default)
+PROXY = {
+    "HTTPS_PROXY": "http://proxy.example:3128",
+    "no_proxy": "localhost",
+    "NODE_EXTRA_CA_CERTS": "/etc/company-ca.pem",
+    "SSL_CERT_FILE": "/etc/company-ca.pem",
+}
+
+
+class HomeCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("HERMRETRO_")}
+        hermes_home = str(self.base / "hermes")
+        for patch in (
+            mock.patch.dict(
+                os.environ, {**clean, "HERMRETRO_HOME": str(self.base / "hr"), "HERMES_HOME": hermes_home}, clear=True
+            ),
+            throwaway_profile(self.base),
+            throwaway_deps(self.base / "hr"),
+            mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)),
+            # The profile report asks Hermes itself; these tests run without Hermes installed.
+            mock.patch.object(studio_profile, "describe", return_value={}),
+        ):
+            self.enterContext(patch)
 
 
 class FakeBrokerClient:
