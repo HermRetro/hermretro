@@ -151,6 +151,13 @@ class Impact(unittest.TestCase):
             self.write("tests/backend/" + module.replace(".", "/") + ".py")
             self.assertIn("tests.backend." + module, self.choice(name).modules)
 
+    def test_focused_groups_keep_the_tests_that_left_the_library(self):
+        self.write("tests/backend/__init__.py")
+        for group, module in (("capture", "device.test_flash_rules"), ("emulator", "benchmark.test_keep")):
+            self.write("tests/backend/" + module.split(".")[0] + "/__init__.py")
+            self.write("tests/backend/" + module.replace(".", "/") + ".py")
+            self.assertIn("tests.backend." + module, impact.select(self.root, set(), self.files, group).modules)
+
     def test_shared_player_changes_rebuild_the_shim_and_keep_player_tests(self):
         self.write("tests/engine/player-view.test.mjs")
         choice = self.choice("page/shared/player/keys.js", "player/frame-shim.js", "desktop/plugin.js")

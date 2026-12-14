@@ -48,6 +48,7 @@ GAMES = (
     "tests.backend.publish.",
     "tests.backend.contributions.",
     "tests.backend.device.",
+    "tests.backend.benchmark.test_keep",
 )
 PYTHON = {
     "skins": ("tests.backend.player.", "tests.backend.library.test_skins"),
@@ -67,9 +68,8 @@ PYTHON = {
         "tests.backend.player.test_capture",
         "tests.backend.broker.test_page_flash",
         "tests.backend.hermes.test_hardware",
-        "tests.backend.library.test_device",
         "tests.backend.device.test_device",
-        "tests.backend.library.test_flash",
+        "tests.backend.device.test_flash",
     ),
     "compiler": (
         "tests.engine.",
