@@ -142,7 +142,9 @@ See `engine/native/capture/README.md` for the separate two-build check, the gene
 (`node tests/engine/native-capture/benchmark.mjs smoke`, `suite` or `endurance`), offline encoder profiles
 (`node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs profile 60 8000000 auto`, optionally followed by `high`, `nv12` or `high-nv12`)
 and the manual Mac comparison.
-The comparison (`all` for shipped, Core Image and Accelerate) requires an interactive Hermes approval for each hardware action and stays out of tests and CI.
+By default the comparison (`all` for shipped, Core Image and Accelerate) asks for interactive Hermes approval
+for each hardware action. The [fixed Player 01 batch](../../../../engine/native/capture/README.md#one-approved-comparison-batch)
+uses one approval for up to 45 minutes. Both stay out of tests and CI.
 A C game's build runs a stand-in
 for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one
 would, steered by words in the sources; its picture tool runs a stand-in for `png2asset` (`png2asset-stand-in.mjs`),
