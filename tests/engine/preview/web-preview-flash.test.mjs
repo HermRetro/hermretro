@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { ChromaticService } from "../../../engine/src/device/chromatic.js";
 import { WebPreviewService } from "../../../engine/src/preview/web-preview.js";
 
-const REPO = new URL("../../", import.meta.url);
+const REPO = new URL("../../../", import.meta.url);
 const SCRIPTS = fileURLToPath(new URL("engine/src/web-annotations/", REPO));
 const ROM = "rom/hello-color.gbc";
 const LISTED = {

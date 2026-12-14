@@ -9,7 +9,7 @@ import { call, callAt, captureService, sharedPreview, steps, until } from "../na
 import { VIDEO } from "../native-capture-helper.mjs";
 
 const matches = expectedCopies(new URL("./native-capture-routes/", import.meta.url));
-const REPOSITORY = fileURLToPath(new URL("../../", import.meta.url));
+const REPOSITORY = fileURLToPath(new URL("../../../", import.meta.url));
 const CLIENT = "engine/src/device-capture/native-client.js";
 // Two of the view's artwork routes, each with the skin it must serve, written out so that a wrong mapping is seen.
 const ARTWORK = {

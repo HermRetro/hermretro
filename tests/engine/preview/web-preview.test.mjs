@@ -12,7 +12,7 @@ import { WebPreviewService } from "../../../engine/src/preview/web-preview.js";
 import { PreviewRecordingBroker } from "../../../engine/src/preview/web-preview-recording.js";
 import { copyStarter } from "../support.mjs";
 
-const REPO = new URL("../../", import.meta.url);
+const REPO = new URL("../../../", import.meta.url);
 const ROM = "rom/hello-color.gbc";
 
 /** A game's web export: the player hermretro ships for its demo, with the engine's hello-color ROM. */
