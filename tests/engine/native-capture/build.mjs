@@ -73,8 +73,8 @@ export async function inspector(folder) {
   const arch = process.arch === "arm64" ? "arm64" : "x86_64";
   await run("xcrun", ["swiftc", "-target", arch + "-apple-macosx13.0", "-parse-as-library", "-O", source, sync, reader, "-o", executable],
     { timeout: 90000 });
-  return async (filename, mode) => {
-    const { stdout } = await run(executable, [filename, mode], { timeout: 180000, maxBuffer: 65536 });
+  return async (filename, mode, signal) => {
+    const { stdout } = await run(executable, [filename, mode], { timeout: 180000, maxBuffer: 65536, signal });
     return JSON.parse(stdout);
   };
 }
