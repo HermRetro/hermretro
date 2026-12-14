@@ -204,6 +204,16 @@ final class Recording {
                 || (limited && (!movie.tracksAligned || drops.video + drops.audio + movie.skippedAudio > 0))
             result["state"] = partial ? "partial" : "complete"
             result["error"] = partial ? Failure.encoding.payload as Any : NSNull()
+            #if ACCELERATED_CAPTURE
+            // Keep a verified recovery file if the trial used a different renderer.
+            if !partial {
+                do { try movie.checkConversions() }
+                catch let failure as Failure {
+                    result["state"] = "partial"
+                    result["error"] = failure.payload
+                }
+            }
+            #endif
         } catch {
             result["state"] = "failed"
             result["error"] = Failure.encoding.payload

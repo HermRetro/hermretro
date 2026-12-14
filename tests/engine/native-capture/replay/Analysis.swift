@@ -36,6 +36,18 @@ struct Analysis {
         return indices
     }
 
+    // Read profile_idc from the SPS rather than trusting the requested profile.
+    private static func codec(_ format: CMFormatDescription) throws -> Int {
+        var bytes: UnsafePointer<UInt8>?
+        var size = 0
+        guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: 0,
+              parameterSetPointerOut: &bytes, parameterSetSizeOut: &size, parameterSetCountOut: nil,
+              nalUnitHeaderLengthOut: nil) == noErr, let bytes, size >= 4, bytes[0] & 31 == 7,
+              CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_FullRangeVideo)
+                as? Bool != true else { throw Failure.encoding }
+        return Int(bytes[1])
+    }
+
     func read(_ writer: ReplayRenderer, inspector: MovieRenderer) async throws -> Message {
         guard let track = try await asset.loadTracks(withMediaType: .video).first,
               let format = try await track.load(.formatDescriptions).first,
@@ -45,8 +57,15 @@ struct Analysis {
         var scenes = [String: Metrics]()
         var classes = ["sync": Metrics(), "nonSync": Metrics()]
         let reader = TrackReader(asset: asset)
-        let (sizes, keyframes) = try reader.videoPackets(track, expected: input.times.count)
+        let (sizes, keyframes, longest) = try reader.videoPackets(track, expected: input.times.count)
+        let codec = try Self.codec(format)
+        if let profile = writer.profile {
+            guard longest <= profile.interval, !profile.high || codec == 100 else {
+                throw Failure("REPLAY_PROFILE", "Unexpected H.264 profile or keyframe interval.")
+            }
+        }
         let sync = Set(keyframes)
+        var boundaries = PixelFidelity()
         var total = Metrics(), maxDelta = 0.0, last = -1.0
         let scale = try await track.load(.naturalTimeScale)
         guard scale > 0 else { throw Failure.encoding }
@@ -67,7 +86,7 @@ struct Analysis {
             scenes[scene]?.bytes += sizes[i]
             classes[kind]?.frames += 1
             classes[kind]?.bytes += sizes[i]
-            if writer.indices.contains(i) {
+            if writer.indices.contains(i) || writer.boundaries.contains(i) {
                 let reference = ReferencePixels(input, i)
                 try inspector.render(input.frame(i), into: scaled)
                 guard try ReplayRenderer.digest(scaled) == writer.digests[i] else {
@@ -76,18 +95,27 @@ struct Analysis {
                 var frame = PixelFidelity(), rendered = PixelFidelity()
                 try frame.measure(buffer, source: reference, index: i, rendered: scaled)
                 try rendered.measure(scaled, source: reference, index: i)
-                total.include(frame, rendered)
-                scenes[scene]?.include(frame, rendered)
-                classes[kind]?.include(frame, rendered)
+                if writer.boundaries.contains(i) { boundaries.include(frame) }
+                if writer.indices.contains(i) {
+                    total.include(frame, rendered)
+                    scenes[scene]?.include(frame, rendered)
+                    classes[kind]?.include(frame, rendered)
+                }
             }
         }
         guard decoded == input.times.count, total.sampled == writer.indices.count else { throw Failure.encoding }
-        try (inspector as? AccelerateRenderer)?.requireConversions(total.sampled)
+        try (inspector as? AccelerateRenderer)?.requireConversions(writer.indices.union(writer.boundaries).count)
         var result: Message = ["frameBytes": sizes, "keyframes": keyframes, "videoBytes": sizes.reduce(0,+),
                                "maxTimestampErrorMs": maxDelta*1000, "sampled": total.sampled,
                                "sampleIndices": writer.indices.sorted(), "frameClasses": classes.mapValues { $0.report },
                                "decoded": total.decoded.report, "rendered": total.rendered.report,
                                "scenes": scenes.mapValues { $0.report }]
+        result["profileIdc"] = codec
+        result["maxKeyframeGap"] = longest
+        if !writer.boundaries.isEmpty {
+            result["boundaryIndices"] = writer.boundaries.sorted()
+            result["boundaryDecoded"] = boundaries.report
+        }
         if writer.profile != nil {
             result["seek"] = try reader.seeks(track, settings: settings, times: times)
         }

@@ -140,6 +140,8 @@ final class Session {
             else { throw Failure.invalid }
             #if RECORD_REPLAY
             guard recordings.isEmpty, duration <= 60_000 else { throw Failure.invalid }
+            #endif
+            #if RECORD_REPLAY || ACCELERATED_CAPTURE
             let renderer = AccelerateRenderer()
             #else
             let renderer = CoreImageRenderer()

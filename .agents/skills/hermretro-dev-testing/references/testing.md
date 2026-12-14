@@ -136,13 +136,13 @@ Offline replay verifies irregular timestamps, sampled writer pixels, sync and no
 It rejects incomplete archives, retries after a failed encode and checks Capture Lab flash
 and tone offsets against generated stereo packets with known presentation times. On a Mac the three Swift
 test files run one at a time after the parallel checks and before acceptance.
-Each compiler invocation gets 90 seconds. The recording test builds four programs and gets five minutes.
+Each compiler invocation gets 90 seconds. The recording test builds both hardware variants, two synthetic helpers and the decoders and gets five minutes.
 The scaler, replay and other engine tests keep their two-minute limit.
 See `engine/native/capture/README.md` for the separate two-build check, the generated recording benchmark
 (`node tests/engine/native-capture/benchmark.mjs smoke`, `suite` or `endurance`), offline encoder profiles
-(`node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs profile 60 8000000 auto`)
+(`node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs profile 60 8000000 auto`, optionally followed by `high`, `nv12` or `high-nv12`)
 and the manual Mac comparison.
-The comparison requires an interactive Hermes approval for each hardware action and stays out of tests and CI.
+The comparison (`all` for shipped, Core Image and Accelerate) requires an interactive Hermes approval for each hardware action and stays out of tests and CI.
 A C game's build runs a stand-in
 for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one
 would, steered by words in the sources; its picture tool runs a stand-in for `png2asset` (`png2asset-stand-in.mjs`),

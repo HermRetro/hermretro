@@ -17,16 +17,30 @@ export async function withArchive(root, body) {
   }
 }
 
+// A recoverable movie or a clean size stop is useful, but cannot prove endurance.
+export function durationTrial(report, durationMs, paired, accelerated = false) {
+  const clip = report.recording;
+  const media = report.decoded;
+  const covers = (track) => track?.samples > 0 && Math.abs(track.startMs) <= 75 &&
+    Math.abs(track.endMs - durationMs) <= 75;
+  return Boolean(
+    Number.isSafeInteger(durationMs) && durationMs >= 1000 && durationMs <= 600000 &&
+    report.released && report.manualDisconnect === "disconnected" && report.file &&
+    !report.error && !report.lastError && !report.interrupted && !report.previewError && !report.statusError &&
+    clip?.state === "complete" && clip.reason === "duration" && clip.requestedDurationMs === durationMs &&
+    clip.droppedVideoSamples === 0 && clip.droppedAudioSamples === 0 &&
+    covers(media?.video) && media.video.samples === clip.videoSamples &&
+    (paired ? clip.audioSamples > 0 && covers(media.audio) && Math.abs(media.audioEndOffsetMs) <= 75
+      : clip.audioSamples === 0 && !media.audio) &&
+    (!accelerated || (media.rec709 === true && media.maxKeyframeGap > 0 && media.maxKeyframeGap <= 60))
+  );
+}
+
 export function replayCount(report, durationMs) {
   const clip = report.recording;
   if (
-    !report.released || report.manualDisconnect !== "disconnected" || report.error || report.lastError ||
-    report.interrupted || !report.file || !report.decoded?.audio || clip?.state !== "complete" ||
-    clip.reason !== "duration" || clip.requestedDurationMs !== durationMs ||
-    !Number.isSafeInteger(durationMs) || durationMs < 1000 || durationMs > 60000 ||
-    clip.droppedVideoSamples !== 0 || clip.droppedAudioSamples !== 0 ||
-    !Number.isSafeInteger(clip.videoSamples) || clip.videoSamples < 1 || clip.videoSamples > 3601 ||
-    report.decoded.video?.samples !== clip.videoSamples
+    !durationTrial(report, durationMs, true) || durationMs > 60000 ||
+    !Number.isSafeInteger(clip.videoSamples) || clip.videoSamples < 1 || clip.videoSamples > 3601
   ) throw Error("Replay requires a verified, complete paired recording and confirmed release.");
   return clip.videoSamples;
 }

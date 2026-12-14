@@ -75,9 +75,12 @@ After development setup on macOS with Xcode, run the following from the reposito
 HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests/engine/native-capture-swift.test.mjs
 ```
 
-This builds the hardware and synthetic helpers twice in different directories, checks both universal
+This builds both hardware variants and the standard synthetic helper twice in different directories, checks both universal
 slices and compares SHA-256 before testing the synthetic host slice. The ordinary macOS engine tests
-build the hardware, synthetic, benchmark and offline replay targets for the host. The manual comparison
+build both hardware variants, both synthetic sources, the benchmark and offline replay for the host.
+The accelerated hardware build links the Swift files in `macos/src`, `macos/accelerated` and
+`macos/hardware` with `ACCELERATED_CAPTURE`. It includes no replay archive or generated scenes.
+The matching synthetic test checks paired and silent packed input and an intentional fallback. The manual comparison
 also builds the instrumented hardware helper. Matching bytes establish repeatability
 only for this source and toolchain. Signing, cold builds across runners and actual device
 permissions still need separate qualification.
@@ -177,8 +180,21 @@ and `HERMES_RUNTIME_PY` to the absolute path of a Python that imports Hermes. Pr
 profile with hardware enabled. The regular Hermes home is refused. Each connection and recording requires
 a fresh Hermes approval. Use `video` for Video Only. The automated suite never launches the hardware target.
 
-The default run compares the pinned helper with a temporary build. For an interruption trial, append
-`candidate reconnect` or `shipped reconnect` to run just that helper. After the interruption, restore the
+The default run compares the pinned helper with the Core Image build. Append `accelerated` for
+the standalone Accelerate build or `all` for shipped, Core Image and Accelerate in sequence.
+Each run uses the same approvals. The standalone candidate accepts up to 600 seconds, keeps no
+raw archive and requests a maximum keyframe interval of 60. A conversion fallback or direct BGRA
+copy disqualifies that trial and preserves the verified movie as partial with conversion counts.
+The shipped helper and normal launch path remain unchanged.
+
+`durationVerified` requires release, a confirmed disconnect, a duration stop, zero reported drops,
+matching decoded video count and the requested track coverage within 75 ms. Accelerate also
+requires Rec. 709 tags and a verified maximum sync interval of 60 including the last group.
+A size stop, a partial clip and an interruption are separate recovery evidence. A verified duration
+does not establish quality, content, cadence or sync parity. Inspect those separately.
+
+For an interruption trial, append
+`accelerated reconnect`, `candidate reconnect` or `shipped reconnect` to run just that helper. After the interruption, restore the
 device and confirm readiness in the terminal for a fresh inventory and approval. A denial stops the action.
 Recovery requires a detected interruption, a new connection with verified video and any selected audio,
 and a confirmed disconnect. The original interruption code remains in the report.
@@ -251,7 +267,18 @@ node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.
 
 Choose a maximum keyframe interval of 30, 60 or 120 frames, a video target of 1,000,000 to
 8,000,000 bits per second and `auto` or `hardware`. The latter requires a hardware encoder.
-Automatic selection does not identify the encoder used. Only the offline test executable
+Automatic selection does not identify the encoder used.
+Optionally append `high`, `nv12` or `high-nv12` to request H.264 High profile, explicit video-range
+4:2:0 conversion or both. Omit the variant for the normal BGRA writer path. The NV12 trial checks
+both planes of each sampled frame against an independent Rec. 709 calculation. The digest covers
+the scaled RGB stage, so `decodeDelta` includes any subsequent NV12 conversion. Encoding resource
+measurements include these checks. Use paced trials for performance conclusions.
+
+The report reads `profileIdc` from the encoded H.264 sequence parameter set. High must be 100.
+`maxKeyframeGap` includes the tail through the end of the video. `boundaryDecoded` measures frames
+around 60, 180, 300 and subsequent midpoints separately from the rotating sample, using the same
+positions for every trial. A short clip may have no boundary samples.
+ Only the offline test executable
 accepts these settings. The benchmark generates a 14-second loop of seven scenes (840 frames
 at 320 × 288, 60 Hz, packed 4:2:2) in an anonymous file and replays it through both renderers.
 No device, audio or live preview participates. The private temporary directory is removed on exit.
