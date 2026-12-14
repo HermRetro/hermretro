@@ -44,7 +44,7 @@ def remix(root, commit, workers, registry):
     try:
         game = staging / "game"
         with (
-            steps.entered(install_swap.reserve(root, workers)),
+            steps.entered(game_workers.reserve(root, workers)),
             game_card.folder_lock(root),
         ):
             record = steps.record_of(root)

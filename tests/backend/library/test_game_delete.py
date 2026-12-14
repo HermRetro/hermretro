@@ -5,7 +5,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.library import delete_records
-from backend.catalog import layout, play
+from backend.catalog import layout, play, release
 from backend.catalog.install import install_locks, install_updates
 from backend.library.install import installs
 from backend.catalog.install.install_locks import SwapError, id_lock
@@ -34,6 +34,14 @@ class Everything(DeleteCase):
         self.assertIn(str(root), fence)  # assets' listener
         self.assertEqual(self.workers.held, [])  # the reservation is released
         self.assertEqual(self.steps, ["checking", "deleting"])
+
+    def test_its_contribution_ledger_goes_too(self):
+        game, root = make_library_game(self.home)
+        ledger = paths.library_dir() / release.CONTRIBUTIONS / f"{game}.json"
+        ledger.parent.mkdir(parents=True)
+        ledger.write_text("{}")
+        self.delete(game, root, "everything")
+        self.assertFalse(ledger.exists())
 
     def test_a_downloaded_game_goes_with_its_previous_version_and_update_entry(self):
         game, root = make_installed_game(self.home)
@@ -322,7 +330,7 @@ class Failures(DeleteCase):
     def test_a_failed_contribution_cleanup_still_notifies_the_other_listeners(self):
         game, root = make_library_game(self.home)
         with (
-            mock.patch.object(delete_records.records, "forget", side_effect=OSError),
+            mock.patch.object(delete_records, "_forget_contributions", side_effect=OSError),
             mock.patch.object(delete_records, "emit", return_value=0) as emit,
         ):
             self.refused("DELETE_UNFINISHED", game, root, "everything")

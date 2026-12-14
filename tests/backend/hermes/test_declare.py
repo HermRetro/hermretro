@@ -4,6 +4,215 @@ from backend.features import FEATURES
 from backend.hermes import declare
 
 
+RPCS = {
+    "asset",
+    "asset_info",
+    "asset_restore",
+    "assets",
+    "benchmark",
+    "benchmark_batch_delete",
+    "benchmark_compare",
+    "benchmark_cover",
+    "benchmark_export",
+    "benchmark_keep",
+    "benchmark_lineup_delete",
+    "benchmark_lineup_save",
+    "benchmark_play",
+    "benchmark_prompt_delete",
+    "benchmark_prompt_save",
+    "benchmark_rate",
+    "benchmark_run",
+    "benchmark_run_start",
+    "benchmark_run_stop",
+    "benchmark_runs",
+    "benchmark_setup_save",
+    "benchmark_timeline",
+    "benchmark_transcript",
+    "build",
+    "build_restore",
+    "builds",
+    "capture_image",
+    "captures",
+    "device_install",
+    "device_software",
+    "doctor",
+    "first_run",
+    "game_build_status",
+    "game_check_updates",
+    "game_contributions",
+    "game_delete",
+    "game_go_back",
+    "game_image",
+    "game_inspect",
+    "game_install",
+    "game_jobs",
+    "game_share",
+    "game_share_setup",
+    "game_thumb",
+    "game_update",
+    "game_updates",
+    "games",
+    "install",
+    "page_art",
+    "player",
+    "plugin_setting",
+    "presentations",
+    "releases",
+    "remove_tools",
+    "reset",
+    "reset_plan",
+    "skins_folder",
+    "status",
+    "studio_profile",
+}
+
+TOOLS = [
+    "chromatic_session_status",
+    "chromatic_project_discover",
+    "chromatic_project_select",
+    "chromatic_project_create",
+    "chromatic_project_create_blank",
+    "chromatic_project_inspect",
+    "chromatic_project_inventory",
+    "chromatic_project_refresh",
+    "chromatic_scene_create",
+    "chromatic_scene_update",
+    "chromatic_actor_create",
+    "chromatic_dialogue_update",
+    "chromatic_settings_update",
+    "chromatic_graphics_analyze",
+    "chromatic_graphics_reduce",
+    "chromatic_graphics_to_c",
+    "chromatic_web_build",
+    "chromatic_web_preview",
+    "chromatic_device_capture",
+    "chromatic_web_preview_close",
+    "chromatic_rom_build",
+    "chromatic_rom_inspect",
+    "chromatic_toolchain_prepare",
+    "chromatic_toolchain_doctor",
+    "chromatic_emulator_run",
+    "chromatic_emulator_replay",
+    "chromatic_emulator_step",
+    "chromatic_emulator_observe",
+    "chromatic_emulator_inspect",
+    "chromatic_emulator_audio",
+    "chromatic_emulator_status",
+    "chromatic_emulator_close",
+    "chromatic_emulator_review",
+    "chromatic_emulator_checkpoint",
+    "chromatic_emulator_recording",
+    "chromatic_emulator_clip",
+    "chromatic_emulator_debug",
+    "chromatic_tilemap_atlas_create",
+    "chromatic_tilemap_create",
+    "chromatic_tilemap_inspect",
+    "chromatic_tilemap_edit",
+    "chromatic_tilemap_compile",
+    "chromatic_scene_inspect",
+    "chromatic_scene_delete",
+    "chromatic_scene_apply",
+    "chromatic_actor_inspect",
+    "chromatic_actor_update",
+    "chromatic_actor_delete",
+    "chromatic_trigger_inspect",
+    "chromatic_trigger_create",
+    "chromatic_trigger_update",
+    "chromatic_trigger_delete",
+    "chromatic_asset_import",
+    "chromatic_asset_inspect",
+    "chromatic_music_compose",
+    "chromatic_asset_update",
+    "chromatic_asset_delete",
+    "chromatic_sprite_inspect",
+    "chromatic_sprite_edit",
+    "chromatic_sprite_preview",
+    "chromatic_sprite_contact_sheet",
+    "chromatic_palette_inspect",
+    "chromatic_palette_create",
+    "chromatic_palette_update",
+    "chromatic_palette_assign",
+    "chromatic_palette_paint",
+    "chromatic_graphics_analyze_scene",
+    "chromatic_graphics_preview_scene",
+    "chromatic_script_inspect",
+    "chromatic_script_edit",
+    "chromatic_script_transition",
+    "chromatic_event_describe",
+    "chromatic_variable_inspect",
+    "chromatic_variable_set",
+    "chromatic_variable_delete",
+    "chromatic_engine_field_inspect",
+    "chromatic_engine_field_update",
+    "chromatic_collision_inspect",
+    "chromatic_collision_edit",
+    "chromatic_dialogue_analyze",
+    "chromatic_dialogue_preview",
+    "chromatic_world_dependencies",
+    "chromatic_device",
+    "chromatic_setup",
+    "chromatic_flash",
+    "chromatic_play",
+    "chromatic_studio_device_cli",
+    "chromatic_present_game",
+    "chromatic_game_info",
+    "chromatic_playtest",
+    "chromatic_build_report",
+    "chromatic_plan_ask",
+    "chromatic_plan_review",
+    "chromatic_plan_progress",
+    "chromatic_game_publish",
+    "chromatic_game_contribute",
+]
+
+HOOKS = [
+    (
+        "pre_tool_call",
+        [
+            ("make_pre_tool_call", True),
+            ("make_pre_tool_call", True),
+            ("approve_device_cli_install", False),
+            ("approve_publish", False),
+            ("guard_game_record", False),
+            ("guard_plan_stage", False),
+        ],
+    ),
+    ("subagent_start", [("on_subagent_start", False), ("child_started", False)]),
+    ("subagent_stop", [("on_subagent_stop", False), ("child_stopped", False)]),
+    (
+        "post_tool_call",
+        [
+            ("observe", False),
+            ("keep_inspected_images", False),
+            ("snapshot_after_build", False),
+            ("record_tool_call", False),
+        ],
+    ),
+    ("post_compaction", [("compacted", False), ("follow_rotation", False)]),
+    ("pre_llm_call", [("build_context", False), ("make_chat_context", True)]),
+    ("post_llm_call", [("keep_delivered_images", False)]),
+]
+
+STUDIO_START = [
+    "refresh_studio_profile",
+    "start_install_review_cleanup",
+    "resume_deletions",
+]
+
+SECTIONS = ["hermretro.guide"]
+
+SKILLS = [
+    "c-game-development",
+    "deployment",
+    "game-development",
+    "game-planning",
+    "hermretro-game-uploading",
+    "pixel-art",
+    "rom-debugging",
+    "setup",
+]
+
+
 class Declarations(unittest.TestCase):
     def test_each_rpc_tool_and_hook_name_is_declared_once(self):
         found = declare.collect("backend", FEATURES)
@@ -37,3 +246,19 @@ class Declarations(unittest.TestCase):
         found = declare.collect("backend", FEATURES)
         owners = [function.__module__ for name, function, _ctx in found.hooks if name == "pre_tool_call"]
         self.assertLess(owners.index("backend.hermes.host"), owners.index("backend.setup.hooks"))
+
+    def test_what_hermes_gets_registered_stays_the_same(self):
+        found = declare.collect("backend", FEATURES)
+        self.assertEqual({name for name, _factory in found.rpcs}, RPCS)
+        self.assertEqual([tool.name for tool in found.tools], TOOLS)
+        hooks = [
+            (
+                name,
+                [(function.__name__, needs_ctx) for hook, function, needs_ctx in found.hooks if hook == name],
+            )
+            for name in found.hook_names()
+        ]
+        self.assertEqual(hooks, HOOKS)
+        self.assertEqual([start.__name__ for start in found.studio_start], STUDIO_START)
+        self.assertEqual([name for name, _text, _options in found.sections], SECTIONS)
+        self.assertEqual([name for name, _path in found.skills], SKILLS)

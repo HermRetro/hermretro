@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend.assets import versions
+from backend.catalog import project
 from backend.hermes import host
 from backend.history import moved, rpcs as history
 from backend.library.install import install_swap
@@ -223,6 +224,7 @@ class KeepBothAfterUpdate(unittest.TestCase):
             "history": history,
             "asset_versions": versions,
             "install_swap": install_swap,
+            "project": project,
         }
         self.enterContext(mock.patch.object(update_inside, "module", side_effect=loaded.__getitem__))
 

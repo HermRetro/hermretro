@@ -5,10 +5,10 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.library import hooks as library_hooks
+from backend.library.workflow import hooks as workflow_hooks
 from backend.catalog import plan_stages
 from backend.library.workflow import stage_tools
-from backend.library import rpcs as library_rpcs
+from backend.library.workflow import build_rpcs
 from tests.support import isolated_home
 
 PROFILE = "/profiles/studio"
@@ -27,12 +27,12 @@ class PlanKind(unittest.TestCase):
     def setUp(self):
         isolated_home(self)
         self.enterContext(mock.patch.object(hermes_host, "profile_identity", lambda: PROFILE))
-        build = library_rpcs.rpc_build(mock.Mock(get_config=lambda key, default=None: key == "flag_custom_games"))
+        build = build_rpcs.rpc_build(mock.Mock(get_config=lambda key, default=None: key == "flag_custom_games"))
         self.assertTrue(build({"action": "start", "stored": CHAT, "plan": True})["ok"])
         self.assertEqual(hermes_host.registry().binding_for(PROFILE, [CHAT])[1]["kind"], "gbdk")
 
     def blocked(self, tool):
-        answer = library_hooks.guard_plan_stage(tool_name=tool, conversation_id=CHAT, session_id=CHAT)
+        answer = workflow_hooks.guard_plan_stage(tool_name=tool, conversation_id=CHAT, session_id=CHAT)
         return answer["message"] if answer else None
 
     def test_a_waiting_review_holds_a_c_games_writing_tools_as_it_holds_gb_studios(self):

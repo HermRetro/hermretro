@@ -133,14 +133,6 @@ def summary(data):
     return result
 
 
-def forget(identifier):
-    if catalog.project.valid_id(identifier):
-        path = directory() / (identifier + ".json")
-        if path.exists():
-            with file_lock(path.with_suffix(".lock")):
-                path.unlink(missing_ok=True)
-
-
 def roots():
     for path in directory().glob("*.json"):
         try:

@@ -218,6 +218,12 @@ already granted. Leave Capture Lab cycling automatically. Run this command in th
 HERMES_INTERACTIVE=1 node --import ./tests/engine/register.mjs tools/engine/compare_capture.mjs 01 batch
 ```
 
+To request missing macOS permissions first, append `--request-permissions` to `01 batch` in a local
+Mac Terminal window. This optional preflight checks each helper while disconnected. Only undecided
+camera or microphone permissions can prompt. macOS can remember the answers outside the temporary
+profile. A denial or access that does not survive relaunch stops the run before the Hermes dialog.
+The preflight never connects or records. The batch uses the same verified builds throughout.
+
 After building, one interactive Hermes approval covers nine clips. Each round runs the shipped helper,
 Core Image and Accelerate in that order. The rounds are 45 seconds with paired USB audio, 45 seconds
 video only and 600 seconds with paired USB audio. The driver checks the profile and USB instance before

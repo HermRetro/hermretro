@@ -6,10 +6,10 @@ from ... import catalog
 from ...catalog import game_card, install_build, install_locks, release
 from ...hermes import host
 from .. import game_workers
-from ..install import projects
+from ..install import baseline, projects
 from ..jobs import JobError
 from ..publish import publish_copy, reviews
-from . import adoption, baseline, changes, github, monitor, records, sync
+from . import adoption, changes, github, monitor, records, sync
 
 
 def scope(root, session):
