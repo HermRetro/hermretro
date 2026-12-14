@@ -1,5 +1,5 @@
 import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
-import { ProviderNotice } from './composer/provider-notice.js'
+import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
 import { newGameDraft } from './new-game-draft.js'
 
 // The two ways to start, as the backend tells the agent (backend/library/rpcs.py build context): keep the words in step.

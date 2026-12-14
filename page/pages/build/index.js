@@ -5,7 +5,7 @@ import { BUILD_CSS, BUILD_GLASS_CSS, BUILD_RESPONSIVE_CSS, HEADER_CSS } from './
 import { Build } from './build-entry.js'
 import { watchBuildChats } from './chat/events.js'
 import { forgetDeletedChats, injectBuildDraft } from './chat/store.js'
-import { registerDrafts } from './new-game-draft.js'
+import { registerDrafts } from './new-game/new-game-draft.js'
 import { COMPOSER_CSS, MENTIONS_CSS } from './composer/composer.css.js'
 import { PLAN_CSS } from './plan/plan.css.js'
 import { INLINE_PLAYER_CSS, PLAYTEST_CSS } from './player/player.css.js'

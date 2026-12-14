@@ -10,7 +10,7 @@ await (async () => {
   const { historyItems } = await import('#pages/build/chat/history.js')
   const { reduceChat } = await import('#pages/build/chat/reducer.js')
   const { buildHistory, deriveTurns } = await import('#pages/build/transcript/turns.js')
-  const { snapshotFor } = await import('#pages/build/build-snapshots.js')
+  const { snapshotFor } = await import('#pages/build/header/build-snapshots.js')
 
   const rom = 'chromatic_rom_build'
   const deferred = { name: 'tool_call', args: { calls: [{ name: rom, arguments: {} }] } }

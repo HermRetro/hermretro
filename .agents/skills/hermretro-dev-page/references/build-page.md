@@ -267,7 +267,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   Under the form, the games being worked on (those with a Build conversation, and New Game chats
   still being set up) stand as cartridges on the level's floor: waiting for an answer first, then the
   newest; each opens its chat, and a last "+N · All games" tile opens the games menu
-  (`page/pages/build/cart-shelf.js`). The shelf hides in a short window; the level only keeps the
+  (`page/pages/build/new-game/cart-shelf.js`). The shelf hides in a short window; the level only keeps the
   ground under it flat.
 - **Assets as they land.** Images a step made or looked at (`image_path`, result images,
   `assetPath`/`outputPath`, each `imported` asset of a several-asset `asset_import`, `vision_analyze`'s

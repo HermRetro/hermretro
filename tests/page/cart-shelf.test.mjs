@@ -4,7 +4,7 @@ import { registerAliases } from './aliases.mjs'
 
 registerAliases()
 const { JSDOM } = await import('jsdom')
-const { labelNote, shelfFit, shelfOrder } = await import('../../page/pages/build/cart-shelf.js')
+const { labelNote, shelfFit, shelfOrder } = await import('../../page/pages/build/new-game/cart-shelf.js')
 const { BUILD_CSS, BUILD_GLASS_CSS } = await import('../../page/pages/build/build.css.js')
 const { World } = await import('../../page/backgrounds/platformer/world.js')
 const { T } = await import('../../page/backgrounds/platformer/physics.js')
