@@ -49,7 +49,9 @@ test("movie cleanup after a child timeout preserves sibling evidence and allows 
   await writeFile(evidence, "retained");
   await assert.rejects(withMovies(root, async (env) => {
     await writeFile(path.join(env.HERMRETRO_MOVIE_DIR, "partial.mp4"), "partial");
-    execFileSync(process.execPath, ["-e", "require('node:fs').watch('.', () => {})"], { cwd: env.HERMRETRO_MOVIE_DIR, timeout: 200 });
+    execFileSync(process.execPath, ["-e", "require('node:fs').watch('.', () => {})"], {
+      cwd: env.HERMRETRO_MOVIE_DIR, timeout: 200,
+    });
   }), { code: "ETIMEDOUT" });
   assert.deepEqual(await readdir(root), ["recording.mp4"]);
   await withMovies(root, async (env) => {
@@ -75,15 +77,6 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
     await withArchive(root, async (file) => {
       const run = (...args) => invoke(file, ...args);
       await run("--fixture");
-      await withMovies(root, async (env) => {
-        const result = await inspectMovie(executable, ["12", "1000"], env, file, (child) => {
-          assert.deepEqual(child.spawnargs, [executable, "12", "1000"]);
-          child.kill("SIGKILL");
-        });
-        assert.deepEqual(result.exit, [null, "SIGKILL"]);
-        assert.equal((await readdir(env.HERMRETRO_MOVIE_DIR)).length, 1);
-      });
-      assert.deepEqual(await readdir(root), ["offline"]);
       await assert.rejects(run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
       await assert.rejects(run("12", "1000", "60", "0", "auto"), /Replay failed/);
       await assert.rejects(run("12", "1000", "60", "8000000", "other"), /Replay failed/);
@@ -97,6 +90,15 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       await assert.rejects(run("12", "1000"), /ACCELERATE_COVERAGE.*Accelerated 11, fallback 1/);
       assert.deepEqual(await readdir(root), ["offline"]);
       await file.write(luma, 0, 1, last);
+      await withMovies(root, async (env) => {
+        const result = await inspectMovie(executable, ["12", "1000"], env, file, (child) => {
+          assert.deepEqual(child.spawnargs, [executable, "12", "1000"]);
+          child.kill("SIGKILL");
+        });
+        assert.deepEqual(result.exit, [null, "SIGKILL"]);
+        assert.equal((await readdir(env.HERMRETRO_MOVIE_DIR)).length, 1);
+      });
+      assert.deepEqual(await readdir(root), ["offline"]);
       const result = JSON.parse(await run("12", "1000"));
       assert.equal(result.profile, undefined);
       for (const trial of [result.accelerate, result.coreImage]) {

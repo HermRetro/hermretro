@@ -60,10 +60,10 @@ export async function replay(root, durationMs, compare) {
       return NativeHelperProcess.attach(child, onEvent);
     });
     const count = replayCount(report, durationMs);
-    await withMovies(root, async (env) => {
+    await withMovies(root, async (movieEnv) => {
       await verifyExecutable(offline.executable, offline.sha256);
       const output = execFileSync(offline.executable, [String(count), String(durationMs)], {
-        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", ...env },
+        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", ...movieEnv },
         stdio: ["ignore", "pipe", "inherit", file.fd], timeout: 600000, maxBuffer: 1024 * 1024,
       });
       const result = JSON.parse(output);

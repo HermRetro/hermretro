@@ -38,7 +38,7 @@ test("size and fidelity deltas require matching complete recordings", () => {
   assert.throws(() => compare([base, candidate, candidate]));
 });
 
-test("integer scaling preserves every pixel and row padding", { skip: process.platform !== "darwin" }, async () => {
+test("integer scaling preserves pixels and padding and verification cleans up its movie", { skip: process.platform !== "darwin" }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "hr-scaler-"));
   try {
     const { executable } = await build(path.join(root, "build"), false, "benchmark");
@@ -51,7 +51,7 @@ test("integer scaling preserves every pixel and row padding", { skip: process.pl
       }), /MOVIE_DIRECTORY/);
     }
     await withMovies(root, async (env) => {
-      const result = await inspectMovie(executable, ["--verify"], env, null, async () => {});
+      const result = await inspectMovie(executable, ["--verify"], env);
       assert.deepEqual(result.exit, [0, null], result.errors);
       assert.deepEqual(await readdir(env.HERMRETRO_MOVIE_DIR), []);
     });

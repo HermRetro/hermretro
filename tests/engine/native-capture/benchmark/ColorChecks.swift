@@ -3,11 +3,7 @@ import CoreImage
 import CryptoKit
 
 enum ColorChecks {
-    static func checkMovie() async throws {
-        try await withTemporaryMovie { url in try await checkMovie(at: url) }
-    }
-
-    private static func checkMovie(at url: URL) async throws {
+    static func checkMovie(at url: URL) async throws {
         var hash = SHA256()
         let frame = try Source(scene: .palette, width: 320, yuv: true).make(0, hash: &hash)
         let renderer = AccelerateRenderer()

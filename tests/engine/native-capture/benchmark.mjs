@@ -57,9 +57,9 @@ export function compare(reports) {
 async function profile(root, options) {
   const { withArchive } = await import("../../../tools/engine/replay_capture.mjs");
   const { executable } = await build(path.join(root, "build"), false, "replay");
-  return withArchive(root, (file) => withMovies(root, (env) => {
+  return withArchive(root, (file) => withMovies(root, (movieEnv) => {
     const output = execFileSync(executable, ["--mixed", ...options], {
-      stdio: ["ignore", "pipe", "inherit", file.fd], env: { ...env, PATH: "/usr/bin:/bin" },
+      stdio: ["ignore", "pipe", "inherit", file.fd], env: { ...movieEnv, PATH: "/usr/bin:/bin" },
       timeout: 180000, maxBuffer: 1024 * 1024,
     });
     return JSON.parse(output);

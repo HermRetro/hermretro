@@ -15,7 +15,7 @@ export async function inspectMovie(executable, args, env, file, inspect) {
   });
   const done = once(child, "close");
   const errors = [];
-  let seen = 0;
+  let seen = false;
   try {
     for await (const line of createInterface({ input: child.stderr })) {
       if (line !== "movie ready") {
@@ -26,8 +26,8 @@ export async function inspectMovie(executable, args, env, file, inspect) {
       assert.equal(movies.length, 1);
       const movie = path.join(folder, movies[0]);
       assert.equal((await readFile(movie)).toString("ascii", 4, 8), "ftyp");
-      seen++;
-      await inspect(child, movie);
+      seen = true;
+      await inspect?.(child, movie);
       if (!child.killed) child.stdin.write("\n");
     }
   } finally {
@@ -35,5 +35,5 @@ export async function inspectMovie(executable, args, env, file, inspect) {
     await done;
   }
   assert.ok(seen, errors.join("\n") || "No finished movie observed");
-  return { exit: await done, errors: errors.join("\n"), seen };
+  return { exit: await done, errors: errors.join("\n") };
 }
