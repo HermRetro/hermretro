@@ -33,7 +33,7 @@ menu, Escape closes the right-click menu, then the library list, then the menu. 
   opens it on the Build page, which gives it one. Such a chat may still make a new project or open one the library
   does not have, and becomes that game's conversation in the same locked step that registers it (`upsert(claim=…)`,
   from the broker's `observe`); one that lost that race to another chat has its worker closed again
-  (`confirm_selection`). Paths are read as the engine reads them (`catalog.ownership.engine_path`: `..` first, then links), and
+  (`confirm_selection`). Paths are read as the engine reads them (`game.ownership.engine_path`: `..` first, then links), and
   the game is the deepest library folder holding the path. Every call that changes or runs a project
   (`guard_ownership`) is refused unless the open project is this chat's own game, so a chat that stopped editing a
   game (or whose worker restarted) cannot keep changing it, and a path argument (`WRITE_PATH_KEYS`) into a game inside

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from backend.catalog import layout, release
+from backend.game import layout, release
 from tests.backend.install.swap_fixture import SwapCase, files_everywhere
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -17,7 +17,7 @@ import json, os, sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from unittest import mock
-from backend.catalog import layout
+from backend.game import layout
 from backend.install.gateway import install_swap
 from backend.library.gateway import announce
 root, staged, stop, kind = Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], sys.argv[5]

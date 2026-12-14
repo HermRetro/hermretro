@@ -10,13 +10,15 @@ from .snapshots import game_dir
 
 
 def _game_identity(root: Path) -> str | None:
-    # A gateway registered before the catalog split still has the released library and paths loaded.
-    # Importing the new catalog there can fail before either history listener registers.
+    # A gateway registered before the catalog split still has the released library and paths loaded, and one
+    # registered before catalog became game still has catalog loaded. Importing the new game there can fail.
     if hasattr(rpcs, "library"):
         return rpcs.library.game_identity(root)
-    from .. import catalog
+    if hasattr(rpcs, "catalog"):
+        return rpcs.catalog.layout.game_identity(root)
+    from .. import game
 
-    return catalog.layout.game_identity(root)
+    return game.layout.game_identity(root)
 
 
 @on("library.game_moved")

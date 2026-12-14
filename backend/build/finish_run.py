@@ -12,7 +12,7 @@ import re
 import stat
 from pathlib import Path
 
-from ..catalog import project
+from ..game import project
 
 # Where the engine puts a recording whose run names no outputPath.
 RECORDINGS = Path("artifacts", "playtests")

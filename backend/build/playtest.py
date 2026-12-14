@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import finish_run, plan_checks
-from ..catalog import game_card, layout, project
+from ..game import game_card, layout, project
 
 STATE_FILE = "playtest.json"
 FRAMES = ("match", "ignore")

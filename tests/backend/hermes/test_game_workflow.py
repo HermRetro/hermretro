@@ -11,7 +11,7 @@ from unittest import mock
 from backend.hermes import workflow
 from backend.hermes import host as hermes_host
 from backend.hermes import results
-from backend.catalog import game_card
+from backend.game import game_card
 from backend.build import plan_stages
 from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import tools as library_tools

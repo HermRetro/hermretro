@@ -25,7 +25,7 @@ function expectedDigest(files) {
   return sha256(`hermretro\0export-sources\0v1\0${lines.join("")}`);
 }
 
-test("the sources digest has the library's fixed value (backend/catalog/freshness.py digest_from)", () => {
+test("the sources digest has the library's fixed value (backend/game/freshness.py digest_from)", () => {
   const files = [
     { path: "src/é.c", sha256: sha256("int e;") },
     { path: "gbdk.json", sha256: sha256("{}") },

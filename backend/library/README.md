@@ -3,7 +3,7 @@
 The studio's game library. Its root half, which the broker loads, is the registry of games (`games.py`, stored by
 `store.py`), what the broker records of a game's calls and builds (`observe.py`, `build_record.py`), the shelf's
 entries (`shelf.py`) and the Build conversation's binding (`bindings.py`). The Games page, the game tools, jobs, game
-workers and Delete need Hermes and sit in `gateway/`. One game on disk is [the catalog](../catalog/README.md).
+workers and Delete need Hermes and sit in `gateway/`. One game on disk is [game](../game/README.md).
 
 ## What it adds
 
@@ -23,7 +23,7 @@ workers and Delete need Hermes and sit in `gateway/`. One game on disk is [the c
   `patch` (`gateway/file_guard.py`) from writing into a game's `.hermretro/` (wherever a link takes it), into a library
   game's folder from any chat but that game's own conversation, and into a game without its source
   (`ownership.editable`: an install without its source). The game is the deepest library folder holding the path,
-  matched by file-system identity (`backend/catalog/ownership.py`); `..` is read both by spelling and through links; a
+  matched by file-system identity (`backend/game/ownership.py`); `..` is read both by spelling and through links; a
   patch is read with Hermes's V4A grammar, a delete or move by its directory entry. Relative and `~` paths are refused
   (Hermes reads them against the chat's own working folder, which is not plugin API), and so is every write while
   `games.json` cannot be read. A terminal command is not parsed, so a shell command is not checked.
@@ -43,7 +43,7 @@ reset), what the broker observes (`SELECTORS`), the Build binding (`bindings`, w
 `answered_with_ctx`, `bad`, `broadcast`, `game_param`, `game_root`, `registered_root`, `request_id`, `started`), the
 errors (`DeleteError`, `InstallError`, `JobError`), `game_context`, and the modules `announce`, `delete_rpcs`,
 `deletion`, `game_workers` and `jobs`, each with its own `__all__`.
-One game's files and records come from [the catalog](../catalog/README.md#front-door).
+One game's files and records come from [game](../game/README.md#front-door).
 Benchmark storage and chat policy come from [runs](../runs/README.md).
 
 ## Tests

@@ -20,7 +20,7 @@ from pathlib import Path
 from .. import runs
 from ..system import capture_staging
 from . import finish_run
-from ..catalog import layout, play, project
+from ..game import layout, play, project
 from ..install import install_locks
 
 __all__ = ["prune"]

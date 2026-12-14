@@ -12,7 +12,7 @@ import os
 from contextlib import nullcontext
 from pathlib import Path
 
-from ... import catalog
+from ... import game
 from ...hermes import host
 from ...system import events, trash
 from ...system.locks import history_lock
@@ -20,7 +20,7 @@ from ...system.capture_lock import capture_changes
 from ...system.capture_staging import cancel_copies, directory_identity
 from . import delete_chats, delete_records
 from ...install import install_locks, install_previous, install_stage
-from ...catalog import layout, ownership, play, release
+from ...game import layout, ownership, play, release
 from .game_workers import reserve
 
 __all__ = ["delete"]
@@ -66,7 +66,7 @@ def paths_for(root: Path, part: str, slot: Path | None) -> list[Path]:
     elif part == "game":
         moved = [root / name for name in (*layout.GAME_ROMS, *layout.DEBUG_FOLDERS, "build/web")]
     else:
-        moved = [*catalog.descriptors.project_files(root), *(root / name for name in layout.source_folders(root))]
+        moved = [*game.descriptors.project_files(root), *(root / name for name in layout.source_folders(root))]
         moved.append(root / layout.STATE_DIR / layout.BASE_ARCHIVE)
     return [path for path in (*([slot] if slot else []), *moved) if os.path.lexists(path)]
 

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog.descriptors import project_file
+from backend.game.descriptors import project_file
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import report_tools
 from backend.library.gateway import tools as library_tools

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ..install import install_archive
 from ..publish import publish_github
-from ..catalog import game_card, release
+from ..game import game_card, release
 from ..install.gateway import baseline
 from ..library.gateway import JobError
 from ..publish.gateway import publish_git, publish_scan, reviews

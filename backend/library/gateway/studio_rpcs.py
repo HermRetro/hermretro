@@ -13,7 +13,7 @@ from pathlib import Path
 from ...hermes import api, host
 from . import jobs
 from .. import shelf
-from ...catalog import valid_id
+from ...game import valid_id
 from .jobs import InstallError
 
 REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,80}$")

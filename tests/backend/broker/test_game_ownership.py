@@ -9,7 +9,7 @@ from backend.broker.broker import Denied, Lane
 from backend.broker.engine import EngineError
 from backend.broker.lane import canonical_hash
 from backend import toolchain
-from backend.catalog import project
+from backend.game import project
 from backend.library import games
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_project

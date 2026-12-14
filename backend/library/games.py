@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from .. import runs
-from ..catalog import layout, ownership, project, release, saves, shelf_reads, thumbnails
+from ..game import layout, ownership, project, release, saves, shelf_reads, thumbnails
 from ..install import install_updates
 from . import (
     bindings,

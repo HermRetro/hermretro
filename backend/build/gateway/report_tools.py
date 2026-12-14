@@ -8,7 +8,7 @@ from pathlib import Path
 from ... import runs
 from ...hermes import host
 from ...hermes.declare import Tool
-from ...catalog import game_id
+from ...game import game_id
 from .. import finish_run, pipeline, plan_checks, playtest, recordings
 from .report_plan import plan_problems, playtest_problems
 from ...library.gateway import announce

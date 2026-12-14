@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urljoin, urlsplit
 
 from backend.hermes import host
-from backend.catalog import direct_play
+from backend.game import direct_play
 from backend.library import games, shelf
 from backend.library.gateway import rpcs as library_rpcs
 from backend.player import http_response, rpcs, server as player_server

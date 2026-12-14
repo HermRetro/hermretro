@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from backend.broker.broker import Lane
-from backend.catalog import DIRECT_PLAYER_RECEIPT, freshness, project
+from backend.game import DIRECT_PLAYER_RECEIPT, freshness, project
 from backend.library import games
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import direct_receipt, isolated_home, make_project

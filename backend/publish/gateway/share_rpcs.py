@@ -5,7 +5,7 @@ import shlex
 from ...hermes import host
 from ...hermes.declare import rpc
 from .. import github_setup, publish_github
-from ...catalog import licence
+from ...game import licence
 from ...library.gateway import jobs
 from ...library.gateway import answered, bad, game_param, game_root, request_id, started
 from . import export_game, publish_game, publish_tools, reviews

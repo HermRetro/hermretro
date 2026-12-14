@@ -3,9 +3,9 @@
 import hashlib
 import zipfile
 
-from ... import catalog
+from ... import game
 from .. import install_archive, install_check, install_git, install_github, install_source
-from ...catalog import layout, release
+from ...game import layout, release
 from ...system.safe_io import FileTooLarge, read_nofollow
 from ...library.gateway import JobError
 from ...publish.gateway import publish_git, publish_scan
@@ -19,7 +19,7 @@ def names(root):
     return [
         p
         for p in release.files(root, source=True)
-        if ("/" in p or catalog.descriptors.is_project_name(p) or p == "cover.png")
+        if ("/" in p or game.descriptors.is_project_name(p) or p == "cover.png")
         and not p.startswith("build/")
         and not p.lower().endswith((".sav", ".gb", ".gbc", ".srm", ".state", ".ram"))
     ]
@@ -38,7 +38,7 @@ def capture(root):
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
         for name in names(root):
             archive.writestr("source/" + name, content(root, name))
-    return catalog.file_sha256(path)
+    return game.file_sha256(path)
 
 
 def original(root, record, folder, login=None):

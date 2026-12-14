@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ...hermes import host
 from ...hermes.declare import on_studio_start
-from ...catalog import release
+from ...game import release
 from . import reviews
 
 PUBLISH_TOOL = "chromatic_game_publish"

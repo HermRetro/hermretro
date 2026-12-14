@@ -10,11 +10,11 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import game_card, layout
+from backend.game import game_card, layout
 from backend.library import build_record
 from backend.publish.gateway import package, publish_copy, publish_git, publish_tools
 from backend.publish import publish_github
-from backend.catalog.project import file_sha256
+from backend.game.project import file_sha256
 from tests.support import git, isolated_home, make_library_game, make_rom, recorded_build
 
 CHAT = "chat-publish"

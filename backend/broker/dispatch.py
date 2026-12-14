@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from .. import catalog, library, toolchain
+from .. import game, library, toolchain
 from . import leases
 from .engine import EngineError
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection, take_build_meta
@@ -37,13 +37,13 @@ def selects_project(tool: str, arguments: dict) -> bool:
 
 
 def game_rom_arguments(root: str, arguments: dict) -> dict:
-    """A project build writes the game's one ROM (``catalog.project.canonical_rom``) from the game's own project file (its
+    """A project build writes the game's one ROM (``game.project.canonical_rom``) from the game's own project file (its
     ``.gbsproj`` or ``gbdk.json``): its ``outputPath`` is set here, and a build naming another ROM or another project
     file is refused, so ``build/`` never collects ROMs nobody knows to be the game."""
-    rom = catalog.project.canonical_rom(Path(root))
+    rom = game.project.canonical_rom(Path(root))
     if "sourcePath" in arguments:
         return standalone_rom_arguments(root, arguments)
-    descriptor = catalog.game_project_file(Path(root))
+    descriptor = game.game_project_file(Path(root))
     for key, wanted, retry in (
         ("outputPath", Path(root, rom), f"Every build of a hermretro game writes its one ROM, {rom}."),
         ("projectPath", descriptor, "A hermretro game builds only from its own project file."),
@@ -60,10 +60,10 @@ def standalone_rom_arguments(root: str, arguments: dict) -> dict:
     stem = Path(str(arguments["sourcePath"])).stem
     default = f"build/{stem}.{'gbc' if arguments.get('colorMode') in ('gbc', 'gbc-only') else 'gb'}"
     output = arguments.get("outputPath", default)
-    if any(_same_path(Path(root), output, Path(root, catalog.project.ROM_STEM + suffix)) for suffix in (".gb", ".gbc")):
+    if any(_same_path(Path(root), output, Path(root, game.project.ROM_STEM + suffix)) for suffix in (".gb", ".gbc")):
         raise Denied(
             "ROM_PATH",
-            f"{catalog.project.ROM_STEM}.gb and .gbc are the game's ROM. Give the standalone C build another outputPath.",
+            f"{game.project.ROM_STEM}.gb and .gbc are the game's ROM. Give the standalone C build another outputPath.",
         )
     return arguments
 
@@ -262,7 +262,7 @@ class CallDispatcher:
         # What a build reads, before it starts: the library pairs the ROM with these sources only if they still
         # are when it ends.
         sources_before = (
-            catalog.freshness.source_digest(Path(lane.selected_root))
+            game.freshness.source_digest(Path(lane.selected_root))
             if tool == "rom_build" and lane.selected_root
             else None
         )
@@ -273,11 +273,11 @@ class CallDispatcher:
                 )
                 if tool in ("flash", "device"):  # the flash receipts the Games page's Install dialog reads
                     broker.device_flash.receipts.note_device_call(lane, tool, arguments, result, started)
-                game = lane.selected_root or lane.engine_workspace
-                if leases.is_lease_conflict(result) and game:
+                folder = lane.selected_root or lane.engine_workspace
+                if leases.is_lease_conflict(result) and folder:
                     # The engine refused before starting anything. If the lease's owner is provably
                     # gone (killed without releasing it), clear it and run the call once more.
-                    reclaimed = leases.reclaim_stale(game, broker.controller.own_process_groups())
+                    reclaimed = leases.reclaim_stale(folder, broker.controller.own_process_groups())
                     broker.trace(event="stale_lease_check", **reclaimed, **base)
                     if reclaimed.get("cleared"):
                         result = engine.call_tool(
@@ -334,7 +334,7 @@ class CallDispatcher:
             and policy.get("live_player")
             and not delegated
             and "sourcePath" not in arguments
-            and not (lane.selected_root and catalog.play.plays_in_shell(Path(lane.selected_root)))
+            and not (lane.selected_root and game.play.plays_in_shell(Path(lane.selected_root)))
             and not result.get("isError")
             and (result.get("structuredContent") or {}).get("success") is not False
         )

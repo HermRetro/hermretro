@@ -107,7 +107,7 @@ part.
     - `result.json`: `state`, `ended`, `seconds`, and from Hermes's receipt `outcome`, `ending`, `error`, the model
       and provider as served, `tokens`, `calls`, `cost { usd, status }`; `tools { name: count }` and `tool_errors`
       counted from `events.jsonl`; `game { folder, title, rom }`, the game found by the library's rule for a project
-      file of either kind (`catalog.game_project_file`: its `.gbsproj`, else its `gbdk.json`), and `kind` beside the
+      file of either kind (`game.game_project_file`: its `.gbsproj`, else its `gbdk.json`), and `kind` beside the
       cost: the batch's kind when the run made a game, null when it made none. A value Hermes did not report is
       `null`, never zero; `recorded: false` marks a run that ended without a receipt's result.
     - `events.jsonl`: `{ at, id, tool, status, seconds }` per tool call (no arguments, no results).

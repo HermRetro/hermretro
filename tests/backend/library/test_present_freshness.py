@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import freshness, project
+from backend.game import freshness, project
 from backend.library import games
 from backend.library.gateway import tools as library_tools
 from backend.system import paths

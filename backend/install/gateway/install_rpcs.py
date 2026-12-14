@@ -11,7 +11,7 @@ from ...system import paths
 from ...library.gateway import delete_rpcs, deletion, game_workers, jobs
 from .. import install_git, install_github, install_locks, install_source, install_stage, install_updates
 from ...publish import publish_github
-from ...catalog import game_card, layout, valid_id
+from ...game import game_card, layout, valid_id
 from . import (
     import_files,
     install_conflict,

@@ -19,7 +19,7 @@ import stat
 from pathlib import Path
 
 from ...install import install_check, install_git
-from ...catalog import layout
+from ...game import layout
 
 __all__ = ["decode", "line_findings", "read", "scan"]
 

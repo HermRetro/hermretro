@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 from backend.hermes import host
-from backend.catalog import freshness, game_card, project
+from backend.game import freshness, game_card, project
 from tests.support import make_library_game, isolated_home
 
 

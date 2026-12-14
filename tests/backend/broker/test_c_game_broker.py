@@ -10,7 +10,7 @@ from unittest import mock
 from backend.broker.broker import Denied, Lane, game_rom_arguments
 from backend.broker.lane import canonical_descriptor, canonical_hash
 from backend.hermes import host
-from backend.catalog import BUILD_SOURCES, file_sha256, freshness, release
+from backend.game import BUILD_SOURCES, file_sha256, freshness, release
 from backend.install import install_build
 from backend.system import paths
 from tests.backend.broker.bare import EngineStub, bare_broker

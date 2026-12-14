@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from .. import catalog
+from .. import game
 from ..hermes import host
 from ..hermes.declare import rpc
 from .project_files import project_images
@@ -219,7 +219,7 @@ def rpc_asset_info(ctx):
                 "kind": kind,
                 "versions": versions,
             }
-            if not frames and real == catalog.game_card.cover_path(root).resolve():
+            if not frames and real == game.game_card.cover_path(root).resolve():
                 answer["kind"] = "cover"
             if frames or kind not in ("sprite", "background"):
                 return answer
@@ -317,7 +317,7 @@ def rpc_assets(ctx):
                 return {"ok": False, "code": "NO_GAME", "error": "Only a game in your library can be listed."}
             items = []
             truncated = False
-            cover = catalog.game_card.cover_path(root)
+            cover = game.game_card.cover_path(root)
             if cover.is_file():
                 real_cover = cover.resolve()
                 cover_owner = owners.image_root(real_cover)

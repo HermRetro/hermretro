@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import catalog, toolchain
+from .. import game, toolchain
 from ..system import node_discovery, paths
 from .engine import EngineError, EngineProcess, sanitized_environment
 
@@ -38,7 +38,7 @@ def canonical_descriptor(root: str | None, descriptor: str) -> str | None:
     if (
         os.path.dirname(resolved) == root
         and os.path.isfile(resolved)
-        and catalog.descriptors.is_project_file(Path(resolved))
+        and game.descriptors.is_project_file(Path(resolved))
     ):
         return resolved
     return None
@@ -50,8 +50,8 @@ def take_build_meta(result: dict) -> tuple[dict | None, str | None]:
     meta = result.get("_meta")
     if not isinstance(meta, dict):
         return None, None
-    receipt = meta.pop(catalog.DIRECT_PLAYER_RECEIPT, None)
-    sources = meta.pop(catalog.BUILD_SOURCES, None)
+    receipt = meta.pop(game.DIRECT_PLAYER_RECEIPT, None)
+    sources = meta.pop(game.BUILD_SOURCES, None)
     if not meta:
         del result["_meta"]
     return receipt, sources if isinstance(sources, str) else None
@@ -312,7 +312,7 @@ class LaneManager:
             try:
                 entry = broker.games.entry_for(str(root)) or {}
                 build = entry.get("lastBuild") or {}
-                if build.get("directPlayer") == receipt and catalog.direct_play.playable(root, build):
+                if build.get("directPlayer") == receipt and game.direct_play.playable(root, build):
                     broker.trace(event="player_direct", owner_key=lane.key)
                     return {"ready": True, "mode": "direct"}
             except OSError:
@@ -367,7 +367,7 @@ class LaneManager:
                     recorded = (broker.games.entry_for(str(root)) or {}).get("lastWebExport")
                 except OSError:
                     pass
-            if not catalog.freshness.plays_game_rom(root, recorded):
+            if not game.freshness.plays_game_rom(root, recorded):
                 broker.trace(event="player_plays_another_rom", owner_key=lane.key)
                 return {"ready": False, "error": "The playable copy was made, but it does not play this build's ROM."}
         return {"ready": True, "url": url, "first": previous is None, "moved": moved}

@@ -8,7 +8,7 @@ import stat
 import zipfile
 from pathlib import Path
 
-from ..catalog import cartridge, game_card
+from ..game import cartridge, game_card
 from . import install_check, install_git
 from .install_source import Source, SourceError
 

@@ -4,7 +4,7 @@
 import unittest
 
 from backend.hermes import contracts, host
-from backend.catalog import release
+from backend.game import release
 from tests.support import isolated_home, make_library_game, registered_hook
 
 

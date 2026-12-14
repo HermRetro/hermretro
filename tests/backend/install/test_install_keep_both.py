@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import game_card, layout, play, release
+from backend.game import game_card, layout, play, release
 from backend.install.gateway import install_swap
 from backend.install.gateway.install_swap import SwapError
 from backend.library.gateway import announce

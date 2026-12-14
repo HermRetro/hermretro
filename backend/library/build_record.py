@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from ..system import paths
-from ..catalog import game_card, layout, project
+from ..game import game_card, layout, project
 
 # The GB Studio file the toolchain's setup patches so a build's save signature is repeatable (its receipt names it).
 SAVE_SIGNATURE_SOURCE = "src/lib/compiler/compileData.ts"

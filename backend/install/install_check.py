@@ -10,7 +10,7 @@ import os
 import stat
 from pathlib import Path
 
-from ..catalog import cartridge, descriptors, game_card, game_cover, layout, project
+from ..game import cartridge, descriptors, game_card, game_cover, layout, project
 
 __all__ = ["MAX_FILES", "MAX_TOTAL_BYTES", "check", "take_payload"]
 

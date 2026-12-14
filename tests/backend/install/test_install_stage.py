@@ -10,7 +10,7 @@ from unittest import mock
 
 from backend.install import install_check, install_git, install_stage
 from backend.install.gateway import installs
-from backend.catalog import release
+from backend.game import release
 from backend.setup.reset import parts as reset
 from backend.system import paths
 from tests.backend.install.test_installs import Base

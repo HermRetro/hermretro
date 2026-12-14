@@ -3,7 +3,7 @@ import os
 import shutil
 from pathlib import Path
 
-from backend.catalog import release
+from backend.game import release
 from tests.backend.install.test_installs import Base
 from tests.support import commit_all, make_game_repo
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
-from .. import catalog
+from .. import game
 
 DirectoryId = tuple[int, int]
 FileStamp = tuple[int, int, int, int, int]
@@ -84,7 +84,7 @@ def _check_project_marker(fd: int) -> None:
     try:
         with os.scandir(scan_fd) as entries:
             for entry in entries:
-                if catalog.descriptors.is_project_name(entry.name) and (
+                if game.descriptors.is_project_name(entry.name) and (
                     entry.is_file(follow_symlinks=False) or entry.is_symlink()
                 ):
                     raise OSError("now part of another game")

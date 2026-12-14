@@ -10,12 +10,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend import catalog, library
+from backend import game, library
 from backend.broker.broker import Denied
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
 from backend.build.gateway import build_rpcs
-from backend.catalog.project import game_kind
+from backend.game.project import game_kind
 from backend.system import paths
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_c_game, make_library_game, make_project, registered_hook
@@ -222,7 +222,7 @@ class NewGameKind(BrokerCase):
             with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": flags}):
                 for kind, (_id, root) in games.items():
                     with self.subTest(flags=flags, kind=kind):
-                        project = catalog.game_project_file(root)
+                        project = game.game_project_file(root)
                         self.assertTrue(self.call(chats[kind], "project_select", {"projectPath": str(project)})["ok"])
                         self.assertTrue(self.call(chats[kind], "rom_build")["ok"])
                         self.assertTrue(self.call(chats[kind], *EDITS[kind])["ok"])

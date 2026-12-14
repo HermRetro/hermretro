@@ -19,7 +19,7 @@ from ...system.capture_lock import capture_changes
 from ...system.events import listeners_ready
 from ...library.gateway import announce
 from .. import SwapError, install_locks, install_previous
-from ...catalog import game_card, layout, licence, play
+from ...game import game_card, layout, licence, play
 from .install_carry import RECORDS, carry, undo
 
 __all__ = ["replace"]

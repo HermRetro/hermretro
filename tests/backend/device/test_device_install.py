@@ -7,7 +7,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.device.gateway import device_rpcs
-from backend.catalog import layout
+from backend.game import layout
 from tests.support import isolated_home, make_installed_game, make_rom
 
 
