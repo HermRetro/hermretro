@@ -174,7 +174,7 @@ def area(name):
         return "skins"
     if name.startswith(("player/web/", "page/frame/", "page/shared/player/")):
         return "player"
-    if name.startswith(("page/backgrounds/", "page/core/background")):
+    if name.startswith(("page/backgrounds/", "page/core/background.js", "page/app/background-layer.js")):
         return "backgrounds"
     if name in ("README.md", "AGENTS.md", "CONTRIBUTING.md") or (
         name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")

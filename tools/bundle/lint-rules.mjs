@@ -72,8 +72,7 @@ const why = {
   backgroundPick: 'pages choose a background by its id (core/background.js), so a page never depends on how one is drawn'
 }
 
-function throughDoor(spec, to, root, node, folder, reason) {
-  const door = `#${folder}/index.js`
+function throughDoor(spec, to, root, node, folder, reason, door = `#${folder}/index.js`) {
   const names = node.specifiers?.filter(item => item.type === 'ImportSpecifier' || item.type === 'ExportSpecifier').map(item => (item.imported ?? item.local).name) ?? []
   const exported = frontDoorNames(root, folder)
   const fixable = names.length && names.length === (node.specifiers?.length ?? 0) && names.every(name => exported.has(name))
@@ -120,8 +119,10 @@ function problem(file, spec, root, node) {
     return { message: `imports '${spec}': ${why.shared}. Fix: move this module up into #core/ (plumbing), an area or the page that uses it, or take what it needs as a prop.` }
   }
 
-  if (dest.layer === 'area' && from.area !== dest.area && spec !== `#areas/${dest.area}/index.js`) {
-    return throughDoor(spec, to, root, node, `areas/${dest.area}`, why.area)
+  const areaDoor = from.layer === 'entry' ? `./areas/${dest.area}/index.js` : `#areas/${dest.area}/index.js`
+
+  if (dest.layer === 'area' && from.area !== dest.area && spec !== areaDoor) {
+    return throughDoor(spec, to, root, node, `areas/${dest.area}`, why.area, areaDoor)
   }
 
   if (from.layer === 'page') {

@@ -28,7 +28,8 @@ test('a forbidden import across layers is reported, an allowed one is not', { sk
     ['page/pages/build/probe.js', '#areas/models/index.js', 0],
     ['page/app/probe.js', '#areas/player/stage.js', 1],
     ['page/app/probe.js', '#areas/player/index.js', 0],
-    ['page/index.js', '#areas/setup/route.js', 1],
+    ['page/index.js', './areas/setup/first-run/route.js', 1],
+    ['page/index.js', './areas/setup/index.js', 0],
     ['page/areas/setup/probe.js', '#areas/models/names.js', 1],
     ['page/areas/setup/probe.js', '#areas/models/index.js', 0],
     ['page/areas/setup/probe.js', '#areas/setup/first-run/route.js', 0],
@@ -50,9 +51,10 @@ test('a forbidden import across layers is reported, an allowed one is not', { sk
 })
 
 test("an import past an area's door is fixed to the door when the door exports every name", { skip: !eslint }, () => {
-  const fixed = spec => new eslint.Linter({ cwd: ROOT }).verifyAndFix(`import { modelName } from '${spec}'\n`, config, { filename: path.join(ROOT, 'page/pages/build/probe.js') }).output
+  const fixed = (file, spec) => new eslint.Linter({ cwd: ROOT }).verifyAndFix(`import { modelName } from '${spec}'\n`, config, { filename: path.join(ROOT, file) }).output
 
-  assert.equal(fixed('#areas/models/names.js'), "import { modelName } from '#areas/models/index.js'\n")
+  assert.equal(fixed('page/pages/build/probe.js', '#areas/models/names.js'), "import { modelName } from '#areas/models/index.js'\n")
+  assert.equal(fixed('page/index.js', './areas/models/names.js'), "import { modelName } from './areas/models/index.js'\n")
 })
 
 test('every top-level folder of page/ has a layer', { skip: !eslint }, () => {
