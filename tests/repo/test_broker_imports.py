@@ -1,6 +1,6 @@
 """The broker runs as `python -m backend.broker` with no Hermes on the path, so everything it can import is the
 standard library or backend modules that are standard-library only themselves: never backend.hermes, a feature's
-Hermes-side modules (rpcs.py, tools.py, hooks.py, listeners.py) or events."""
+Hermes-side modules (its gateway/, rpcs.py, tools.py, hooks.py, listeners.py) or events."""
 
 import ast
 import os
@@ -93,9 +93,13 @@ class BrokerImports(unittest.TestCase):
             "of the modules the broker imports",
         )
         self.assertEqual(
-            sorted(name for name in seen if name.rpartition(".")[2] in HERMES_SIDE or name.endswith("_rpcs")),
+            sorted(
+                name
+                for name in seen
+                if name.rpartition(".")[2] in HERMES_SIDE or name.endswith("_rpcs") or ".gateway" in name
+            ),
             [],
-            "the broker must not import a feature's rpcs.py, tools.py, hooks.py or listeners.py\nFIX: "
+            "the broker must not import a feature's gateway/, rpcs.py, tools.py, hooks.py or listeners.py\nFIX: "
             "import the feature's front door (backend.<feature>), and keep that front door stdlib-only",
         )
         self.assertNotIn(

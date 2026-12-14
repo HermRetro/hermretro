@@ -16,7 +16,8 @@ from backend.assets import versions
 from backend.catalog import project
 from backend.hermes import host
 from backend.history import moved, rpcs as history
-from backend.library.install import install_swap
+from backend.install.gateway import install_swap
+from backend.library.gateway import announce
 from backend.system import paths
 from tests.support import commit_all, git, isolated_home
 
@@ -236,7 +237,7 @@ class KeepBothAfterUpdate(unittest.TestCase):
 
     def test_an_unregistered_asset_listener_is_detected_even_when_emit_reports_success(self):
         with (
-            mock.patch.object(install_swap, "emit", return_value=0),
+            mock.patch.object(announce, "emit", return_value=0),
             self.assertRaisesRegex(SystemExit, "lost its image versions"),
         ):
             update_inside._check_keep_both()

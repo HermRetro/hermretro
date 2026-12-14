@@ -32,8 +32,8 @@ Control op `test_build {root, approval?}` (`backend/broker/installed.py`, client
 
 ## Downloaded games
 
-Handled in `backend/library/install/install_rpcs.py` ([Installing a game from a link](../../../../backend/library/README.md#installing-a-game-from-a-link) and
-[Updating, going back and the update check](../../../../backend/library/README.md#updating-going-back-and-the-update-check)). Params are checked first: `BAD_PARAMS`, `BAD_MODE`, `BAD_CHOICE`,
+Handled in `backend/install/gateway/install_rpcs.py` ([Installing a game from a link](../../../../backend/install/README.md#installing-a-game-from-a-link) and
+[Updating, going back and the update check](../../../../backend/install/README.md#updating-going-back-and-the-update-check)). Params are checked first: `BAD_PARAMS`, `BAD_MODE`, `BAD_CHOICE`,
 `BAD_COMMIT`; an unknown or missing game is `NO_GAME`. A new Go back request can also return `GAME_BUSY` during
 replacement or `CHANGED` when the game at the registered path has changed. A choice (`take_theirs`, `keep_both`) is sent with the `expect`
 its `needsChoice` gave. An install's `conflict` is `{ choice: "rename", holder, title? }` or `{ choice: "overwrite",
@@ -93,7 +93,7 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
 
 ## Delete
 
-`game_delete` (`backend/library/delete_rpcs.py`, the logic `backend/library/deletion.py`), studio profile only.
+`game_delete` (`backend/library/gateway/delete_rpcs.py`, the logic `backend/library/gateway/deletion.py`), studio profile only.
 - **`plan`** (synchronous, read only): `{ ok, choices: [{ part, ok, code? }], trash: { ok, code?, error? },
   chats: [{ profile, ids, targets }], kept: [{ profile, ids, targets }], busy, revision }`. `part` is `everything` (My games,
   a downloaded game alone) or `game`, `source` and `everything` (downloaded with its source); a choice that cannot run
@@ -112,7 +112,7 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
 
 ## Install on Chromatic
 
-`device_install` (`backend/library/device_rpcs.py`; the broker's control op `page_flash`, `backend/broker/page_flash.py`),
+`device_install` (`backend/device/gateway/device_rpcs.py`; the broker's control op `page_flash`, `backend/broker/page_flash.py`),
 studio profile only, every action synchronous, `hardware_enabled` read from its own RPC's profile:
 - `{ action: "prepare", game }` checks the ROM before offering setup, then gives the [device software preview](setup.md#device_software). No device access.
 - `{ action: "devices", game }` → `{ ok, session, devices: [{ choice, player, location }], conflicts, unmatched,

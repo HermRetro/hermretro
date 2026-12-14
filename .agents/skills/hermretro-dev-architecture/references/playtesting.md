@@ -5,7 +5,7 @@
 ## The test plan, replayed (`chromatic_playtest`)
 
 A check of `docs/game/TEST-PLAN.md` can be bound to a recorded attempt; `chromatic_playtest` replays every bound check
-whose recording is in the game on the game's ROM as it is now (`backend/catalog/playtest.py`, `backend/library/workflow/playtest_run.py`, `backend/library/workflow/playtest_tools.py`). It calls the
+whose recording is in the game on the game's ROM as it is now (`backend/catalog/playtest.py`, `backend/build/gateway/playtest_run.py`, `backend/build/gateway/playtest_tools.py`). It calls the
 engine as the chat (`host.engine_call`, so the chat's state follows the replays), never touches a device, and is the
 main conversation's: a subagent's call is refused (`PARENT_ONLY`) before anything is read from the engine or written.
 Every answer, a refusal included, keeps the note after a compaction first as `hermretroContext` and the broker's

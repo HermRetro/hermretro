@@ -13,7 +13,7 @@ from backend.catalog import game_cover
 from backend.hermes import host as hermes_host
 from tests.support import isolated_home, record_build, throwaway_profile
 from tests.support import COVER, encode_png, make_project
-from backend.library import tools as library_tools
+from backend.library.gateway import tools as library_tools
 
 GOOD = {
     "title": "Space Game",

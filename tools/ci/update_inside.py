@@ -88,7 +88,11 @@ LAYOUTS = {
     "fingerprint": (".backend.system.fingerprint", ".backend.system.paths"),
     "client": (".backend.broker.client",),
     "host": (".backend.hermes.host",),
-    "install_swap": (".backend.library.install.install_swap", ".backend.library.install_swap"),
+    "install_swap": (
+        ".backend.install.gateway.install_swap",
+        ".backend.library.install.install_swap",
+        ".backend.library.install_swap",
+    ),
     "project": (".backend.catalog.project", ".backend.library.project"),
     "asset_versions": (".backend.assets.versions",),
     "history": (".backend.history.rpcs",),

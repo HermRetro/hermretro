@@ -90,7 +90,7 @@ def publish(suite, client, root: Path) -> tuple[str | None, str | None]:
     checks run there against the library's record of the build. The copy's files go to a local repository."""
     from backend.hermes import host
     from backend.catalog import game_card, layout
-    from backend.library.publish import package, publish_copy
+    from backend.publish.gateway import package, publish_copy
 
     complete_card(root)
     (root / "README.md").write_text("# Dot\n\nSteer the dot with the D-pad.\n")
@@ -143,8 +143,8 @@ def publish(suite, client, root: Path) -> tuple[str | None, str | None]:
 def install(suite, client, link: str, published: str) -> None:
     from backend.hermes import host
     from backend.catalog import game_card, release
-    from backend.library import game_workers
-    from backend.library.install import installs
+    from backend.library.gateway import game_workers
+    from backend.install.gateway import installs
     from backend.system import paths
 
     registry, workers = host.registry(), game_workers.BrokerWorkers()

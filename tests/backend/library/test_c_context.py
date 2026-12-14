@@ -5,7 +5,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.hermes import workflow
-from backend.library import hooks as library_hooks
+from backend.contributions import hooks as contributions_hooks
 from tests.support import make_c_game, make_project
 
 
@@ -22,7 +22,7 @@ class CGameContext(unittest.TestCase):
             mock.patch.object(hermes_host, "registry", return_value=registry),
             mock.patch.object(hermes_host, "profile_identity", return_value="p"),
         ):
-            return library_hooks.build_context(session_id="s", is_first_turn=False)["context"]
+            return contributions_hooks.build_context(session_id="s", is_first_turn=False)["context"]
 
     def test_a_c_games_chat_hears_the_rules_for_c(self):
         context = self.context(make_c_game(self.base))

@@ -17,9 +17,9 @@ from backend.hermes import finite_chat
 from backend.hermes import tool_args
 from backend.benchmark import hooks
 from backend.catalog import games
-from backend.library.workflow import report_tools
-from backend.library.publish import publish_tools
-from backend.library import tools as library_tools
+from backend.build.gateway import report_tools
+from backend.publish.gateway import publish_tools
+from backend.library.gateway import tools as library_tools
 from backend.setup import hooks as setup_hooks
 from backend.toolchain import provision
 from backend.setup import tools as setup_tools

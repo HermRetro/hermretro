@@ -8,8 +8,9 @@ from unittest import mock
 
 from backend.hermes import host, workflow
 from backend.catalog import games
-from backend.library import hooks as library_hooks
-from backend.library.workflow import build_rpcs
+from backend.library.gateway import hooks as library_hooks
+from backend.contributions import hooks as contributions_hooks
+from backend.build.gateway import build_rpcs
 from backend.setup.profile import studio_profile
 from backend.setup.reset import parts as reset
 from tests.support import isolated_home, make_library_game, registered_hook
@@ -78,7 +79,7 @@ class ChatKind(unittest.TestCase):
         compacted = registered_hook("post_compaction")
         for chat in ("game-chat", "new-game"):
             with self.subTest(chat):
-                before = library_hooks.build_context(session_id=chat)["context"]
+                before = contributions_hooks.build_context(session_id=chat)["context"]
                 compacted(session_id=f"{chat}-next", old_session_id=chat, kind="summarize")
                 self.settings["flag_custom_games"] = True
                 self.assertEqual(self.hook(session_id=f"{chat}-next")["context"], before)
@@ -92,7 +93,7 @@ class ChatKind(unittest.TestCase):
             with self.subTest(chat):
                 self.assertEqual(
                     self.turn(chat, on=True),
-                    library_hooks.build_context(session_id=chat, is_first_turn=True)["context"],
+                    contributions_hooks.build_context(session_id=chat, is_first_turn=True)["context"],
                 )
                 self.assertNotIn(IN_C, self.turn(chat))
         self.assertEqual(self.kept(), {})

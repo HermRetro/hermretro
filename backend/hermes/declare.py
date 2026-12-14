@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..features import rpc_files
+from ..features import declarations, rpc_files
 
 
 def rpc(name: str):
@@ -126,11 +126,11 @@ def collect(package: str, features: list[str], *, include_agent: bool = True) ->
     names = set()
     root = Path(importlib.import_module(package).__file__).parent
     for feature in features:
-        folder = root / feature
-        prefix = f"{package}.{feature}"
-        for source in rpc_files(folder):
-            part = ".".join(source.relative_to(folder).with_suffix("").parts)
-            module = importlib.import_module(f"{prefix}.{part}")
+        folder = declarations(root / feature)
+        prefix = ".".join((package, *folder.relative_to(root).parts))
+        for source in rpc_files(root / feature):
+            part = ".".join(source.relative_to(root).with_suffix("").parts)
+            module = importlib.import_module(f"{package}.{part}")
             for function in _local_functions(module):
                 if getattr(function, "_hermretro_studio_start", False):
                     found.studio_start.append(function)

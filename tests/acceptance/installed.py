@@ -33,9 +33,9 @@ def publish(suite, name: str, rom: bytes, *, source: bool) -> str:
 
 
 def check_installed_games(suite, client, rom_b: str):
-    from backend.library import game_workers
+    from backend.library.gateway import game_workers
     from backend.catalog import play
-    from backend.library.install import installs
+    from backend.install.gateway import installs
     from backend.hermes import host
     from backend.player import rpcs as player_rpcs, server as player_server
     from backend.system import paths
@@ -146,7 +146,7 @@ def check_installed_games(suite, client, rom_b: str):
 
 def check_update_and_go_back(suite, registry, workers, root: Path, game_id: str, rom: bytes):
     """The game without its source updated to a newer version its author published, then gone back to the first."""
-    from backend.library.install import installs
+    from backend.install.gateway import installs
     from backend.catalog import play, shelf
 
     registry.unbind(game_id, OWNER_G["conversation_id"], OWNER_G["profile"])  # Stop editing: its worker may close

@@ -5,15 +5,15 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.library import deletion
+from backend.library.gateway import deletion
 from backend.catalog import device_records, layout, release
 from backend.catalog.install import install_git, install_stage, install_updates
-from backend.library.install import installs
+from backend.install.gateway import installs
 from backend.catalog.install.install_source import resolve
 from backend.setup.reset import parts as reset
 from backend.system import capture_staging, paths, trash
 from tests.backend.library.delete_case import DeleteCase
-from tests.backend.library.test_concurrent_updates import PEER
+from tests.backend.install.test_concurrent_updates import PEER
 from tests.backend.library.test_device_records import FACTS, admission, finished
 from tests.support import make_installed_game, make_library_game
 
