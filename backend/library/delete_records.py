@@ -8,9 +8,9 @@ import logging
 from pathlib import Path
 
 from ..system import paths
-from .contributions import records
 from ..system.events import emit
-from ..catalog import device_records, game_card, layout, release
+from ..system.locks import file_lock
+from ..catalog import device_records, game_card, layout, release, valid_id
 from ..catalog import install_updates
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ def _game_deleted(identifier: str, root: Path, part: str) -> None:
 
 def _steps(identifier: str, root: Path, part: str, registry, *, identity, shared: bool, edited: bool) -> list:
     """``[(what it removes, the step)]``; a step that raises failed."""
-    contributions = ("its contribution records", lambda: records.forget(identifier))
+    contributions = ("its contribution records", lambda: _forget_contributions(identifier))
     deleted = ("its history or image versions", lambda: _game_deleted(identifier, root, part))
     if part == "everything":
         kept_by_id = [] if shared or not identity else [
@@ -59,6 +59,14 @@ def _steps(identifier: str, root: Path, part: str, registry, *, identity, shared
         contributions,
         deleted,
     ]
+
+
+def _forget_contributions(identifier: str) -> None:
+    if valid_id(identifier):
+        path = paths.library_dir() / release.CONTRIBUTIONS / (identifier + ".json")
+        if path.exists():
+            with file_lock(path.with_suffix(".lock")):
+                path.unlink(missing_ok=True)
 
 
 def _drop_test_build(root: Path) -> None:

@@ -28,6 +28,19 @@ class JobError(Exception):
         return {"ok": False, "code": self.code, "error": self.message}
 
 
+class InstallError(Exception):
+    """Nothing was changed, unless ``details`` says where something was kept."""
+
+    def __init__(self, code: str, message: str, **details):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.details = details
+
+    def to_dict(self) -> dict:
+        return {"ok": False, "code": self.code, "error": self.message, **self.details}
+
+
 class Job:
     def __init__(self, request_id: str, intent: dict, title: str | None, broadcast):
         self.id, self.intent, self.title, self._broadcast = request_id, intent, title, broadcast

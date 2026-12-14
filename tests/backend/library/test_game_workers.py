@@ -1,7 +1,10 @@
 import unittest
 from unittest import mock
 
+from backend.catalog import SwapError
+from backend.catalog.install import install_locks
 from backend.library import game_workers
+from tests.backend.library.install.swap_fixture import SwapCase, tree
 from tests.support import isolated_home
 
 
@@ -49,3 +52,41 @@ class Workers(unittest.TestCase):
         ):
             game_workers.BrokerWorkers().hold(self.home.base)
         self.assertEqual(refused.exception.code, "BROKER")
+
+
+class Reserving(SwapCase):
+    def test_a_reservation_takes_the_id_lock_then_the_hold_and_releases_both(self):
+        workers = mock.Mock()
+        with game_workers.reserve(self.root, workers):
+            workers.hold.assert_called_once_with(self.root)
+            with self.assertRaises(SwapError) as busy:  # another change of the game, in another thread
+                self.in_thread(lambda: install_locks.id_lock(self.games, "ab" * 16, wait=0).__enter__())
+            self.assertEqual(busy.exception.code, "GAME_BUSY")
+        workers.release.assert_called_once_with(self.root)
+
+    def test_a_refusal_at_either_step_changes_nothing(self):
+        before = tree(self.root)
+        with install_locks.id_lock(self.games, "ab" * 16):
+            workers = mock.Mock()
+            with self.assertRaises(SwapError) as busy:
+                self.in_thread(lambda: game_workers.reserve(self.root, workers).__enter__())
+            self.assertEqual(busy.exception.code, "GAME_BUSY")
+            workers.hold.assert_not_called()
+        held = mock.Mock(**{"hold.side_effect": type("Busy", (Exception,), {"code": "GAME_BUSY", "message": "open"})()})
+        with self.assertRaises(SwapError) as busy, game_workers.reserve(self.root, held):
+            pass
+        self.assertEqual((busy.exception.code, busy.exception.message), ("GAME_BUSY", "open"))
+        held.release.assert_not_called()
+        self.assertEqual(tree(self.root), before)
+        with game_workers.reserve(self.root, mock.Mock()):
+            pass  # the id lock was released
+
+    def test_a_game_away_between_another_changes_renames_is_busy(self):
+        away = self.root.with_name("away")
+        self.root.rename(away)  # another update has it in its change's folder for an instant
+        workers = mock.Mock()
+        with self.assertRaises(SwapError) as busy, game_workers.reserve(self.root, workers):
+            pass
+        self.assertEqual(busy.exception.code, "GAME_BUSY")
+        workers.hold.assert_not_called()
+        self.assertFalse((self.games / install_locks.STATE / "unknown.lock").exists())

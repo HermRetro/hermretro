@@ -14,9 +14,9 @@ from ...catalog import (
 )
 from ...hermes import host
 from .. import game_workers
-from ..install import install_steps as steps, install_swap, install_update
+from ..install import baseline, install_steps as steps, install_swap, install_update
 from ..jobs import JobError
-from . import baseline, changes, github, records
+from . import changes, github, records
 
 
 def reviewed_snapshots(data, target, commit, incoming):
@@ -133,7 +133,7 @@ def require_playability(root, staged):
 
 def apply(root, data, plan, work, seen):
     registry = host.registry()
-    with install_swap.reserve(root, game_workers.BrokerWorkers(close_idle=True)), game_card.folder_lock(root):
+    with game_workers.reserve(root, game_workers.BrokerWorkers(close_idle=True)), game_card.folder_lock(root):
         changes.require(
             release.installed_digest(root, mode="game+source") == plan["localDigest"]
             and release.installed(root)["commit"] == plan["installation"],

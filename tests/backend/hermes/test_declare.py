@@ -244,14 +244,8 @@ class Declarations(unittest.TestCase):
 
     def test_the_device_cli_approval_is_chained_after_the_hardware_approvals(self):
         found = declare.collect("backend", FEATURES)
-        owners = [
-            function.__module__
-            for name, function, _ctx in found.hooks
-            if name == "pre_tool_call"
-        ]
-        self.assertLess(
-            owners.index("backend.hermes.host"), owners.index("backend.setup.hooks")
-        )
+        owners = [function.__module__ for name, function, _ctx in found.hooks if name == "pre_tool_call"]
+        self.assertLess(owners.index("backend.hermes.host"), owners.index("backend.setup.hooks"))
 
     def test_what_hermes_gets_registered_stays_the_same(self):
         found = declare.collect("backend", FEATURES)
@@ -260,11 +254,7 @@ class Declarations(unittest.TestCase):
         hooks = [
             (
                 name,
-                [
-                    (function.__name__, needs_ctx)
-                    for hook, function, needs_ctx in found.hooks
-                    if hook == name
-                ],
+                [(function.__name__, needs_ctx) for hook, function, needs_ctx in found.hooks if hook == name],
             )
             for name in found.hook_names()
         ]

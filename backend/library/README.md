@@ -17,7 +17,7 @@ The reviewed sync uses the normal installation swap, keeps independent edits and
 
 ## What it adds
 
-- RPCs (`rpcs.py`): `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `build` (the player/captures/skins RPCs live in `backend/player/rpcs.py`); and, the studio profile only, `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs` (`install/install_rpcs.py`), `game_delete` (`delete_rpcs.py`) `game_share`, `game_share_setup` (`publish/share_rpcs.py`) and `device_install` (`device_rpcs.py`).
+- RPCs (`rpcs.py`): `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `build` (`workflow/build_rpcs.py`; the player/captures/skins RPCs live in `backend/player/rpcs.py`); and, the studio profile only, `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs` (`install/install_rpcs.py`), `game_delete` (`delete_rpcs.py`) `game_share`, `game_share_setup` (`publish/share_rpcs.py`) and `device_install` (`device_rpcs.py`).
 - Tools (`tools.py`): `chromatic_present_game`, `chromatic_game_info`, `chromatic_playtest` (in `workflow/playtest_tools.py`:
   binds test-plan checks to recordings and replays them through the engine), `chromatic_build_report` (in
   `workflow/report_tools.py`, held to the game's test plan and the last playtest run by `workflow/report_plan.py` and `backend/catalog/plan_checks.py`,
@@ -25,14 +25,16 @@ The reviewed sync uses the normal installation swap, keeps independent edits and
   `chromatic_plan_progress` (in `workflow/stage_tools.py`: a Plan first game's planning session, its questions, its
   current review stage and the build's tasks), `chromatic_game_publish` (in `publish/publish_tools.py`: check and
   push a publish to GitHub, below).
-- Hooks (`hooks.py`): `pre_llm_call` — tells a game's Build conversation which game it works on and the rules of its
-  kind (`workflow.KIND_RULES`, by `project.written_in_c`), a New Game conversation how to start the kind its pending
+- Hooks (`hooks.py`, which also takes in `HOOKS` from `publish/hooks.py` and `workflow/hooks.py`): `pre_llm_call` —
+  tells a game's Build conversation which game it works on and the rules of its kind
+  (`workflow.KIND_RULES`, by `project.written_in_c`), a New Game conversation how to start the kind its pending
   record names (`bindings.NEW_PROJECT`), any other studio chat the kind of game it makes (`make_chat_context`, below,
   the creator and rules for either kind), and a Plan first game's where its planning session is (it
   also notes the user's answer there); `post_compaction` — a conversation that moved into a new session keeps its
   game or New Game record and its kept kind there (`note_alias`), before that session's first turn; `pre_tool_call` — holds a Plan
   first game's tools while its session waits for the user, project creation until the brief is approved and
-  the build report until every stage is (`backend/catalog/plan_stages.py`), and
+  the build report until every stage is (`workflow/hooks.py`, `backend/catalog/plan_stages.py`), asks before every push
+  or export of `chromatic_game_publish` (`publish/hooks.py`), and
   blocks Hermes's `write_file` and `patch` (`file_guard.py`) from writing into a game's `.hermretro/` (wherever a link
   takes it), into a library game's folder from any chat but that game's own conversation, and into a game without its
   source (`ownership.editable`: an install without its source). The game is the deepest library folder holding the
@@ -41,6 +43,12 @@ The reviewed sync uses the normal installation swap, keeps independent edits and
   reads them against the chat's own working folder, which is not plugin API), and so is every write while
   `games.json` cannot be read. A terminal command is not parsed, so a shell command is not checked.
 - Events emitted: `library.build_reported` (`game`: the game's id, `None` when the chat has no project; `assets`: the images the card shows, which assets keeps), `library.game_moved` (an installed game's edited copy moved to its own folder, Keep both; `old`, `new`: its library ids), `library.game_deleted` (Delete removed a game or its source; `id`, `root`, `part`). Listens to: none.
+
+## Areas
+
+Bottom to top: the root modules (plumbing and the Games page), `publish/`, `install/`, `workflow/`, `contributions/`,
+`device_rpcs.py`. Each area holds its own RPCs, tools and hooks and imports only its own modules and the areas below
+it; `hooks.py` and `tools.py` take in each area's hooks and tools for Hermes (`tests/repo/test_library_areas.py`).
 
 ## Front door
 
@@ -249,7 +257,7 @@ A replacement holding the lock answers `GAME_BUSY`. The job can only restore the
 
 ### The reservation
 
-`install_swap.reserve(root, workers)`: the game's id and library path locks without waiting (another install,
+`game_workers.reserve(root, workers)`: the game's id and library path locks without waiting (another install,
 update, go back, publish or delete of it is `GAME_BUSY`), then the broker's hold (`BrokerWorkers.hold`, which starts the
 broker when none runs: `GAME_BUSY` while a conversation has the game open). A refusal leaves the game and its records
 intact. The path lock file stays in the runtime directory. The locks end with their process, and a hold a stopped
@@ -481,7 +489,7 @@ system trash (`backend/system/trash.py`; the plan's probe makes no trash folder)
 game outside the games folder or reached through a link, its previous version's too (`OUTSIDE_GAMES`), one holding
 another (`NESTED_GAME`) or one with no usable trash (`NO_TRASH`) is refused.
 
-The order: reserve the game (`install_swap.reserve`: `GAME_BUSY` while another change, an open chat or a page flash
+The order: reserve the game (`game_workers.reserve`: `GAME_BUSY` while another change, an open chat or a page flash
 holds it), check everything again (`CHANGED` when the game is not the planned one now; Source's checked ROM read again),
 mark any cached reviews for removal, move the game files to the trash, remove its marked reviews, then the records
 (`delete_records.py`; everything: `Registry.remove`, the update check's

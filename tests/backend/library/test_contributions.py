@@ -8,7 +8,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.catalog import install_source, layout, publish_github, release
-from backend.library.contributions import contribution_rpcs, baseline, changes, github, monitor, records, service, sync
+from backend.library.contributions import contribution_rpcs, changes, github, monitor, records, service, sync
+from backend.library.install import baseline
 from backend.library.jobs import JobError
 from backend.library.publish import publish_git
 from tests.backend.library.install.test_c_install import CPayload
