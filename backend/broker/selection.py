@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .. import runs, catalog
+from .. import catalog, library, runs
 from ..system import paths
 from ..system.safe_io import same_folder as _same_folder
 from .engine import EngineError, EngineProcess
@@ -147,7 +147,7 @@ class SelectionGuard:
             raise Denied(
                 "NEW_GAME_ONLY",
                 "This conversation is for a new game, so it opens no existing project. Create the new game's "
-                f"project with {catalog.bindings.NEW_PROJECT[catalog.bindings.new_game_kind(bound)]}. To work on an existing "
+                f"project with {library.bindings.NEW_PROJECT[library.bindings.new_game_kind(bound)]}. To work on an existing "
                 "game, tell the user to open it on the hermretro Build page. Nothing was changed.",
             )
         # The game itself, or the game whose folder holds it (a project inside a game's folder is that game's files).
@@ -165,7 +165,7 @@ class SelectionGuard:
         names, a benchmark run's chat its batch's, any other chat the one the studio kept for it
         (``Registry.chat_kind``); None when none is named."""
         if kind == "pending":
-            return catalog.bindings.new_game_kind(bound)
+            return library.bindings.new_game_kind(bound)
         return runs.made_in(ids) or self.broker.games.kept_kind(profile, ids)
 
     def ownership_refusal(self, lane: Lane, snapshot: dict | None = None) -> Denied | None:

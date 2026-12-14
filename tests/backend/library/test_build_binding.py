@@ -5,7 +5,9 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import bindings, games, plan_stages
+from backend.catalog import project
+from backend.library import bindings, games
+from backend.build import plan_stages
 from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
@@ -258,7 +260,7 @@ class RpcAndContext(unittest.TestCase):
         self.rpc = build_rpcs.rpc_build(mock.Mock())
         self.frog = make_project(self.base, "Frog Post")
         hermes_host.registry().upsert(str(self.frog))
-        self.game = games.game_id(self.frog)
+        self.game = project.game_id(self.frog)
 
     def test_prepare_waits_before_accessing_the_library_and_only_for_a_new_chat(self):
         with (

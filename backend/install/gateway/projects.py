@@ -5,7 +5,8 @@ from __future__ import annotations
 import os
 
 from ... import catalog
-from ...catalog import game_card, install_build, install_locks, layout
+from .. import install_build, install_locks
+from ...catalog import game_card, layout
 from ...system import paths
 from ...library.gateway import game_workers
 from ...publish.gateway import publish_copy

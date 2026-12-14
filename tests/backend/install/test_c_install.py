@@ -7,9 +7,10 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from backend.catalog import ownership, project, release, shelf
+from backend.catalog import ownership, project, release
+from backend.library import shelf
 from backend.catalog.freshness import source_digest
-from backend.catalog.install import install_build
+from backend.install import install_build
 from backend.install.gateway import installs
 from backend.system import paths
 from backend.system.host import ignores_case

@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import bindings, project, shelf_reads, store
+from backend.catalog import project, shelf_reads
+from backend.library import bindings, store
 from backend.history import snapshots
 from backend.runs import batches
 from tests.support import isolated_home

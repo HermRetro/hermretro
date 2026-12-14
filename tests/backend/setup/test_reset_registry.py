@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host
-from backend.catalog import games
+from backend.library import games
 from backend.setup.profile import studio_profile
 from backend.setup.reset import parts as reset
 from backend.system import safe_io as trees

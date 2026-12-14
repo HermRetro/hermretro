@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import runs, catalog
+from .. import build, catalog, library, runs
 from ..system import paths, profiles
 from . import api as hermes_api, chat_state, contracts, results
 
@@ -316,7 +316,7 @@ def _build_extra(response: dict, args: dict, conversation_id: str, session_id: s
             return None
         root = structured.get("projectRoot") or chat_project(conversation_id, session_id)
         built = catalog.project.built_rom_sha256(structured)
-        left = catalog.pipeline.after_build(Path(root), args, built) if isinstance(root, str) and root else None
+        left = build.pipeline.after_build(Path(root), args, built) if isinstance(root, str) and root else None
         return {"testPlan": left} if left else None
     except Exception:
         logger.debug("hermretro: could not read the test plan after a build", exc_info=True)
@@ -343,8 +343,8 @@ def broker_unavailable(error: BrokerUnavailable) -> dict:
     }
 
 
-def registry() -> catalog.Registry:
-    return catalog.Registry(paths.library_dir())
+def registry() -> library.Registry:
+    return library.Registry(paths.library_dir())
 
 
 def game_root(identifier) -> Path | None:

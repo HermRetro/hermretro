@@ -1,7 +1,8 @@
 """Only a user action in the studio can approve an outbound change or run downloaded code."""
 
 from ..hermes.declare import rpc
-from ..catalog import install_source, publish_github
+from ..install import install_source
+from ..publish import publish_github
 from ..library.gateway import JobError
 from ..library.gateway import answered, game_param, game_root, request_id, started
 from . import service, monitor

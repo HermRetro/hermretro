@@ -5,7 +5,8 @@ from pathlib import Path
 
 from ...hermes import host
 from ...hermes.declare import Tool
-from ...catalog import bindings, plan_stages
+from ...library import bindings
+from .. import plan_stages
 from . import plan_cards
 from ...hermes.tool_args import tool_error
 

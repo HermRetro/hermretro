@@ -4,14 +4,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend import catalog
+from backend import library
 from backend.benchmark import driver
 from backend.runs import batches
 from backend.hermes.workflow import ON_ITS_OWN
-from backend.catalog import plan_checks, playtest
+from backend.build import pipeline, plan_checks, playtest
 from backend.system import paths
 from tests.backend.benchmark.driving import DONE, OPUS, SOL, DriverCase, Gateway
-from tests.backend.library.playtest_fakes import FakeEngine, write_recording
+from tests.backend.build.playtest_fakes import FakeEngine, write_recording
 from tests.support import isolated_home, make_project, recorded_build
 
 CHECKS = {"finish": None, "passed": ["C1"], "verified": [], "sampled": [], "unbound": [], "stale": []}
@@ -44,7 +44,7 @@ class Incomplete(DriverCase):
 
 
 class Complete(unittest.TestCase):
-    """``_complete`` on a run's real folder; the game's standing is the library's ``pipeline_state``."""
+    """``_complete`` on a run's real folder; the game's standing is ``pipeline.state``."""
 
     def setUp(self):
         self.base = isolated_home(self).base
@@ -52,7 +52,7 @@ class Complete(unittest.TestCase):
         self.batch, self.folder = made["id"], made["runs"][0]["folder"]
         batches.write_run(self.batch, self.folder, batches.RUN, {})
         self.game = batches.game_path(self.batch, self.folder)
-        self.registry = catalog.Registry(paths.library_dir())
+        self.registry = library.Registry(paths.library_dir())
 
     def made(self, **build) -> Path:
         """The run's game as the engine makes it, with its build recorded as the broker records it."""
@@ -62,7 +62,7 @@ class Complete(unittest.TestCase):
         return project
 
     def judged(self, standing=None) -> tuple[bool, mock.Mock]:
-        with mock.patch.object(catalog, "pipeline_state", return_value=standing or READY) as state:
+        with mock.patch.object(pipeline, "state", return_value=standing or READY) as state:
             return driver._complete(self.batch, self.folder), state
 
     def test_standard_plan_needs_current_evidence_for_each_check_without_a_finish(self):

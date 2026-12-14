@@ -1,5 +1,5 @@
 """The broker prunes a game's recordings once no chat has used the game for lane_idle and no worker of its holds it
-(control.py, prune_idle_games); the prune itself is tests/backend/library/test_recordings.py."""
+(control.py, prune_idle_games); the prune itself is tests/backend/build/test_recordings.py."""
 
 import os
 import threading
@@ -10,9 +10,9 @@ from unittest import mock
 from backend.broker import client
 from backend.broker.broker import Lane
 from backend.hermes import host as hermes_host
-from backend.catalog import recordings
+from backend.build import recordings
 from tests.backend.broker.bare import EngineStub, bare_broker
-from tests.backend.library.recording_fakes import attempt, identified_game
+from tests.backend.build.recording_fakes import attempt, identified_game
 from tests.support import isolated_home
 
 PROFILE = "/profiles/studio"

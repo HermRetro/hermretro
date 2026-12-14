@@ -27,7 +27,7 @@ import bench_chat
 import bench_evidence
 import bench_usage
 import local_hermes as hermes
-from backend.catalog import started_kind
+from backend.library import started_kind
 from backend.system import paths
 from bench_sessions import (
     BenchError,

@@ -192,8 +192,8 @@ def game_build(root: Path, direct: dict | None = None, *, previous: dict | None 
         return shell_build(root)
     if direct is not None:
         return direct_build(root, direct)
-    web = catalog.games.web_dir(root)
-    if not catalog.games.has_web_export(root):
+    web = catalog.project.web_dir(root)
+    if not catalog.project.has_web_export(root):
         raise PlayerError("This game has no playable web build yet.")
     try:
         with catalog.project.web_export_metadata(

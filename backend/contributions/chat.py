@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 
 from .. import runs
-from ..catalog import publish_github, release
+from ..publish import publish_github
+from ..catalog import release
 from ..hermes import host
 from ..hermes.declare import Tool
 from ..hermes.tool_args import tool_error

@@ -10,7 +10,8 @@ from unittest import mock
 
 from backend import catalog
 from backend.hermes import host as hermes_host
-from backend.catalog import pipeline, play
+from backend.catalog import play
+from backend.build import pipeline
 from backend.library.gateway import tools as library_tools
 from backend.player import rpcs as player_rpcs, server as player_server
 from tests.backend.player.http_client import fetch

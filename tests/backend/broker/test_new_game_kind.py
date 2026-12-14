@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend import catalog
+from backend import catalog, library
 from backend.broker.broker import Denied
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
@@ -210,7 +210,7 @@ class NewGameKind(BrokerCase):
             with self.assertRaises(Denied) as denied:
                 self.call(self.start(on), "project_select", {"projectPath": str(loose)})
             self.assertEqual(denied.exception.code, "NEW_GAME_ONLY")
-            self.assertIn(f"project with {catalog.bindings.NEW_PROJECT[made_in]}.", str(denied.exception))
+            self.assertIn(f"project with {library.bindings.NEW_PROJECT[made_in]}.", str(denied.exception))
 
     def test_a_games_own_conversation_selects_builds_and_edits_it_whatever_the_switch(self):
         games = {

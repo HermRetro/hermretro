@@ -14,7 +14,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import games
+from backend.catalog import project
+from backend.library import games
 from backend.library.gateway import rpcs as library_rpcs
 from backend.hermes import host as hermes_host
 from backend.system import paths
@@ -134,7 +135,7 @@ class PlayerServer(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.root = make_export(Path(cls.tmp.name).resolve())
-        cls.gid = games.game_id(cls.root)
+        cls.gid = project.game_id(cls.root)
         cls.server = player_server.get_server(lambda i: cls.root if i == cls.gid else None)
 
     @classmethod

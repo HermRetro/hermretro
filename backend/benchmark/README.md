@@ -92,7 +92,7 @@ part.
   - `batch.json`: `{ version, id, request, started, ended, state, stop, prompt: { name, text }, effort, turns, kind,
     runs: [{ place, folder, provider, model, state }] }`. `kind` is what every run of the batch makes its game in:
     `gbdk` (C) when Custom games was on as `benchmark_run_start` was asked (`flag_custom_games`, or
-    `HERMRETRO_FLAGS=custom_games`; `catalog.started_kind`, as a New Game's start reads it, from the same read of the
+    `HERMRETRO_FLAGS=custom_games`; `library.started_kind`, as a New Game's start reads it, from the same read of the
     switches as the Benchmark's own), else `gbstudio`. It is read once, then only from here (`kinds.made_in`): a batch recorded before batches named it is `gbstudio`. A batch is `running`, `finished`, `stopped` or
     `interrupted`; a run `waiting`, `running`, `finished`, `incomplete`, `failed`, `stopped`, `not_run` or `interrupted`.
   - `export.json`: the batch written out for the owner (below), replaced by each export.
@@ -100,7 +100,7 @@ part.
     itself is in the records):
     - `prompt.txt`: the text submitted: the batch's prompt, a blank line, then `ON_ITS_OWN`
       (`backend/hermes/workflow.py`), which tells the model to make the whole game without asking (nobody answers).
-      Both kinds then get their own creator (`catalog.bindings.NEW_PROJECT`) and authoring rules (`KIND_RULES`)
+      Both kinds then get their own creator (`library.bindings.NEW_PROJECT`) and authoring rules (`KIND_RULES`)
       from `driver.kind_context`.
     - `run.json`: the pair, the effort and turn limit, `session`, `admission`, `started`; written before the prompt
       is submitted.
@@ -116,7 +116,7 @@ part.
     - `rating.json`: `{ version, stars, at }`, the owner's rating (1 to 5), absent when there is none.
     - `kept.json`: `{ version, game, at }`, the library id of the copy the owner kept of the run's game.
     - `game/`: the project the model made, with its builds; `records/`: the build record a library game would have
-      in the library (`Registry` in `backend/catalog/games.py` keeps it here, so the library never holds the game).
+      in the library (`Registry` in `backend/library/games.py` keeps it here, so the library never holds the game).
 
 Folders are 0700 and files 0600, each opened relative to its parent's descriptor with no link followed. A run's
 `result.json` wins over its line in `batch.json`. An unknown `version` is refused and never rewritten.
@@ -239,13 +239,13 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
   (bare, in quotes with its spaces, or a `file:` URL) only the file's name stays (`…/hero.png`). A bare path with
   spaces and no quotes cannot be told from the words after it and is cut at the first space. So the file can be handed on. The batch's own records keep
   the prompt as typed.
-- `benchmark_keep` copies a settled run's game of either kind into the user's games (`catalog.keep.keep_project`: a copy
+- `benchmark_keep` copies a settled run's game of either kind into the user's games (`keep.keep_project`: a copy
   of plain files only, without the agent's playtest recordings (`artifacts/`), held to an installed game's limits,
   with the card's `kind` and `format` its project file says; the build record goes along with its paths moved, so the
   copy plays at once). The run keeps its own files and remembers the copy's library id in `kept.json`. The copy is
   named by its run in the library (`origin`: this store's place, never which reset it is since (`store.place_id`),
   the batch, the run;
-  `catalog.keep.kept_from`): `kept` is true while the
+  `keep.kept_from`): `kept` is true while the
   library's game of the noted id says it was kept from this run (the library's id is the folder's, which another
   game, another run's copy too, can take once the copy is deleted), and a kept game is not kept twice
   (`ALREADY_KEPT`). When the copy was made but its note could not be written, asking again finds that copy by its
@@ -284,6 +284,27 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
 - A factory reset keeps `deletions.json`: the folder goes with the reset and the chats still go after it.
 - An open player keeps playing a game it loaded (from memory, until the player lets it go).
 - A game kept from a run stays in the user's games; Hermes's usage history loses the chats' spend with them.
+
+## Keeping a game made elsewhere
+
+`keep.py`, `keep_project(source, where, title, build=None, origin=None)`: a project folder that is not the library's (a benchmark
+run's game) becomes one of the user's own games. The caller hands over the folder as an open descriptor it reached
+through no link. The folder was written by a model, so the copy trusts nothing in it: every folder and file is
+opened from its parent's descriptor without following a link, only plain files with one name are copied (a link, a
+hard link, a pipe or a device is `NOT_PLAIN`), and the whole is held to an installed game's limits (`TOO_BIG`;
+`TOO_MANY`, which counts folders as well as files, as they are listed; `TOO_DEEP` past 24 folders). The agent's playtest
+recordings and other evidence (`artifacts/`, `LEFT_OUT`) are left out, neither read nor counted: nothing a kept game plays
+or shows reads them, and its playtest state reads as it did in the run (`chromatic_playtest` replays no check whose
+recording is gone: it keeps its result). The copy is made in a staging folder of the games folder under
+`changes_open()` (never during a factory reset), must hold a project file (`NO_PROJECT`), loses any record of an
+install or a publish, gets what every game of the library has (`layout.ensure`) and is moved into place whole under
+a free folder name. The caller may name where the project came from (`origin`, kept with the copy as
+`.hermretro/kept-from.json`, never taken from the source; `kept_from(root)` reads it): a keep asked again with the
+same origin answers the copy the earlier one made, found by that record whatever game id the copy was given, and
+makes no second one. A game whose id the library already holds otherwise is `ALREADY_KEPT`.
+It is then registered with the build record the caller gave, its paths moved to the copy; a copy the registry could
+not take is removed again (`NOT_KEPT`). A keep that fails leaves nothing in the games folder.
+Tests: `test_keep.py`.
 
 ## Tests
 

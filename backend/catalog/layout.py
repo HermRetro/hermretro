@@ -17,7 +17,7 @@ from .project import (
     C_PROJECT_FILE,
     GAME_FILES,
     ROM_STEM,
-    _json,
+    json_object,
     canonical_rom,
     file_sha256,
     game_kind,
@@ -458,7 +458,7 @@ def _missing_source(root: Path, descriptor: Path) -> str | None:
     game's ``project`` (an older single-file ``.gbsproj`` holds its scenes itself)."""
     if descriptor.name.lower() == C_PROJECT_FILE:
         return None if (root / "src").is_dir() else "src"
-    return None if (root / "project").is_dir() or "scenes" in _json(descriptor) else "project"
+    return None if (root / "project").is_dir() or "scenes" in json_object(descriptor) else "project"
 
 
 _finding = finding

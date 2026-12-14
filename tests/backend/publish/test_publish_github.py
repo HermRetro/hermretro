@@ -6,9 +6,9 @@ from unittest import mock
 
 from backend.publish.gateway import publish_git
 
-from backend.catalog.install import install_locks, install_github
+from backend.install import install_github, install_locks
 from backend.publish.gateway import publish_game
-from backend.catalog.publish import publish_github
+from backend.publish import publish_github
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
 from tests.support import isolated_home
 
@@ -92,7 +92,7 @@ class Identity(PublishBase):
 
     def test_no_login_files_or_raw_token_commands_in_publishing(self):
         root = Path(__file__).resolve().parents[3]
-        for folder in ("backend/catalog/publish", "backend/catalog/install", "backend/publish/gateway"):
+        for folder in ("backend/publish", "backend/install", "backend/publish/gateway"):
             for file in (root / folder).glob("*.py"):
                 self.assertNotRegex(
                     file.read_text(),

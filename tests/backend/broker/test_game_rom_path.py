@@ -6,7 +6,7 @@ from unittest import mock
 from backend.broker.broker import Lane, game_rom_arguments
 from backend.broker.lane import Denied
 from backend.hermes import tools as hermes_tools
-from backend.catalog import games
+from backend.library import games
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_project
 

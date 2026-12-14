@@ -14,8 +14,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ... import catalog
+from ...install import install_check, install_locks
 from ...catalog import c_sources, game_card, layout, licence, release
-from ...catalog import install_check, install_locks
 from ...catalog import game_project_file
 from .publish_scan import MAX_READ_BYTES, HardLink, hard_link, read
 

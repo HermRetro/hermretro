@@ -147,7 +147,8 @@ def check_installed_games(suite, client, rom_b: str):
 def check_update_and_go_back(suite, registry, workers, root: Path, game_id: str, rom: bytes):
     """The game without its source updated to a newer version its author published, then gone back to the first."""
     from backend.install.gateway import installs
-    from backend.catalog import play, shelf
+    from backend.catalog import play
+    from backend.library import shelf
 
     registry.unbind(game_id, OWNER_G["conversation_id"], OWNER_G["profile"])  # Stop editing: its worker may close
     repo = suite.work / "published" / "Installed Rom"

@@ -12,8 +12,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from ... import catalog
-from ...catalog import finish_run, plan_checks, playtest, recordings
+from .. import finish_run, plan_checks, playtest, recordings
 
 # Where the finishable check's replays are recorded. Its own folder: the engine bounds the recordings one folder holds
 # (MAX_SIBLING_RECORDINGS, MAX_SIBLING_RESERVED_BYTES in its emulator worker), and those in artifacts/playtests/ are
@@ -151,8 +150,8 @@ def _run_one(root: Path, call: Call, save: Save, rom: Path, binding: dict, recor
         arguments["finishRecording"] = True
     response = call("emulator_replay", arguments)
     if response.get("denied") or not (response.get("ok") or response.get("dispatched")):
-        raise Refused(catalog.playtest.engine_answer(response)[2])
-    result, structured, error = catalog.playtest.engine_answer(response)
+        raise Refused(playtest.engine_answer(response)[2])
+    result, structured, error = playtest.engine_answer(response)
     if error:
         entry["problems"].append(f"emulator_replay: {error}")
         return entry, {}
@@ -259,7 +258,7 @@ def run(root: Path, call: Call, save: Save, only: list[str] | None = None) -> tu
         "rom": {"path": str(rom), "sha256": sha256},
         "ranAt": ran_at,
         "counts": {
-            **{result: sum(entry["result"] == result for entry in entries) for result in catalog.playtest.RESULTS},
+            **{result: sum(entry["result"] == result for entry in entries) for result in playtest.RESULTS},
             "stale": len(cover["stale"]),
             "unbound": len(cover["unbound"]),
         },

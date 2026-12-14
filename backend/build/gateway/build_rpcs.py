@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from ...hermes import api as hermes_api, host
 from ...hermes.declare import rpc
-from ...catalog import bindings, plan_stages
-from ...catalog import games as library
+from ... import library
+from ...library import bindings
+from .. import plan_stages
 from . import plan_cards
 
 logger = host.logger

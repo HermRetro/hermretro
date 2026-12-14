@@ -4,7 +4,8 @@ from unittest import mock
 
 from backend import catalog
 from backend.broker.broker import Denied, Lane
-from backend.catalog import games
+from backend.catalog import project
+from backend.library import games
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_project
 
@@ -19,7 +20,7 @@ class Guards(unittest.TestCase):
         self.comet = make_project(self.base, "Comet Drift")
         self.registry.upsert(str(self.frog))
         self.registry.upsert(str(self.comet))
-        self.registry.bind(games.game_id(self.frog), "st-frog", PROFILE)
+        self.registry.bind(project.game_id(self.frog), "st-frog", PROFILE)
         self.broker = bare_broker(games=self.registry)
 
     def guard(self, conversation, tool, arguments):
@@ -96,7 +97,7 @@ class AutoSelect(unittest.TestCase):
         self.registry = games.Registry(self.base / "lib")
         self.frog = make_project(self.base, "Frog Post")
         self.registry.upsert(str(self.frog))
-        self.registry.bind(games.game_id(self.frog), "st-frog", PROFILE)
+        self.registry.bind(project.game_id(self.frog), "st-frog", PROFILE)
         self.broker = bare_broker(games=self.registry)
 
     def test_a_games_conversation_starts_with_its_game_selected_and_is_told(self):

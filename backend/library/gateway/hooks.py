@@ -6,7 +6,8 @@ from pathlib import Path
 from ... import catalog
 from ... import runs
 from ...hermes import host, workflow
-from ...catalog import bindings, plan_stages
+from .. import bindings
+from ...build import plan_stages
 from . import file_guard
 
 

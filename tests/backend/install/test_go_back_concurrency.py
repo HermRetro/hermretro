@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host
-from backend.catalog.install import install_previous
+from backend.install import install_previous
 from backend.install.gateway import install_rpcs, install_swap
 from backend.library.gateway import jobs, studio_rpcs
 from backend.catalog import layout, release

@@ -12,9 +12,9 @@ from backend.broker.selection import OTHER_KIND
 from backend.features import FEATURES
 from backend.hermes import declare, workflow
 from backend.hermes import host as hermes_host
-from backend.catalog import bindings
+from backend.library import bindings
 from backend.contributions import hooks as contributions_hooks
-from backend.catalog import plan_stages
+from backend.build import plan_stages
 from backend.build.gateway import build_rpcs
 from tests.backend.library.kind_words import foreign
 from tests.support import isolated_home, make_c_game, make_project

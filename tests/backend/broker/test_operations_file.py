@@ -11,7 +11,7 @@ from backend.broker.lane import Denied
 from backend.broker import operations_file
 from backend.broker.operations_file import scene_apply_arguments
 from backend.hermes import host as hermes_host
-from backend.catalog import games
+from backend.library import games
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_project
 

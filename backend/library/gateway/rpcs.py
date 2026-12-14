@@ -8,8 +8,9 @@ from ... import player as player_server
 from ...hermes import api as hermes_api, host
 from ...hermes.declare import rpc
 from ...system import paths
-from ...catalog import games as library
-from ...catalog import game_card, ownership, plan_stages, shelf, shelf_reads
+from .. import games as library, shelf
+from ...build import plan_stages
+from ...catalog import game_card, ownership, shelf_reads
 from . import jobs
 
 logger = host.logger
@@ -63,7 +64,7 @@ def _seed_library(registry: library.Registry, snapshot: dict, *, only: str | Non
             root = lane.get("selected_root")
             if not isinstance(root, str) or not root:
                 continue
-            identifier = library.game_id(root)
+            identifier = catalog.game_id(root)
             if identifier in known or (only is not None and identifier != only):
                 continue
             known.add(identifier)
@@ -105,7 +106,7 @@ def _route_games(
     owned = {}
     if wanted:
         for identifier, entry in entries.items():
-            if not library.valid_id(identifier) or not isinstance(entry, dict):
+            if not catalog.valid_id(identifier) or not isinstance(entry, dict):
                 continue
             session = entry.get("session")
             if isinstance(session, dict) and isinstance(session.get("storedId"), str):
@@ -180,7 +181,7 @@ def rpc_game_build_status(ctx):
 
     def game_build_status(params, **_kwargs):
         identifier = params.get("id") if isinstance(params, dict) else None
-        if not library.valid_id(identifier):
+        if not catalog.valid_id(identifier):
             return {"ok": False, "code": "INVALID", "error": "A game id is required."}
         summary = params.get("summary") is True
         missing = {"ok": False, "code": "NO_GAME", "error": "Unknown game.", **({"summary": True} if summary else {})}
@@ -233,7 +234,7 @@ def rpc_game_image(ctx):
     def game_image(params, **_kwargs):
         params = params if isinstance(params, dict) else {}
         identifier, revision = params.get("id"), params.get("version")
-        if not library.valid_id(identifier) or not isinstance(revision, str) or len(revision) != 24:
+        if not catalog.valid_id(identifier) or not isinstance(revision, str) or len(revision) != 24:
             return {"ok": False, "code": "INVALID", "error": "A game id and image version are required."}
         try:
             registry = host.registry()
@@ -271,7 +272,7 @@ def rpc_game_thumb(ctx):
             identifier = str(params.get("id") or "")
             if host.game_root(identifier) is None:
                 return {"ok": False, "error": "Unknown game."}
-            png = library.decode_png(params.get("png"), library.MAX_THUMB_BYTES)
+            png = catalog.thumbnails.decode_png(params.get("png"), catalog.thumbnails.MAX_THUMB_BYTES)
             host.registry().save_thumb(identifier, png)
             return {"ok": True}
         except ValueError as error:

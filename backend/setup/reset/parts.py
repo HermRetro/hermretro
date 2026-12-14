@@ -11,9 +11,10 @@ import os
 from contextlib import suppress
 from pathlib import Path
 
-from ... import assets, benchmark, broker, history, catalog
+from ... import assets, benchmark, broker, history, install
 from ...hermes import api as hermes_api, host
-from ...catalog import Registry, SwapError
+from ...install import SwapError
+from ...library import Registry, reset_places
 from ...player import CAPTURES_DIR, DEMO_ID, captures_paused
 from ...system import paths, safe_io
 from ...system.locks import history_lock
@@ -240,7 +241,7 @@ def plan(data: Path) -> dict:
         "ok": True,
         "parts": {
             "games": {
-                "bytes": _bytes(*_places("games", data)) + _registry_bytes() + catalog.install_stage.cache_bytes(),
+                "bytes": _bytes(*_places("games", data)) + _registry_bytes() + install.install_stage.cache_bytes(),
                 "count": len(_game_roots()),
             },
             # The Benchmark page's saved prompts and lineups and every batch with its games (zero when never used).
@@ -289,8 +290,8 @@ def _stages(part: str, data: Path) -> list[list[Path]] | None:
         elif os.environ.get("HERMRETRO_GAMES_DIR") is None:
             own = _children(games)
         else:
-            own = [*_own_games(strict=True), games / catalog.install_locks.STATE]
-        return [own, catalog.reset_places(paths.library_dir())]
+            own = [*_own_games(strict=True), games / install.install_locks.STATE]
+        return [own, reset_places(paths.library_dir())]
     return None
 
 
@@ -343,7 +344,7 @@ def clear(part: str, data: Path, homes: list[Path]) -> dict:
     if part == "games":
         # No install, update, go back, publish or update check runs while the games go, and none starts.
         try:
-            with catalog.install_locks.changes_paused():
+            with install.install_locks.changes_paused():
                 with captures_paused(saves=True):
                     result = _clear_stages(part, data)
                 if not result["ok"]:
@@ -353,7 +354,7 @@ def clear(part: str, data: Path, homes: list[Path]) -> dict:
                     removed += _forget_games()
                 except OSError:
                     return _partly_removed(_in_library("games.json"), removed, partly=removed > 0)
-                reviewed_bytes, left = catalog.install_stage.clear_cache()
+                reviewed_bytes, left = install.install_stage.clear_cache()
                 removed += reviewed_bytes
                 return (
                     _partly_removed(left, removed, partly=removed > 0) if left else {**result, "removed_bytes": removed}

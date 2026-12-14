@@ -13,8 +13,9 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
 from ... import catalog
-from ...catalog import cartridge, game_card, layout, licence, pipeline, release
-from ...catalog import install_check, install_git
+from ...build import pipeline
+from ...install import install_check, install_git
+from ...catalog import cartridge, game_card, layout, licence, release
 from ...catalog import game_project_file
 from ...catalog import file_sha256
 

@@ -11,7 +11,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.hermes import results, workflow
 from backend.contributions import hooks as contributions_hooks
-from backend.catalog import plan_stages
+from backend.build import plan_stages
 from backend.build.gateway import stage_tools
 from backend.library.gateway import tools as library_tools
 from tests.backend.library.kind_words import foreign

@@ -12,7 +12,7 @@ from backend.broker.installed import ROM_ONLY_TOOLS
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
 from backend.catalog import game_card, layout, release
-from backend.catalog.install import install_build
+from backend.install import install_build
 from backend.system import paths
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.backend.broker.test_leases import dead_pid, write_lease

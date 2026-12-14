@@ -64,7 +64,7 @@ patches = [
     mock.patch.object(announce, "emit", return_value=0),  # the listeners: test_install_keep_both_transfers
 ]
 named = {"keep_previous": (install_swap, "_keep_previous"), "drop": (install_swap.Change, "drop"),
-         "new_identity": (install_swap.layout, "new_identity"), "unique_folder": (install_swap.catalog.install_locks, "unique_folder")}
+         "new_identity": (install_swap.layout, "new_identity"), "unique_folder": (install_swap.install_locks, "unique_folder")}
 if stop in named:
     patches.append(mock.patch.object(*named[stop], side_effect=die))
 for patch in patches:

@@ -7,7 +7,7 @@ from contextlib import closing
 from unittest import mock
 
 from backend.hermes import host, workflow
-from backend.catalog import games
+from backend.library import games
 from backend.library.gateway import hooks as library_hooks
 from backend.contributions import hooks as contributions_hooks
 from backend.build.gateway import build_rpcs
@@ -110,7 +110,7 @@ class ChatKind(unittest.TestCase):
 
     def test_the_newest_kinds_are_kept_and_the_factory_reset_forgets_gone_chats(self):
         for number in range(games.MAX_CHAT_KINDS + 2):
-            with mock.patch("backend.catalog.bindings.time.time", return_value=1000.0 + number):
+            with mock.patch("backend.library.bindings.time.time", return_value=1000.0 + number):
                 self.turn(f"chat-{number}", on=True)
         self.assertEqual(sorted(self.kept()), sorted(f"chat-{n}" for n in range(2, games.MAX_CHAT_KINDS + 2)))
         host.registry().forget_chats({"chat-5"})

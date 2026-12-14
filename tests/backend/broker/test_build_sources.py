@@ -1,12 +1,13 @@
 """The broker pairs a build's ROM with the game's sources as they were before it started, and with nothing when a
-file changed while it ran (backend/catalog/pipeline.py holds present and report to that record)."""
+file changed while it ran (backend/build/pipeline.py holds present and report to that record)."""
 
 import os
 import unittest
 from pathlib import Path
 
 from backend.broker.broker import Lane
-from backend.catalog import DIRECT_PLAYER_RECEIPT, games
+from backend.catalog import DIRECT_PLAYER_RECEIPT, freshness, project
+from backend.library import games
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import direct_receipt, isolated_home, make_project
 
@@ -32,7 +33,7 @@ class Builder(EngineStub):
         rom = Path(self.root, "build", "game.gbc")
         rom.write_bytes(b"\2" * 512)
         content = {"success": True, "projectRoot": str(self.root), "outputPath": str(rom)}
-        result = {"content": [], "structuredContent": {**content, "rom": {"sha256": games.file_sha256(rom)}}}
+        result = {"content": [], "structuredContent": {**content, "rom": {"sha256": project.file_sha256(rom)}}}
         if self.attest:
             result["_meta"] = {DIRECT_PLAYER_RECEIPT: direct_receipt(self.root), "other": True}
         return result
@@ -54,7 +55,7 @@ class BuildSources(unittest.TestCase):
     def build(self, save=None, *, attest=False, live=False):
         lane = Lane((PROFILE, "chat"))
         lane.selected_root = os.path.realpath(self.root)
-        lane.selected_project_path = str(games.project_file(self.root))
+        lane.selected_project_path = str(project.project_file(self.root))
         lane.engine = Builder(self.root, save, attest)
         lane.observer = self.broker.record_game
         self.broker.lanes.by_owner[lane.owner] = lane
@@ -71,10 +72,10 @@ class BuildSources(unittest.TestCase):
         return self.registry.get(self.game)["lastBuild"]
 
     def test_the_rom_is_paired_with_the_sources_it_was_built_from(self):
-        before = games.source_digest(self.root)
+        before = freshness.source_digest(self.root)
         last = self.build()
         self.assertEqual(last["sources"], before)
-        self.assertEqual(last["sha256"], games.file_sha256(self.root / "build" / "game.gbc"))
+        self.assertEqual(last["sha256"], project.file_sha256(self.root / "build" / "game.gbc"))
 
     def test_a_save_while_it_compiles_leaves_the_rom_paired_with_nothing(self):
         scene = self.root / "project" / "scene.gbsres"

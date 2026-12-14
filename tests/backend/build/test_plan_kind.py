@@ -6,7 +6,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.build.gateway import hooks as workflow_hooks
-from backend.catalog import plan_stages
+from backend.build import plan_stages
 from backend.build.gateway import stage_tools
 from backend.build.gateway import build_rpcs
 from tests.support import isolated_home

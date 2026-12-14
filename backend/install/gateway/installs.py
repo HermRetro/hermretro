@@ -8,11 +8,11 @@ from pathlib import Path
 
 from ... import catalog
 from ...system import paths
+from .. import install_archive, install_check, install_locks, install_source
+from ...library import Registry
 from ...catalog import game_card, layout, licence, release
-from ...catalog import install_check
 from . import install_conflict, install_update
 from . import install_steps as steps
-from ...catalog import Registry
 from .install_conflict import Conflict
 from .install_steps import InstallError, guard
 
@@ -38,7 +38,7 @@ def inspect_files(files, *, directory: bool, registry: Registry) -> dict:
     with tempfile.TemporaryDirectory(prefix="hermretro-import-") as temp:
         workspace = Path(temp)
         folder = workspace / "raw"
-        source, commit = steps.guard(lambda: catalog.install_archive.prepare(files, folder, directory=directory))
+        source, commit = steps.guard(lambda: install_archive.prepare(files, folder, directory=directory))
         card, _ = install_check.read_card(folder)
         return _inspect(
             steps.Fetched(folder, source, commit, card, time.time()),
@@ -169,7 +169,7 @@ def install(
         identifier = card["id"]
         if identity is not None and identity != identifier:
             raise InstallError("CHANGED", "The game changed since it was read; read it again.")
-        with steps.entered(catalog.install_locks.id_lock(games, identifier)):
+        with steps.entered(install_locks.id_lock(games, identifier)):
             holders = _holders(registry, identifier, source) or _recover_orphan(registry, games, identifier, source)
             same = [holder for holder in holders if holder["sameSource"]]
             if same:
@@ -196,8 +196,8 @@ def install(
                 title, settled = install_conflict.settle(
                     game, conflict, holder, registry=registry, games=games, step=step
                 )
-            with catalog.install_locks.games_lock(games):
-                root = guard(lambda: catalog.install_locks.unique_folder(games, title))
+            with install_locks.games_lock(games):
+                root = guard(lambda: install_locks.unique_folder(games, title))
                 os.rename(game, root)
             registry.upsert(str(root))  # a failure here leaves a folder the next install recovers
             done = {**steps.done(root, report["mode"], head, changed=True), **settled}
@@ -214,7 +214,7 @@ def go_back(root: Path | install_update.GoBackTarget, *, workers, **options) -> 
     return install_update.go_back(root, workers=workers, **options)
 
 
-def _holders(registry: Registry, identifier: str, source: catalog.install_source.Source) -> list[dict]:
+def _holders(registry: Registry, identifier: str, source: install_source.Source) -> list[dict]:
     found = []
     for library_id, entry in registry.load()["games"].items():
         stored = entry.get("projectRoot") if isinstance(entry, dict) else None
@@ -223,9 +223,7 @@ def _holders(registry: Registry, identifier: str, source: catalog.install_source
     return found
 
 
-def _recover_orphan(
-    registry: Registry, games: Path, identifier: str, source: catalog.install_source.Source
-) -> list[dict]:
+def _recover_orphan(registry: Registry, games: Path, identifier: str, source: install_source.Source) -> list[dict]:
     """A game folder an earlier install moved into place but did not register (it stopped in between): registered
     now, and answered as the holder, so the install becomes its update instead of a second copy."""
     for name in sorted(os.listdir(games)):
@@ -242,7 +240,7 @@ def _same_game(root: Path, identifier: str) -> bool:
     return identifier in (layout.game_identity(root), game_card.load(root).get("id"))
 
 
-def _holder(root: Path, source: catalog.install_source.Source, library_id: str | None) -> dict:
+def _holder(root: Path, source: install_source.Source, library_id: str | None) -> dict:
     record = release.installed(root)
     same = record is not None and record["source"].get("canonical") == source.canonical
     return {

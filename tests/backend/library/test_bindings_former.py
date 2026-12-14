@@ -1,7 +1,8 @@
 import unittest
 
 from backend.hermes import host as hermes_host
-from backend.catalog import bindings, layout
+from backend.catalog import layout
+from backend.library import bindings
 from tests.support import isolated_home, make_library_game
 
 

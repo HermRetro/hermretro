@@ -10,7 +10,8 @@ from backend.hermes import host as hermes_host
 from backend.hermes import tool_args
 from backend.assets import versions as host_assets
 from backend.contributions import hooks as contributions_hooks
-from backend.catalog import games, plan_checks
+from backend.catalog import project
+from backend.build import plan_checks
 from backend.build.gateway import report_tools
 from backend.library.gateway import announce
 from tests.support import isolated_home
@@ -81,7 +82,7 @@ class BuildReport(unittest.TestCase):
             self.assertTrue(self.report(dict(GOOD))["ok"])
         emit.assert_called_once_with(
             "library.build_reported",
-            game=games.game_id(self.root),
+            game=project.game_id(self.root),
             assets=[str((self.root / "assets" / "sprites" / "robin.png").resolve())],
         )
         with mock.patch.object(hermes_host, "chat_project", lambda *_ids: None):

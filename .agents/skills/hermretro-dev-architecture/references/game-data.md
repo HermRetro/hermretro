@@ -189,7 +189,7 @@ per section, a direct build with a plausible native ROM can have state `unchecke
 and `flash` and `webExport: false`. Play and Install check the selected game before opening it or preparing a
 hardware write. The regular summary and the legacy response check every build as usual.
 
-One entry of the `games` RPC's `games[]` (`describe` in `backend/catalog/shelf.py`, then `rpc_games` in
+One entry of the `games` RPC's `games[]` (`describe` in `backend/library/shelf.py`, then `rpc_games` in
 `backend/library/gateway/rpcs.py`, which reshapes `chat` and `session` and drops `updatedAt`):
 
 | Field | What it holds |

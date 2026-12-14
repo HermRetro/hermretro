@@ -5,8 +5,8 @@ from pathlib import Path
 
 from backend.hermes import host as hermes_host
 from backend.catalog import game_card, ownership, play, project, release
-from backend.catalog.games import Registry
-from backend.catalog.install import install_build
+from backend.library.games import Registry
+from backend.install import install_build
 from backend.install.gateway import installs
 from tests.backend.install.test_installs import Workers
 from tests.backend.publish.publish_fakes import REPO, PublishBase

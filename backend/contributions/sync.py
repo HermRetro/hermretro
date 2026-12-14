@@ -2,16 +2,8 @@
 
 import time
 
-from ..catalog import (
-    game_card,
-    install_github,
-    install_previous,
-    install_source,
-    install_updates,
-    layout,
-    play,
-    release,
-)
+from ..install import install_github, install_previous, install_source, install_updates
+from ..catalog import game_card, layout, play, release
 from ..hermes import host
 from ..library.gateway import game_workers
 from ..install.gateway import baseline, install_steps as steps, install_swap, install_update

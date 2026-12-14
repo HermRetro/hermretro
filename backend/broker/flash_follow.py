@@ -7,7 +7,7 @@ import secrets
 import threading
 import time
 
-from .. import catalog
+from ..device import device_records
 from .engine import EngineError
 from .flash_receipts import TERMINAL, device_error, location, structured_of
 
@@ -62,7 +62,7 @@ class FlashFollower:
             facts = {key: record[key] for key in ("title", "commit", "romSha256", "sizeBytes")}
             facts.update(identity=bound["identity"], gameVersion=bound["version"], via="page")
             try:
-                catalog.device_records.bind(self.page.device_dir, request_id, facts, answer, dispatched)
+                device_records.bind(self.page.device_dir, request_id, facts, answer, dispatched)
             except OSError as error:  # the write goes on: only its receipt is missing
                 broker.trace(event="flash_receipt_failed", error=str(error)[:200])
             with self.page.lock:
@@ -108,12 +108,12 @@ class FlashFollower:
     def _settle(self, session: dict, identity: str, record: dict, outcome: str, snapshot: dict) -> None:
         broker = self.broker
         try:
-            record.update(phase=catalog.device_records.SETTLED, outcome=outcome, stage=None, t=time.time())
+            record.update(phase=device_records.SETTLED, outcome=outcome, stage=None, t=time.time())
             if outcome == "failed":
                 record["error"] = device_error(snapshot, "The install failed.")[1]
             self.receipts.write_record(identity, record)
             if snapshot:
-                catalog.device_records.settle(self.page.device_dir, snapshot, self.receipts.known)
+                device_records.settle(self.page.device_dir, snapshot, self.receipts.known)
         except OSError as error:  # the receipt is missing; the outcome is the engine's, as recorded
             broker.trace(event="flash_receipt_failed", error=str(error)[:200])
         finally:

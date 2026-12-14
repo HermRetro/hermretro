@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 
-from ..catalog import publish_github
+from ..publish import publish_github
 from ..library.gateway import JobError
 from . import github, records
 

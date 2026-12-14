@@ -6,7 +6,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
-from backend.catalog import finish_run, playtest
+from backend.build import finish_run, playtest
 from backend.build.gateway import playtest_run, report_plan
 from tests.acceptance.fixture import OWNER_B, structured
 

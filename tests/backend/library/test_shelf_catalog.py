@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from backend.catalog import games, shelf
+from backend.library import games, shelf
 from backend.library.gateway import rpcs
 from tests.support import direct_receipt, isolated_home, make_installed_game, make_library_game, record_build
 

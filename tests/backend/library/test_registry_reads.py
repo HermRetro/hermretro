@@ -5,7 +5,8 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host
-from backend.catalog import freshness, games, game_card, project, shelf
+from backend.catalog import freshness, game_card, project
+from backend.library import games, shelf
 from backend.library.gateway import rpcs
 from tests.support import FakeBrokerClient, isolated_home, make_project
 

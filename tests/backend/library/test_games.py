@@ -9,7 +9,8 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import tools as hermes_tools
-from backend.catalog import games
+from backend.catalog import freshness, project, thumbnails
+from backend.library import games
 from backend.hermes import host as hermes_host
 from backend.system import paths
 from tests.backend.broker.bare import bare_broker
@@ -37,9 +38,9 @@ class Registry(unittest.TestCase):
 
     def test_id_is_twelve_hex_of_the_canonical_root(self):
         root = make_project(self.base)
-        self.assertRegex(games.game_id(root), r"^[0-9a-f]{12}$")
-        self.assertTrue(games.valid_id(games.game_id(root)))
-        self.assertEqual(games.game_id(root), games.game_id(str(root) + "/."))
+        self.assertRegex(project.game_id(root), r"^[0-9a-f]{12}$")
+        self.assertTrue(project.valid_id(project.game_id(root)))
+        self.assertEqual(project.game_id(root), project.game_id(str(root) + "/."))
 
     def test_a_selected_project_joins_the_library_with_its_chat(self):
         root = make_project(self.base)
@@ -54,7 +55,7 @@ class Registry(unittest.TestCase):
             profile="/home/u/.hermes/profiles/studio/plugin-data/hermretro",
         )
         [game] = self.registry.library()
-        self.assertEqual(game["id"], games.game_id(root))
+        self.assertEqual(game["id"], project.game_id(root))
         self.assertEqual(game["title"], "Space Game")
         self.assertEqual(game["kind"], "gbstudio")
         self.assertEqual(game["state"], "ready")
@@ -73,7 +74,7 @@ class Registry(unittest.TestCase):
         )
         [game] = self.registry.library()
         self.assertEqual(game["rom"]["path"], os.path.realpath(rom))  # the registry keeps the real project path
-        self.assertEqual(game["web"]["sha256"], games.file_sha256(root / "build" / "web" / "rom" / "game.gbc"))
+        self.assertEqual(game["web"]["sha256"], project.file_sha256(root / "build" / "web" / "rom" / "game.gbc"))
         self.assertEqual(game["web"]["sha256"], game["rom"]["sha256"])
         self.assertIsInstance(game["web"]["builtAt"], int)
         self.assertIsNone(
@@ -92,14 +93,14 @@ class Registry(unittest.TestCase):
             lane_root=None,
             conversation_id="conv-1",
         )
-        self.assertEqual(self.registry.get(games.game_id(root))["session"]["storedId"], "conv-1")
+        self.assertEqual(self.registry.get(project.game_id(root))["session"]["storedId"], "conv-1")
         self.assertEqual(self.registry.binding_for(None, ["conv-1"])[0], "game")
         # That chat now has its game: a second one it makes belongs to no chat until it is opened on the Build page.
         other = make_project(self.base, "Other")
         self.registry.observe(
             "project_create", {}, {"projectRoot": str(other)}, False, lane_root=None, conversation_id="conv-1"
         )
-        self.assertNotIn("session", self.registry.get(games.game_id(other)))
+        self.assertNotIn("session", self.registry.get(project.game_id(other)))
 
     def test_the_chat_that_selects_a_project_claims_it_in_the_same_step_that_registers_it(self):
         # The Games page may register a selected root first (seeding from the broker), without a conversation: the
@@ -107,13 +108,13 @@ class Registry(unittest.TestCase):
         seeded, owned = make_project(self.base, "Seeded"), make_project(self.base, "Owned")
         self.registry.upsert(str(seeded), only_if_missing=True)
         self.registry.upsert(str(owned))
-        self.registry.bind(games.game_id(owned), "c-1", None)
+        self.registry.bind(project.game_id(owned), "c-1", None)
         for root in (seeded, owned):
             self.registry.observe(
                 "project_select", {}, {"projectRoot": str(root)}, False, lane_root=str(root), conversation_id="c-2"
             )
-        self.assertEqual(self.registry.get(games.game_id(seeded))["session"]["storedId"], "c-2")
-        self.assertEqual(self.registry.get(games.game_id(owned))["session"]["storedId"], "c-1")  # never taken over
+        self.assertEqual(self.registry.get(project.game_id(seeded))["session"]["storedId"], "c-2")
+        self.assertEqual(self.registry.get(project.game_id(owned))["session"]["storedId"], "c-1")  # never taken over
 
     def test_states_follow_builds_and_source_edits(self):
         root = make_project(self.base, web=False, built=False)
@@ -172,16 +173,20 @@ class Registry(unittest.TestCase):
         identifier = self.registry.upsert(str(root))["id"]
         self.registry.save_thumb(
             identifier,
-            games.decode_png("data:image/png;base64," + base64.b64encode(PNG).decode(), games.MAX_THUMB_BYTES),
+            thumbnails.decode_png(
+                "data:image/png;base64," + base64.b64encode(PNG).decode(), thumbnails.MAX_THUMB_BYTES
+            ),
         )
         self.assertTrue(self.registry.library()[0]["thumb"].startswith("data:image/png;base64,"))
         with self.assertRaises(ValueError):
-            games.decode_png("data:image/jpeg;base64,AAAA", games.MAX_THUMB_BYTES)
+            thumbnails.decode_png("data:image/jpeg;base64,AAAA", thumbnails.MAX_THUMB_BYTES)
         with self.assertRaises(ValueError):
-            games.decode_png("data:image/png;base64," + base64.b64encode(b"GIF89a").decode(), games.MAX_THUMB_BYTES)
+            thumbnails.decode_png(
+                "data:image/png;base64," + base64.b64encode(b"GIF89a").decode(), thumbnails.MAX_THUMB_BYTES
+            )
         with self.assertRaises(ValueError):
-            games.decode_png(
-                "data:image/png;base64," + base64.b64encode(PNG + b"\0" * 70000).decode(), games.MAX_THUMB_BYTES
+            thumbnails.decode_png(
+                "data:image/png;base64," + base64.b64encode(PNG + b"\0" * 70000).decode(), thumbnails.MAX_THUMB_BYTES
             )
         with self.assertRaises(ValueError):
             self.registry.save_thumb("../../etc", PNG)
@@ -291,7 +296,7 @@ class GamesRpc(unittest.TestCase):
                 "flash",
                 "deviceOp",
             },
-            "the games RPC's keys changed: change describe (backend/catalog/shelf.py), this set, the "
+            "the games RPC's keys changed: change describe (backend/library/shelf.py), this set, the "
             ".agents/skills/hermretro-dev-architecture/references/contract.md games row and the .agents/skills/hermretro-dev-page/references/player.md games JSON together "
             "(backend/library/README.md, 'Adding here')",
         )
@@ -330,7 +335,7 @@ class GamesRpc(unittest.TestCase):
             payload = json.loads(handler({}, conversation_id="conv", session_id="s1"))
         for gone in ("studio", "studioPlayerUrl", "studioGameId"):
             self.assertNotIn(gone, payload)
-        self.assertNotIn(games.game_id(root), json.dumps(payload))
+        self.assertNotIn(project.game_id(root), json.dumps(payload))
         self.assertIn("chromatic_present_game", payload["nextStep"])
 
     def test_new_games_default_to_the_plugin_games_folder(self):
@@ -367,7 +372,7 @@ class GamesRpc(unittest.TestCase):
     def own(self, root):
         """Make ``root`` this chat's library game, built as it stands (present shows only a recorded build)."""
         record_build(root)
-        games.Registry(paths.library_dir()).bind(games.game_id(root), "conv", self.identity)
+        games.Registry(paths.library_dir()).bind(project.game_id(root), "conv", self.identity)
 
     def lane_client(self, root, matched="chat"):
         """A running broker that knows this chat's lane; records every request it gets."""
@@ -380,7 +385,7 @@ class GamesRpc(unittest.TestCase):
         seen, connect = self.lane_client(root)
         with mock.patch.object(hermes_host, "try_connect", connect):
             payload = self.present({"note": "  Try the double jump  "})
-        identifier = games.game_id(root)
+        identifier = project.game_id(root)
         self.assertEqual(set(payload), {"ok", "studio", "message"})
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["message"], "Shown to the user beside the chat.")
@@ -414,7 +419,7 @@ class GamesRpc(unittest.TestCase):
             self.assertFalse(payload["ok"])
             self.assertEqual(payload["code"], "BUILD_FIRST")
             self.assertIn("chromatic_rom_build", payload["error"] + payload["nextStep"])
-            self.assertIsNone(games.Registry(paths.library_dir()).get(games.game_id(root)))
+            self.assertIsNone(games.Registry(paths.library_dir()).get(project.game_id(root)))
             self.assertEqual(library_rpcs.rpc_presentations(self.ctx)({})["presentations"], [])
 
             bare = make_project(self.base, name="Bare Game", web=False)
@@ -429,12 +434,12 @@ class GamesRpc(unittest.TestCase):
         root = make_project(self.base)
         registry = games.Registry(paths.library_dir())
         registry.upsert(str(root), build={"t": time.time(), "ok": False, "rom": None, "sha256": None, "error": "x"})
-        self.assertFalse(games.export_freshness(root, registry.get(games.game_id(root))["lastBuild"])[0])
+        self.assertFalse(freshness.export_freshness(root, registry.get(project.game_id(root))["lastBuild"])[0])
         registry.upsert(
             str(root), build={"t": time.time() - 1000, "ok": True, "rom": None, "sha256": None, "error": None}
         )
         self.assertEqual(
-            games.export_freshness(root, registry.get(games.game_id(root))["lastBuild"]), (True, None, None)
+            freshness.export_freshness(root, registry.get(project.game_id(root))["lastBuild"]), (True, None, None)
         )
 
     def test_an_unchanged_export_the_engine_reused_still_counts_as_fresh(self):
@@ -446,20 +451,20 @@ class GamesRpc(unittest.TestCase):
         os.utime(rom, (later, later))
         registry = games.Registry(paths.library_dir())
         registry.upsert(str(root))
-        registry.bind(games.game_id(root), "conv", self.identity)  # this chat is the game's conversation
+        registry.bind(project.game_id(root), "conv", self.identity)  # this chat is the game's conversation
         registry.observe(
             "rom_build",
             {},
-            {"success": True, "outputPath": str(rom), "rom": {"sha256": games.file_sha256(rom)}},
+            {"success": True, "outputPath": str(rom), "rom": {"sha256": project.file_sha256(rom)}},
             False,
             lane_root=str(root),
             conversation_id="conv",
             sessions_seen=["run-1"],
             profile=self.identity,
-            sources_before=games.source_digest(root),
+            sources_before=freshness.source_digest(root),
         )
-        entry = registry.get(games.game_id(root))
-        self.assertFalse(games.export_freshness(root, entry["lastBuild"], entry.get("lastWebExport"))[0])
+        entry = registry.get(project.game_id(root))
+        self.assertFalse(freshness.export_freshness(root, entry["lastBuild"], entry.get("lastWebExport"))[0])
         registry.observe(
             "web_preview",
             {},
@@ -470,9 +475,11 @@ class GamesRpc(unittest.TestCase):
             sessions_seen=["run-1"],
             profile=self.identity,
         )
-        entry = registry.get(games.game_id(root))
+        entry = registry.get(project.game_id(root))
         self.assertIn("lastWebExport", entry)
-        self.assertEqual(games.export_freshness(root, entry["lastBuild"], entry["lastWebExport"]), (True, None, None))
+        self.assertEqual(
+            freshness.export_freshness(root, entry["lastBuild"], entry["lastWebExport"]), (True, None, None)
+        )
         seen, connect = self.lane_client(root)
         with mock.patch.object(hermes_host, "try_connect", connect):
             self.assertTrue(self.present()["ok"])
@@ -492,10 +499,10 @@ class GamesRpc(unittest.TestCase):
             chat={"conversationId": "conv", "sessionId": "old-run", "profile": self.identity},
             build=recorded_build(root),
         )
-        registry.bind(games.game_id(root), "conv", self.identity)
+        registry.bind(project.game_id(root), "conv", self.identity)
         payload = self.present()  # no broker running (setUp): the library's chat link
         self.assertTrue(payload["ok"], payload)
-        self.assertEqual(payload["studio"]["gameId"], games.game_id(root))
+        self.assertEqual(payload["studio"]["gameId"], project.game_id(root))
         payload = self.present(conversation_id="other", session_id="other-run")
         self.assertEqual((payload["ok"], payload["code"]), (False, "NO_PROJECT"))
 

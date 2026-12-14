@@ -188,7 +188,7 @@ def add_images(root: Path, count: int, folder: str = "sprites", prefix: str = "i
 
 
 def write_web_manifest(web_dir: Path, rom: str = "rom/game.gbc") -> None:
-    """The engine's record of a web export it made, so ``games.engine_made_export`` takes the folder as the engine's."""
+    """The engine's record of a web export it made, so ``freshness.engine_made_export`` takes the folder as the engine's."""
     files = [
         {"path": relative, "sha256": hashlib.sha256((web_dir / relative).read_bytes()).hexdigest()}
         for relative in ("index.html", rom)

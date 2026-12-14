@@ -2,7 +2,7 @@
 
 from unittest import mock
 
-from backend.catalog import device_records
+from backend.device import device_records
 from tests.backend.broker.page_device import FakeDevice
 from tests.backend.broker.page_flash_case import PROFILE, PageFlashCase
 

@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 from backend.hermes import host
-from backend.catalog import game_card, games
+from backend.catalog import freshness, game_card, project
 from tests.support import make_library_game, isolated_home
 
 
@@ -12,9 +12,9 @@ class LibraryGameFixture(unittest.TestCase):
 
     def state(self, *args, **switches):
         game, root = make_library_game(self.home, *args, **switches)
-        self.assertTrue(games.valid_id(game), game)
+        self.assertTrue(project.valid_id(game), game)
         self.assertEqual(Path(host.game_root(game)), root)
-        fresh, _why, _next = games.export_freshness(root)
+        fresh, _why, _next = freshness.export_freshness(root)
         return root, fresh, game_card.status(root, strict=True)["complete"], game
 
     def test_by_default_the_game_is_ready_to_present(self):

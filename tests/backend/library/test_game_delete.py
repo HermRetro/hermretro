@@ -6,9 +6,9 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.library.gateway import delete_records
 from backend.catalog import layout, play, release
-from backend.catalog.install import install_locks, install_updates
+from backend.install import install_locks, install_updates
 from backend.install.gateway import installs
-from backend.catalog.install.install_locks import SwapError, id_lock
+from backend.install.install_locks import SwapError, id_lock
 from backend.system import paths, trash
 from tests.backend.library.delete_case import DeleteCase
 from tests.support import bind_before, make_game_repo, make_installed_game, make_library_game

@@ -11,7 +11,7 @@ The page keeps the draft on failure and requests the catalog again after a wait.
 ## Planning session (`chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`)
 
 A game started with Plan first (`build` `start` with `plan: true`) is planned with its user in a session
-(`backend/catalog/plan_stages.py`): the agent's questions, then seven review stages in order, `brief`, `style`,
+(`backend/build/plan_stages.py`): the agent's questions, then seven review stages in order, `brief`, `style`,
 `art`, `title`, `cover`, `level` (the first level, playable) and `levels` (the other levels' layouts). Every Plan
 first game has all seven; Build it has none. The session is `stages = {profile, approved, shown, review, held, closed, finishedAt,
 questions, sheet, cards, picked, tasks}` in `games.json`: on the pending record (`pending[stored].stages`) until
@@ -102,7 +102,7 @@ the project; one outside it or missing is left out of that change and listed in 
 resolvable project the report is still accepted (`project: null`) and no asset is kept (it could be another game's). Each
 kept asset's current version is saved like a delivered image, so the card keeps showing it after a rewrite, and after its file is gone (a frame of a recording the prune removed: the `asset` RPC answers with the version kept at the report's time).
 
-A game with a test plan (`docs/game/TEST-PLAN.md`, `backend/catalog/plan_checks.py`) holds every report to it:
+A game with a test plan (`docs/game/TEST-PLAN.md`, `backend/build/plan_checks.py`) holds every report to it:
 `difficulty` is an optional observation about the target challenge. The field `checks` names each open check exactly once and nothing else. A check is a row of a
 table whose first header cell is `ID`, superseded when its `Status` (or `Result`) cell says so, or a line `T1: ...`
 outside the sections whose heading names results, superseded when it starts with or gives `Status: superseded`.
@@ -114,7 +114,7 @@ a plan both are optional. The page keeps `checks` as `{ id, text, result }`: the
 play-tested, a failed one as failed and any other as not tested (`page/pages/build/chat/report.js`), and the
 play-test checklist keys a check by its ID without case, so its result on a later build replaces it.
 
-`finishRun` names the recording of the one run from power-on to the ending (`backend/catalog/finish_run.py`): a
+`finishRun` names the recording of the one run from power-on to the ending (`backend/build/finish_run.py`): a
 recording folder's path (absolute or relative to the project; the folder or its `recording.json`) or its 32-hex
 session id, looked up in the project's `artifacts/playtests/`. It is refused unless it is a recording inside the
 project (`recording.json` of kind `gb-studio-playtest`, written by the engine's emulator worker), of the game's ROM
@@ -132,7 +132,7 @@ run on this ROM adds a warning.
 ## The pipeline gate
 
 `chromatic_present_game` and `chromatic_build_report` wait until the game's ROM is the last build of its sources as
-they stand and its test plan's bound checks and any open F1 passed on that ROM (`backend/catalog/pipeline.py`). It reads the
+they stand and its test plan's bound checks and any open F1 passed on that ROM (`backend/build/pipeline.py`). It reads the
 library's `lastBuild` and the game's playtest state. Only digests pass a ROM, never file times: no `lastBuild`, a
 failed one, another ROM than its `sha256`, one without `sha256` or `sources`, or sources whose
 `freshness.source_digest` is no longer its `sources` hold it. The broker takes `sources` before the build starts and
@@ -175,7 +175,7 @@ and the Build card shows both. In a report with other problems the gate's error 
 (`INVALID_REPORT`).
 
 After a successful `chromatic_rom_build`, its result carries
-`testPlan: { staleResults[], notRun[], unbound[], nextStep }` (`catalog.pipeline.after_build`, added by the engine tool handler
+`testPlan: { staleResults[], notRun[], unbound[], nextStep }` (`build.pipeline.after_build`, added by the engine tool handler
 after `buildRef`) when bound checks have no result on the new ROM (those whose last result was on an earlier ROM, and
 those never replayed) or open checks other than F1 are bound to no recording (`unbound`: its `nextStep` then also says to
 play recorded and bind the checks each recording passed in one call). Only a build of the game (`project.game_build`: not a C

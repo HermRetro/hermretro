@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .. import catalog
+from .. import catalog, install
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, canonical_hash, take_build_meta
 
 # What a conversation of a game without its source may run, besides read-only tools and the hardware tools.
@@ -64,7 +64,7 @@ class InstalledGameGuard:
                 "project's settings can carry its author's script). Tell the user to press Play on the hermretro Games "
                 "page. Nothing was changed.",
             )
-        if tool == "rom_build" and selected is not None and not catalog.install_build.allowed(selected):
+        if tool == "rom_build" and selected is not None and not install.install_build.allowed(selected):
             raise Denied("BUILD_NOT_ALLOWED", NOT_ALLOWED)
         if not rom_only:
             return
@@ -134,7 +134,7 @@ class InstalledGameGuard:
                     )
                 if request.get("approval") is not None:
                     try:
-                        current = catalog.install_build.review(folder)
+                        current = install.install_build.review(folder)
                     except ValueError as error:
                         raise Denied("CHANGED", str(error)) from error
                     approval = request["approval"]
@@ -142,7 +142,7 @@ class InstalledGameGuard:
                         if approval.get("project") != current:
                             raise Denied("CHANGED", "Review the installed version again.")
                         candidate = Path(approval["candidate"]).resolve()
-                        area = folder.parent / catalog.install_locks.STATE
+                        area = folder.parent / install.install_locks.STATE
                         if (
                             candidate.parent.parent != area
                             or not candidate.parent.name.startswith("publish-")
@@ -160,8 +160,8 @@ class InstalledGameGuard:
                             "CHANGED",
                             "The project changed. Review it again before building.",
                         )
-                    catalog.install_build.allow(folder)
-                if not catalog.install_build.allowed(Path(root)):
+                    install.install_build.allow(folder)
+                if not install.install_build.allowed(Path(root)):
                     raise Denied("BUILD_NOT_ALLOWED", NOT_ALLOWED)
                 commit = record.get("commit")
                 return self._build_once(root, project, commit)
@@ -209,7 +209,7 @@ class InstalledGameGuard:
             sources_before=sources,
             build_sources=build_sources,
         )
-        receipt = catalog.install_build.record_test_build(Path(root), sha256, commit)
+        receipt = install.install_build.record_test_build(Path(root), sha256, commit)
         broker.trace(event="install_test_build", root_name=os.path.basename(root), built=sha256 is not None)
         return {"ok": True, "built": sha256 is not None, **receipt, "error": None if sha256 else _error_text(result)}
 

@@ -4,7 +4,8 @@ from pathlib import Path
 from backend import catalog
 from backend.hermes import host
 from backend.history import snapshots
-from backend.catalog import layout, plan_checks
+from backend.catalog import layout
+from backend.build import plan_checks
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
 from tests.acceptance.studio import Stopped, step, studio_chat

@@ -10,7 +10,8 @@ from ...broker import page_flash_request
 from ...hermes import host
 from ...hermes.declare import rpc
 from ...toolchain import prepared_copies, provision
-from ...catalog import flash_rules, layout
+from .. import flash_rules
+from ...catalog import layout
 from ...library.gateway import answered_with_ctx, bad, game_param, game_root
 
 ACTIONS = ("prepare", "devices", "confirm", "flash", "status", "cancel", "check")

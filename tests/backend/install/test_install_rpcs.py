@@ -96,7 +96,7 @@ class Rpcs(unittest.TestCase):
         self.assertEqual(jobs.status(), [])
 
     def test_github_uses_only_the_login_chosen_for_this_preview(self):
-        github = install_rpcs.catalog.publish_github
+        github = install_rpcs.publish_github
         with (
             mock.patch.object(github, "accounts", return_value=["other", "player"]),
             mock.patch.object(github, "identity", return_value=mock.Mock(login="player", token="fixture")) as identify,

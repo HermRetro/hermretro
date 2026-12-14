@@ -190,7 +190,9 @@ def area(name):
         name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
     ):
         return "docs"
-    if name.startswith(("backend/catalog/publish/", "tests/backend/publish/")):
+    if name.startswith(("backend/publish/", "tests/backend/publish/")) and not name.startswith(
+        "backend/publish/gateway/"
+    ):
         return "publishing"
     if name.startswith(CAPTURE) or name.startswith("tests/engine/") and name.split("/", 2)[2].startswith(NATIVE_TEST):
         return "capture"
