@@ -7,6 +7,7 @@ the Hermes-side Setup page RPCs, tools, hooks, profile management, and factory r
 ## Modules
 
 - `provision.py` — Install the ModRetro CLI with its receipt, independently of the worker runtime.
+- `recorder.py` — Optional Mac recorder, reviewed GitHub release pins, verified staging, worker leases and removal.
 - `cli_cache.py` — Verify a standalone CLI or adopt a previously accepted one while preserving rollback copies.
 - `prepared_copies.py` — Stage verified worker runtimes by manifest identity and prune obsolete, unused versions.
 - `copy_lease.py` — Per-copy lease file descriptors held by running workers so a copy is never pruned or replaced while in use.
@@ -28,8 +29,8 @@ the Hermes-side Setup page RPCs, tools, hooks, profile management, and factory r
 `COPY_LEASE_VARIABLE`, `prune_prepared_copies`, `first_run_admission`, `first_run_needs_repair`, `save_first_run`,
 `FirstRunError`, `write_journal`, `read_journal`, `recovered_install`, `classify`, `explain`, `foreign_lock_hint`,
 `free_space`, `settled`, `lock_path`, `lock_started`, `worker_left`, `activity_mark`, and the submodules
-`copy_lease`, `first_run_store`, `prepared_copies`, `progress`, `provision`, `recovery` (each lists in `__all__` the
-names other features use). Standard library
+`copy_lease`, `first_run_store`, `prepared_copies`, `progress`, `provision`, `recorder`, `recovery` (each lists in
+`__all__` the names other features use). Standard library
 only (`backend.system` only; never imports `backend.hermes`, `backend.setup`, or any Hermes-side module).
 
 ## Tests

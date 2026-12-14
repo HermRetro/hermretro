@@ -77,6 +77,7 @@ class EngineProcess:
         self._node = node
         self._client_name = client_name
         self._env = env if env is not None else sanitized_environment()
+        self.has_recorder = bool(self._env.get("HERMRETRO_RECORDER_SHA256"))
         self._compiler_temp = None
         self._proc: subprocess.Popen | None = None
         self._pending: dict[int, queue.Queue] = {}

@@ -262,6 +262,10 @@ class LaneManager:
             if selection.get("cli"):
                 runtime["HERMRETRO_CHROMATIC_CLI_DIR"] = str(selection["cli"] / toolchain.provision.CLI_DIR)
                 runtime["HERMRETRO_CLI_LEASE_FD"] = str(leases[1])
+            if client_name == "chromatic-studio" and (leased := toolchain.recorder.lease()):
+                pin, descriptor = leased
+                leases = (*leases, descriptor)
+                runtime["HERMRETRO_RECORDER_SHA256"] = pin["executableSHA256"]
             engine = EngineProcess(
                 selection["root"],
                 node=broker.node,

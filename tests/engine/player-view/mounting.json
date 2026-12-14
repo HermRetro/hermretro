@@ -526,8 +526,8 @@
       },
       "p#after": {},
       "head > style[codexGameView]": {
-        "bytes": 20203,
-        "sha256": "c824284e40cd8f45898bea56c87ca35abb88605f1a0a4714739f5922c638b139"
+        "bytes": 20120,
+        "sha256": "0e8bb9c9c1fda3d60b5610b51aab9d8380efa4750e23bd88096c2ed7f2771c90"
       },
       "focus": "body"
     }

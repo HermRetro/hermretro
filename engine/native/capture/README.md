@@ -2,24 +2,24 @@
 
 ## macOS
 
-`macos/chromatic-capture-helper` is a universal arm64/x86_64 executable for macOS 13 or later. HermRetro runs it only on Apple Silicon. The plugin verifies `macos/manifest.json` before spawning it with `--stdio`. Camera/microphone access uses normal macOS permissions, requested only after the user enables device capture in Connection settings. The browser is display-only.
+Physical capture uses [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder)
+on Apple Silicon with macOS 13 or later. The plugin does not ship a Mac executable. Options → External
+manages the companion. An empty `macos/recorder.json` release list disables installation.
+For a reviewed release, verify the archive's build attestation against the exact companion
+commit and qualify the signed, notarized package before adding its `release.json` entry.
+List the preferred pin first and retain only still-supported older pins.
 
-The helper is built from ModRetro's `source/native-capture.swift` with system frameworks; it contains no FFmpeg or third-party codecs. That source and its build script are in ModRetro's source repository, which is not public; the engine ships the verified binary only. Never run a build automatically at plugin startup.
-
-Signing differs by architecture in the helper shipped with 1.0.5: its arm64 slice has a linker-generated ad-hoc signature; its x86_64 slice is unsigned. The inspected artifact does not establish Hardened Runtime, independent App Sandbox confinement, a Developer ID publisher identity, or notarization. No exploit was demonstrated by that static inspection.
-
-The existing checksum, consent, IPC, file and lifetime controls remain in place; they are not an OS sandbox guarantee. Full-duration hardware qualification also remains separate. See `docs/native-device-capture.md` for evidence boundaries and runtime limits.
-
-Preview encoding and file writes run on a separate serial queue, targeting at most 60 frames per second. One newer pending sample replaces older pending samples. Each published JPEG carries its captured connection, frame ID and PTS; the server holds a file lease through its verified read. Stop invalidates pending samples and waits for in-flight work without blocking the control queue or its independent watchdog. Native callback/encode/publication timings share the helper's uptime clock; they are not a measurement of physical display latency. Status retains the actual video format observed after capture starts, separately from the advertised format list.
-
-`--preview-pipeline-test` checks slow-encoder replacement, reconnect invalidation, file leases and Stop drainage without opening a device. It injects a fixed JPEG, so a pass does not verify the image encoder, GPU, USB capture or end-to-end latency. `--preview-codec-test` separately encodes generated pixels through the production CoreImage queue and decodes the resulting JPEG; it still does not open a device or measure physical latency.
-
-Preview counters distinguish published encoded frames, intentionally replaced pending samples and AVFoundation's dropped-video callbacks. Source frame-ID gaps alone are not evidence of USB loss, and these counters do not replace recording statistics.
-
+The broker hands the worker a lease on its verified copy and the approved digest.
+The worker reads the same pin from its runtime, verifies the binary before each launch
+and uses protocol v1 over stdio. Existing workers keep their initial selection until
+they exit. An absent or incompatible recorder leaves the emulator available.
+A game preview can only share a session already opened through the hardware tool.
+The viewer handles permission settings. Connect and start recording go through
+Hermes for approval, including when the viewer is open.
 
 ## Linux
 
-`linux/arm64/ffmpeg` and `linux/x64/ffmpeg` are minimal static FFmpeg 8.0.3 executables with libvpx 1.15.2. hermretro does not ship them: they are built from a patched FFmpeg source that is not public. Without them, Linux device capture reports that it is unavailable; everything else, and capture on macOS, is unaffected. Where they are present, the plugin verifies the selected executable against `linux/manifest.json` before use. Its existing Node runtime owns the V4L2 child, frame pipes, WebM sink and private output files. No separate Node CLI, shell, runtime compilation or network input is used. Linux has no macOS TCC/Enable step; USB audio is explicitly unsupported in this build.
+`linux/arm64/ffmpeg` and `linux/x64/ffmpeg` are minimal static FFmpeg 8.0.3 executables with libvpx 1.15.2. hermretro does not ship them: they are built from a patched FFmpeg source that is not public. Without them, Linux device capture reports that it is unavailable; other features are unaffected. Where they are present, the plugin verifies the selected executable against `linux/manifest.json` before use. Its existing Node runtime owns the V4L2 child, frame pipes, WebM sink and private output files. No separate Node CLI, shell, runtime compilation or network input is used. Linux has no macOS TCC/Enable step; USB audio is explicitly unsupported in this build.
 
 The input must be a matching Chromatic USB instance and V4L2 capture node. The adapter revalidates it before each opening and passes an opened descriptor; it never selects a default webcam. A preview producer must actually close before a recording producer starts. The recording deadline includes that handoff. JPEG/framehash tee outputs authenticate the same encoded preview packets; VP8 packet counts are separate. Source-drop counts are unknown, and timestamps are relative to each input generation.
 
@@ -34,8 +34,8 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 The [companion repository](https://github.com/ThePickle31/hermretro-recorder) owns the development
 Mac helper, synthetic streams, Capture Lab, scaler and encoder benchmarks. It exercises the
 [protocol](https://github.com/ThePickle31/hermretro-recorder/blob/dev/docs/protocol.md) against a
-pinned HermRetro client. Update its HERMRETRO_REVISION and rerun both Mac architectures when the
-client contract changes. The plugin still launches the verified ModRetro helper above.
+pinned HermRetro client. Update its HERMRETRO_REVISION and rerun the Apple Silicon tests when the
+client contract changes.
 
 For the manual commands below set `HERMRETRO_RECORDER_SOURCE` to the absolute path of a trusted
 HermRetro Recorder source checkout. The interactive driver loads its build scripts after the
@@ -62,7 +62,10 @@ the standalone Accelerate build or `all` for shipped, Core Image and Accelerate 
 Each run uses the same approvals. The standalone candidate accepts up to 600 seconds, keeps no
 raw archive and requests a maximum keyframe interval of 60. On an otherwise complete clip, fallback or direct BGRA
 input yields a partial movie with conversion counts. An earlier failure keeps its original error.
-The shipped helper and normal launch path remain unchanged.
+The `shipped` comparison uses the original ModRetro helper and its manifest from the
+local, Git-ignored `notes/modretro-baseline/` directory in the selected recorder checkout.
+The driver pins its original digest. Only comparisons including that baseline need it.
+Never include these files in a release or the plugin. The installed engine cannot select this copy.
 
 `durationVerified` requires release, a confirmed disconnect, a duration stop, zero reported drops,
 matching decoded video count and the requested track coverage within 75 ms. Accelerate also

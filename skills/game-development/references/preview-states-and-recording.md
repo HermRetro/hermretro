@@ -69,7 +69,7 @@ Restore requires a `stateId` from `list_states`. Build options `outputPath`,
 
 ## Watch browser play for a fixed duration
 
-Use the existing `chromatic_web_preview` tool for the browser emulator. `chromatic_device_capture` is only for physical hardware. Recording needs a player view the user has open (not yet verified inside Hermes); preserve a person's active play.
+Use the existing `chromatic_web_preview` tool for the browser emulator. Recording needs a player view the user has open (not yet verified inside Hermes); preserve a person's active play.
 
 1. Read `chromatic_web_preview` with `action: "status"`. Select a visible, running, idle player and copy its listener ID, view ID, ROM/runtime hashes, source revision, and recording generation into `recordingBinding`.
 2. Call `action: "start_recording"` with that binding and optional `recordingDurationMs` (1,000–600,000; default 180,000). The immediate receipt is a queued job, not proof that recording began. Save its `recordingId`.

@@ -48,7 +48,7 @@ await runScenarios([
         assert.ok(menu())
         assert.equal(gear().getAttribute('aria-pressed'), 'true')
         assert.equal(doc.querySelector('.cs-opt h2').textContent, 'Options')
-        assert.deepEqual(tabs(), ['Game', 'Player', 'Look', 'Chromatic', 'Studio', 'Labs'])
+        assert.deepEqual(tabs(), ['Game', 'Player', 'Look', 'Chromatic', 'External', 'Studio', 'Labs'])
         assert.equal(shownTab(), 'Game')
         assert.equal(doc.querySelector('nav[aria-label="Studio pages"] [aria-current]')?.textContent, 'Build')
         assert.ok(page.hasAttribute('inert') && page.contains(draft))

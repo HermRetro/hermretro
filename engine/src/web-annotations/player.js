@@ -29,7 +29,8 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
   let sourceMode = "emulator";
   let pausedBeforeDevice = true;
   let deviceControls;
-  const view = createPlayerView(canvas, document.title.trim());
+  const deviceAvailable = !!context.deviceView && context.deviceCaptureAvailability?.supported === true;
+  const view = createPlayerView(canvas, document.title.trim(), deviceAvailable);
   const errorDialog = mountPreviewErrorDialog(view.root, { ...context }, releaseModalInputs);
   const restoreSelectKey = remapSelectKey(player.keyFuncs, player.setJoypSelect.bind(player));
   view.setKeyboardHints(Object.keys(player.keyFuncs));
@@ -69,13 +70,6 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
   const keyboardButtons = new Map();
   const noticeKeys = new Set();
   let lastViewState = "";
-  const deviceAvailable = !!context.deviceView && context.deviceCaptureAvailability?.supported !== false;
-  view.setDeviceUnavailable(
-    deviceAvailable
-      ? undefined
-      : (context.deviceCaptureAvailability?.reason ??
-          "Device capture is not available in this preview. Emulation and Install remain available."),
-  );
   const toolbarActions = new Map();
   function listen(target, name, handler, options) {
     target.addEventListener(name, handler, options);

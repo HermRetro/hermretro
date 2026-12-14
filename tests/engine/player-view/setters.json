@@ -231,24 +231,6 @@
     }
   },
   {
-    "step": "the device unavailable",
-    "value": {
-      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > nav.cgv-source-modes > span.cgv-device-choice": {
-        "aria-label": "Device unavailable. Device capture is not available here.",
-        "data-tooltip": "Device capture is not available here.",
-        "data-unavailable": "true",
-        "role": "group",
-        "tabindex": "0"
-      }
-    }
-  },
-  {
-    "step": "the device available",
-    "value": {
-      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > nav.cgv-source-modes > span.cgv-device-choice": {}
-    }
-  },
-  {
     "step": "a message",
     "value": {
       "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-shared-footer > div.cgv-notice-stack > p.cgv-status": {

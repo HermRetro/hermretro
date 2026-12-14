@@ -3,7 +3,7 @@
 // (normalizer) so that ids, ports, tokens, times and durations that change from run to run do not, and is compared with
 // its expected copy (expected.mjs).
 import { mkdtemp, realpath, rm } from "node:fs/promises";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -23,6 +23,18 @@ const PERMISSIONS = {
   linux: { video: "not_required", audio: "not_supported" },
   darwin: { video: "not_determined", audio: "not_determined" },
 };
+
+export async function sharedPreview(t, service, projectRoot, generation = () => 1) {
+  const listener = createServer();
+  await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  // In-flight requests can finish after close() clears listener.address().
+  const origin = `http://127.0.0.1:${listener.address().port}`;
+  listener.on("request", (request, response) => {
+    void service.servePreview(request, response, projectRoot, generation(), request.url.slice(1), origin);
+  });
+  t.after(() => new Promise((resolve) => listener.close(resolve)));
+  return origin + "/";
+}
 
 /**
  * A service for one selected project (generation 1) on `platform`, its helpers stand-ins. `selected` and `deselect`

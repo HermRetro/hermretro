@@ -557,5 +557,4 @@ export const SOURCE_MODE_STYLES = `
 .cgv-source-modes button[aria-pressed=true]{background:#fff;color:#27272b;box-shadow:0 1px 3px #0001}
 .cgv-source-modes button:disabled{opacity:.5;cursor:default}
 .cgv-source-modes .cgv-device-choice{display:inline-flex;border-radius:7px}
-.cgv-source-modes .cgv-device-choice[data-unavailable] button{pointer-events:none}
 `;

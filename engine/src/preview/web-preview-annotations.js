@@ -134,7 +134,7 @@ export async function prepareAnnotations(
   let flash;
   let bootstrap = "";
   if (options.projectRoot !== undefined) {
-    if (deviceViewEnabled) {
+    if (deviceViewEnabled && deviceCaptureAvailability?.supported) {
       context.deviceView = true;
       if (deviceCaptureAvailability) context.deviceCaptureAvailability = deviceCaptureAvailability;
     }

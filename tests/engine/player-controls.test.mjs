@@ -311,6 +311,12 @@ test("a capture saved, and each answer the save refuses", async (t) => {
   await s.check("saving");
 });
 
+test("an emulator without a recorder has no live-view controls or unavailable placeholder", (t) => {
+  mounted(t, { context: { deviceView: false, deviceCaptureAvailability: undefined } });
+  assert.ok(!document.querySelector(".cgv-source-modes, [data-action=source-device], [data-unavailable]"));
+  assert.ok(document.querySelector('[data-action="play"]'));
+});
+
 test("the device view that cannot open, input the preview holds, and the controls taken down", async (t) => {
   const { controls, s, read, click, closeErrors, gone, element } = mounted(t);
   deviceViews.fails = true;

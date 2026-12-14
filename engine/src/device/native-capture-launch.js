@@ -1,9 +1,22 @@
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { NativeHelperProcess } from "../device-capture/native-helper.js";
 import { LinuxNativeHelper } from "../device-capture/linux-helper.js";
 import { readBoundedCaptureAsset } from "../device-capture/native-files.js";
+// Only the broker leases the sibling copy. A receipt or ambient path cannot authorize a helper.
+export function installedRecorder(runtime, digest) {
+  if (!digest || !/^[a-f0-9]{64}$/.test(digest)) return;
+  try {
+    const file = path.join(runtime, "native/capture/macos/recorder.json");
+    const { releases } = JSON.parse(readFileSync(file, "utf8"));
+    if (!releases.some((pin) => pin.protocolVersion === 1 && pin.executableSHA256 === digest)) return;
+    return { executable: path.resolve(runtime, "../engine-recorder/hermretro-recorder"), sha256: digest };
+  } catch {
+    return undefined;
+  }
+}
+
 // Its manifest ships without the Linux helpers.
 export function linuxHelperPresent(manifest) {
   if (!manifest || !["arm64", "x64"].includes(process.arch)) return false;
@@ -37,19 +50,6 @@ export async function launchNativeHelper(options, onEvent) {
   if ((options.platform ?? process.platform) !== "darwin")
     throw new Error("Native device capture is available on macOS and Linux only. Emulator capture remains available.");
   if (!macHelperSupported(options)) throw new Error("Native device capture on macOS requires Apple Silicon.");
-  if (!options.helperManifest) throw new Error("The verified native capture helper is not included in this build.");
-  const bytes = await readBoundedCaptureAsset(options.helperManifest, 4096);
-  const manifest = z
-    .object({
-      protocolVersion: z.literal(1),
-      file: z.literal("chromatic-capture-helper"),
-      sha256: z.string().regex(/^[a-f0-9]{64}$/),
-    })
-    .strict()
-    .parse(JSON.parse(bytes.toString("utf8")));
-  return NativeHelperProcess.launch({
-    executable: path.join(path.dirname(options.helperManifest), manifest.file),
-    sha256: manifest.sha256,
-    onEvent,
-  });
+  if (!options.recorder) throw new Error("Tool unavailable.");
+  return NativeHelperProcess.launch({ ...options.recorder, onEvent });
 }

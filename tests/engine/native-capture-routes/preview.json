@@ -1,6 +1,6 @@
 [
   {
-    "step": "status, which opens the session",
+    "step": "status of the existing session",
     "value": {
       "status": 200,
       "headers": {

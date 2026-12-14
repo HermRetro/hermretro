@@ -6,7 +6,7 @@ Browser availability is not a prerequisite for gameplay testing. If the browser
 is missing, locked or unreachable, retain its state and continue with public
 PyBoy `chromatic_emulator_run`, `chromatic_emulator_step` and `chromatic_emulator_observe` on the intended exact
 ROM. Follow [headless fallback](../../rom-debugging/references/stepped-playtesting.md#when-browser-play-is-unavailable)
-for setup and retained evidence; browser UI/annotation and physical capture
+for setup and retained evidence; browser UI and annotations
 still require their own checks.
 
 For new or iterated projects, build with `chromatic_rom_build` early and after each
@@ -17,7 +17,7 @@ resolve unknown outcomes before updating. Do not arbitrarily reload or autoplay.
 
 After a confirmed close, the same plugin instance tries its last port again and uses another free port if it is occupied. The reopened view always gets a new private URL; old links are invalid. This does not discover, adopt, or stop other listeners.
 
-Reuse or close preview, emulator and capture sessions as [browser previews](../SKILL.md#browser-previews) says.
+Reuse or close preview and emulator sessions as [browser previews](../SKILL.md#browser-previews) says.
 
 Saved states, captures and timed recordings are on [preview states and recording](preview-states-and-recording.md);
 what a preview result proves and frame annotation on [preview evidence and annotation](preview-evidence-and-annotation.md).
@@ -38,13 +38,6 @@ the arrow keys to move, **Z/X** for A/B, **Enter** for Start, and **P** for
 Select, or use the on-screen controls. Pause/resume and sound stay in the
 toolbar. **⋯ More actions** contains Fullscreen, Restart game, Saved states
 with capture timestamps, and the last saved capture.
-
-Use **Emulation / Device** above the player to switch views. Your emulator stays
-mounted and pauses in Device view; returning restores its previous play/pause
-state. Device capture starts off. Open **Settings → Connection** to enable it,
-select a Chromatic, and connect; USB audio is a separate choice. Switching views
-does not connect or flash hardware. Finish an active recording or resolve its
-uncertain status before switching away.
 
 The plugin also adds native annotations in supporting browsers while retaining
 the original exported files. The returned `url` is a reusable, capability-authenticated
@@ -102,4 +95,4 @@ reload. An explicit access refusal must not be bypassed through another caller.
 
 ## Open a ready view
 
-Hermes manages project selection and preparation before opening a view. For game preview, select or create the requested project, prepare missing build dependencies, and wait for a successful preview result before opening its URL. Never open an empty setup placeholder or ask the user to repeat the same request through an in-view button. For physical capture, select the project used to store its captures first; a compiled game is not required to watch the connected device. Keep the current working view if a replacement cannot open. Real access failures and unresolved operations remain explicit and must not be silently retried.
+Hermes manages project selection and preparation before opening a view. For game preview, select or create the requested project, prepare missing build dependencies, and wait for a successful preview result before opening its URL. Never open an empty setup placeholder or ask the user to repeat the same request through an in-view button. Keep the current working view if a replacement cannot open. Real access failures and unresolved operations remain explicit and must not be silently retried.

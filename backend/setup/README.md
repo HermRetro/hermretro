@@ -14,6 +14,7 @@ Shared provisioning, runtime copies, install progress and recovery, and first-ru
 
 ## What it adds
 
+- `recorder_rpcs.py` exposes the studio-only `recorder` RPC for External. It never starts a hardware session.
 - RPCs (`rpcs.py`): `first_run`, `status`, `plugin_setting` (one of hermretro's own bool settings in `plugin.yaml`'s `config_schema`), `doctor`, `studio_profile`, `install` (`status`, `prepare_start`, `start_admitted`, `cancel`), `remove_tools`, `releases` (hermretro's published releases and their notes, read from GitHub by `releases.py`), `page_art` (the cartridge and the provider logos as data URLs, `page_art.py`), and `device_software` (previews the pinned download or installs the reviewed package with explicit terms acceptance; leaves hardware settings and USB alone).
 - RPCs (`reset/rpcs.py`): `reset_plan` and `reset` (the factory reset on hermretro's settings page, `reset/parts.py`; its benchmark part empties the Benchmark page's store (`benchmark.reset_places`, under `benchmark.batches_paused`), never while a batch runs (`parts.refusal`, asked before the broker is stopped), then tells the open Benchmark pages; its games part, which also deletes the update cache and what changes kept in `.hermretro-installs/`, is refused with `GAME_BUSY` while an install, update, go back, publish or update check runs, and none starts while it runs: `install.install_locks.changes_paused`).
 - Tools (`tools.py`): `chromatic_studio_device_cli`.

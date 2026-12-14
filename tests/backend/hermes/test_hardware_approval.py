@@ -2,6 +2,7 @@
 (chromatic_game_publish) goes through it whatever hardware says."""
 
 import unittest
+from unittest.mock import patch
 
 from backend.hermes import contracts, host
 from backend.game import release
@@ -21,6 +22,13 @@ def ask(tool, args, hardware=True, **kwargs):
 
 
 class HardwareApproval(unittest.TestCase):
+    def setUp(self):
+        self.available = self.enterContext(patch.object(host.recorder, "available", return_value=True))
+
+    def test_missing_recorder_blocks_a_stale_call_before_an_approval(self):
+        self.available.return_value = False
+        self.assertEqual(ask("chromatic_device_capture", {"action": "connect"})["action"], "block")
+
     def test_a_flash_asks_with_the_rom_and_a_key_for_that_request_only(self):
         args = {"requestId": "r1", "romPath": "/g/rom.gbc", "expectedSizeBytes": 32768, "expectedSha256": "ab"}
         answer = ask("chromatic_flash", args)
