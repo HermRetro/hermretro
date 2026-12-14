@@ -5,7 +5,7 @@ import time
 from ..broker import BrokerNotRunning, BrokerUnavailable, OtherCopyBusy
 from ..hermes import host
 from ..hermes.declare import rpc
-from ..system import engine_check, fingerprint, flags, host as host_os, node_discovery, paths
+from ..system import engine_check, fingerprint, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import (
     prepared_copies,
@@ -51,7 +51,7 @@ _OPTIONAL_COMPONENTS = {"desktop", "uv"}
 
 def _platform_report() -> dict:
     found = host_os.describe()
-    reported = provision._node_platform()  # cached per Node executable
+    reported = provision.node_platform()  # cached per Node executable
     node_arch = reported[1] if reported else None
     return {
         **found,

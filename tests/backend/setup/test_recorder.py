@@ -41,8 +41,8 @@ class RecorderPlatform(unittest.TestCase):
         for arch, version, supported in [("arm64", "13.0", True), ("arm64", "12.6", False), ("x64", "15.0", False)]:
             with (
                 self.subTest(arch=arch, version=version),
-                patch.object(recorder.host, "MACOS", True),
-                patch.object(recorder.host, "native_arch", return_value=arch),
+                patch.object(recorder.host_os, "MACOS", True),
+                patch.object(recorder.host_os, "native_arch", return_value=arch),
                 patch.object(recorder.platform, "mac_ver", return_value=(version, (), "")),
             ):
                 self.assertEqual(recorder.supported(), supported)

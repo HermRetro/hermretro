@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-from ..system import fingerprint, host as host_os, node_discovery, paths
+from ..system import fingerprint, host_os, node_discovery, paths
 
 
 class BrokerUnavailable(RuntimeError):

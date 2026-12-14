@@ -13,7 +13,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from ..system import host, node_discovery, paths
+from ..system import host_os, node_discovery, paths
 
 VERSION = "2.107.0"
 # GitHub CLI release assets, pinned independently of the downloaded archive.
@@ -67,7 +67,7 @@ def install():
     if find_gh():
         return
     system = {"darwin": "macOS", "linux": "linux"}.get(sys.platform)
-    machine = {"arm64": "arm64", "x64": "amd64"}.get(host.native_arch())
+    machine = {"arm64": "arm64", "x64": "amd64"}.get(host_os.native_arch())
     target = f"{system}_{machine}"
     if target not in DIGESTS:
         raise OSError("Use the GitHub CLI installation guide for this system.")

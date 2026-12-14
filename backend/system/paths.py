@@ -91,8 +91,8 @@ def hermretro_home() -> Path:
 
 
 def bench_lock(home: Path | None = None) -> Path:
-    """Held by every ``python tools/dev bench run`` for as long as it goes (tools/dev/bench.py), in the ``home``
-    the gateway's ``status`` names; the studio generates no picture meanwhile
+    """Held by every ``python tools/dev bench run`` for as long as it goes (tools/dev/bench/__init__.py), in the
+    ``home`` the gateway's ``status`` names; the studio generates no picture meanwhile
     (backend/hermes/image_generation.py)."""
     return (home or hermretro_home()) / "bench-run.lock"
 

@@ -34,7 +34,7 @@ from .dispatch import (
     standalone_rom_arguments,
 )
 from .holds import GameHolds
-from .install import ToolchainInstaller
+from .toolchain_install import ToolchainInstaller
 from .installed import InstalledGameGuard
 from .lane import Denied, Lane, LaneManager, canonical_hash
 from .lifecycle import BrokerLifecycle

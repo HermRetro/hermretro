@@ -308,18 +308,18 @@ Tests: `test_keep.py`.
 
 ## Tests
 
-`tests/backend/benchmark/`: `test_store.py` (the files, the limits, the lock, links, unusable files, models, lineups and versions),
-`test_rpcs.py` (the flag and the answers, Run's validation), `test_run_kind.py` (Custom games read once as a batch
-starts, through the run RPC and the real driver: on, off, its environment form, flipped while the batch runs; what a
-run's chat is sent for each kind; a batch from before kinds), `test_kinds.py` (a C batch's game and a GB Studio batch's
-through its result, the page's reads, play, rating, steps, compare, export, keep and deletion, and an old batch's
-results with no kind), `test_kind_reach.py` (what a run's chat reaches, and the broker's selection of its game again
-after a restart, for either kind and a batch from before kinds), `test_batches.py` (a batch's files), `test_driver.py`
-(driving and Stop with a stand-in for Hermes's gateway), `test_driver_recovery.py` (lost answers and
-recovery), `test_sessions.py` (what a run's chat reaches, in
-the registry, the broker, the engine call and the plugin's tools), `test_results.py` (what the page reads: one read
+`tests/backend/benchmark/`: `test_rpcs.py` (the flag and the answers, Run's validation), `test_run_kind.py` (Custom
+games read once as a batch starts, through the run RPC and the real driver: on, off, its environment form, flipped
+while the batch runs; what a run's chat is sent for each kind; a batch from before kinds), `test_kinds.py` (a C batch's
+game and a GB Studio batch's through its result, the page's reads, play, rating, steps, compare, export, keep and
+deletion, and an old batch's results with no kind), `test_driver.py` (driving and Stop with a stand-in for Hermes's
+gateway), `test_driver_recovery.py` (lost answers and recovery), `test_results.py` (what the page reads: one read
 per result, settled games, no link followed, covers, a game played from memory), `test_report.py` (a rating, a
 run's steps, batches side by side, the export, a game kept), `test_transcript.py` (an ended run's stored turn: its
 parts cut and one call whole, an id used twice, answers of a bounded size, a partial turn, none for a run that runs
 or a file missing, broken or empty, names outside the batch, no library read), `test_removal.py` (batches deleted: all or none,
-refusals, every row of the chats first, holds, ids, a reset, links).
+refusals, every row of the chats first, holds, ids, a reset, links). The storage under them is `backend/runs`'s, tested
+in `tests/backend/runs/`: `test_store.py` (the files, the limits, the lock, links, unusable files, models, lineups and
+versions), `test_batches.py` (a batch's files), `test_sessions.py` (what a run's chat reaches, in the registry, the
+broker, the engine call and the plugin's tools) and `test_kind_reach.py` (the same for either kind, and the broker's
+selection of its game again after a restart).

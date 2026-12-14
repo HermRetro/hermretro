@@ -61,7 +61,13 @@ applies only where its paths cover the file. Don't report:
   (`fingerprint.release_fingerprint`) and never changes; a new rule gets a new field. `LOADED_FILES` lists exactly the
   files outside `backend/` that the backend reads as it loads, and `engine/package.json`, which released gateways hash.
 - A file a running process loads is moved, renamed or deleted only with the update check passing
-  (`python tools/ci/clean_install_check.py --update-from`).
+  (`python tools/ci/clean_install_check.py --update-from`); `tools/ci/update_inside.py` `LAYOUTS` gets the new path
+  first and keeps every older one.
+- A front door, or a module it exports whole, lists a name only because another feature uses it, never for a test;
+  a name another feature needs is made public where it is defined, not re-exported from elsewhere. `backend/system/`
+  and `backend/hermes/` list a module for features only when a feature needs that module, not something one
+  feature owns. `tests/repo/test_boundaries.py` checks the rest of the door rule.
+- A test sits in `tests/backend/<feature>/` of the feature whose behaviour it asserts, whatever else it imports.
 - Features reach each other only through their front doors and events, and Hermes only through
   `backend/hermes/api.py` and `api_chats.py`. Hermes owns provider configuration and account access.
 - The plugin's tools, skills, hooks and prompt register only in the `hermretro` profile, unless

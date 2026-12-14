@@ -13,7 +13,7 @@ or local code (`tests/repo/test_broker_imports.py`). The broker never emits even
 | `BrokerControl` in `control.py` | Control operations through `Broker.control`, idle worker cleanup and recording pruning. |
 | `BrokerLifecycle` in `lifecycle.py` | Connections, admitted work, shutdown, retirement and restart notices. |
 | `GameHolds` in `holds.py` | The games reserved while an update or deletion changes their files. |
-| `ToolchainInstaller` in `install.py` | Installer state, worker and cancellation. The prepare lock also covers setup from a chat and the first-run probe. |
+| `ToolchainInstaller` in `toolchain_install.py` | Installer state, worker and cancellation. The prepare lock also covers setup from a chat and the first-run probe. |
 | `PageFlashCoordinator` in `page_flash.py` | The page session, worker and hardware lock shared with chat calls. `FlashFollower` in `flash_follow.py` follows writes and `FlashReceipts` in `flash_receipts.py` records their outcomes. |
 
 The same reentrant lock (`broker.lanes.lock`) guards lane changes, admission, game holds and the games being

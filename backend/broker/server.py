@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from .. import toolchain
-from ..system import host as host_os, node_discovery, paths
+from ..system import host_os, node_discovery, paths
 from .broker import Broker
 from .engine import sanitized_environment
 from .lane import Denied

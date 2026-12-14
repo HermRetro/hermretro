@@ -146,7 +146,7 @@ engine stages it (`c_sources.py`): its project file under the name it has on dis
 no link, so the two digests agree; where the engine refuses to build (a link or a special file anywhere it reads,
 more than 5000 files, a file over 20 MiB, over 50 MiB in all, checked before any file is read) it has no digest, and
 its ROM is held as `pipeline.UNBUILDABLE`; any other folder every file but the
-`project.NOT_SOURCE` folders (in any spelling on a volume that ignores case, `backend/system/host.py`
+`project.NOT_SOURCE` folders (in any spelling on a volume that ignores case, `backend/system/host_os.py`
 `ignores_case`), the game files at the top and `*.md` notes; hidden files never count. A game without a test plan
 needs only the current ROM; the report holds a library game with no ROM too (a turn that built nothing gives
 `unfinished`), and nothing for a folder the library does not know with no ROM.

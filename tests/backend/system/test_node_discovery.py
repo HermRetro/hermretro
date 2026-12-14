@@ -28,7 +28,7 @@ class NodeDiscovery(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, env, clear=True),
             mock.patch.object(paths.hermes_home, "asked", return_value=None),
-            mock.patch.object(node_discovery.host, "MACOS", True),
+            mock.patch.object(node_discovery.host_os, "MACOS", True),
             mock.patch.object(
                 node_discovery, "_node_stamp", lambda p: stamp(p) if Path(p) in (translated, native) else None
             ),
@@ -57,7 +57,7 @@ class NodeDiscovery(unittest.TestCase):
 
     def test_mac_skips_translated_node_and_uses_native_node(self):
         with (
-            mock.patch.object(node_discovery.host, "MACOS", True),
+            mock.patch.object(node_discovery.host_os, "MACOS", True),
             mock.patch.object(node_discovery, "_candidates", return_value=["translated", "native"]),
             mock.patch.object(node_discovery, "_node_stamp", return_value=(1,)),
             mock.patch.object(

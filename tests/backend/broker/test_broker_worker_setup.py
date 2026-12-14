@@ -84,7 +84,7 @@ class StaleWorkerSetup(unittest.TestCase):
         self.assertTrue(old.stopped.wait(5))
 
     def test_an_idle_broker_whose_node_was_replaced_by_x64_is_retired(self):
-        with mock.patch.object(node_discovery.host, "MACOS", True):
+        with mock.patch.object(node_discovery.host_os, "MACOS", True):
             old = self.start(self.old_node)
             self.assertTrue(node_discovery.node_usable(str(self.old_node)))
             self.old_node.write_text("#!/bin/sh\necho x64 v24.1.0\n")

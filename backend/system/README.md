@@ -4,7 +4,7 @@ The machine, shared by every feature and the broker: locations (`paths.py`), cro
 (`node_discovery.py`), an engine folder against its manifest (`engine_tree.py`), the bundled engine and its prepared
 copy checked against the engine's manifest (`engine_check.py`), the code fingerprint that retires a broker of other
 code (`fingerprint.py`), every Linux/macOS difference and
-the supported-system check (`host.py`), file identities that are saved and compared after a restart (`file_identity.py`: compared without the device number), events between features (`events.py`), the Hermes home handed over
+the supported-system check (`host_os.py`), file identities that are saved and compared after a restart (`file_identity.py`: compared without the device number), events between features (`events.py`), the Hermes home handed over
 by the Hermes layer (`hermes_home.py`), which feature flags are on (`flags.py`; `page/app/flags.js` lists
 them), the studio profile's name and rule (`profiles.py`: `STUDIO_PROFILE`, `is_studio`, `profile_name`), and the system
 trash (`trash.py`: the freedesktop trash on Linux, `NSFileManager` on macOS; Delete's only way to remove a game). Standard library only; it imports nothing of ours outside itself (not even `backend.hermes`).
@@ -21,7 +21,8 @@ changes. History reset needs it exclusively before removing either feature's fil
 
 ## Front door
 
-A shared layer: features import its modules directly (`from ..system import paths`).
+A shared layer: features import its modules directly (`from ..system import paths`), those its `__init__.py` lists in
+`__all__` (every module today; its docstring names the same list), and never a name starting with an underscore.
 
 ## Tests
 

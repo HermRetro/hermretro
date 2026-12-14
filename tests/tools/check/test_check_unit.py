@@ -129,7 +129,7 @@ class UnitCheckHomeTests(unittest.TestCase):
 
     def test_a_temp_folder_left_behind_fails_the_run_and_names_its_module(self):
         def fake_run(cmd, **kwargs):  # a tempfile.mkdtemp() without a cleanup, in the TMPDIR the run gets
-            if "tests.backend.setup.test_onboarding" in cmd:  # its process, then the module rerun alone
+            if "tests.backend.toolchain.test_progress" in cmd:  # its process, then the module rerun alone
                 tempfile.mkdtemp(prefix="leaked-", dir=kwargs["env"]["TMPDIR"])
             return subprocess.CompletedProcess(cmd, 0, "", OK)
 
@@ -137,7 +137,7 @@ class UnitCheckHomeTests(unittest.TestCase):
             unit.check_unit(WHOLE)
         message = str(caught.exception)
         self.assertRegex(message, r"left files in the temp folder: \S*hermretro-tmp-\w+/leaked-", "names the path")
-        self.assertIn("left by: tests.backend.setup.test_onboarding (leaked-", message)
+        self.assertIn("left by: tests.backend.toolchain.test_progress (leaked-", message)
         self.assertIn("FIX: clean up with addCleanup / TemporaryDirectory", message)
 
 

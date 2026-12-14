@@ -22,9 +22,21 @@ from contextlib import ExitStack, contextmanager
 from functools import lru_cache
 from pathlib import Path
 
-from ..system import engine_check, engine_tree, host as host_os, node_discovery, paths
+from ..system import engine_check, engine_tree, host_os, node_discovery, paths
 from ..system.locks import LockBusy, file_lock
 from . import copy_lease
+
+__all__ = [
+    "CLI_DIR",
+    "IN_USE",
+    "ProvisionError",
+    "VENDOR_TERMS_URL",
+    "cli_pins",
+    "host_target",
+    "install_device_cli",
+    "lock",
+    "node_platform",
+]
 
 CLI_DIR = "third-party/chromatic-cli"
 REGISTRY_PREFIX = "https://registry.npmjs.org/@modretro/"
@@ -48,7 +60,7 @@ class ProvisionError(RuntimeError):
         self.code = code
 
 
-def _node_platform(node_path: str | None = None) -> tuple[str, str] | None:
+def node_platform(node_path: str | None = None) -> tuple[str, str] | None:
     """(platform, arch) as the Node.js that runs the engine reports them. The engine picks the CLI it accepts
     from its own ``process.platform``/``process.arch``, so a download must match Node, not this Python
     (they differ when one of them runs under Rosetta). node_path: the Node a worker runs with, else the one found."""
@@ -75,7 +87,7 @@ def _platform_of(node: str, _stamp: int) -> tuple[str, str] | None:
 
 def host_target(node_path: str | None = None) -> dict:
     system, machine = platform.system(), platform.machine().lower()
-    reported = _node_platform(node_path)
+    reported = node_platform(node_path)
     node_system, node_arch = reported if reported else (host_os.system_name(), host_os.native_arch())
     arch = {"x64": "x64", "arm64": "arm64"}.get(node_arch)
     name = {"linux": "linux", "darwin": "darwin"}.get(node_system)
@@ -96,7 +108,7 @@ def host_target(node_path: str | None = None) -> dict:
     return {"target": f"{name}-{arch}", "reason": None}
 
 
-def _pins(target: str) -> dict:
+def cli_pins(target: str) -> dict:
     raw = (paths.ENGINE_ROOT / CLI_DIR / "PROVENANCE.json").read_bytes()
     if hashlib.sha256(raw).hexdigest() != _common_files()["PROVENANCE.json"]:
         raise ProvisionError("PIN_INVALID", "The CLI provenance does not match the loaded engine.")
@@ -277,7 +289,7 @@ def install_device_cli(
     target = host["target"]
     require_loaded_engine()  # first, and before the download: a gateway an engine change left stale says so at once
     _require_bundled_engine()
-    pins = _pins(target)
+    pins = cli_pins(target)
     if reviewed is not None and reviewed != device_download(pins):
         raise ProvisionError("DOWNLOAD_CHANGED", "The Chromatic software changed. Review the download again.")
     with lock():  # held to the end: nothing removes or replaces the copy before its runtime has accepted it

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.broker import install as control
+from backend.broker import toolchain_install as control
 from backend.broker.broker import Denied
 from backend.broker.engine import EngineCancelled, EngineProcess
 from backend.toolchain import recovery

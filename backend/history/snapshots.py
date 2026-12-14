@@ -18,7 +18,7 @@ from pathlib import Path
 from ..game import descriptors
 from ..system import file_identity
 from ..system.locks import file_lock, history_lock
-from ..system.host import clone_file, ignores_case, supports_file_clone
+from ..system.host_os import clone_file, ignores_case, supports_file_clone
 from . import clone_source
 from .build_refs import build_history, public_snapshot, record_build
 from .restore_files import (

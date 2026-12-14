@@ -17,10 +17,12 @@ import zipfile
 from functools import lru_cache
 from pathlib import Path
 
-from ..system import engine_check, host, paths
+from ..system import engine_check, host_os, paths
 from ..system.safe_io import read_nofollow
 from . import copy_lease, provision
 from .provision import ProvisionError
+
+__all__ = ["available", "change", "lease", "status"]
 
 NAME = "hermretro-recorder"
 MANIFEST = "native/capture/macos/recorder.json"
@@ -31,7 +33,7 @@ HASH = re.compile("[a-f0-9]{64}")
 
 
 def supported() -> bool:
-    return host.MACOS and host.native_arch() == "arm64" and int(platform.mac_ver()[0].split(".")[0] or 0) >= 13
+    return host_os.MACOS and host_os.native_arch() == "arm64" and int(platform.mac_ver()[0].split(".")[0] or 0) >= 13
 
 
 def _pins() -> list[dict]:

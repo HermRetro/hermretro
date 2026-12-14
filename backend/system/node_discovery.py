@@ -9,21 +9,21 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from . import host, paths
+from . import host_os, paths
 
 NODE_REQUIRED_MAJOR = 22
 
 
 def node_requirement() -> str:
-    native = "arm64 " if host.MACOS else ""
+    native = "arm64 " if host_os.MACOS else ""
     return f"{native}Node.js {NODE_REQUIRED_MAJOR} or newer"
 
 
 def _node_version(path: str) -> tuple[int, ...] | None:
     try:
-        probe = ["-p", "process.arch + ' ' + process.version"] if host.MACOS else ["--version"]
+        probe = ["-p", "process.arch + ' ' + process.version"] if host_os.MACOS else ["--version"]
         out = subprocess.run([path, *probe], capture_output=True, text=True, timeout=10).stdout.strip()
-        if host.MACOS:
+        if host_os.MACOS:
             arch, _, out = out.partition(" ")
             if arch != "arm64":
                 return None
@@ -48,7 +48,7 @@ def node_usable(path: str) -> bool:
     stamp = _node_stamp(path)
     if stamp is None:
         return False
-    if not host.MACOS:
+    if not host_os.MACOS:
         return True
     version = _installed_node_version(path, stamp)
     return bool(version and version[0] >= NODE_REQUIRED_MAJOR)
@@ -56,7 +56,7 @@ def node_usable(path: str) -> bool:
 
 def broker_node(path: str) -> str:
     """An older gateway may pass x64 Node to a newly installed broker."""
-    if not host.MACOS or node_usable(path):
+    if not host_os.MACOS or node_usable(path):
         return path
     found = find_node(hermes_root=paths.installed_hermes_root())
     if not found["ok"]:

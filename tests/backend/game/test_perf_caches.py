@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.game import project, shelf_reads
-from backend.library import bindings, store
+from backend.library import bindings, registry_store
 from backend.history import snapshots
 from backend.runs import batches
 from tests.support import isolated_home
@@ -55,7 +55,7 @@ class CatalogAndStoragePerfCaches(unittest.TestCase):
 
     def test_chat_kind_skips_exclusive_lock_for_already_recorded_chat(self):
         with tempfile.TemporaryDirectory() as tmp:
-            reg = store.RegistryStore(Path(tmp))
+            reg = registry_store.RegistryStore(Path(tmp))
             first = bindings.chat_kind(reg, "hermretro", "chat-1", lambda: "gbstudio", max_kept=10)
             self.assertEqual(first, "gbstudio")
             with mock.patch.object(reg, "locked", side_effect=AssertionError("should not lock on fast path")):

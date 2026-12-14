@@ -13,7 +13,7 @@ from backend.game.freshness import source_digest
 from backend.install import install_build
 from backend.install.gateway import installs
 from backend.system import paths
-from backend.system.host import ignores_case
+from backend.system.host_os import ignores_case
 from tests.backend.install.test_installs import Base
 from tests.support import commit_all, make_game_repo
 

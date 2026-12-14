@@ -75,7 +75,7 @@ copies the project to `<plugin data>/snapshots/<game id>/<ms>/files/` with `<ms>
 `{ at, game, root, files, bytes, reason: "build" | "before-restore", from?, backup?, fingerprint, digests?, stamps?, builds: [ms…], buildRefs? }`.
 Never copied, compared, deleted or restored: top-level `build/`, `artifacts/`, `.git/`, `node_modules/`,
 `captures/`, `save-states/`, `scratch/` (the agent's helper scripts and working files; on a volume that ignores case,
-each of these top-level folders in any spelling, `backend/system/host.py` `ignores_case`), temporary files (`*.part`, `*.tmp`, …), every symlink, and every folder below the
+each of these top-level folders in any spelling, `backend/system/host_os.py` `ignores_case`), temporary files (`*.part`, `*.tmp`, …), every symlink, and every folder below the
 project that holds a project file of its own (a `.gbsproj` or a `gbdk.json`, in any case, a file or a link, as the
 engine finds a project: another
 game's project, which restoring this one never changes, even

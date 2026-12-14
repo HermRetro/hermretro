@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-from .. import RegistryError
+from ..registry_store import RegistryError
 from ...game import layout, ownership
 
 FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
