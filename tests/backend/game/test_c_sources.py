@@ -17,7 +17,7 @@ from backend.build import pipeline
 from tests.support import isolated_home, make_c_game, make_rom, recorded_build
 
 MIB = 1024 * 1024
-# tests/engine/c-build-sources.test.mjs: the library's fixed value, over the project file's real name GBDK.JSON.
+# tests/engine/build/c-build-sources.test.mjs: the library's fixed value, over the project file's real name GBDK.JSON.
 MIXED_VECTOR = "1552b2182a6373e1744a7c4eb457d8254aa3618c86672067f18b17fefc566fae"
 VECTOR_FILES = {
     "src/é.c": b"int e;",
