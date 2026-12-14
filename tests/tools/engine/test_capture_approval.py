@@ -93,10 +93,14 @@ class ManualComparison(unittest.TestCase):
             return {"approved": approval_callback(tool, reason) == "once"}
 
         request = {"action": "start_recording", "durationMs": 60000, "replay": True}
-        capture_approval.require_approval(self.context, request, gate)
-        prompt = self.dialog.call_args.args[0][-1]
-        self.assertIn("60 s", prompt)
-        self.assertIn("Temporarily store raw video locally", prompt)
-        self.dialog.return_value = "deny"
-        with self.assertRaisesRegex(SystemExit, "No interactive approval"):
-            capture_approval.require_approval(self.context, request, gate)
+        for options, pair in [({}, "Core Image and Accelerate"), ({"encoders": True}, "H.264 and HEVC")]:
+            with self.subTest(pair=pair):
+                self.dialog.return_value = "once"
+                capture_approval.require_approval(self.context, request | options, gate)
+                prompt = self.dialog.call_args.args[0][-1]
+                self.assertIn("60 s", prompt)
+                self.assertIn("Temporarily store raw video locally", prompt)
+                self.assertIn(pair, prompt)
+                self.dialog.return_value = "deny"
+                with self.assertRaisesRegex(SystemExit, "No interactive approval"):
+                    capture_approval.require_approval(self.context, request | options, gate)

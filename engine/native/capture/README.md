@@ -283,6 +283,33 @@ The inspector skips scene entry and gaps, checks up to 96 flashes and uses decod
 for both tracks, including any initial MP4 edit. Allow about one video frame of uncertainty. A track
 end offset alone cannot measure sync. These measurements never adjust playback or capture.
 
+### Matched H.264 and HEVC benchmark
+
+Run the generated comparison on a Mac with Xcode and the test dependencies. No device is used.
+
+```sh
+node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs encoders
+```
+
+The 22-second input extends the seven generated scenes below with four seconds each of moving
+objects and scrolling high-contrast tiles. These are synthetic workloads. To use actual device
+frames, follow the manual replay setup above and replace the final `replay` argument with
+`encoders`. The same paired-only duration limit, temporary raw archive and per-action approvals
+apply. A single capture supplies all six trials after release. The driver writes `Encoders.json`
+to the private comparison directory. Generated runs print JSON to stdout.
+
+Each trial uses Accelerate at 8×, Rec. 709 and a maximum keyframe gap of 60. H.264 and HEVC
+each run at 1,482,612 (the ten-minute paired video budget), 3,000,000 and 8,000,000 bits/s.
+The whole comparison fails on an unsupported encode, wrong codec, reordered or missing pictures,
+unexpected timing, a renderer fallback or mismatched sampled writer pixels. No encoder is installed.
+
+Compare `targetBitrate` with `videoBitrate`, the compressed packet bits divided by the measured
+track duration in seconds. `fileBytes` includes the video-only MP4 container. Read size alongside
+`decoded.rgbRMSE`, `edgeRMSE`, `worstFrameRMSE`, per-scene errors and seek delays. Lower errors
+mean a closer match. `inputSHA256` covers the entire archive and `sampleSHA256` covers rendered
+sample frames, including boundary checks in frame order. All six trials share a process, so peak
+memory is cumulative. Offline comparisons cannot qualify live cadence, audio or ten-minute endurance.
+
 ### Offline encoder trials
 
 On macOS with the test dependencies installed, run one generated profile at a time.

@@ -46,7 +46,7 @@ export function replayCount(report, durationMs) {
   return clip.videoSamples;
 }
 
-export async function replay(root, durationMs, compare) {
+export async function replay(root, durationMs, compare, encoders = false) {
   const hardware = await build(path.join(root, "instrumented"), false, "recordReplay");
   const offline = await build(path.join(root, "offline"), false, "replay");
   await withArchive(root, async (file) => {
@@ -62,13 +62,21 @@ export async function replay(root, durationMs, compare) {
     const count = replayCount(report, durationMs);
     await withMovies(root, async (movieEnv) => {
       await verifyExecutable(offline.executable, offline.sha256);
-      const output = execFileSync(offline.executable, [String(count), String(durationMs)], {
+      const args = [String(count), String(durationMs)];
+      if (encoders) args.push("--encoders");
+      const output = execFileSync(offline.executable, args, {
         env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", ...movieEnv },
-        stdio: ["ignore", "pipe", "inherit", file.fd], timeout: 600000, maxBuffer: 1024 * 1024,
+        stdio: ["ignore", "pipe", "inherit", file.fd], timeout: encoders ? 1200000 : 600000, maxBuffer: 1024 * 1024,
       });
       const result = JSON.parse(output);
-      await writeFile(path.join(root, "Replay.json"), JSON.stringify(result) + "\n", { mode: 0o600, flag: "wx" });
-      console.log("Matched video bytes", { coreImage: result.coreImage.videoBytes, accelerate: result.accelerate.videoBytes });
+      const reportPath = path.join(root, encoders ? "Encoders.json" : "Replay.json");
+      await writeFile(reportPath, JSON.stringify(result) + "\n", { mode: 0o600, flag: "wx" });
+      if (encoders) {
+        console.table(result.trials.map(({ codec, targetBitrate, videoBitrate, fileBytes, decoded }) => ({
+          codec, targetBitrate, videoBitrate: Math.round(videoBitrate), fileBytes,
+          rgbRMSE: decoded.rgbRMSE, edgeRMSE: decoded.edgeRMSE,
+        })));
+      } else console.log("Matched video bytes", { coreImage: result.coreImage.videoBytes, accelerate: result.accelerate.videoBytes });
     });
   });
 }

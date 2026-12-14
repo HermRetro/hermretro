@@ -3,7 +3,7 @@ import CoreImage
 import CryptoKit
 
 enum Scene: String, CaseIterable {
-    case title, scroll, sprites, menu, palette, transitions, particles, noise, mixed
+    case title, scroll, sprites, menu, palette, transitions, particles, noise, mixed, objects, stress
 
     private static let sequence: [Scene] = [.title, .scroll, .sprites, .menu, .palette, .transitions, .particles]
 
@@ -28,6 +28,16 @@ enum Scene: String, CaseIterable {
             return x < (frame % 40) * 4 ? 7 : (y / 4) & 3
         case .particles:
             return (x * 13 + y * 29 + frame * 7) % 47 < 3 ? (x ^ frame) & 7 : 0
+        case .objects, .stress:
+            // Capture Lab-like sparse objects and scrolling high-contrast tiles.
+            let lane = y / 8
+            let actor = (frame * (1 + lane % 4) + lane * 31) & 255
+            if abs(x - actor) < 3 && y % 8 < 5 { return 3 }
+            let column = self == .stress ? x + 3 * frame : x
+            let tile = column / 8 + lane
+            if self == .objects && tile % 2 == 0 { return 0 }
+            if (column + y * 3) % 8 == 0 { return 1 }
+            return self == .stress ? 2 + tile % 4 : 0
         case .noise:
             var n = UInt32(truncatingIfNeeded: frame * 23040 + y * 160 + x)
             n = (n ^ (n >> 16)) &* 0x45d9f3b
