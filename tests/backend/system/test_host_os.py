@@ -1,5 +1,5 @@
 """Linux and macOS behave the same; Windows is refused cleanly. CI runs these on Linux and on macOS
-(Apple Silicon and Intel), so each system's own branch is exercised for real."""
+(Apple Silicon), so each system's own branch is exercised for real."""
 
 import importlib.util
 import os
@@ -153,6 +153,7 @@ class HostOs(unittest.TestCase):
             with (
                 mock.patch.object(host_os, "LINUX", name == "linux"),
                 mock.patch.object(host_os, "MACOS", name == "darwin"),
+                mock.patch.object(host_os, "native_arch", return_value="arm64" if name == "darwin" else "x64"),
             ):
                 self.assertIsNone(host_os.unsupported_reason())
         with (
@@ -162,6 +163,16 @@ class HostOs(unittest.TestCase):
         ):
             self.assertIn("Windows is not supported", host_os.unsupported_reason() or "")
 
+    def test_intel_macs_are_refused_before_setup(self):
+        with (
+            mock.patch.object(host_os, "MACOS", True),
+            mock.patch.object(host_os.platform, "machine", return_value="x86_64"),
+            mock.patch.object(host_os, "_sysctl_flag", return_value=False),
+            mock.patch.object(host_os, "rosetta", return_value=False),
+        ):
+            self.assertIn("Apple Silicon", host_os.unsupported_reason())
+            self.assertFalse(host_os.describe()["supported"])
+
     def test_the_cli_download_matches_the_nodejs_that_runs_it(self):
         from backend.toolchain import provision
 
@@ -169,7 +180,7 @@ class HostOs(unittest.TestCase):
             mock.patch.object(provision, "_node_platform", return_value=("darwin", "x64")),
             mock.patch.object(host_os, "native_arch", return_value="arm64"),
         ):
-            self.assertEqual(provision.host_target()["target"], "darwin-x64")
+            self.assertIsNone(provision.host_target()["target"])
         with mock.patch.object(provision, "_node_platform", return_value=("darwin", "arm64")):
             self.assertEqual(provision.host_target()["target"], "darwin-arm64")
 
@@ -181,6 +192,7 @@ class HostOs(unittest.TestCase):
             mock.patch.object(host_os, "rosetta", return_value=True),
         ):
             self.assertEqual(host_os.native_arch(), "arm64")
+            self.assertIsNone(host_os.unsupported_reason())
         with (
             mock.patch.object(host_os.platform, "machine", return_value="x86_64"),
             mock.patch.object(host_os, "MACOS", False),

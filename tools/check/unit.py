@@ -7,7 +7,7 @@ from check.common import ROOT, run, short_tmp
 def check_unit(args) -> str:
     choice = vars(args).get("selection")
     row, failure = unit_shards.run_suite(
-        ROOT, lambda cmd, **kw: run(cmd, **kw), short_tmp(), args.unit_part, selected=choice.modules if choice else None
+        ROOT, lambda cmd, **kw: run(cmd, **kw), short_tmp(), selected=choice.modules if choice else None
     )
     if failure:
         raise AssertionError(failure)

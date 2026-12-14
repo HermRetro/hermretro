@@ -123,28 +123,26 @@ class Changes(unittest.TestCase):
         git(self.repo, "mv", "backend/library/core.py", "docs/moved/core.py")
         self.assertEqual(self.engine({}), "engine=true")
 
-    def test_comparisons_follow_the_partition_and_coverage_for_each_workflow(self):
-        both = {"ci", "release"}
+    def test_comparison_follows_linux_partition_and_coverage(self):
         for name, expected in (
-            ("tests/acceptance/broker_acceptance.py", both),
-            ("tests/acceptance/fixture.py", both),
-            ("tools/ci/acceptance_ids.json", both),
-            ("tools/ci/coverage_ids.py", both),
-            ("tools/check/acceptance.py", both),
-            ("tools/check/cli.py", both),
-            ("tools/ci/changes.py", both),
-            (".github/workflows/integration.yml", both),
-            (".github/workflows/ci.yml", {"ci"}),
-            (".github/workflows/release.yml", {"release"}),
-            ("tools/ci/release_gate.py", {"release"}),
-            ("tests/acceptance/progress.py", {"release"}),
-            (".github/actions/toolchain/action.yml", set()),
-            ("tools/ci/performance.py", set()),
-            ("tests/acceptance/watches.py", set()),
+            ("tests/acceptance/broker_acceptance.py", True),
+            ("tests/acceptance/fixture.py", True),
+            ("tools/ci/acceptance_ids.json", True),
+            ("tools/ci/coverage_ids.py", True),
+            ("tools/check/acceptance.py", True),
+            ("tools/check/cli.py", True),
+            ("tools/ci/changes.py", True),
+            (".github/workflows/integration.yml", True),
+            (".github/workflows/ci.yml", True),
+            (".github/workflows/release.yml", False),
+            ("tools/ci/release_gate.py", False),
+            ("tests/acceptance/progress.py", False),
+            (".github/actions/toolchain/action.yml", False),
+            ("tools/ci/performance.py", False),
+            ("tests/acceptance/watches.py", False),
         ):
             with self.subTest(name=name):
-                selected = {w for w in both if changes.needs_comparison(w, ["README.md", name])}
-                self.assertEqual(selected, expected)
+                self.assertEqual(changes.needs_comparison(["README.md", name]), expected)
                 self.assertTrue(changes.ENGINE.match(name))
 
     def test_comparison_uses_both_sides_of_moves_and_requires_a_real_base(self):
@@ -153,7 +151,7 @@ class Changes(unittest.TestCase):
         git(self.repo, "mv", path, "tests/acceptance/helper.py")
         self.commit({})
         for base, expected in (("HEAD^1", "compare=true"), ("0" * 40, "")):
-            command = [sys.executable, "-I", str(SCRIPT), "--compare", "ci", base, "HEAD"]
+            command = [sys.executable, "-I", str(SCRIPT), "--compare", base, "HEAD"]
             done = subprocess.run(command, cwd=self.repo, capture_output=True, text=True)
             self.assertEqual(done.returncode == 0, bool(expected), done.stderr)
             self.assertEqual(done.stdout.strip(), expected)

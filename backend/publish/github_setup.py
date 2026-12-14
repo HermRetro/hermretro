@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import platform
 import shutil
 import subprocess
 import sys
@@ -14,14 +13,13 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from ..system import node_discovery, paths
+from ..system import host, node_discovery, paths
 
 VERSION = "2.107.0"
 # GitHub CLI release assets, pinned independently of the downloaded archive.
 DIGESTS = {
     "linux_amd64": "3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270",
     "linux_arm64": "2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f",
-    "macOS_amd64": "fdaeb8bc75e2af94ef5beb57723c9d7521e546070479dffa370f98de95f006be",
     "macOS_arm64": "91e143fc21df77ec3130b7e68711f71075dd6aae330296f25fc8819a2f574fbe",
 }
 
@@ -69,7 +67,7 @@ def install():
     if find_gh():
         return
     system = {"darwin": "macOS", "linux": "linux"}.get(sys.platform)
-    machine = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64"}.get(platform.machine().lower())
+    machine = {"arm64": "arm64", "x64": "amd64"}.get(host.native_arch())
     target = f"{system}_{machine}"
     if target not in DIGESTS:
         raise OSError("Use the GitHub CLI installation guide for this system.")

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import shlex
 import subprocess
 import sys
@@ -12,8 +11,8 @@ from check import dev_toolchain
 from check.common import ROOT, Skip, run, short_tmp, tail
 
 # The suite took about 17 minutes on a macOS runner before H1-H4 added about 10 builds: this leaves room inside the
-# integration job's 50 minutes. An Intel Mac runner takes 19 to 28 minutes warm (its job has 70).
-ACCEPTANCE_MINUTES = 45 if sys.platform == "darwin" and platform.machine() == "x86_64" else 30
+# integration job's 50 minutes.
+ACCEPTANCE_MINUTES = 30
 
 
 def acceptance_env(paths) -> tuple[dict, Path]:

@@ -637,6 +637,20 @@ export async function applySetup(options = {}) {
         try {
           await noLinks(targets[id]);
           prior = await jsonFile(receiptPath);
+          // Rosetta installs used the same receipt name for a different uv directory.
+          // Preserve that record under the setup lock. It grants no rights over native uv.
+          if (
+            id === "uv" &&
+            plan.platform === "darwin-arm64" &&
+            prior?.schemaVersion === 1 &&
+            prior.owner === OWNER &&
+            prior.id === id &&
+            prior.ownedDestination === true &&
+            prior.destination === path.join(root, "uv", "darwin-x64")
+          ) {
+            await rename(receiptPath, path.join(root, "quarantine", `uv-receipt-${runId}.json`));
+            prior = undefined;
+          }
           if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id]))
             throw new Error(`Invalid ${id} ownership receipt; it was not replaced.`);
           let report = await detect(reportOptions);

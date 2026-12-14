@@ -99,7 +99,6 @@ REHEARSE = (
     "tools/check/cli.py",
     "tools/check/engine.py",
     "tools/check/unit_shards.py",
-    "tools/check/unit_weights.json",
     "tools/check/impact.py",
     "tools/check/dependencies.py",
     *(
@@ -110,7 +109,6 @@ REHEARSE = (
         f"tools/ci/{name}.py"
         for name in (
             "toolchain_cache",
-            "compiler_benchmark",
             "performance",
             "release_gate",
             "install_matrix",
@@ -159,17 +157,13 @@ def schedule(plan, base, env, *, fork_fallback=False):
         # A recovered fetch must not narrow the full schedule already selected by the trusted gate.
         names = None if fork_fallback else fork_paths(env)
     rehearsal = names is None or any(path.startswith(REHEARSE) for path in names)
-    compare = pr and (names is None or changes.needs_comparison("ci", names))
+    compare = pr and (names is None or changes.needs_comparison(names))
     partial = plan.areas != ["full"]
     if plan.parts != [p for p in impact.PARTS if p in plan.parts] or bool(plan.parts) != ("acceptance" in plan.checks):
         raise ValueError("invalid acceptance selection")
     if compare and plan.parts != list(impact.PARTS):
         raise ValueError("sequential comparison requires every acceptance group")
-    mac = []
-    if pr and not rehearsal and "macos" in plan.jobs:
-        mac.append("macos-latest")
-        if not partial or "capture" in plan.areas:
-            mac.append("macos-15-intel")
+    mac = ["macos-latest"] if pr and not rehearsal and "macos" in plan.jobs else []
     # Preserve the install policy for shipped files that have additional non-import dependencies.
     hermes = changes.hermes_checks(base, "HEAD") if base and partial else "full"
     if "validate" in plan.jobs or "update" in plan.jobs:

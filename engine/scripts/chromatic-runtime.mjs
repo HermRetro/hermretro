@@ -19,7 +19,6 @@ export const CHROMATIC_VERSION = "1.2.1";
 export const CHROMATIC_ROOT = "third-party/chromatic-cli";
 export const CHROMATIC_TARGETS = Object.freeze({
   "darwin-arm64": "darwin-arm64/bin/chromatic-cli",
-  "darwin-x64": "darwin-x64/bin/chromatic-cli",
   "linux-arm64-gnu": "linux-arm64-gnu/bin/chromatic-cli",
   "linux-x64-gnu": "linux-x64-gnu/bin/chromatic-cli",
 });
@@ -39,18 +38,6 @@ export const CHROMATIC_MEMBERS = Object.freeze(
         "darwin-arm64/bin/chromatic-cli",
         12997184,
         "37257304b250634c586b0061e6f75dc1bec6ebaa57da1b9937106fa1fd370c70",
-        0o755,
-      ],
-      [
-        "darwin-x64/THIRD_PARTY_NOTICES.txt",
-        1596952,
-        "39a847c252406ece8d979455ce1ee061e0bab80357107b25003c01b78db2ab11",
-        0o644,
-      ],
-      [
-        "darwin-x64/bin/chromatic-cli",
-        14260892,
-        "4b09e5c0ec0ac0837f1419548aa4a87b8638870a6213b8c9c39b50ac5c8ad0d1",
         0o755,
       ],
       [

@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Seconds, including runner setup. Keep warnings distinct from timeouts and qualification.
-BUDGETS = {"Intel": 960, "Apple": 600, "Linux": 420}
+BUDGETS = {"Apple": 600, "Linux": 420}
 WORK = (
     "python tools/check.py",
     "CLI, Desktop",
@@ -23,7 +23,6 @@ WORK = (
     "python tools/ci/clean_install",
 )
 AGGREGATES = {
-    "Intel compiler experiment",
     "All checks pass",
     "Release ready",
     "Report the night",
@@ -40,8 +39,6 @@ def seconds(start, end):
 
 def system(name):
     name = name.removeprefix("Rehearsal / ")
-    if "intel" in name.lower():
-        return "Intel"
     if "macos" in name.lower() or name.startswith("Apple"):
         return "Apple"
     return "Linux"
@@ -273,7 +270,7 @@ select{padding:.5em}p{max-width:90ch;line-height:1.5}</style><h1>CI performance<
         + """</p><p>Seconds from workflow creation. Gold marks the last dependency chain per attempt.
 Runtime includes setup. Dashes indicate unavailable measurements.</p>
 <select aria-label="Platform" onchange="for(const r of document.querySelectorAll('tbody tr')) r.hidden=!!this.value &amp;&amp; r.dataset.system!==this.value">
-<option value="">All platforms</option><option>Intel</option><option>Apple</option><option>Linux</option></select>
+<option value="">All platforms</option><option>Apple</option><option>Linux</option></select>
 <table><thead><tr>"""
         + "".join(f"<th>{c}</th>" for c in columns + ["Timeline"])
         + "</tr></thead><tbody>"

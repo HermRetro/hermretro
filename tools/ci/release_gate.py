@@ -17,26 +17,20 @@ MAC_SUMMARY = "Mac checks pass"
 MAC_PARTIAL = "Selected Mac checks pass"
 LINUX_PARTIAL = "Selected tests (Python 3.14)"
 REHEARSAL = "Rehearsal / "
-INTEL = ("repeat", "author", "compiler+play")
 LINUX = ("author", "compiler", "repeat", "play")
 REPOSITORY = "ThePickle31/hermretro"
 
 
-def required_release(apple: str, compare=False) -> set[str]:
+def required_release(apple: str) -> set[str]:
     names = {
         "Candidate revisions",
         "Audit / Dependency advisories",
         "Installed studio",
         "Apple / Broker acceptance (macos-latest)",
-        "Intel unit 1/2",
-        "Intel unit 2/2",
-        *(f"Intel / Broker acceptance (macos-15-intel, {part})" for part in INTEL),
         *(f"Compatibility / Newest Hermes ({os_name})" for os_name in ("ubuntu-latest", "macos-latest")),
     }
     if apple == "fresh":
         names.add("Apple unit and engine")
-    if compare:
-        names.add("Sequential comparison / Broker acceptance (macos-15-intel)")
     return names
 
 
@@ -178,12 +172,7 @@ def revisions(branch: str, rehearsal: bool):
 def ready(sha: str, branch: str, rehearsal: bool):
     apple = os.environ["APPLE"]
     results = json.loads(os.environ["RESULTS"])
-    compare = results["revisions"]["outputs"].get("compare") if rehearsal else "false"
-    if compare not in ("true", "false"):
-        raise ValueError("missing or invalid sequential comparison decision")
     skipped = set()
-    if compare == "false":
-        skipped.add("sequential")
     if apple != "fresh":
         skipped.add("apple-unit")
     for key, info in results.items():
@@ -192,7 +181,7 @@ def ready(sha: str, branch: str, rehearsal: bool):
     items = jobs(int(os.environ["GITHUB_RUN_ID"]))
     # Pull requests check out the synthetic merge, but the Jobs API records the contributor's head.
     job_sha = os.environ["JOB_SHA"] if rehearsal else sha
-    names = required_release(apple, compare == "true")
+    names = required_release(apple)
     if rehearsal:
         names = {REHEARSAL + name for name in names}
     require(items, names, job_sha, int(os.environ["GITHUB_RUN_ATTEMPT"]))

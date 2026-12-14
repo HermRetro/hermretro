@@ -5,9 +5,69 @@ from pathlib import Path
 from unittest import mock
 
 from backend.system import node_discovery, paths
+from tests.support import isolated_home
+
+
+def node_script(version):
+    return f'#!/bin/sh\nif [ "$1" = -p ]; then printf "arm64 "; fi\necho {version}\n'
 
 
 class NodeDiscovery(unittest.TestCase):
+    def test_updated_broker_finds_native_node_only_in_its_own_hermes_store(self):
+        home = isolated_home(self)
+        root = home.base / "custom-hermes"
+        translated = home.base / "bin" / "node"
+        native = root / "tools" / "node-24.1.0-darwin-arm64" / "bin" / "node"
+        for node, script in ((translated, "#!/bin/sh\necho x64 v24.1.0\n"), (native, node_script("v24.1.0"))):
+            node.parent.mkdir(parents=True)
+            node.write_text(script)
+            node.chmod(0o755)
+        # The old gateway forwards the shared data path, but strips HERMES_HOME.
+        env = {"HOME": str(home.base), "HERMRETRO_HOME": str(root / "hermretro"), "PATH": str(translated.parent)}
+        stamp = node_discovery._node_stamp
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.object(paths.hermes_home, "asked", return_value=None),
+            mock.patch.object(node_discovery.host, "MACOS", True),
+            mock.patch.object(
+                node_discovery, "_node_stamp", lambda p: stamp(p) if Path(p) in (translated, native) else None
+            ),
+        ):
+            for owner in (root, root / "profiles" / "work"):
+                with mock.patch.object(paths, "PLUGIN_ROOT", owner / "plugins" / "hermretro"):
+                    self.assertEqual(node_discovery.broker_node(str(translated)), str(native))
+            # Moving the shared data folder leaves the studio profile linked to the same install.
+            installed = root / "plugins" / "hermretro"
+            installed.mkdir(parents=True)
+            studio = root / "profiles" / "hermretro" / "plugins" / "hermretro"
+            studio.parent.mkdir(parents=True)
+            studio.symlink_to(installed, target_is_directory=True)
+            with mock.patch.dict(os.environ, HERMRETRO_HOME=str(home.base / "external")):
+                with mock.patch.object(paths, "PLUGIN_ROOT", installed):
+                    self.assertEqual(node_discovery.broker_node(str(translated)), str(native))
+                other = root / "profiles" / "other" / "plugins" / "hermretro"
+                other.mkdir(parents=True)
+                with mock.patch.object(paths, "PLUGIN_ROOT", other), self.assertRaisesRegex(RuntimeError, "arm64"):
+                    node_discovery.broker_node(str(translated))
+            with (
+                mock.patch.object(paths, "PLUGIN_ROOT", home.base / "other" / "plugins" / "hermretro"),
+                self.assertRaisesRegex(RuntimeError, "arm64"),
+            ):
+                node_discovery.broker_node(str(translated))
+
+    def test_mac_skips_translated_node_and_uses_native_node(self):
+        with (
+            mock.patch.object(node_discovery.host, "MACOS", True),
+            mock.patch.object(node_discovery, "_candidates", return_value=["translated", "native"]),
+            mock.patch.object(node_discovery, "_node_stamp", return_value=(1,)),
+            mock.patch.object(
+                node_discovery.subprocess,
+                "run",
+                side_effect=[mock.Mock(stdout="x64 v25.1.0"), mock.Mock(stdout="arm64 v24.1.0")],
+            ),
+        ):
+            self.assertEqual(node_discovery.find_node()["path"], "native")
+
     def test_custom_hermes_home_detects_node_installed_or_replaced_while_the_app_is_open(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -30,14 +90,14 @@ class NodeDiscovery(unittest.TestCase):
             ):
                 self.assertFalse(node_discovery.find_node()["ok"])
                 node.parent.mkdir(parents=True)
-                node.write_text("#!/bin/sh\necho v24.1.0\n")
+                node.write_text(node_script("v24.1.0"))
                 node.chmod(0o755)
                 first = node_discovery.find_node()
                 self.assertEqual((first["path"], first["version"], first["ok"]), (str(node), "24.1.0", True))
                 self.assertEqual(node_discovery.find_node(), first)
                 self.assertEqual(probe.call_count, 1, "polling does not run another version probe")
                 replacement = node.with_name("new-node")
-                replacement.write_text("#!/bin/sh\necho v25.9.1\n")
+                replacement.write_text(node_script("v25.9.1"))
                 replacement.chmod(0o755)
                 replacement.replace(node)
                 self.assertEqual(node_discovery.find_node()["version"], "25.9.1")
@@ -49,7 +109,7 @@ class NodeDiscovery(unittest.TestCase):
             base = Path(tmp)
             node = base / ".hermes" / "tools" / "node-99.1.2-linux-x64" / "bin" / "node"
             node.parent.mkdir(parents=True)
-            node.write_text("#!/bin/sh\necho v99.1.2\n")
+            node.write_text(node_script("v99.1.2"))
             node.chmod(0o755)
             env = {
                 "HOME": tmp,
@@ -73,7 +133,7 @@ class NodeDiscovery(unittest.TestCase):
             base = Path(tmp)
             node = base / "setup" / "node" / "v98.7.6" / "bin" / "node"
             node.parent.mkdir(parents=True)
-            node.write_text("#!/bin/sh\necho v98.7.6\n")
+            node.write_text(node_script("v98.7.6"))
             node.chmod(0o755)
             env = {
                 "HOME": tmp,
@@ -98,7 +158,7 @@ class NodeDiscovery(unittest.TestCase):
             stalled, working = Path(tmp) / "shim" / "node", Path(tmp) / "bin" / "node"
             for node, version in ((stalled, "stalls"), (working, "v24.1.0")):
                 node.parent.mkdir()
-                node.write_text(f"#!/bin/sh\necho {version}\n")
+                node.write_text(node_script(version))
                 node.chmod(0o755)
             probed: list[str] = []
 
@@ -119,7 +179,7 @@ class NodeDiscovery(unittest.TestCase):
                 for _ in range(3):
                     self.assertEqual(node_discovery.find_node()["path"], str(working))
                 self.assertEqual(probed.count(str(stalled)), 1, "the failed candidate was probed again at once")
-                stalled.write_text("#!/bin/sh\necho v24.2.0 \n")  # changed: probe it now
+                stalled.write_text(node_script("v24.2.0"))  # changed: probe it now
                 node_discovery.find_node()
                 self.assertEqual(probed.count(str(stalled)), 2)
                 node_discovery.find_node()
