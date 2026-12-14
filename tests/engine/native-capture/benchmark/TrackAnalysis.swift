@@ -8,11 +8,10 @@ struct TrackAnalysis {
     private var reader: TrackReader { TrackReader(asset: asset) }
 
     private func packets(_ track: AVAssetTrack) throws -> Message {
-        let (sizes, sync) = try reader.videoPackets(track, expected: seconds * 60)
-        guard sync.first == 0 else { throw Failure.encoding }
+        let (sizes, sync, longest) = try reader.videoPackets(track, expected: seconds * 60)
         let bytes = sizes.reduce(0, +)
         return ["videoBytes": bytes, "videoKbps": Double(bytes) * 0.008 / Double(seconds),
-                "frameBytes": sizes, "keyframes": sync]
+                "frameBytes": sizes, "keyframes": sync, "maxKeyframeGap": longest]
     }
 
     private func tone(_ track: AVAssetTrack, format: CMFormatDescription) throws -> Message {

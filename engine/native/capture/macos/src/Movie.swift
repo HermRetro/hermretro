@@ -50,9 +50,16 @@ final class Movie {
                 AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
             ]
         }
+        #if ACCELERATED_CAPTURE
+        guard var compression = settings[AVVideoCompressionPropertiesKey] as? Message else { throw Failure.encoding }
+        compression[AVVideoMaxKeyFrameIntervalKey] = 60
+        settings[AVVideoCompressionPropertiesKey] = compression
+        #endif
+        var pixelFormat = kCVPixelFormatType_32BGRA
         #if OFFLINE_REPLAY
         let profile = (renderer as? ReplayRenderer)?.profile
         try profile?.apply(to: &settings)
+        if profile?.nv12 == true { pixelFormat = NV12Trial.format }
         #endif
         video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         #if OFFLINE_REPLAY
@@ -62,7 +69,7 @@ final class Movie {
         video.expectsMediaDataInRealTime = true
         #endif
         pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
             kCVPixelBufferWidthKey as String: width * 8, kCVPixelBufferHeightKey as String: height * 8,
         ])
         guard writer.canAdd(video) else { throw Failure.encoding }
@@ -86,6 +93,13 @@ final class Movie {
     var readyForReplay: Bool { video.isReadyForMoreMediaData }
     func whenReady(_ block: @escaping @Sendable () -> Void) {
         video.requestMediaDataWhenReady(on: DispatchQueue(label: "capture.replay"), using: block)
+    }
+    #endif
+
+    #if ACCELERATED_CAPTURE
+    func checkConversions() throws {
+        guard let accelerated = renderer as? AccelerateRenderer else { throw Failure.encoding }
+        try accelerated.requireConversions(videoSamples)
     }
     #endif
 

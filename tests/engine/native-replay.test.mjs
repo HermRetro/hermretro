@@ -5,13 +5,20 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { build } from "./native-capture/build.mjs";
-import { replayCount, withArchive } from "../../tools/engine/replay_capture.mjs";
+import { durationTrial, replayCount, withArchive } from "../../tools/engine/replay_capture.mjs";
 
 test("incomplete, dropped or unreleased media cannot start a replay", () => {
   const recording = { state: "complete", reason: "duration", requestedDurationMs: 1000,
-    videoSamples: 60, droppedVideoSamples: 0, droppedAudioSamples: 0 };
+    videoSamples: 60, audioSamples: 40, droppedVideoSamples: 0, droppedAudioSamples: 0 };
   const valid = { recording, released: true, manualDisconnect: "disconnected", file: "verified",
-    decoded: { audio: {}, video: { samples: 60 } } };
+    decoded: { audio: { samples: 48000, startMs: 0, endMs: 1000 }, audioEndOffsetMs: 0,
+      video: { samples: 60, startMs: 0, endMs: 1000 }, maxKeyframeGap: 60, rec709: true } };
+  assert.equal(durationTrial(valid, 1000, true, true), true);
+  assert.equal(durationTrial(valid, 1000, false), false);
+  for (const change of [{ maxKeyframeGap: 61 }, { rec709: false }, { audioEndOffsetMs: 200 },
+    { video: { ...valid.decoded.video, endMs: 800 } }, { audio: { ...valid.decoded.audio, startMs: 250 } }]) {
+    assert.equal(durationTrial({ ...valid, decoded: { ...valid.decoded, ...change } }, 1000, true, true), false);
+  }
   assert.equal(replayCount(valid, 1000), 60);
   for (const change of [{ released: false }, { manualDisconnect: null }, { decoded: {} }, { file: undefined },
     { recording: { ...recording, droppedAudioSamples: 1 } }, { recording: { ...recording, videoSamples: 59 } },
@@ -47,6 +54,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       assert.throws(() => run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
       assert.throws(() => run("12", "1000", "60", "0", "auto"), /Replay failed/);
       assert.throws(() => run("12", "1000", "60", "8000000", "other"), /Replay failed/);
+      assert.throws(() => run("12", "1000", "60", "8000000", "auto", "bad"), /Replay failed/);
       // Make the final packed pair ambiguous. Accelerate must reject fallback
       // after encoding, remove both movies and permit a clean retry on the same fd.
       const last = (await file.stat()).size - 1;
@@ -109,6 +117,18 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         assert.equal(new Set(seek.indices).size, 11);
         assert.equal(seek.latencyMs.count, 11);
         assert.ok(seek.delaysMs.every((ms) => ms > 0));
+      }
+      const planar = JSON.parse(run("12", "1000", "60", "4000000", "auto", "high-nv12"));
+      assert.equal(planar.variant, "high-nv12");
+      assert.equal(planar.inputSHA256, result.inputSHA256);
+      for (const name of ["accelerate", "coreImage"]) {
+        const trial = planar[name];
+        assert.equal(trial.profileIdc, 100);
+        assert.equal(trial.nv12CheckedFrames, 3);
+        assert.equal(result[name].nv12CheckedFrames, 0);
+        assert.deepEqual(trial.rendered, result[name].rendered);
+        const end = [...trial.keyframes.slice(1), trial.frameBytes.length];
+        assert.equal(trial.maxKeyframeGap, Math.max(...end.map((next, i) => next - trial.keyframes[i])));
       }
       await file.truncate(last);
       assert.throws(() => run("12", "1000"), /Replay failed/);

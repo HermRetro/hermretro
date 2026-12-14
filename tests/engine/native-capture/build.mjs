@@ -14,40 +14,39 @@ export async function build(folder, universal, target = "synthetic") {
   await mkdir(folder);
   const sources = (await readdir(src)).filter((file) => file.endsWith(".swift")).sort();
   for (const file of sources) await copyFile(path.join(src, file), path.join(folder, file));
-  const flags = target === "synthetic" ? ["-D", "SYNTHETIC_CAPTURE"] : [];
+  const synthetic = target === "synthetic" || target === "acceleratedSynthetic";
+  const accelerated = target === "accelerated" || target === "acceleratedSynthetic";
+  const flags = synthetic ? ["-D", "SYNTHETIC_CAPTURE"] : [];
   const hardware = path.resolve(src, "../hardware");
   const record = target === "recordReplay";
   const replay = target === "replay";
+  if (accelerated) flags.push("-D", "ACCELERATED_CAPTURE");
   if (record) flags.push("-D", "RECORD_REPLAY");
   if (replay) flags.push("-D", "OFFLINE_REPLAY");
-  if (target === "hardware" || record) {
+  if (target === "hardware" || target === "accelerated" || record) {
     await copyFile(path.join(hardware, "Info.plist"), path.join(folder, "Info.plist"));
     flags.push(...["-sectcreate", "__TEXT", "__info_plist", "Info.plist"].flatMap((arg) => ["-Xlinker", arg]));
   }
   const bench = path.join(fixture, "benchmark");
   const offline = path.join(fixture, "replay");
-  const entry = { hardware, synthetic: fixture, benchmark: bench, recordReplay: hardware, replay: offline }[target];
-  if (record || replay) {
-    const shared = ["AccelerateRenderer.swift", "CaptureColor.swift", "RecordingScenes.swift"];
-    if (replay) shared.push("PixelFidelity.swift", "TrackReader.swift", "Measurements.swift");
-    for (const name of shared) {
-      await copyFile(path.join(bench, name), path.join(folder, name));
+  const entry = synthetic ? fixture : target === "benchmark" ? bench : replay ? offline : hardware;
+  if (!synthetic && !record && !replay && !["hardware", "accelerated", "benchmark"].includes(target)) {
+    throw Error("Unknown capture target.");
+  }
+  async function add(folderFrom, names) {
+    for (const name of names) {
+      await copyFile(path.join(folderFrom, name), path.join(folder, name));
       sources.push(name);
     }
-    if (record) {
-      await copyFile(path.join(offline, "Archive.swift"), path.join(folder, "Archive.swift"));
-      sources.push("Archive.swift");
-    }
   }
-  if (target === "benchmark") {
-    await copyFile(path.join(fixture, "Tone.swift"), path.join(folder, "Tone.swift"));
-    sources.push("Tone.swift");
+  if (accelerated || record || replay || entry === bench) {
+    await add(path.resolve(src, "../accelerated"), ["AccelerateRenderer.swift", "CaptureColor.swift", "PixelBuffers.swift"]);
   }
-  for (const file of (await readdir(entry)).sort()) {
-    if (!file.endsWith(".swift") || file === "Decode.swift") continue;
-    await copyFile(path.join(entry, file), path.join(folder, file));
-    sources.push(file);
-  }
+  if (record) await add(offline, ["Archive.swift"]);
+  if (replay) await add(bench, ["RecordingScenes.swift", "PixelFidelity.swift", "TrackReader.swift", "Measurements.swift"]);
+  if (target === "acceleratedSynthetic") await add(bench, ["RecordingScenes.swift"]);
+  if (entry === bench) await add(fixture, ["Tone.swift"]);
+  await add(entry, (await readdir(entry)).sort().filter((file) => file.endsWith(".swift") && file !== "Decode.swift"));
   const host = process.arch === "arm64" ? "arm64" : "x86_64";
   const architectures = universal ? ["arm64", "x86_64"] : [host];
   const executable = path.join(folder, "capture");
@@ -70,8 +69,9 @@ export async function inspector(folder) {
   const executable = path.join(folder, "inspect");
   const source = path.resolve(fixture, "../../../tools/engine/InspectCapture.swift");
   const sync = path.join(fixture, "replay/LabSync.swift");
+  const reader = path.join(fixture, "benchmark/TrackReader.swift");
   const arch = process.arch === "arm64" ? "arm64" : "x86_64";
-  await run("xcrun", ["swiftc", "-target", arch + "-apple-macosx13.0", "-parse-as-library", "-O", source, sync, "-o", executable],
+  await run("xcrun", ["swiftc", "-target", arch + "-apple-macosx13.0", "-parse-as-library", "-O", source, sync, reader, "-o", executable],
     { timeout: 90000 });
   return async (filename, mode) => {
     const { stdout } = await run(executable, [filename, mode], { timeout: 180000, maxBuffer: 65536 });

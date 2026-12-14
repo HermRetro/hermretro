@@ -88,7 +88,19 @@ enum InspectCapture {
             }
             if end == previous { end = try await track.load(.timeRange).end.seconds }
             guard reader.status == .completed, let start, end > start else { throw CocoaError(.fileReadCorruptFile) }
-            if !video { report["audioPeak"] = Double(peak) / 32768 }
+            if video {
+                let packets = try TrackReader(asset: asset).videoPackets(track, expected: count)
+                report["maxKeyframeGap"] = packets.longest
+                report["videoBytes"] = packets.sizes.reduce(0, +)
+                report["rec709"] = descriptions.allSatisfy { description in
+                    let keys = [kCMFormatDescriptionExtension_ColorPrimaries,
+                                kCMFormatDescriptionExtension_TransferFunction,
+                                kCMFormatDescriptionExtension_YCbCrMatrix]
+                    return keys.allSatisfy {
+                        CMFormatDescriptionGetExtension(description, extensionKey: $0) as? String == "ITU_R_709_2"
+                    }
+                }
+            } else { report["audioPeak"] = Double(peak) / 32768 }
             ends.append(end)
             report[video ? "video" : "audio"] = [
                 "samples": Double(count), "startMs": start * 1000, "endMs": end * 1000,
