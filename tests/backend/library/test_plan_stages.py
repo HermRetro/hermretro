@@ -8,9 +8,11 @@ from unittest import mock
 from backend.hermes import contracts
 from backend.hermes import host as hermes_host
 from backend.library import hooks as library_hooks
+from backend.library.workflow import hooks as workflow_hooks
 from backend.catalog import plan_stages
 from backend.library.workflow import stage_tools
 from backend.library import rpcs as library_rpcs
+from backend.library.workflow import build_rpcs
 from tests.support import encode_png, isolated_home, make_project
 
 PROFILE = "/profiles/studio"
@@ -43,7 +45,7 @@ class PlanSession(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         self.registry = hermes_host.registry()
-        self.build = library_rpcs.rpc_build(mock.Mock())
+        self.build = build_rpcs.rpc_build(mock.Mock())
         started = self.build({"action": "start", "stored": CHAT, "plan": True})
         self.assertTrue(started["ok"], started)
         self.root = None
@@ -65,7 +67,7 @@ class PlanSession(unittest.TestCase):
         return self.build({"action": "approve", "stored": CHAT, "stage": stage, "review": review, **more})
 
     def blocked(self, tool):
-        answer = library_hooks.guard_plan_stage(tool_name=tool, conversation_id=CHAT, session_id=CHAT)
+        answer = workflow_hooks.guard_plan_stage(tool_name=tool, conversation_id=CHAT, session_id=CHAT)
         return answer["message"] if answer else None
 
     def turn(self, first=False):
@@ -110,7 +112,7 @@ class PlanSession(unittest.TestCase):
         self.assertIsNone(self.build({"action": "plan", "stored": "st-build"})["plan"])
         answer = json.loads(stage_tools.plan_ask_handler({"questions": ["Why?"]}, session_id="st-build"))
         self.assertEqual(answer["code"], "NO_PLAN")
-        self.assertIsNone(library_hooks.guard_plan_stage(tool_name="chromatic_project_create", session_id="st-build"))
+        self.assertIsNone(workflow_hooks.guard_plan_stage(tool_name="chromatic_project_create", session_id="st-build"))
 
     def test_questions_wait_for_the_users_answers(self):
         sheet = [{"section": "Concept", "text": "Top-down racing", "by": "user"}]
@@ -272,7 +274,7 @@ class PlanSession(unittest.TestCase):
             self.assertEqual(self.build(taken)["code"], "NO_PLAN")
             asked = stage_tools.plan_ask_handler({"questions": ["Why?"]}, session_id="st-other")
             self.assertEqual(json.loads(asked)["code"], "NO_PLAN")
-            self.assertIsNone(library_hooks.guard_plan_stage(tool_name="write_file", session_id="st-other"))
+            self.assertIsNone(workflow_hooks.guard_plan_stage(tool_name="write_file", session_id="st-other"))
             library_hooks.build_context(session_id="st-other")
             shelf = library_rpcs.rpc_games(mock.Mock())({})
             self.assertIsNone(next(game for game in shelf["games"] if game["id"] == self.game)["stages"])

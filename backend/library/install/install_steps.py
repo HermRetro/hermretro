@@ -10,9 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ... import catalog
-from ..contributions import baseline
+from ..jobs import InstallError
+from . import baseline
 from ...system import paths
-from ...catalog import game_card, layout, release, shelf
+from ...catalog import game_card, layout, release
 from ...catalog import install_build, install_check, install_git, install_stage
 from ...catalog import Registry
 from ...catalog import SwapError
@@ -22,19 +23,6 @@ MODES = release.INSTALL_MODES
 # The published files ``layout.ensure`` rewrites when installing: the card's managed fields, the ignore list's
 # ``/scratch/``. It only adds a missing changelog or licence and leaves the rest as published.
 REWRITTEN = (game_card.CARD_FILE, ".gitignore")
-
-
-class InstallError(Exception):
-    """Nothing was changed, unless ``details`` says where something was kept."""
-
-    def __init__(self, code: str, message: str, **details):
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.details = details
-
-    def to_dict(self) -> dict:
-        return {"ok": False, "code": self.code, "error": self.message, **self.details}
 
 
 def quiet(_step: str) -> None:
@@ -288,13 +276,6 @@ def done(root: Path, mode: str, commit: str | None, *, changed: bool) -> dict:
 
 def registry_of(registry: Registry | None) -> Registry:
     return registry if registry is not None else Registry(paths.library_dir())
-
-
-def registered_root(entry: dict | None) -> Path:
-    root = shelf.registered_root(entry) if entry is not None else None
-    if root is None:
-        raise InstallError("NO_GAME", "This game is not in the library any more.")
-    return root
 
 
 def record_of(root: Path) -> dict:

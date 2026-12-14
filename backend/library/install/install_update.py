@@ -15,6 +15,8 @@ from ... import catalog
 from ...system import safe_io
 from ...catalog import game_card, layout, project, release
 from ...catalog import install_build, install_previous, install_stage, install_updates
+from .. import game_workers
+from ..studio_rpcs import registered_root
 from . import install_swap
 from .install_steps import CHOICES, InstallError, guard
 from . import install_steps as steps
@@ -34,7 +36,7 @@ class GoBackTarget:
 def go_back_target(registry, library_id: str) -> GoBackTarget:
     """Read the registered game under its shared library path lock."""
     entry = registry.get(library_id)
-    root = steps.registered_root(entry)
+    root = registered_root(entry)
     if project.game_id(root) != library_id:
         raise _changed()
     identity = layout.game_identity(root, bounded=True)
@@ -163,7 +165,7 @@ def update(
             step("installing")
             with (
                 _current(root, base) as live,
-                steps.entered(install_swap.hold(root, workers)),
+                steps.entered(game_workers.hold(root, workers)),
                 game_card.folder_lock(root),
             ):
                 if live != record or baseline(root, registry, live) != base or (root / "build").is_symlink():
@@ -210,7 +212,7 @@ def update(
             )
         steps.finish(game, source, head, report, selected, allow_build)
         step("installing")
-        with _current(root, base), steps.entered(install_swap.hold(root, workers)), game_card.folder_lock(root):
+        with _current(root, base), steps.entered(game_workers.hold(root, workers)), game_card.folder_lock(root):
             asked = _compare(root, registry, base, target)
             if asked is not None:
                 taken.back()
@@ -264,7 +266,7 @@ def go_back(
         if (base["edited"] or restore["removeSource"] or restore["removeRom"]) and expect is None:
             return _ask(root, {"baseline": base, **restore})
     step("installing")
-    with _current(root, base), steps.entered(install_swap.hold(root, workers)), game_card.folder_lock(root):
+    with _current(root, base), steps.entered(game_workers.hold(root, workers)), game_card.folder_lock(root):
         asked = _compare(root, registry, base, restore)
         if asked is not None:
             return asked

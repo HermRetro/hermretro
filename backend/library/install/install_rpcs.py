@@ -273,15 +273,3 @@ def _rename_title(title) -> str | None:
     if not isinstance(title, str) or not low <= len(title.strip()) <= high:
         raise InstallError("BAD_PARAMS", f"Rename's title is {low} to {high} characters.")
     return title.strip()
-
-
-def with_jobs(listed: list[dict], unavailable: list[str], entries: dict) -> None:
-    """Give each game of the ``games`` answer its ``job`` (``jobs.for_games``), and list under ``unavailable`` a
-    registered game whose folder is away while a job changes it (so a page does not take it for removed)."""
-    by_game = jobs.for_games()
-    for game in listed:
-        game["job"] = by_game.get(game["id"])
-    shown = {game["id"] for game in listed} | set(unavailable)
-    for identifier in entries:
-        if identifier not in shown and (by_game.get(identifier) or {}).get("state") == "running":
-            unavailable.append(identifier)

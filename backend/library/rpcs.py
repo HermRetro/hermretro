@@ -9,10 +9,8 @@ from ..hermes import api as hermes_api, host
 from ..hermes.declare import rpc
 from ..system import paths
 from ..catalog import games as library
-from .install import install_rpcs as _install_rpcs_mod
-from ..catalog import bindings, game_card, ownership, plan_stages, shelf, shelf_reads
+from ..catalog import game_card, ownership, plan_stages, shelf, shelf_reads
 from . import jobs
-from .workflow import plan_cards
 
 logger = host.logger
 
@@ -75,6 +73,18 @@ def _seed_library(registry: library.Registry, snapshot: dict, *, only: str | Non
     except Exception:
         logger.debug("hermretro: seeding the library from the broker failed", exc_info=True)
     return registry.load() if attempted else snapshot
+
+
+def _with_jobs(listed: list[dict], unavailable: list[str], entries: dict) -> None:
+    """Give each game of the ``games`` answer its ``job`` (``jobs.for_games``), and list under ``unavailable`` a
+    registered game whose folder is away while a job changes it (so a page does not take it for removed)."""
+    by_game = jobs.for_games()
+    for game in listed:
+        game["job"] = by_game.get(game["id"])
+    shown = {game["id"] for game in listed} | set(unavailable)
+    for identifier in entries:
+        if identifier not in shown and (by_game.get(identifier) or {}).get("state") == "running":
+            unavailable.append(identifier)
 
 
 def _demo_entry() -> dict:
@@ -141,7 +151,7 @@ def rpc_games(ctx):
             summary = isinstance(params, dict) and params.get("summary") is True
             catalog = summary and params.get("catalog") is True
             listed, unavailable = registry.library_listing(snapshot=snapshot, summary=summary, catalog=catalog)
-            _install_rpcs_mod.with_jobs(listed, unavailable, snapshot["games"])
+            _with_jobs(listed, unavailable, snapshot["games"])
             pending = registry.pending(host.profile_identity(), snapshot=snapshot)
             _route_games(listed, snapshot["games"], pending, lookup_titles=True)
             for game in listed:
@@ -313,68 +323,3 @@ def rpc_presentations(ctx):
             return {"ok": False, "error": f"{type(error).__name__}: {error}", "presentations": []}
 
     return presentations
-
-
-@rpc("build")
-def rpc_build(ctx):
-    """The Build page's game ↔ conversation binding. Params use ``stored`` (a stored session id), never
-    ``session_id``: the gateway would authorize that as a live session and refuse the whole call.
-      {action: "prepare"}                        wait out an active Hermes plugin install before session creation
-      {action: "start", stored, name?, plan?}     a New Game conversation, before its project exists
-      {action: "bind", game, stored, replace?}    give a game its conversation (replace: the removed one's id)
-      {action: "cancel", stored}                  forget a New Game conversation that made nothing
-      {action: "unbind", game, stored}            stop editing: the game lets go of its conversation
-      {action: "plan", game | stored}             a Plan first game's planning session, with its cards
-      {action: "approve", game | stored, stage, review, pick?, rest?}   the user approves the review shown to them"""
-
-    def build(params, **_kwargs):
-        params = params if isinstance(params, dict) else {}
-        action = params.get("action")
-        try:
-            # Plugin RPCs run off the gateway loop. Hold no library lock while Hermes reloads.
-            if action == "prepare":
-                ready, waited = hermes_api.wait_for_plugin_install()
-                if not ready:
-                    return {
-                        "ok": False,
-                        "code": "INSTALLING",
-                        "error": "Hermes is still installing plugins. Try again.",
-                    }
-                return {"ok": True, "waited": waited}
-            stored = params.get("stored")
-            here = host.profile_identity()
-            registry = host.registry()
-            if action == "start":
-                record = registry.build_start(
-                    stored, here, params.get("name"), params.get("plan"), lambda: bindings.kind(ctx)
-                )
-                return {"ok": True, "pending": {key: record[key] for key in ("storedId", "name", "createdAt")}}
-            if action == "bind":
-                entry = registry.bind(str(params.get("game") or ""), stored, here, replace=params.get("replace"))
-                return {"ok": True, "game": entry["id"], "session": library.public_session(entry.get("session"))}
-            if action == "cancel":
-                return {"ok": True, "cancelled": registry.build_cancel(stored, here)}
-            if action == "unbind":
-                return {"ok": True, "unbound": registry.unbind(str(params.get("game") or ""), stored, here)}
-            if action in ("plan", "approve"):
-                game = params.get("game")
-                find = bindings.plan_in(here, game=str(game)) if game else bindings.plan_in(here, ids=[str(stored)])
-                if action == "plan":
-                    return {"ok": True, "plan": plan_cards.detail(find(registry.load()))}
-                stages = plan_stages.approve(
-                    registry,
-                    find,
-                    params.get("stage"),
-                    params.get("review"),
-                    rest=params.get("rest") is True,
-                    pick=params.get("pick"),
-                )
-                return {"ok": True, "stages": plan_stages.public({"stages": stages})}
-            return {"ok": False, "code": "INVALID", "error": "Unknown action."}
-        except (library.BindingError, plan_stages.StageError) as error:
-            return {"ok": False, "code": error.code, "error": str(error)}
-        except Exception as error:
-            logger.exception("hermretro build failed")
-            return {"ok": False, "code": "ERROR", "error": f"{type(error).__name__}: {error}"}
-
-    return build

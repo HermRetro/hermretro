@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import shutil
 import time
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack
 from pathlib import Path
 
 from ... import catalog
@@ -18,42 +18,11 @@ from ...system.locks import history_lock
 from ...system.capture_staging import cancel_copies
 from ...system.capture_lock import capture_changes
 from ...system.events import emit, listeners_ready
-from ...catalog import game_card, layout, licence, play, project
+from ...catalog import game_card, layout, licence, play
 from .install_carry import RECORDS, carry, undo
 from ...catalog import SwapError
 
 RECOVERED = "recovered"
-
-
-@contextmanager
-def reserve(root: Path, workers):
-    """A game away between another change's two renames is ``GAME_BUSY`` before any lock or hold is taken."""
-    root = Path(root)
-    identity = layout.game_identity(root)
-    if identity is None and not root.is_dir():
-        raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.")
-    with (
-        catalog.install_locks.id_lock(root.parent, identity or "unknown", wait=0),
-        catalog.install_locks.root_lock(project.game_id(root)),
-        hold(root, workers),
-    ):
-        yield
-
-
-@contextmanager
-def hold(root: Path, workers):
-    """Released even when the change fails."""
-    try:
-        workers.hold(root)
-    except Exception as error:
-        raise SwapError(getattr(error, "code", "GAME_BUSY"), getattr(error, "message", str(error))) from error
-    try:
-        yield
-    finally:
-        try:
-            workers.release(root)
-        except Exception:  # a broker that cannot be reached lets the hold end on its own
-            pass
 
 
 class Change:

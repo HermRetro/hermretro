@@ -144,7 +144,8 @@ See `engine/native/capture/README.md` for the separate two-build check, the gene
 and the manual Mac comparison.
 By default the comparison (`all` for shipped, Core Image and Accelerate) asks for interactive Hermes approval
 for each hardware action. The [fixed Player 01 batch](../../../../engine/native/capture/README.md#one-approved-comparison-batch)
-uses one approval for up to 45 minutes. Both stay out of tests and CI.
+uses one approval for up to 45 minutes. Only its optional `--request-permissions` preflight asks for
+undecided macOS camera and microphone access before the batch approval. Both stay out of tests and CI.
 A C game's build runs a stand-in
 for GBDK's `lcc` (`lcc-stand-in.mjs`, through `c-game-fixture.mjs`): it records each call and does what the real one
 would, steered by words in the sources; its picture tool runs a stand-in for `png2asset` (`png2asset-stand-in.mjs`),

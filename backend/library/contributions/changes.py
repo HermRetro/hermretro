@@ -4,9 +4,10 @@ import difflib
 from pathlib import Path
 
 from ...catalog import game_card, install_archive, release, publish_github
+from ..install import baseline
 from ..jobs import JobError
 from ..publish import publish_git, publish_scan, reviews
-from . import baseline, github, records
+from . import github, records
 
 
 def require(ok, message):
