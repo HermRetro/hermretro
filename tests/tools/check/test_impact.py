@@ -28,8 +28,8 @@ class Impact(unittest.TestCase):
             "tests/__init__.py",
             "tests/repo/__init__.py",
             "tests/repo/test_layout.py",
-            "tests/engine/native-capture-swift.test.mjs",
-            "tests/engine/native-capture-benchmark.test.mjs",
+            "tests/engine/native-capture-session.test.mjs",
+            "tests/engine/native-client.test.mjs",
             "tests/engine/native-replay.test.mjs",
             "tests/engine/emulator-play.test.mjs",
             "tests/engine/build.test.mjs",
@@ -63,14 +63,14 @@ class Impact(unittest.TestCase):
         self.assertIsNone(page.page)
         self.assertEqual(page.engine, [])
         self.assertNotIn("macos", page.jobs)
-        capture = self.choice("engine/native/capture/session.swift", "engine/contract/manifest.json")
+        capture = self.choice("engine/native/capture/macos/manifest.json", "engine/contract/manifest.json")
         self.assertIn("macos", capture.jobs)
-        self.assertIn("tests/engine/native-capture-swift.test.mjs", capture.engine)
+        self.assertIn("tests/engine/native-capture-session.test.mjs", capture.engine)
         self.assertEqual(capture.parts, [])
         combined = self.choice("engine/scripts/emulator_worker/worker.py", "engine/src/device/native-capture-http.js")
         self.assertEqual(combined.parts, list(impact.PARTS))
         self.assertIn("tests/engine/emulator-play.test.mjs", combined.engine)
-        self.assertIn("tests/engine/native-capture-swift.test.mjs", combined.engine)
+        self.assertIn("tests/engine/native-capture-session.test.mjs", combined.engine)
         self.assertEqual(self.choice("engine/src/build/build.js").parts, list(impact.PARTS))
         for name in (
             "plugin.yaml",
@@ -83,25 +83,25 @@ class Impact(unittest.TestCase):
         ):
             self.assertEqual(self.choice(name).areas, ["full"], name)
 
-    def test_capture_and_replay_select_every_swift_build(self):
-        builds = {
-            "tests/engine/native-capture-swift.test.mjs",
-            "tests/engine/native-capture-benchmark.test.mjs",
+    def test_capture_and_replay_select_consumer_checks(self):
+        consumer = {
+            "tests/engine/native-capture-session.test.mjs",
+            "tests/engine/native-client.test.mjs",
             "tests/engine/native-replay.test.mjs",
         }
         for path in (
-            "engine/native/capture/session.swift",
-            "tests/engine/native-capture/replay/Archive.swift",
+            "engine/native/capture/macos/manifest.json",
+            "tests/engine/native-capture-session.test.mjs",
             "tools/engine/replay_capture.mjs",
             "tests/engine/native-replay.test.mjs",
         ):
             with self.subTest(path=path):
                 choice = self.choice(path)
                 self.assertIn("macos", choice.jobs)
-                self.assertEqual(set(choice.engine), builds)
-        self.assertTrue(builds <= set(impact.select(self.root, set(), self.files, "capture").engine))
+                self.assertEqual(set(choice.engine), consumer)
+        self.assertTrue(consumer <= set(impact.select(self.root, set(), self.files, "capture").engine))
         self.files.remove("tests/engine/native-replay.test.mjs")
-        self.assertEqual(self.choice("engine/native/capture/session.swift").areas, ["full"])
+        self.assertEqual(self.choice("engine/native/capture/macos/manifest.json").areas, ["full"])
 
     def test_every_engine_module_change_checks_paths_and_cycles(self):
         for folder in ("build", "device-capture", "emulator", "recording"):
@@ -134,7 +134,7 @@ class Impact(unittest.TestCase):
         self.assertEqual(self.choice("skills/rom-debugging/references/plan-replay.md").parts, ["play"])
         focused = impact.select(self.root, set(), self.files, "emulator")
         self.assertEqual(focused.parts, ["author", "compiler", "repeat", "play"])
-        self.assertNotIn("tests/engine/native-capture-swift.test.mjs", focused.engine)
+        self.assertNotIn("tests/engine/native-capture-session.test.mjs", focused.engine)
         for worker in ("engine/src/recording/session.js", "engine/scripts/emulator_worker/worker.py"):
             self.assertEqual(self.choice(worker).parts, list(impact.PARTS))
 
@@ -158,13 +158,13 @@ class Impact(unittest.TestCase):
         self.assertIn("bundle", choice.checks)
         self.assertIn("tests/engine/player-view.test.mjs", choice.engine)
 
-    def test_acceptance_edit_keeps_the_complete_matrix_without_unrelated_native_build(self):
+    def test_acceptance_edit_keeps_the_complete_matrix_without_unrelated_capture_tests(self):
         alone = self.choice("tests/acceptance/checkpoints.py")
         self.assertIn("acceptance", alone.checks)
         self.assertEqual(alone.parts, list(impact.PARTS))
         choice = self.choice("engine/scripts/emulator_worker/worker.py", "tests/acceptance/checkpoints.py")
         self.assertEqual(choice.parts, list(impact.PARTS))
-        self.assertNotIn("tests/engine/native-capture-swift.test.mjs", choice.engine)
+        self.assertNotIn("tests/engine/native-capture-session.test.mjs", choice.engine)
         self.assertIn("tests/engine/emulator-play.test.mjs", choice.engine)
 
     def test_runtime_subscribers_and_skin_assets(self):
@@ -197,8 +197,8 @@ class Impact(unittest.TestCase):
     def test_computed_import_and_unavailable_group_cannot_narrow(self):
         self.write("engine/src/emulator/new.js", "await import(target)")
         self.assertEqual(self.choice("engine/src/emulator/new.js").areas, ["full"])
-        self.files.remove("tests/engine/native-capture-swift.test.mjs")
-        self.assertEqual(self.choice("engine/native/capture/session.swift").areas, ["full"])
+        self.files.remove("tests/engine/native-capture-session.test.mjs")
+        self.assertEqual(self.choice("engine/native/capture/macos/manifest.json").areas, ["full"])
 
     def test_reverse_import_widens_engine_and_python_tests(self):
         self.write("engine/src/emulator/play.js")

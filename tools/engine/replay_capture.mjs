@@ -1,22 +1,9 @@
 // Manual comparison only. An anonymous file shared by descriptor bounds RAM
 // and disappears on last close, including when the driver is interrupted.
 import { execFileSync, spawn } from "node:child_process";
-import { open, unlink, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NativeHelperProcess, verifyExecutable } from "../../engine/src/device-capture/native-helper.js";
-import { build } from "../../tests/engine/native-capture/build.mjs";
-import { withMovies } from "../../tests/engine/native-capture/movies.mjs";
-
-export async function withArchive(root, body) {
-  const name = path.join(root, "replay.tmp");
-  const file = await open(name, "wx+", 0o600);
-  try {
-    await unlink(name);
-    return await body(file);
-  } finally {
-    await file.close();
-  }
-}
 
 // A recoverable movie or a clean size stop is useful, but cannot prove endurance.
 export function durationTrial(report, durationMs, paired, accelerated = false) {
@@ -46,7 +33,7 @@ export function replayCount(report, durationMs) {
   return clip.videoSamples;
 }
 
-export async function replay(root, durationMs, compare, encoders = false) {
+export async function replay(root, durationMs, compare, encoders, { build, withArchive, withMovies }) {
   const hardware = await build(path.join(root, "instrumented"), false, "recordReplay");
   const offline = await build(path.join(root, "offline"), false, "replay");
   await withArchive(root, async (file) => {

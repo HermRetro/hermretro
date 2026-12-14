@@ -32,14 +32,13 @@ import shutil
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from functools import partial
 
 from check import check_resources, impact, step_summary
 from check.acceptance import check_acceptance
 from check.bundle import check_bundle
 from check.common import ROOT, Skip, run, shipped_files, tail
 from check.credentials import check_credentials
-from check.engine import check_engine, check_swift, engine_schedule
+from check.engine import check_engine
 from check.lint import check_lint
 from check.lint_tools import LINT_SETUP, RUFF_CHECK, RUFF_FORMAT, RUFF_SETUP, lint_tools_missing, ruff_missing
 from check.page import check_page
@@ -184,24 +183,11 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
         step_summary.write([row])
         return 1
 
-    checks = dict(CHECKS)
-    args.swift_tests = {}
-    if "engine" in wanted:
-        try:
-            args.engine_files, args.swift_tests = engine_schedule(args, macos=sys.platform == "darwin")
-        except AssertionError as error:
-            print(error, flush=True)
-            step_summary.write([("engine", "FAILED", 0.0, str(error))])
-            return 1
-    for name in args.swift_tests:
-        checks[name] = partial(check_swift, name=name)
-        wanted.append(name)
-
     def one(name: str) -> tuple[str, str, float, str]:
         start = time.monotonic()
         state, detail = "FAILED", ""
         try:
-            state, detail = "ok", checks[name](args)
+            state, detail = "ok", CHECKS[name](args)
         except Skip as skip:
             state, detail = ("FAILED" if args.strict else "skipped"), str(skip)
             if args.strict and "\nFIX:" not in detail:
@@ -220,10 +206,7 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
     if "scan" in wanted and "credentials" not in wanted:
         wanted.append("credentials")
     ordered = list(dict.fromkeys(wanted))
-    # Swift compilation and real-time encoding need the Mac to themselves, as does acceptance.
-    alone = [*args.swift_tests]
-    if "acceptance" in ordered:
-        alone.append("acceptance")
+    alone = ["acceptance"] if "acceptance" in ordered else []
     together = [name for name in ordered if name not in alone]
     rows = []
     with ThreadPoolExecutor(max_workers=max(1, len(together))) as pool:
