@@ -71,7 +71,7 @@ def page_failure(output: str) -> str:
     failures = page_failures(output)
     if not failures:
         return tail(output, 40) + (
-            "\nFIX: run the failing file alone for its full output (node tests/page/page-<name>.test.mjs, named in "
+            "\nFIX: run the failing file alone for its full output (node tests/page/<folder>/page-<name>.test.mjs, named in "
             "the failure above); after editing page/ run node tools/bundle/bundle.mjs first"
         )
     parts = []

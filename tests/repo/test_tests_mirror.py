@@ -1,4 +1,5 @@
-"""Tests mirror the code: tests/backend/<feature>/ holds the tests of backend/<feature>/.
+"""Tests mirror the code: tests/backend/<feature>/ holds the tests of backend/<feature>/, tests/page/<folder>/ those of
+page/<folder>/.
 
 - Every feature folder (backend/<feature>/ with an __init__.py) has tests/backend/<feature>/ with an __init__.py,
   and every folder there is a feature.
@@ -8,6 +9,8 @@
   it), names it in a string (a patch target, code a child process runs), or does either through a helper module of
   its own folder (tests.backend.<feature>.<helper>). A test of several features sits with the one whose behaviour it
   asserts.
+- Every folder under tests/page/ that holds a test (*test*.mjs, what the page check runs) has the path of a folder of
+  page/, apart from tooling/ (the build tooling and the harness) and preview/; none sits loose in tests/page/.
 """
 
 import ast
@@ -82,10 +85,33 @@ def check(root: Path) -> list[str]:
     return problems
 
 
+PAGE_TOOLING = ("tooling", "preview")
+
+
+def page_problems(root: Path) -> list[str]:
+    tests = root / "tests" / "page"
+    problems = []
+    for folder in sorted({path.parent for path in tests.rglob("*test*.mjs")}):
+        inside = folder.relative_to(tests)
+        if not inside.parts:
+            problems += [
+                f"{path.relative_to(root)} sits loose in tests/page/" for path in sorted(folder.glob("*test*.mjs"))
+            ]
+        elif inside.parts[0] not in PAGE_TOOLING and not (root / "page" / inside).is_dir():
+            problems.append(f"{folder.relative_to(root)}/ holds tests, but there is no page/{inside.as_posix()}/")
+    return problems
+
+
 FIX = (
     "FIX: move each test file to tests/backend/<the feature whose behaviour it asserts>/ (git mv; its module name "
     "changes, so update tools/check/impact.py if it names it), and give a feature "
     "without tests its folder with an empty __init__.py"
+)
+
+
+PAGE_FIX = (
+    "FIX: git mv each such test, under its own name, into tests/page/<the folder of page/ whose behaviour it asserts>/ "
+    "(tests/page/tooling/ for the build tooling or the harness) and give its relative imports the new depth"
 )
 
 
@@ -132,5 +158,39 @@ class TestsMirror(unittest.TestCase):
                     "tests/backend/game/testcoverage.py does not refer to backend.game",
                     "tests/backend/runs/test_helper_elsewhere.py does not refer to backend.runs",
                     "tests/backend/test_loose.py sits outside a feature's folder",
+                ],
+            )
+
+
+class PageTestsMirror(unittest.TestCase):
+    def test_each_page_test_sits_in_the_folder_of_the_page_it_asserts(self):
+        problems = page_problems(ROOT)
+        self.assertEqual(problems, [], "\n  ".join(["", *problems, PAGE_FIX]))
+
+    def test_the_check_bites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for folder in ("page/app/options", "page/core"):
+                (root / folder).mkdir(parents=True)
+            for name in (
+                "tests/page/harness.mjs",
+                "tests/page/loose.test.mjs",
+                "tests/page/app/options/page-options.test.mjs",
+                "tests/page/app/options/options-fixture.mjs",
+                "tests/page/core/slots.test.mjs",
+                "tests/page/tooling/bundle.test.mjs",
+                "tests/page/preview/build.mjs",
+                "tests/page/catalog/page-catalog.test.mjs",
+                "tests/page/app/gone/page-gone.test.mjs",
+                "tests/page/stale/fixture.mjs",
+            ):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("")
+            self.assertEqual(
+                page_problems(root),
+                [
+                    "tests/page/loose.test.mjs sits loose in tests/page/",
+                    "tests/page/app/gone/ holds tests, but there is no page/app/gone/",
+                    "tests/page/catalog/ holds tests, but there is no page/catalog/",
                 ],
             )

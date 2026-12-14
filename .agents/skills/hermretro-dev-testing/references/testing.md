@@ -22,7 +22,7 @@ the navigation bar, editable conversation and attached composer (the asset butto
 HermRetro, then the Tinker Shop card from
 selecting Games, in milliseconds. It reports one visit after a browser reload and four warm visits.
 
-One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unittest; pytest is not used), or `-k <pattern>` for some of its tests. One page test file: `node tests/page/<file>.test.mjs`; a scenario on `harness.mjs` (`page-*.test.mjs`) also takes an optional node_modules folder, relative or absolute (`node tests/page/page-games.test.mjs tools/npm/node_modules`; without one it looks where `tools/bundle/node-modules.mjs` says). A scenario tests the built bundle, so after editing `page/` run `node tools/bundle/bundle.mjs` first: otherwise it stops with `desktop/plugin.js is stale (...)` and `Run: node tools/bundle/bundle.mjs`.
+One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unittest; pytest is not used), or `-k <pattern>` for some of its tests. One page test file: `node tests/page/<folder>/<file>.test.mjs`; a scenario on `harness.mjs` (`page-*.test.mjs`) also takes an optional node_modules folder, relative or absolute (`node tests/page/pages/games/page-games.test.mjs tools/npm/node_modules`; without one it looks where `tools/bundle/node-modules.mjs` says). A scenario tests the built bundle, so after editing `page/` run `node tools/bundle/bundle.mjs` first: otherwise it stops with `desktop/plugin.js is stale (...)` and `Run: node tools/bundle/bundle.mjs`.
 
 | Check | Command | What it proves |
 |---|---|---|
@@ -30,7 +30,7 @@ One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unitt
 | bundle | `python tools/check.py bundle` | `desktop/plugin.js` and `player/frame-shim.js` match `page/` (each banner's `sources: sha256` covers whole folders: all of `page/` for the bundle, `page/frame/` and `page/shared/player/` for the shim, so an edit in `page/shared/player/` changes the shim's `sources` line even when the shim bundles none of it; commit that line with the edit) |
 | engine | `python tools/check.py engine` | The engine's `dist/server.js` is byte for byte what `node tools/engine/bundle.mjs` builds from its `src/` modules (`src/entry.js` is the server's own), with the esbuild and packages pinned in `tools/npm/`; then the engine's own tests (below) |
 | lint | `python tools/check.py lint` | ESLint over `page/` (`tools/bundle/lint-page.mjs`): the boundaries between pages, the shell, `shared/` and the frame (`tools/bundle/lint-rules.mjs`), and a few correctness rules (undefined names, hooks order, duplicate keys…; unused names warn). ESLint over the engine's `src/` and `.mjs` scripts (`tools/engine/lint.mjs`): ESLint's recommended correctness rules but `no-control-regex` (the engine matches control characters on purpose), unused names failing, browser globals for the scripts the player's and capture pages run, and Prettier's format for layout (`tools/engine/prettier.json`: its defaults at 120 columns; `node tools/engine/lint.mjs --fix` applies it); fixing a report is an engine change (its bundle and manifest again). Both use `tools/bundle/eslint-run.mjs`, so both take `// hermretro: allow <rule> — <reason>`; `node tools/bundle/lint-page.mjs` and `node tools/engine/lint.mjs` list every exception in use with its reason (the lint row counts them), and exit 3 when ESLint is not installed. At the same time ruff over the Python (`tools/py/ruff.toml`): `ruff check` (syntax errors, unused or undefined names, likely bugs, older syntax) and `ruff format --check` (one formatting for everyone). `python tools/check.py fix` applies ruff's and the page lint's automatic fixes and the formatting, and the engine's format |
-| page | `python tools/check.py page` | Every `tests/page/**/*test*.mjs` with `node --test --test-reporter=spec`; it reports `N files, M checks passed, K failed` (each scenario file's checks, from its last line, plus each `node:test` test; TAP output is read too, and output it cannot count says `N files passed (check count unavailable)`). The built page in jsdom (`tests/page/page-*.test.mjs`, the files run in parallel), the inline player, and the page registry, events, slots and tabs from the sources (`tests/page/registry.test.mjs`) |
+| page | `python tools/check.py page` | Every `tests/page/**/*test*.mjs` with `node --test --test-reporter=spec`; it reports `N files, M checks passed, K failed` (each scenario file's checks, from its last line, plus each `node:test` test; TAP output is read too, and output it cannot count says `N files passed (check count unavailable)`). The built page in jsdom (`tests/page/**/page-*.test.mjs`, the files run in parallel), the inline player, and the page registry, events, slots and tabs from the sources (`tests/page/app/registry.test.mjs`) |
 | credentials | `python tools/check.py credentials` | Check shipped code for credential handling without starting Hermes |
 | scan | `python tools/check.py scan` | The credential check passes, Hermes agrees on sample reads and its install scanner says `safe` |
 | acceptance | `[HERMRETRO_DEPS_ROOT=<folder>] python tools/check.py acceptance` | The real engine, compiler and emulator through the broker |
@@ -628,7 +628,12 @@ with `node --test`, and in Python what it ships: its scripts, served files and t
 `tests/acceptance/` for the real-engine run. Every backend feature has its folder in `tests/backend/`, every test
 file there sits in one and refers to its feature: it imports it, names it in a patch target or a child process's code, or does so
 through a helper module of its own folder; a test of several features sits with the one whose behaviour it asserts,
-and a test of `tests/support.py` itself in `tests/repo/` (`tests/repo/test_tests_mirror.py`). Each folder is a
+and a test of `tests/support.py` itself in `tests/repo/` (`tests/repo/test_tests_mirror.py`). A page test sits in the
+folder of `tests/page/` with the path of the part of `page/` whose behaviour it asserts (`tests/page/pages/build/transcript/`
+for `page/pages/build/transcript/`), as deep as `page/` has a folder with several tests of its own; tests of the bundler
+and the harness sit in `tests/page/tooling/`. A helper the tests of several folders share stays at the top of
+`tests/page/` (`harness.mjs`, `aliases.mjs`, `sdk-stub.mjs`, the shared fixtures); one that a single folder's tests
+use sits in that folder. `tests/repo/test_tests_mirror.py` checks the folders. Each Python test folder is a
 package, so discovery runs from the root:
 `python -m unittest discover -s tests -t .`; one file: `python -m unittest tests/backend/broker/test_leases.py`;
 one feature's tests: `python -m unittest discover -s tests/backend/<feature> -t .`. These run with your own home
@@ -682,7 +687,7 @@ folder="sprites")` puts real PNGs where the `assets` RPC lists them (`tests/back
 A test that needs a running broker patches in a `FakeBrokerClient(answer)` from there (it records `asked` and `calls`).
 
 `python tools/check.py page` runs every `tests/page/**/*test*.mjs` with `node --test`. A scenario file over the built
-page is a `page-<name>.test.mjs` on `harness.mjs`, with one top-level `runScenarios([...])` call (named `{ name, body, liveQueries }` entries, each run in a fresh jsdom window, sdk-stub, and plugin bundle instance) or one `runScenario(...)` call for a single case: either call ends the process when it finishes, so never put a second top-level call in the same file. Run one with `node tests/page/<file>`; a harness scenario also accepts a node_modules folder as its last argument. Check the page's text with its
+page is a `page-<name>.test.mjs` on `harness.mjs`, with one top-level `runScenarios([...])` call (named `{ name, body, liveQueries }` entries, each run in a fresh jsdom window, sdk-stub, and plugin bundle instance) or one `runScenario(...)` call for a single case: either call ends the process when it finishes, so never put a second top-level call in the same file. Run one with `node tests/page/<folder>/<file>`; a harness scenario also accepts a node_modules folder as its last argument. Check the page's text with its
 `shows(expected, message)` and
 `hides(...)` (a string or a RegExp), which fail with about 300 characters around the closest match instead of the
 whole page. `tab(name)` clicks the studio nav; `pageTab(label)` clicks a page's own tab bar (`.cs-tabs`, drawn by
@@ -691,14 +696,14 @@ whole page. `tab(name)` clicks the studio nav; `pageTab(label)` clicks a page's 
 bar (null when it has none; [A tab](../../hermretro-dev-page/references/adding.md#a-tab) includes a runnable example). A Build
 page scenario starts with `buildScenario({ selected })` (setup finished, the Build page open, `selected` as
 `storage.buildSelected`), then sets its own `scenario.games`. A unit
-test of one page module goes in `tests/page/<page>-<module>.test.mjs` with `node:test`, imports
-the module with `import()` after `registerAliases()` from `./aliases.mjs` (the page's `#app/`… aliases, React and
+test of one page module goes in `tests/page/<its folder>/<page>-<module>.test.mjs` with `node:test`, imports
+the module with `import()` after `registerAliases()` from `tests/page/aliases.mjs` (the page's `#app/`… aliases, React and
 the SDK stand-in; it uses `module.registerHooks`, or `register('./aliases.mjs', import.meta.url)` on a Node without
-it), like `tests/page/build-model-player-unit.test.mjs`.
+it), like `tests/page/pages/build/transcript/build-thought.test.mjs`.
 
 **Test a plain page helper** (a page test of a pure function, e.g. in `page/shared/`): add
-`tests/page/<name>.test.mjs` (`node:test`), call `registerAliases()` from `./aliases.mjs`, then
-`await import('#shared/...')`, as `tests/page/shared-utils.test.mjs` does; `check.py page` runs every
+`tests/page/shared/<name>.test.mjs` (`node:test`), call `registerAliases()` from `../aliases.mjs`, then
+`await import('#shared/...')`, as `tests/page/shared/shared-utils.test.mjs` does; `check.py page` runs every
 `tests/page/**/*test*.mjs`, so the name must contain `test`.
 The SDK stand-in's react-query (`tests/page/sdk-stub.mjs`, listed in its header): `useQuery` (answers
 `scenario[queryKey[1]]`, or, when that is a function, what it returns for the whole `queryKey`: a per-game query
@@ -741,13 +746,13 @@ For a page scenario, compare its check names instead ("Splitting a page scenario
 A `page-<name>.test.mjs` near the size limit splits by section, without losing a check:
 
 1. Move the shared starting state (the scenario values, the registered page, the first render, helpers more than one
-   file uses) into `tests/page/<topic>-fixture.mjs`, exporting a function that returns it. Do not put `test` in its
+   file uses) into `<topic>-fixture.mjs` beside them (at the top of `tests/page/` when tests of several folders share it), exporting a function that returns it. Do not put `test` in its
    name: `check.py page` runs every `tests/page/**/*test*.mjs`, and the fixture is not a test.
 2. Each new `page-<topic>-<section>.test.mjs` starts from that fixture, then does the navigation that reaches its
    section itself (each file runs in its own process, so nothing carries over from the file it came from).
 3. Prove no check was lost: a passing scenario prints `{ passed, checks, names }` (JSON), then one summary line
    (`<file>: N passed, M failed`, last so the tail of a long run shows it). Before the split, save the names:
-   `node tests/page/page-<name>.test.mjs | sed '$d' > notes/before.json` (`sed '$d'` drops the summary line); after
+   `node tests/page/<folder>/page-<name>.test.mjs | sed '$d' > notes/before.json` (`sed '$d'` drops the summary line); after
    it, run each new file the same way and compare the sorted `names` of `notes/before.json` with the sorted union of the new files' `names`: the two
    lists must be equal (a check renamed on purpose is listed in the pull request).
 

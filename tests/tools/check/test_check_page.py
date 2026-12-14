@@ -27,7 +27,7 @@ page-b.test.mjs: 34 passed, 0 failed
 ℹ fail 0
 """
 
-# Real `node --test --test-reporter=<spec|tap> tests/page/harness-text.test.mjs tests/page/page-setup.test.mjs` output
+# Real `node --test --test-reporter=<spec|tap> tests/page/harness-text.test.mjs tests/page/areas/setup/page-setup.test.mjs` output
 # (Node 26), only the scenario's JSON dump left out: 5 node:test tests plus one scenario file of 51 checks.
 SPEC_CAPTURED = """\
 ✔ the closest match is the longest leading part of a string or a RegExp the page has (1.255284ms)
@@ -36,7 +36,7 @@ SPEC_CAPTURED = """\
 ✔ a relative node_modules argument is made absolute (the temp folder links to it); none means look it up (0.093666ms)
 ✔ pageTab looks only in a page's own tab bar (.cs-tabs), by its exact label (0.136933ms)
 page-setup.test.mjs: 51 passed, 0 failed
-✔ tests/page/page-setup.test.mjs (1243.582308ms)
+✔ tests/page/areas/setup/page-setup.test.mjs (1243.582308ms)
 ℹ tests 6
 ℹ suites 0
 ℹ pass 6
@@ -59,8 +59,8 @@ ok 4 - a relative node_modules argument is made absolute (the temp folder links 
 # Subtest: pageTab looks only in a page's own tab bar (.cs-tabs), by its exact label
 ok 5 - pageTab looks only in a page's own tab bar (.cs-tabs), by its exact label
 # page-setup.test.mjs: 51 passed, 0 failed
-# Subtest: tests/page/page-setup.test.mjs
-ok 2 - tests/page/page-setup.test.mjs
+# Subtest: tests/page/areas/setup/page-setup.test.mjs
+ok 2 - tests/page/areas/setup/page-setup.test.mjs
 1..6
 # tests 6
 # suites 0

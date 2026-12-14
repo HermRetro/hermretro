@@ -22,9 +22,8 @@ inside one, files import each other directly. An area imports `#sdk`, `#shared/`
 other areas' doors, never a page or the shell: `setup` uses `models`, `player` and `update`; `player` uses `games`.
 An area only the shell uses stays in `app/` (`options/`, `reset/`).
 
-**Tests:** `tests/page/page-update.test.mjs` (the update chip, busy guards, reload and retry),
-`tests/page/build-model-player-unit.test.mjs` (the model catalog), `tests/page/page-first-run*.test.mjs` and
-`tests/page/page-setup*.test.mjs` (setup), `tests/page/registry.test.mjs` (the player's visit); the page tests cover
+**Tests:** `tests/page/areas/update/page-update.test.mjs` (the update chip, busy guards, reload and retry),
+`tests/page/areas/models/build-model-player-unit.test.mjs` (the model catalog), `tests/page/areas/setup/` (setup), `tests/page/areas/player/` (the player), `tests/page/app/registry.test.mjs` (the player's visit); the page tests cover
 the rest through the bundle.
 
 ## setup: the studio's installation

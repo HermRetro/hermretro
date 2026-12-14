@@ -68,7 +68,7 @@ Every kind also takes `note`, a short quiet line under its label that wraps when
 ## Add a tab
 
 1. Define `<NAME>_TAB = { id, label, useRows }` in `page/app/options/tabs.js` (or its own file under `page/app/options/` when it has sub-screens) and add it to `OPTION_TABS` in `tabs.js`.
-2. A test, `tests/page/page-options-<name>.test.mjs`: open the menu, click the tab, read its rows and press its keys.
+2. A test, `tests/page/app/options/page-options-<name>.test.mjs`: open the menu, click the tab, read its rows and press its keys.
 
 ## Add a sub-screen
 
@@ -87,7 +87,7 @@ by itself (as the Model screen does after a choice); `back` closes only that scr
 
 ## Tests
 
-`tests/page/page-options-rows.test.mjs` reads the sources: the row kinds, the hints, the tones drawn and a dialog's keys;
+`tests/page/app/options/page-options-rows.test.mjs` reads the sources: the row kinds, the hints, the tones drawn and a dialog's keys;
 `page-options-hover.test.mjs` too: the mouse pointing a row, the hidden cursor, the keys that show it and the focus a row's
 button keeps or gives back. The others drive the built
 bundle (`node tools/bundle/bundle.mjs` first): `page-options.test.mjs` (the menu: keys, tabs, values, saving, the

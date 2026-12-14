@@ -68,7 +68,7 @@ Every folder in the repository.
 | `profile/` | Files for the hermretro studio profile |
 | `tests/` | Tests, mirroring the code layout; support.py holds the shared temp-folder helpers |
 | `tests/backend/` | Python unit tests, one folder per backend feature |
-| `tests/page/` | Page tests in jsdom, their harness and the browser preview |
+| `tests/page/` | Page tests in jsdom, each in the folder of `page/` whose behaviour it asserts; their harness and the browser preview |
 | `tests/engine/` | The engine's tests, run with `node --test`, and Python tests of what it ships |
 | `tests/tools/` | Tests of `tools/`, one folder per tool folder |
 | `tests/repo/` | Repository-wide checks: names in lock step, version, file sizes, portability, documents |
