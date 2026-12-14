@@ -98,7 +98,9 @@ def check(root: Path) -> list[str]:
 def engine_check(root: Path) -> list[str]:
     tests = root / "tests" / "engine"
     domains = {p.name for p in (root / "engine" / "src").iterdir() if p.is_dir()}
-    problems = []
+    problems = (
+        [] if (tests / "__init__.py").is_file() else ["tests/engine/ has no __init__.py, so the unit run skips it"]
+    )
     for path in sorted([*tests.rglob("*.test.mjs"), *tests.rglob("test*.py")]):
         shown = path.relative_to(root)
         *folders, name = path.relative_to(tests).parts
@@ -204,6 +206,7 @@ class TestsMirror(unittest.TestCase):
             self.assertEqual(
                 engine_check(root),
                 [
+                    "tests/engine/ has no __init__.py, so the unit run skips it",
                     "tests/engine/build/deeper/nested.test.mjs sits more than one folder deep in tests/engine/",
                     "tests/engine/loose.test.mjs sits at the top of tests/engine/, which holds tests of the engine as a "
                     "whole",
