@@ -6,13 +6,12 @@ import { mkdtemp, realpath, watch, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { NativeCaptureFiles } from "../../engine/src/device-capture/native-files.js";
 import { NativeHelperProcess } from "../../engine/src/device-capture/native-helper.js";
 import { nativeInventorySchema, nativeStatusSchema } from "../../engine/src/device-capture/native-protocol.js";
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
 import { launchNativeHelper } from "../../engine/src/device/native-capture-launch.js";
-import { build, inspector } from "../../tests/engine/native-capture/build.mjs";
 import { preflightBatch, runBatch, shippedPin } from "./compare_capture.batch.mjs";
 import { durationTrial, replay } from "./replay_capture.mjs";
 
@@ -291,6 +290,11 @@ async function samplePreview(frames, completion, trial) {
 }
 
 await approve();
+// Only this interactive developer command loads a trusted recorder source checkout.
+const source = process.env.HERMRETRO_RECORDER_SOURCE;
+if (!source || !path.isAbsolute(source)) throw Error("Set HERMRETRO_RECORDER_SOURCE to your recorder checkout.");
+const tool = (name) => import(pathToFileURL(path.join(source, "tools", name)));
+const { build, inspector } = await tool("build.mjs");
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "hr-comparison-")));
 process.env.TMPDIR = root;
 console.log("Private comparison files", root);
@@ -312,7 +316,7 @@ if (batch) {
   if (requestPermissions) await preflightBatch(launch, approve);
   await runBatch(approve, (name, trial) => compare(name, launch[name], trial));
 } else if (matched) {
-  await replay(root, durationMs, compare, target === "encoders");
+  await replay(root, durationMs, compare, target === "encoders", { build, ...await tool("movies.mjs") });
 } else {
   if (["shipped", "both", "all"].includes(target)) await compare("Shipped", shipped);
   if (["candidate", "both", "all"].includes(target)) await compare("Candidate", await prepare("hardware"));

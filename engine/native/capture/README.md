@@ -29,140 +29,17 @@ The FFmpeg configuration disables network, GPL and nonfree components. FFmpeg re
 
 ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg-v4l2-device-caps.patch` and `SOURCE-SHA256`; run them inside their corresponding Docker image. Build products, package lists and configuration logs remain in that work directory. The recipe is provided for rebuilding; byte-for-byte reproducibility across changed build tools is not claimed. The x64 validation runs through Linux instruction translation on an ARM host, which is not native x64 hardware evidence. Neither architecture's synthetic tests establish a real USB capture result.
 
-## HermRetro development helper (macOS)
+## HermRetro Recorder
 
-The Swift sources in `macos/src/` share four entry points. Core Image, Accelerate and raw replay capture use
-`macos/hardware/Main.swift`. The generated recording benchmark uses
-`tests/engine/native-capture/benchmark/RecordingBenchmark.swift`.
-Offline replay uses `tests/engine/native-capture/replay/Replay.swift`.
-The two synthetic builds use `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
-It generates 160 × 144 stripes or packed scrolling frames, optional noise and a 1 kHz tone. Its device names and permission
-answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
+The [companion repository](https://github.com/ThePickle31/hermretro-recorder) owns the development
+Mac helper, synthetic streams, Capture Lab, scaler and encoder benchmarks. It exercises the
+[protocol](https://github.com/ThePickle31/hermretro-recorder/blob/dev/docs/protocol.md) against a
+pinned HermRetro client. Update its HERMRETRO_REVISION and rerun both Mac architectures when the
+client contract changes. The plugin still launches the verified ModRetro helper above.
 
-### Protocol v1
-
-The wire schemas live in `engine/src/device-capture/native-protocol.js`. The engine launches the verified
-helper with `--stdio`. Standard input and output carry one UTF-8 JSON object per line, with one outstanding
-request, an 8192-byte request limit including newline and a 64 KiB output limit. The initial `ready` event
-announces the session UUID, private directory and protocol limits. Replies echo the exact request UUID.
-The engine checks session identity and nondecreasing state sequence on replies and events.
-
-- `permission_status` and `request_permission` (media video or audio) return status. `clock` reports uptime.
-- `list` issues an inventory valid across manual reconnects for 60 seconds or until replaced.
-  `connect` takes its ID, exact video and optional paired audio IDs and a preview rate.
-  A capture callback sends each sample independently to the preview and movie workers.
-  A connection is ready after its first published video frame and any selected USB audio.
-- `live_frame` leases one immutable JPEG until `release_frame` returns its lease ID. `screenshot` encodes
-  the same source pixels directly as PNG. The engine checks private file modes, sizes and SHA-256 digests.
-- `start_recording` accepts a capture UUID and duration in milliseconds. The fixture restricts clips to
-  1–5 seconds within the v1 limits. The synthetic build generates each 60 Hz pair only when
-  the recording worker and writer are ready. Input timestamps drive expiry independently of the
-  number of samples accepted. Waiting consumes no media timestamps or gap packets. A 30-second
-  wall timer bounds the fixture. Input health uses the same generated timestamps, so slow encoding
-  cannot stretch an intentional gap. The stalled-input scenario stops after one pair and verifies
-  real-time recording expiry followed by watchdog disconnect. Hardware builds always use real time. A `status` event signals the first sample. The MP4 uses 8× integer
-  scaling, source-timed H.264 and optional AAC with the input channel count. `stop_recording` or expiry keeps the connection open.
-  Each accepted recording produces one `recording_finished` event before any terminating command's reply.
-- `disconnect` clears the connection. `close` or input EOF finalizes active work before `closed` and exit.
-  Invalid commands return errors. Invalid framing terminates with `fatal`. The test owns the temporary
-  tree until helpers exit and the engine has verified the artifacts.
-
-### Rebuilding and provenance
-
-After development setup on macOS with Xcode, run the following from the repository root.
-
-```sh
-HERMRETRO_CAPTURE_REPRO=1 node --import ./tests/engine/register.mjs --test tests/engine/native-capture-swift.test.mjs
-```
-
-This builds both hardware variants and the standard synthetic helper twice in different directories, checks both universal
-slices and compares SHA-256 before testing the synthetic host slice. The ordinary macOS engine tests
-build both hardware variants, both synthetic sources, the benchmark and offline replay for the host.
-The accelerated hardware build links the Swift files in `macos/src`, `macos/accelerated` and
-`macos/hardware` with `ACCELERATED_CAPTURE`. It includes no replay archive or generated scenes.
-The matching synthetic test checks paired and silent packed input and an intentional fallback. The manual comparison
-also builds the instrumented hardware helper. Matching bytes establish repeatability
-only for this source and toolchain. Signing, cold builds across runners and actual device
-permissions still need separate qualification.
-
-For a future bundled helper, [catalog rule 17](https://hermesagent.com/docs/developer-guide/plugins/catalog-submission)
-requires public builds from this repository. Rebuild at the exact catalog revision, compare the output with
-the shipped file, attest the built bytes with GitHub Actions and list the path in `attested_binaries`.
-The [catalog check](https://github.com/NousResearch/hermes-agent/blob/b7373cf86d2336f8add7ab57823d7e91ca5d17d3/scripts/ci/catalog_validate_pinned_entries.py#L171-L186)
-verifies the packaged file with `gh attestation verify FILE --repo ThePickle31/hermretro --source-digest SHA --predicate-type https://slsa.dev/provenance/v1`.
-The runtime manifest separately checks integrity. This development test publishes no executable or attestation.
-
-### Development hardware target
-
-The separate `macos/hardware/` entry point embeds the macOS usage descriptions. The engine test compiles
-this target without launching it. Only an explicit request can prompt for access. Discovery matches the
-Chromatic player and the UVC location, vendor and product against IOKit. Unsupported identifier layouts
-are omitted. Audio requires either one linked USB input or a unique driver ID
-derived from the same registry node's product, serial and USB audio streaming interface. Duplicate
-identities and missing links with no matching driver ID leave Video Only available. The connection request must
-still match the original USB registry instance. Real device mappings require manual verification.
-
-The viewer defaults to paired USB audio on macOS. Video Only omits microphone authorization and audio
-selection. The shipped helper remains pinned. The hardware target prefers 320 × 288 at the same frame rate and also accepts 160 × 144 video and
-optional PCM samples from one AVFoundation session. The preview keeps one pending sample. The recording
-worker holds up to twelve pending samples. Before the first video timestamp the writer can retain
-another twelve audio packets for alignment. The worker reads the current file size every 15 video frames
-or 250 ms of incoming samples, whichever comes first. At 126 MiB it stops taking video, allows trailing
-audio to reach the last frame and reserves the remaining 2 MiB for buffered output and MP4 tables.
-A clean size stop saves the shorter clip with reason `limit` and its actual duration. Interrupted or
-discontinuous media remains partial. Final verification rejects files over 128 MiB regardless of the stop reason.
-The generated input uses the same queues at 60 fps with a 48 kHz mono tone. The interrupt fixture simulates
-unplug during a leased read and the permission fixture exercises EOF with an unanswered request. The synthetic
-`--limit` case lowers the early stop threshold, adds noise below the stripe row and sends video before audio.
-It exercises a verified download. The separate `--limit-gap` run omits 24 opening audio packets.
-Both retain the 128 MiB final check. The duration trials remove 24 audio packets or 12 video frames
-at fixed positions and require exact sample counts, partial receipts and zero encoder drops.
-
-A stalled input, interruption or selected device change shuts down both inputs. A readable interrupted MP4
-gets a partial receipt for recovery. Shutdown joins outstanding encoder work before reporting release.
-No hardware is opened by the automated suite. Live comparison, both Mac architectures and full-duration
-capture remain required before changing which helper ships.
-
-### Generated recording benchmark
-
-From the repository root on macOS with Xcode and Node 22 or newer, run one of the following.
-
-```sh
-node tests/engine/native-capture/benchmark.mjs smoke
-node tests/engine/native-capture/benchmark.mjs suite
-node tests/engine/native-capture/benchmark.mjs endurance
-```
-
-The benchmark links no device adapter. It builds in a private temporary directory and removes each
-movie after analysis. Redirect stdout to a file under `notes/` to keep the JSON lines. Each line
-contains the configuration, changes relative to Core Image and all individual measurements. A negative
-size change means a smaller MP4. A negative error change means a closer match to the original palette.
-
-- Smoke runs a one-second menu and scroll. Suite runs two seconds each of title, scrolling tiles,
-  sprites, menu, palette cycling, transitions, particles and noise. Each case runs twice in reverse
-  order on the second pass, in separate processes, at 160 × 144 and 320 × 288 BGRA, and 320 × 288
-  packed 4:2:2. Endurance runs three ten-minute mixed clips at the full-duration bitrate budget.
-  Allow time for offline decode in addition to the recording time.
-- `coreImage` is the development helper's existing transform. `integer` uses HermRetro's exact
-  8× pixel and row replication after native-size conversion when needed. `vImage` uses Accelerate
-  for video-range BT.601 or BT.709 with BT.709 primaries. It handles sRGB, SMPTE 240M and BT.709
-  transfer curves. Packed trials use a common tagged Rec.709 output, verified on readback. The fixture
-  contains pairs of equal pixels sharing chroma. Without a chroma label, unequal luma falls back
-  to Core Image. A fallback cannot count as a successful Accelerate trial. Hardware capture still
-  defaults to the original Core Image path.
-- All trials use the same recording queue, H.264 settings, AAC tone, 60 Hz timestamps and concurrent
-  JPEG preview. The benchmark rejects different input hashes, drops, incomplete receipts, missing
-  frames, discontinuous audio and decode failures. A busy Mac can fail the real-time trial. CI runs
-  deterministic surface and comparison checks without imposing a throughput requirement.
-- Raw errors cover two preflight frames. Decoded errors cover every RGB channel of every frame
-  against the original uncompressed colors, including any conversion error. Edge error covers blocks
-  that differ from their left or upper neighbor. PSNR is omitted at zero error. Per-frame byte counts
-  and zero-based keyframe indices come from compressed samples. Preview timing samples the latest
-  publication at each source tick. CPU and wall time cover recording and finalization. Peak memory is
-  the process high-water mark before decode. The OS GPU counter delta is optional and has no assumed units.
-
-These runs compare development renderers under generated load. Keep the existing renderer and shipped
-helper in place pending physical qualification.
+For the manual commands below set `HERMRETRO_RECORDER_SOURCE` to the absolute path of a trusted
+HermRetro Recorder source checkout. The interactive driver loads its build scripts after the
+temporary profile check. Ordinary plugin use, setup, tests and CI never need that checkout.
 
 ### Manual Mac comparison
 
@@ -283,62 +160,7 @@ The inspector skips scene entry and gaps, checks up to 96 flashes and uses decod
 for both tracks, including any initial MP4 edit. Allow about one video frame of uncertainty. A track
 end offset alone cannot measure sync. These measurements never adjust playback or capture.
 
-### Matched H.264 and HEVC benchmark
-
-Run the generated comparison on a Mac with Xcode and the test dependencies. No device is used.
-
-```sh
-node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs encoders
-```
-
-The 22-second input extends the seven generated scenes below with four seconds each of moving
-objects and scrolling high-contrast tiles. These are synthetic workloads. To use actual device
-frames, follow the manual replay setup above and replace the final `replay` argument with
-`encoders`. The same paired-only duration limit, temporary raw archive and per-action approvals
-apply. A single capture supplies all six trials after release. The driver writes `Encoders.json`
-to the private comparison directory. Generated runs print JSON to stdout.
-
-Each trial uses Accelerate at 8×, Rec. 709 and a maximum keyframe gap of 60. H.264 and HEVC
-each run at 1,482,612 (the ten-minute paired video budget), 3,000,000 and 8,000,000 bits/s.
-The whole comparison fails on an unsupported encode, wrong codec, reordered or missing pictures,
-unexpected timing, a renderer fallback or mismatched sampled writer pixels. No encoder is installed.
-
-Compare `targetBitrate` with `videoBitrate`, the compressed packet bits divided by the measured
-track duration in seconds. `fileBytes` includes the video-only MP4 container. Read size alongside
-`decoded.rgbRMSE`, `edgeRMSE`, `worstFrameRMSE`, per-scene errors and seek delays. Lower errors
-mean a closer match. `inputSHA256` covers the entire archive and `sampleSHA256` covers rendered
-sample frames, including boundary checks in frame order. All six trials share a process, so peak
-memory is cumulative. Offline comparisons cannot qualify live cadence, audio or ten-minute endurance.
-
-### Offline encoder trials
-
-On macOS with the test dependencies installed, run one generated profile at a time.
-
-```sh
-node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs profile 60 8000000 auto
-```
-
-Choose a maximum keyframe interval of 30, 60 or 120 frames, a video target of 1,000,000 to
-8,000,000 bits per second and `auto` or `hardware`. The latter requires a hardware encoder.
-Automatic selection does not identify the encoder used.
-Optionally append `high`, `nv12` or `high-nv12` to request H.264 High profile, explicit video-range
-4:2:0 conversion or both. Omit the variant for the normal BGRA writer path. The NV12 trial checks
-both planes against an independent Rec. 709 calculation. `nv12CheckedFrames` counts successful checks. The digest covers
-the scaled RGB stage, so `decodeDelta` includes any subsequent NV12 conversion. Encoding resource
-measurements include these checks. Use paced trials for performance conclusions.
-
-The report reads `profileIdc` from the encoded H.264 sequence parameter set. High must be 100.
-`maxKeyframeGap` includes the tail through the end of the video. `boundaryDecoded` measures frames
-around 60, 180, 300 and subsequent midpoints separately from the rotating sample, using the same
-positions for every trial. A short clip may have no boundary samples.
- Only the offline test executable
-accepts these settings. The benchmark generates a 14-second loop of seven scenes (840 frames
-at 320 × 288, 60 Hz, packed 4:2:2) in an anonymous file and replays it through both renderers.
-No device, audio or live preview participates. The private temporary directory is removed on exit.
-
-Compare matching input digests and sample indices. Check actual sync indices as the encoder can
-insert extra keyframes. `encodeResources` includes rendering, hashing and writer finalization,
-excludes later analysis and reports process lifetime peak memory. `seek` measures opening a fresh
-reader on a warm file through the first decoded picture at each of 11 validated movie timestamps.
-Repeat trials before interpreting small differences. A lower target does not guarantee a smaller
-file. Use the paced benchmark for drops, audio and long recordings.
+For an H.264 and HEVC comparison, replace the final `replay` argument with `encoders`.
+This uses the same approvals, temporary archive and 60-second paired limit. The six trials
+share the same input after release. See the [measurement guide](https://github.com/ThePickle31/hermretro-recorder/blob/dev/docs/testing.md)
+for the `Encoders.json` report and hardware-free alternatives.

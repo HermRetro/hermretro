@@ -120,7 +120,6 @@ the whole server in-process over an in-memory MCP connection), with Node's own r
 `node --import ./tests/engine/register.mjs --test 'tests/engine/**/*.test.mjs'` (what `python tools/check.py engine` runs
 after its bundle check, with the spec reporter and two minutes for each test), or one file in place of the pattern. `register.mjs` makes every package an engine module (or
 a test) imports by name come from `tools/npm/`, the very ones the bundle holds. Install them with `python tools/dev setup`.
-On a Mac the capture test also needs macOS 13 or newer and Xcode's Swift compiler.
 A test that edits a project works on its own copy of an example (`copyStarter` in `support.mjs`, removed
 after it) and compares files with `projectFiles`. A test that compares what a module returns with an expected copy does
 it through `expected.mjs` and keeps the copies in a folder named after it (`world-script-graph/`,
@@ -129,19 +128,10 @@ output is meant to show and only then. `crafted-project.mjs` makes the project t
 variables, reusable scripts, an actor prefab, scenes, actors and a trigger whose scripts use the events the script graph
 reads, well formed and not, and a reviewed plugin event. The capture page's client runs in jsdom
 (`native-client-browser.mjs`: jsdom comes from `tools/npm/` too, with stand-ins for what it leaves out) against
-a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). On macOS the engine suite also
-compiles the synthetic Swift capture helper with Xcode and decodes its generated images, video and audio.
-The scaler test checks exact pixels, padded rows, rejected surfaces and generated BT.601 color conversion.
-Offline replay verifies irregular timestamps, sampled writer pixels, sync and non-sync metrics and exact seeks.
-It rejects incomplete archives, retries after a failed encode and checks Capture Lab flash
-and tone offsets against generated stereo packets with known presentation times. On a Mac the three Swift
-test files run one at a time after the parallel checks and before acceptance.
-Each compiler invocation gets 90 seconds. The recording test builds both hardware variants, two synthetic helpers and the decoders and gets five minutes.
-The scaler, replay and other engine tests keep their two-minute limit.
-See `engine/native/capture/README.md` for the separate two-build check, the generated recording benchmark
-(`node tests/engine/native-capture/benchmark.mjs smoke`, `suite` or `endurance`), offline encoder profiles
-(`node --import ./tests/engine/register.mjs tests/engine/native-capture/benchmark.mjs profile 60 8000000 auto`, optionally followed by `high`, `nv12` or `high-nv12`)
-and the manual Mac comparison.
+a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). The [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder)
+suite builds Swift, tests synthetic streams against the pinned HermRetro client and owns the
+scaler, replay, encoder and Capture Lab checks. Refresh the companion's consumer pin after a
+capture protocol change. For manual comparisons only, see `engine/native/capture/README.md`.
 By default the comparison (`all` for shipped, Core Image and Accelerate) asks for interactive Hermes approval
 for each hardware action. The [fixed Player 01 batch](../../../../engine/native/capture/README.md#one-approved-comparison-batch)
 uses one approval for up to 45 minutes. Only its optional `--request-permissions` preflight asks for
@@ -194,8 +184,7 @@ Use `python tools/check.py plan` or add `--json` for the selected modules, Node 
 groups. `python tools/check.py affected` runs the local checks it names. Both compare with the merge base
 of `origin/dev` (or `--base REF`), including staged, unstaged and new files. `capture`, `emulator` and
 `compiler` select those groups directly. On Linux use `--bounded` when running tests in a shared session.
-Capture includes recording, scaling and offline replay. On Mac, each selected Swift test file runs
-once after the parallel checks. Unselected Swift tests stay out of the run. No live device is opened.
+Capture covers client sessions, routes, replay eligibility and device approvals. No live device is opened.
 The emulator and compiler groups need the acceptance toolchain. All four acceptance groups drive
 the shared emulator worker, including the collision check in repeat. Changes to executable skill
 examples select their consumers, including author for custom scenes and compiler for C templates. `--strict` fails on missing prerequisites.
@@ -817,16 +806,3 @@ it.
 SDK, drawn with Hermes Desktop's own stylesheet. It needs that Desktop folder with its npm dependencies installed and
 its `dist/assets` built (default: `~/.hermes/hermes-agent/apps/desktop`); open `<out>/index.html?s=<scenario>&mode=dark&p=<page>`. Scenario links are
 listed on the page. Screenshot with Playwright and a short `TMPDIR`.
-
-### Capture Lab
-
-Run `node --import ./tests/engine/register.mjs tests/engine/capture-rom/build.mjs TOOLCHAIN_ROOT`
-with a prepared toolchain containing GBDK and PyBoy. It builds a source-only CGB project in a new
-folder under `notes/` and verifies the result in the emulator. No device is accessed. The cartridge has
-no save RAM. Keep the ROM and build products local.
-
-The eight scenes in `tests/engine/capture-rom/reference.json` each last 256 refreshes. The 8 × 8
-upper-left marker identifies the scene. Left and Right move between scenes, Start restarts the
-sequence and Select toggles a separate timing-v2 screen. Sync flashes at the center for five
-ticks every 64 ticks with alternating left and right tones. The verifier checks the color patches,
-scene lengths, movement, audio, controls and 2,050 counter frames through the viewer's decoder.

@@ -20,7 +20,7 @@ Everything an outside contributor, or their agent, needs:
    them is fine and never needed.
 3. **Check it if you can:** `python tools/dev setup` once, `python tools/check.py finish`, then
    `python tools/check.py`, and mend what fails by its `FIX:` line (Python 3.11 or newer and Node.js 22 or newer;
-   no Hermes). On a Mac the synthetic capture test also needs macOS 13 or newer and Xcode's Swift compiler.
+   no Hermes).
    CI runs the checks on the pull request, so a change sent without them, a docs fix say, is welcome too.
 4. **Open the pull request into `dev`** (`gh pr create --base dev`), its body under three headings: `## Summary`,
    `## Why`, `## Testing` (what was run or tried, and on which system; "not tested" is an answer). One concern per
@@ -86,7 +86,7 @@ and engine tests. Compatibility checks add Python 3.11. The install scan, creden
 tests always run. Page-only changes keep clean installs. CLI and Desktop use separate temporary homes.
 A fork gets full checks after CI finishes its patch. A cancelled push stays in the next comparison.
 The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
-Capture pull requests test synthetic media on Apple Silicon and Intel. A release rehearsal supplies those
+Capture pull requests test the client on Apple Silicon and Intel. [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
 jobs when shared workflows, CI helpers or acceptance coverage change. Nightly runs on a pull request only
 for changes to `nightly.yml` itself. Nightly and frozen release qualification retain full coverage.
 The scheduled night also installs the public GitHub URL anonymously and prunes old Actions caches on `dev`.

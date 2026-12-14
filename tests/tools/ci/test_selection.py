@@ -122,7 +122,7 @@ class Scheduling(unittest.TestCase):
             "tests/__init__.py",
             "tests/repo/__init__.py",
             "tests/repo/test_layout.py",
-            *impact.SWIFT_TESTS.values(),
+            *impact.CAPTURE_TESTS,
             "page/app/test-plan-view.jsx",
         }
         for name in self.files:
@@ -147,7 +147,7 @@ class Scheduling(unittest.TestCase):
         self.assertEqual(verify.matrix_jobs(spec, True, None), {selection.release_gate.LINUX_PARTIAL})
 
     def test_both_mac_architectures_for_capture_and_uncertainty_without_duplicate_rehearsal(self):
-        for name in ("engine/native/capture/session.swift", "unknown"):
+        for name in ("engine/native/capture/macos/manifest.json", "unknown"):
             spec = self.schedule(name)
             self.assertEqual(spec["mac"], ["macos-latest", "macos-15-intel"])
             self.assertFalse(spec["rehearsal"])
