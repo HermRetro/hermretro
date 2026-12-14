@@ -7,9 +7,9 @@ inside one feature cannot quietly break another:
   layers), and another feature only through its front door: ``from .. import game`` or
   ``from ..library import Registry``, using names in that front door's ``__all__``.
 - A front door exports a whole module only when that module declares its own ``__all__``, and another feature uses
-  only names in it (``game.project.valid_id``), never the door or module whole. A shared layer's ``__all__`` lists
-  the modules features may import, used the same way, and its docstring says the same list ("Features may import
-  ...").
+  only names in it (``game.project.valid_id``), never the door or module whole, nor a module of ours it imports
+  (``paths.safe_io``). A shared layer's ``__all__`` lists the modules features may import, used the same way, and
+  its docstring says the same list ("Features may import ...").
 - No name starting with an underscore is reached from another feature, and no ``__all__`` lists one.
 - A name that stands for another feature's front door or module in a file is bound only by that import, so each
   use of it is that feature's.
@@ -59,7 +59,7 @@ def module_name(root: Path, path: Path) -> str:
 
 def nodes_of(path: Path) -> list:
     """Every node of the file, walked once: each rule below reads this list."""
-    return list(ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+    return list(ast.walk(parsed(path)))
 
 
 def imports(root: Path, path: Path, nodes: list):
@@ -81,7 +81,7 @@ def imports(root: Path, path: Path, nodes: list):
 
 
 def read_module(path: Path) -> dict:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    tree = parsed(path)
     found = {"__all__": None, "EVENTS": None, "bound": bound(tree.body), "tree": tree}
     for node in tree.body:
         targets = [node.target] if isinstance(node, ast.AnnAssign) else getattr(node, "targets", [])
@@ -147,27 +147,46 @@ def parsed(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"))
 
 
+@functools.cache
+def stands_for(root: Path, path: Path, name: str) -> Path | None:
+    return module_of(root, path, name)
+
+
 def module_of(root: Path, path: Path, name: str, seen: frozenset = frozenset()) -> Path | None:
     """The file of our module that a top-level name of the module at path stands for, followed through imports and
     assignments (``from .x import name``, ``name = other``, ``name = package.module``); None when it is not one."""
     if (path, name) in seen or not path.is_file():
         return None
     seen |= {(path, name)}
+    node, imported = top_bindings(path).get(name, (None, None))
+    if isinstance(node, ast.Import):
+        parts = imported.split(".")
+        return module_file(root.joinpath(*parts[:-1]), parts[-1])
+    if isinstance(node, ast.ImportFrom):
+        return imported_module(root, path, node, imported, seen)
+    if node is not None:
+        return assigned_module(root, path, dotted(node.value), seen)
+    return None
+
+
+@functools.cache
+def top_bindings(path: Path) -> dict[str, tuple]:
+    """Each top-level name's first binding: (the import, the module or name it imports) or (the assignment, None)."""
+    found = {}
     for node in statements(parsed(path).body):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if (alias.asname or alias.name.split(".")[0]) == name:
-                    parts = (alias.name if alias.asname else name).split(".")
-                    return module_file(root.joinpath(*parts[:-1]), parts[-1])
+                shown = alias.asname or alias.name.split(".")[0]
+                found.setdefault(shown, (node, alias.name if alias.asname else shown))
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
-                if (alias.asname or alias.name) == name:
-                    return imported_module(root, path, node, alias.name, seen)
+                found.setdefault(alias.asname or alias.name, (node, alias.name))
         elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
             targets = [node.target] if isinstance(node, ast.AnnAssign) else node.targets
-            if any(isinstance(target, ast.Name) and target.id == name for target in targets):
-                return assigned_module(root, path, dotted(node.value), seen)
-    return None
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    found.setdefault(target.id, (node, None))
+    return found
 
 
 def imported_module(root: Path, path: Path, node: ast.ImportFrom, name: str, seen: frozenset) -> Path | None:
@@ -225,6 +244,7 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
         "modules": {unit: exported_modules(root, unit, door) for unit, door in doors.items() if unit not in SHARED},
         "listed": {layer: set(doors[layer]["__all__"] or []) for layer in SHARED},
         "used": {},
+        "root": root,
     }
     for unit, door in doors.items():
         problems += door_problems(root, unit, door, known)
@@ -385,7 +405,7 @@ def door_problems(root: Path, unit: str, door: dict, known: dict) -> list[tuple[
                 if private(alias.name)
             ]
     for name in sorted(set(door["__all__"]) - set(known["modules"][unit])):
-        if module := module_of(root, root / where, name):
+        if module := stands_for(root, root / where, name):
             problems.append(
                 (
                     "front-door-export",
@@ -518,6 +538,20 @@ def reach(shown: str, attr: str, target, known) -> tuple[str, str] | None:
     return None
 
 
+def passed_on(shown: str, attr: str, target, known) -> tuple[str, str] | None:
+    """``paths.safe_io``: a module of ours that another feature's module or a shared module imports is reached from
+    where it is listed, not through the module that imports it."""
+    if len(target) < 3:
+        return None
+    kind, owner, name = target
+    root = known["root"]
+    path = module_file(root / "backend" / owner, name) if kind == "shared" else known["modules"][owner][name]["path"]
+    if path and (module := stands_for(root, path, attr)):
+        rule = "shared" if kind == "shared" else "front-door"
+        return rule, f"uses {shown}.{attr}, the module {module.relative_to(root)} it imports, not where it is listed"
+    return None
+
+
 def listed_or_all(names):
     """A module's __all__, or everything when it has none (its door is reported for that instead)."""
     return names if isinstance(names, list) else Everything()
@@ -545,7 +579,7 @@ def attribute_uses(nodes, found_imports, rel, feature, units, known):
             continue
         if target[1] not in SHARED:
             known["used"].setdefault(target[1:], set()).add(node.attr)
-        if broken := reach(shown, node.attr, target, known):
+        if broken := reach(shown, node.attr, target, known) or passed_on(shown, node.attr, target, known):
             found.append((broken[0], rel, node.lineno, broken[1]))
     simple = {shown: target for shown, target in aliases.items() if shown in named and "." not in shown}
     return found + whole(nodes, rel, aliases, known) + rebound(nodes, rel, simple, bindings)
@@ -736,7 +770,10 @@ class Boundaries(unittest.TestCase):
                 "from .. import hermes\n"
                 "service = paths\n"
                 "layer = hermes\n"
+                "paths.safe_io.atomic_write_bytes\n"
+                "game.project.shelf_reads.read\n"
             )
+            edit(copy / "backend" / "game" / "project.py", r"^__all__ = \[", '__all__ = ["shelf_reads", ')
             (copy / "backend" / "device" / "planted_inner.py").write_text("__all__ = []\n")
             (copy / "backend" / "device" / "planted_via.py").write_text("from . import planted_inner\n")
             edit(copy / "backend" / "runs" / "kinds.py", r"^__all__ = \[[^]]*\]\n", "")
@@ -816,6 +853,8 @@ class Boundaries(unittest.TestCase):
                 "planted_names.py:18: [rebound] binds 'runs', which stands for backend.runs here",
                 "planted_names.py:24: [shared] uses paths (backend.system.paths) whole, not by its names",
                 "planted_names.py:25: [shared] uses hermes (backend.hermes) whole, not by its names",
+                "planted_names.py:26: [shared] uses paths.safe_io, the module backend/system/safe_io.py it imports",
+                "planted_names.py:27: [front-door] uses game.project.shelf_reads, the module backend/game/shelf_reads.py",
             ):
                 self.assertIn(expected, text)
             for exported in (
