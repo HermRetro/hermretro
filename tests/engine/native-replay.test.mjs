@@ -155,6 +155,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         assert.ok(row.maxTimestampErrorMs < 0.01);
         assert.ok(row.maxKeyframeGap <= 60);
         assert.equal(row.seek.indices.length, 11);
+        assert.deepEqual(row.seek.indices, tuned.accelerate.seek.indices);
         assert.ok(row.decoded.edgeRMSE >= 0 && row.decoded.rgbRMSE >= 0);
         assert.equal(row.profileIdc !== undefined, row.codec === "h264");
       }

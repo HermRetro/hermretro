@@ -60,6 +60,10 @@ enum Replay {
                 let trial = try ReplayProfile(["60", "8000000", "auto"])
                 let probe = try ReplayRenderer(CoreImageRenderer(), trial, cycle, count: 181)
                 guard probe.boundaries == [59, 60, 61, 179, 180] else { throw Failure.invalid }
+                let seeks = TrackReader.seekTargets(1320)
+                guard seeks.count == 11, Set(seeks.map { $0 % 60 }).count == 11,
+                      seeks.allSatisfy({ (0..<1320).contains($0) }),
+                      TrackReader.seekTargets(7) == Array(0..<7) else { throw Failure.invalid }
                 try checkGroupedFrames()
                 try checkLabSync()
                 try fixture()
