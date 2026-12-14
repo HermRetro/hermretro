@@ -48,7 +48,7 @@ let root, executable, tuned;
 function invoke(file, ...args) {
   return execFileSync(executable, args, {
     stdio: ["ignore", "pipe", "pipe", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" },
-    timeout: args.includes("--encoders") ? 90000 : 30000,
+    timeout: args.includes("--encoders") ? 60000 : 30000,
   });
 }
 
