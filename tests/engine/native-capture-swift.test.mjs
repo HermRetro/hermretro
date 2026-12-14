@@ -149,10 +149,13 @@ async function interruptionChecks(binary, helpers, decode) {
   assert.ok(clip.bytes > 0);
   await limited.helper.close();
 
-  const session = await fixture("--interrupt");
-  const { helper, status, next } = session;
+  await unplugAndRetry(binary, helpers, (path, frames) => decode(path, frames, false));
+}
+
+async function unplugAndRetry(binary, helpers, verify) {
+  const session = await launch(binary, helpers, "--interrupt");
+  const { helper, status, next, files } = session;
   await connect(session, true, await list(helper));
-  const files = await NativeCaptureFiles.create(helper.ready.sessionDir);
   const frame = nativeImageSchema.parse(await helper.request("live_frame"));
   const started = next("status");
   await status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
@@ -183,13 +186,19 @@ async function interruptionChecks(binary, helpers, decode) {
   await helper.close();
   const saved = await files.verifiedFile(recovered);
   await saved.handle.close();
-  await decode(saved.path, recovered.videoSamples, false);
+  await verify(saved.path, recovered.videoSamples);
   // Retrying and closing must not invalidate the original recovery file.
   const original = await files.verifiedFile(recording);
   await original.handle.close();
 }
 
 async function acceleratedChecks(binary, helpers, inspect) {
+  await unplugAndRetry(binary, helpers, async (path, frames) => {
+    const decoded = await inspect(path, "video");
+    assert.equal(decoded.video.samples, frames);
+    assert.equal(decoded.rec709, true);
+    assert.ok(decoded.maxKeyframeGap <= 60);
+  });
   const session = await launch(binary, helpers);
   const { helper, next, status, files } = session;
   for (const paired of [true, false]) {
@@ -215,6 +224,9 @@ async function acceleratedChecks(binary, helpers, inspect) {
   assert.equal(recording.state, "partial");
   assert.equal(recording.error.code, "ACCELERATE_COVERAGE");
   await fallback.helper.close();
+  const retained = await fallback.files.verifiedFile(recording);
+  await retained.handle.close();
+  assert.equal((await inspect(retained.path, "video")).video.samples, recording.videoSamples);
 }
 
 async function limitCheck(t, binary, decode) {

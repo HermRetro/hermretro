@@ -31,12 +31,12 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 
 ## HermRetro development helper (macOS)
 
-The Swift sources in `macos/src/` serve five build targets with four entry points. Both hardware builds use
+The Swift sources in `macos/src/` share four entry points. Core Image, Accelerate and raw replay capture use
 `macos/hardware/Main.swift`. The generated recording benchmark uses
 `tests/engine/native-capture/benchmark/RecordingBenchmark.swift`.
 Offline replay uses `tests/engine/native-capture/replay/Replay.swift`.
-The macOS engine test adds `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
-It generates 160 × 144 moving stripes, optional noise and a 1 kHz tone. Its device names and permission
+The two synthetic builds use `tests/engine/native-capture/Synthetic.swift` in a temporary build directory.
+It generates 160 × 144 stripes or packed scrolling frames, optional noise and a 1 kHz tone. Its device names and permission
 answers are fixtures. It never enumerates hardware or requests access. The shipped launch path above stays unchanged.
 
 ### Protocol v1
@@ -183,8 +183,8 @@ a fresh Hermes approval. Use `video` for Video Only. The automated suite never l
 The default run compares the pinned helper with the Core Image build. Append `accelerated` for
 the standalone Accelerate build or `all` for shipped, Core Image and Accelerate in sequence.
 Each run uses the same approvals. The standalone candidate accepts up to 600 seconds, keeps no
-raw archive and requests a maximum keyframe interval of 60. A conversion fallback or direct BGRA
-copy disqualifies that trial and preserves the verified movie as partial with conversion counts.
+raw archive and requests a maximum keyframe interval of 60. On an otherwise complete clip, fallback or direct BGRA
+input yields a partial movie with conversion counts. An earlier failure keeps its original error.
 The shipped helper and normal launch path remain unchanged.
 
 `durationVerified` requires release, a confirmed disconnect, a duration stop, zero reported drops,
@@ -270,7 +270,7 @@ Choose a maximum keyframe interval of 30, 60 or 120 frames, a video target of 1,
 Automatic selection does not identify the encoder used.
 Optionally append `high`, `nv12` or `high-nv12` to request H.264 High profile, explicit video-range
 4:2:0 conversion or both. Omit the variant for the normal BGRA writer path. The NV12 trial checks
-both planes of each sampled frame against an independent Rec. 709 calculation. The digest covers
+both planes against an independent Rec. 709 calculation. `nv12CheckedFrames` counts successful checks. The digest covers
 the scaled RGB stage, so `decodeDelta` includes any subsequent NV12 conversion. Encoding resource
 measurements include these checks. Use paced trials for performance conclusions.
 

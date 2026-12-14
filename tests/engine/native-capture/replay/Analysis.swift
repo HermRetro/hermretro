@@ -110,6 +110,7 @@ struct Analysis {
                                "sampleIndices": writer.indices.sorted(), "frameClasses": classes.mapValues { $0.report },
                                "decoded": total.decoded.report, "rendered": total.rendered.report,
                                "scenes": scenes.mapValues { $0.report }]
+        result["nv12CheckedFrames"] = writer.conversion?.checkedFrames ?? 0
         result["profileIdc"] = codec
         result["maxKeyframeGap"] = longest
         if !writer.boundaries.isEmpty {

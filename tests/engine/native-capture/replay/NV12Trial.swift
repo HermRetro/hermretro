@@ -5,6 +5,7 @@ import AVFoundation
 // The writer owns both destination planes. Only the BGRA scratch surface is reused.
 final class NV12Trial {
     private var conversion = vImage_ARGBToYpCbCr()
+    private(set) var checkedFrames = 0
     let rgb: CVPixelBuffer
     static let format = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
 
@@ -33,7 +34,10 @@ final class NV12Trial {
             var src = vImage_Buffer(data: data, height: 2304, width: 2560, rowBytes: stride)
             guard vImageConvert_ARGB8888To420Yp8_CbCr8(&src, &y, &uv, &conversion, [3, 2, 1, 0], 0) == kvImageNoError
             else { throw Failure.encoding }
-            if verify { try Self.check(src, y, uv) }
+            if verify {
+                try Self.check(src, y, uv)
+                checkedFrames += 1
+            }
         }
         CVBufferSetAttachment(dest, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
     }

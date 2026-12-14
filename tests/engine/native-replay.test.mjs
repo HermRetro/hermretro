@@ -124,6 +124,8 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       for (const name of ["accelerate", "coreImage"]) {
         const trial = planar[name];
         assert.equal(trial.profileIdc, 100);
+        assert.equal(trial.nv12CheckedFrames, 3);
+        assert.equal(result[name].nv12CheckedFrames, 0);
         assert.deepEqual(trial.rendered, result[name].rendered);
         const end = [...trial.keyframes.slice(1), trial.frameBytes.length];
         assert.equal(trial.maxKeyframeGap, Math.max(...end.map((next, i) => next - trial.keyframes[i])));
