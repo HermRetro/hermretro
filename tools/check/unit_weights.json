@@ -51,8 +51,8 @@
   "tests.repo.test_boundaries": 2.23,
   "tests.tools.check.test_unit_shards": 1.95,
   "tests.tools.ci.test_flake_gate": 6.36,
-  "tests.tools.dev.test_review": 2.44,
-  "tests.tools.dev.test_script_model": 1.51,
+  "tests.tools.dev.studio.test_script_model": 1.51,
   "tests.tools.engine.test_engine_bundle": 1.72,
+  "tests.tools.review.test_review": 2.44,
   "tests.tools.test_release": 6.22
 }

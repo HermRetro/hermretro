@@ -9,7 +9,7 @@ from pathlib import Path
 from check.common import ROOT, shipped_files
 
 # New packages are checked by default. The development sandbox sets up its own scripted provider.
-FIXTURES = {"tools/dev/studio.py", "tools/dev/time_setup.mjs", "tools/check/credentials.py"}
+FIXTURES = {"tools/dev/studio/__init__.py", "tools/dev/studio/time_setup.mjs", "tools/check/credentials.py"}
 # Exact statements, once each. Keep checking the rest of these files, including any new uses.
 SAFE_LINES = {
     # Existence checks for older Hermes profiles, removal of inherited tokens and screening game exports.
@@ -21,7 +21,7 @@ SAFE_LINES = {
     "backend/library/publish/publish_scan.py": b'SECRET_NAMES = ("apikey", "api_key", "api-key", "secret", "token", "credential", "private_key", "access_key")',
     # Git invokes its scoped helper. HermRetro never receives its output.
     "backend/library/publish/publish_git.py": b'f"credential.https://github.com.helper=!{shlex.quote(gh)} auth git-credential",',
-    "tools/dev/studio_browser.mjs": b"const token = process.env.STUDIO_TOKEN",
+    "tools/dev/studio/browser.mjs": b"const token = process.env.STUDIO_TOKEN",
 }
 
 # A literal path, a Path division, or adjacent arguments to a path join.

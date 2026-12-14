@@ -1,0 +1,135 @@
+"""Mockups shot in the sandbox: `python tools/dev mockup <round folder>`.
+
+A round folder holds `round.json` and `mockups/*.jsx` (build.mjs says what they export). The
+sandbox's real page is put back at the end, also when a shot fails.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import local_hermes as hermes
+import studio
+from studio import snapshots as studio_states
+
+HERE = Path(__file__).resolve().parent
+GALLERY = HERE / "gallery.html"
+# Hermes serves the page from the default profile's plugin link (its desktop/ folder) and copies it again whenever
+# the bytes differ, so the mockups go in as an overlay: links to this checkout, except desktop/plugin.js.
+LINK = studio.HOME / "plugins" / hermes.PLUGIN
+OVERLAY = studio.SANDBOX / "mockup-plugin"
+SWITCH = (
+    "localStorage.setItem('hermes.plugin.hermretro.mockup', JSON.stringify({id}));"
+    "window.dispatchEvent(new CustomEvent('hermretro-mockup', {{ detail: {id} }}))"
+)
+
+
+def titles(folder: Path, ids: list[str]) -> dict[str, str]:
+    found = {"current": "Today"}
+    for mockup in ids:
+        source = next(folder.joinpath("mockups").glob(f"{mockup}.*")).read_text(encoding="utf-8")
+        match = re.search(r"export const title\s*=\s*(['\"`])(.+?)\1", source)
+        found[mockup] = match.group(2) if match else mockup
+    return found
+
+
+def label(mockup: str) -> str:
+    """`b2-dock` -> `B2`: the short name before the first dash, as the gallery and the reply call it."""
+    return "Now" if mockup == "current" else mockup.split("-")[0].upper()
+
+
+def build(folder: Path) -> list[str]:
+    out = studio.SANDBOX / "mockup-plugin.js"
+    done = subprocess.run(["node", str(HERE / "build.mjs"), str(folder), str(out)], capture_output=True, text=True)
+    if done.returncode:
+        raise studio.StudioError(f"the mockups did not build:\n{(done.stderr or done.stdout).strip()[-2000:]}")
+    return json.loads(done.stdout.strip().splitlines()[-1])["mockups"]
+
+
+def install(page: Path) -> None:
+    shutil.rmtree(OVERLAY, ignore_errors=True)
+    OVERLAY.mkdir()
+    for entry in studio.TOP.iterdir():
+        if entry.name not in {"desktop", ".dev", ".git"}:
+            (OVERLAY / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+    (OVERLAY / "desktop").mkdir()
+    shutil.copyfile(page, OVERLAY / "desktop" / "plugin.js")
+    hermes.point(LINK, OVERLAY)
+    studio.call("reload")
+
+
+def restore() -> None:
+    if LINK.is_symlink():
+        hermes.point(LINK, studio.TOP)
+    if studio.alive("browser"):
+        studio.call("reload")
+        studio.call("resize", width=1440, height=900)
+        studio.call("theme", mode="dark")
+
+
+def shoot(
+    folder: Path,
+    desktop: Path,
+    found: dict,
+    *,
+    states: list[str],
+    widths: list[int],
+    themes: list[str],
+    only: list[str],
+):
+    # The round synced with dev once, before the state files were read: the bundle and every shot come from that code.
+    studio_states.ensure(found, states, desktop)  # a make clears the sandbox's folder: before the build lands in it
+    studio.up(desktop, sync=False)
+    ids = build(folder)
+    unknown = sorted(set(only) - set(ids))
+    if unknown:
+        raise studio.StudioError(f"no mockup {', '.join(unknown)} in {folder / 'mockups'} (there: {', '.join(ids)})")
+    variants = ["current", *[mockup for mockup in ids if not only or mockup in only]]
+    names = titles(folder, ids)
+    # Shot into a folder of their own; the last round's pictures are replaced only once every shot is taken.
+    staged = folder / "shots.new"
+    shutil.rmtree(staged, ignore_errors=True)
+    staged.mkdir()
+    entries = []
+    page = studio.SANDBOX / "mockup-plugin.js"
+    try:
+        for state in states:
+            studio_states.scenario(found, state, desktop, before_steps=lambda: install(page))
+            for variant in variants:
+                studio.call("eval", js=SWITCH.format(id=json.dumps(variant)))
+                for theme in themes:
+                    studio.call("theme", mode=theme)
+                    for width in widths:
+                        studio.call("resize", width=width, height=900)
+                        studio.call("wait", ms=700)
+                        name = f"{variant}.{state}.{width}.{theme}"
+                        shutil.move(studio.call("shot", name=f"mockup-{name}")["file"], staged / f"{name}.png")
+                        entries.append(
+                            {"file": f"{name}.png", "mockup": variant, "label": label(variant),
+                             "title": names[variant], "state": state, "width": width, "theme": theme}
+                        )  # fmt: skip
+                        print(folder / "shots" / f"{name}.png", flush=True)
+    finally:
+        restore()
+    shutil.rmtree(folder / "shots", ignore_errors=True)
+    staged.rename(folder / "shots")
+    gallery(folder, [{**entry, "file": str(folder / "shots" / entry["file"])} for entry in entries])
+    return entries
+
+
+def gallery(folder: Path, entries: list[dict]) -> Path:
+    shown = [
+        {**entry, "src": "data:image/png;base64," + base64.b64encode(Path(entry["file"]).read_bytes()).decode()}
+        for entry in entries
+    ]
+    page = GALLERY.read_text(encoding="utf-8")
+    page = page.replace("__ROUND__", folder.name).replace("__DATA__", json.dumps(shown).replace("</", "<\\/"))
+    out = folder / "gallery.html"
+    out.write_text(page, encoding="utf-8")
+    print(out)
+    return out

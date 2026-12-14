@@ -10,7 +10,7 @@
                     browser preview, live against the real gateway (prints its address)
   studio VERB       the sandbox: a private Hermes on this checkout with a scripted model and a headless
                     browser (up, down, reset, status, reload, seed, save, load, scenario, release); a
-                    scenario is a state, one file in tools/dev/states/ (tools/dev/state_files.py)
+                    scenario is a state, one file in tools/dev/studio/states/ (tools/dev/studio/state_files.py)
   ui VERB           drive the sandbox's page and take screenshots (shot, text, go, click, type, say, ...);
                     `ui run "STEP" "STEP" ...` plays several verbs in one call, each step a verb with its words
   mockup FOLDER     shoot a round of mockups in the sandbox, in every state, width and theme, and write
@@ -19,7 +19,7 @@
                     must hold on a system this one is not
   review VERB       a pull request's review (tools/review/README.md): prepare, take and record a pass's briefs,
                     findings and answers (--pass N), or say where it stands (status)
-  bench VERB        the benchmark: every game in tools/dev/bench_games/ made at once by a one-shot chat in the
+  bench VERB        the benchmark: every game in tools/dev/bench/games/ made at once by a one-shot chat in the
                     studio profile (run, which waits for them all), what each cost (report), and each game against
                     an earlier run's (compare: exit 1 when one got clearly worse, 2 when one could not be judged).
                     repair runs one seeded prototype and checks its ROM. repair --run FOLDER only checks it again.
@@ -41,18 +41,19 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 import bench
-import bench_compare
-import bench_repair
 import local_hermes as hermes
 import mockup
 import remote
-import review
 import studio
-import studio_slot
-import studio_states
-import studio_ui
+from bench import compare as bench_compare
+from bench import repair as bench_repair
+from studio import slot as studio_slot
+from studio import snapshots as studio_states
+from studio import ui as studio_ui
+from tools import review
 
 TOP = Path(__file__).resolve().parents[2]
 BUNDLE = TOP / "desktop" / "plugin.js"

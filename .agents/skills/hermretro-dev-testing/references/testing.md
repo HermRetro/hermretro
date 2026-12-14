@@ -511,16 +511,16 @@ is invisible and pressing A at spawn wins from across the room. For each fault r
 3. **Retested** when the agent repeated those inputs on that ROM and recorded the new observation.
 
 Mark missing evidence unknown. Passing the probe alone proves neither discovery nor retesting.
-For a model-free check, `python tools/dev/bench_repair.py gbstudio NEW_FOLDER` (or `gbdk`) prepares
+For a model-free check, `python tools/dev/bench/repair.py gbstudio NEW_FOLDER` (or `gbdk`) prepares
 the copy and prompt only. Build the copy, then run the toolchain's PyBoy Python with
-`-I tools/dev/bench_probe.py KIND ROM` for raw gameplay checks without library validation.
+`-I tools/dev/bench/probe.py KIND ROM` for raw gameplay checks without library validation.
 To build and score the broken, partially fixed and clean examples together, run
-`GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/tools/dev/bench-repair-real.mjs`
+`GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/tools/dev/bench/repair-real.mjs`
 after `python tools/dev setup`. This uses no account.
 
 ### New games
 
-`python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench_games/` (one game
+`python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
 each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
 chat --query-file <prompt> --oneshot -Q --reasoning high`), on the checkout that profile loads (`python tools/dev
 live`). Each prompt goes as written, and each chat makes its game in the kind the Labs switch Custom games names, as
@@ -551,7 +551,7 @@ gateway's elsewhere.
 `--sessions <id> ...` any sessions. It reads a copy of the profile's `state.db` and its `-wal`, taken while neither
 changed (SQLite writes a `-shm`, and makes a `-wal`, beside a WAL database it opens even read-only, so nothing in the
 profile is opened), and `logs/errors.log*`, and gives
-each game (`tools/dev/bench_sessions.py` finds its sessions by Hermes's own rules: a session under another by
+each game (`tools/dev/bench/sessions.py` finds its sessions by Hermes's own rules: a session under another by
 `parent_session_id` is a delegation when its `_delegate_from` names that parent, a continuation when that parent ended
 in `compression` and it is no tool's and names no fork from it; the chat is its chain of continuations, from the first
 to the last, and a subagent is a delegation and every continuation or delegation under it; a branch or reset is
@@ -571,7 +571,7 @@ by code. The CLI estimates final ROM coverage from replay logs. It needs at leas
 last good build's SHA-256, and passing or sampled results for all known open checks. F1, when present, must pass.
 Rebinding invalidates the previous result. Count gaps named by builds, even if the ROM hash is unchanged.
 Only the studio can inspect the plan and manual evidence.
-Then where it went (`tools/dev/bench_usage.py`), an
+Then where it went (`tools/dev/bench/usage.py`), an
 estimate: from each model call's usage in the profile's `logs/agent.log*` (`API call #n: ... in= out= cache= write=`),
 the sources that cost most, each with the calls made to it, the tokens it put into the context and its share of the
 main chat's cost. A call's growth in context is split across what entered since the call before by size (an attached
@@ -588,8 +588,8 @@ full copy: a tool result's first copy that does not start with `[`, a call's lon
 once per call (`tool_call_uid`, else `tool_call_id`), anything else once per `message_uid` (Bolt's 3,107 rows are
 1,425 messages). A chat stopped before it printed its session id is found by its prompt: the one session with it that started
 while that chat ran, else none; a session the stopped chat left open ends when the chat exited. Its tests use a
-fixture database (`tests/tools/dev/test_bench.py`) and, for `run`, a stand-in gateway and `hermes`
-(`tests/tools/dev/test_bench_run.py`): no test reloads or reaches the real gateway.
+fixture database (`tests/tools/dev/bench/test_bench.py`) and, for `run`, a stand-in gateway and `hermes`
+(`tests/tools/dev/bench/test_run.py`): no test reloads or reaches the real gateway.
 
 In the per-game breakdown, `large cache drops` flags consecutive model calls where at least 20,000
 tokens of the previous cache read fall outside the current read and write counts, after capping the
@@ -621,14 +621,14 @@ a measure rose by at least its floor and by more than its share of the earlier v
 | source commands, source file reads, tool errors | 3 | 50% |
 
 Step calls, builds, checkpoint restores, subagents, skill pages, schemas described and the mean and peak context move with how a game was
-made more than with how well, so they are shown, not judged. The thresholds are `MEASURES` in `tools/dev/bench_compare.py`; the floors leave room for one chat running
+made more than with how well, so they are shown, not judged. The thresholds are `MEASURES` in `tools/dev/bench/compare.py`; the floors leave room for one chat running
 differently from the next, so a game called worse is a session to read, not proof. A game either run cannot speak for
 is `not judged`, and with no game worse the exit is 2: the run was made in another profile home than the one read
 (`run.json`'s `home`, else its profile's name), its chat had not exited when the run was last recorded (the run is
 still going, or was stopped), its session is not in the profile's `state.db`, or the two runs made it as games of
 different kinds (one in C, the other in GB Studio: two ways of making it, not the model's difference; each game's
 table shows its kind in both, `C`, `GB Studio` or `none`). It reads what `report` reads, the
-same way. Its tests use fixture runs and a fixture database (`tests/tools/dev/test_bench_compare.py`).
+same way. Its tests use fixture runs and a fixture database (`tests/tools/dev/bench/test_compare.py`).
 
 Run Bolt and Starling on each release candidate: `python tools/dev bench run bolt starling` (in the background) on
 the candidate, then `python tools/dev bench compare --against <folder>`, naming the last release's Bolt and Starling
@@ -643,7 +643,7 @@ picture: a picture's cost would differ from one run to the next. Each run holds 
 Tests mirror the code: `tests/backend/<feature>/test_*.py` for each backend feature, `tests/page/` for the page
 (`page-*.test.mjs`, the shared `harness.mjs` and the browser preview), `tests/engine/` for the engine (its modules
 with `node --test`, and in Python what it ships: its scripts, served files and tool contracts), `tests/tools/` for
-`tools/` (one folder per tool folder: `check/`, `ci/`, `dev/`, `engine/`, `py/`), `tests/repo/` for repository-wide checks
+`tools/` (one folder per tool folder: `check/`, `ci/`, `dev/`, `engine/`, `py/`, `review/`), `tests/repo/` for repository-wide checks
 (names in lock step, the version, the folder map and file sizes, only listed documents, no personal paths) and
 `tests/acceptance/` for the real-engine run. Each folder is a package, so discovery runs from the root:
 `python -m unittest discover -s tests -t .`; one file: `python -m unittest tests/backend/broker/test_leases.py`;
