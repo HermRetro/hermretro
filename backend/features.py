@@ -7,6 +7,7 @@ feature: make ``backend/<name>/`` (front door ``__init__.py`` with ``__all__`` a
 add its line here.
 """
 
+import os
 from pathlib import Path
 
 FEATURES = [
@@ -29,6 +30,9 @@ FEATURES = [
 ]
 
 
+FIRST = (("rpcs.py",), ("gateway", "rpcs.py"))
+
+
 def declarations(feature: Path) -> Path:
     gateway = feature / "gateway"
     return gateway if gateway.is_dir() else feature
@@ -36,7 +40,8 @@ def declarations(feature: Path) -> Path:
 
 def rpc_files(feature: Path) -> list[Path]:
     """The same ordered inputs for gateway registration and page generation."""
-    return sorted(
-        (path for path in feature.rglob("*rpcs.py") if path.name == "rpcs.py" or path.name.endswith("_rpcs.py")),
-        key=lambda path: (path != declarations(feature) / "rpcs.py", path),
-    )
+    found = []
+    for folder, folders, names in os.walk(feature):
+        folders[:] = [name for name in folders if name != "__pycache__"]
+        found += [Path(folder, name) for name in names if name == "rpcs.py" or name.endswith("_rpcs.py")]
+    return sorted(found, key=lambda path: (path.relative_to(feature).parts not in FIRST, path))

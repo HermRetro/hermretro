@@ -21,11 +21,12 @@ Follow [Adding things](architecture.md#adding-things) for the change checklist. 
 the feature README and its tests together. `backend/features.py` lists features in registration order.
 `collect` in `backend/hermes/declare.py` reads each feature's declarations afresh on registration.
 
-- `rpc_files(feature)` finds `rpcs.py` and `*_rpcs.py` recursively. The feature's top-level `rpcs.py`
-  comes first, then the other files in path order. A local `@rpc("name")` factory receives `ctx` and
+- `rpc_files(feature)` finds `rpcs.py` and `*_rpcs.py` recursively. The feature's top-level `rpcs.py` (its
+  `gateway/rpcs.py` when it has a gateway) comes first, then the other files in path order. A local `@rpc("name")` factory receives `ctx` and
   returns the handler `(params, **kwargs)`. Use a literal name. The handler returns `{ok, ...}` for success or failure.
   Re-exporting a factory does not register it twice.
-- A feature's top-level `tools.py` supplies `TOOLS` as a sequence or a function returning one.
+- A feature's top-level `tools.py` (with `hooks.py`, `prompt.py` and `listeners.py`, in its `gateway/` when it has
+  one: `declarations(feature)` in `backend/features.py`) supplies `TOOLS` as a sequence or a function returning one.
   For a plugin tool, add the schema, handler, `Tool` declaration and `plugin.yaml` entry under `provides_tools`.
   The Build transcript takes its running and completed labels from `Tool.step_words`. `None` hides the step. The generator reads direct handlers.
   Context factories (`Tool.make`) supply the engine tools and are excluded.

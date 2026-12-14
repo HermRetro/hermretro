@@ -9,7 +9,7 @@ moves here in a later step).
 - RPCs (`gateway/install_rpcs.py`, the studio profile only): `game_inspect`, `game_install`, `game_update`,
   `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs`.
 - Tools: none.
-- Hooks (`gateway/hooks.py`): on studio start, sweeps the install review cache (`catalog.start_cleanup`).
+- Hooks: none. On studio start (`gateway/install_rpcs.py`), sweeps the install review cache (`catalog.start_cleanup`).
 - Events emitted: `library.game_moved` (through `announce.game_moved` of `backend.library.gateway`: Keep both moved an
   edited copy to its own folder). Listens to: none.
 

@@ -23,7 +23,7 @@ from ...catalog import install_git
 from ...catalog import publish_github
 from .publish_scan import read
 
-__all__ = ["blob_id"]
+__all__ = ["blob_id", "run_git"]
 
 CONFIG = (
     "-c", f"core.attributesFile={os.devnull}",
@@ -60,7 +60,7 @@ def remote_refs(url: str, account: publish_github.Identity) -> dict[str, str]:
     """Every ref the remote advertises (``refs/heads/…``, ``refs/tags/…``, any other) and its commit, read outside
     any checkout. An empty repository advertises none."""
     with tempfile.TemporaryDirectory(prefix="hermretro-refs-") as outside:
-        output = _git(["ls-remote", "--", url], cwd=Path(outside), account=account)
+        output = run_git(["ls-remote", "--", url], cwd=Path(outside), account=account)
     refs = {}
     for line in output.splitlines():
         commit, _, name = line.partition("\t")
@@ -74,14 +74,14 @@ def previous_blobs(work: Path, url: str, account: publish_github.Identity, commi
     if not install_git.is_commit(commit):
         raise PublishGitError("NOT_PARENT", "The recorded commit is invalid.")
     previous = work / "previous"
-    _git(["init", "-q", "--bare", "--", str(previous)], cwd=work)
-    _git(
+    run_git(["init", "-q", "--bare", "--", str(previous)], cwd=work)
+    run_git(
         ["fetch", "-q", "--depth=1", "--no-tags", "--filter=blob:none", "--", url, commit],
         cwd=previous,
         account=account,
         timeout=install_git.CLONE_TIMEOUT,
     )
-    output = _git(["ls-tree", "-r", "-z", commit], cwd=previous)
+    output = run_git(["ls-tree", "-r", "-z", commit], cwd=previous)
     blobs = {}
     for line in output.split("\0"):
         if line:
@@ -110,25 +110,25 @@ def commit(
     from ``url`` as a commit only) or as the first commit, ``author`` (name, email) its author and committer. Returns
     the commit, checked against the snapshot."""
     repository = Path(work) / "repo"
-    _git(["init", "-q", "--", str(repository)], cwd=Path(work))
+    run_git(["init", "-q", "--", str(repository)], cwd=Path(work))
     where = ["--git-dir", str(repository / ".git"), "--work-tree", str(snapshot)]
     if parent:
-        _git([*where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot, account=account,
+        run_git([*where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot, account=account,
              timeout=install_git.CLONE_TIMEOUT)  # fmt: skip
-        if _git([*where, "cat-file", "-t", parent], cwd=snapshot).strip() != "commit":
+        if run_git([*where, "cat-file", "-t", parent], cwd=snapshot).strip() != "commit":
             raise PublishGitError("NOT_PARENT", "The last publish's commit could not be fetched.")
     paths = "".join(_quoted(name) + "\n" for name in names).encode()
-    ids = _git([*where, "hash-object", "-w", "--no-filters", "--stdin-paths"], cwd=snapshot, stdin=paths).split()
+    ids = run_git([*where, "hash-object", "-w", "--no-filters", "--stdin-paths"], cwd=snapshot, stdin=paths).split()
     if len(ids) != len(names):
         raise PublishGitError("TREE", "git did not store every file of the game.")
     index = "".join(f"{FILE_MODE} {blob}\t{name}\0" for blob, name in zip(ids, names, strict=True)).encode()
-    _git([*where, "update-index", "--add", "-z", "--index-info"], cwd=snapshot, stdin=index)
-    tree = _git([*where, "write-tree"], cwd=snapshot).strip()
+    run_git([*where, "update-index", "--add", "-z", "--index-info"], cwd=snapshot, stdin=index)
+    tree = run_git([*where, "write-tree"], cwd=snapshot).strip()
     name, email = author
     people = {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name,
               "GIT_COMMITTER_EMAIL": email}  # fmt: skip
     arguments = ["commit-tree", tree, *(["-p", parent] if parent else []), "-F", "-"]
-    made = _git([*where, *arguments], cwd=snapshot, stdin=message.encode(), identity=people).strip()
+    made = run_git([*where, *arguments], cwd=snapshot, stdin=message.encode(), identity=people).strip()
     if not install_git.is_commit(made):
         raise PublishGitError("GIT", "git did not report the commit it made.")
     _verify(where, snapshot, names, made, parent)
@@ -159,10 +159,10 @@ def push(
 def _verify(where: list[str], snapshot: Path, names: list[str], made: str, parent: str | None) -> None:
     """The commit's one parent is ``parent`` (none for a first publish) and its tree holds exactly ``names``, each a
     plain file with the snapshot's bytes."""
-    parents = _git([*where, "rev-list", "--parents", "-n", "1", made], cwd=snapshot).split()
+    parents = run_git([*where, "rev-list", "--parents", "-n", "1", made], cwd=snapshot).split()
     if parents != [made, *([parent] if parent else [])]:
         raise PublishGitError("NOT_PARENT", "The new commit is not the last publish's direct child.")
-    listing = _git([*where, "ls-tree", "-r", "-z", "--full-tree", made], cwd=snapshot)
+    listing = run_git([*where, "ls-tree", "-r", "-z", "--full-tree", made], cwd=snapshot)
     found = {}
     for item in listing.split("\0"):
         if item:
@@ -184,7 +184,7 @@ def _quoted(name: str) -> str:
     return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _git(
+def run_git(
     args: list[str],
     *,
     cwd: Path,

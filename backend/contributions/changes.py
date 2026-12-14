@@ -243,7 +243,7 @@ def patch(work, before, delta, plan, subdir):
     prefix = (subdir + "/") if subdir else ""
 
     def git(*args, stdin=None):
-        return publish_git._git(list(args), cwd=folder, stdin=stdin)
+        return publish_git.run_git(list(args), cwd=folder, stdin=stdin)
 
     git("init", "-q")
 

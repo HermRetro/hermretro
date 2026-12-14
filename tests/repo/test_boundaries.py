@@ -165,13 +165,13 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
         root_half = feature is not None and f"{feature}.gateway" in units and own == feature
         checked = []
         for line, target, imported, _asname in imports(root, path):
-            if target == "backend" and imported:
-                # `from backend import library` / `from .. import features` import modules: judge each as
-                # `import backend.<name>`, so the layer rules apply to them too.
-                for name, _alias in imported:
-                    checked.append((line, f"backend.{name}", None))
-                continue
-            checked.append((line, target, imported))
+            # `from .. import library` / `from . import gateway` import modules: judge each as
+            # `import backend.<name>`, so the layer and halves rules apply to them too.
+            modules = [name for name, _alias in imported or [] if module_import(target, name, units)]
+            checked += [(line, f"{target}.{name}", None) for name in modules]
+            names_only = [(name, alias) for name, alias in imported or [] if name not in modules]
+            if imported is None or names_only:
+                checked.append((line, target, names_only or None))
         for line, target, imported in checked:
             pieces = target.split(".")
             if pieces[0] != "backend":
@@ -243,45 +243,41 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
     return problems
 
 
+def module_import(target: str, name: str, units) -> bool:
+    return target == "backend" or f"{target}.{name}".removeprefix("backend.") in units
+
+
+def dotted(node) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute) and (head := dotted(node.value)):
+        return f"{head}.{node.attr}"
+    return None
+
+
 def attribute_uses(root, path, rel, feature, units, exported):
     """``alias.name`` (or ``backend.<feature>.name``) where alias is another feature's front door: the name must
-    be exported. Covers `from backend import library [as x]`, `from .. import library`, `import backend.library
-    as x`, `import backend.library.gateway as x` and plain `import backend.library`."""
+    be exported. Covers `from backend import library [as x]`, `from .. import library`, `from ..library import
+    gateway`, `import backend.library as x`, `import backend.library.gateway as x` and plain `import backend.library`
+    or `import backend.library.gateway`."""
     aliases = {}
-    qualified = False
     for _line, target, imported, asname in imports(root, path):
-        if target == "backend" and imported:
-            for name, alias in imported:
-                if name in units and name not in SHARED and name != feature:
-                    aliases[alias or name] = name
-        elif imported is None and target.startswith("backend."):
-            other = target.removeprefix("backend.")
-            if other in units and other.split(".")[0] not in (*SHARED, feature):
-                if asname:
-                    aliases[asname] = other
-                elif "." not in other:
-                    qualified = True
+        if target.split(".")[0] != "backend":
+            continue
+        for name, alias in imported or []:
+            if module_import(target, name, units):
+                aliases[alias or name] = f"{target}.{name}".removeprefix("backend.")
+        if imported is None and target.removeprefix("backend.") in units:
+            aliases[asname or target] = target.removeprefix("backend.")
+    aliases = {shown: unit for shown, unit in aliases.items() if unit.split(".")[0] not in (*SHARED, feature)}
     found = []
-    if not aliases and not qualified:
+    if not aliases:
         return found
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if not isinstance(node, ast.Attribute):
+        shown = dotted(node.value) if isinstance(node, ast.Attribute) else None
+        if shown not in aliases or f"{shown}.{node.attr}" in aliases:
             continue
-        value = node.value
-        if isinstance(value, ast.Name) and value.id in aliases:
-            other, shown = aliases[value.id], value.id
-        elif (
-            qualified
-            and isinstance(value, ast.Attribute)
-            and isinstance(value.value, ast.Name)
-            and value.value.id == "backend"
-            and value.attr in units
-            and value.attr not in SHARED
-            and value.attr != feature
-        ):
-            other, shown = value.attr, f"backend.{value.attr}"
-        else:
-            continue
+        other = aliases[shown]
         if node.attr not in exported.get(other, set()):
             found.append(
                 (
@@ -311,7 +307,7 @@ FIXES = {
     "halves": "keep the root half loadable by the broker: move the code that needs Hermes (backend.hermes, the "
     "broker's client, a gateway) into the feature's gateway/, or hand the value in from there",
     "event": "declare the event once in its owner's front door EVENTS ('<owner>.<what happened>': 'payload'), emit it "
-    "only there, listen from backend/<feature>/listeners.py, and use string literals",
+    "only there, listen from backend/<feature>/listeners.py (in its gateway/ when it has one), and use string literals",
 }
 
 
@@ -361,7 +357,10 @@ class Boundaries(unittest.TestCase):
             )
             (copy / "backend" / "install" / "gateway" / "planted.py").write_text(
                 "from ...library.gateway.jobs import cancel\nfrom ...library.gateway import file_guard\n"
+                "import backend.library.gateway\nfrom ...library import gateway\n\n"
+                "backend.library.gateway.file_guard\ngateway.file_guard\nbackend.library.gateway.jobs\ngateway.jobs\n"
             )
+            (copy / "backend" / "publish" / "planted.py").write_text("from . import gateway\n")
             text = report(check(copy))
             for expected in (
                 "import cycle over halves:",
@@ -371,6 +370,9 @@ class Boundaries(unittest.TestCase):
                 "backend/install/gateway/planted.py:1: [front-door] imports backend.library.gateway.jobs, inside the "
                 "library.gateway feature",
                 "backend/install/gateway/planted.py:2: [front-door] imports 'file_guard' from backend.library.gateway",
+                "backend/install/gateway/planted.py:6: [front-door] uses backend.library.gateway.file_guard,",
+                "backend/install/gateway/planted.py:7: [front-door] uses gateway.file_guard,",
+                "backend/publish/planted.py:1: [halves] imports backend.publish.gateway",
                 "__init__.py:1: [front-door] imports backend.benchmark.rpcs",
                 "planted.py:1: [front-door] imports backend.catalog.games",
                 "planted.py:4: [front-door] uses player.server",
@@ -383,3 +385,5 @@ class Boundaries(unittest.TestCase):
                 "backend/setup/planted_alias.py:5: [front-door] uses backend.library.games",
             ):
                 self.assertIn(expected, text)
+            for exported in ("backend/install/gateway/planted.py:8:", "backend/install/gateway/planted.py:9:"):
+                self.assertNotIn(exported, text)

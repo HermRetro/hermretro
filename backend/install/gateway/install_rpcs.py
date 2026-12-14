@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ... import catalog
 from ...hermes import host
-from ...hermes.declare import rpc
+from ...hermes.declare import on_studio_start, rpc
 from ...system import paths
 from ...library.gateway import delete_rpcs, deletion, game_workers, jobs
 from ...catalog import game_card, layout, install_updates, valid_id
@@ -219,6 +219,11 @@ def rpc_game_jobs(params: dict) -> dict:
     if ids is not None and not (isinstance(ids, list) and all(isinstance(item, str) for item in ids)):
         return bad("ids is a list of request ids.")
     return {"ok": True, "jobs": jobs.status(set(ids) if ids is not None else None)}
+
+
+@on_studio_start
+def start_install_review_cleanup() -> None:
+    catalog.start_cleanup()
 
 
 def _choice(params: dict) -> tuple[str | None, dict | None]:
