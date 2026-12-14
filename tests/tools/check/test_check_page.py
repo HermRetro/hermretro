@@ -117,6 +117,28 @@ class PageSummary(unittest.TestCase):
             page.check_page(mock.Mock(strict=False))
         self.assertEqual(seen[0][:3], ["node", "--test", "--test-reporter=spec"])
 
+    def test_node_starts_the_page_tests_in_the_order_of_their_names_whatever_their_folders(self):
+        seen = []
+        done = subprocess.CompletedProcess([], 0, SPEC_CAPTURED, "")
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in (
+                "pages/build/player/page-build-inline-player.test.mjs",
+                "app/page-shell.test.mjs",
+                "harness.mjs",
+            ):
+                (Path(tmp) / "tests/page" / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / "tests/page" / name).write_text("")
+            with (
+                mock.patch.object(page, "run", lambda cmd, *_a, **_k: seen.append(cmd) or done),
+                mock.patch.object(page, "need", lambda tool: tool),
+                mock.patch.object(page, "ROOT", Path(tmp)),
+            ):
+                page.check_page(mock.Mock(strict=False))
+        self.assertEqual(
+            seen[0][3:],
+            ["tests/page/pages/build/player/page-build-inline-player.test.mjs", "tests/page/app/page-shell.test.mjs"],
+        )
+
     @unittest.skipUnless(shutil.which("node"), "node is missing")
     def test_a_live_run_reads_the_same_with_either_reporter(self):
         # Exercise both actual Node reporters without depending on the size of a product scenario.

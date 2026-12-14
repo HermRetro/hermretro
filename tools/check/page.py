@@ -11,16 +11,22 @@ PAGE_TESTS = "tests/page/**/*test*.mjs"  # node's glob and Python's agree: ** al
 PAGE_COMMAND = ["--test", "--test-reporter=spec", PAGE_TESTS]
 
 
+def by_name(files: list[str]) -> list[str]:
+    if files == [PAGE_TESTS]:
+        files = [path.relative_to(ROOT).as_posix() for path in ROOT.glob(PAGE_TESTS)]
+    return sorted(files, key=lambda file: (file.rsplit("/", 1)[-1], file))
+
+
 def check_page(args) -> str:
     node = need("node")
-    files = test_files(args, "page", PAGE_TESTS)
+    files = by_name(test_files(args, "page", PAGE_TESTS))
     result = run([node, *PAGE_COMMAND[:-1], *files])
     output = result.stdout + result.stderr
     if "were not found" in output and result.returncode and not args.strict:
         raise Skip("react, react-dom and jsdom were not found (npm ci --prefix tools/npm --ignore-scripts)")
     if result.returncode:
         raise AssertionError(page_failure(output))
-    return page_summary.summary(output, len(list(ROOT.glob(PAGE_TESTS))) if files == [PAGE_TESTS] else len(files))
+    return page_summary.summary(output, len(files))
 
 
 FAILING_AT = re.compile(r"^test at (tests/page/\S+?\.mjs):\d+:\d+$")
