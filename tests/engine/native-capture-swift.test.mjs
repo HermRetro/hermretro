@@ -16,18 +16,19 @@ import {
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
 import { call, captureService, until } from "./native-capture-fixture.mjs";
 import { sha256 } from "./native-capture-helper.mjs";
+import { durationTrial } from "../../tools/engine/replay_capture.mjs";
 import { build, decoder, inspector } from "./native-capture/build.mjs";
 
-async function launch(binary, helpers) {
+async function launch(binary, helpers, scenario) {
   const bus = new EventEmitter();
   const events = [];
-  const helper = await NativeHelperProcess.launch({
-    ...binary,
-    onEvent(event) {
-      events.push(event);
-      bus.emit(event.event, event);
-    },
-  });
+  function onEvent(event) {
+    events.push(event);
+    bus.emit(event.event, event);
+  }
+  const helper = scenario
+    ? await NativeHelperProcess.attach(spawn(binary.executable, [scenario]), onEvent)
+    : await NativeHelperProcess.launch({ ...binary, onEvent });
   helpers.push(helper);
   const files = await NativeCaptureFiles.create(helper.ready.sessionDir);
   const status = async (action, fields) => nativeStatusSchema.parse(await helper.request(action, fields));
@@ -97,15 +98,7 @@ async function images(session, decode) {
 // Only the generated source accepts scenario arguments. No permission API or
 // device is linked into this executable.
 async function interruptionChecks(binary, helpers, decode) {
-  const fixture = async (scenario) => {
-    const bus = new EventEmitter();
-    const child = spawn(binary.executable, [scenario], { stdio: "pipe" });
-    const helper = await NativeHelperProcess.attach(child, (event) => bus.emit(event.event, event));
-    helpers.push(helper);
-    const status = async (action, fields) => nativeStatusSchema.parse(await helper.request(action, fields));
-    const next = async (event) => (await once(bus, event, { signal: AbortSignal.timeout(12000) }))[0];
-    return { helper, status, next };
-  };
+  const fixture = (scenario) => launch(binary, helpers, scenario);
   const blocked = await fixture("--pending");
   const permission = blocked.status("request_permission", { media: "video" });
   await Promise.all([assert.rejects(permission, { code: "CANCELLED" }), blocked.helper.close()]);
@@ -156,10 +149,13 @@ async function interruptionChecks(binary, helpers, decode) {
   assert.ok(clip.bytes > 0);
   await limited.helper.close();
 
-  const session = await fixture("--interrupt");
-  const { helper, status, next } = session;
+  await unplugAndRetry(binary, helpers, (path, frames) => decode(path, frames, false));
+}
+
+async function unplugAndRetry(binary, helpers, verify) {
+  const session = await launch(binary, helpers, "--interrupt");
+  const { helper, status, next, files } = session;
   await connect(session, true, await list(helper));
-  const files = await NativeCaptureFiles.create(helper.ready.sessionDir);
   const frame = nativeImageSchema.parse(await helper.request("live_frame"));
   const started = next("status");
   await status("start_recording", { captureId: randomUUID(), durationMs: 5000 });
@@ -190,10 +186,47 @@ async function interruptionChecks(binary, helpers, decode) {
   await helper.close();
   const saved = await files.verifiedFile(recovered);
   await saved.handle.close();
-  await decode(saved.path, recovered.videoSamples, false);
+  await verify(saved.path, recovered.videoSamples);
   // Retrying and closing must not invalidate the original recovery file.
   const original = await files.verifiedFile(recording);
   await original.handle.close();
+}
+
+async function acceleratedChecks(binary, helpers, inspect) {
+  await unplugAndRetry(binary, helpers, async (path, frames) => {
+    const decoded = await inspect(path, "video");
+    assert.equal(decoded.video.samples, frames);
+    assert.equal(decoded.rec709, true);
+    assert.ok(decoded.maxKeyframeGap <= 60);
+  });
+  const session = await launch(binary, helpers);
+  const { helper, next, status, files } = session;
+  for (const paired of [true, false]) {
+    await connect(session, paired, await list(helper));
+    const done = next("recording_finished");
+    await status("start_recording", { captureId: randomUUID(), durationMs: 2000 });
+    const { recording } = await done;
+    assert.equal(recording.state, "complete");
+    assert.equal(recording.videoSamples, 120);
+    const manualDisconnect = (await status("disconnect")).connection;
+    const saved = await files.verifiedFile(recording);
+    await saved.handle.close();
+    const decoded = await inspect(saved.path, paired ? "paired" : "video");
+    assert.ok(durationTrial({ recording, file: saved.path, manualDisconnect, decoded, released: true }, 2000, paired, true));
+  }
+  await helper.close();
+
+  const fallback = await launch(binary, helpers, "--fallback");
+  await connect(fallback, false, await list(fallback.helper));
+  const done = fallback.next("recording_finished");
+  await fallback.status("start_recording", { captureId: randomUUID(), durationMs: 1000 });
+  const { recording } = await done;
+  assert.equal(recording.state, "partial");
+  assert.equal(recording.error.code, "ACCELERATE_COVERAGE");
+  await fallback.helper.close();
+  const retained = await fallback.files.verifiedFile(recording);
+  await retained.handle.close();
+  assert.equal((await inspect(retained.path, "video")).video.samples, recording.videoSamples);
 }
 
 async function limitCheck(t, binary, decode) {
@@ -248,12 +281,14 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
     }
   });
   const universal = process.env.HERMRETRO_CAPTURE_REPRO === "1";
-  // Compile the real adapter and embedded usage descriptions, never launch it in tests.
-  const hardware = await build(path.join(root, "hardware"), universal, "hardware");
-  if (universal) {
-    const again = await build(path.join(root, "hardware-rebuild"), true, "hardware");
-    assert.equal(again.sha256, hardware.sha256);
-    t.diagnostic("Matching hardware build SHA-256 " + hardware.sha256);
+  // Compile both real adapters. Only the generated targets run.
+  for (const target of ["hardware", "accelerated"]) {
+    const hardware = await build(path.join(root, target), universal, target);
+    if (universal) {
+      const again = await build(path.join(root, target + "-rebuild"), true, target);
+      assert.equal(again.sha256, hardware.sha256);
+      t.diagnostic("Matching " + target + " build SHA-256 " + hardware.sha256);
+    }
   }
   const binary = await build(path.join(root, "first"), universal);
   if (universal) {
@@ -270,6 +305,10 @@ test("Swift helper speaks v1 over stdio and encodes the selected synthetic strea
   const decode = await decoder(root);
   await interruptionChecks(binary, helpers, decode);
   const inspect = await inspector(root);
+  await t.test("Accelerate handles packed footage and rejects fallback as qualification evidence", async () => {
+    const generated = await build(path.join(root, "packed"), false, "acceleratedSynthetic");
+    await acceleratedChecks(generated, helpers, inspect);
+  });
   await t.test("a clean size stop publishes one downloadable, synchronized MP4", (t) => limitCheck(t, binary, decode));
   const session = await launch(binary, helpers);
   const { helper, status, events, next, files } = session;

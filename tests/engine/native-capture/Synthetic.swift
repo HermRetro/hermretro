@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import CryptoKit
 
 // Only the test target supplies an entry point and a source. No device or permission APIs.
 @main
@@ -15,7 +16,7 @@ enum Synthetic {
 
     static func main() throws {
         let args = Array(CommandLine.arguments.dropFirst())
-        let scenes = ["--stdio", "--interrupt", "--pending", "--stall", "--gap", "--video-gap", "--limit", "--limit-gap"]
+        let scenes = ["--stdio", "--fallback", "--interrupt", "--pending", "--stall", "--gap", "--video-gap", "--limit", "--limit-gap"]
         guard args.count == 1, scenes.contains(args[0]) else { exit(2) }
         umask(0o077)
         try InventoryChecks.run()
@@ -100,6 +101,17 @@ final class GeneratedStream: Stream {
     private var index = 0
     private var recordingTick = 0
 
+    private func video(_ time: CMTime) throws -> VideoFrame {
+        #if ACCELERATED_CAPTURE
+        if Synthetic.scenario != "--fallback" {
+            var digest = SHA256()
+            return try Source(scene: .scroll, width: 160, yuv: true).make(index, hash: &digest)
+        }
+        #endif
+        return try VideoFrame(image: CIImage(cgImage: Synthetic.frame(index)), time: time,
+                              received: uptime(), subtype: kCVPixelFormatType_32BGRA)
+    }
+
     func start(selection: Selection, feed: Feed, failed: @escaping (Failure) -> Void) {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
@@ -114,7 +126,6 @@ final class GeneratedStream: Stream {
             }
             self.index += 1
             do {
-                let image = try Synthetic.frame(self.index)
                 let pts = Synthetic.time(self.index)
                 if !Synthetic.stalled { feed.generatedTime = pts.seconds * 1000 }
                 // Inject gaps at fixed input positions, independent of IPC latency.
@@ -127,8 +138,7 @@ final class GeneratedStream: Stream {
                 let paired = selection.audio != nil && !missingAudio
                 if paired && !Synthetic.limited { feed.audio(try Tone.packet(self.index)) }
                 if !missingVideo {
-                    feed.video(VideoFrame(image: CIImage(cgImage: image), time: pts, received: uptime(),
-                                          subtype: kCVPixelFormatType_32BGRA))
+                    feed.video(try self.video(pts))
                 }
                 if paired && Synthetic.limited { feed.audio(try Tone.packet(self.index)) }
             } catch { failed(.encoding) }

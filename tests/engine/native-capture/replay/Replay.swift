@@ -57,6 +57,9 @@ enum Replay {
                           return hits > 0 && hits < 5
                       }),
                       Analysis.samples(["a", "b", "a"]) == [0, 1, 2] else { throw Failure.invalid }
+                let trial = try ReplayProfile(["60", "8000000", "auto"])
+                let probe = try ReplayRenderer(CoreImageRenderer(), trial, cycle, count: 181)
+                guard probe.boundaries == [59, 60, 61, 179, 180] else { throw Failure.invalid }
                 try checkGroupedFrames()
                 try checkLabSync()
                 try fixture()
@@ -75,11 +78,11 @@ enum Replay {
                     try autoreleasepool { try archive.append(source.make(i, hash: &hash)) }
                 }
             } else {
-                guard args.count == 3 || args.count == 6, let frames = Int(args[1]), let ms = Int(args[2])
+                guard args.count == 3 || (6...7).contains(args.count), let frames = Int(args[1]), let ms = Int(args[2])
                 else { throw Failure.invalid }
                 count = frames
                 duration = ms
-                profile = args.count == 6 ? try ReplayProfile(Array(args.suffix(3))) : nil
+                profile = args.count > 3 ? try ReplayProfile(Array(args.dropFirst(3))) : nil
             }
             let input = try ReplayInput(count: count, durationMs: duration, mixed: mixed)
             let samples = Analysis.samples(input.scenes)
@@ -92,6 +95,7 @@ enum Replay {
             if let profile {
                 result["profile"] = ["maxKeyFrameInterval": profile.interval, "bitrate": profile.bitrate,
                                      "requireHardware": profile.hardware] as Message
+                result["variant"] = profile.variant
             }
             FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result, options: .sortedKeys))
         } catch {
@@ -104,7 +108,7 @@ enum Replay {
                       makeRenderer: () -> MovieRenderer) async throws -> Message {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(uuid() + ".mp4")
         defer { try? FileManager.default.removeItem(at: url) }
-        let renderer = ReplayRenderer(makeRenderer(), profile, samples)
+        let renderer = try ReplayRenderer(makeRenderer(), profile, samples, count: input.times.count)
         let usage = Usage()
         let encoder = try Encoder(input, url, duration, renderer)
         try await encoder.encode()

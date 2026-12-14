@@ -41,5 +41,12 @@ enum InventoryChecks {
                                "selection": ["videoDeviceId": Synthetic.video, "audioDeviceId": Synthetic.audio]]
         devices.permissions["audio"] = "denied"
         precondition((try? inventory.select(fields, using: devices)) == nil)
+        var muted = fields
+        muted["selection"] = ["videoDeviceId": Synthetic.video]
+        precondition((try? inventory.select(muted, using: devices)) == silent)
+        devices.permissions["video"] = "denied"
+        precondition((try? inventory.select(muted, using: devices)) == nil)
+        devices.permissions = ["video": "authorized", "audio": "authorized"]
+        precondition((try? inventory.select(fields, using: devices)) == paired)
     }
 }
