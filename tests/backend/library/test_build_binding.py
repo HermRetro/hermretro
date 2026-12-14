@@ -8,6 +8,7 @@ from backend.hermes import host as hermes_host
 from backend.catalog import bindings, games, plan_stages
 from backend.library import hooks as library_hooks
 from backend.library import rpcs as library_rpcs
+from backend.library.workflow import build_rpcs
 from tests.support import isolated_home, make_project
 
 PROFILE = "/profiles/studio"
@@ -254,7 +255,7 @@ class RpcAndContext(unittest.TestCase):
         patch = mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None))
         patch.start()
         self.addCleanup(patch.stop)
-        self.rpc = library_rpcs.rpc_build(mock.Mock())
+        self.rpc = build_rpcs.rpc_build(mock.Mock())
         self.frog = make_project(self.base, "Frog Post")
         hermes_host.registry().upsert(str(self.frog))
         self.game = games.game_id(self.frog)
@@ -262,7 +263,7 @@ class RpcAndContext(unittest.TestCase):
     def test_prepare_waits_before_accessing_the_library_and_only_for_a_new_chat(self):
         with (
             mock.patch.object(
-                library_rpcs.hermes_api,
+                build_rpcs.hermes_api,
                 "wait_for_plugin_install",
                 side_effect=[(False, True), (True, True), (True, False)],
             ) as wait,

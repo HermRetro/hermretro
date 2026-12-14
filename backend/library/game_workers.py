@@ -4,9 +4,12 @@ one meanwhile finds the game held. Releasing needs none: with no broker running 
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
 
+from .. import catalog
 from ..broker import game_hold, test_build
+from ..catalog import SwapError, layout, project
 from ..hermes import host
 from ..system import paths
 
@@ -68,3 +71,34 @@ class BrokerWorkers:
             raise WorkersBusy(
                 denied.get("code") or "BROKER", denied.get("message") or answer.get("error") or "No answer."
             )
+
+
+@contextmanager
+def reserve(root: Path, workers):
+    """A game away between another change's two renames is ``GAME_BUSY`` before any lock or hold is taken."""
+    root = Path(root)
+    identity = layout.game_identity(root)
+    if identity is None and not root.is_dir():
+        raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.")
+    with (
+        catalog.install_locks.id_lock(root.parent, identity or "unknown", wait=0),
+        catalog.install_locks.root_lock(project.game_id(root)),
+        hold(root, workers),
+    ):
+        yield
+
+
+@contextmanager
+def hold(root: Path, workers):
+    """Released even when the change fails."""
+    try:
+        workers.hold(root)
+    except Exception as error:
+        raise SwapError(getattr(error, "code", "GAME_BUSY"), getattr(error, "message", str(error))) from error
+    try:
+        yield
+    finally:
+        try:
+            workers.release(root)
+        except Exception:  # a broker that cannot be reached lets the hold end on its own
+            pass

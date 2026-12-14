@@ -14,7 +14,7 @@ from backend import catalog
 from backend.broker.broker import Denied
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
-from backend.library import rpcs as library_rpcs
+from backend.library.workflow import build_rpcs
 from backend.catalog.project import game_kind
 from backend.system import paths
 from tests.backend.broker.bare import EngineStub, bare_broker
@@ -96,7 +96,7 @@ class NewGameKind(BrokerCase):
         self.chats += 1
         chat = f"new-game-{self.chats}"
         self.settings["flag_custom_games"] = on
-        self.assertTrue(library_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
+        self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
         return chat
 
     def binding(self, chat):

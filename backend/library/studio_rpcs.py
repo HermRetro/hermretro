@@ -11,10 +11,9 @@ from functools import wraps
 from pathlib import Path
 
 from ..hermes import api, host
-from .install import install_steps
 from . import jobs
-from ..catalog import valid_id
-from .install.installs import InstallError
+from ..catalog import shelf, valid_id
+from .jobs import InstallError
 
 REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 NOT_STUDIO = {"ok": False, "code": "NOT_STUDIO", "error": "Games are changed in the hermretro profile only."}
@@ -74,7 +73,14 @@ def game_param(params: dict, key: str = "id") -> str:
 
 def game_root(game: str) -> Path:
     """The folder of the library game ``game``: ``NO_GAME`` when the library has none, or its folder is gone."""
-    return install_steps.registered_root(host.registry().get(game))
+    return registered_root(host.registry().get(game))
+
+
+def registered_root(entry: dict | None) -> Path:
+    root = shelf.registered_root(entry) if entry is not None else None
+    if root is None:
+        raise InstallError("NO_GAME", "This game is not in the library any more.")
+    return root
 
 
 def title_of(game: str) -> str | None:

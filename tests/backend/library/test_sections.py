@@ -6,6 +6,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.catalog import layout
 from backend.library import rpcs as library_rpcs
+from backend.library.workflow import build_rpcs
 from backend.player import rpcs as player_rpcs
 from backend.catalog.bindings import BindingError
 from backend.catalog import play
@@ -104,7 +105,7 @@ class Sections(unittest.TestCase):
         with self.assertRaises(BindingError) as refused:
             self.registry.bind(identifier, "new-chat", hermes_host.profile_identity())
         self.assertEqual(refused.exception.code, "NO_SOURCE")
-        answer = library_rpcs.rpc_build(self.ctx)({"action": "bind", "game": identifier, "stored": "new-chat"})
+        answer = build_rpcs.rpc_build(self.ctx)({"action": "bind", "game": identifier, "stored": "new-chat"})
         self.assertEqual(answer["code"], "NO_SOURCE")
         self.assertIsNone(self.registry.get(identifier).get("session"))
 

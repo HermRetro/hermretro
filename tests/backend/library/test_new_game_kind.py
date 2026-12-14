@@ -15,7 +15,7 @@ from backend.hermes import host as hermes_host
 from backend.catalog import bindings
 from backend.library import hooks as library_hooks
 from backend.catalog import plan_stages
-from backend.library import rpcs as library_rpcs
+from backend.library.workflow import build_rpcs
 from tests.backend.library.kind_words import foreign
 from tests.support import isolated_home, make_c_game, make_project
 
@@ -106,7 +106,7 @@ class Context(unittest.TestCase):
         chat = f"new-{self.chats}"
         self.settings["flag_custom_games"] = on
         ctx = mock.Mock(get_config=lambda key, default=None: self.settings.get(key, default))
-        self.assertTrue(library_rpcs.rpc_build(ctx)({"action": "start", "stored": chat, "name": name})["ok"])
+        self.assertTrue(build_rpcs.rpc_build(ctx)({"action": "start", "stored": chat, "name": name})["ok"])
         return hermes_host.registry().binding_for(hermes_host.profile_identity(), [chat])[1]
 
     def context(self, kind: str, entry: dict, first: bool) -> str:
@@ -193,7 +193,7 @@ class SwitchOn(Context):
 
     def test_a_second_start_of_the_conversation_keeps_its_kind_and_plan(self):
         read = mock.Mock(side_effect=lambda key, default=None: self.settings.get(key, default))
-        build = library_rpcs.rpc_build(mock.Mock(get_config=read))
+        build = build_rpcs.rpc_build(mock.Mock(get_config=read))
         self.settings["flag_custom_games"] = True
         first = build({"action": "start", "stored": "again", "name": "Lily Run", "plan": True})
         before = hermes_host.registry().binding_for(hermes_host.profile_identity(), ["again"])[1]

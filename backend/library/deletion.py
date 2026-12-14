@@ -21,7 +21,7 @@ from ..system.capture_staging import cancel_copies, directory_identity
 from . import delete_chats, delete_records
 from ..catalog import layout, ownership, play, release
 from ..catalog import install_previous, install_stage
-from .install.install_swap import reserve
+from .game_workers import reserve
 
 PARTS = ("game", "source", "everything")
 REASONS = {

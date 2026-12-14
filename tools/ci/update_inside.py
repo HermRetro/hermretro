@@ -89,6 +89,7 @@ LAYOUTS = {
     "client": (".backend.broker.client",),
     "host": (".backend.hermes.host",),
     "install_swap": (".backend.library.install.install_swap", ".backend.library.install_swap"),
+    "project": (".backend.catalog.project", ".backend.library.project"),
     "asset_versions": (".backend.assets.versions",),
     "history": (".backend.history.rpcs",),
     "studio_profile": (".backend.setup.profile.studio_profile", ".backend.setup.studio_profile"),
@@ -177,7 +178,7 @@ def _check_keep_both() -> None:
     kept = versions._kept_versions(versions._versions_dir(remix / image.name, remix))
     if len(kept) != 1 or kept[0].read_bytes() != (remix / image.name).read_bytes():
         raise SystemExit("the edited copy lost its image versions")
-    new = swap.project.game_id(remix)
+    new = module("project").game_id(remix)
     builds = history.snapshots.list_snapshots(base, new, identity=swap.layout.game_identity(remix))
     if [build["id"] for build in builds] != [snapshot["id"]] or history.snapshots.list_snapshots(base, old):
         raise SystemExit("the edited copy lost its build history")

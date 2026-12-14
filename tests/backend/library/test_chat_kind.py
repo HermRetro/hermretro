@@ -9,7 +9,7 @@ from unittest import mock
 from backend.hermes import host, workflow
 from backend.catalog import games
 from backend.library import hooks as library_hooks
-from backend.library import rpcs as library_rpcs
+from backend.library.workflow import build_rpcs
 from backend.setup.profile import studio_profile
 from backend.setup.reset import parts as reset
 from tests.support import isolated_home, make_library_game, registered_hook
@@ -74,7 +74,7 @@ class ChatKind(unittest.TestCase):
 
     def test_a_game_and_a_new_game_keep_their_context_through_a_compaction(self):
         make_library_game(self.home, "Bee Run", chat="game-chat")
-        self.assertTrue(library_rpcs.rpc_build(self.ctx)({"action": "start", "stored": "new-game"})["ok"])
+        self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": "new-game"})["ok"])
         compacted = registered_hook("post_compaction")
         for chat in ("game-chat", "new-game"):
             with self.subTest(chat):
@@ -87,7 +87,7 @@ class ChatKind(unittest.TestCase):
     def test_a_game_and_a_new_game_keep_their_own_context_and_no_kind_is_kept_for_them(self):
         make_library_game(self.home, "Bee Run", chat="game-chat")
         self.settings["flag_custom_games"] = False
-        self.assertTrue(library_rpcs.rpc_build(self.ctx)({"action": "start", "stored": "new-game"})["ok"])
+        self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": "new-game"})["ok"])
         for chat in ("game-chat", "new-game"):
             with self.subTest(chat):
                 self.assertEqual(
