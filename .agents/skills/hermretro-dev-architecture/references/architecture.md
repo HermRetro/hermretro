@@ -128,17 +128,18 @@ How features may connect is checked by `tests/repo/test_boundaries.py`: a module
 its own feature, the shared layers, and another feature only through its front door's `__all__`;
 imports must be acyclic over halves (below), including imports through Hermes.
 
-**The door rule.** A door exports names. It may export a whole module only when that module declares its own
-`__all__` (after its imports), and another feature uses only names in it (`game.project.valid_id`). Every name a door
-or such a module lists is used by another feature, so a door does not grow: drop a name when its last outside use
-goes (its own feature imports it from the module that defines it). Another feature's door or module is used by its
-names, never handed on whole. No name starting with an underscore is reached from another feature or listed in an
-`__all__`: a name another feature needs is public where it is defined. A name that stands for another feature's door
-or module is bound only by that import in its file (no local, parameter or second import of that name), because the
-check reads names, not scopes. The shared layers say what features may use: `backend/system/__init__.py` and
-`backend/hermes/__init__.py` list in `__all__` the modules features may import, and their docstrings name the same
-list ("Features may import ..."); a feature imports no other module of theirs and no underscore name. The plugin's
-own `__init__.py` counts as the Hermes layer.
+**The door rule.** A door exports names. It may export a whole module only by `from . import <module>`, when that module
+declares its own `__all__` (after its imports), and another feature uses only names in it (`game.project.valid_id`); a
+door imports no underscore name. Every name a door or such a module lists is used by another feature, so a door does not
+grow: drop a name when its last outside use goes (its own feature imports it from the module that defines it). Another
+feature's door or module is used by its names, never handed on whole. No name starting with an underscore is reached
+from another feature or listed in an `__all__`: a name another feature needs is public where it is defined. A name that
+stands for another feature's door or module is bound only by that import in its file (no local, parameter or second
+import of that name), because the check reads names, not scopes. The shared layers say what features may use:
+`backend/system/__init__.py` and `backend/hermes/__init__.py` list in `__all__` the modules features may import, and
+their docstrings name the same list ("Features may import ..."); a feature imports no other module of theirs and no
+underscore name, and uses those it imports by their names, never handed on whole. The plugin's own `__init__.py` counts
+as the Hermes layer.
 
 **Halves.** A feature the broker loads keeps what needs Hermes in `gateway/`, a package with its own front door
 (`backend/<feature>/gateway/__init__.py`, with `__all__`; the feature's `EVENTS` stay in its root front door). Its

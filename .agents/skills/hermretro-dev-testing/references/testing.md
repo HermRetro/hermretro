@@ -637,8 +637,8 @@ Tests mirror the code: `tests/backend/<feature>/test_*.py` for each backend feat
 with `node --test`, and in Python what it ships: its scripts, served files and tool contracts), `tests/tools/` for
 `tools/` (one folder per tool folder: `check/`, `ci/`, `dev/`, `engine/`, `py/`, `review/`), `tests/repo/` for repository-wide checks
 (names in lock step, the version, the folder map and file sizes, only listed documents, no personal paths) and
-`tests/acceptance/` for the real-engine run. Every backend feature has its folder in `tests/backend/`, and each test
-file there refers to its feature: it imports it, names it in a patch target or a child process's code, or does so
+`tests/acceptance/` for the real-engine run. Every backend feature has its folder in `tests/backend/`, every test
+file there sits in one and refers to its feature: it imports it, names it in a patch target or a child process's code, or does so
 through a helper module of its own folder; a test of several features sits with the one whose behaviour it asserts,
 and a test of `tests/support.py` itself in `tests/repo/` (`tests/repo/test_tests_mirror.py`). Each folder is a
 package, so discovery runs from the root:

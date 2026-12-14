@@ -1,7 +1,9 @@
 """Tests mirror the code: tests/backend/<feature>/ holds the tests of backend/<feature>/.
 
-- Every feature folder (backend/<feature>/ with an __init__.py) has tests/backend/<feature>/, and every folder there
-  is a feature.
+- Every feature folder (backend/<feature>/ with an __init__.py) has tests/backend/<feature>/ with an __init__.py,
+  and every folder there is a feature.
+- Every file the unit run could discover (test*.py) under tests/backend/ sits in a feature's folder, in packages all
+  the way down.
 - Each test file in tests/backend/<feature>/ refers to its own feature: it imports backend.<feature> (or a module of
   it), names it in a string (a patch target, code a child process runs), or does either through a helper module of
   its own folder (tests.backend.<feature>.<helper>). A test of several features sits with the one whose behaviour it
@@ -60,10 +62,20 @@ def check(root: Path) -> list[str]:
         for name in folders
         if name not in features
     ]
-    for name in folders:
-        for path in sorted((tests / name).glob("test_*.py")):
-            if not refers(root, tests / name, path, name, set()):
-                problems.append(f"{path.relative_to(root)} does not refer to backend.{name}")
+    problems += [
+        f"tests/backend/{name}/ has no __init__.py, so the unit run skips its tests"
+        for name in folders
+        if not (tests / name / "__init__.py").is_file()
+    ]
+    for path in sorted(tests.rglob("test*.py")):
+        shown = path.relative_to(root)
+        name, *inside = path.relative_to(tests).parts
+        if not inside:
+            problems.append(f"{shown} sits outside a feature's folder")
+        elif any(not (folder / "__init__.py").is_file() for folder in path.parents if tests / name in folder.parents):
+            problems.append(f"{shown} is in a folder without __init__.py, so the unit run skips it")
+        elif not refers(root, tests / name, path, name, set()):
+            problems.append(f"{shown} does not refer to backend.{name}")
     return problems
 
 
@@ -86,6 +98,11 @@ class TestsMirror(unittest.TestCase):
                 (root / "backend" / feature).mkdir(parents=True)
                 (root / "backend" / feature / "__init__.py").write_text("")
             files = {
+                "tests/backend/game/__init__.py": "",
+                "tests/backend/catalog/__init__.py": "",
+                "tests/backend/test_loose.py": "from backend.game import project\n",
+                "tests/backend/game/testcoverage.py": "from backend.runs import batches\n",
+                "tests/backend/game/deeper/test_unmarked.py": "from backend.game import project\n",
                 "tests/backend/game/test_own.py": "from backend.game import project\n",
                 "tests/backend/game/test_through_helper.py": "from tests.backend.game.fixture import Case\n",
                 "tests/backend/game/fixture.py": "from backend import game\n",
@@ -102,8 +119,13 @@ class TestsMirror(unittest.TestCase):
                 [
                     "backend/library/ has no tests/backend/library/",
                     "tests/backend/catalog/ is not a feature: there is no backend/catalog/",
+                    "tests/backend/runs/ has no __init__.py, so the unit run skips its tests",
                     "tests/backend/catalog/test_gone.py does not refer to backend.catalog",
+                    "tests/backend/game/deeper/test_unmarked.py is in a folder without __init__.py, so the unit run "
+                    "skips it",
                     "tests/backend/game/test_elsewhere.py does not refer to backend.game",
+                    "tests/backend/game/testcoverage.py does not refer to backend.game",
                     "tests/backend/runs/test_helper_elsewhere.py does not refer to backend.runs",
+                    "tests/backend/test_loose.py sits outside a feature's folder",
                 ],
             )

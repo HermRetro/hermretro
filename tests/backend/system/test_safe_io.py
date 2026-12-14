@@ -1,8 +1,10 @@
 import fcntl
 import os
 import stat
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from backend.system import locks, safe_io
@@ -171,3 +173,16 @@ class FileLocks(unittest.TestCase):
                         pass
             finally:
                 fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+class FolderBytes(unittest.TestCase):
+    def test_folder_bytes_counts_the_whole_tree_without_following_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel, size in (("downloads/a.zip", 100), ("cache/deep/b.bin", 20), ("bin/tool", 3), ("top.txt", 4)):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_bytes(b"x" * size)
+            os.symlink(root / "downloads", root / "link")
+            link = (root / "link").lstat().st_size
+            self.assertEqual(safe_io.folder_bytes(root), 127 + link)
+            self.assertEqual(safe_io.folder_bytes(root / "top.txt"), 4)

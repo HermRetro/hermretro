@@ -10,7 +10,7 @@ from unittest import mock
 
 from backend.system import node_discovery, paths
 from backend.toolchain import provision, seed_toolchain_cache
-from tests.support import isolated_home, registered_hook
+from tests.support import isolated_home
 from tests.support import throwaway_deps
 
 
@@ -123,27 +123,3 @@ class SeedTests(unittest.TestCase):
         for name in skipped:
             self.assertFalse((paths.setup_root() / name).exists())
             self.assertEqual((source / name).read_text(), name)
-
-
-class ApprovalTests(unittest.TestCase):
-    def setUp(self):
-        class Ctx:
-            def get_config(self, key, default=None):
-                return default  # hardware off: the install must be gated regardless
-
-        self.hook = registered_hook("pre_tool_call", Ctx())
-
-    def test_installing_the_vendor_cli_always_asks_the_person(self):
-        if provision.host_target()["target"] is None:
-            self.skipTest("no vendor CLI for this host")
-        answer = self.hook(
-            tool_name="chromatic_studio_device_cli", args={"action": "install", "acceptVendorTerms": True}
-        )
-        self.assertEqual(answer["action"], "approve")
-        self.assertIn("registry.npmjs.org/@modretro/", answer["message"])
-        self.assertIn(provision.VENDOR_TERMS_URL, answer["message"])
-        self.assertTrue(answer["rule_key"].startswith("hermretro:device-cli-install:"))
-
-    def test_status_and_other_tools_are_not_interrupted(self):
-        self.assertIsNone(self.hook(tool_name="chromatic_studio_device_cli", args={"action": "status"}))
-        self.assertIsNone(self.hook(tool_name="chromatic_rom_build", args={}))

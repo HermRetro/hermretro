@@ -7,8 +7,9 @@ inside one feature cannot quietly break another:
   layers), and another feature only through its front door: ``from .. import game`` or
   ``from ..library import Registry``, using names in that front door's ``__all__``.
 - A front door exports a whole module only when that module declares its own ``__all__``, and another feature uses
-  only names in it (``game.project.valid_id``). A shared layer's ``__all__`` lists the modules features may import,
-  and its docstring says the same list ("Features may import ...").
+  only names in it (``game.project.valid_id``), never the door or module whole. A shared layer's ``__all__`` lists
+  the modules features may import, used the same way, and its docstring says the same list ("Features may import
+  ...").
 - No name starting with an underscore is reached from another feature, and no ``__all__`` lists one.
 - A name that stands for another feature's front door or module in a file is bound only by that import, so each
   use of it is that feature's.
@@ -17,7 +18,7 @@ inside one feature cannot quietly break another:
   broker's client; its gateway imports its own root half freely.
 - backend.system imports nothing of ours outside itself; only backend.hermes imports backend.features.
 - A front door (``backend/<feature>/__init__.py``, ``backend/<feature>/gateway/__init__.py``) has a literal
-  ``__all__`` of names it binds, and never imports a private name except under a public alias listed in ``__all__``.
+  ``__all__`` of names it binds, never imports a private name, and exports a module only by ``from . import``.
 - Events: each name is declared once, in its owner's front door ``EVENTS`` (``<owner>.<what happened>``),
   emitted only by the owner, listened to only from a feature's listeners.py, and always a literal.
 - backend/features.py lists every feature folder once. Imports are acyclic over halves (each feature's root half
@@ -25,6 +26,7 @@ inside one feature cannot quietly break another:
 """
 
 import ast
+import functools
 import re
 from graphlib import CycleError, TopologicalSorter
 import shutil
@@ -128,6 +130,65 @@ def exported_modules(root: Path, unit: str, door: dict) -> dict[str, dict]:
                 shown = alias.asname or alias.name
                 if shown in listed and (path := module_file(folder, alias.name)):
                     found[shown] = read_module(path) | {"path": path}
+    return found
+
+
+def statements(body):
+    """A module's top-level statements, those inside its if and try blocks too."""
+    for node in body:
+        yield node
+        if isinstance(node, (ast.If, ast.Try)):
+            handlers = [line for handler in getattr(node, "handlers", []) for line in handler.body]
+            yield from statements(node.body + node.orelse + getattr(node, "finalbody", []) + handlers)
+
+
+@functools.cache
+def parsed(path: Path) -> ast.Module:
+    return ast.parse(path.read_text(encoding="utf-8"))
+
+
+def module_of(root: Path, path: Path, name: str, seen: frozenset = frozenset()) -> Path | None:
+    """The file of our module that a top-level name of the module at path stands for, followed through imports and
+    assignments (``from .x import name``, ``name = other``, ``name = package.module``); None when it is not one."""
+    if (path, name) in seen or not path.is_file():
+        return None
+    seen |= {(path, name)}
+    for node in statements(parsed(path).body):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if (alias.asname or alias.name.split(".")[0]) == name:
+                    parts = (alias.name if alias.asname else name).split(".")
+                    return module_file(root.joinpath(*parts[:-1]), parts[-1])
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if (alias.asname or alias.name) == name:
+                    return imported_module(root, path, node, alias.name, seen)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+            targets = [node.target] if isinstance(node, ast.AnnAssign) else node.targets
+            if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+                return assigned_module(root, path, dotted(node.value), seen)
+    return None
+
+
+def imported_module(root: Path, path: Path, node: ast.ImportFrom, name: str, seen: frozenset) -> Path | None:
+    folder = path.parents[node.level - 1] if node.level else root
+    if node.module:
+        folder = folder.joinpath(*node.module.split("."))
+    if found := module_file(folder, name):
+        return found
+    source = module_file(folder.parent, folder.name) if node.module else None
+    return module_of(root, source, name, seen) if source else None
+
+
+def assigned_module(root: Path, path: Path, shown: str | None, seen: frozenset) -> Path | None:
+    if shown is None:
+        return None
+    head, *rest = shown.split(".")
+    found = module_of(root, path, head, seen)
+    for part in rest:
+        if found is None:
+            return None
+        found = (found.name == "__init__.py" and module_file(found.parent, part)) or module_of(root, found, part, seen)
     return found
 
 
@@ -318,20 +379,22 @@ def door_problems(root: Path, unit: str, door: dict, known: dict) -> list[tuple[
         problems.append(("event", where, 1, "has no literal EVENTS dict (the events it emits; {} for none)"))
     for node in door["tree"].body:
         if isinstance(node, ast.ImportFrom):
-            for alias in node.names:
-                if (
-                    alias.name.startswith("_")
-                    and (alias.asname or alias.name) not in door["__all__"]
-                    and not (alias.asname or "").startswith("_")
-                ):
-                    problems.append(
-                        (
-                            "front-door-export",
-                            where,
-                            node.lineno,
-                            f"re-exports the private {alias.name!r} without listing a public alias in __all__",
-                        )
-                    )
+            problems += [
+                ("private", where, node.lineno, f"imports the private {alias.name!r}")
+                for alias in node.names
+                if private(alias.name)
+            ]
+    for name in sorted(set(door["__all__"]) - set(known["modules"][unit])):
+        if module := module_of(root, root / where, name):
+            problems.append(
+                (
+                    "front-door-export",
+                    where,
+                    1,
+                    f"exports {module.relative_to(root)} as {name!r} other than by `from . import`, so its __all__ "
+                    "goes unchecked",
+                )
+            )
     for module in known["modules"][unit].values():
         shown = str(module["path"].relative_to(root))
         if not isinstance(module["__all__"], list):
@@ -489,18 +552,18 @@ def attribute_uses(nodes, found_imports, rel, feature, units, known):
 
 
 def whole(nodes, rel, aliases, known) -> list[tuple[str, str, int, str]]:
-    """Another feature's door or module is used by its names (``project.valid_id``), never handed on whole, so the
-    names it lists are all the names other features reach."""
+    """Another feature's door or module, and a shared layer or its module, is used by its names
+    (``project.valid_id``, ``paths.runtime_dir``), never handed on whole, so the names it lists are all the names
+    other features reach."""
     values = {id(node.value) for node in nodes if isinstance(node, ast.Attribute)}
     found = []
     for node in nodes:
         if not isinstance(node, (ast.Name, ast.Attribute)) or id(node) in values or isinstance(node.ctx, ast.Store):
             continue
         shown = dotted(node)
-        if shown and (target := resolve(shown, aliases, known)) and target[1] not in SHARED:
-            found.append(
-                ("front-door", rel, node.lineno, f"uses {shown} ({full_name(target)}) whole, not by its names")
-            )
+        if shown and (target := resolve(shown, aliases, known)):
+            rule = "shared" if target[1] in SHARED else "front-door"
+            found.append((rule, rel, node.lineno, f"uses {shown} ({full_name(target)}) whole, not by its names"))
     return found
 
 
@@ -573,12 +636,13 @@ FIXES = {
     "that module's __all__) or connect through an event",
     "layer": "move the code to the layer that may know about it (backend/hermes registers features; backend/system "
     "receives what it needs, as system/hermes_home.py does)",
-    "front-door-export": "list the public name in __all__ (import a private one under a public alias); a module a front "
-    "door exports whole declares its own __all__ after its imports: the names other features use",
+    "front-door-export": "list the public name in __all__; export a module whole only by `from . import <module>`, "
+    "and that module declares its own __all__ after its imports: the names other features use",
     "private": "make the name public where it is defined (drop the underscore there and in its own feature) and list it "
     "in __all__: a name another feature needs is not private",
-    "shared": "import only the modules backend/<layer>/__init__.py lists in __all__; a feature that needs another adds "
-    "it there and to that docstring's 'Features may import' list",
+    "shared": "import only the modules backend/<layer>/__init__.py lists in __all__ and use them by their names, never "
+    "handed on whole; a feature that needs another module adds it there and to that docstring's 'Features may import' "
+    "list",
     "unused": "drop the name from __all__ (its own feature imports it from the module that defines it); a door lists "
     "only what other features use",
     "rebound": "rename the local, parameter or second import, so the name means that feature's door or module "
@@ -669,17 +733,34 @@ class Boundaries(unittest.TestCase):
                 "    project = 1\n"
                 "    def runs(self):\n"
                 "        return 1\n"
+                "from .. import hermes\n"
+                "service = paths\n"
+                "layer = hermes\n"
             )
-            edit(copy / "backend" / "runs" / "kinds.py", '__all__ = ["game_kind", "made_in"]\n', "")
+            (copy / "backend" / "device" / "planted_inner.py").write_text("__all__ = []\n")
+            (copy / "backend" / "device" / "planted_via.py").write_text("from . import planted_inner\n")
+            edit(copy / "backend" / "runs" / "kinds.py", r"^__all__ = \[[^]]*\]\n", "")
             edit(
                 copy / "backend" / "runs" / "deletions.py",
-                '__all__ = ["RECORD", "read", "write"]',
-                '__all__ = ["RECORD", "_hidden", "missing", "read", "write", "planted_unused"]\n'
-                "def _hidden(): pass\ndef planted_unused(): pass",
+                r"^__all__ = \[",
+                '__all__ = ["_hidden", "missing", "planted_unused", ',
             )
-            edit(copy / "backend" / "device" / "__init__.py", '__all__ = ["', '_planted = 1\n__all__ = ["_planted", "')
-            edit(copy / "backend" / "hermes" / "__init__.py", '"workflow"]', '"workflow", "nothing_here"]')
-            edit(copy / "backend" / "system" / "__init__.py", " and ``trash``", "")
+            with (copy / "backend" / "runs" / "deletions.py").open("a") as planted:
+                planted.write("def _hidden(): pass\ndef planted_unused(): pass\n")
+            edit(
+                copy / "backend" / "device" / "__init__.py",
+                r"^__all__ = \[",
+                '__all__ = ["_planted", "planted_inner", "planted_alias", ',
+            )
+            with (copy / "backend" / "device" / "__init__.py").open("a") as planted:
+                planted.write(
+                    "from .planted_via import planted_inner\nfrom . import planted_via\nfrom .flash_rules import _x\n"
+                    "_planted = 1\nplanted_alias = planted_via\n"
+                )
+            edit(copy / "backend" / "hermes" / "__init__.py", r"^__all__ = \[", '__all__ = ["nothing_here", ')
+            edit(
+                copy / "backend" / "system" / "__init__.py", "Features may import ", "Features may import ``planted``, "
+            )
             text = report(check(copy))
             for expected in (
                 "import cycle over halves:",
@@ -712,6 +793,11 @@ class Boundaries(unittest.TestCase):
                 "backend/runs/deletions.py:1: [front-door-export] __all__ names 'missing', which it does not define",
                 "backend/runs/deletions.py:1: [unused] __all__ lists 'planted_unused', which no other feature uses",
                 "backend/device/__init__.py:1: [private] __all__ lists the private '_planted'",
+                "backend/device/__init__.py:11: [private] imports the private '_x'",
+                "backend/device/__init__.py:1: [front-door-export] exports backend/device/planted_inner.py as "
+                "'planted_inner' other than by `from . import`",
+                "backend/device/__init__.py:1: [front-door-export] exports backend/device/planted_via.py as "
+                "'planted_alias' other than by `from . import`",
                 "backend/hermes/__init__.py:1: [shared] __all__ lists 'nothing_here', which is not a module",
                 "backend/system/__init__.py:1: [shared] its docstring says features may import",
                 "planted_names.py:3: [private] imports the private '_api' from backend.hermes",
@@ -728,6 +814,8 @@ class Boundaries(unittest.TestCase):
                 "planted_names.py:16: [front-door] uses game.project (backend.game.project) whole",
                 "planted_names.py:17: [rebound] binds 'paths', which stands for backend.system.paths here",
                 "planted_names.py:18: [rebound] binds 'runs', which stands for backend.runs here",
+                "planted_names.py:24: [shared] uses paths (backend.system.paths) whole, not by its names",
+                "planted_names.py:25: [shared] uses hermes (backend.hermes) whole, not by its names",
             ):
                 self.assertIn(expected, text)
             for exported in (
@@ -742,7 +830,7 @@ class Boundaries(unittest.TestCase):
                 self.assertNotIn(exported, text)
 
 
-def edit(path: Path, old: str, new: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    assert old in text, (path, old)
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+def edit(path: Path, pattern: str, new: str) -> None:
+    text, count = re.subn(pattern, new, path.read_text(encoding="utf-8"), count=1, flags=re.MULTILINE)
+    assert count, (path, pattern)
+    path.write_text(text, encoding="utf-8")

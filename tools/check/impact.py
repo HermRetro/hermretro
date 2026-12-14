@@ -278,6 +278,7 @@ def select(root, names, files, focus=None):
             "tests.backend.system.",
             "tests.backend.toolchain.test_prepared",
             "tests.backend.toolchain.test_provision",
+            "tests.backend.setup.test_device_cli_approval",
         )
     selected = [m for m in modules if m.startswith(prefixes) or m.replace(".", "/") + ".py" in related]
     if any(m.replace(".", "/") + ".py" in related and not m.startswith("tests.repo.") for m in modules):
