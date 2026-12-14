@@ -46,7 +46,8 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
     t.after(() => rm(root, { recursive: true, force: true }));
     const { executable } = await build(path.join(root, "offline"), false, "replay");
     const invoke = (file, ...args) => execFileSync(executable, args, {
-      stdio: ["ignore", "pipe", "pipe", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" }, timeout: 30000,
+      stdio: ["ignore", "pipe", "pipe", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" },
+      timeout: args.includes("--encoders") ? 60000 : 30000,
     });
     await withArchive(root, async (file) => {
       const run = (...args) => invoke(file, ...args);
@@ -55,6 +56,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       assert.throws(() => run("12", "1000", "60", "0", "auto"), /Replay failed/);
       assert.throws(() => run("12", "1000", "60", "8000000", "other"), /Replay failed/);
       assert.throws(() => run("12", "1000", "60", "8000000", "auto", "bad"), /Replay failed/);
+      assert.throws(() => run("12", "1000", "60", "3000000", "auto", "--encoders"), /Replay failed/);
       // Make the final packed pair ambiguous. Accelerate must reject fallback
       // after encoding, remove both movies and permit a clean retry on the same fd.
       const last = (await file.stat()).size - 1;
@@ -62,6 +64,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       await file.read(luma, 0, 1, last);
       await file.write(Buffer.from([luma[0] ^ 1]), 0, 1, last);
       assert.throws(() => run("12", "1000"), /ACCELERATE_COVERAGE.*Accelerated 11, fallback 1/);
+      assert.throws(() => run("12", "1000", "--encoders"), /ACCELERATE_COVERAGE/);
       assert.deepEqual(await readdir(root), ["offline"]);
       await file.write(luma, 0, 1, last);
       const result = JSON.parse(run("12", "1000"));
@@ -130,7 +133,33 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         const end = [...trial.keyframes.slice(1), trial.frameBytes.length];
         assert.equal(trial.maxKeyframeGap, Math.max(...end.map((next, i) => next - trial.keyframes[i])));
       }
+      const sweep = JSON.parse(run("12", "1000", "--encoders"));
+      assert.equal(sweep.source, "archive");
+      assert.equal(sweep.inputSHA256, result.inputSHA256);
+      const rates = [1482612, 3000000, 8000000];
+      assert.deepEqual(sweep.trials.map((row) => [row.codec, row.targetBitrate]),
+        rates.flatMap((rate) => [["h264", rate], ["hevc", rate]]));
+      for (const row of sweep.trials) {
+        assert.equal(row.frameBytes.length, 12);
+        assert.equal(row.acceleratedFrames, 12);
+        assert.equal(row.fallbackFrames, 0);
+        assert.deepEqual(row.sampleIndices, [0, 5, 11]);
+        assert.equal(row.sampleSHA256, result.accelerate.sampleSHA256);
+        assert.match(row.sampleSHA256, /^[a-f0-9]{64}$/);
+        assert.equal(row.videoBytes, row.frameBytes.reduce((a, b) => a + b));
+        assert.equal(row.videoBytes, row.scenes.game.videoBytes + row.scenes.scroll.videoBytes);
+        assert.equal(row.videoBytes, row.frameClasses.sync.videoBytes + row.frameClasses.nonSync.videoBytes);
+        assert.ok(row.fileBytes > row.videoBytes);
+        assert.ok(Math.abs(row.durationSeconds - 13 / 60) < 0.002);
+        assert.equal(row.videoBitrate, row.videoBytes * 8 / row.durationSeconds);
+        assert.ok(row.maxTimestampErrorMs < 0.01);
+        assert.ok(row.maxKeyframeGap <= 60);
+        assert.equal(row.seek.indices.length, 11);
+        assert.ok(row.decoded.edgeRMSE >= 0 && row.decoded.rgbRMSE >= 0);
+        assert.equal(row.profileIdc !== undefined, row.codec === "h264");
+      }
       await file.truncate(last);
+      assert.throws(() => run("12", "1000", "--encoders"), /Replay failed/);
       assert.throws(() => run("12", "1000"), /Replay failed/);
     });
     assert.deepEqual(await readdir(root), ["offline"]);

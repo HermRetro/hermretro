@@ -19,13 +19,14 @@ import { durationTrial, replay } from "./replay_capture.mjs";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const approvalEnv = { ...process.env };
 const [player, mode, seconds, target = "both", retry] = process.argv.slice(2);
+const matched = target === "replay" || target === "encoders";
 const durationMs = Number(seconds) * 1000;
 const requestPermissions = process.argv.length === 5 && seconds === "--request-permissions";
 const batch = player === "01" && mode === "batch" && (process.argv.length === 4 || requestPermissions);
 if (
   process.argv.length > 7 ||
-  !["shipped", "candidate", "both", "accelerated", "all", "replay"].includes(target) ||
-  (target === "replay" && (mode !== "paired" || retry || durationMs > 60000)) ||
+  !["shipped", "candidate", "both", "accelerated", "all", "replay", "encoders"].includes(target) ||
+  (matched && (mode !== "paired" || retry !== undefined || durationMs > 60000)) ||
   (retry !== undefined && retry !== "reconnect") ||
   !path.isAbsolute(process.env.HERMES_RUNTIME_PY ?? "") ||
   process.platform !== "darwin" ||
@@ -157,7 +158,10 @@ async function measure(helper, bus, report, trial) {
   const frames = { helper, files, frameWaiters: new Set() };
   // The shipped helper can acknowledge a connection before the first frame.
   if (trial) await resumedMedia(frames, status, undefined, false);
-  else await approve({ action: "start_recording", durationMs, ...(target === "replay" ? { replay: true } : {}) });
+  else {
+    const options = matched ? { replay: true, encoders: target === "encoders" } : {};
+    await approve({ action: "start_recording", durationMs, ...options });
+  }
   await readImage(frames, "screenshot");
   const captureId = randomUUID();
   const before = await status("status");
@@ -307,8 +311,8 @@ if (batch) {
   };
   if (requestPermissions) await preflightBatch(launch, approve);
   await runBatch(approve, (name, trial) => compare(name, launch[name], trial));
-} else if (target === "replay") {
-  await replay(root, durationMs, compare);
+} else if (matched) {
+  await replay(root, durationMs, compare, target === "encoders");
 } else {
   if (["shipped", "both", "all"].includes(target)) await compare("Shipped", shipped);
   if (["candidate", "both", "all"].includes(target)) await compare("Candidate", await prepare("hardware"));

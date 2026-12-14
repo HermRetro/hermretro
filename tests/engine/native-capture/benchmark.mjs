@@ -17,7 +17,7 @@ export function cases(mode) {
   if (mode === "suite") return scenes.flatMap((scene) => [
     [scene, 160, "bgra", 2], [scene, 320, "bgra", 2], [scene, 320, "2vuy", 2],
   ]);
-  throw Error("Choose smoke, suite, endurance or profile.");
+  throw Error("Choose smoke, suite, endurance, profile or encoders.");
 }
 
 // Compare the means of the repeats. A negative delta is smaller or lower error.
@@ -53,24 +53,27 @@ export function compare(reports) {
 
 // Reuse the same anonymous descriptor and offline target as matched replay.
 // A fresh process per profile isolates counters and bounds the trial lifetime.
-async function profile(root, options) {
+async function profile(root, options, encoders) {
   const { withArchive } = await import("../../../tools/engine/replay_capture.mjs");
   const { executable } = await build(path.join(root, "build"), false, "replay");
   return withArchive(root, async (file) => {
-    const output = execFileSync(executable, ["--mixed", ...options], {
+    const output = execFileSync(executable, ["--mixed", ...(encoders ? ["--encoders"] : options)], {
       stdio: ["ignore", "pipe", "inherit", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" },
-      timeout: 180000, maxBuffer: 1024 * 1024,
+      timeout: encoders ? 600000 : 180000, maxBuffer: 1024 * 1024,
     });
     return JSON.parse(output);
   });
 }
 
 export async function benchmark(mode, emit, options = []) {
-  const plan = mode === "profile" ? [] : cases(mode);
+  const encoders = mode === "encoders";
+  const offline = mode === "profile" || encoders;
+  if ((encoders && options.length) || options.includes("--encoders")) throw Error("Use encoders without options.");
+  const plan = offline ? [] : cases(mode);
   if (process.platform !== "darwin") throw Error("The recording benchmark requires macOS and Xcode.");
   const root = await mkdtemp(path.join(os.tmpdir(), "hr-pixel-bench-"));
   try {
-    if (mode === "profile") return emit(await profile(root, options));
+    if (offline) return emit(await profile(root, options, encoders));
     const { executable } = await build(path.join(root, "build"), false, "benchmark");
     for (const [scene, width, format, seconds] of plan) {
       const names = ["coreImage", "integer"];

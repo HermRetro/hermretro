@@ -22,11 +22,20 @@ struct TrackReader {
         return count
     }
 
-    func videoPackets(_ track: AVAssetTrack, expected: Int) throws -> (sizes: [Int], sync: [Int], longest: Int) {
+    func videoPackets(_ track: AVAssetTrack, expected: Int, ordered: Bool = false) throws -> (sizes: [Int], sync: [Int], longest: Int) {
         var sizes: [Int] = [], sync: [Int] = []
+        var previous = CMTime.negativeInfinity
         let count = try read(track, settings: nil) { packet, index in
             guard packet.numSamples <= expected - index else { throw CocoaError(.fileReadCorruptFile) }
             try Self.visitFrames(packet) { offset, size, keyframe in
+                // Offline scene and sync counts index packets in presentation order.
+                if ordered {
+                    var timing = CMSampleTimingInfo()
+                    guard CMSampleBufferGetSampleTimingInfo(packet, at: offset, timingInfoOut: &timing) == noErr,
+                          timing.presentationTimeStamp.isNumeric, timing.presentationTimeStamp > previous
+                    else { throw CocoaError(.fileReadCorruptFile) }
+                    previous = timing.presentationTimeStamp
+                }
                 sizes.append(size)
                 if keyframe { sync.append(index + offset) }
             }
@@ -36,13 +45,13 @@ struct TrackReader {
         return (sizes, sync, gaps.max() ?? 0)
     }
 
-    static func visitFrames(_ packet: CMSampleBuffer, visit: (Int, Int, Bool) -> Void) throws {
+    static func visitFrames(_ packet: CMSampleBuffer, visit: (Int, Int, Bool) throws -> Void) throws {
         let flags = CMSampleBufferGetSampleAttachmentsArray(packet, createIfNecessary: true) as? [[String: Any]]
         guard let flags, flags.count == packet.numSamples else { throw CocoaError(.fileReadCorruptFile) }
         for (offset, flag) in flags.enumerated() {
             let size = CMSampleBufferGetSampleSize(packet, at: offset)
             guard size > 0 else { throw CocoaError(.fileReadCorruptFile) }
-            visit(offset, size, flag[kCMSampleAttachmentKey_NotSync as String] as? Bool != true)
+            try visit(offset, size, flag[kCMSampleAttachmentKey_NotSync as String] as? Bool != true)
         }
     }
 }

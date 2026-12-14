@@ -97,6 +97,12 @@ class ManualComparison(unittest.TestCase):
         prompt = self.dialog.call_args.args[0][-1]
         self.assertIn("60 s", prompt)
         self.assertIn("Temporarily store raw video locally", prompt)
+        self.assertIn("Core Image and Accelerate", prompt)
+        request["encoders"] = True
+        capture_approval.require_approval(self.context, request, gate)
+        prompt = self.dialog.call_args.args[0][-1]
+        self.assertIn("Temporarily store raw video locally", prompt)
+        self.assertIn("H.264 and HEVC", prompt)
         self.dialog.return_value = "deny"
         with self.assertRaisesRegex(SystemExit, "No interactive approval"):
             capture_approval.require_approval(self.context, request, gate)
