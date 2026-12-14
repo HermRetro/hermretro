@@ -12,7 +12,7 @@ from backend.library import games
 from backend.build import pipeline
 from tests.support import isolated_home, make_c_game
 
-# tests/engine/c-build-sources.test.mjs: "the sources digest has the library's fixed value".
+# tests/engine/build/c-build-sources.test.mjs: "the sources digest has the library's fixed value".
 ENGINE_VECTOR = "e9717eb1afbbc696a58ebaf09a567e17b222f3f58e23c9de6826d1c74998f6dc"
 VECTOR_FILES = {
     "src/é.c": b"int e;",
