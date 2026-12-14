@@ -18,9 +18,9 @@ SAFE_LINES = {
         b'        return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)'
     ),
     "backend/catalog/publish/publish_github.py": b'TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")',
-    "backend/library/publish/publish_scan.py": b'SECRET_NAMES = ("apikey", "api_key", "api-key", "secret", "token", "credential", "private_key", "access_key")',
+    "backend/publish/gateway/publish_scan.py": b'SECRET_NAMES = ("apikey", "api_key", "api-key", "secret", "token", "credential", "private_key", "access_key")',
     # Git invokes its scoped helper. HermRetro never receives its output.
-    "backend/library/publish/publish_git.py": b'f"credential.https://github.com.helper=!{shlex.quote(gh)} auth git-credential",',
+    "backend/publish/gateway/publish_git.py": b'f"credential.https://github.com.helper=!{shlex.quote(gh)} auth git-credential",',
     "tools/dev/studio/browser.mjs": b"const token = process.env.STUDIO_TOKEN",
 }
 

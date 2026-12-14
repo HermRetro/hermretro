@@ -106,20 +106,20 @@ enum Replay {
 
     static func trial(_ input: ReplayInput, _ duration: Int, _ profile: ReplayProfile?, _ samples: Set<Int>,
                       makeRenderer: () -> MovieRenderer) async throws -> Message {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(uuid() + ".mp4")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let renderer = try ReplayRenderer(makeRenderer(), profile, samples, count: input.times.count)
-        let usage = Usage()
-        let encoder = try Encoder(input, url, duration, renderer)
-        try await encoder.encode()
-        let resources = usage.report()
-        let accelerated = renderer.base as? AccelerateRenderer
-        try accelerated?.requireConversions(input.times.count)
-        var report = try await Analysis(input: input, asset: AVURLAsset(url: url)).read(renderer, inspector: makeRenderer())
-        report["encodeResources"] = resources
-        report["acceleratedFrames"] = accelerated?.converted ?? 0
-        report["fallbackFrames"] = accelerated?.fallbackFrames ?? 0
-        return report
+        try await withTemporaryMovie { url in
+            let renderer = try ReplayRenderer(makeRenderer(), profile, samples, count: input.times.count)
+            let usage = Usage()
+            let encoder = try Encoder(input, url, duration, renderer)
+            try await encoder.encode()
+            let resources = usage.report()
+            let accelerated = renderer.base as? AccelerateRenderer
+            try accelerated?.requireConversions(input.times.count)
+            var report = try await Analysis(input: input, asset: AVURLAsset(url: url)).read(renderer, inspector: makeRenderer())
+            report["encodeResources"] = resources
+            report["acceleratedFrames"] = accelerated?.converted ?? 0
+            report["fallbackFrames"] = accelerated?.fallbackFrames ?? 0
+            return report
+        }
     }
 
     // Exercise a packet with unequal frame sizes even on systems that emit one frame per packet.

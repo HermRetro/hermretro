@@ -36,13 +36,14 @@ def listeners_ready() -> bool:
         found: dict[str, list[Callable]] = {}
         try:
             root = Path(__file__).resolve().parents[1]
-            features = importlib.import_module(f"{_BACKEND}.features").FEATURES
-            for feature in features:
+            features = importlib.import_module(f"{_BACKEND}.features")
+            for feature in features.FEATURES:
+                folder = features.declarations(root / feature)
                 try:
-                    (root / feature / "listeners.py").stat()
+                    (folder / "listeners.py").stat()
                 except FileNotFoundError:
                     continue
-                module = importlib.import_module(f"{_BACKEND}.{feature}.listeners")
+                module = importlib.import_module(".".join((_BACKEND, *folder.relative_to(root).parts, "listeners")))
                 for function in vars(module).values():
                     for event in getattr(function, "_hermretro_events", ()):
                         found.setdefault(event, []).append(function)

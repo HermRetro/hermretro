@@ -6,7 +6,7 @@ from unittest import mock
 
 from backend.hermes import host
 from backend.catalog import freshness, games, game_card, project, shelf
-from backend.library import rpcs
+from backend.library.gateway import rpcs
 from tests.support import FakeBrokerClient, isolated_home, make_project
 
 

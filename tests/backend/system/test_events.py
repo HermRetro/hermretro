@@ -23,7 +23,7 @@ class Events(unittest.TestCase):
 
     def test_a_failed_load_publishes_nothing_then_reuses_cached_modules_once(self):
         heard = []
-        features = SimpleNamespace(FEATURES=("assets", "history"))
+        features = SimpleNamespace(FEATURES=("assets", "history"), declarations=lambda folder: folder)
         cached = SimpleNamespace(first=events.on("test.happened")(lambda: heard.append("first")))
         retried = SimpleNamespace(second=events.on("test.happened")(lambda: heard.append("second")))
         sequence = [features, cached, ImportError("history"), features, cached, retried]

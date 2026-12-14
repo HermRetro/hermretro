@@ -11,7 +11,7 @@ from backend import catalog
 from backend.broker.broker import Denied, Lane, game_rom_arguments
 from backend.catalog import games, layout, project, release
 from backend.catalog.install import install_check
-from backend.library.publish import publish_copy
+from backend.publish.gateway import publish_copy
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_game_folder
 

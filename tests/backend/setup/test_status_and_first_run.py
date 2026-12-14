@@ -15,7 +15,7 @@ from backend.system import host as host_os
 from backend.system import fingerprint, node_discovery, paths
 from backend.toolchain import provision
 from backend.setup.profile import studio_profile
-from backend.library import rpcs as library_rpcs
+from backend.library.gateway import rpcs as library_rpcs
 from backend.setup import rpcs as setup_rpcs
 from tests.support import FakeBrokerClient, throwaway_deps, throwaway_profile
 

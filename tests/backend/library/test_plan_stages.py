@@ -7,12 +7,12 @@ from unittest import mock
 
 from backend.hermes import contracts
 from backend.hermes import host as hermes_host
-from backend.library import hooks as library_hooks
-from backend.library.workflow import hooks as workflow_hooks
+from backend.contributions import hooks as contributions_hooks
+from backend.build.gateway import hooks as workflow_hooks
 from backend.catalog import plan_stages
-from backend.library.workflow import stage_tools
-from backend.library import rpcs as library_rpcs
-from backend.library.workflow import build_rpcs
+from backend.build.gateway import stage_tools
+from backend.library.gateway import rpcs as library_rpcs
+from backend.build.gateway import build_rpcs
 from tests.support import encode_png, isolated_home, make_project
 
 PROFILE = "/profiles/studio"
@@ -71,7 +71,7 @@ class PlanSession(unittest.TestCase):
         return answer["message"] if answer else None
 
     def turn(self, first=False):
-        return library_hooks.build_context(session_id=CHAT, is_first_turn=first)["context"]
+        return contributions_hooks.build_context(session_id=CHAT, is_first_turn=first)["context"]
 
     def create_project(self):
         self.root = make_project(self.home.base, "Night Shift")
@@ -275,7 +275,7 @@ class PlanSession(unittest.TestCase):
             asked = stage_tools.plan_ask_handler({"questions": ["Why?"]}, session_id="st-other")
             self.assertEqual(json.loads(asked)["code"], "NO_PLAN")
             self.assertIsNone(workflow_hooks.guard_plan_stage(tool_name="write_file", session_id="st-other"))
-            library_hooks.build_context(session_id="st-other")
+            contributions_hooks.build_context(session_id="st-other")
             shelf = library_rpcs.rpc_games(mock.Mock())({})
             self.assertIsNone(next(game for game in shelf["games"] if game["id"] == self.game)["stages"])
         kept = self.registry.get(self.game)["stages"]

@@ -4,10 +4,10 @@ from contextlib import contextmanager
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.library import delete_records
+from backend.library.gateway import delete_records
 from backend.catalog import layout, play, release
 from backend.catalog.install import install_locks, install_updates
-from backend.library.install import installs
+from backend.install.gateway import installs
 from backend.catalog.install.install_locks import SwapError, id_lock
 from backend.system import paths, trash
 from tests.backend.library.delete_case import DeleteCase
@@ -295,7 +295,7 @@ class Refusals(DeleteCase):
 
     def test_listener_preflight_preserves_everything_before_trash(self):
         game, root = make_library_game(self.home)
-        with mock.patch("backend.library.deletion.events.listeners_ready", return_value=False):
+        with mock.patch("backend.library.gateway.deletion.events.listeners_ready", return_value=False):
             self.refused("UNAVAILABLE", game, root, "everything")
         self.assertTrue(root.is_dir())
         self.assertEqual(self.trashed(), set())

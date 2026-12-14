@@ -108,14 +108,14 @@ class UnitCheckHomeTests(unittest.TestCase):
 
         def fake_run(cmd, **kwargs):  # the whole suite leaks; rerun alone, only one module does
             calls.append(cmd)
-            if "tests.backend.library.test_build_report" in cmd:  # its process, then the module rerun alone
+            if "tests.backend.build.test_build_report" in cmd:  # its process, then the module rerun alone
                 (Path(kwargs["env"]["HOME"]) / ".hermes" / "hermretro").mkdir(parents=True, exist_ok=True)
             return subprocess.CompletedProcess(cmd, 0, "", OK)
 
         with mock.patch.object(unit, "run", fake_run), self.assertRaises(AssertionError) as caught:
             unit.check_unit(WHOLE)
         message = str(caught.exception)
-        self.assertIn("written by: tests.backend.library.test_build_report (.hermes", message)
+        self.assertIn("written by: tests.backend.build.test_build_report (.hermes", message)
         self.assertNotIn("test_check_unit", message, "only the module that wrote there is named")
         self.assertIn("calls a real emitter", message)
         self.assertGreater(len(calls), 2, "each module was rerun on its own")

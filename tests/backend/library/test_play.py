@@ -85,7 +85,7 @@ class ShellRom(unittest.TestCase):
         self.assertEqual(next_step, play.ROM_BUILD)
 
     def test_present_shows_a_game_alone_without_asking_for_a_build(self):
-        from backend.library import tools as library_tools
+        from backend.library.gateway import tools as library_tools
 
         identifier, root = make_installed_game(self.home, chat="c1")
         with (
@@ -99,7 +99,7 @@ class ShellRom(unittest.TestCase):
         self.assertEqual(shown["studio"]["gameId"], identifier)
 
     def test_the_beside_chat_status_carries_the_same_provenance(self):
-        from backend.library import rpcs as library_rpcs
+        from backend.library.gateway import rpcs as library_rpcs
 
         identifier, root = make_installed_game(self.home)
         ctx = mock.Mock()

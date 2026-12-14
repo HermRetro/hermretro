@@ -6,9 +6,9 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.catalog import bindings, games, plan_stages
-from backend.library import hooks as library_hooks
-from backend.library import rpcs as library_rpcs
-from backend.library.workflow import build_rpcs
+from backend.contributions import hooks as contributions_hooks
+from backend.library.gateway import rpcs as library_rpcs
+from backend.build.gateway import build_rpcs
 from tests.support import isolated_home, make_project
 
 PROFILE = "/profiles/studio"
@@ -73,7 +73,7 @@ class Binding(unittest.TestCase):
             mock.patch.object(hermes_host, "registry", return_value=self.registry),
             mock.patch.object(hermes_host, "profile_identity", return_value=PROFILE),
         ):
-            pending = library_hooks.build_context(session_id="st-plan", is_first_turn=True)["context"]
+            pending = contributions_hooks.build_context(session_id="st-plan", is_first_turn=True)["context"]
             self.assertIn("Create no project until they approve the brief", pending)
             self.registry.observe(
                 "project_create_blank",
@@ -86,25 +86,25 @@ class Binding(unittest.TestCase):
                 profile=PROFILE,
             )
             self.assertEqual(self.registry.pending(PROFILE), [])
-            before_brief = library_hooks.build_context(session_id="st-plan")["context"]
+            before_brief = contributions_hooks.build_context(session_id="st-plan")["context"]
             self.assertIn("Now the brief review", before_brief)
             brief = self.root / "docs" / "game" / "GAME-BRIEF.md"
             brief.parent.mkdir(parents=True, exist_ok=True)
             brief.write_text("- Status: proposed\n")
-            bound = library_hooks.build_context(session_id="st-plan")["context"]
+            bound = contributions_hooks.build_context(session_id="st-plan")["context"]
             self.assertIn("Only the user approves a stage, on the Build page", bound)
             self.assertNotIn("create the project", bound)
-            self.assertEqual(library_hooks.build_context(session_id="st-live")["context"], bound)
+            self.assertEqual(contributions_hooks.build_context(session_id="st-live")["context"], bound)
             self.registry.upsert(str(self.root), build={"ok": True})
-            self.assertEqual(library_hooks.build_context(session_id="st-plan")["context"], bound)
+            self.assertEqual(contributions_hooks.build_context(session_id="st-plan")["context"], bound)
             self.registry.unbind(self.game, "st-plan", PROFILE)
             self.registry.bind(self.game, "st-reopened", PROFILE)
-            self.assertEqual(library_hooks.build_context(session_id="st-reopened")["context"], bound)
+            self.assertEqual(contributions_hooks.build_context(session_id="st-reopened")["context"], bound)
             session = bindings.plan_in(PROFILE, game=self.game)
             shown = plan_stages.show(self.registry, session, "brief", {}, None)
             plan_stages.approve(self.registry, session, "brief", shown["review"], rest=True)
             self.registry.present(str(self.root))
-            delivered = library_hooks.build_context(session_id="st-reopened")["context"]
+            delivered = contributions_hooks.build_context(session_id="st-reopened")["context"]
             self.assertIn("make the requested changes", delivered)
             self.assertNotIn("brief", delivered)
 
@@ -120,7 +120,7 @@ class Binding(unittest.TestCase):
             mock.patch.object(hermes_host, "registry", return_value=self.registry),
             mock.patch.object(hermes_host, "profile_identity", return_value=PROFILE),
         ):
-            context = library_hooks.build_context(session_id="st-edit")["context"]
+            context = contributions_hooks.build_context(session_id="st-edit")["context"]
         self.assertIn("make the requested changes", context)
         self.assertNotIn("brief", context)
 
@@ -306,24 +306,25 @@ class RpcAndContext(unittest.TestCase):
         self.assertEqual(started["pending"]["createdAt"], listed["pending"][0]["createdAt"])
         self.assertTrue(self.rpc({"action": "cancel", "stored": "st-new"})["cancelled"])
         self.assertTrue(self.rpc({"action": "unbind", "game": self.game, "stored": "st-frog"})["unbound"])
-        self.assertIsNone(library_hooks.build_context(session_id="st-frog"))
+        self.assertIsNone(contributions_hooks.build_context(session_id="st-frog"))
         self.assertEqual(self.rpc({"action": "unbind", "game": "nope", "stored": "st-frog"})["code"], "INVALID")
         self.assertFalse(self.rpc({"action": "nope"})["ok"])
 
     def test_each_turn_of_a_games_conversation_is_told_its_game(self):
         self.rpc({"action": "bind", "game": self.game, "stored": "st-frog"})
-        context = library_hooks.build_context(session_id="st-frog")["context"]
+        context = contributions_hooks.build_context(session_id="st-frog")["context"]
         self.assertIn("Frog Post", context)
         self.assertIn(str(self.frog), context)
         self.rpc({"action": "start", "stored": "st-new", "name": "Lamplight"})
-        context = library_hooks.build_context(session_id="st-new", is_first_turn=True)["context"]
+        context = contributions_hooks.build_context(session_id="st-new", is_first_turn=True)["context"]
         self.assertIn("chromatic_project_create", context)
         self.assertIn('called "Lamplight"', context)
         self.assertIn("chromatic_present_game", context)
-        self.assertNotIn("their message is the idea", library_hooks.build_context(session_id="st-new")["context"])
+        self.assertNotIn("their message is the idea", contributions_hooks.build_context(session_id="st-new")["context"])
         self.rpc({"action": "start", "stored": "st-plan", "plan": True})
         self.assertIn(
-            "hermretro:game-planning", library_hooks.build_context(session_id="st-plan", is_first_turn=True)["context"]
+            "hermretro:game-planning",
+            contributions_hooks.build_context(session_id="st-plan", is_first_turn=True)["context"],
         )
-        self.assertIsNone(library_hooks.build_context(session_id="plain-chat"))
-        self.assertIsNone(library_hooks.build_context())
+        self.assertIsNone(contributions_hooks.build_context(session_id="plain-chat"))
+        self.assertIsNone(contributions_hooks.build_context())
