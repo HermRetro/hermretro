@@ -365,7 +365,7 @@ test("a helper's provider: the chat's own, else the one provider offering its mo
 })
 
 test('with less room beside the chat than the panel needs, the width is still the panel\'s 320 px', async () => {
-  const { fitWidth } = await import('#pages/build/helper-width.js')
+  const { fitWidth } = await import('#pages/build/helper-panel/helper-width.js')
   assert.equal(fitWidth(500, 600), 320)
 })
 

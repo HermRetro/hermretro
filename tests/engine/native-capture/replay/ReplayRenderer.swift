@@ -5,6 +5,7 @@ import VideoToolbox
 // Only the offline executable accepts a trial profile. Ordinary matched replay
 // passes the writer settings through unchanged.
 struct ReplayProfile {
+    let codec: AVVideoCodecType
     let interval: Int
     let bitrate: Int
     let hardware: Bool
@@ -12,7 +13,16 @@ struct ReplayProfile {
     var high: Bool { variant == "high" || variant == "high-nv12" }
     var nv12: Bool { variant == "nv12" || variant == "high-nv12" }
 
+    init(codec: AVVideoCodecType, bitrate: Int) {
+        self.codec = codec
+        self.bitrate = bitrate
+        interval = 60
+        hardware = false
+        variant = "default"
+    }
+
     init(_ args: [String]) throws {
+        codec = .h264
         variant = args.count == 4 ? args[3] : "default"
         guard (3...4).contains(args.count), ["default", "high", "nv12", "high-nv12"].contains(variant),
               let interval = Int(args[0]), [30, 60, 120].contains(interval),
@@ -27,13 +37,16 @@ struct ReplayProfile {
         let compression = settings?[AVVideoCompressionPropertiesKey] as? Message
         let spec = settings?[AVVideoEncoderSpecificationKey] as? Message
         let required = spec?[kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder as String] as? Bool
-        guard compression?[AVVideoMaxKeyFrameIntervalKey] as? Int == interval,
+        guard settings?[AVVideoCodecKey] as? AVVideoCodecType == codec,
+              compression?[AVVideoAllowFrameReorderingKey] as? Bool == false,
+              compression?[AVVideoMaxKeyFrameIntervalKey] as? Int == interval,
               compression?[AVVideoAverageBitRateKey] as? Int == bitrate, (required ?? false) == hardware
         else { throw Failure("REPLAY_PROFILE", "Writer settings differ from the requested trial.") }
     }
 
     func apply(to settings: inout Message) throws {
         guard var compression = settings[AVVideoCompressionPropertiesKey] as? Message else { throw Failure.invalid }
+        settings[AVVideoCodecKey] = codec
         compression[AVVideoMaxKeyFrameIntervalKey] = interval
         compression[AVVideoAverageBitRateKey] = bitrate
         if high { compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel }

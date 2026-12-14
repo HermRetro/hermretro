@@ -1,0 +1,577 @@
+"""The benchmark: the games in `games/`, each made by its own one-shot chat in the studio profile, and a report
+of what each chat cost and where its time went, read from Hermes's own records.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import re
+import signal
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from collections import Counter
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import NamedTuple
+
+sys.path.append(str(Path(__file__).resolve().parents[3]))
+
+import local_hermes as hermes
+from backend.library import started_kind
+from backend.system import paths
+from bench import chat as bench_chat
+from bench import evidence as bench_evidence
+from bench import usage as bench_usage
+from bench.sessions import (
+    BenchError,
+    decoded,
+    family,
+    identified_calls,
+    made_kind,
+    replay_status,
+    snapshot,
+    spent,
+    tool_result,
+    unique,
+)
+
+GAMES = Path(__file__).resolve().parent / "games"
+RUNS = Path(__file__).resolve().parents[3] / "notes" / "bench"
+BROKER_STATS = Path(__file__).resolve().parents[2] / "debug" / "broker_stats.py"
+# Sessions recorded before engine/src/ name engine/modretro-chromatic/; the prepared copy is
+# <hermretro home>/.cache/engine-<identity>/.
+SOURCE_MARKERS = ("gb-studio", "modretro-chromatic", ".cache/engine-")
+# The engine itself: hermretro's folder (an install, a checkout or a worktree) followed by engine, or a path relative
+# to that folder. A game's own assets/engine/ is neither.
+ENGINE_PATH = re.compile(
+    r"(?:/hermretro(?:-wt/[^/\s\"']+)?/engine|(?<![\w./-])(?:\./)?engine/(?:src|dist|scripts)|\bcd\s+(?:\./)?engine)"
+    r"(?=$|[/\s\"'&;|)])"
+)
+SOURCE_READERS = {"read_file", "search_files"}
+
+
+def reads_source(arguments: dict) -> bool:
+    """Also the folder a terminal command runs in (`cat src/entry.js` inside the engine)."""
+    text = json.dumps(arguments)
+    return any(marker in text for marker in SOURCE_MARKERS) or bool(ENGINE_PATH.search(text))
+
+
+NORMAL_ENDS = {"cli_close", "agent_close"}
+DUPLICATE_DROP = "Removed duplicate tool call"
+SESSION_LINE = re.compile(r"^session_id: (\S+)\s*$", re.MULTILINE)
+# How Hermes's logs start each line (hermes_logging.py: logging's `asctime`, local time).
+LOG_TIME = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+ ", re.MULTILINE)
+# Set, `hermes chat` talks to the gateway it names instead of this machine's (Hermes's hermes_cli/gateway_client.py).
+REMOTE_GATEWAY = "HERMES_TUI_GATEWAY_URL"
+
+
+@contextmanager
+def no_pictures(profile: str) -> Iterator[Path]:
+    """While a run goes the studio generates no pictures, whose cost would differ from one run to the next: the
+    gateway finds the lock held (backend/hermes/image_generation.py), in the home it names itself. Runs side by
+    side each hold it."""
+    try:
+        home = hermes.plugin_home(profile)
+        lock = paths.bench_lock(home)
+    except hermes.GatewayError as error:
+        raise BenchError(f"{error}: restart Hermes, then run again") from error
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH)
+        yield home
+    finally:
+        os.close(fd)
+
+
+def games(names: list[str]) -> list[Path]:
+    prompts = sorted(GAMES.glob("*.txt"))
+    chosen = [prompt for prompt in prompts if not names or any(name in prompt.stem for name in names)]
+    if not chosen:
+        raise BenchError(f"no game matches {', '.join(names)} (games: {', '.join(p.stem for p in prompts)})")
+    return chosen
+
+
+def write_record(folder: Path, record: dict) -> None:
+    temporary = folder / "run.json.tmp"
+    temporary.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(folder / "run.json")
+
+
+def logged_session(log: Path) -> str | None:
+    found = SESSION_LINE.findall(log.read_text(encoding="utf-8", errors="replace")) if log.is_file() else []
+    return found[-1] if found else None
+
+
+def current_gateway(root: Path, profile: str, checkout: Path, reload: Callable[[], int]) -> None:
+    if os.environ.get(REMOTE_GATEWAY, "").strip():
+        raise BenchError(f"{REMOTE_GATEWAY} sends the chats to another gateway than the one checked here: unset it")
+    link = hermes.plugin_links(root).get(profile)
+    loads = link.resolve() if link else None
+    if loads != checkout.resolve():
+        raise BenchError(
+            f"the {profile} profile loads {loads or 'no checkout'}, not {checkout.resolve()}: "
+            "python tools/dev live, then run again"
+        )
+    try:
+        stale = hermes.stale_plugin(profile, checkout)
+        if stale is None:
+            return
+        print(f"the gateway runs older hermretro code ({stale}): reloading", flush=True)
+        if reload():
+            raise BenchError("the reload failed, so the games would run on older code: restart Hermes, then run again")
+        stale = hermes.stale_plugin(profile, checkout)
+    except hermes.GatewayError as error:
+        raise BenchError(f"{error}: the games need a running gateway (hermes -p {profile} gateway ensure)") from error
+    if stale is not None:
+        raise BenchError(f"after a reload the gateway still runs older hermretro code ({stale}): restart Hermes")
+
+
+def no_other_copy_games(checkout: Path) -> None:
+    """One copy of hermretro runs games at a time, so every game tool of this run's chats would answer UNAVAILABLE."""
+    asked = subprocess.run([sys.executable, str(BROKER_STATS)], capture_output=True, text=True, timeout=60, check=False)
+    if asked.returncode != 0:
+        return
+    report = json.loads(asked.stdout)
+    theirs = report["hello"].get("plugin_root")
+    workers = [lane for lane in report["stats"].get("lanes") or [] if isinstance(lane, dict) and lane.get("alive")]
+    if theirs and workers and Path(theirs).resolve() != checkout.resolve():
+        raise BenchError(
+            f"another copy of hermretro ({theirs}) holds {len(workers)} game worker(s), so every game tool of this "
+            "run would answer UNAVAILABLE: close its games and run again once python tools/debug/broker_stats.py "
+            "lists no worker there (a closed game's worker stays for some minutes)"
+        )
+
+
+def studio_kind(profile: str) -> str:
+    """The kind of game Custom games names in the gateway: each chat of the run keeps it from its first turn, as every
+    studio chat with no game of its own does."""
+    try:
+        switched = hermes.plugin_rpc(profile, "status", {"sync": False}).get("flags")
+    except hermes.GatewayError as error:
+        raise BenchError(f"{error}: restart Hermes, then run again") from error
+    return started_kind(switched if isinstance(switched, list) else [])
+
+
+def run(
+    prompts: list[Path] | Callable[[Path, str], list[Path]],
+    profile: str,
+    home: Path,
+    runs: Path,
+    checkout: Path | None,
+    kind: str,
+) -> Path:
+    cwd, why = bench_chat.workspace(profile, home, checkout)
+    if why:
+        print(why, flush=True)
+    folder = runs / time.strftime("%Y%m%d-%H%M%S")
+    folder.mkdir(parents=True)
+    if callable(prompts):  # A repair prompt names the project in its own new run folder.
+        prompts = prompts(folder, kind)
+    record = {
+        "started": time.time(),
+        "profile": profile,
+        "home": str(home.resolve()),
+        "checkout": str(checkout) if checkout else None,
+        "commit": commit_of(checkout),
+        "cwd": str(cwd),
+        "reasoning": bench_chat.REASONING,
+        "kind": kind,
+        "games": {},
+    }
+    cwd.mkdir(parents=True, exist_ok=True)
+    children: dict[str, subprocess.Popen] = {}
+    # Stopped with SIGTERM too (a background job's stop), the chats go with it.
+    stopped = signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    try:
+        for prompt in prompts:
+            log = folder / f"{prompt.stem}.log"
+            with log.open("wb") as out:
+                child = subprocess.Popen(
+                    bench_chat.command(prompt, profile),
+                    cwd=cwd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=subprocess.STDOUT,
+                )
+            children[prompt.stem] = child
+            record["games"][prompt.stem] = {
+                "prompt": prompt.read_text(encoding="utf-8"),
+                "log": log.name,
+                "pid": child.pid,
+                "started": time.time(),
+                "exit": None,
+                "ended": None,
+                "session": None,
+            }
+            write_record(folder, record)
+        print(f"running {len(children)} games on {checkout or 'an installed copy'}: {folder}", flush=True)
+        lock = threading.Lock()
+
+        def finish(name: str, child: subprocess.Popen) -> None:
+            child.wait()
+            with lock:
+                game = record["games"][name]
+                game.update(exit=child.returncode, ended=time.time(), session=logged_session(folder / game["log"]))
+                write_record(folder, record)
+                print(f"{name}: exited {child.returncode}, session {game['session'] or 'not printed'}", flush=True)
+
+        waiters = [threading.Thread(target=finish, args=item, daemon=True) for item in children.items()]
+        for waiter in waiters:
+            waiter.start()
+        for waiter in waiters:
+            waiter.join()
+    finally:
+        for child in children.values():
+            if child.poll() is None:
+                child.terminate()
+        for child in children.values():
+            child.wait(30)
+        signal.signal(signal.SIGTERM, stopped)
+    return folder
+
+
+def commit_of(checkout: Path | None) -> str | None:
+    if checkout is None:
+        return None
+    done = subprocess.run(["git", "rev-parse", "HEAD"], cwd=checkout, capture_output=True, text=True)
+    return done.stdout.strip() or None
+
+
+def latest_run(runs: Path) -> Path:
+    folders = sorted(folder for folder in runs.glob("*") if (folder / "run.json").is_file()) if runs.is_dir() else []
+    if not folders:
+        raise BenchError(f"no run in {runs} (python tools/dev bench run)")
+    return folders[-1]
+
+
+class Game(NamedTuple):
+    """``session`` None when none was found; ``exited`` and ``code`` None when not recorded."""
+
+    session: str | None
+    exited: float | None = None
+    code: int | None = None
+
+
+def run_record(folder: Path) -> dict:
+    if not (folder / "run.json").is_file():
+        raise BenchError(f"{folder} is not a run folder (no run.json)")
+    return json.loads((folder / "run.json").read_text(encoding="utf-8"))
+
+
+def run_sessions(folder: Path, db: sqlite3.Connection) -> dict[str, Game]:
+    """The session its log printed, else the one session with exactly its prompt that started while its chat ran (a
+    chat stopped before printing its id)."""
+    record = run_record(folder)
+    found = {}
+    for name, game in record["games"].items():
+        session = game.get("session") or logged_session(folder / game["log"])
+        if not session:
+            started = game.get("started") or record["started"]
+            taken = {other.session for other in found.values()}
+            session = prompt_session(db, game["prompt"], started, game.get("ended"), taken)
+        found[name] = Game(session, game.get("ended"), game.get("exit"))
+    return found
+
+
+def prompt_session(db: sqlite3.Connection, prompt: str, since: float, until: float | None, taken: set) -> str | None:
+    window = "s.started_at >= ?" + (" AND s.started_at <= ?" if until is not None else "")
+    rows = db.execute(
+        "SELECT s.id, m.content FROM sessions s JOIN messages m ON m.id = ("
+        " SELECT MIN(id) FROM messages WHERE session_id = s.id AND role = 'user')"
+        f" WHERE {window}",
+        (since,) if until is None else (since, until),
+    )
+    matches = [row["id"] for row in rows if row["id"] not in taken and (row["content"] or "").strip() == prompt.strip()]
+    return matches[0] if len(matches) == 1 else None
+
+
+@dataclass
+class Report:
+    session: str
+    wall: float = 0.0
+    running: bool = False
+    cost: float = 0.0
+    model_calls: int = 0
+    auxiliary_calls: int = 0
+    tool_calls: int = 0
+    steps: int = 0
+    builds: int = 0
+    failed_builds: int = 0
+    compactions: int = 0
+    duplicate_drops: int | None = 0  # None: the retained logs begin after the session started
+    source_commands: int = 0
+    source_reads: int = 0
+    restores: int = 0
+    subagents: int = 0
+    subagent_cost: float = 0.0
+    skill_pages: int = 0
+    described: int = 0
+    presented: bool = False
+    kind: str | None = None  # the project the chat made or selected for repair
+    repair: bench_evidence.Evidence | None = None
+    last_build: str = "none"
+    rom: str | None = None
+    playtests: list[dict] = field(default_factory=list)
+    ended: str = ""
+    errors: Counter = field(default_factory=Counter)
+    usage: bench_usage.Usage | None = None
+    unsplit: str | None = None  # why ``usage`` is None
+
+    def last_playtest(self) -> dict:
+        return next((event for event in reversed(self.playtests) if "checks" in event), {})
+
+    def checked(self) -> str:
+        return replay_status(self.playtests, self.rom)
+
+
+def error_code(tool: str, result: dict) -> str | None:
+    """A compiler failure reports only `success: false` in its structured content."""
+    structured = decoded(result.get("structuredContent"), dict)
+    failed = result.get("isError") or result.get("error") or result.get("status") == "error"
+    if not (failed or result.get("success") is False or structured.get("success") is False):
+        return None
+    return result.get("code") or structured.get("code") or f"{tool} (no code)"
+
+
+def report(
+    db: sqlite3.Connection,
+    session: str,
+    drops: Drops,
+    exited: float | None = None,
+    exit_code: int | None = None,
+    logged: list[bench_usage.ApiCall] | None = None,
+    trial: bench_evidence.Trial | None = None,
+) -> Report:
+    found = Report(session=session)
+    if db.execute("SELECT 1 FROM sessions WHERE id = ?", (session,)).fetchone() is None:
+        found.ended = "no such session"
+        return found
+    # The chat runs from its first session to its last: Hermes ends a session at a compaction it continues after.
+    own, theirs, found.subagents = family(db, session)
+    first, row = (db.execute("SELECT * FROM sessions WHERE id = ?", (end,)).fetchone() for end in (own[0], own[-1]))
+    started = first["started_at"]
+    drops_known = drops.of(own[0], started) is not None
+    found.duplicate_drops = sum(drops.counts[part] for part in own) if drops_known else None
+    last = db.execute("SELECT MAX(timestamp) FROM messages WHERE session_id = ?", (own[-1],)).fetchone()[0]
+    found.running = row["ended_at"] is None and exited is None
+    found.wall = (row["ended_at"] or exited or last or started) - started
+    # The session's own columns leave out the auxiliary calls (compaction summaries).
+    found.model_calls, found.auxiliary_calls, found.cost = spent(db, own)
+    found.model_calls, found.cost = (
+        found.model_calls or first["api_call_count"] or 0,
+        found.cost or first["estimated_cost_usd"] or 0.0,
+    )
+    calls_theirs, auxiliary_theirs, found.subagent_cost = spent(db, theirs)
+    found.model_calls, found.auxiliary_calls = (
+        found.model_calls + calls_theirs,
+        found.auxiliary_calls + auxiliary_theirs,
+    )
+    found.cost += found.subagent_cost
+    sessions = (*own, *theirs)
+    if trial:
+        trial.check_legacy_ids(db, sessions)
+    # Stored messages, not the session's counts: those count only what is still active after a compaction.
+    for slot, origin, tool_calls in unique(
+        db, sessions, "assistant", "slot, origin, tool_calls", "tool_calls IS NOT NULL"
+    ):
+        for call_id, tool, arguments in identified_calls(tool_calls):
+            if trial and tool == "chromatic_emulator_recording":
+                trial.request(origin, call_id, slot, arguments)
+            source = reads_source(arguments)
+            found.steps += tool == "chromatic_emulator_step"
+            found.source_commands += tool == "terminal" and source
+            found.source_reads += tool in SOURCE_READERS and source
+            found.restores += tool == "chromatic_emulator_checkpoint" and arguments.get("action") == "restore"
+    for slot, origin, tool, content, call_id in unique(
+        db, sessions, "tool", "slot, origin, tool_name, content, tool_call_id"
+    ):
+        found.tool_calls += 1
+        result = tool_result(content)
+        code = error_code(tool, result)
+        if code:
+            found.errors[code] += 1
+        if tool == "chromatic_rom_build":
+            found.builds += 1
+            found.failed_builds += bool(code)
+            found.last_build = "failed" if code else "ok"
+            built = decoded(decoded(result.get("structuredContent"), dict).get("rom"), dict).get("sha256")
+            found.rom = found.rom if code else built
+            if not code and isinstance(result.get("testPlan"), dict):
+                found.playtests.append({"testPlan": result["testPlan"], "sha256": built})
+        found.presented |= tool == "chromatic_present_game" and not code
+        if trial:
+            outcome = trial.requested_stop(origin, call_id, slot) if tool == "chromatic_emulator_recording" else None
+            if not code:
+                trial.observe(
+                    slot, tool, outcome, result, found.builds, found.rom if found.last_build == "ok" else None
+                )
+        elif not code:
+            found.kind = made_kind(tool, result) or found.kind
+        if (
+            tool == "chromatic_playtest"
+            and not code
+            and result.get("ok") is not False
+            and (isinstance(result.get("checks"), list) or isinstance(result.get("bound"), list))
+        ):
+            found.playtests.append(result)
+        # What came back, not what was asked: a refused or unchanged page, or an unknown or repeated name, returns none.
+        found.skill_pages += tool == "skill_view" and not code and result.get("content_returned") is not False
+        found.described += len(decoded(result.get("tools"), dict)) if tool == "tool_describe" else 0
+    if trial:
+        found.kind = trial.kind
+        found.repair = trial.summary(found.builds, found.last_build == "ok" and exit_code == 0)
+    found.compactions = len(unique(db, sessions, "user", "id", "_compressed_summary = 1"))
+    found.ended = ending(db, own[-1], row["end_reason"], found.running, exited_cleanly=exit_code == 0)
+    main = db.execute(
+        "SELECT SUM(estimated_cost_usd) FROM session_model_usage WHERE session_id = ? AND task = ''", (session,)
+    ).fetchone()[0]
+    continued = f"Hermes continued it in {len(own) - 1} more session(s)" if len(own) > 1 else None
+    found.unsplit = continued or bench_usage.gap(logged or [])
+    main = main if main is not None else found.cost - found.subagent_cost
+    found.usage = None if found.unsplit else bench_usage.usage(db, session, logged or [], main)
+    return found
+
+
+def playtest(answer: dict) -> str:
+    counts = decoded(answer.get("counts"), dict)
+    if not counts:
+        return "none"
+    ran = sum(counts.get(kind) or 0 for kind in ("passed", "failed", "error", "sampled"))
+    others = ", ".join(f"{counts[kind]} {kind}" for kind in ("failed", "error", "stale", "unbound") if counts.get(kind))
+    return f"{counts.get('passed') or 0}/{ran} passed" + (f" ({others})" if others else "")
+
+
+def ending(
+    db: sqlite3.Connection, session: str, reason: str | None, running: bool, exited_cleanly: bool = False
+) -> str:
+    """A chat that exited with 0 after its final answer ended normally even when Hermes left its session's row without
+    an end."""
+    final = db.execute(
+        "SELECT finish_reason FROM messages WHERE session_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1",
+        (session,),
+    ).fetchone()
+    answered = final is not None and final["finish_reason"] == "stop"
+    if answered and (reason in NORMAL_ENDS or (reason is None and exited_cleanly)):
+        return "yes"
+    if reason is None:
+        return "no (still open)" if running else "no (chat exited, session left open)"
+    return f"no ({reason}{'' if answered else ', no final answer'})"
+
+
+class Drops(NamedTuple):
+    """The identical tool calls Hermes dropped in each session, as far as the retained logs go back: ``since`` is the
+    time of their first line (None when they hold none, so none rotated out)."""
+
+    counts: Counter
+    since: float | None
+
+    def of(self, session: str, started: float) -> int | None:
+        return self.counts[session] if self.since is None or self.since <= started else None
+
+
+def duplicate_drops(logs: Path) -> Drops:
+    drops, firsts = Counter(), []
+    for log in sorted(logs.glob("errors.log*")):
+        text = log.read_text(encoding="utf-8", errors="replace")
+        if first := LOG_TIME.search(text):
+            firsts.append(time.mktime(time.strptime(first.group(1), "%Y-%m-%d %H:%M:%S")))
+        for line in text.splitlines():
+            if DUPLICATE_DROP in line and (match := re.search(r"\[([^\]\s]+)\]", line)):
+                drops[match.group(1)] += 1
+    return Drops(drops, min(firsts, default=None))
+
+
+def shown(value: int | None) -> str:
+    return "unknown" if value is None else str(value)
+
+
+def minutes(seconds: float) -> str:
+    return f"{int(seconds // 60)}m{int(seconds % 60):02d}s"
+
+
+PLAN_ROWS = (
+    ("last playtest", lambda r: playtest(r.last_playtest())),
+    ("final ROM checked", lambda r: r.checked()),
+)
+
+ROWS = (
+    ("wall time", lambda r: minutes(r.wall) + (" (running)" if r.running else "")),
+    ("cost (estimated)", lambda r: f"${r.cost:.2f}"),
+    (
+        "model calls",
+        lambda r: f"{r.model_calls} ({r.auxiliary_calls} auxiliary)" if r.auxiliary_calls else str(r.model_calls),
+    ),
+    ("tool calls", lambda r: str(r.tool_calls)),
+    ("step calls", lambda r: str(r.steps)),
+    ("builds", lambda r: f"{r.builds} ({r.failed_builds} failed)" if r.failed_builds else str(r.builds)),
+    ("compactions", lambda r: str(r.compactions)),
+    ("duplicate drops", lambda r: shown(r.duplicate_drops)),
+    ("source commands", lambda r: str(r.source_commands)),
+    ("source file reads", lambda r: str(r.source_reads)),
+    ("checkpoint restores", lambda r: str(r.restores)),
+    ("tool errors", lambda r: str(sum(r.errors.values()))),
+    ("subagents", lambda r: f"{r.subagents} (${r.subagent_cost:.2f})" if r.subagents else "0"),
+    ("skill pages", lambda r: str(r.skill_pages)),
+    ("schemas described", lambda r: str(r.described)),
+    ("context per call", lambda r: f"{r.usage.mean_context() / 1000:.0f}k" if r.usage else "unknown"),
+    ("peak context", lambda r: f"{r.usage.peak_context() / 1000:.0f}k" if r.usage else "unknown"),
+    ("last build", lambda r: r.last_build),
+    *PLAN_ROWS,
+    ("presented", lambda r: "yes" if r.presented else "no"),
+    ("game kind", lambda r: r.kind or "none"),
+    ("ended normally", lambda r: r.ended),
+)
+
+
+def table(reports: dict[str, Report]) -> str:
+    names = list(reports)
+    rows = ROWS
+    if len(names) == 1 and (repair := reports[names[0]].repair):
+        if not reports[names[0]].last_playtest():
+            rows = tuple(row for row in rows if row not in PLAN_ROWS)
+        rows += (
+            ("agent recordings", lambda r: repair.recordings),
+            ("final recording", lambda r: repair.final),
+            ("repeated inputs", lambda r: repair.repeated),
+        )
+    cells = [["", *names]] + [[label, *(value(reports[name]) for name in names)] for label, value in rows]
+    widths = [max(len(row[column]) for row in cells) for column in range(len(cells[0]))]
+    lines = ["  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip() for row in cells]
+    for name in names:
+        found = reports[name]
+        lines.append("")
+        lines.append(f"{name}: {found.session}")
+        lines += [f"  {code} x{count}" for code, count in found.errors.most_common()] or ["  no tool errors"]
+        lines += bench_usage.where_it_went(found.usage, found.unsplit)
+    return "\n".join(lines)
+
+
+def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | None = None) -> dict[str, Report]:
+    drops = duplicate_drops(profile_home / "logs")
+    logged = bench_usage.api_calls(profile_home / "logs")
+    with snapshot(profile_home / "state.db") as db:
+        found = {session[:14]: Game(session) for session in ids} if ids else run_sessions(folder, db)
+        return {
+            name: report(
+                db,
+                game.session,
+                drops,
+                game.exited,
+                game.code,
+                logged.get(game.session),
+                bench_evidence.Trial(folder.resolve() / "game")
+                if folder and name in ("repair-gbdk", "repair-gbstudio")
+                else None,
+            )
+            if game.session
+            else Report(session="none found", ended="no session")
+            for name, game in found.items()
+        }

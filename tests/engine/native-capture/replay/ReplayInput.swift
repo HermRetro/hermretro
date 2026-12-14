@@ -10,7 +10,8 @@ struct ReplayInput {
     let scenes: [String]
     let digest: String
 
-    init(count: Int, durationMs: Int, mixed: Bool) throws {
+    init(count: Int, durationMs: Int, generated: [Scene]?) throws {
+        if let generated, generated.count != count { throw Failure.invalid }
         let file = try ArchiveLayout.descriptor()
         let size = try file.seekToEnd()
         guard (1...ArchiveLayout.maxFrames).contains(count), (1000...60000).contains(durationMs),
@@ -35,7 +36,7 @@ struct ReplayInput {
                           (time - timestamps[0]).seconds * 1000 < Double(durationMs) else { throw Failure.invalid }
                 }
                 timestamps.append(time)
-                let scene = mixed ? Scene.mixedScene(index).rawValue :
+                let scene = generated?[index].rawValue ??
                     LabSync.scene { x, y in raw[pos + 12 + y * 1280 + x * 4 + 1] }
                 labels.append(scene)
             }

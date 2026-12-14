@@ -23,6 +23,7 @@ private struct Metrics {
 struct Analysis {
     let input: ReplayInput
     let asset: AVAsset
+    let expectedDuration: Double
 
     // Move through all 30 offsets instead of always sampling the GOP boundary.
     // Source labels alone determine the extra samples, even for very short scenes.
@@ -37,31 +38,34 @@ struct Analysis {
     }
 
     // Read profile_idc from the SPS rather than trusting the requested profile.
-    private static func codec(_ format: CMFormatDescription) throws -> Int {
+    private static func h264Profile(_ format: CMFormatDescription) throws -> Int {
         var bytes: UnsafePointer<UInt8>?
         var size = 0
         guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: 0,
               parameterSetPointerOut: &bytes, parameterSetSizeOut: &size, parameterSetCountOut: nil,
-              nalUnitHeaderLengthOut: nil) == noErr, let bytes, size >= 4, bytes[0] & 31 == 7,
-              CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_FullRangeVideo)
-                as? Bool != true else { throw Failure.encoding }
+              nalUnitHeaderLengthOut: nil) == noErr, let bytes, size >= 4, bytes[0] & 31 == 7 else { throw Failure.encoding }
         return Int(bytes[1])
     }
 
     func read(_ writer: ReplayRenderer, inspector: MovieRenderer) async throws -> Message {
-        guard let track = try await asset.loadTracks(withMediaType: .video).first,
-              let format = try await track.load(.formatDescriptions).first,
-              format.mediaSubType.rawValue == kCMVideoCodecType_H264,
+        let hevc = writer.profile?.codec == .hevc
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        guard tracks.count == 1, let track = tracks.first else { throw Failure.encoding }
+        let formats = try await track.load(.formatDescriptions)
+        guard formats.count == 1, let format = formats.first,
+              format.mediaSubType.rawValue == (hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264),
+              CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_FullRangeVideo)
+                as? Bool != true,
               format.dimensions.width == 2560, format.dimensions.height == 2304 else { throw Failure.encoding }
         try CaptureColor.verifyOutput(format)
         var scenes = [String: Metrics]()
         var classes = ["sync": Metrics(), "nonSync": Metrics()]
         let reader = TrackReader(asset: asset)
-        let (sizes, keyframes, longest) = try reader.videoPackets(track, expected: input.times.count)
-        let codec = try Self.codec(format)
+        let (sizes, keyframes, longest) = try reader.videoPackets(track, expected: input.times.count, ordered: true)
+        let profileID = hevc ? nil : try Self.h264Profile(format)
         if let profile = writer.profile {
-            guard longest <= profile.interval, !profile.high || codec == 100 else {
-                throw Failure("REPLAY_PROFILE", "Unexpected H.264 profile or keyframe interval.")
+            guard longest <= profile.interval, !profile.high || profileID == 100 else {
+                throw Failure("REPLAY_PROFILE", "Unexpected encoder profile or keyframe interval.")
             }
         }
         let sync = Set(keyframes)
@@ -105,13 +109,21 @@ struct Analysis {
         }
         guard decoded == input.times.count, total.sampled == writer.indices.count else { throw Failure.encoding }
         try (inspector as? AccelerateRenderer)?.requireConversions(writer.indices.union(writer.boundaries).count)
-        var result: Message = ["frameBytes": sizes, "keyframes": keyframes, "videoBytes": sizes.reduce(0,+),
+        let bytes = sizes.reduce(0,+)
+        var result: Message = ["frameBytes": sizes, "keyframes": keyframes, "videoBytes": bytes,
                                "maxTimestampErrorMs": maxDelta*1000, "sampled": total.sampled,
                                "sampleIndices": writer.indices.sorted(), "frameClasses": classes.mapValues { $0.report },
                                "decoded": total.decoded.report, "rendered": total.rendered.report,
                                "scenes": scenes.mapValues { $0.report }]
         result["nv12CheckedFrames"] = writer.conversion?.checkedFrames ?? 0
-        result["profileIdc"] = codec
+        let duration = try await track.load(.timeRange).duration.seconds
+        guard duration.isFinite, duration > last, abs(duration - expectedDuration) <= 0.002 else {
+            throw Failure("REPLAY_TIMING", "Video duration differs from the input timeline.")
+        }
+        result["durationSeconds"] = duration
+        result["videoBitrate"] = Double(bytes) * 8 / duration
+        result["codec"] = hevc ? "hevc" : "h264"
+        if let profileID { result["profileIdc"] = profileID }
         result["maxKeyframeGap"] = longest
         if !writer.boundaries.isEmpty {
             result["boundaryIndices"] = writer.boundaries.sorted()

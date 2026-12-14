@@ -60,38 +60,56 @@ enum Replay {
                 let trial = try ReplayProfile(["60", "8000000", "auto"])
                 let probe = try ReplayRenderer(CoreImageRenderer(), trial, cycle, count: 181)
                 guard probe.boundaries == [59, 60, 61, 179, 180] else { throw Failure.invalid }
+                let seeks = TrackReader.seekTargets(1320)
+                guard seeks.count == 11, Set(seeks.map { $0 % 60 }).count == 11,
+                      seeks.allSatisfy({ (0..<1320).contains($0) }),
+                      TrackReader.seekTargets(7) == Array(0..<7) else { throw Failure.invalid }
                 try checkGroupedFrames()
                 try checkLabSync()
                 try fixture()
                 return
             }
+            let encoders = args.last == "--encoders"
+            let options = encoders ? Array(args.dropLast()) : args
             let count: Int, duration: Int, profile: ReplayProfile?
-            let mixed = args.dropFirst().first == "--mixed"
-            if mixed {
-                profile = try ReplayProfile(Array(args.dropFirst(2)))
-                count = 840
-                duration = 14_000
+            var generated: [Scene]?
+            if options.dropFirst().first == "--mixed" {
+                guard !encoders || options.count == 2 else { throw Failure.invalid }
+                profile = encoders ? nil : try ReplayProfile(Array(options.dropFirst(2)))
+                var scenes = (0..<840).map(Scene.mixedScene)
+                if encoders {
+                    for scene in [Scene.objects, .stress] {
+                        scenes += Array(repeating: scene, count: 240)
+                    }
+                }
+                generated = scenes
+                count = scenes.count
+                duration = count * 1000 / 60
                 let archive = FrameArchive()
-                let source = Source(scene: .mixed, width: 320, yuv: true)
                 var hash = SHA256()
-                for i in 0..<count {
+                for (i, scene) in scenes.enumerated() {
+                    let source = Source(scene: scene, width: 320, yuv: true)
                     try autoreleasepool { try archive.append(source.make(i, hash: &hash)) }
                 }
             } else {
-                guard args.count == 3 || (6...7).contains(args.count), let frames = Int(args[1]), let ms = Int(args[2])
-                else { throw Failure.invalid }
+                guard options.count == 3 || (!encoders && (6...7).contains(options.count)),
+                      let frames = Int(options[1]), let ms = Int(options[2]) else { throw Failure.invalid }
                 count = frames
                 duration = ms
-                profile = args.count > 3 ? try ReplayProfile(Array(args.dropFirst(3))) : nil
+                profile = options.count > 3 ? try ReplayProfile(Array(options.dropFirst(3))) : nil
             }
-            let input = try ReplayInput(count: count, durationMs: duration, mixed: mixed)
+            let input = try ReplayInput(count: count, durationMs: duration, generated: generated)
             let samples = Analysis.samples(input.scenes)
-            let baseline = try await trial(input, duration, profile, samples) { CoreImageRenderer(rec709: true) }
-            let accelerated = try await trial(input, duration, profile, samples) { AccelerateRenderer() }
             var result: Message = ["inputSHA256": input.digest, "frames": count, "matrix": input.color.matrix,
                                    "transfer": input.color.transfer, "primaries": input.color.primaries,
-                                   "chroma": input.color.chroma ?? "unspecified",
-                                   "coreImage": baseline, "accelerate": accelerated]
+                                   "chroma": input.color.chroma ?? "unspecified"]
+            if encoders {
+                result["source"] = generated == nil ? "archive" : "generated"
+                result["trials"] = try await compareEncoders(input, duration, samples)
+            } else {
+                result["coreImage"] = try await trial(input, duration, profile, samples) { CoreImageRenderer(rec709: true) }
+                result["accelerate"] = try await trial(input, duration, profile, samples) { AccelerateRenderer() }
+            }
             if let profile {
                 result["profile"] = ["maxKeyFrameInterval": profile.interval, "bitrate": profile.bitrate,
                                      "requireHardware": profile.hardware] as Message
@@ -114,12 +132,39 @@ enum Replay {
             let resources = usage.report()
             let accelerated = renderer.base as? AccelerateRenderer
             try accelerated?.requireConversions(input.times.count)
-            var report = try await Analysis(input: input, asset: AVURLAsset(url: url)).read(renderer, inspector: makeRenderer())
+            let analysis = Analysis(input: input, asset: AVURLAsset(url: url), expectedDuration: encoder.movie.elapsed.seconds)
+            var report = try await analysis.read(renderer, inspector: makeRenderer())
+            guard let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw Failure.encoding }
+            report["fileBytes"] = bytes
             report["encodeResources"] = resources
             report["acceleratedFrames"] = accelerated?.converted ?? 0
             report["fallbackFrames"] = accelerated?.fallbackFrames ?? 0
+            var hash = SHA256()
+            for (_, digest) in renderer.digests.sorted(by: { $0.key < $1.key }) {
+                hash.update(data: Data(digest))
+            }
+            report["sampleSHA256"] = hash.finalize().map { String(format: "%02x", $0) }.joined()
             return report
         }
+    }
+
+    // One immutable source and one renderer choice. Only the codec and requested rate vary.
+    static func compareEncoders(_ input: ReplayInput, _ duration: Int, _ samples: Set<Int>) async throws -> [Message] {
+        var trials = [Message]()
+        let pairedBudget = Limits.recording * 7200 / 600_000 - 128_000
+        for rate in [pairedBudget, 3_000_000, 8_000_000] {
+            for codec in [AVVideoCodecType.h264, .hevc] {
+                let profile = ReplayProfile(codec: codec, bitrate: rate)
+                var row = try await trial(input, duration, profile, samples) { AccelerateRenderer() }
+                if let first = trials.first {
+                    guard let digest = row["sampleSHA256"] as? String, digest == first["sampleSHA256"] as? String
+                    else { throw Failure("REPLAY_INPUT", "Encoder inputs differed.") }
+                }
+                row["targetBitrate"] = rate
+                trials.append(row)
+            }
+        }
+        return trials
     }
 
     // Exercise a packet with unequal frame sizes even on systems that emit one frame per packet.

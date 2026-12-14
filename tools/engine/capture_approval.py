@@ -84,7 +84,8 @@ end run
             "No raw replay, reconnect or cartridge writes."
         )
     if request.get("replay") is True:
-        message += " Temporarily store raw video locally for a matched Core Image and Accelerate comparison."
+        pair = "H.264 and HEVC" if request.get("encoders") is True else "Core Image and Accelerate"
+        message += f" Temporarily store raw video locally for a matched {pair} comparison."
     result = gate(name, message, rule_key=rule["rule_key"], approval_callback=confirm)
     if not accepted or result.get("approved") is not True:
         raise SystemExit("No interactive approval.")

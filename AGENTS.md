@@ -47,7 +47,7 @@ Everything an outside contributor, or their agent, needs:
 | `art/` | Pictures the page asks the backend for (the cartridge, the provider logos), kept out of the bundle |
 | `player/`, `skills/`, `profile/` | The browser player and device art; the skills the plugin gives the agent (for making games, not for working on hermretro); the `hermretro` studio profile's files |
 | `tests/` | Mirrors the code: `backend/<feature>/`, `page/`, `engine/` (the engine's source modules, with `node --test`, and what it ships, in Python), `tools/`, `repo/` (repository-wide checks), `acceptance/` (real engine); `support.py` temp-folder helpers |
-| `tools/` | `check.py` (every check) and `check/` (its modules), `dev/` (the development loop), `release.py`, `bundle/` (page build), `ci/`, `engine/`, `debug/`, `npm/` and `py/` (pinned dev tools), `review/` (how a change is reviewed and the rules it is held to), `layout.toml` (committed documents and file sizes) |
+| `tools/` | `check.py` (every check) and `check/` (its modules), `dev/` (the development loop, with a folder per tool it runs: `bench/`, `studio/`, `mockup/`), `release.py`, `bundle/` (page build), `ci/`, `engine/`, `debug/`, `npm/` and `py/` (pinned dev tools), `review/` (how a change is reviewed, the rules it is held to and the code of `python tools/dev review`), `layout.toml` (committed documents and file sizes) |
 | `.agents/skills/` | The development skills (below); `.claude/skills` links to the same folder |
 
 Python and page source files warn above 400 lines and fail above 600 (`tools/layout.toml` lists the exceptions; `tests/` is exempt); the

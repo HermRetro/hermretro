@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after, before } from "node:test";
 import { build } from "./native-capture/build.mjs";
 import { inspectMovie } from "./native-capture/inspect-movie.mjs";
 import { withMovies } from "./native-capture/movies.mjs";
@@ -60,27 +60,48 @@ test("movie cleanup after a child timeout preserves sibling evidence and allows 
   assert.equal(await readFile(evidence, "utf8"), "retained");
 });
 
+// Compile once. Each comparison gets its own anonymous archive and test deadline.
+// The reference is generated independently so either test can also run alone.
+const macOnly = { skip: process.platform !== "darwin" };
+let root, executable, tuned;
+
+function invoke(file, args, timeout = 30000) {
+  return withMovies(root, async (env) => {
+    try {
+      return execFileSync(executable, args, {
+        stdio: ["ignore", "pipe", "pipe", file.fd], env: { ...env, PATH: "/usr/bin:/bin" },
+        timeout,
+      });
+    } finally {
+      assert.deepEqual(await readdir(env.HERMRETRO_MOVIE_DIR), []);
+    }
+  });
+}
+
+before(async () => {
+  if (macOnly.skip) return;
+  root = await mkdtemp(path.join(os.tmpdir(), "hr-offline-"));
+  executable = (await build(path.join(root, "offline"), false, "replay")).executable;
+  tuned = await withArchive(root, async (file) => {
+    await invoke(file, ["--fixture"]);
+    return JSON.parse(await invoke(file, ["12", "1000", "60", "4000000", "auto"]));
+  });
+});
+
+after(async () => {
+  if (root) await rm(root, { recursive: true, force: true });
+});
+
 test("offline comparison preserves irregular timestamps and rejects a short archive",
-  { skip: process.platform !== "darwin" }, async (t) => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "hr-offline-"));
-    t.after(() => rm(root, { recursive: true, force: true }));
-    const { executable } = await build(path.join(root, "offline"), false, "replay");
-    const invoke = (file, ...args) => withMovies(root, async (env) => {
-      try {
-        return execFileSync(executable, args, {
-          stdio: ["ignore", "pipe", "pipe", file.fd], env: { ...env, PATH: "/usr/bin:/bin" }, timeout: 30000,
-        });
-      } finally {
-        assert.deepEqual(await readdir(env.HERMRETRO_MOVIE_DIR), []);
-      }
-    });
+  macOnly, async () => {
     await withArchive(root, async (file) => {
-      const run = (...args) => invoke(file, ...args);
+      const run = (...args) => invoke(file, args);
       await run("--fixture");
       await assert.rejects(run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
       await assert.rejects(run("12", "1000", "60", "0", "auto"), /Replay failed/);
       await assert.rejects(run("12", "1000", "60", "8000000", "other"), /Replay failed/);
       await assert.rejects(run("12", "1000", "60", "8000000", "auto", "bad"), /Replay failed/);
+      await assert.rejects(run("12", "1000", "60", "3000000", "auto", "--encoders"), /Replay failed/);
       // Make the final packed pair ambiguous. Accelerate must reject fallback
       // after encoding, remove both movies and permit a clean retry on the same fd.
       const last = (await file.stat()).size - 1;
@@ -88,6 +109,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       await file.read(luma, 0, 1, last);
       await file.write(Buffer.from([luma[0] ^ 1]), 0, 1, last);
       await assert.rejects(run("12", "1000"), /ACCELERATE_COVERAGE.*Accelerated 11, fallback 1/);
+      await assert.rejects(run("12", "1000", "--encoders"), /ACCELERATE_COVERAGE/);
       assert.deepEqual(await readdir(root), ["offline"]);
       await file.write(luma, 0, 1, last);
       await withMovies(root, async (env) => {
@@ -138,12 +160,9 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       }
       assert.equal(result.accelerate.acceleratedFrames, 12);
       assert.equal(result.accelerate.fallbackFrames, 0);
-      const tuned = await withArchive(root, async (independent) => {
-        await invoke(independent, "--fixture");
-        return JSON.parse(await invoke(independent, "12", "1000", "60", "4000000", "auto"));
-      });
       assert.deepEqual(tuned.profile, { maxKeyFrameInterval: 60, bitrate: 4000000, requireHardware: false });
       assert.equal(tuned.inputSHA256, result.inputSHA256);
+      assert.equal(tuned.accelerate.sampleSHA256, result.accelerate.sampleSHA256);
       for (const name of ["accelerate", "coreImage"]) {
         const { seek, sampleIndices, rendered } = tuned[name];
         assert.deepEqual(sampleIndices, result[name].sampleIndices);
@@ -167,6 +186,44 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
       }
       await file.truncate(last);
       await assert.rejects(run("12", "1000"), /Replay failed/);
+    });
+    assert.deepEqual(await readdir(root), ["offline"]);
+  });
+
+test("all six encoder trials preserve the reference pixels, timestamps and seek targets",
+  macOnly, async () => {
+    await withArchive(root, async (file) => {
+      const run = (...args) => invoke(file, args);
+      await run("--fixture");
+      // Six sequential encodes, decodes and seek checks exceed 60 s on Intel CI.
+      const sweep = JSON.parse(await invoke(file, ["12", "1000", "--encoders"], 100000));
+      assert.equal(sweep.source, "archive");
+      assert.equal(sweep.inputSHA256, tuned.inputSHA256);
+      const rates = [1482612, 3000000, 8000000];
+      assert.deepEqual(sweep.trials.map((row) => [row.codec, row.targetBitrate]),
+        rates.flatMap((rate) => [["h264", rate], ["hevc", rate]]));
+      for (const row of sweep.trials) {
+        assert.equal(row.frameBytes.length, 12);
+        assert.equal(row.acceleratedFrames, 12);
+        assert.equal(row.fallbackFrames, 0);
+        assert.deepEqual(row.sampleIndices, [0, 5, 11]);
+        assert.equal(row.sampleSHA256, tuned.accelerate.sampleSHA256);
+        assert.match(row.sampleSHA256, /^[a-f0-9]{64}$/);
+        assert.equal(row.videoBytes, row.frameBytes.reduce((a, b) => a + b));
+        assert.equal(row.videoBytes, row.scenes.game.videoBytes + row.scenes.scroll.videoBytes);
+        assert.equal(row.videoBytes, row.frameClasses.sync.videoBytes + row.frameClasses.nonSync.videoBytes);
+        assert.ok(row.fileBytes > row.videoBytes);
+        assert.ok(Math.abs(row.durationSeconds - 13 / 60) < 0.002);
+        assert.equal(row.videoBitrate, row.videoBytes * 8 / row.durationSeconds);
+        assert.ok(row.maxTimestampErrorMs < 0.01);
+        assert.ok(row.maxKeyframeGap <= 60);
+        assert.equal(row.seek.indices.length, 11);
+        assert.deepEqual(row.seek.indices, tuned.accelerate.seek.indices);
+        assert.ok(row.decoded.edgeRMSE >= 0 && row.decoded.rgbRMSE >= 0);
+        assert.equal(row.profileIdc !== undefined, row.codec === "h264");
+      }
+      await file.truncate((await file.stat()).size - 1);
+      await assert.rejects(run("12", "1000", "--encoders"), /Replay failed/);
     });
     assert.deepEqual(await readdir(root), ["offline"]);
   });

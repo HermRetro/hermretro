@@ -1,0 +1,151 @@
+import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
+import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
+import { newGameDraft } from './new-game-draft.js'
+
+// The two ways to start, as the backend tells the agent (backend/library/rpcs.py build context): keep the words in step.
+const NEW_GAME_MODES = [
+  { id: 'build', title: 'Build it', text: 'Approve a short list before the project is created.', ends: 'Ends with a game you can play' },
+  { id: 'plan', title: 'Plan first', text: 'Answer a few questions, then approve each part as it is made.', ends: 'Ends with a game you can play' }
+]
+
+/** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
+ *  the idea; only then is the draft cleared. */
+export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, updating = false }) {
+  const { value, starting, edit, clear } = newGameDraft(ctx)
+  const draft = useValue(value)
+  const idea = draft.idea
+  const mode = draft.plan ? 'plan' : 'build'
+  const setIdea = value => edit({ idea: value })
+  const setMode = value => edit({ plan: value === 'plan' })
+  const busy = useValue(starting)
+  const box = useRef(null)
+
+  useLayoutEffect(() => {
+    const element = box.current
+
+    if (element) {
+      element.style.height = 'auto'
+      element.style.height = `${Math.min(Math.max(element.scrollHeight, 66), 220)}px`
+    }
+  }, [idea])
+
+  // Carry an active selection across the one remount from local drafting to the connected composer.
+  useLayoutEffect(() => {
+    const field = box.current
+    if (!field || !draftFocus) return undefined
+    if (draftFocus.current) {
+      const { start, end, direction } = draftFocus.current
+      draftFocus.current = null
+      field.focus()
+      field.setSelectionRange(start, end, direction)
+    }
+    return () => {
+      if (!onStart && field.ownerDocument.activeElement === field) {
+        draftFocus.current = { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection }
+      }
+    }
+  }, [])
+
+  const start = async () => {
+    // The atom, not this screen's state: a second Enter before the re-render, or the screen remounted while the first
+    // start runs, sees it at once.
+    if (!onStart || !modelReady || starting.get() || !idea.trim() || updating) {
+      return
+    }
+
+    starting.set(true)
+
+    try {
+      if ((await onStart({ idea, name: '', plan: mode === 'plan' })) === true) {
+        clear(draft)
+      }
+    } finally {
+      starting.set(false)
+    }
+  }
+
+  const onModeKey = event => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault()
+      const next = mode === 'build' ? 'plan' : 'build'
+      setMode(next)
+      event.currentTarget.parentElement?.querySelector(`[data-mode="${next}"]`)?.focus?.()
+    }
+  }
+
+  return jsxs('section', {
+    className: 'cs-b-new',
+    children: [
+      jsxs('h1', { className: 'cs-word cs-title', children: ['What are we ', jsx('span', { className: 'cs-accent', children: 'making?' })] }),
+      jsxs('div', {
+        className: 'cs-b-comp',
+        children: [
+          jsx('textarea', {
+            'aria-label': 'Your game idea',
+            disabled: busy,
+            onChange: event => setIdea(event.target.value),
+            onKeyDown: event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
+                event.preventDefault()
+                void start()
+              }
+            },
+            placeholder: 'A lighthouse keeper who has to keep the lamp lit through one stormy night…',
+            ref: box,
+            rows: 3,
+            value: idea
+          }),
+          jsxs('div', {
+            className: 'cs-b-comp-row',
+            children: [
+              picker,
+              jsx('span', { className: 'cs-grow' }),
+              jsx('button', {
+                'aria-label': mode === 'plan' ? 'Start planning' : 'Start building',
+                className: 'cs-b-send',
+                disabled: !onStart || !modelReady || busy || updating || !idea.trim(),
+                onClick: () => void start(),
+                title: !onStart ? 'Installing game tools' : updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start planning' : 'Start building',
+                type: 'button',
+                children: [jsx(Codicon, { name: 'arrow-up', size: 14 }, 'icon'), jsx('span', { className: 'cs-sr', children: busy ? 'Starting…' : 'Start' }, 'label')]
+              })
+            ]
+          })
+        ]
+      }),
+      // Right under the box, where it is seen before sending (not under the cards, where the shelf can cover it).
+      onStart && jsx(ProviderNotice, { options }, 'providers'),
+      jsx('div', {
+        'aria-label': 'How to start',
+        className: 'cs-b-opts',
+        role: 'radiogroup',
+        children: NEW_GAME_MODES.map(item =>
+          jsxs(
+            'button',
+            {
+              'aria-checked': mode === item.id,
+              className: mode === item.id ? 'cs-b-opt on' : 'cs-b-opt',
+              'data-mode': item.id,
+              onClick: () => setMode(item.id),
+              onKeyDown: onModeKey,
+              role: 'radio',
+              tabIndex: mode === item.id ? 0 : -1,
+              type: 'button',
+              children: [
+                jsx('i', { 'aria-hidden': true, className: 'cs-b-opt-dot' }),
+                jsxs('span', {
+                  children: [
+                    jsx('b', { children: item.title }),
+                    jsx('span', { children: item.text }),
+                    jsx('em', { children: item.ends })
+                  ]
+                })
+              ]
+            },
+            item.id
+          )
+        )
+      })
+    ]
+  })
+}

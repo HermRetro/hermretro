@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { cases, compare } from "./native-capture/benchmark.mjs";
+import { benchmark, cases, compare } from "./native-capture/benchmark.mjs";
 import { build } from "./native-capture/build.mjs";
 import { inspectMovie } from "./native-capture/inspect-movie.mjs";
 import { withMovies } from "./native-capture/movies.mjs";
@@ -20,6 +20,11 @@ test("benchmark matrix covers both input sizes and the ten-minute bitrate budget
   }
   assert.deepEqual(cases("endurance"), [["mixed", 320, "2vuy", 600]]);
   assert.throws(() => cases("hardware"));
+});
+
+test("the fixed encoder comparison cannot take profile overrides", async () => {
+  await assert.rejects(benchmark("encoders", assert.fail, ["120"]), /without options/);
+  await assert.rejects(benchmark("profile", assert.fail, ["--encoders"]), /without options/);
 });
 
 test("size and fidelity deltas require matching complete recordings", () => {

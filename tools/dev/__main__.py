@@ -10,7 +10,7 @@
                     browser preview, live against the real gateway (prints its address)
   studio VERB       the sandbox: a private Hermes on this checkout with a scripted model and a headless
                     browser (up, down, reset, status, reload, seed, save, load, scenario, release); a
-                    scenario is a state, one file in tools/dev/states/ (tools/dev/state_files.py)
+                    scenario is a state, one file in tools/dev/studio/states/ (tools/dev/studio/state_files.py)
   ui VERB           drive the sandbox's page and take screenshots (shot, text, go, click, type, say, ...);
                     `ui run "STEP" "STEP" ...` plays several verbs in one call, each step a verb with its words
   mockup FOLDER     shoot a round of mockups in the sandbox, in every state, width and theme, and write
@@ -19,7 +19,7 @@
                     must hold on a system this one is not
   review VERB       a pull request's review (tools/review/README.md): prepare, take and record a pass's briefs,
                     findings and answers (--pass N), or say where it stands (status)
-  bench VERB        the benchmark: every game in tools/dev/bench_games/ made at once by a one-shot chat in the
+  bench VERB        the benchmark: every game in tools/dev/bench/games/ made at once by a one-shot chat in the
                     studio profile (run, which waits for them all), what each cost (report), and each game against
                     an earlier run's (compare: exit 1 when one got clearly worse, 2 when one could not be judged).
                     repair runs one seeded prototype and checks its ROM. repair --run FOLDER only checks it again.
@@ -41,21 +41,18 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 
-import bench
-import bench_compare
-import bench_repair
 import local_hermes as hermes
-import mockup
-import remote
-import review
-import studio
-import studio_slot
-import studio_states
-import studio_ui
 
 TOP = Path(__file__).resolve().parents[2]
 BUNDLE = TOP / "desktop" / "plugin.js"
+ERRORS = {
+    "studio": "StudioError",
+    "bench": "BenchError",
+    "tools.review": "ReviewError",
+    "tools.review.findings": "FindingsError",
+}
 
 
 def main_checkout() -> Path:
@@ -225,6 +222,9 @@ def cmd_watch(args) -> int:
 
 
 def cmd_studio(args) -> int:
+    import studio
+    from studio import snapshots as studio_states
+
     desktop = desktop_source(args.desktop)
     verb, name = args.verb, args.name
     if verb in {"save", "load", "scenario"} and not name:
@@ -263,6 +263,10 @@ def cmd_studio(args) -> int:
 
 
 def studio_status() -> None:
+    import studio
+    from studio import slot as studio_slot
+    from studio import snapshots as studio_states
+
     if studio_slot.holds(studio.SANDBOX, TOP):
         print(f"sandbox: {studio.SANDBOX}")
         for process in studio.MARKERS:
@@ -284,6 +288,10 @@ def listed(value: str | None) -> list[str]:
 
 
 def cmd_mockup(args) -> int:
+    import mockup
+    import studio
+    from studio import snapshots as studio_states
+
     folder = Path(args.folder).expanduser().resolve()
     if not (folder / "round.json").is_file():
         print(f"{folder} has no round.json", file=sys.stderr)
@@ -312,10 +320,14 @@ def cmd_mockup(args) -> int:
 
 
 def cmd_remote(args) -> int:
+    import remote
+
     return remote.run(TOP, args.host)
 
 
 def cmd_review(args) -> int:
+    from tools import review
+
     branch = review.Review(Path.cwd())
     if args.verb == "status":
         print(branch.status())
@@ -336,6 +348,10 @@ def cmd_review(args) -> int:
 
 
 def cmd_bench(args) -> int:
+    import bench
+    from bench import compare as bench_compare
+    from bench import repair as bench_repair
+
     root = hermes.hermes_root()
     profile = root / "profiles" / hermes.STUDIO
     repair = args.verb == "repair"
@@ -455,15 +471,24 @@ def parser() -> argparse.ArgumentParser:
     return top
 
 
+def known_errors() -> tuple[type[Exception], ...]:
+    return tuple(getattr(sys.modules[module], error) for module, error in ERRORS.items() if module in sys.modules)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    args = studio_ui.parsed(argv[1:]) if argv[:1] == ["ui"] else parser().parse_args(argv)
+    if argv[:1] == ["ui"]:
+        from studio import ui as studio_ui
+
+        args = studio_ui.parsed(argv[1:])
+    else:
+        args = parser().parse_args(argv)
     if shutil.which("node") is None and args.command in {"rpc", "watch", "setup", "studio", "ui", "mockup"}:
         print("needs Node.js 22 or newer on PATH", file=sys.stderr)
         return 1
     try:
         return args.run(args)
-    except (studio.StudioError, bench.BenchError, review.ReviewError, review.findings.FindingsError) as error:
+    except known_errors() as error:
         print(error, file=sys.stderr)
         return 1
 
