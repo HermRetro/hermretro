@@ -14,6 +14,11 @@ from . import host, paths
 NODE_REQUIRED_MAJOR = 22
 
 
+def node_requirement() -> str:
+    native = "arm64 " if host.MACOS else ""
+    return f"{native}Node.js {NODE_REQUIRED_MAJOR} or newer"
+
+
 def _node_version(path: str) -> tuple[int, ...] | None:
     try:
         probe = ["-p", "process.arch + ' ' + process.version"] if host.MACOS else ["--version"]
@@ -39,8 +44,24 @@ def _node_stamp(path: str) -> tuple[int, ...] | None:
 
 
 def node_usable(path: str) -> bool:
-    """A broker's Node can be removed under it."""
-    return _node_stamp(path) is not None
+    """A broker's Node can be removed or replaced with a translated executable."""
+    stamp = _node_stamp(path)
+    if stamp is None:
+        return False
+    if not host.MACOS:
+        return True
+    version = _installed_node_version(path, stamp)
+    return bool(version and version[0] >= NODE_REQUIRED_MAJOR)
+
+
+def broker_node(path: str) -> str:
+    """An older gateway may pass x64 Node to a newly installed broker."""
+    if not host.MACOS or node_usable(path):
+        return path
+    found = find_node()
+    if not found["ok"]:
+        raise RuntimeError(f"{node_requirement()} is required but was not found.")
+    return found["path"]
 
 
 class _UnverifiedNode(Exception):

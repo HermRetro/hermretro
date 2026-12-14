@@ -218,7 +218,7 @@ def _node(script: str, *args: str, cwd: Path, node_path: str | None = None) -> d
     found = node_discovery.find_node()
     node_path = node_path or (found["path"] if found["ok"] else None)
     if not node_path:
-        raise ProvisionError("NODE_REQUIRED", f"Node.js {found['required']} or newer is required.")
+        raise ProvisionError("NODE_REQUIRED", f"{node_discovery.node_requirement()} is required.")
     env = {
         key: os.environ[key]
         for key in ("PATH", "HOME", "LANG", "USER", "LOGNAME", "TMPDIR", *host_os.NETWORK_ENV)

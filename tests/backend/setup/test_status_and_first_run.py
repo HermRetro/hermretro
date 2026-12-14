@@ -122,9 +122,9 @@ class ProxySettingsReachDownloads(unittest.TestCase):
             root = Path(folder) / "engine"
             (root / "scripts").mkdir(parents=True)
             (root / "scripts" / "start-mcp.mjs").write_text("", encoding="utf-8")
-            # Popen is faked, but the broker still checks that its executable exists.
-            broker = mock.Mock(node=sys.executable)
+            broker = mock.Mock(node="/usr/bin/node")
             with (
+                mock.patch.object(node_discovery, "node_usable", return_value=True),
                 mock.patch.dict(
                     os.environ, {**PROXY, "HERMES_GATEWAY_TOKEN": "secret", "HERMRETRO_CHROMATIC_CLI_DIR": "foreign"}
                 ),

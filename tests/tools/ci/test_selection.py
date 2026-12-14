@@ -146,7 +146,7 @@ class Scheduling(unittest.TestCase):
         self.assertFalse(spec["apple"])
         self.assertEqual(verify.matrix_jobs(spec, True, None), {selection.release_gate.LINUX_PARTIAL})
 
-    def test_both_mac_architectures_for_capture_and_uncertainty_without_duplicate_rehearsal(self):
+    def test_apple_silicon_for_capture_and_uncertainty_without_duplicate_rehearsal(self):
         for name in ("engine/native/capture/macos/manifest.json", "unknown"):
             spec = self.schedule(name)
             self.assertEqual(spec["mac"], ["macos-latest"])

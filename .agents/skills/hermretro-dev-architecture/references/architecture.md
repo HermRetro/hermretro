@@ -214,7 +214,8 @@ changes (the fingerprint covers every Python file under `backend/`, `__init__.py
 `package.json`, which released gateways hash), so an engine change
 retires it too; a prepared engine copy holds exactly the engine its process loaded, checked before it is published),
 and likewise when
-its handshake shows its new workers cannot start (its `node` was removed, or `temp_ok` is false while the
+its handshake shows its new workers cannot start (`node_ok` is false and the client found a different Node,
+or `temp_ok` is false while the
 client's TMPDIR would work): it asks `{"op": "shutdown", "replace": true}`. The broker's life is one state under its
 lane table lock (`broker.lanes.lock` in `backend/broker/lane.py`). `BrokerLifecycle` uses this lock for serving,
 retiring and stopping. Its condition for completed requests and the control handler's condition for completed

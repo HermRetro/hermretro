@@ -84,6 +84,23 @@ class StaleWorkerSetup(unittest.TestCase):
             self.assertEqual(connection.hello["node"], str(self.new_node))
         self.assertTrue(old.stopped.wait(5))
 
+    def test_a_gateway_from_before_the_update_can_pass_a_translated_node(self):
+        self.old_node.write_text("#!/bin/sh\necho x64 v24.1.0\n")
+        with mock.patch.object(node_discovery.host, "MACOS", True):
+            self.assertEqual(node_discovery.broker_node(str(self.old_node)), str(self.new_node))
+            self.found = {"ok": False}
+            with self.assertRaisesRegex(RuntimeError, "arm64"):
+                node_discovery.broker_node(str(self.old_node))
+
+    def test_an_idle_broker_whose_node_was_replaced_by_x64_is_retired(self):
+        with mock.patch.object(node_discovery.host, "MACOS", True):
+            old = self.start(self.old_node)
+            self.assertTrue(node_discovery.node_usable(str(self.old_node)))
+            self.old_node.write_text("#!/bin/sh\necho x64 v24.1.0\n")
+            with self.connect() as connection:
+                self.assertEqual(connection.hello["node"], str(self.new_node))
+            self.assertTrue(old.stopped.wait(5))
+
     def test_a_broker_whose_node_is_still_installed_is_kept(self):
         old = self.start(self.old_node)  # an older Node still on disk works: no reason to replace it
         with self.connect() as connection:
