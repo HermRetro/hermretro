@@ -227,7 +227,7 @@ class PlanSession(unittest.TestCase):
     def test_a_game_with_one_level_reviews_no_other_levels(self):
         self.to_style()
         for stage in ("style", "art", "title", "cover", "level"):
-            with mock.patch("backend.catalog.game_cover.check_cover", return_value={"ok": True}):
+            with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
                 self.review(stage, options=self.options("A", "B", "C"))
             self.approve(stage, pick=0)
         self.assertTrue(self.review("levels", options=[])["ok"])

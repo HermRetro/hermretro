@@ -9,9 +9,9 @@ import re
 from pathlib import Path
 from unittest import mock
 
-from backend import catalog
+from backend import game
 from backend.hermes import host, workflow
-from backend.catalog.project import game_kind
+from backend.game.project import game_kind
 from backend.system import paths
 from tests.acceptance.studio import Stopped, ToolFailure, step, studio_chat
 from tests.support import encode_png
@@ -93,7 +93,7 @@ def make_in_c(check, studio):
     template = "c" if named == 'chromatic_project_create, template "c"' else "?"
     made = studio.engine("chromatic_project_create", {"name": "Lily Run", "template": template})
     root = made.get("projectRoot")
-    entry = host.registry().get(catalog.game_id(root)) if root else None
+    entry = host.registry().get(game.game_id(root)) if root else None
     later = turn(studio, "Approved, build it.")
     check(
         template == "c"
@@ -130,7 +130,7 @@ def build_and_present(check, studio, root):
     (Path(root) / "art" / "cover.png").write_bytes(encode_png(160, 144, cover))
     card = studio.call("chromatic_game_info", {**CARD, "cover": "art/cover.png"})
     shown = studio.call("chromatic_present_game", {"note": "Hop with A."})
-    entry = host.registry().get(catalog.game_id(root)) or {}
+    entry = host.registry().get(game.game_id(root)) or {}
     check(
         built.get("success") is True
         and built.get("outputPath") == str(Path(root) / "build" / "game.gbc")

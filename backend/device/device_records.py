@@ -30,7 +30,7 @@ from pathlib import Path
 
 from ..system.locks import file_lock
 from ..system.paths import write_json_atomic
-from ..catalog import shelf_reads
+from ..game import shelf_reads
 
 __all__ = [
     "SETTLED",

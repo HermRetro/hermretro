@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .. import catalog, install
+from .. import game, install
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, canonical_hash, take_build_meta
 
 # What a conversation of a game without its source may run, besides read-only tools and the hardware tools.
@@ -45,7 +45,7 @@ class InstalledGameGuard:
         """None unless this conversation's own game is one without its source."""
         kind, bound = self.broker.games.binding_for(lane.owner[0], [lane.owner[1], *lane.sessions_seen])
         root = bound.get("projectRoot") if kind == "game" else None
-        if not isinstance(root, str) or not os.path.isdir(root) or catalog.play.rom_only_record(Path(root)) is None:
+        if not isinstance(root, str) or not os.path.isdir(root) or game.play.rom_only_record(Path(root)) is None:
             return None
         return os.path.realpath(root)
 
@@ -56,7 +56,7 @@ class InstalledGameGuard:
         """Before the engine is reached, and again once its game is selected for it."""
         rom_only = lane.rom_workspace
         selected = Path(lane.selected_root) if lane.selected_root else None
-        installed = rom_only or (selected is not None and catalog.play.is_installed(selected))
+        installed = rom_only or (selected is not None and game.play.is_installed(selected))
         if installed and tool in BROWSER_COPY:
             raise Denied(
                 "INSTALLED_PLAYS_ROM",
@@ -78,15 +78,15 @@ class InstalledGameGuard:
             self._guard_checked_rom(rom_only, tool, arguments)
 
     def _guard_checked_rom(self, root: str, tool: str, arguments: dict) -> None:
-        checked = catalog.play.rom_only_record(Path(root)) or {}
+        checked = game.play.rom_only_record(Path(root)) or {}
         own = str(Path(root) / checked.get("path", ""))
         value = arguments.get("romPath")
-        if isinstance(value, str) and value.strip() and str(catalog.ownership.engine_path(value.strip(), root)) != own:
+        if isinstance(value, str) and value.strip() and str(game.ownership.engine_path(value.strip(), root)) != own:
             raise Denied(
                 "ROM_OUTSIDE_GAME",
                 f"romPath {value} is not this game's ROM. Use {own}. Nothing was changed.",
             )
-        found = catalog.play.verified(Path(root))
+        found = game.play.verified(Path(root))
         if found is None:
             raise Denied(
                 "ROM_CHANGED",
@@ -108,7 +108,7 @@ class InstalledGameGuard:
         root = os.path.realpath(root)
         if broker.games.game_for_root(root) is None:
             raise Denied("NOT_INSTALLED_WITH_SOURCE", "Choose a game in the library.")
-        installed = catalog.release.installed(Path(root))
+        installed = game.release.installed(Path(root))
         if (installed is None and request.get("approval") is None) or (
             installed and installed["mode"] != "game+source"
         ):
@@ -118,10 +118,10 @@ class InstalledGameGuard:
             )
         broker.holds.take_hold(root, seconds=BUILD_HOLD_SECONDS, close_idle=request.get("approval") is not None)
         try:
-            with catalog.game_card.folder_lock(Path(root)):
+            with game.game_card.folder_lock(Path(root)):
                 folder = Path(root)
-                project = catalog.game_project_file(folder)
-                record = catalog.release.installed(folder) or catalog.release.imported(folder)
+                project = game.game_project_file(folder)
+                record = game.release.installed(folder) or game.release.imported(folder)
                 if (
                     broker.games.game_for_root(root) is None
                     or not record
@@ -150,8 +150,8 @@ class InstalledGameGuard:
                             or area.is_symlink()
                         ):
                             raise Denied("INVALID_ARGUMENTS", "Choose a reviewed contribution.")
-                        source = catalog.game_project_file(candidate)
-                        digest = catalog.freshness.source_digest(candidate)
+                        source = game.game_project_file(candidate)
+                        digest = game.freshness.source_digest(candidate)
                         if not source or not digest or digest != approval.get("digest"):
                             raise Denied("CHANGED", "Review the contribution again.")
                         return self._build_once(str(candidate), source, commit=record["commit"], isolated=True)
@@ -170,8 +170,8 @@ class InstalledGameGuard:
 
     def _build_once(self, root: str, project: Path, commit: str, *, isolated=False) -> dict:
         broker = self.broker
-        sources = catalog.freshness.source_digest(Path(root))
-        rom = Path(root, catalog.project.canonical_rom(Path(root)))
+        sources = game.freshness.source_digest(Path(root))
+        rom = Path(root, game.project.canonical_rom(Path(root)))
         engine = broker.lanes.new_engine("chromatic-install-test")
         try:
             live, _pages = engine.list_tools()
@@ -188,8 +188,8 @@ class InstalledGameGuard:
         _receipt, build_sources = take_build_meta(result)
         structured = result.get("structuredContent") if isinstance(result.get("structuredContent"), dict) else {}
         failed = bool(result.get("isError")) or structured.get("success") is False
-        sha256 = None if failed else catalog.file_sha256(rom) if rom.is_file() else None
-        if sources != catalog.freshness.source_digest(Path(root)):  # nothing may change its sources while it is held
+        sha256 = None if failed else game.file_sha256(rom) if rom.is_file() else None
+        if sources != game.freshness.source_digest(Path(root)):  # nothing may change its sources while it is held
             sha256, failed = None, True
         if isolated:
             return {

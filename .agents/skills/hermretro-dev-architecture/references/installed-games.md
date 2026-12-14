@@ -146,7 +146,7 @@ games need a verified direct build or a fresh official web export of the current
 `unfinished`, `freshness.intact_export` can accept an intact older export). Installed games play their own ROM.
 Presenting requires approval from [the pipeline gate](build-workflow.md#the-pipeline-gate) (`unfinished` passes it) and a complete game card (else
 `GAME_INFO_INCOMPLETE` with `missing`, `problems` and `nextStep`; before the card, a game folder out of its layout gets
-`LAYOUT` with `nextStep`: `layout.check`'s problems, [The game folder](../../../../backend/catalog/README.md#the-game-folder)), records the presentation and returns `{ ok, studio: { gameId, playerUrl,
+`LAYOUT` with `nextStep`: `layout.check`'s problems, [The game folder](../../../../backend/game/README.md#the-game-folder)), records the presentation and returns `{ ok, studio: { gameId, playerUrl,
 title, note, presentedAt, buildConversation }, unfinished?: { request, notVerified[], notCurrent? }, organization? }`
 (`organization`: the layout's `art/` warnings, `organization.check`, when there are any)
 (`buildConversation`: the game's own Build conversation presented it, so the Build page plays it; `unfinished` when the

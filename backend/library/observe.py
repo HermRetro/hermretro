@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from . import build_record
-from ..catalog import direct_play, freshness, game_card, layout, licence, project
+from ..game import direct_play, freshness, game_card, layout, licence, project
 from .shelf import ERROR_CHARS
 
 SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})

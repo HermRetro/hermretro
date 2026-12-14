@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import finish_run, plan_checks, playtest
-from ..catalog import freshness, play, project
+from ..game import freshness, play, project
 
 __all__ = ["MAX_OVERRIDE", "OVERRIDE", "after_build", "gate", "override", "rom_state", "state"]
 

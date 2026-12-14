@@ -6,7 +6,7 @@ from stat import S_ISREG
 from typing import NamedTuple
 
 from ..system import paths
-from ..catalog import (
+from ..game import (
     direct_play,
     freshness,
     game_card,

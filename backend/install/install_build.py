@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from ..catalog import freshness, game_card, layout, project, release
+from ..game import freshness, game_card, layout, project, release
 
 __all__ = ["allow", "allowed", "record_test_build", "review", "test_build"]
 

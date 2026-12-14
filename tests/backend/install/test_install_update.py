@@ -7,7 +7,7 @@ from unittest import mock
 
 from backend.install import install_git, install_locks, install_previous, install_stage, install_updates
 from backend.install.gateway import install_steps, install_swap, installs
-from backend.catalog import layout, release
+from backend.game import layout, release
 from backend.library import shelf
 from backend.system import paths
 from tests.backend.install.test_installs import Base

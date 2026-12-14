@@ -12,7 +12,7 @@ import secrets
 import time
 from pathlib import Path
 
-from .. import catalog
+from .. import game
 from ..device import device_records
 from .engine import EngineError
 from .lane import Denied
@@ -117,7 +117,7 @@ class FlashReceipts:
             recorded = entry.get("identity")
             root = entry.get("projectRoot")
             if recorded == identity or (
-                recorded is None and isinstance(root, str) and catalog.layout.game_identity(Path(root)) == identity
+                recorded is None and isinstance(root, str) and game.layout.game_identity(Path(root)) == identity
             ):
                 return True
         return False
@@ -159,16 +159,16 @@ class FlashReceipts:
         if not isinstance(root, str) or not isinstance(rom, str) or not isinstance(arguments.get("requestId"), str):
             return None
         if os.path.realpath(Path(root, rom)) not in {
-            os.path.realpath(Path(root, name)) for name in catalog.layout.GAME_ROMS
+            os.path.realpath(Path(root, name)) for name in game.layout.GAME_ROMS
         }:
             return None
-        identity = catalog.layout.game_identity(Path(root))
+        identity = game.layout.game_identity(Path(root))
         if identity is None:
             return None
-        record = catalog.release.installed(Path(root)) or {}
+        record = game.release.installed(Path(root)) or {}
         return {
             "identity": identity,
-            "gameVersion": catalog.layout.game_version(Path(root)),
+            "gameVersion": game.layout.game_version(Path(root)),
             "commit": record.get("commit"),
             "title": Path(root).name,
             "via": "chat",

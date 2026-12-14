@@ -26,7 +26,7 @@ from pathlib import Path
 
 from ..system import paths
 from . import install_check, install_git
-from ..catalog import descriptors, layout, project
+from ..game import descriptors, layout, project
 from .install_locks import SwapError, changes_open
 from .install_source import Source
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ...install import install_git
 from .. import publish_github
-from ...catalog import game_card, release
+from ...game import game_card, release
 from . import publish_copy, publish_git
 
 

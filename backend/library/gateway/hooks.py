@@ -3,7 +3,7 @@ from __future__ import annotations
 import stat
 from pathlib import Path
 
-from ... import catalog
+from ...game import project
 from ... import runs
 from ...hermes import host, workflow
 from .. import bindings
@@ -33,7 +33,7 @@ def game_context(source_guidance):
         if kind == "game":
             root = bound.get("projectRoot")
             title = bound.get("title") or Path(root or "").name
-            made_in = "gbdk" if root and catalog.project.written_in_c(Path(root)) else "gbstudio"
+            made_in = "gbdk" if root and project.written_in_c(Path(root)) else "gbstudio"
             stages = plan_stages.own(bound, profile)
             guidance = _game_guidance(bound, root, is_first_turn, stages, made_in)
             report = "" if plan_stages.open_stage(stages) else " " + workflow.BUILD_REPORT_GUIDANCE

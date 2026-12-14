@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from ...install import install_check, install_git
-from ...catalog import descriptors, file_sha256, game_card, game_project_file, layout, release
+from ...game import descriptors, file_sha256, game_card, game_project_file, layout, release
 from . import publish_copy, publish_ready, publish_scan
 
 

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend.assets import versions
-from backend.catalog import project
+from backend.game import project
 from backend.hermes import host
 from backend.history import moved, rpcs as history
 from backend.install.gateway import install_swap

@@ -17,7 +17,7 @@ from backend.benchmark import results, rpcs
 from backend.runs import batches, store
 from backend.broker.client import ensure_broker
 from backend.hermes.workflow import GAME_RULES, ON_ITS_OWN
-from backend.catalog import game_card
+from backend.game import game_card
 from backend.system import paths
 from tests.acceptance.fixture import structured, toolchain_home
 

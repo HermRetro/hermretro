@@ -11,10 +11,10 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from backend.catalog import c_sources, release
+from backend.game import c_sources, release
 from backend.publish.gateway import publish_copy
 from tests.backend.publish.test_c_ready import ready_c_game
-from tests.backend.library.test_c_sources import MIXED_VECTOR, VECTOR_FILES, write
+from tests.backend.game.test_c_sources import MIXED_VECTOR, VECTOR_FILES, write
 from tests.support import isolated_home, make_c_game, make_game_folder
 
 

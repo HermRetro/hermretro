@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .. import catalog, library
+from .. import game, library
 from ..system import paths
 from . import skins
 from .assets import (
@@ -116,12 +116,12 @@ class PlayerServer:
         return self.base(identifier) + f'direct-{direct["identity"]}/index.html'
 
     def play_url(self, identifier: str, root: Path | None, *, direct: dict | None = None) -> str:
-        """``url`` for what the game plays: pinned to its ROM when the shell plays it (``catalog.play.plays_in_shell``)."""
+        """``url`` for what the game plays: pinned to its ROM when the shell plays it (``game.play.plays_in_shell``)."""
         if direct is not None:
             return self.direct_url(identifier, direct)
-        if root is None or is_demo(identifier) or not catalog.play.plays_in_shell(root):
+        if root is None or is_demo(identifier) or not game.play.plays_in_shell(root):
             return self.url(identifier)
-        found = catalog.play.verified(root)
+        found = game.play.verified(root)
         return self.url(identifier, found["sha256"] if found else None)
 
     def guest_url(self, rom: bytes, colour: bool, title: str) -> dict:
@@ -262,7 +262,7 @@ class _Handler(GuestRoutes):
         if self.direct_pin is None:
             return None
         direct = (
-            catalog.direct_play.current(
+            game.direct_play.current(
                 root, player.resolve_build(identifier), pin=self.direct_pin, verify_sources=verify_sources
             )
             if not is_demo(identifier)
@@ -273,7 +273,7 @@ class _Handler(GuestRoutes):
         return direct
 
     def _direct_rom(self, root: Path, direct: dict) -> bytes:
-        data = catalog.direct_play.read_rom(root, direct)
+        data = game.direct_play.read_rom(root, direct)
         if data is None:
             raise PlayerError(STALE_PLAYER)
         return data
@@ -319,9 +319,7 @@ class _Handler(GuestRoutes):
                 return self._annotation(
                     player,
                     rel[len(ANNOTATION_MOUNT) + 1 :],
-                    lambda: (
-                        demo_web_dir() if shell or catalog.play.plays_in_shell(root) else catalog.project.web_dir(root)
-                    ),
+                    lambda: demo_web_dir() if shell or game.play.plays_in_shell(root) else game.project.web_dir(root),
                 )
             if rel == "codex-states":
                 return self._json(200, {"states": []})
@@ -378,15 +376,15 @@ class _Handler(GuestRoutes):
         return bytes(body)
 
     def _keep_save(self, identifier: str, length: int):
-        asked = catalog.saves.save_epoch()
+        asked = game.saves.save_epoch()
         revision = parse_qs(urlsplit(self.path).query).get("revision", [""])[0]
         body = self._body(length)
         if not body:
             raise UploadError(400, "Expected the cartridge's RAM.")
         registry = library.Registry(paths.library_dir())
         try:
-            kept = catalog.saves.keep_battery_save(registry, identifier, body, revision, asked)
-        except catalog.saves.SaveChanged as error:
+            kept = game.saves.keep_battery_save(registry, identifier, body, revision, asked)
+        except game.saves.SaveChanged as error:
             return self._json(409, {"error": str(error)})
         return self._json(200, {"ok": True, "revision": kept})
 
@@ -405,8 +403,8 @@ class _Handler(GuestRoutes):
             identifier, root, rel = routed
             if rel == "codex-captures":
                 return self._capture_post(player, identifier, self._post_length(MAX_FORM))
-            if rel == "codex-save" and catalog.valid_id(identifier):
-                return self._keep_save(identifier, self._post_length(catalog.saves.MAX_SAVE_BYTES))
+            if rel == "codex-save" and game.valid_id(identifier):
+                return self._keep_save(identifier, self._post_length(game.saves.MAX_SAVE_BYTES))
             if rel == "codex-device":
                 body = self._body(self._post_length(MAX_JSON_BYTES))
                 try:
@@ -462,7 +460,7 @@ class _Handler(GuestRoutes):
                 identifier,
                 _Generation(destination, (self.pin, self.direct_pin), build["romSha256"], build["sourceRevision"]),
             )
-        save = catalog.saves.battery_save(library.Registry(paths.library_dir()), identifier)
+        save = game.saves.battery_save(library.Registry(paths.library_dir()), identifier)
         document = frame_document(build, generation, player.annotation_path(), save)
         return self._send(200, document, "text/html; charset=utf-8")
 
@@ -479,18 +477,18 @@ class _Handler(GuestRoutes):
             if rel == direct["config"]["rom"]:
                 return self._verified_asset(self._direct_rom(root, direct), MIME[".gbc"], direct["romSha256"])
             web = demo_web_dir().resolve()
-        elif catalog.play.plays_in_shell(root):
+        elif game.play.plays_in_shell(root):
             if rel == SHELL_CONFIG or rel.startswith("rom/"):
                 return self._shell_rom(root, rel)
             web = demo_web_dir().resolve()
         else:
-            web = catalog.project.web_dir(root).resolve()
+            web = game.project.web_dir(root).resolve()
         return self._web_file(web, rel)
 
     def _shell_rom(self, root: Path, rel: str):
-        """A shell-played game's ``gbstudio.json`` and ROM: the bytes ``catalog.play.verified`` read and hashed, and only
+        """A shell-played game's ``gbstudio.json`` and ROM: the bytes ``game.play.verified`` read and hashed, and only
         while they are the ROM the frame was opened on (its pin); 409 when the game changed since."""
-        found = catalog.play.verified(root)
+        found = game.play.verified(root)
         if found is None or (self.pin and found["sha256"] != self.pin):
             return self._text(409, STALE_PLAYER)
         path = shell_rom_path(found["relative"])

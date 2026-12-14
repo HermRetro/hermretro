@@ -5,7 +5,7 @@ from pathlib import Path
 
 from backend.broker import leases
 from backend.hermes import host as hermes_host
-from backend.catalog import layout
+from backend.game import layout
 from tests.backend.build.playtest_fakes import write_recording
 from tests.support import make_library_game
 

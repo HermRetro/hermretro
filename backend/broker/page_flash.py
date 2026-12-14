@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import catalog
+from ..game import valid_id
 from ..device import device_records, flash_rules
 from .flash_follow import FlashFollower
 from .flash_receipts import NO_DEVICE, WORKER, FlashReceipts, location
@@ -106,7 +106,7 @@ class PageFlashCoordinator:
         if not request.get("hardware_enabled"):
             raise Denied("HARDWARE_DISABLED", "Chromatic hardware is turned off in hermretro's settings.")
         root, game, profile = request.get("root"), request.get("game"), request.get("profile")
-        if not (isinstance(root, str) and os.path.isabs(root) and catalog.valid_id(game) and isinstance(profile, str)):
+        if not (isinstance(root, str) and os.path.isabs(root) and valid_id(game) and isinstance(profile, str)):
             raise Denied("INVALID_ARGUMENTS", "devices takes the game's library id, its folder and the profile.")
         with self.lock:
             old = self.session

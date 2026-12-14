@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import urlsplit
 
-from backend import catalog
+from backend import game
 from backend.player import captures, server, skins
 from tests.support import isolated_home
 
@@ -31,7 +31,7 @@ class PlayerRangeAndCache(unittest.TestCase):
         self.root = Path(self.tmp.name).resolve() / "game"
         self.root.mkdir()
         (self.root / "game.gbsproj").write_text("{}")
-        self.gid = catalog.game_id(self.root)
+        self.gid = game.game_id(self.root)
         self.srv = server.PlayerServer(lambda ident: self.root if ident == self.gid else None)
         self.addCleanup(self.srv.close)
 

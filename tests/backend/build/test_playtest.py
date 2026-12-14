@@ -1,4 +1,4 @@
-from backend.catalog import layout
+from backend.game import layout
 from backend.build import plan_checks, playtest
 from backend.build.gateway import playtest_run
 from tests.backend.build.playtest_fakes import (

@@ -1,10 +1,11 @@
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from backend.history import listeners, moved, rpcs, snapshots
 from backend.history.rpcs import _snapshots_dir
 from backend.hermes import host
-from backend.catalog import game_card, layout
+from backend.game import game_card, layout
 from tests.support import isolated_home, make_library_game
 
 
@@ -86,3 +87,10 @@ class MovedGame(unittest.TestCase):
         with mock.patch.object(rpcs.snapshots, "restore", side_effect=restore):
             rpcs.rpc_build_restore(None)({"game": game, "id": "1000"})
         self.assertEqual(held, [True])
+
+    def test_a_gateway_registered_before_game_reads_the_identity_from_the_catalog_it_loaded(self):
+        catalog = mock.Mock()
+        catalog.layout.game_identity.return_value = "ef" * 16
+        with mock.patch.object(rpcs, "catalog", catalog, create=True):
+            self.assertEqual(listeners._game_identity(Path("game")), "ef" * 16)
+        catalog.layout.game_identity.assert_called_once_with(Path("game"))

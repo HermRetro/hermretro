@@ -11,7 +11,7 @@ from backend.assets import fence, versions
 from backend.hermes import host
 from backend.history import rpcs, snapshots
 from backend.install.gateway import install_swap
-from backend.catalog import game_id, layout
+from backend.game import game_id, layout
 from backend.install.gateway.install_swap import SwapError
 from backend.system.events import emit
 from tests.backend.install.swap_fixture import SwapCase, install_record

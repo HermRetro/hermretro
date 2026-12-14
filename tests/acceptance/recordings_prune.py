@@ -8,7 +8,7 @@ import signal
 import time
 
 from backend.broker import leases
-from backend.catalog import layout
+from backend.game import layout
 from backend.build import finish_run, recordings
 from backend.build.gateway import playtest_run
 from tests.acceptance import playtest

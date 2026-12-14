@@ -93,7 +93,7 @@ LAYOUTS = {
         ".backend.library.install.install_swap",
         ".backend.library.install_swap",
     ),
-    "project": (".backend.catalog.project", ".backend.library.project"),
+    "project": (".backend.game.project", ".backend.catalog.project", ".backend.library.project"),
     "asset_versions": (".backend.assets.versions",),
     "history": (".backend.history.rpcs",),
     "studio_profile": (".backend.setup.profile.studio_profile", ".backend.setup.studio_profile"),

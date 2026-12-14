@@ -6,10 +6,10 @@ import shutil
 import unittest
 from pathlib import Path
 
-from backend.catalog import cartridge, game_card, layout, release
+from backend.game import cartridge, game_card, layout, release
 from backend.library import build_record
-from backend.catalog.freshness import source_digest
-from backend.catalog.project import file_sha256
+from backend.game.freshness import source_digest
+from backend.game.project import file_sha256
 from backend.publish.gateway import publish_copy, publish_ready
 from tests.backend.publish.publish_fakes import prepare_release
 from tests.support import complete_card, isolated_home, make_c_game, make_rom

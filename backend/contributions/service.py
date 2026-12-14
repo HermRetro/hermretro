@@ -2,9 +2,9 @@
 
 import time
 
-from .. import catalog
+from .. import game
 from ..install import install_build, install_locks, install_source
-from ..catalog import game_card, release
+from ..game import game_card, release
 from ..hermes import host
 from ..library.gateway import game_workers
 from ..install.gateway import baseline, projects
@@ -68,7 +68,7 @@ def issue(root, data, session, options, plan):
 def propose(root, options, session):
     with (
         records.locked(root) as data,
-        install_locks.root_lock(catalog.game_id(root), shared=True),
+        install_locks.root_lock(game.game_id(root), shared=True),
         publish_copy.staging(root) as work,
     ):
         changes.require(session and session_of(root) == session, "Open this game's Build conversation.")
@@ -109,9 +109,9 @@ def test_candidate(root, plan, delta, work, account):
         baseline.checkout(record, folder, dest["parent"], account.login)
     changes.materialize(folder, delta)
     # Only a ROM produced by this build counts as evidence.
-    for rom in catalog.layout.GAME_ROMS:
+    for rom in game.layout.GAME_ROMS:
         (folder / rom).unlink(missing_ok=True)
-    digest = catalog.freshness.source_digest(folder)
+    digest = game.freshness.source_digest(folder)
     changes.require(digest, "Could not verify the isolated project.")
     # Broker accepts only a candidate in its own install staging area.
     if folder.name != "candidate":
@@ -150,7 +150,7 @@ def confirm(root, key, *, test=False):
             changes.require(session_of(root) == review.scope[-1], "The conversation changed. Review again.")
             sync.apply(root, data, plan, work, seen)
             return {"ok": True, "updated": True}
-        with install_locks.root_lock(catalog.game_id(root), shared=True):
+        with install_locks.root_lock(game.game_id(root), shared=True):
             if kind == "adopt":
                 changes.require(not test, "Review the GitHub revision.")
                 plan = adoption.prepare(root, data, options)

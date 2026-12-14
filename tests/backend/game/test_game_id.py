@@ -1,0 +1,21 @@
+import unittest
+
+from backend.game import valid_id
+
+
+class GameId(unittest.TestCase):
+    def test_twelve_lower_case_hex_digits_are_valid(self):
+        self.assertTrue(valid_id("0123456789ab"))
+        self.assertTrue(valid_id("abcdef012345"))
+
+    def test_the_wrong_length_is_refused(self):
+        for value in ("", "0123456789a", "0123456789abc", "0" * 40):
+            self.assertFalse(valid_id(value), value)
+
+    def test_upper_case_and_non_hex_are_refused(self):
+        for value in ("0123456789AB", "ABCDEF012345", "0123456789ag", "0123456789a-", "01234 6789ab", "../../etc/pa"):
+            self.assertFalse(valid_id(value), value)
+
+    def test_a_non_string_is_refused(self):
+        for value in (None, 123456789012, b"0123456789ab", ["0123456789ab"], {"id": "0123456789ab"}):
+            self.assertFalse(valid_id(value), value)

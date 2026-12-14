@@ -3,7 +3,7 @@
 from unittest import mock
 
 from backend.hermes import host
-from backend.catalog import game_card, release
+from backend.game import game_card, release
 from backend.publish import publish_github
 from backend.install import install_check
 from backend.publish.gateway import publish_git

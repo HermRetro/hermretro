@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from ..catalog import game_card, organization
+from ..game import game_card, organization
 from .install_source import GITHUB, Source, SourceError
 
 __all__ = [

@@ -1,7 +1,7 @@
 # backend/publish
 
 Publishing a game: the Share buttons, `chromatic_game_publish` and the reviewed copy both export from. All of it needs
-Hermes and sits in `gateway/` but GitHub's side, which the broker loads through the catalog's release records:
+Hermes and sits in `gateway/` but GitHub's side, which the broker loads through `game`'s release records:
 `publish_github.py` (`gh`: the signed-in account, a repository's state) and `github_setup.py` (installing `gh` and Git).
 
 ## What it adds

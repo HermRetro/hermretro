@@ -132,7 +132,7 @@ its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`
 - **Ids.** The game id in `game.json` (32 hex digits, `layout.game_identity`) is the same on every machine and through
   every publish and install; the library's id (`game_id`, 12 hex digits of the folder's path) is this machine's, and
   changes when a folder moves (`Registry.move`).
-- **Playing it** (`backend/catalog/play.py`): an installed game, and a game written in C (`plays_in_shell`), always plays its ROM in
+- **Playing it** (`backend/game/play.py`): an installed game, and a game written in C (`plays_in_shell`), always plays its ROM in
   the player's shell (the bundled GB Studio
   player the demo cartridge uses, `player/web`), with its source or without, never a web export: a web export is GB
   Studio's `index.html` with the project's settings in it, and GB Studio's custom HTML header setting lets a project
