@@ -98,7 +98,7 @@ for your tab, open its page, uncomment the `pageTab` line and expect your tab's 
 ```js
 import assert from 'node:assert/strict'
 
-import { runScenario } from './harness.mjs'
+import { runScenario } from '../../harness.mjs'
 
 await runScenario(async ({ scenario, render, tab, pageTab, currentTab, currentPageTab, heading, shows, check, answered, doctor, complete }) => {
   // A finished setup in emulator mode (the harness's buildScenario starts the same way), on Build.
