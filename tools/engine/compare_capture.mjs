@@ -13,14 +13,15 @@ import { nativeInventorySchema, nativeStatusSchema } from "../../engine/src/devi
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
 import { launchNativeHelper } from "../../engine/src/device/native-capture-launch.js";
 import { build, inspector } from "../../tests/engine/native-capture/build.mjs";
-import { runBatch } from "./compare_capture.batch.mjs";
+import { preflightBatch, runBatch, shippedPin } from "./compare_capture.batch.mjs";
 import { durationTrial, replay } from "./replay_capture.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const approvalEnv = { ...process.env };
 const [player, mode, seconds, target = "both", retry] = process.argv.slice(2);
 const durationMs = Number(seconds) * 1000;
-const batch = process.argv.length === 4 && player === "01" && mode === "batch";
+const requestPermissions = process.argv.length === 5 && seconds === "--request-permissions";
+const batch = player === "01" && mode === "batch" && (process.argv.length === 4 || requestPermissions);
 if (
   process.argv.length > 7 ||
   !["shipped", "candidate", "both", "accelerated", "all", "replay"].includes(target) ||
@@ -292,12 +293,19 @@ console.log("Private comparison files", root);
 const inspect = await inspector(root);
 const helperManifest = path.resolve(here, "../../engine/native/capture/macos/manifest.json");
 const shipped = (onEvent) => launchNativeHelper({ helperManifest }, onEvent);
-async function prepare(buildTarget) {
-  const binary = await build(path.join(root, buildTarget), false, buildTarget);
+function pinned(binary) {
   return (onEvent) => NativeHelperProcess.launch({ ...binary, onEvent });
 }
+async function prepare(buildTarget) {
+  return pinned(await build(path.join(root, buildTarget), false, buildTarget));
+}
 if (batch) {
-  const launch = { Shipped: shipped, Candidate: await prepare("hardware"), Accelerated: await prepare("accelerated") };
+  const launch = {
+    Shipped: pinned(await shippedPin(helperManifest)),
+    Candidate: await prepare("hardware"),
+    Accelerated: await prepare("accelerated"),
+  };
+  if (requestPermissions) await preflightBatch(launch, approve);
   await runBatch(approve, (name, trial) => compare(name, launch[name], trial));
 } else if (target === "replay") {
   await replay(root, durationMs, compare);
