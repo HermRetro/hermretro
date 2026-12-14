@@ -1,11 +1,63 @@
 // One manual Player 01 comparison. Nothing here can authorize another process or a retry.
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import path from "node:path";
+import { isDeepStrictEqual, promisify } from "node:util";
+import { readBoundedCaptureAsset } from "../../engine/src/device-capture/native-files.js";
+import { nativeStatusSchema } from "../../engine/src/device-capture/native-protocol.js";
 
 const run = promisify(execFile);
 const limitMs = 45 * 60_000;
 const trials = [["paired", 45_000], ["video", 45_000], ["paired", 600_000]];
 const helpers = ["Shipped", "Candidate", "Accelerated"];
+
+// Snapshot the shipped pin once, just like the two build receipts. NativeHelperProcess
+// checks this same executable and digest on every launch, including after the prompts.
+export async function shippedPin(filename) {
+  const manifest = JSON.parse(await readBoundedCaptureAsset(filename, 4096));
+  const file = "chromatic-capture-helper";
+  const sha256 = manifest?.sha256;
+  if (!isDeepStrictEqual(manifest, { protocolVersion: 1, file, sha256 }) ||
+      typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) {
+    throw Error("Invalid Mac capture manifest.");
+  }
+  return { executable: path.join(path.dirname(filename), file), sha256 };
+}
+
+async function checkAccess(name, helper, request, checkProfile) {
+  async function permissions(action, fields) {
+    const state = nativeStatusSchema.parse(await helper.request(action, fields));
+    if (state.connection !== "disconnected" || state.selection || state.recording || state.lastError) {
+      throw Error(name + " is not idle during permission preflight.");
+    }
+    for (const [media, value] of Object.entries(state.permissions)) {
+      if (value !== "authorized" && value !== "not_determined") throw Error(name + " " + media + " access: " + value);
+    }
+    return state.permissions;
+  }
+  let access = await permissions("permission_status");
+  for (const media of ["video", "audio"]) {
+    if (request && access[media] === "not_determined") {
+      await checkProfile();
+      access = await permissions("request_permission", { media });
+    }
+    if (access[media] !== "authorized") throw Error(name + " " + media + " access: " + access[media]);
+  }
+}
+
+// macOS can report access for the current process only. Verify a fresh launch
+// of every helper before asking for the one time-limited recording approval.
+export async function preflightBatch(launch, checkProfile) {
+  for (const request of [true, false]) {
+    for (const name of helpers) {
+      const helper = await launch[name](() => {});
+      try {
+        await checkAccess(name, helper, request, checkProfile);
+      } finally {
+        await helper.close();
+      }
+    }
+  }
+}
 
 export function playerDevice(registry) {
   const entries = [...registry.matchAll(/Chromatic - Player 01@([\da-f]+)\s+<class IOUSBHostDevice, id (0x[\da-f]+),/gi)];
