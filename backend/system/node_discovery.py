@@ -9,14 +9,19 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from . import paths
+from . import host, paths
 
 NODE_REQUIRED_MAJOR = 22
 
 
 def _node_version(path: str) -> tuple[int, ...] | None:
     try:
-        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
+        probe = ["-p", "process.arch + ' ' + process.version"] if host.MACOS else ["--version"]
+        out = subprocess.run([path, *probe], capture_output=True, text=True, timeout=10).stdout.strip()
+        if host.MACOS:
+            arch, _, out = out.partition(" ")
+            if arch != "arm64":
+                return None
     except (OSError, subprocess.SubprocessError):
         return None
     match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", out)
@@ -119,7 +124,7 @@ def find_node() -> dict:
 
 def find_command(name: str) -> str | None:
     """As Node is found: an app started from the Dock or a desktop launcher gets a bare PATH; Apple Silicon Homebrew
-    before Intel's /usr/local."""
+    before /usr/local."""
     found = shutil.which(name)
     if found:
         return found

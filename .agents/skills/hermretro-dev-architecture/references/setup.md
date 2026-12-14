@@ -84,6 +84,9 @@ fingerprint and engine identity are checked. Older gateways receive `sync: false
 }
 ```
 
+On macOS, the machine is always `arm64`, including when Hermes runs under Rosetta. Node.js must run natively.
+Linux supports both `x64` and `arm64`.
+
 Every bool in `plugin.yaml`'s `config_schema` is answered by its key, as this profile's Hermes reads it.
 `flags` names the feature flags that are on, sorted (`backend/system/flags.py`; `page/app/flags.js` lists them);
 `env_flags` the ones `HERMRETRO_FLAGS` turns on, whatever their settings say (Labs shows those On, read-only).

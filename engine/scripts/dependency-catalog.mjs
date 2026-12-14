@@ -60,7 +60,7 @@ export const DEPENDENCY_CATALOG = Object.freeze({
   },
 });
 
-export const SUPPORTED_SETUP_PLATFORMS = Object.freeze(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64"]);
+export const SUPPORTED_SETUP_PLATFORMS = Object.freeze(["darwin-arm64", "linux-arm64", "linux-x64"]);
 
 export const NODE_RELEASES = Object.freeze(
   Object.fromEntries(
@@ -93,7 +93,6 @@ export const UV_RELEASES = Object.freeze({
     "uv-aarch64-apple-darwin.tar.gz",
     "14b459d51ea2e71eeba28c45a268c922bdf8607fc6455e3f40b4e082895d160d",
   ),
-  "darwin-x64": uv("uv-x86_64-apple-darwin.tar.gz", "2a26ea71bbeff1c7e12c2cc40245c96a041deff276bc921e7038e304d5d3e04c"),
   "linux-arm64": uv(
     "uv-aarch64-unknown-linux-gnu.tar.gz",
     "d58030acd26159499ac82f32da12d1b3c12a3a1bfc414232d9082070c03e128d",
@@ -112,7 +111,6 @@ const gbdk = (archive, sha256) => ({
 });
 export const GBDK_RELEASES = Object.freeze({
   "darwin-arm64": gbdk("gbdk-macos-arm64.tar.gz", "289ee60e46c5a2785a21e35533f84a5131ed4a063b21b0dbdedc9a10af15bf78"),
-  "darwin-x64": gbdk("gbdk-macos.tar.gz", "1aa549d12032d8f6509d11923bb28b1a453098f42597feb378e9a42541f8fd89"),
   "linux-arm64": gbdk("gbdk-linux-arm64.tar.gz", "31eb2235f0fdb60163d0b1e9574a022098d6069cd56606a1daca4478a46e0439"),
   "linux-x64": gbdk("gbdk-linux64.tar.gz", "d7857a5f6d135ee4c249043ca26aad9f2ec8ab5d4106d97720d404114f42605c"),
 });
@@ -146,7 +144,7 @@ export function bundledCompiler(target, buildFromSource) {
     source: "Bundled GB Studio CLI and GBVM",
     version: DEPENDENCY_CATALOG.cli.installVersion,
     archive: "gb-studio-4.3.2.tar.gz",
-    bytes: 2814233,
-    sha256: "48c465f090f0a321ec5f45c8174371716449bc5e6a3ac165d984688cf1951d3a",
+    bytes: 2814200,
+    sha256: "0e83b9930af958820aa28de139c7d0446baecfbc93803c88ed42f5ad753f9ad7",
   };
 }

@@ -83,7 +83,7 @@ class NodeArchitecture(unittest.TestCase):
 
     def test_a_matching_or_unknown_node_is_fine(self):
         self.assertTrue(self.report("arm64", ("darwin", "arm64"))["qualified"])
-        self.assertTrue(self.report("x64", None)["qualified"])
+        self.assertTrue(self.report("arm64", None)["qualified"])
 
     def test_apple_silicon_homebrew_is_tried_before_usr_local(self):
         tried = []

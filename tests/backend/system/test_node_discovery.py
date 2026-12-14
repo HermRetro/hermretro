@@ -7,7 +7,24 @@ from unittest import mock
 from backend.system import node_discovery, paths
 
 
+def node_script(version):
+    return f'#!/bin/sh\nif [ "$1" = -p ]; then printf "arm64 "; fi\necho {version}\n'
+
+
 class NodeDiscovery(unittest.TestCase):
+    def test_mac_skips_translated_node_and_uses_native_node(self):
+        with (
+            mock.patch.object(node_discovery.host, "MACOS", True),
+            mock.patch.object(node_discovery, "_candidates", return_value=["translated", "native"]),
+            mock.patch.object(node_discovery, "_node_stamp", return_value=(1,)),
+            mock.patch.object(
+                node_discovery.subprocess,
+                "run",
+                side_effect=[mock.Mock(stdout="x64 v25.1.0"), mock.Mock(stdout="arm64 v24.1.0")],
+            ),
+        ):
+            self.assertEqual(node_discovery.find_node()["path"], "native")
+
     def test_custom_hermes_home_detects_node_installed_or_replaced_while_the_app_is_open(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -30,14 +47,14 @@ class NodeDiscovery(unittest.TestCase):
             ):
                 self.assertFalse(node_discovery.find_node()["ok"])
                 node.parent.mkdir(parents=True)
-                node.write_text("#!/bin/sh\necho v24.1.0\n")
+                node.write_text(node_script("v24.1.0"))
                 node.chmod(0o755)
                 first = node_discovery.find_node()
                 self.assertEqual((first["path"], first["version"], first["ok"]), (str(node), "24.1.0", True))
                 self.assertEqual(node_discovery.find_node(), first)
                 self.assertEqual(probe.call_count, 1, "polling does not run another version probe")
                 replacement = node.with_name("new-node")
-                replacement.write_text("#!/bin/sh\necho v25.9.1\n")
+                replacement.write_text(node_script("v25.9.1"))
                 replacement.chmod(0o755)
                 replacement.replace(node)
                 self.assertEqual(node_discovery.find_node()["version"], "25.9.1")
@@ -49,7 +66,7 @@ class NodeDiscovery(unittest.TestCase):
             base = Path(tmp)
             node = base / ".hermes" / "tools" / "node-99.1.2-linux-x64" / "bin" / "node"
             node.parent.mkdir(parents=True)
-            node.write_text("#!/bin/sh\necho v99.1.2\n")
+            node.write_text(node_script("v99.1.2"))
             node.chmod(0o755)
             env = {
                 "HOME": tmp,
@@ -73,7 +90,7 @@ class NodeDiscovery(unittest.TestCase):
             base = Path(tmp)
             node = base / "setup" / "node" / "v98.7.6" / "bin" / "node"
             node.parent.mkdir(parents=True)
-            node.write_text("#!/bin/sh\necho v98.7.6\n")
+            node.write_text(node_script("v98.7.6"))
             node.chmod(0o755)
             env = {
                 "HOME": tmp,
@@ -98,7 +115,7 @@ class NodeDiscovery(unittest.TestCase):
             stalled, working = Path(tmp) / "shim" / "node", Path(tmp) / "bin" / "node"
             for node, version in ((stalled, "stalls"), (working, "v24.1.0")):
                 node.parent.mkdir()
-                node.write_text(f"#!/bin/sh\necho {version}\n")
+                node.write_text(node_script(version))
                 node.chmod(0o755)
             probed: list[str] = []
 
@@ -119,7 +136,7 @@ class NodeDiscovery(unittest.TestCase):
                 for _ in range(3):
                     self.assertEqual(node_discovery.find_node()["path"], str(working))
                 self.assertEqual(probed.count(str(stalled)), 1, "the failed candidate was probed again at once")
-                stalled.write_text("#!/bin/sh\necho v24.2.0 \n")  # changed: probe it now
+                stalled.write_text(node_script("v24.2.0"))  # changed: probe it now
                 node_discovery.find_node()
                 self.assertEqual(probed.count(str(stalled)), 2)
                 node_discovery.find_node()

@@ -13,9 +13,6 @@ inputs:
   plan:
     description: Fixed decisions and test plan digest for change-aware jobs
     default: ""
-  part:
-    description: This machine's part of the unit tests as K/N, where N machines share them; all of them without it
-    default: ""
 
 runs:
   using: composite
@@ -37,16 +34,13 @@ runs:
       shell: bash
       run: |
         npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository test tools from tools/npm/package-lock.json"; exit 1; }
-    # The unit tests are dealt into processes by each module's recorded time (tools/check/unit_shards.py), which a
-    # fresh checkout does not have: by file size, an Intel runner's processes ended between 115 and 327 seconds.
-    # So a system's times are kept in a cache: each week's first passing run on dev that recorded any saves them
-    # (Python 3.11 records none and deals by another Python's), and a run reads the newest. Only dev and pull
-    # requests into it can read dev's cache: split runs use committed weights when this cache is missing.
+    # Cache per-module times on dev so the local processes share the work evenly.
+    # Python 3.11 uses times from newer Python. A cache miss falls back to file sizes.
     - name: Recorded times' cache key
       id: times
       shell: bash
       env:
-        KIND: unit-times-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.part || 'all' }}-
+        KIND: unit-times-v1-${{ runner.os }}-${{ runner.arch }}-all-
       run: |
         echo "kind=$KIND" >> "$GITHUB_OUTPUT"
         echo "key=$KIND$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
@@ -65,7 +59,6 @@ runs:
       shell: bash
       env:
         CHECKS: ${{ inputs.checks }}
-        PART: ${{ inputs.part }}
         TEST_PLAN: ${{ inputs.plan }}
       run: |
         if [ -n "$TEST_PLAN" ]; then
@@ -73,7 +66,7 @@ runs:
           if [ "$CHECKS" = unit ]; then group=compatibility; fi
           python -I tools/ci/selection.py run "$group"
         else
-          python tools/check.py $CHECKS --strict ${PART:+--unit-part "$PART"}
+          python tools/check.py $CHECKS --strict
         fi
     - if: github.ref == 'refs/heads/dev' && steps.recorded.outputs.cache-hit != 'true' && hashFiles('.dev/unit-times.json') != steps.restored.outputs.times
       continue-on-error: true  # two runs can both be a week's first

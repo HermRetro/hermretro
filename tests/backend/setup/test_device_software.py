@@ -47,7 +47,7 @@ class DeviceSoftware(unittest.TestCase):
             self.assertEqual(
                 self.call(dict(params, reviewed=reviewed_again, acceptVendorTerms=True))["code"], "DOWNLOAD_CHANGED"
             )
-        self.target.return_value = {"target": "darwin-x64"}
+        self.target.return_value = {"target": "linux-x64-gnu"}
         self.assertEqual(self.call(dict(params, acceptVendorTerms=True))["code"], "DOWNLOAD_CHANGED")
         self.download.assert_not_called()
 

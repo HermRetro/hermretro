@@ -33,7 +33,6 @@ _RUST_TARGETS = {
     "linux-x64-gnu": "x86_64-unknown-linux-gnu",
     "linux-arm64-gnu": "aarch64-unknown-linux-gnu",
     "darwin-arm64": "aarch64-apple-darwin",
-    "darwin-x64": "x86_64-apple-darwin",
 }
 
 _RESOLVE = """
@@ -80,6 +79,8 @@ def host_target(node_path: str | None = None) -> dict:
     node_system, node_arch = reported if reported else (host_os.system_name(), host_os.native_arch())
     arch = {"x64": "x64", "arm64": "arm64"}.get(node_arch)
     name = {"linux": "linux", "darwin": "darwin"}.get(node_system)
+    if name == "darwin" and arch != "arm64":
+        return {"target": None, "reason": "The Chromatic CLI requires arm64 Node.js on macOS."}
     if not arch or not name:
         return {"target": None, "reason": f"ModRetro publishes no Chromatic CLI for {system} {machine}."}
     if name == "linux":

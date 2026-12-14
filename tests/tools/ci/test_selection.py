@@ -149,7 +149,7 @@ class Scheduling(unittest.TestCase):
     def test_both_mac_architectures_for_capture_and_uncertainty_without_duplicate_rehearsal(self):
         for name in ("engine/native/capture/macos/manifest.json", "unknown"):
             spec = self.schedule(name)
-            self.assertEqual(spec["mac"], ["macos-latest", "macos-15-intel"])
+            self.assertEqual(spec["mac"], ["macos-latest"])
             self.assertFalse(spec["rehearsal"])
             self.assertTrue(spec["apple"])
         spec = self.schedule("tools/check/impact.py")
@@ -189,7 +189,7 @@ class Scheduling(unittest.TestCase):
             ):
                 spec = selection.schedule(selection.choose("", env), "", env)
                 self.assertEqual(spec["rehearsal"], rehearse)
-                self.assertEqual(len(spec["mac"]), 0 if rehearse else 2)
+                self.assertEqual(len(spec["mac"]), 0 if rehearse else 1)
                 self.assertEqual(spec["parts"], list(impact.PARTS))
                 self.assertTrue(verify.expected("ci", spec, env)["finish"])
                 self.assertFalse(spec["partial"])
@@ -227,7 +227,7 @@ class Scheduling(unittest.TestCase):
         self.assertIn("needs: [gate, finish]", rehearsal)
         self.assertIn("finished: ${{ needs.finish.result == 'success' }}", rehearsal)
         release = (ROOT / ".github/workflows/release.yml").read_text()
-        for job in ("intel", "apple", "sequential", "compatibility", "audit", "intel-unit", "apple-unit", "studio"):
+        for job in ("apple", "compatibility", "audit", "apple-unit", "studio"):
             with self.subTest(job=job):
                 block = release.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
                 self.assertIn("inputs.finished", block)
@@ -241,7 +241,7 @@ class Scheduling(unittest.TestCase):
         spec = selection.schedule(selection.choose("", env), "", env)
         self.assertEqual(spec["hermes"], "full")
         self.assertFalse(spec["partial"])
-        self.assertEqual(len(spec["mac"]), 2)
+        self.assertEqual(spec["mac"], ["macos-latest"])
         self.assertEqual(spec["parts"], list(impact.PARTS))
         with patch.object(impact, "git", return_value=env["BASE_SHA"]):
             selection.bound(env, spec)

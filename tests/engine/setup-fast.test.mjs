@@ -122,7 +122,7 @@ test("every early wheel exactly matches the pinned interpreter and lock", async 
   const packages = parseResolvedRequirements(await read("lock"));
   const catalog = await read("tsv");
   for (const system of ["linux", "darwin"])
-    for (const arch of ["arm64", "x64"])
+    for (const arch of system === "linux" ? ["arm64", "x64"] : ["arm64"])
       for (const minor of ["3.13", "3.14"]) {
         const releases = wheelReleases(catalog, packages, system + "-" + arch, minor);
         assert.equal(releases.length, 5);
@@ -137,6 +137,7 @@ test("every early wheel exactly matches the pinned interpreter and lock", async 
           );
         }
       }
+  assert.equal(wheelReleases(catalog, packages, "darwin-x64", "3.14"), undefined);
   assert.equal(wheelReleases(catalog, packages, "win32-x64", "3.14"), undefined);
   assert.equal(wheelReleases(catalog.replace(/[a-f0-9]{64}/gu, "x"), packages, "linux-x64", "3.14"), undefined);
 });

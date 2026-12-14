@@ -531,7 +531,7 @@ class Rehearsal(unittest.TestCase):
             summary = dict(
                 name="Release ready",
                 conclusion="failure",
-                steps=[dict(name="Compare Intel acceptance IDs", conclusion="failure")],
+                steps=[dict(name="Verify individual jobs", conclusion="failure")],
             )
             with mock.patch.object(release.gate, "jobs", return_value=[job, summary]):
                 self.assertFalse(release.checks.setup_failure(item))

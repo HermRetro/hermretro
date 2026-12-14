@@ -24,7 +24,7 @@ from tests.backend.broker.test_broker_fingerprint import Running, launched
 
 def executable(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/bin/sh\necho v24.1.0\n")
+    path.write_text("#!/bin/sh\nif [ \"$1\" = -p ]; then printf \"arm64 \"; fi\necho v24.1.0\n")
     path.chmod(0o755)
     return path
 
@@ -203,7 +203,7 @@ class AWorkerHoldsItsCopy(unittest.TestCase):
             # The launcher runs dist/server.js in-process, so one Node process holds both leases until exit.
             os.kill(launcher.pid, signal.SIGKILL)
             launcher.wait(10)
-            # The lease goes when the last process's descriptors close. An Intel Mac has been seen to do that a
+            # The lease goes when the last process's descriptors close. macOS can do that a
             # moment after the process group is gone, which is all close() can wait for.
             released = time.monotonic() + 10
             while True:
