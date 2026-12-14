@@ -268,9 +268,10 @@ def attribute_uses(root, path, rel, feature, units, exported):
         for name, alias in imported or []:
             if (unit := f"{target}.{name}".removeprefix("backend.")) in units:
                 aliases[alias or name] = unit
-        if imported is None and asname and (unit := target.removeprefix("backend.")) in units:
-            aliases[asname] = unit
+        if imported is None and (unit := target.removeprefix("backend.")) in units:
+            aliases[asname or target] = unit
         qualified = qualified or (imported is None and not asname)
+    named = set(aliases)
     if qualified:
         aliases.update({f"backend.{unit}": unit for unit in units})
     aliases = {shown: unit for shown, unit in aliases.items() if unit.split(".")[0] not in (*SHARED, feature)}
@@ -279,7 +280,7 @@ def attribute_uses(root, path, rel, feature, units, exported):
         return found
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         shown = dotted(node.value) if isinstance(node, ast.Attribute) else None
-        if shown not in aliases or f"{shown}.{node.attr}" in aliases:
+        if shown not in aliases or f"{shown}.{node.attr}" in named:
             continue
         other = aliases[shown]
         if node.attr not in exported.get(other, set()):
@@ -367,6 +368,9 @@ class Boundaries(unittest.TestCase):
             )
             (copy / "backend" / "hermes" / "planted.py").write_text("from .. import features\n\nfeatures.rpc_files\n")
             (copy / "backend" / "publish" / "planted.py").write_text("from . import gateway\n")
+            (copy / "backend" / "device" / "planted.py").write_text(
+                "import backend.library\n\nbackend.library.gateway.JobError\n"
+            )
             text = report(check(copy))
             for expected in (
                 "import cycle over halves:",
@@ -381,6 +385,7 @@ class Boundaries(unittest.TestCase):
                 "backend/install/gateway/planted.py:10: [front-door] uses backend.catalog.observe,",
                 "backend/install/gateway/planted.py:11: [front-door] uses backend.library.EVENTS,",
                 "backend/publish/planted.py:1: [halves] imports backend.publish.gateway",
+                "backend/device/planted.py:3: [front-door] uses backend.library.gateway,",
                 "__init__.py:1: [front-door] imports backend.benchmark.rpcs",
                 "planted.py:1: [front-door] imports backend.catalog.games",
                 "planted.py:4: [front-door] uses player.server",
