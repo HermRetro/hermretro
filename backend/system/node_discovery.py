@@ -54,24 +54,11 @@ def node_usable(path: str) -> bool:
     return bool(version and version[0] >= NODE_REQUIRED_MAJOR)
 
 
-def _broker_hermes_root() -> Path | None:
-    """Old gateways pass HERMRETRO_HOME but strip HERMES_HOME. Only trust the installed plugin's own root."""
-    plugin = paths.PLUGIN_ROOT  # resolved, even when the studio profile links to another profile's install
-    if plugin.parent.name != "plugins" or plugin.name != paths.PLUGIN_ID:
-        return None
-    owner = plugin.parent.parent
-    root = owner.parents[1] if owner.parent.name == "profiles" else owner
-    home = paths.hermretro_home()
-    if home.name == paths.PLUGIN_ID and home.parent.resolve() == root:
-        return root
-    return None
-
-
 def broker_node(path: str) -> str:
     """An older gateway may pass x64 Node to a newly installed broker."""
     if not host.MACOS or node_usable(path):
         return path
-    found = find_node(hermes_root=_broker_hermes_root())
+    found = find_node(hermes_root=paths.installed_hermes_root())
     if not found["ok"]:
         raise RuntimeError(f"{node_requirement()} is required but was not found.")
     return found["path"]

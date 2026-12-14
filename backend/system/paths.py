@@ -9,6 +9,7 @@ import stat
 from pathlib import Path
 
 from . import hermes_home, safe_io
+from .profiles import STUDIO_PROFILE
 
 PLUGIN_ID = "hermretro"
 PROTOCOL = 2
@@ -47,6 +48,27 @@ ENGINE_MANIFEST = ENGINE_PINS / "manifest.json"
 SOCKET_PATH_LIMIT = 100
 
 
+def _profile_root(home: Path) -> Path:
+    return home.parents[1] if home.parent.name == "profiles" else home
+
+
+def installed_hermes_root() -> Path | None:
+    """Recover the tools location when an older gateway strips HERMES_HOME from the broker environment."""
+    if PLUGIN_ROOT.parent.name != "plugins" or PLUGIN_ROOT.name != PLUGIN_ID:
+        return None
+    # Start from the resolved installation, never a tools directory beside an arbitrary data folder.
+    root = _profile_root(PLUGIN_ROOT.parent.parent)
+    home = hermretro_home()
+    if home.name == PLUGIN_ID and home.parent.resolve() == root:
+        return root
+    # HERMRETRO_HOME can move independently. The studio still links to the installed plugin.
+    studio = root / "profiles" / STUDIO_PROFILE / "plugins" / PLUGIN_ID
+    try:
+        return root if studio.samefile(PLUGIN_ROOT) else None
+    except OSError:
+        return None
+
+
 def _hermes_root() -> Path:
     """The home that holds every profile, even when this process runs in a profile. The fallback (tests, CI, tools
     run outside Hermes) covers the plain cases only; the broker never relies on it: the client hands it
@@ -57,8 +79,7 @@ def _hermes_root() -> Path:
     configured = os.environ.get("HERMES_HOME", "").strip()
     if not configured:
         return Path.home() / ".hermes"
-    home = Path(configured).expanduser()
-    return home.parents[1] if home.parent.name == "profiles" else home
+    return _profile_root(Path(configured).expanduser())
 
 
 def hermretro_home() -> Path:

@@ -36,6 +36,19 @@ class NodeDiscovery(unittest.TestCase):
             for owner in (root, root / "profiles" / "work"):
                 with mock.patch.object(paths, "PLUGIN_ROOT", owner / "plugins" / "hermretro"):
                     self.assertEqual(node_discovery.broker_node(str(translated)), str(native))
+            # Moving the shared data folder leaves the studio profile linked to the same install.
+            installed = root / "plugins" / "hermretro"
+            installed.mkdir(parents=True)
+            studio = root / "profiles" / "hermretro" / "plugins" / "hermretro"
+            studio.parent.mkdir(parents=True)
+            studio.symlink_to(installed, target_is_directory=True)
+            with mock.patch.dict(os.environ, HERMRETRO_HOME=str(home.base / "external")):
+                with mock.patch.object(paths, "PLUGIN_ROOT", installed):
+                    self.assertEqual(node_discovery.broker_node(str(translated)), str(native))
+                other = root / "profiles" / "other" / "plugins" / "hermretro"
+                other.mkdir(parents=True)
+                with mock.patch.object(paths, "PLUGIN_ROOT", other), self.assertRaisesRegex(RuntimeError, "arm64"):
+                    node_discovery.broker_node(str(translated))
             with (
                 mock.patch.object(paths, "PLUGIN_ROOT", home.base / "other" / "plugins" / "hermretro"),
                 self.assertRaisesRegex(RuntimeError, "arm64"),
