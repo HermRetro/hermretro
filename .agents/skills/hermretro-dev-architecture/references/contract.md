@@ -7,7 +7,7 @@ Use the following references for the full request and result shapes.
 
 | Reference | Covers |
 |---|---|
-| [Setup and profile](setup.md) | `first_run`, `status`, `plugin_setting`, `device_software`, `doctor`, `studio_profile` |
+| [Setup and profile](setup.md) | `first_run`, `status`, `plugin_setting`, `device_software`, `recorder`, `doctor`, `studio_profile` |
 | [Maintenance](maintenance.md) | `install`, `remove_tools`, `reset_plan`, `reset`, `releases` and `page_art` |
 | [Games and hardware](installed-games.md) | Downloaded games, delete, install on Chromatic, broker holds, test builds, saves, captures and `chromatic_present_game` |
 | [Benchmark](benchmark.md) | Setup, saved prompts and lineups, running a batch, reading the results and keeping a game |

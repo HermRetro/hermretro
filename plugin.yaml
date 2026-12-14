@@ -21,7 +21,7 @@ config_schema:
     default: false
     label: Chromatic hardware tools
     description: >-
-      Allow device discovery, driver setup, streaming to a connected Chromatic, physical capture and
+      Allow device discovery, driver setup, streaming to a connected Chromatic and
       cartridge flashing. Off by default. Flashing, streaming and driver setup go through Hermes's
       approval prompt; if you have turned Approvals off in Hermes, they run without asking. The Games page's
       Install on Chromatic asks in its own dialog every time.

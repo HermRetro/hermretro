@@ -6,7 +6,7 @@ Browser availability is not a prerequisite for gameplay testing. If the browser
 is missing, locked or unreachable, retain its state and continue with public
 PyBoy `chromatic_emulator_run`, `chromatic_emulator_step` and `chromatic_emulator_observe` on the intended exact
 ROM. Follow [headless fallback](../../rom-debugging/references/stepped-playtesting.md#when-browser-play-is-unavailable)
-for setup and retained evidence; browser UI/annotation and physical capture
+for setup and retained evidence; browser UI and annotations
 still require their own checks.
 
 For new or iterated projects, build with `chromatic_rom_build` early and after each
@@ -17,7 +17,7 @@ resolve unknown outcomes before updating. Do not arbitrarily reload or autoplay.
 
 After a confirmed close, the same plugin instance tries its last port again and uses another free port if it is occupied. The reopened view always gets a new private URL; old links are invalid. This does not discover, adopt, or stop other listeners.
 
-Reuse or close preview, emulator and capture sessions as [browser previews](../SKILL.md#browser-previews) says.
+Reuse or close preview and emulator sessions as [browser previews](../SKILL.md#browser-previews) says.
 
 Saved states, captures and timed recordings are on [preview states and recording](preview-states-and-recording.md);
 what a preview result proves and frame annotation on [preview evidence and annotation](preview-evidence-and-annotation.md).
@@ -102,4 +102,4 @@ reload. An explicit access refusal must not be bypassed through another caller.
 
 ## Open a ready view
 
-Hermes manages project selection and preparation before opening a view. For game preview, select or create the requested project, prepare missing build dependencies, and wait for a successful preview result before opening its URL. Never open an empty setup placeholder or ask the user to repeat the same request through an in-view button. For physical capture, select the project used to store its captures first; a compiled game is not required to watch the connected device. Keep the current working view if a replacement cannot open. Real access failures and unresolved operations remain explicit and must not be silently retried.
+Hermes manages project selection and preparation before opening a view. For game preview, select or create the requested project, prepare missing build dependencies, and wait for a successful preview result before opening its URL. Never open an empty setup placeholder or ask the user to repeat the same request through an in-view button. Keep the current working view if a replacement cannot open. Real access failures and unresolved operations remain explicit and must not be silently retried.

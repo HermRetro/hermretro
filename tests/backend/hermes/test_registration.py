@@ -49,6 +49,7 @@ class Recorder:
         self.profile_name = profile
         self.calls = {"tool": [], "skill": [], "rpc": [], "hook": [], "section": []}
         self.given = {kind: [] for kind in self.calls}
+        self.checks = {}
 
     def get_config(self, _key, default=None):
         return default
@@ -57,7 +58,9 @@ class Recorder:
         self.calls[kind].append(name)
         self.given[kind].append((name, detail))
 
-    def register_tool(self, name, toolset=None, emoji=None, handler=None, **_kwargs):
+    def register_tool(self, name, toolset=None, emoji=None, handler=None, check_fn=None, **_kwargs):
+        if check_fn:
+            self.checks[name] = check_fn
         self._note("tool", name, handler)
 
     def register_skill(self, name, path, *, description=""):
@@ -109,6 +112,21 @@ class Registration(unittest.TestCase):
         # Collection (one name, every callback chained in order) is tested by tests/backend/hermes/test_declare.py.
         self.assertEqual(calls["section"], ["hermretro.guide"])
         self.assertIn("status", calls["rpc"])
+
+    def test_only_verified_recorders_offer_the_physical_tool(self):
+        ctx = self.recorded("hermretro")
+        check = ctx.checks["chromatic_device_capture"]
+        self.assertEqual(len(ctx.checks), 1)
+        recorder = plugin_module(self.plugin, "backend.toolchain.recorder")
+        with mock.patch.object(recorder, "selected", return_value=None) as selected:
+            self.assertFalse(check())
+            ctx.get_config = lambda *args: True
+            handler = dict(ctx.given["tool"])["chromatic_device_capture"]
+            self.assertFalse(json.loads(handler({"action": "connect"}))["dispatched"])
+            selected.return_value = {"version": "1.0.0"}
+            self.assertTrue(check())
+            selected.return_value = None
+            self.assertFalse(check())
 
     def test_what_hermes_runs_is_usable(self):
         """Hermes stores each handler and calls it later, resolves skill_view by the registered name, runs every hook

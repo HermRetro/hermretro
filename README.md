@@ -44,9 +44,13 @@ hermretro needs Hermes 1.0 or later.
   Agent requests for writes, streaming and driver setup still use Hermes approvals unless those are off.
   Firmware and activation stay in [ModRetro’s own Updater](https://support.modretro.com/en_us/chromatic-codex-edition-quickstart-guide-By1iOlcMg).
   ModRetro publishes its
-  device software for macOS and for Linux on x64 and ARM64 (glibc 2.39 or newer). Capturing a real Chromatic's
-  video works on macOS only: Linux device capture says it is unavailable. The hardware tools have not been tested on
+  device software for macOS and for Linux on x64 and ARM64 (glibc 2.39 or newer). The hardware tools have not been tested on
   a device yet.
+- **Optional physical recording.** Options → External manages [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder)
+  on macOS 13 or newer. No release is approved yet. An explicit install downloads a pinned universal
+  ZIP from the official GitHub release to HermRetro’s cache, verifies the archive and executable,
+  checks macOS signing and runs a version check. The engine starts the helper for physical capture.
+  Camera and paired USB audio access require separate authorization. Uninstall keeps saved media.
 
 ### The studio profile
 

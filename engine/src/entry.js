@@ -20,6 +20,7 @@ import { registerEmulatorSmokeTools } from "./tool-domains/emulator-smoke.js";
 import { registerPlaytestTools } from "./tool-domains/playtest.js";
 import { registerTilemapTools } from "./tool-domains/tilemap.js";
 import { WebPreviewService } from "./preview/web-preview.js";
+import { installedRecorder } from "./device/native-capture-launch.js";
 import { NativeDeviceCaptureService } from "./device/native-device-capture.js";
 import { enginePath } from "./engine-root.js";
 import { EmulatorSession } from "./emulator/emulator-session.js";
@@ -79,7 +80,7 @@ function createGbStudioServer(options = {}) {
   });
   const deviceCapture = new NativeDeviceCaptureService({
     ...options.deviceCapture,
-    helperManifest: enginePath("native/capture/macos/manifest.json"),
+    recorder: installedRecorder(enginePath("."), process.env.HERMRETRO_RECORDER_SHA256),
     linuxHelperManifest: enginePath("native/capture/linux/manifest.json"),
     deviceAssetsRoot: DEVICE_ASSETS,
     assetsRoot: enginePath("src/"),
@@ -102,7 +103,7 @@ function createGbStudioServer(options = {}) {
     { name: SERVER_NAME, title: SERVER_TITLE, version: SERVER_VERSION },
     {
       instructions:
-        "Use project_create_blank for a blank game or project_create for a sample. Select the project before editing. In Hermes, show a successful playable build to the user early with chromatic_present_game (the hermretro emulator beside the chat); if the user cannot see that emulator, open studio.playerUrl from its result with desktop_preview, never web_preview URLs. Defer updates that could interrupt human play, saves or recordings; resolve unknown outcomes first. Do not arbitrarily reload or autoplay. Continue gameplay headlessly with public PyBoy emulator_run on the intended exact ROM, then emulator_step and emulator_observe; use emulator_review for retained evidence. Browser access is not a prerequisite for gameplay checks. If PyBoy is missing, follow the setup skill for the emulator component within existing authorization. Keep denials and uncertain actions scoped; never replay them. Native gameplay does not verify browser UI, annotations or physical capture. Use device_capture to watch physical play beside the chat in Hermes Desktop; emulator controls cannot drive hardware. Inspect the exact ROM before an approved device action. Close only temporary sessions you own when no longer needed, preserving user play and recordings.",
+        "Use project_create_blank for a blank game or project_create for a sample. Select the project before editing. In Hermes, show a successful playable build to the user early with chromatic_present_game (the hermretro emulator beside the chat); if the user cannot see that emulator, open studio.playerUrl from its result with desktop_preview, never web_preview URLs. Defer updates that could interrupt human play, saves or recordings; resolve unknown outcomes first. Do not arbitrarily reload or autoplay. Continue gameplay headlessly with public PyBoy emulator_run on the intended exact ROM, then emulator_step and emulator_observe; use emulator_review for retained evidence. Browser access is not a prerequisite for gameplay checks. If PyBoy is missing, follow the setup skill for the emulator component within existing authorization. Keep denials and uncertain actions scoped; never replay them. Native gameplay does not verify browser UI or annotations. Inspect the exact ROM before an approved device action. Close only temporary sessions you own when no longer needed, preserving user play and recordings.",
     },
   );
   async function readySelection() {

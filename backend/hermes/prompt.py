@@ -12,7 +12,7 @@ SECTIONS = (("hermretro.guide", workflow.SYSTEM_PROMPT_SECTION, {"position": "af
 # checkout changing only a label still signals a reload. The registration test checks every entry page.
 SKILL_DESCRIPTIONS = {
     "c-game-development": "Build and edit C games using GBDK and gbdk.json.",
-    "deployment": "Discover, capture, stream and flash a Chromatic.",
+    "deployment": "Discover, stream and flash a Chromatic.",
     "game-development": "Build and edit GB Studio games. Find HermRetro tools.",
     "game-planning": "Plan games, review stages and define acceptance tests.",
     "hermretro-game-uploading": "Export locally or publish a game to GitHub.",

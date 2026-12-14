@@ -17,7 +17,7 @@ export async function shippedPin(filename) {
   const file = "chromatic-capture-helper";
   const sha256 = manifest?.sha256;
   if (!isDeepStrictEqual(manifest, { protocolVersion: 1, file, sha256 }) ||
-      typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) {
+      sha256 !== "5f9ed0e95ccefd318207ff12ce7a2fd7523a8d3f0578b548f8c2c2ab441d19a7") {
     throw Error("Invalid Mac capture manifest.");
   }
   return { executable: path.join(path.dirname(filename), file), sha256 };

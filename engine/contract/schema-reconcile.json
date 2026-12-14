@@ -1,6 +1,6 @@
 {
   "pinned_file": "engine/contract/tools.json",
-  "pinned_file_sha256": "64f401e3fe0fe9d8ffeaaadd523fccf6b43b60943e0547c9d56e43813ce378db",
+  "pinned_file_sha256": "d64276f843155095b1aabfe9eaec7c56af482d657ca6aabb6cce799463752387",
   "pinned_tools_canonical_sha256": "f4dfa2de1b665719a7643e7ee572aa326ceb648f3e0c360883061abe31aa1d59",
   "live_tools_canonical_sha256": "f4dfa2de1b665719a7643e7ee572aa326ceb648f3e0c360883061abe31aa1d59",
   "live_server_info": {

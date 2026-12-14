@@ -238,14 +238,18 @@ test("a session closes when its project is no longer selected", async (t) => {
   await s.check("deselected");
 });
 
-test("a helper that cannot start on this system is reported, and the session stays open", async (t) => {
-  const reports = {};
+test("with no recorder, neither the tool nor a direct preview route can open a session", async (t) => {
   for (const platform of ["win32", "darwin", "linux"]) {
-    const { service, projectRoot, normalize } = await captureService(t, { platform, helperFactory: undefined });
-    await service.open(projectRoot, 1);
-    reports[platform] = JSON.parse(normalize({ availability: service.availability(), list: await service.control("list_devices") }));
+    const { service, projectRoot } = await captureService(t, { platform, helperFactory: undefined });
+    assert.equal(service.availability().supported, false);
+    await assert.rejects(service.open(projectRoot, 1), /Not found/);
+    const host = "127.0.0.1:8123";
+    const response = { setHeader() {}, end() {} };
+    await service.servePreview({ headers: { host }, rawHeaders: ["Host", host], method: "GET" },
+      response, projectRoot, 1, "status", "http://" + host);
+    assert.equal(response.statusCode, 404);
+    assert.equal(service.busy, false);
   }
-  await matches("helpers", `${JSON.stringify(reports, null, 2)}\n`);
 });
 
 test("Linux capture is supported only where the build has this architecture's helper, executable, not its manifest alone", async (t) => {

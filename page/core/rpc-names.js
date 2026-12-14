@@ -56,6 +56,7 @@ export const RPC_NAMES = Object.freeze({
   player: `plugin.${ID}.player`,
   plugin_setting: `plugin.${ID}.plugin_setting`,
   presentations: `plugin.${ID}.presentations`,
+  recorder: `plugin.${ID}.recorder`,
   releases: `plugin.${ID}.releases`,
   remove_tools: `plugin.${ID}.remove_tools`,
   reset: `plugin.${ID}.reset`,
@@ -117,6 +118,7 @@ export const RPC_PAGE_ART = RPC_NAMES.page_art // backend/setup/rpcs.py
 export const RPC_PLAYER = RPC_NAMES.player // backend/player/rpcs.py
 export const RPC_PLUGIN_SETTING = RPC_NAMES.plugin_setting // backend/setup/rpcs.py
 export const RPC_PRESENTATIONS = RPC_NAMES.presentations // backend/library/gateway/rpcs.py
+export const RPC_RECORDER = RPC_NAMES.recorder // backend/setup/recorder_rpcs.py
 export const RPC_RELEASES = RPC_NAMES.releases // backend/setup/rpcs.py
 export const RPC_REMOVE_TOOLS = RPC_NAMES.remove_tools // backend/setup/rpcs.py
 export const RPC_RESET = RPC_NAMES.reset // backend/setup/reset/rpcs.py

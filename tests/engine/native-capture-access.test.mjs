@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { installedRecorder, launchNativeHelper } from "../../engine/src/device/native-capture-launch.js";
 import { preflightBatch, shippedPin } from "../../tools/engine/compare_capture.batch.mjs";
 
 const names = ["Shipped", "Candidate", "Accelerated"];
@@ -76,14 +77,34 @@ test("the shipped pin survives a manifest change and refuses other helper paths"
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "hr-pin-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const filename = path.join(root, "manifest.json");
-  const manifest = { protocolVersion: 1, file: "chromatic-capture-helper", sha256: "a".repeat(64) };
+  const manifest = { protocolVersion: 1, file: "chromatic-capture-helper", sha256: "5f9ed0e95ccefd318207ff12ce7a2fd7523a8d3f0578b548f8c2c2ab441d19a7" };
   const write = (extra) => writeFile(filename, JSON.stringify({ ...manifest, ...extra }));
   await write({});
   const pin = await shippedPin(filename);
   await write({ sha256: "b".repeat(64) });
   assert.deepEqual(pin, { executable: path.join(root, manifest.file), sha256: manifest.sha256 });
-  for (const change of [{ file: "../other" }, { sha256: "bad" }, { protocolVersion: 2 }, { extra: true }]) {
+  for (const change of [{ file: "../other" }, { sha256: "b".repeat(64) }, { sha256: "bad" }, { protocolVersion: 2 }, { extra: true }]) {
     await write(change);
     await assert.rejects(shippedPin(filename), /manifest/);
   }
+});
+
+test("a leased worker selects only an approved recorder under its dependency root", async (t) => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "hr-release-")));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const runtime = path.join(root, "engine-runtime-fixture");
+  const folder = path.join(runtime, "native/capture/macos");
+  await mkdir(folder, { recursive: true });
+  const digest = "d".repeat(64);
+  const write = protocolVersion => writeFile(path.join(folder, "recorder.json"),
+    JSON.stringify({ releases: [{ protocolVersion, executableSHA256: digest }] }));
+  await write(1);
+  assert.equal(installedRecorder(runtime, undefined), undefined);
+  assert.equal(installedRecorder(runtime, "a".repeat(64)), undefined);
+  assert.deepEqual(installedRecorder(runtime, digest), {
+    executable: path.join(root, "engine-recorder/hermretro-recorder"), sha256: digest,
+  });
+  await write(2);
+  assert.equal(installedRecorder(runtime, digest), undefined);
+  await assert.rejects(launchNativeHelper({ platform: "darwin" }), /unavailable/);
 });

@@ -63,7 +63,7 @@ class Impact(unittest.TestCase):
         self.assertIsNone(page.page)
         self.assertEqual(page.engine, [])
         self.assertNotIn("macos", page.jobs)
-        capture = self.choice("engine/native/capture/macos/manifest.json", "engine/contract/manifest.json")
+        capture = self.choice("engine/native/capture/macos/recorder.json", "engine/contract/manifest.json")
         self.assertIn("macos", capture.jobs)
         self.assertIn("tests/engine/native-capture-session.test.mjs", capture.engine)
         self.assertEqual(capture.parts, [])
@@ -90,7 +90,7 @@ class Impact(unittest.TestCase):
             "tests/engine/native-replay.test.mjs",
         }
         for path in (
-            "engine/native/capture/macos/manifest.json",
+            "engine/native/capture/macos/recorder.json",
             "tests/engine/native-capture-session.test.mjs",
             "tools/engine/replay_capture.mjs",
             "tests/engine/native-replay.test.mjs",
@@ -101,7 +101,7 @@ class Impact(unittest.TestCase):
                 self.assertEqual(set(choice.engine), consumer)
         self.assertTrue(consumer <= set(impact.select(self.root, set(), self.files, "capture").engine))
         self.files.remove("tests/engine/native-replay.test.mjs")
-        self.assertEqual(self.choice("engine/native/capture/macos/manifest.json").areas, ["full"])
+        self.assertEqual(self.choice("engine/native/capture/macos/recorder.json").areas, ["full"])
 
     def test_every_engine_module_change_checks_paths_and_cycles(self):
         for folder in ("build", "device-capture", "emulator", "recording"):
@@ -205,7 +205,7 @@ class Impact(unittest.TestCase):
         self.write("engine/src/emulator/new.js", "await import(target)")
         self.assertEqual(self.choice("engine/src/emulator/new.js").areas, ["full"])
         self.files.remove("tests/engine/native-capture-session.test.mjs")
-        self.assertEqual(self.choice("engine/native/capture/macos/manifest.json").areas, ["full"])
+        self.assertEqual(self.choice("engine/native/capture/macos/recorder.json").areas, ["full"])
 
     def test_reverse_import_widens_engine_and_python_tests(self):
         self.write("engine/src/emulator/play.js")

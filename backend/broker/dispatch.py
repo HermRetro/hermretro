@@ -110,6 +110,8 @@ class CallDispatcher:
                 "Chromatic hardware tools are turned off. The user can turn them on in "
                 "Settings > Plugins > hermretro (hardware_enabled). Do not retry until they do.",
             )
+        if tool == "device_capture" and not toolchain.recorder.available():
+            raise Denied("UNKNOWN_TOOL", "Tool unavailable.")
         with broker.lanes.lock:
             lane = broker.lanes.lane_for(owner, create=not delegated)
             if lane is None:

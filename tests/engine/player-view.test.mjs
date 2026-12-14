@@ -97,10 +97,6 @@ test("each of the view's setters shows its state", async (t) => {
   read("two keyboard hints");
   view.setKeyboardHints([]);
   read("no keyboard hints");
-  view.setDeviceUnavailable("Device capture is not available here.");
-  read("the device unavailable");
-  view.setDeviceUnavailable(undefined);
-  read("the device available");
   const status = document.querySelector(".cgv-status");
   view.show("Saved.");
   read("a message");

@@ -10,6 +10,7 @@ import { deviceSoftware } from '#areas/setup/index.js'
 import { scaleLabel, SCALES } from '#shared/player/scale.js'
 import { LINKS, revealOrCopy } from '#shared/ui/links.js'
 import { GAME_TAB } from './game.js'
+import { EXTERNAL_TAB } from './external.jsx'
 import { useHermesSetting } from './hermes-setting.js'
 import { actionRow, choiceRow } from './rows.js'
 import { STUDIO_TAB } from './studio.js'
@@ -113,4 +114,4 @@ function useLabsRows({ studio }) {
 
 const LABS_TAB = { id: 'labs', label: 'Labs', useRows: useLabsRows }
 
-export const OPTION_TABS = [GAME_TAB, PLAYER_TAB, LOOK_TAB, CHROMATIC_TAB, STUDIO_TAB, LABS_TAB]
+export const OPTION_TABS = [GAME_TAB, PLAYER_TAB, LOOK_TAB, CHROMATIC_TAB, EXTERNAL_TAB, STUDIO_TAB, LABS_TAB]

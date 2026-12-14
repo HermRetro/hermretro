@@ -147,6 +147,13 @@ profile under the studio name. Returns
 `HERMES_COMMAND_FAILED`. Repairs leave provider settings and accounts in place. Concurrent calls in the same
 process share the result. A profile created outside setup without ownership evidence returns `NAME_TAKEN`.
 
+## recorder
+
+Studio profile only. `status`, `verify` and `prepare` return the local plan with state and installed and
+preferred release pins where available. `install` (also update or repair) and `remove` take the exact
+`reviewed` plan. They reject a changed offer or an in-use copy and leave hardware settings alone.
+The conditional tool uses Hermes's `check_fn`. The broker and engine enforce availability independently.
+
 ## device_software
 
 Desktop, studio profile only. `{ action: "prepare" }` returns `{ ok, hardware_enabled, download }`.

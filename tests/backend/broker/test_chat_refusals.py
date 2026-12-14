@@ -16,6 +16,12 @@ HARDWARE_TOOLS = ("device", "setup", "flash", "play", "device_capture")
 
 
 class HardwareOff(shared.Base):
+    def test_missing_recorder_is_refused_even_with_hardware_enabled(self):
+        with mock.patch("backend.toolchain.recorder.available", return_value=False):
+            self.refused("UNKNOWN_TOOL", "chat", "device_capture", hardware_enabled=True)
+        self.assertEqual(self.started, [])
+        self.assertEqual(self.broker.lanes.by_owner, {})
+
     def test_every_hardware_tool_is_refused_before_a_worker_or_a_lane_exists(self):
         for tool in HARDWARE_TOOLS:
             for policy in ({}, {"hardware_enabled": False}):

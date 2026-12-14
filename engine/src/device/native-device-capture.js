@@ -38,7 +38,7 @@ export class NativeDeviceCaptureService {
   }
   availability() {
     const platform = this.options.platform ?? process.platform;
-    return platform === "darwin" ||
+    return (platform === "darwin" && this.options.recorder) ||
       (platform === "linux" && linuxHelperPresent(this.options.linuxHelperManifest)) ||
       this.options.helperFactory
       ? { supported: true }
@@ -89,6 +89,7 @@ export class NativeDeviceCaptureService {
       throw new HttpError(409, "This capture session no longer belongs to the selected project.");
   }
   async open(projectRoot, generation, diagnosticTrace) {
+    if (!this.availability().supported) throw new HttpError(404, "Not found.");
     if (this.disposed || this.opening) throw new Error("Capture service is closed or already opening.");
     if (this.active) {
       const a = this.active;

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .. import build, catalog, library, runs
 from ..system import paths, profiles
+from ..toolchain import recorder
 from . import api as hermes_api, chat_state, contracts, results
 
 # try_connect is used by the feature modules as host.try_connect, so a test's patch here reaches them.
@@ -280,6 +281,8 @@ def make_tool_handler(ctx, tool: dict):
                 "live_player": bool(ctx.get_config("live_player", True)),
             }
             args = args if isinstance(args, dict) else {}
+            if original == "device_capture" and policy["hardware_enabled"] and not recorder.available():
+                return json.dumps({"error": "Tool unavailable.", "code": "UNKNOWN_TOOL", "dispatched": False})
             if original == "scene_apply" and "operationsPath" in args:
                 # The broker reads an operations file only from the project or this profile's scratch folder.
                 scratch = hermes_api.scratch_dir()
@@ -439,7 +442,9 @@ def make_pre_tool_call(ctx):
             return None  # disabled hardware is refused by the broker; nothing to approve
         args = args or {}
         if tool_name == "chromatic_device_capture":
-            return _capture_approval(args)
+            if not recorder.available():
+                return {"action": "block", "message": "Tool unavailable."}
+            return capture_approval(args)
         if tool_name == "chromatic_flash":
             message = (
                 "Write a ROM to the cartridge in the connected Chromatic. Existing cartridge game data is "
@@ -466,7 +471,7 @@ def make_pre_tool_call(ctx):
     return pre_tool_call
 
 
-def _capture_approval(args):
+def capture_approval(args):
     """Watching or recording the device writes nothing to it, but still asks every time. A fresh rule key keeps
     Hermes's session and permanent approval choices from covering a later capture."""
     action = args.get("action")
