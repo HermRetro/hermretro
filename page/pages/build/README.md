@@ -1,13 +1,14 @@
 # Build
 
-**Shows:** one game, one conversation with the agent (`build-page.js`): the game switcher in the header, the
-transcript (`transcript/`), the message box (`composer/`), the game playing inside the reply (`player/`), the
-art popup (`viewer/`), the image cache (`assets/`) and the `platformer` background behind New Game (`page/backgrounds/platformer/`, shown with `jsx(Background, { id: 'platformer' })`) with the shelf of games being worked on standing on its floor (`cart-shelf.js`) and the form as frosted glass over it (`build.css.js`). `chat/` holds the conversations, the gateway events
-and the actions. While the hermretro profile is missing it shows `studio-needed.js` instead (the choice is the page's
+**Shows:** one game, one conversation with the agent (`build-page.js`): the game switcher, the Builds menu and
+Contributions in the header (`header/`), the transcript (`transcript/`), the message box (`composer/`), the game playing
+inside the reply (`player/`), the art popup (`viewer/`), the image cache (`assets/`), a helper's chat beside the
+conversation (`helper-panel/`) and the `platformer` background behind New Game (`page/backgrounds/platformer/`, shown with `jsx(Background, { id: 'platformer' })`) with the shelf of games being worked on standing on its floor (`new-game/cart-shelf.js`) and the form as frosted glass over it (`new-game/`, styled in `build.css.js`). `chat/` holds the conversations, the gateway events,
+the actions and the hook that ties the selected game to its conversation (`chat/use-build-conversation.js`). While the hermretro profile is missing it shows `studio-needed.js` instead (the choice is the page's
 `Page`, `build-entry.js`). Descriptor: `index.js` (padding `build`, no footer, its stylesheet last). Its games are the `games` RPC's game
 objects ([the game object](../../../.agents/skills/hermretro-dev-architecture/references/game-data.md#the-game-object)). A game's conversation is
 `BUILD_CHATS.get()[game.session.storedId]` (`chat/store.js`, inside this page); its `busy` is true while a turn runs.
-If the library read fails, the page shows the error and keeps the current selection (`selection.js`) and any cached
+If the library read fails, the page shows the error and keeps the current selection (`chat/selection.js`) and any cached
 games or conversations. The page also keeps a selected game listed as unavailable by the shelf. A successful
 read confirming removal returns the page to New Game.
 
@@ -102,8 +103,8 @@ instead of their steps (approved mockups A1-A4): their faces (each its provider'
 opening to one row per helper (one helper is just its row) with its title (its goal), one line (what it is doing, its
 result once settled), Working / Finished / Failed / Stopped and its time; hovering one shows its card (model, time,
 latest output). "Waiting on N helpers" with Stop shows while the agent waits on them; a settled group fades until
-hovered. Clicking a helper opens its own chat in a column beside the Build chat (`helper-panel.js`, the `.cs-b`
-grid's second column; its left edge drags or arrow-keys its width, kept in the page's storage for every helper and game, between 320 px and what leaves the chat 420 px, a double-click restoring the default: `helper-width.js`): its task, its steps and replies drawn with the chat's own `StepRow` and `AgentText`, Stop and
+hovered. Clicking a helper opens its own chat in a column beside the Build chat (`helper-panel/helper-panel.js`, the `.cs-b`
+grid's second column; its left edge drags or arrow-keys its width, kept in the page's storage for every helper and game, between 320 px and what leaves the chat 420 px, a double-click restoring the default: `helper-panel/helper-width.js`): its task, its steps and replies drawn with the chat's own `StepRow` and `AgentText`, Stop and
 Back to chat. The gateway's completion message (`display_kind: async_delegation_complete`) opens its turn as a
 "Helper finished" row, from history and live, and never waits as a queued message: a row without a kind (a queued
 one, an old stored one) is read as one only by Hermes's own completion text, and a queued one's turn says by its kind
@@ -116,7 +117,7 @@ what it was.
 | Which helper's panel is open (`BUILD_HELPER_PANEL`: its subagent id, else its origin: the spawn's delegation id or the gateway's id for its call, its task index and goal). `findHelper` resolves it to one row (the row with that id; else the one row of that origin; else none, and the panel closes), so a reconnect or Hermes trimming older history never shows or stops another helper; the row's highlight, the panel, its Stop and the completion row's opener all use that row | `chat/store.js`, `transcript/helpers/helper-groups.js` |
 | A turn's group (each spawn's helpers keyed by its step, oldest spawn first; live state, completions by delegation or unit id, result, refusals; a live helper joins the newest spawn that matches it, by the id a spawn named it with, never a refused task); a spawn nothing is known about keeps its step row | `transcript/helpers/helper-groups.js` |
 | The group, row, card, completion row, waiting line and their words | `transcript/helpers/` (`transcript/transcript.css.js`) |
-| The panel, one per helper: its transcript read again every few seconds while it works (a failed read too; only a Hermes without the read stops it), from the start after a reconnect | `helper-panel.js` (`transcript/transcript.css.js`) |
+| The panel, one per helper: its transcript read again every few seconds while it works (a failed read too; only a Hermes without the read stops it), from the start after a reconnect | `helper-panel/helper-panel.js` (`transcript/transcript.css.js`) |
 | Its replies and steps in runs, drawn as the Build chat draws them | `transcript/work-blocks.js` |
 
 Every one of these calls failing (an older Hermes) leaves today's step row and no panel transcript.
@@ -164,23 +165,23 @@ are tiles. A piece opens the art popup on it, an animation on that state (the op
 
 | Part | File | Classes |
 |---|---|---|
-| The game's title and the game switcher (its menu of games, the library view, the right-click menu, and the "N needs you" / "N working" / new-reply marks for other games) | `switcher.js` `BuildSwitcher` (`switcherEntries` gives its rows) | `.cs-b-sw*`, `.cs-b-ctx`, `.cs-b-needs`, `.cs-b-others`, `.cs-b-otherdot` |
-| The status pill (working, up to date, edited since a build, failed, outcome unknown, no builds yet) | `builds-menu.js` `BuildPill` | `.cs-b-pill*` |
-| The Builds menu (the conversation's builds, Show and Restore) | `builds-menu.js` `BuildsMenu` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
+| The game's title and the game switcher (its menu of games, the library view, the right-click menu, and the "N needs you" / "N working" / new-reply marks for other games) | `header/switcher.js` `BuildSwitcher` (`switcherEntries` gives its rows) | `.cs-b-sw*`, `.cs-b-ctx`, `.cs-b-needs`, `.cs-b-others`, `.cs-b-otherdot` |
+| The status pill (working, up to date, edited since a build, failed, outcome unknown, no builds yet) | `header/builds-menu.js` `BuildPill` | `.cs-b-pill*` |
+| The Builds menu (the conversation's builds, Show and Restore) | `header/builds-menu.js` `BuildsMenu` | `.cs-b-brow*`, `.cs-b-sw-pop.cs-b-builds` |
 
 Their styles are in `build.css.js` (`HEADER_CSS`; narrow-window and reduced-motion changes in
 `BUILD_RESPONSIVE_CSS`); the header row itself, `.cs-b-head`, is in `transcript/transcript.css.js`.
 `build-page.js` is near the size limit (`tests/repo/test_layout.py`: a warning above 400 lines, a failure above 600),
-so a new header part goes in its own file in `page/pages/build/`, with a row in the table above.
+so a new header part goes in its own file in `header/`, with a row in the table above.
 
-`snapshotFor` (`build-snapshots.js`) matches ROM builds using the result's `buildRef`. When the compact
+`snapshotFor` (`header/build-snapshots.js`) matches ROM builds using the result's `buildRef`. When the compact
 transcript omits the result body, it requires the call ID and exact tool-result timestamp confirmed
 by the `builds` RPC for the bound conversation. Compact ROM results without that evidence show an
 unknown outcome. A raw validation error from a single wrapped tool call is paired with that step by
 its outer call ID. Optimistic follow-ups in a running turn share the original request's work and build.
 Legacy snapshots that have no exact match and before-restore backups get their own dated Restore rows.
 The confirmation restores the chosen snapshot by ID.
-`build-restore.js` submits a rebuild after a complete restore. It reports an incomplete restore with
+`header/build-restore.js` submits a rebuild after a complete restore. It reports an incomplete restore with
 the backup ID and reports a failed rebuild submission separately.
 
 ## Adding a tab here
@@ -194,7 +195,7 @@ page's own (`build-entry.js`; the id `chat` is taken by the conversations folder
 
 ## Contributions
 
-For downloaded source, `contributions.jsx` shows current reviews and unread feedback in the game's single
+For downloaded source, `header/contributions.jsx` shows current reviews and unread feedback in the game's single
 transcript. The header opens Contributions with active PRs, local changes, merged History and separately
 closed PRs. The page reads local state on reconnect and after turns. The studio handles GitHub checks and
 recovery even when this page is away. Confirmation and isolated test builds use the shared job tracker.

@@ -3,7 +3,7 @@
 import { jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { Cartridge } from '#areas/games/index.js'
 import { watchSize } from '#shared/ui/watch-size.js'
-import { statusMark } from './switcher.js'
+import { statusMark } from '#pages/build/header/switcher.js'
 
 const SLOT = 126 // one cartridge and its gap, in px
 const MIN_HEIGHT = 560 // a shorter New Game area shows no shelf: the form needs the room

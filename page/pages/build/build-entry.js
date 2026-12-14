@@ -1,7 +1,7 @@
 // Its own file, not index.js, so a tab can import it.
 import { jsx, jsxs, useMemo } from '#sdk'
 import { Background } from '#core/background.js'
-import { BuildNewGame } from './new-game.js'
+import { BuildNewGame } from './new-game/new-game.js'
 import { chatless } from '#core/chat-insert.js'
 import { studioTarget } from '#core/routing.js'
 import { forwardsGameKey } from '#shared/player/bridge.js'

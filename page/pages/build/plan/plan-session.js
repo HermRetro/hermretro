@@ -1,5 +1,5 @@
 import { host, jsx, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
-import { buildRpc } from '#pages/build/binding.js'
+import { buildRpc } from '#pages/build/chat/binding.js'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
 import { LevelCard, PlanTail, ReviewBar, StageCard } from './plan-cards.js'
