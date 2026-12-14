@@ -139,6 +139,18 @@ class PageSummary(unittest.TestCase):
             ["tests/page/pages/build/player/page-build-inline-player.test.mjs", "tests/page/app/page-shell.test.mjs"],
         )
 
+    def test_no_page_tests_fails_before_node_looks_for_tests_everywhere(self):
+        seen = []
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(page, "run", lambda cmd, *_a, **_k: seen.append(cmd)),
+                mock.patch.object(page, "need", lambda tool: tool),
+                mock.patch.object(page, "ROOT", Path(tmp)),
+                self.assertRaisesRegex(AssertionError, "no page tests match"),
+            ):
+                page.check_page(mock.Mock(strict=False))
+        self.assertEqual(seen, [])
+
     @unittest.skipUnless(shutil.which("node"), "node is missing")
     def test_a_live_run_reads_the_same_with_either_reporter(self):
         # Exercise both actual Node reporters without depending on the size of a product scenario.

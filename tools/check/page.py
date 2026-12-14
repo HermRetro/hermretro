@@ -20,6 +20,8 @@ def by_name(files: list[str]) -> list[str]:
 def check_page(args) -> str:
     node = need("node")
     files = by_name(test_files(args, "page", PAGE_TESTS))
+    if not files:
+        raise AssertionError(f"no page tests match {PAGE_TESTS}\nFIX: check PAGE_TESTS in tools/check/page.py")
     result = run([node, *PAGE_COMMAND[:-1], *files])
     output = result.stdout + result.stderr
     if "were not found" in output and result.returncode and not args.strict:
