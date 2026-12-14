@@ -6,7 +6,6 @@ __pycache__ tests the code that was there before. -B and PYTHONDONTWRITEBYTECODE
 check also gives its run a fresh, empty PYTHONPYCACHEPREFIX, so no earlier .pyc is ever read.
 """
 
-import argparse
 import os
 import py_compile
 import shutil
@@ -21,12 +20,12 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from check import cli, unit
+from check import unit
 import importlib.util
 import re
 
 PROBE = ["-c", "import probe; print(probe.WORD)"]
-WHOLE = SimpleNamespace(unit_part=None)
+WHOLE = SimpleNamespace()
 OK = "Ran 1 test in 0.001s\n\nOK\n"
 
 
@@ -77,14 +76,6 @@ class UnitCheckBytecodeTests(unittest.TestCase):
             "tools/check.py's unit run wrote bytecode\n"
             "FIX: run [sys.executable, '-B', '-m', 'unittest', ...] with PYTHONDONTWRITEBYTECODE=1 in its env",
         )
-
-
-class UnitPartTests(unittest.TestCase):
-    def test_a_part_is_a_machine_s_number_out_of_how_many_share_the_run(self):
-        self.assertEqual(cli.unit_part("2/3"), (2, 3))
-        for text in ("0/2", "3/2", "2", "a/b", "1/0", "-1/2", ""):
-            with self.subTest(text=text), self.assertRaises(argparse.ArgumentTypeError):
-                cli.unit_part(text)
 
 
 class UnitCheckHomeTests(unittest.TestCase):

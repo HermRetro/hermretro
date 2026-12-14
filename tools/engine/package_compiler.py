@@ -28,10 +28,7 @@ INPUTS = [
     # compileData and legacy migration copy missing project assets from the gbhtml template.
     *("appData/templates/gbhtml/assets/" + name for name in ("ui", "sgb", "fonts", "emotes")),
     "buildTools/dependencies.lock",
-    *(
-        "buildTools/" + target + "/tools_version"
-        for target in ("linux-x64", "linux-arm64", "darwin-arm64", "darwin-x64")
-    ),
+    *("buildTools/" + target + "/tools_version" for target in ("linux-x64", "linux-arm64", "darwin-arm64")),
     *(
         "appData/engine/gbvm/" + item
         for item in (

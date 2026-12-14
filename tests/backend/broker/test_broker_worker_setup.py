@@ -24,23 +24,22 @@ from tests.backend.broker.test_broker_fingerprint import Running, launched
 
 def executable(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/bin/sh\necho v24.1.0\n")
+    path.write_text("#!/bin/sh\nif [ \"$1\" = -p ]; then printf \"arm64 \"; fi\necho v24.1.0\n")
     path.chmod(0o755)
     return path
 
 
 class StaleWorkerSetup(unittest.TestCase):
     def setUp(self):
-        self.base = Path(tempfile.mkdtemp(prefix="hw-", dir="/tmp")).resolve()  # short: socket paths are capped
-        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
-        self.state = self.base / "run"
-        self.state.mkdir(mode=0o700)
+        home = isolated_home(self)
+        self.base = home.base
+        self.state = home.runtime
         self.old_node = executable(self.base / "node-24.0.0" / "bin" / "node")
         self.new_node = executable(self.base / "node-24.1.0" / "bin" / "node")
         self.found = {"ok": True, "path": str(self.new_node)}
         self.temp_broken = False
         for patch in (
-            mock.patch.dict(os.environ, {"HERMRETRO_HOME": str(self.base / "home"), "TMPDIR": str(self.base)}),
+            mock.patch.dict(os.environ, {"TMPDIR": str(self.base)}),
             mock.patch.object(engine_check, "verify_engine", lambda: {"verified": True}),
             mock.patch.object(node_discovery, "find_node", lambda: self.found),
             mock.patch.object(lifecycle, "RETIRE_RECHECK", 0.05),
@@ -83,6 +82,15 @@ class StaleWorkerSetup(unittest.TestCase):
             self.assertEqual(len(self.started), 1, "the broker of the deleted Node was kept")
             self.assertEqual(connection.hello["node"], str(self.new_node))
         self.assertTrue(old.stopped.wait(5))
+
+    def test_an_idle_broker_whose_node_was_replaced_by_x64_is_retired(self):
+        with mock.patch.object(node_discovery.host_os, "MACOS", True):
+            old = self.start(self.old_node)
+            self.assertTrue(node_discovery.node_usable(str(self.old_node)))
+            self.old_node.write_text("#!/bin/sh\necho x64 v24.1.0\n")
+            with self.connect() as connection:
+                self.assertEqual(connection.hello["node"], str(self.new_node))
+            self.assertTrue(old.stopped.wait(5))
 
     def test_a_broker_whose_node_is_still_installed_is_kept(self):
         old = self.start(self.old_node)  # an older Node still on disk works: no reason to replace it
@@ -203,7 +211,7 @@ class AWorkerHoldsItsCopy(unittest.TestCase):
             # The launcher runs dist/server.js in-process, so one Node process holds both leases until exit.
             os.kill(launcher.pid, signal.SIGKILL)
             launcher.wait(10)
-            # The lease goes when the last process's descriptors close. An Intel Mac has been seen to do that a
+            # The lease goes when the last process's descriptors close. macOS can do that a
             # moment after the process group is gone, which is all close() can wait for.
             released = time.monotonic() + 10
             while True:

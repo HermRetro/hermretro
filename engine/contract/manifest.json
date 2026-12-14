@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 364,
  "symlink_count": 0,
- "total_bytes": 33713916,
+ "total_bytes": 33712708,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "e576e7244dae0cac2786d555ff7d2a1664d4770ee456f9ac42017c13fd822bc4",
+ "aggregate_sha256": "89cbf760b73c3cf2afedd87275ec443a98811aa2de977038404779ab56db9d45",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1882451,
+   "size": 1882659,
    "mode": "0o644",
-   "sha256": "da0badcf1aa08ce0db2f78183163da8f198def5075d230dc21d796468af75fa9"
+   "sha256": "f8ad31a8925ee6959116a9ee9e1c9e5583ed9566eb9595cc6a5043f1c51953e5"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -442,9 +442,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 14881,
+   "size": 14908,
    "mode": "0o644",
-   "sha256": "3568e8555eacdcb66099efdbde974b6dcf2a7fc5b844ef760379108b2d979b58"
+   "sha256": "cb56fb0b0715f1295f12e56f99933bc9ac971a49320cd12dc927011de83538f2"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -498,9 +498,9 @@
   {
    "path": "scripts/chromatic-runtime.mjs",
    "type": "file",
-   "size": 14828,
+   "size": 14443,
    "mode": "0o644",
-   "sha256": "7ab06d252d4e575646bf0510f1ba28577d314ebda210c0c5b034c1200a096b88"
+   "sha256": "f61ed6a5f8e90935bd061859d71a348bbbfd2a8a43b69101d49f4547e0a0589c"
   },
   {
    "path": "scripts/chromatic.mjs",
@@ -512,9 +512,9 @@
   {
    "path": "scripts/dependency-catalog.mjs",
    "type": "file",
-   "size": 5658,
+   "size": 5412,
    "mode": "0o644",
-   "sha256": "3a0b65d08622f863d75226917f6cf47b6f4a758d113ad8c9cf11f833e9a8229c"
+   "sha256": "79c5d8c336085372e433eb15cc2e1780f18c51f2a960f22bcfc064f0178baa85"
   },
   {
    "path": "scripts/dependency-doctor.mjs",
@@ -533,9 +533,9 @@
   {
    "path": "scripts/emulator-wheels.tsv",
    "type": "file",
-   "size": 6745,
+   "size": 5182,
    "mode": "0o644",
-   "sha256": "49db6f0ea046cd4e9f5671e320b24d2602a6c7af58fd1d7559a82ca306134161"
+   "sha256": "441e50d2ff2545e1ea9de74912337d02215d1391e487ef5e141a348b355a583c"
   },
   {
    "path": "scripts/emulator_worker/__init__.py",
@@ -596,9 +596,9 @@
   {
    "path": "scripts/node-releases.tsv",
    "type": "file",
-   "size": 814,
+   "size": 621,
    "mode": "0o644",
-   "sha256": "8c9d9938167510252cd31e04bb8be14dc5be529112671aa72999a0f6cc5a0c2e"
+   "sha256": "2eddd29bcfa3efd95e6f2b071e16f02a006b0c2de52d8192386bc91c21187dde"
   },
   {
    "path": "scripts/python-runtime.mjs",
@@ -673,9 +673,9 @@
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 47468,
+   "size": 48119,
    "mode": "0o644",
-   "sha256": "794e0d94d08c8d7879528df875871a3e086808a9f8d0c43e67654de03fe9268c"
+   "sha256": "559ad8b23738c84c274430ad001caec02a899b7b3e6487cf2bc2dfc4f24cadb7"
   },
   {
    "path": "scripts/start-mcp.mjs",
@@ -1205,9 +1205,9 @@
   {
    "path": "src/device/native-capture-launch.js",
    "type": "file",
-   "size": 2507,
+   "size": 2774,
    "mode": "0o644",
-   "sha256": "e973423d5fb27c9129a59a4567d634d80d18bdab5c518fb285e5bcfec8e8de42"
+   "sha256": "8b983ba097c24cfd9c708eecb5afcb83cd673cb15294ab1b1b3c85443406821f"
   },
   {
    "path": "src/device/native-capture-poll.js",
@@ -1254,9 +1254,9 @@
   {
    "path": "src/device/native-device-capture.js",
    "type": "file",
-   "size": 22874,
+   "size": 22916,
    "mode": "0o644",
-   "sha256": "a793428d4352e18ceac89b08fd9adbe6f5fde7c21a6122855d07940a3609c12a"
+   "sha256": "cd234e7c2d983f48dbbaf55f7aec79f6e9f22fcada694fd187122120eeb74f16"
   },
   {
    "path": "src/device-capture/device-picker.js",
@@ -2178,9 +2178,9 @@
   {
    "path": "src/tool-domains/web.js",
    "type": "file",
-   "size": 22036,
+   "size": 22053,
    "mode": "0o644",
-   "sha256": "e724f47dae5100c21675b97e6be14ee3e6e2120b0d96ef18848a2e046dc83a2b"
+   "sha256": "c30f850c4cc84bd159cfa25ed987356a9dfa40482aae9d3328860ead2bbab11b"
   },
   {
    "path": "src/tool-domains/world-schemas.js",
@@ -2570,9 +2570,9 @@
   {
    "path": "third-party/gb-studio/gb-studio-4.3.2.tar.gz",
    "type": "file",
-   "size": 2814233,
+   "size": 2814200,
    "mode": "0o644",
-   "sha256": "48c465f090f0a321ec5f45c8174371716449bc5e6a3ac165d984688cf1951d3a"
+   "sha256": "0e83b9930af958820aa28de139c7d0446baecfbc93803c88ed42f5ad753f9ad7"
   }
  ]
 }

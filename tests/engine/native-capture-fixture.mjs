@@ -34,6 +34,7 @@ export async function captureService(t, { platform = "linux", ...options } = {})
   let selected = true;
   const service = new NativeDeviceCaptureService({
     platform,
+    arch: platform === "darwin" ? "arm64" : process.arch,
     assetsRoot: path.join(REPOSITORY, "engine/src"),
     deviceAssetsRoot: path.join(REPOSITORY, "player/skins"),
     isSelected: (root, generation) => selected && root === projectRoot && generation === 1,

@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from .. import toolchain
-from ..system import host_os, paths
+from ..system import host_os, node_discovery, paths
 from .broker import Broker
 from .engine import sanitized_environment
 from .lane import Denied
@@ -59,8 +59,9 @@ class Handler(socketserver.StreamRequestHandler):
                             "plugin_root": str(paths.PLUGIN_ROOT),
                             "engine": broker.engine_check,
                             # What every new worker inherits, so a client can replace an idle broker whose
-                            # Node was removed or whose temporary folder cannot work (read now, not at start).
+                            # Node or temporary folder no longer works.
                             "node": broker.node,
+                            "node_ok": node_discovery.node_usable(broker.node),
                             "install_start_deadline": True,
                             "install_start_monotonic": True,
                             "temp_ok": host_os.engine_temp_ready(sanitized_environment()),
@@ -124,7 +125,7 @@ def main() -> int:
         print("election lost: another broker holds this state directory", file=sys.stderr)
         return 3  # before any worker, socket or token is touched
 
-    broker = Broker(state_dir, args.node)
+    broker = Broker(state_dir, node_discovery.broker_node(args.node))
     socket_path = state_dir / "broker.sock"
     socket_path.unlink(missing_ok=True)  # safe: we hold the election lock
     old_umask = os.umask(0o177)

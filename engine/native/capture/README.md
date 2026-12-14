@@ -2,7 +2,7 @@
 
 ## macOS
 
-`macos/chromatic-capture-helper` is a universal arm64/x86_64 executable for macOS 13 or later. The plugin verifies `macos/manifest.json` before spawning it with `--stdio`. Camera/microphone access uses normal macOS permissions, requested only after the user enables device capture in Connection settings. The browser is display-only.
+`macos/chromatic-capture-helper` is a universal arm64/x86_64 executable for macOS 13 or later. HermRetro runs it only on Apple Silicon. The plugin verifies `macos/manifest.json` before spawning it with `--stdio`. Camera/microphone access uses normal macOS permissions, requested only after the user enables device capture in Connection settings. The browser is display-only.
 
 The helper is built from ModRetro's `source/native-capture.swift` with system frameworks; it contains no FFmpeg or third-party codecs. That source and its build script are in ModRetro's source repository, which is not public; the engine ships the verified binary only. Never run a build automatically at plugin startup.
 
@@ -82,7 +82,7 @@ the files and temporary profile. Keep recordings local.
 
 Check the decoded frame rate, resolution, audio channels, audio end offset, drops and preview gaps.
 Compare callback-to-publication timing only when both helpers report it. Connection acknowledgement
-can precede the first frame. Repeat paired and silent runs across Apple Silicon and Intel, including
+can precede the first frame. Repeat paired and silent runs on Apple Silicon, including
 the 600-second limit, unplug and reconnect, permission denial and sleep. A single short run or
 matching binary digests cannot establish readiness to switch.
 

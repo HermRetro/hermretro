@@ -39,7 +39,7 @@ def compose(state: dict, highlights: str, actions: str, limitations: str, testin
     if not highlights:
         selected = (groups["feat"] + groups["fix"])[:4]
         highlights = "\n".join("- " + title.split(": ", 1)[-1] for title in selected) or "Maintenance release."
-    compat = f"Hermes `{state['requires']}` on Linux and macOS (Apple Silicon and Intel)."
+    compat = f"Hermes `{state['requires']}` on Linux (x64 and arm64) and macOS (Apple Silicon)."
     if state["requires"] != state["previous_requires"]:
         actions = f"Update Hermes to meet `{state['requires']}` before installing.\n{actions}".strip()
     if state["rc"]:

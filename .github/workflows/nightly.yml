@@ -1,5 +1,5 @@
-# Every night: hermretro against the newest Hermes (main), and the real-engine tier and the unit tests on Linux, Apple
-# Silicon and Intel macOS. GitHub runs a schedule from the default branch's (main's) copy of this file, so the schedule
+# Every night: hermretro against the newest Hermes (main), and the real-engine tier and the unit tests on Linux and
+# Apple Silicon. GitHub runs a schedule from the default branch's (main's) copy of this file, so the schedule
 # only dispatches the night on dev (nightly=true): the night then runs dev's copy of this workflow on dev's code.
 
 name: Nightly
@@ -89,7 +89,7 @@ jobs:
     uses: ./.github/workflows/integration.yml
     with:
       ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
-      systems: '["ubuntu-latest", "macos-latest", "macos-15-intel"]'
+      systems: '["ubuntu-latest", "macos-latest"]'
       # Sunday proves the pinned downloads still exist; routine runs use the same acceptance with a warm cache.
       restore: ${{ !inputs.cold }}
 
@@ -147,23 +147,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.nightly && github.ref == 'refs/heads/dev'
     uses: ./.github/workflows/advisories.yml
 
-  # An Intel runner takes about three times as long as an Apple Silicon one, and twice that on a slow one, so two
-  # of them share its unit tests (tools/check/unit_shards.py deals the parts); the engine tests run beside the first.
   unit-macos:
-    name: Unit tests (${{ matrix.os }}${{ matrix.part && format(' {0}', matrix.part) || '' }}, Python 3.14${{ !matrix.checks && ', with the engine tests' || '' }})
-    runs-on: ${{ matrix.os }}
+    name: Unit and engine tests (macos-latest, Python 3.14)
+    runs-on: macos-latest
     if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-          - os: macos-15-intel
-            part: 1/2
-          - os: macos-15-intel
-            part: 2/2
-            checks: unit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,32 +160,6 @@ jobs:
       - uses: ./.github/actions/unit
         with:
           python: "3.14"
-          checks: ${{ matrix.checks || 'unit engine' }}
-          part: ${{ matrix.part }}
-
-  benchmark:
-    name: Intel compiler experiment
-    if: github.event_name == 'workflow_dispatch' && inputs.cold
-    runs-on: macos-15-intel
-    timeout-minutes: 40
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: ./.github/actions/toolchain
-        with:
-          restore: "false"
-      - name: Compare cold compiler concurrency
-        timeout-minutes: 15
-        run: python tools/ci/compiler_benchmark.py
 
   report:
     name: Report the night
@@ -230,7 +192,7 @@ jobs:
           # incomplete, but not passed.
           asked=true
           cancelled=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.conclusion == "cancelled" and .name != "Intel compiler experiment" and (.name | endswith("Performance report") | not)) | .name') || asked=false
+            --jq '.jobs[] | select(.conclusion == "cancelled" and (.name | endswith("Performance report") | not)) | .name') || asked=false
           if [ "$FAILED" = true ]; then
             since=""
             if [ "$NIGHT" = true ]; then

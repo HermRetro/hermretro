@@ -24,7 +24,6 @@ body:
         - Linux x64
         - Linux arm64
         - macOS Apple Silicon
-        - macOS Intel
     validations:
       required: true
   - type: input

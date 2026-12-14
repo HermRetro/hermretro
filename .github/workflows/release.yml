@@ -28,37 +28,17 @@ jobs:
       baseline: ${{ steps.refs.outputs.baseline }}
       hermes: ${{ steps.refs.outputs.hermes }}
       apple: ${{ steps.refs.outputs.apple }}
-      compare: ${{ steps.comparison.outputs.compare }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.finished && github.event.pull_request.base.sha || github.sha }}
           fetch-depth: 0
-      - id: comparison
-        if: github.event_name == 'pull_request'
-        env:
-          FORK: ${{ inputs.finished }}
-        run: |
-          if [ "$FORK" = true ]; then
-            echo "compare=true" >> "$GITHUB_OUTPUT"
-          else
-            python3 tools/ci/changes.py --compare release HEAD^1 HEAD >> "$GITHUB_OUTPUT"
-          fi
       - id: refs
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/release_gate.py revisions | tee -a "$GITHUB_OUTPUT"
-
-  intel:
-    name: Intel
-    uses: ./.github/workflows/integration.yml
-    with:
-      finished: ${{ inputs.finished == true }}
-      systems: '["macos-15-intel"]'
-      qualification: true
-      parts: '["repeat", "author", "compiler+play"]'
 
   apple:
     name: Apple
@@ -66,27 +46,7 @@ jobs:
     with:
       finished: ${{ inputs.finished == true }}
       systems: '["macos-latest"]'
-
-  intel-unit:
-    name: Intel unit ${{ matrix.part }}
-    runs-on: macos-15-intel
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ["1/2", "2/2"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: ${{ inputs.finished && 2 || 1 }}
-      - if: inputs.finished
-        uses: ./.github/actions/finished
-      - uses: ./.github/actions/unit
-        with:
-          python: "3.14"
-          checks: ${{ matrix.part == '1/2' && 'unit engine' || 'unit' }}
-          part: ${{ matrix.part }}
+      qualification: true
 
   apple-unit:
     name: Apple unit and engine
@@ -149,18 +109,9 @@ jobs:
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
           "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio
 
-  sequential:
-    name: Sequential comparison
-    needs: revisions
-    if: needs.revisions.outputs.compare == 'true'
-    uses: ./.github/workflows/integration.yml
-    with:
-      finished: ${{ inputs.finished == true }}
-      systems: '["macos-15-intel"]'
-
   ready:
     name: Release ready
-    needs: [revisions, intel, apple, intel-unit, apple-unit, compatibility, audit, studio, sequential]
+    needs: [revisions, apple, apple-unit, compatibility, audit, studio]
     if: always()
     permissions:
       contents: read
@@ -177,21 +128,6 @@ jobs:
         run: |
           echo "FIX: inspect the failed qualification jobs before retrying"
           exit 1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.revisions.outputs.compare == 'true'
-        with:
-          pattern: coverage-macos-15-intel-*
-      - name: Fetch the tested acceptance manifest as data
-        if: inputs.finished && needs.revisions.outputs.compare == 'true'
-        run: |
-          git fetch --no-tags --depth=1 origin "$GITHUB_SHA" || { echo "FIX: fetch the tested merge for the acceptance ID comparison"; exit 1; }
-      - name: Compare Intel acceptance IDs
-        if: needs.revisions.outputs.compare == 'true'
-        run: python3 tools/ci/coverage_ids.py macos-15-intel repeat author compiler+play
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FORK_MERGE: ${{ inputs.finished }}
-          JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify individual jobs
         shell: bash
         env:
@@ -202,7 +138,7 @@ jobs:
         run: python3 tools/ci/release_gate.py ready | tee -a "$GITHUB_STEP_SUMMARY"
 
   performance:
-    needs: [revisions, intel, apple, intel-unit, apple-unit, compatibility, audit, studio, sequential]
+    needs: [revisions, apple, apple-unit, compatibility, audit, studio]
     if: always() && github.event_name == 'push'
     permissions:
       contents: read

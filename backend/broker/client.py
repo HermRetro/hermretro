@@ -316,10 +316,11 @@ def try_connect(state_dir: Path, *, deadline: float | None = None) -> tuple[Brok
 
 
 def _workers_cannot_start(hello: dict, node: str) -> bool:
-    """The broker's Node was removed (a versioned install replaced at another path), or its temporary folder
+    """The broker's Node was removed or became incompatible, or its temporary folder
     cannot work while the one a new broker would inherit (spawn_broker passes TMPDIR) can."""
     theirs = hello.get("node")
-    if theirs and theirs != node and not node_discovery.node_usable(theirs):
+    # Only the broker probes its executable. Never run a path received over the socket.
+    if theirs and theirs != node and hello.get("node_ok") is False:
         return True
     return hello.get("temp_ok") is False and host_os.engine_temp_ready({"TMPDIR": os.environ.get("TMPDIR", "")})
 
@@ -335,7 +336,7 @@ def ensure_broker(state_dir: Path | None = None, wait: float = 20.0, *, deadline
     node = node_discovery.find_node()
     if not node.get("ok"):
         raise BrokerUnavailable(
-            f"Node.js {node_discovery.NODE_REQUIRED_MAJOR} or newer is required but was not found"
+            f"{node_discovery.node_requirement()} is required but was not found"
             + (f" (found {node['version']})" if node.get("version") else "")
             + "."
         )

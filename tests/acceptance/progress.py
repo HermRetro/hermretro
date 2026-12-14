@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import json
 import os
-import platform
-import statistics
 import sys
 import threading
 import time
-from collections import deque
 from pathlib import Path
 
 from tests.acceptance.fixture import structured
@@ -52,15 +49,10 @@ class Progress:
         self.start = time.monotonic()
         self.lock = threading.Lock()
         self.number = 0
-        self.samples = deque(maxlen=7)
-        self.intel = (
-            os.getenv("GITHUB_ACTIONS") == "true" and sys.platform == "darwin" and platform.machine() == "x86_64"
-        )
         self.part = "startup"
         self.emit(
             "start",
             cpus=os.cpu_count(),
-            intel=self.intel,
             attempt=os.getenv("GITHUB_RUN_ATTEMPT", "local"),
         )
 
@@ -80,12 +72,6 @@ class Progress:
             if os.getenv("GITHUB_ACTIONS") == "true":
                 print(line, file=sys.stderr, flush=True)
 
-    def limit(self):
-        # Fresh runner, fresh calibration. A hot rebuild is a poor predictor of a cold compile.
-        if len(self.samples) < 3:
-            return 240_000
-        return max(180_000, min(300_000, round(3 * statistics.median(self.samples))))
-
     def observe(self, call):
         def measured(client, owner, tool, arguments=None, *args, **kwargs):
             preview = tool == "web_preview" and (arguments or {}).get("action", "open") == "open"
@@ -93,13 +79,9 @@ class Progress:
                 return call(client, owner, tool, arguments, *args, **kwargs)
             options = dict(arguments or {})
             explicit = "timeoutMs" in options
-            # The compiler group builds C projects. The standalone C check supplies sourcePath.
-            adaptive = self.intel and not explicit and self.part != "compiler" and "sourcePath" not in options
             with self.lock:
                 self.number += 1
                 number = self.number
-                if adaptive:
-                    options["timeoutMs"] = self.limit()
             self.emit(
                 "compile",
                 number=number,
@@ -133,15 +115,6 @@ class Progress:
                     stale=player.get("stale") is True,
                     direct=player.get("mode") == "direct",
                 )
-            if (
-                player is None
-                and adaptive
-                and cold
-                and status == "success"
-                and os.getenv("GITHUB_RUN_ATTEMPT", "1") == "1"
-            ):
-                with self.lock:
-                    self.samples.append(milliseconds)
             self.emit(
                 "result",
                 number=number,

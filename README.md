@@ -94,7 +94,7 @@ Updates are supported from the newest release only; after updating from an older
 | Annotations from the player (Ask Hermes) | Built; not yet verified with a live agent |
 | Hardware (discover, stream, capture, flash) | Off by default, behind a setting and Hermes's approval prompt (the Games page's Install on Chromatic: its own confirm dialog). Not tested on a device |
 
-Tested so far on Linux x64 (including the Desktop install above); macOS (Apple Silicon and Intel) runs the unit tests and a real broker in CI.
+Tested so far on Linux x64 (including the Desktop install above); macOS (Apple Silicon) runs the unit tests and a real broker in CI.
 
 ## How it is built
 
@@ -135,9 +135,11 @@ Tested so far on Linux x64 (including the Desktop install above); macOS (Apple S
 
 ## Supported systems
 
-Linux and macOS, on Apple Silicon (arm64) and Intel (x64), with the same features on both. Windows is not
-supported: there the plugin loads nothing and `hermes plugins list` says why. On a Mac, run the Apple Silicon
-build of Hermes; under Rosetta everything works but builds are slower.
+hermretro supports Linux (x64 and arm64) and macOS on Apple Silicon. Use the native arm64 builds of
+Hermes and Node.js on Mac. On Intel Macs and Windows, the plugin stays unloaded and
+`hermes plugins list` explains why.
+The [last release for Intel Macs](https://github.com/ThePickle31/hermretro/tree/278ed26abbe425fcf986f38ff4f344e58b59b8c2)
+remains available.
 
 ## Where your games and downloads live
 

@@ -2,7 +2,7 @@
 
     python tools/ci/changes.py OLD NEW     prints engine=true or engine=false for $GITHUB_OUTPUT
     python tools/ci/changes.py --hermes OLD NEW     prints hermes=scan, hermes=install or hermes=full
-    python tools/ci/changes.py --compare ci|release OLD NEW     prints compare=true or compare=false
+    python tools/ci/changes.py --compare OLD NEW     prints compare=true or compare=false
 
 A change to plugin.yaml's `version:` line alone does not need the run: the engine run only records the value, its
 parsing is tested by the unit tests (tests/repo/test_version.py) and a changed fingerprint by the update job's check.
@@ -21,7 +21,7 @@ ENGINE = re.compile(
     r"|\.github/(workflows|actions)/|profile/)"
 )
 # Each parallel job already checks its IDs against the manifest. Repeat the entire suite when
-# the grouping, execution or evidence changes. Each workflow defines its own matrix.
+# the grouping, execution or evidence changes.
 COMPARISON = {
     "tests/acceptance/broker_acceptance.py",
     "tests/acceptance/fixture.py",
@@ -34,6 +34,7 @@ COMPARISON = {
     "tools/check/impact.py",
     "tools/ci/coverage_ids.py",
     ".github/workflows/integration.yml",
+    ".github/workflows/ci.yml",
 }
 # The same line tools/releasing/versions.py changes (VERSION_LINE there).
 VERSION_LINE = re.compile(r"^version:[ \t]*[\"']?([^\"'\s#]+)[\"']?.*$")
@@ -106,25 +107,21 @@ def hermes_checks(old: str, new: str) -> str:
     return "install" if page else "scan"
 
 
-def needs_comparison(workflow: str, names: list[str]) -> bool:
-    paths = COMPARISON | {f".github/workflows/{workflow}.yml"}
-    if workflow == "release":
-        # Only Intel carries adaptive timeout samples across acceptance groups.
-        paths.update({"tools/ci/release_gate.py", "tests/acceptance/progress.py"})
-    return not paths.isdisjoint(names)
+def needs_comparison(names: list[str]) -> bool:
+    return not COMPARISON.isdisjoint(names)
 
 
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "--hermes":
         print(f"hermes={hermes_checks(*argv[1:])}")
         return 0
-    if len(argv) == 4 and argv[0] == "--compare" and argv[1] in ("ci", "release"):
-        compare = needs_comparison(argv[1], changed(argv[2], argv[3]))
+    if len(argv) == 3 and argv[0] == "--compare":
+        compare = needs_comparison(changed(argv[1], argv[2]))
         print(f"compare={'true' if compare else 'false'}")
         return 0
     if len(argv) != 2:
         print(
-            "usage: python tools/ci/changes.py [--hermes | --compare ci|release] OLD NEW\nFIX: pass the two revisions",
+            "usage: python tools/ci/changes.py [--hermes | --compare] OLD NEW\nFIX: pass the two revisions",
             file=sys.stderr,
         )
         return 2

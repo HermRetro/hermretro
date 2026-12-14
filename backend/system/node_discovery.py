@@ -9,14 +9,24 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from . import paths
+from . import host_os, paths
 
 NODE_REQUIRED_MAJOR = 22
 
 
+def node_requirement() -> str:
+    native = "arm64 " if host_os.MACOS else ""
+    return f"{native}Node.js {NODE_REQUIRED_MAJOR} or newer"
+
+
 def _node_version(path: str) -> tuple[int, ...] | None:
     try:
-        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
+        probe = ["-p", "process.arch + ' ' + process.version"] if host_os.MACOS else ["--version"]
+        out = subprocess.run([path, *probe], capture_output=True, text=True, timeout=10).stdout.strip()
+        if host_os.MACOS:
+            arch, _, out = out.partition(" ")
+            if arch != "arm64":
+                return None
     except (OSError, subprocess.SubprocessError):
         return None
     match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", out)
@@ -34,8 +44,24 @@ def _node_stamp(path: str) -> tuple[int, ...] | None:
 
 
 def node_usable(path: str) -> bool:
-    """A broker's Node can be removed under it."""
-    return _node_stamp(path) is not None
+    """A broker's Node can be removed or replaced with a translated executable."""
+    stamp = _node_stamp(path)
+    if stamp is None:
+        return False
+    if not host_os.MACOS:
+        return True
+    version = _installed_node_version(path, stamp)
+    return bool(version and version[0] >= NODE_REQUIRED_MAJOR)
+
+
+def broker_node(path: str) -> str:
+    """An older gateway may pass x64 Node to a newly installed broker."""
+    if not host_os.MACOS or node_usable(path):
+        return path
+    found = find_node(hermes_root=paths.installed_hermes_root())
+    if not found["ok"]:
+        raise RuntimeError(f"{node_requirement()} is required but was not found.")
+    return found["path"]
 
 
 class _UnverifiedNode(Exception):
@@ -69,7 +95,7 @@ def _installed_node_version(path: str, stamp: tuple[int, ...]) -> tuple[int, ...
     return version
 
 
-def _candidates():
+def _candidates(hermes_root: Path | None):
     override = os.environ.get("HERMRETRO_NODE")
     if override:
         yield override
@@ -81,7 +107,8 @@ def _candidates():
         yield from map(str, sorted(managed.glob("**/bin/node"), reverse=True))
     home = Path.home()
     # Desktop launched from Finder may not have the shell's PATH.
-    for store in dict.fromkeys((paths._hermes_root() / "tools", home / ".hermes" / "tools")):
+    root = hermes_root or paths._hermes_root()
+    for store in dict.fromkeys((root / "tools", home / ".hermes" / "tools")):
         yield from map(str, sorted(store.glob("node-*/bin/node"), reverse=True))
     yield str(home / ".local/bin/node")
     yield "/opt/homebrew/bin/node"
@@ -90,11 +117,11 @@ def _candidates():
     yield from map(str, sorted((home / ".nvm/versions/node").glob("*/bin/node"), reverse=True))
 
 
-def find_node() -> dict:
+def find_node(*, hermes_root: Path | None = None) -> dict:
     """Check the first usable Node before walking the fallback installation directories."""
     seen = set()
     best: dict | None = None
-    for candidate in _candidates():
+    for candidate in _candidates(hermes_root):
         if candidate in seen:
             continue
         seen.add(candidate)
@@ -119,7 +146,7 @@ def find_node() -> dict:
 
 def find_command(name: str) -> str | None:
     """As Node is found: an app started from the Dock or a desktop launcher gets a bare PATH; Apple Silicon Homebrew
-    before Intel's /usr/local."""
+    before /usr/local."""
     found = shutil.which(name)
     if found:
         return found

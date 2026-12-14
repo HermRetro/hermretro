@@ -22,7 +22,7 @@ test("plans select the bundled compiler on Linux and macOS and preserve standalo
   const root = await folder(t);
   const args = ["plan", "--components", "build", "--root", root];
   const detect = async () => ({ roots: {}, components: [{ id: "cli", status: "ready" }] });
-  for (const target of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"]) {
+  for (const target of ["linux-x64", "linux-arm64", "darwin-arm64"]) {
     const [platform, arch] = target.split("-");
     const plan = async (...flags) => (await runSetup([...args, ...flags], { detect, platform, arch }))
       .components.find((item) => item.id === "cli");
@@ -34,6 +34,9 @@ test("plans select the bundled compiler on Linux and macOS and preserve standalo
     assert.equal(explicit.action, "rebuild-from-source");
     assert.deepEqual(explicit.sources, Object.values(SOURCE_RELEASES));
   }
+  const intel = await runSetup(args, { detect, platform: "darwin", arch: "x64" });
+  assert.equal(intel.supported, false);
+  assert.equal(intel.canApply, false);
   await assert.rejects(runSetup(["doctor", "--build-from-source"]), { code: "SETUP_USAGE" });
 });
 

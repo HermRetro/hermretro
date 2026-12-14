@@ -20,7 +20,7 @@ import performance
 import toolchain_cache
 
 
-def job(name="Intel unit 1/2", status="success", start="00:01:00", end="00:02:00"):
+def job(name="Apple unit and engine", status="success", start="00:01:00", end="00:02:00"):
     return dict(
         id=1,
         name=name,
@@ -36,8 +36,8 @@ def job(name="Intel unit 1/2", status="success", start="00:01:00", end="00:02:00
 class Rehearsal(unittest.TestCase):
     def test_retry_copied_jobs_and_a_real_recovery(self):
         original = job()
-        failure = job("Intel / acceptance", "failure")
-        retry = job("Intel / acceptance", start="00:05:00", end="00:30:00")
+        failure = job("Apple / acceptance", "failure")
+        retry = job("Apple / acceptance", start="00:05:00", end="00:30:00")
         copied = dict(original, id=30, created_at="2026-01-01T00:03:00Z")
         rows = performance.executions({1: [original, failure], 2: [copied, retry]})
         self.assertEqual([r["status"] for r in rows], ["success", "failure", "recovered"])
@@ -97,12 +97,12 @@ class Rehearsal(unittest.TestCase):
         self.assertIn("&lt;script&gt;", report)
 
     def test_earlier_coverage_requires_the_original_success_on_the_same_sha(self):
-        name = "Intel / Broker acceptance (macos-15-intel, repeat)"
+        name = "Integration / Broker acceptance (ubuntu-latest, repeat)"
         original = job(name)
         copied = dict(original, id=99)
 
         def producer(history):
-            return coverage_ids.producers(history, "macos-15-intel", ["repeat"], "abc")
+            return coverage_ids.producers(history, "ubuntu-latest", ["repeat"], "abc")
 
         self.assertEqual(producer({1: [original], 2: [copied]}), {"repeat": 1})
         self.assertEqual(producer({1: [original], 2: [job(name, start="00:01:10")]}), {"repeat": 2})
@@ -122,7 +122,7 @@ class Rehearsal(unittest.TestCase):
         report = dict(
             run="42",
             sha="abc",
-            platform=["darwin", "x86_64"],
+            platform=["linux", "x86_64"],
             part="repeat",
             attempt=1,
             groups=["repeat"],
@@ -130,7 +130,7 @@ class Rehearsal(unittest.TestCase):
         )
 
         def verify(data):
-            coverage_ids.validate(data, "macos-15-intel", "repeat", 1)
+            coverage_ids.validate(data, "ubuntu-latest", "repeat", 1)
 
         verify(report)
         for changes in (
@@ -150,7 +150,6 @@ class Compile(unittest.TestCase):
     def setUp(self):
         self.root = isolated_home(self).base
         self.log = progress.Progress(self.root)
-        self.log.intel = True
         self.enterContext(patch.dict(os.environ, GITHUB_RUN_ATTEMPT="1"))
 
     def test_prior_output_never_authorizes_a_failed_build(self):
@@ -194,7 +193,7 @@ class Compile(unittest.TestCase):
                         check(suite, client)
                     client.call.assert_called_once_with(OWNER_B, "rom_build", {})
 
-    def test_successful_cold_samples_only_and_explicit_timeouts_win(self):
+    def test_progress_preserves_explicit_and_default_timeouts(self):
         reply = {"success": True, "cached": False, "stderr": "private details", "execution": {"status": "started"}}
         call = Mock(return_value={"result": {"structuredContent": reply}})
         measure = self.log.observe(call)
@@ -205,21 +204,8 @@ class Compile(unittest.TestCase):
 
         self.assertEqual(invoke(timeoutMs=600000), 600000)
         self.assertEqual(invoke(timeoutMs=1000), 1000)
-        with patch.dict(reply, cached=True):
-            self.assertEqual(invoke(), 240000)
         with patch.dict(reply, success=False, diagnostics=[{"code": "BUILD_TIMEOUT"}]):
-            invoke()
-        with patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2"):
-            invoke()
-        self.assertFalse(self.log.samples)
-        for _ in range(3):
-            invoke()
-        self.assertEqual(self.log.limit(), 180000)
-        self.log.samples.extend([80000] * 7)
-        self.assertEqual(self.log.limit(), 240000)
-        self.log.samples.extend([400000] * 4)
-        self.assertEqual(self.log.limit(), 300000)
-        self.log.intel = False
+            self.assertIsNone(invoke())
         self.assertIsNone(invoke())
         self.assertIn("timeout", self.log.path.read_text())
         self.assertNotIn("private details", self.log.path.read_text())
@@ -228,13 +214,12 @@ class Compile(unittest.TestCase):
             "timeout",
         )
 
-    def test_only_preview_opens_take_the_export_limit_and_c_deadlines_stay_fixed(self):
+    def test_preview_and_c_deadlines_stay_fixed(self):
         call = Mock(return_value={"result": {"structuredContent": {"success": True, "cached": True}}})
         measured = self.log.observe(call)
         for options in ({}, {"action": "open"}, {"action": "open", "timeoutMs": 1000}):
             measured(None, None, "web_preview", options)
-            self.assertEqual(call.call_args.args[3]["timeoutMs"], options.get("timeoutMs", 240000))
-        self.assertFalse(self.log.samples)
+            self.assertEqual(call.call_args.args[3], options)
         for action in ("status", "recover", "capture_state"):
             measured(None, None, "web_preview", {"action": action})
             self.assertEqual(call.call_args.args[3], {"action": action})
@@ -248,7 +233,7 @@ class Compile(unittest.TestCase):
             progress.outcome({"execution": {"child": {"stopReason": "output-limit"}}, "exitCode": 2}), "output limit"
         )
 
-    def test_player_failure_is_separate_and_combined_duration_is_never_a_sample(self):
+    def test_player_failure_is_separate_from_native_build(self):
         native = {"success": True, "builder": "gb-studio-cli"}
         player = {"ready": False, "error": "private details", "url": "private URL"}
         call = Mock(return_value={"result": {"structuredContent": native}, "player": player})
@@ -259,7 +244,6 @@ class Compile(unittest.TestCase):
         self.assertEqual(records[-2]["event"], "player")
         self.assertFalse(records[-2]["ready"])
         self.assertNotIn("private", self.log.path.read_text())
-        self.assertFalse(self.log.samples)
 
     def test_corrupt_install_is_never_prepared(self):
         folder = self.root / "hermretro-deps"

@@ -6,8 +6,7 @@ is one the user owns that no one else may write to, reached without following a 
 and a mode (exFAT) has no usable trash. The name is reserved first (``info/<name>.trashinfo``, created exclusively),
 then the path is renamed onto a placeholder made for it, which is all a rename may replace. Only a rename, never a copy.
 
-macOS uses ``NSFileManager`` through ``ctypes``; each ``objc_msgSend`` is cast to its exact signature, the same on
-arm64 and x86_64.
+macOS uses ``NSFileManager`` through ``ctypes``; each ``objc_msgSend`` is cast to its exact signature.
 """
 
 from __future__ import annotations
