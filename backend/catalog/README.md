@@ -34,9 +34,9 @@ describes the game card, the object the page receives and the publishing contrac
   Chromatic cartridge can hold), `backend/library/install/install_steps.py` (the fetch, payload and record steps an install and an update
   share), `install/install_stage.py` (short-lived payloads from inspected links), `backend/library/install/install_update.py` (an update and a go back,
   in order), `install/install_locks.py` (the id and games locks, and
-  the factory reset's pause of them), `backend/library/install/install_swap.py` (the reservation and the change of a game's folder),
+  the factory reset's pause of them), `backend/library/install/install_swap.py` (the change of a game's folder),
   `backend/library/install/install_carry.py` (carrying the user's files), `install/install_previous.py` (the previous version kept for Go back),
-  `install/install_updates.py` (the update check and its cache), `backend/library/game_workers.py` (the broker's hold on the game),
+  `install/install_updates.py` (the update check and its cache), `backend/library/game_workers.py` (the reservation: the broker's hold on the game and its locks),
   `backend/library/jobs.py` (the long changes, run beside their RPC) and `backend/library/install/install_rpcs.py` (the Games page's RPCs for them);
   `backend/library/studio_rpcs.py` is what those studio-only RPCs share.
 - [Delete](../library/README.md#delete): `backend/library/deletion.py` (what each choice moves to the system trash, and its order), `backend/library/delete_records.py` (the
