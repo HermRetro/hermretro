@@ -7,7 +7,7 @@ from unittest import mock
 
 import backend.broker.page_flash as page_flash
 from backend.broker.lane import Denied, Lane
-from backend.catalog import layout
+from backend.game import layout
 from backend.device import device_records
 from tests.backend.broker.page_device import FakeDevice, now_iso
 from tests.backend.broker.page_flash_case import PROFILE, REAL_MONOTONIC, PageFlashCase

@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from ..system import flags
-from ..catalog import ownership, project
+from ..game import ownership, project
 from ..build import plan_stages
 
 __all__ = ["NEW_PROJECT", "kind", "new_game_kind", "plan_in"]

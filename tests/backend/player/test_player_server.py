@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import project
+from backend.game import project
 from backend.library import games
 from backend.library.gateway import rpcs as library_rpcs
 from backend.hermes import host as hermes_host

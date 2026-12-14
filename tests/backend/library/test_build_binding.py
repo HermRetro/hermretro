@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import project
+from backend.game import project
 from backend.library import bindings, games
 from backend.build import plan_stages
 from backend.contributions import hooks as contributions_hooks

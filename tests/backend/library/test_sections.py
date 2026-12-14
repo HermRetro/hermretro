@@ -4,12 +4,12 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import layout
+from backend.game import layout
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
 from backend.player import rpcs as player_rpcs
 from backend.library.bindings import BindingError
-from backend.catalog import play
+from backend.game import play
 from tests.support import make_project
 from tests.support import bind_before, isolated_home, make_installed_game, make_library_game
 

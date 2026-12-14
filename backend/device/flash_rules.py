@@ -20,7 +20,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from ..catalog import cartridge, layout, play, release
+from ..game import cartridge, layout, play, release
 from ..build import pipeline
 
 __all__ = ["advisory", "checked"]

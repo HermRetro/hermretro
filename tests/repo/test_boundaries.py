@@ -4,7 +4,7 @@ A feature lives in backend/<feature>/ and connects to others only through what t
 inside one feature cannot quietly break another:
 
 - A module may import the standard library, its own feature, backend.system and backend.hermes (the shared
-  layers), and another feature only through its front door: ``from .. import catalog`` or
+  layers), and another feature only through its front door: ``from .. import game`` or
   ``from ..library import Registry``, using names in that front door's ``__all__``.
 - Halves: a feature the broker loads keeps what needs Hermes in ``gateway/``, a package with its own front door
   (``from ..library.gateway import JobError``). Its root half never imports a gateway, backend.hermes or the
@@ -341,7 +341,7 @@ class Boundaries(unittest.TestCase):
             shutil.copytree(ROOT / "backend", copy / "backend", ignore=shutil.ignore_patterns("__pycache__"))
             assets = copy / "backend" / "assets" / "planted.py"
             assets.write_text(
-                "from ..catalog.project import json_object\n"
+                "from ..game.project import json_object\n"
                 "from .. import player\n"
                 "from ..system.events import emit, on\n"
                 "player.server\n"
@@ -356,7 +356,7 @@ class Boundaries(unittest.TestCase):
                 "import backend.library as lib\nimport backend.library\n\nlib.games\nbackend.library.games\n"
             )
             (copy / "__init__.py").write_text("from .backend.benchmark.rpcs import resume_deletions\n")
-            (copy / "backend" / "catalog" / "planted.py").write_text("from ..library.gateway import jobs\n")
+            (copy / "backend" / "game" / "planted.py").write_text("from ..library.gateway import jobs\n")
             (copy / "backend" / "install" / "planted.py").write_text(
                 "from ..hermes import host\nfrom ..broker import try_connect\nfrom .gateway import installs\n"
             )
@@ -389,7 +389,7 @@ class Boundaries(unittest.TestCase):
                 "backend/build/planted.py:1: [front-door] imports 'games' from backend.library",
                 "backend/device/planted.py:3: [front-door] uses backend.library.gateway,",
                 "__init__.py:1: [front-door] imports backend.benchmark.rpcs",
-                "planted.py:1: [front-door] imports backend.catalog.project",
+                "planted.py:1: [front-door] imports backend.game.project",
                 "planted.py:4: [front-door] uses player.server",
                 "planted.py:5: [event] emit('assets.not_declared')",
                 "planted.py:6: [event] emits 'library.build_reported', owned by library",

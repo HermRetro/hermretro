@@ -6,7 +6,7 @@ from unittest import mock
 
 from backend.install.gateway import install_carry, install_swap
 from backend.install import install_previous
-from backend.catalog import layout
+from backend.game import layout
 from backend.install.gateway.install_swap import SwapError
 from backend.system import capture_lock, capture_staging
 from tests.backend.install.swap_fixture import FakeRegistry, SwapCase, files_everywhere, tree

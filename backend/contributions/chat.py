@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .. import runs
 from ..publish import publish_github
-from ..catalog import release
+from ..game import release
 from ..hermes import host
 from ..hermes.declare import Tool
 from ..hermes.tool_args import tool_error

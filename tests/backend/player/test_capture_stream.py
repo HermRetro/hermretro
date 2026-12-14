@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import game_id
+from backend.game import game_id
 from backend.player import capture_upload, captures
 from backend.player.server import PlayerServer
 from backend.setup.reset import parts as reset

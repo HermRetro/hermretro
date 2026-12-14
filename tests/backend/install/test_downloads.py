@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import freshness, play, release
+from backend.game import freshness, play, release
 from backend.install import (
     install_build,
     install_github,

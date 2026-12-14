@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import layout, play, project
+from backend.game import layout, play, project
 from backend.build import finish_run, recordings
 from backend.install.install_locks import STATE
 from backend.system import paths

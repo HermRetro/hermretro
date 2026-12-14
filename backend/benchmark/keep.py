@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ..system import paths
 from ..install import install_check, install_locks
-from ..catalog import game_project_file, layout
+from ..game import game_project_file, layout
 from ..library import Registry
 
 MAX_DEPTH = 24

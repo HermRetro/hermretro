@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..catalog import descriptors, freshness, game_card, layout, play, release
+from ..game import descriptors, freshness, game_card, layout, play, release
 from .install_locks import STATE
 
 __all__ = ["restorable", "shown", "slot_folder", "slot_record"]

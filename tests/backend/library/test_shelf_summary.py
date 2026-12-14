@@ -4,10 +4,10 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from backend.hermes import host
-from backend.catalog import game_card, game_cover, layout, licence, play, release, shelf_reads
+from backend.game import game_card, game_cover, layout, licence, play, release, shelf_reads
 from backend.library.gateway import jobs, rpcs
 from backend.install import install_build
-from backend.catalog.project import game_id
+from backend.game.project import game_id
 from backend.system import paths
 from tests.support import FakeBrokerClient, isolated_home, make_installed_game, make_library_game, make_project
 

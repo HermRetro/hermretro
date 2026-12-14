@@ -5,7 +5,7 @@ import json
 import shutil
 from pathlib import Path
 
-from backend.catalog import descriptors, game_card, layout, ownership, project, release
+from backend.game import descriptors, game_card, layout, ownership, project, release
 from backend.install import install_previous
 from backend.install.gateway import installs
 from tests.backend.install.test_installs import Base

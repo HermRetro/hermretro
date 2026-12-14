@@ -14,7 +14,7 @@ FEATURES = [
     "hermes",  # the engine tools, approval and subagent hooks, skills and the prompt section
     "toolchain",  # stdlib-only toolchain provisioning, prepared copies, install recovery, first-run store
     "setup",  # the Setup page: removal, the studio profile, ModRetro's CLI, factory reset
-    "catalog",  # shared game records, project metadata and checks
+    "game",  # one game on disk: its project, card, layout, releases, playback and saves
     "library",  # games, the Build binding, the game tools, game workers and Delete
     "install",  # installing a game from a link or a file, updates, going back and Keep both
     "build",  # the Build page's plan, playtests and build reports

@@ -8,7 +8,7 @@ import secrets
 import time
 from dataclasses import asdict, dataclass
 
-from ...catalog import release
+from ...game import release
 from ...system import paths
 from ...library.gateway import JobError
 

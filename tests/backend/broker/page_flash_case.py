@@ -6,7 +6,7 @@ from unittest import mock
 from backend.broker import flash_follow
 from backend.broker.lane import Denied
 from backend.hermes import host as hermes_host
-from backend.catalog import layout
+from backend.game import layout
 from backend.device import device_records
 from tests.backend.broker.bare import bare_broker
 from tests.backend.broker.page_device import FakeDevice

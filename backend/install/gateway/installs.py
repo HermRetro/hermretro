@@ -6,11 +6,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from ... import catalog
+from ... import game
 from ...system import paths
 from .. import install_archive, install_check, install_locks, install_source
 from ...library import Registry
-from ...catalog import game_card, layout, licence, release
+from ...game import game_card, layout, licence, release
 from . import install_conflict, install_update
 from . import install_steps as steps
 from .install_conflict import Conflict
@@ -51,7 +51,7 @@ def _inspect(fetched, workspace, registry):
     source = fetched.source
     folder, commit, card = fetched.folder, fetched.commit, fetched.card
     alone = _review(folder, workspace / "game", "game", source.local)
-    project = bool(catalog.descriptors.project_entries(folder)[0])
+    project = bool(game.descriptors.project_entries(folder)[0])
     with_source = _review(folder, workspace / "game+source", "game+source", source.local) if project else None
     reported = (with_source or alone)[1]
     plugins = with_source[1].get("plugins", []) if with_source else []
@@ -72,8 +72,8 @@ def _inspect(fetched, workspace, registry):
             (card[key] for key in ("description", "tagline") if isinstance(card.get(key), str) and card[key]),
             None,
         ),
-        "kind": catalog.project.game_kind(folder) if project else card.get("kind"),
-        "project": catalog.game_project_file(folder).name if catalog.game_project_file(folder) else None,
+        "kind": game.project.game_kind(folder) if project else card.get("kind"),
+        "project": game.game_project_file(folder).name if game.game_project_file(folder) else None,
         "local": source.local,
         "mode": "game+source" if project else "game",
         "modes": {
@@ -81,7 +81,7 @@ def _inspect(fetched, workspace, registry):
             "game+source": with_source[0] if with_source else None,
         },
         "containsCode": bool(plugins)
-        or (project and not catalog.project.written_in_c(folder) and (folder / "assets" / "engine").is_dir()),
+        or (project and not game.project.written_in_c(folder) and (folder / "assets" / "engine").is_dir()),
         "rom": alone[1].get("rom") or reported.get("rom"),
         "cover": _cover_url(folder),
         "readme": _readme(folder),
@@ -117,14 +117,14 @@ def _conflict(
     }
 
 
-def _review(folder: Path, game: Path, mode: str, local: bool) -> tuple[dict, dict]:
+def _review(folder: Path, staged: Path, mode: str, local: bool) -> tuple[dict, dict]:
     """Made on a copy of its payload: the checkout stays as it is for the other mode."""
-    taken, problems = install_check.take_payload(folder, game, mode, move=steps.copy)
-    report = install_check.check(game, taken, local=local) if not problems else {"ok": False, "problems": problems}
+    taken, problems = install_check.take_payload(folder, staged, mode, move=steps.copy)
+    report = install_check.check(staged, taken, local=local) if not problems else {"ok": False, "problems": problems}
     files = (
         [
-            {"path": path.relative_to(game).as_posix(), "size": path.stat().st_size}
-            for path in sorted(game.rglob("*"))
+            {"path": path.relative_to(staged).as_posix(), "size": path.stat().st_size}
+            for path in sorted(staged.rglob("*"))
             if path.is_file()
         ]
         if report["ok"]
@@ -187,18 +187,18 @@ def install(
                 )
             holder = install_conflict.holder_of(conflict, holders) if holders else None
             step("checking")
-            game = staging / "game"
-            report = steps.payload(folder, game, mode, local=source.local)
-            steps.finish(game, source, head, report, report["mode"], allow_build)
+            staged = staging / "game"
+            report = steps.payload(folder, staged, mode, local=source.local)
+            steps.finish(staged, source, head, report, report["mode"], allow_build)
             title, settled = card["title"], {}
             step("installing")
             if holder is not None:
                 title, settled = install_conflict.settle(
-                    game, conflict, holder, registry=registry, games=games, step=step
+                    staged, conflict, holder, registry=registry, games=games, step=step
                 )
             with install_locks.games_lock(games):
                 root = guard(lambda: install_locks.unique_folder(games, title))
-                os.rename(game, root)
+                os.rename(staged, root)
             registry.upsert(str(root))  # a failure here leaves a folder the next install recovers
             done = {**steps.done(root, report["mode"], head, changed=True), **settled}
     finally:

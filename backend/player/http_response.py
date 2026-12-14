@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import catalog
+from .. import game
 from .assets import (
     ASSET_VERSION_PARAM,
     IMMUTABLE,
@@ -137,7 +137,7 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
         except OSError:
             return self._text(404, "Not found.")
         if body is None:
-            if expected is None or (path.suffix == ".wasm" and catalog.file_sha256(path) == expected):
+            if expected is None or (path.suffix == ".wasm" and game.file_sha256(path) == expected):
                 return self._file(path)
             return self._text(404, "The player asset changed.")
         if expected is not None and expected != sha:

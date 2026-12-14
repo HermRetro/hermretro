@@ -33,7 +33,7 @@ def moved(played: tuple) -> bool:
 
 
 def check(suite, client):
-    from backend.catalog import cartridge
+    from backend.game import cartridge
 
     root = suite.work / "projDotPublished"
     created = call(
@@ -89,7 +89,7 @@ def publish(suite, client, root: Path) -> tuple[str | None, str | None]:
     push: its files copied by the publish's own reads, the release written on that copy, and its readiness and install
     checks run there against the library's record of the build. The copy's files go to a local repository."""
     from backend.hermes import host
-    from backend.catalog import game_card, layout
+    from backend.game import game_card, layout
     from backend.publish.gateway import package, publish_copy
 
     complete_card(root)
@@ -142,7 +142,7 @@ def publish(suite, client, root: Path) -> tuple[str | None, str | None]:
 
 def install(suite, client, link: str, published: str) -> None:
     from backend.hermes import host
-    from backend.catalog import game_card, release
+    from backend.game import game_card, release
     from backend.library.gateway import game_workers
     from backend.install.gateway import installs
     from backend.system import paths

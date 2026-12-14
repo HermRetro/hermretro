@@ -5,9 +5,9 @@ from unittest import mock
 
 from backend.install import install_previous, install_updates
 from backend.install.gateway import install_swap, installs
-from backend.catalog import layout, release
+from backend.game import layout, release
 from backend.library import shelf
-from backend.catalog.freshness import source_digest
+from backend.game.freshness import source_digest
 from backend.system import capture_lock
 from tests.backend.install.swap_fixture import files_everywhere
 from tests.backend.install.test_installs import Base

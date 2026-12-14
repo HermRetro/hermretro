@@ -6,7 +6,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.library.gateway import deletion
-from backend.catalog import layout, release
+from backend.game import layout, release
 from backend.device import device_records
 from backend.install import install_git, install_stage, install_updates
 from backend.install.gateway import installs

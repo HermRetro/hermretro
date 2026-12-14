@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from ...catalog import game_card, release
+from ...game import game_card, release
 from ...library.gateway import JobError
 from . import package, publish_copy, publish_game, reviews
 

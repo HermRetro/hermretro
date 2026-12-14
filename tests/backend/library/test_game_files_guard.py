@@ -10,7 +10,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.library.gateway import file_guard, hooks
-from backend.catalog import layout
+from backend.game import layout
 from backend.library import games
 from tests.support import isolated_home, make_library_game, make_project
 

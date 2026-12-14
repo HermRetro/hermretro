@@ -4,7 +4,7 @@ repositories, and comes back in through an install from that repository into ano
 from pathlib import Path
 
 from backend.hermes import host as hermes_host
-from backend.catalog import game_card, ownership, play, project, release
+from backend.game import game_card, ownership, play, project, release
 from backend.library.games import Registry
 from backend.install import install_build
 from backend.install.gateway import installs

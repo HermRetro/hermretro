@@ -9,7 +9,6 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from ... import catalog
 from ...library.gateway import InstallError
 from . import baseline
 from ...system import paths
@@ -24,7 +23,7 @@ from .. import (
     SwapError,
 )
 from ...library import Registry
-from ...catalog import game_card, layout, release
+from ...game import game_card, game_id, layout, play, release
 
 __all__ = ["finish", "payload", "payload_kind"]
 
@@ -272,12 +271,12 @@ def done(root: Path, mode: str, commit: str | None, *, changed: bool) -> dict:
     return {
         "ok": True,
         "root": str(root),
-        "id": catalog.game_id(root),
+        "id": game_id(root),
         "title": game_card.load(root).get("title"),
         "mode": mode,
         "commit": commit,
         "changed": changed,
-        "playable": catalog.play.verified(root) is not None,
+        "playable": play.verified(root) is not None,
         # A game with its source is built once on this computer (with the user's consent, ``install_build``), so its
         # ROM is known to come from that source.
         "testBuildDue": mode == "game+source" and install_build.test_build(root) is None,

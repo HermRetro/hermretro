@@ -10,7 +10,7 @@ from backend.hermes import api as hermes_api
 from backend.hermes import host as hermes_host
 from backend.install.gateway import install_rpcs, install_swap, installs
 from backend.library.gateway import jobs
-from backend.catalog import release
+from backend.game import release
 from backend.library.gateway import rpcs as library_rpcs
 from tests.support import commit_all, isolated_home, make_game_repo, make_installed_game, make_rom
 

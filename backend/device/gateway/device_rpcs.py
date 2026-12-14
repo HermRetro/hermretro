@@ -11,7 +11,7 @@ from ...hermes import host
 from ...hermes.declare import rpc
 from ...toolchain import prepared_copies, provision
 from .. import flash_rules
-from ...catalog import layout
+from ...game import layout
 from ...library.gateway import answered_with_ctx, bad, game_param, game_root
 
 ACTIONS = ("prepare", "devices", "confirm", "flash", "status", "cancel", "check")

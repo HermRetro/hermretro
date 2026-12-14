@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
 
-from .. import catalog
+from ..game import descriptors
 from ..system import file_identity
 from ..system.locks import file_lock, history_lock
 from ..system.host import clone_file, ignores_case, supports_file_clone
@@ -88,7 +88,7 @@ def walk(root: Path, *, stored: bool = False, live: LiveTree | None = None) -> d
             not stored
             and prefix
             and any(
-                catalog.descriptors.is_project_name(entry.name) and (stat.S_ISREG(mode) or stat.S_ISLNK(mode))
+                descriptors.is_project_name(entry.name) and (stat.S_ISREG(mode) or stat.S_ISLNK(mode))
                 for entry, mode in entries
             )
         ):

@@ -13,10 +13,10 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from ... import catalog
+from ... import game
 from ...install import install_check, install_locks
-from ...catalog import c_sources, game_card, layout, licence, release
-from ...catalog import game_project_file
+from ...game import c_sources, game_card, layout, licence, release
+from ...game import game_project_file
 from .publish_scan import MAX_READ_BYTES, HardLink, hard_link, read
 
 __all__ = ["snapshot", "staging"]
@@ -67,7 +67,7 @@ def snapshot(root: Path, copy: Path, *, source: bool = True) -> tuple[list[dict]
         guaranteed = published - {candidate, "README.md"}
         if len(guaranteed) > install_check.MAX_FILES:
             return [_finding("TOO_MANY", "", f"The publish holds more than {install_check.MAX_FILES} files.")], None
-        if len(names) - len(published) > catalog.freshness.MAX_SOURCE_FILES:
+        if len(names) - len(published) > game.freshness.MAX_SOURCE_FILES:
             return [_unknown("", "Too many build inputs to verify.")], None
         inputs = 0
         names += [f"{layout.STATE_DIR}/{name}" for name in RECORDS if (root / layout.STATE_DIR / name).is_file()]
@@ -111,14 +111,14 @@ def source_digest(root: Path, copy: Path, copied: dict[str, str], *, art=True) -
     root = Path(root)
     if game_project_file(root) is None:
         return _c_project(root), None
-    if catalog.project.written_in_c(root):
+    if game.project.written_in_c(root):
         return c_digest(root, copy, copied, art=art)
     if linked := _linked_folder(root):
         why = f"{linked} is a link: a build reads the folder it points to, but a publish holds none of it."
         return [_unknown(linked, why + " Put that folder itself in the game.")], None
-    listed = catalog.freshness.source_files(root)
+    listed = game.freshness.source_files(root)
     if listed is None:
-        return [_unknown("", f"The game has more than {catalog.freshness.MAX_SOURCE_FILES} source files.")], None
+        return [_unknown("", f"The game has more than {game.freshness.MAX_SOURCE_FILES} source files.")], None
     hashes, unpublished = [], 0
     for path in listed:
         relative = path.relative_to(root).as_posix()
@@ -134,7 +134,7 @@ def source_digest(root: Path, copy: Path, copied: dict[str, str], *, art=True) -
                 continue
             sha256 = hashlib.sha256(data).hexdigest()
         hashes.append((relative, sha256))
-    return [], catalog.freshness.digest_from(hashes)
+    return [], game.freshness.digest_from(hashes)
 
 
 def c_digest(root: Path, copy: Path, copied: dict[str, str], *, art=True) -> tuple[list[dict], str | None]:
@@ -149,19 +149,17 @@ def c_digest(root: Path, copy: Path, copied: dict[str, str], *, art=True) -> tup
         held = c_sources.entries(copy)
     except (OSError, c_sources.Refused, RecursionError, UnicodeError) as error:
         return [_unknown("", f"{error} {C_REFUSED}")], None
-    return [], catalog.freshness.digest_from([(relative, copied[relative]) for relative, _path, _info in held])
+    return [], game.freshness.digest_from([(relative, copied[relative]) for relative, _path, _info in held])
 
 
 def _c_project(root: Path) -> list[dict]:
     """For a game with no project file by the rule: ``SOURCE_UNREADABLE`` when its card says it is written in C and
     the entry named like its ``gbdk.json`` is one its build refuses (a FIFO, say), under the name it has, never
     opened."""
-    if not catalog.project.written_in_c(root):
+    if not game.project.written_in_c(root):
         return []
     named = [
-        name
-        for name in catalog.descriptors.project_entries(root)[0]
-        if name.lower() == catalog.descriptors.C_PROJECT_FILE
+        name for name in game.descriptors.project_entries(root)[0] if name.lower() == game.descriptors.C_PROJECT_FILE
     ]
     return [_unknown(name, f"{name} is not a regular file. {C_REFUSED}") for name in named[:1]]
 
@@ -189,7 +187,7 @@ def _read_source(root: Path, path: Path, relative: str) -> tuple[bytes | None, s
 def _linked_folder(root: Path) -> str | None:
     """The first linked folder among the build's sources (``freshness.EXPORT_SOURCES``, hidden ones aside), by its
     path in the game: a build reads through it, a publish never does."""
-    for top in catalog.freshness.EXPORT_SOURCES:
+    for top in game.freshness.EXPORT_SOURCES:
         if (root / top).is_symlink():
             return f"{top}/"
         for directory, folders, _names in os.walk(root / top):

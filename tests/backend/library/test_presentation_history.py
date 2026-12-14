@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import project
+from backend.game import project
 from backend.library import games
 from backend.library.gateway import rpcs as library_rpcs
 from backend.system import paths

@@ -11,7 +11,7 @@ from pathlib import Path
 from stat import S_ISDIR
 
 from ..hermes import host
-from ..catalog import valid_id
+from ..game import valid_id
 from ..system.locks import file_lock, history_lock
 from ..system.paths import write_json_atomic
 from ..system.safe_io import FileTooLarge, atomic_write_bytes, read_nofollow, same_folder as _same_folder

@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import project
+from backend.game import project
 from backend.hermes import host as hermes_host
 from backend.assets import versions as host_assets
 from backend.history import snapshots

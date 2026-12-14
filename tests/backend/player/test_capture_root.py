@@ -5,7 +5,7 @@ from pathlib import Path
 
 from backend import player
 from backend.player import captures
-from backend.catalog import PNG_MAGIC
+from backend.game import PNG_MAGIC
 from backend.system import paths
 from tests.support import isolated_home
 

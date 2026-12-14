@@ -1,6 +1,6 @@
 """Review an externally changed PR head before using it for future edits. The installed game stays put."""
 
-from ..catalog import release
+from ..game import release
 from . import changes, github, records
 
 

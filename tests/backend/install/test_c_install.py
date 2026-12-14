@@ -7,9 +7,9 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from backend.catalog import ownership, project, release
+from backend.game import ownership, project, release
 from backend.library import shelf
-from backend.catalog.freshness import source_digest
+from backend.game.freshness import source_digest
 from backend.install import install_build
 from backend.install.gateway import installs
 from backend.system import paths

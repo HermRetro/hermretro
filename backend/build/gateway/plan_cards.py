@@ -7,7 +7,7 @@ import os
 import stat
 from pathlib import Path
 
-from ... import catalog
+from ... import game
 from .. import plan_stages
 from ...system.safe_io import atomic_write_bytes, read_nofollow
 
@@ -57,8 +57,8 @@ def _option(stage: str, item, root: Path, frames: Path) -> dict:
 
 def _look(data: bytes) -> str:
     try:
-        width, height, pixels = catalog.game_cover.decode_png(data)
-    except catalog.game_cover.PngError:
+        width, height, pixels = game.game_cover.decode_png(data)
+    except game.game_cover.PngError:
         return hashlib.sha256(data).hexdigest()
     step = width // SCREEN[0] if (width % SCREEN[0], height % SCREEN[1]) == (0, 0) else 1
     step = step if height // SCREEN[1] == step else 1
@@ -67,10 +67,10 @@ def _look(data: bytes) -> str:
 
 
 def _cover(root: Path, source: Path) -> None:
-    checked = catalog.game_cover.check_cover(source)
+    checked = game.game_cover.check_cover(source)
     if not checked["ok"]:
         raise plan_stages.StageError("INVALID", checked["problem"])
-    copied = catalog.game_cover.copied_asset(root, source)
+    copied = game.game_cover.copied_asset(root, source)
     if copied:
         raise plan_stages.StageError(
             "INVALID", f"{source.name} is an unchanged copy of {copied}. Draw cover art for it."
@@ -93,9 +93,9 @@ def _source(value, root: Path | None, frames: Path) -> Path:
 
 
 def _kept(data: bytes, root: Path) -> str:
-    folder = root / catalog.game_card.RECORD_DIR / "plan"
+    folder = root / game.game_card.RECORD_DIR / "plan"
     folder.mkdir(parents=True, exist_ok=True)
-    if folder.resolve() != root.resolve() / catalog.game_card.RECORD_DIR / "plan":
+    if folder.resolve() != root.resolve() / game.game_card.RECORD_DIR / "plan":
         raise plan_stages.StageError("INVALID", "This project's record folder is not inside it.")
     path = folder / f"{hashlib.sha256(data).hexdigest()}.png"
     if _snapshot(path) is None:

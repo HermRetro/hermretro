@@ -12,7 +12,7 @@ from ...system.events import emit
 from ...system.locks import file_lock
 from ...device import device_records
 from ...install import install_updates
-from ...catalog import game_card, layout, release, valid_id
+from ...game import game_card, layout, release, valid_id
 
 logger = logging.getLogger(__name__)
 

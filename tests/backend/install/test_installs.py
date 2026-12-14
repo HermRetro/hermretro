@@ -12,7 +12,7 @@ from unittest import mock
 
 from backend.install import install_build, install_updates
 from backend.install.gateway import install_swap, installs
-from backend.catalog import layout, ownership, play, release
+from backend.game import layout, ownership, play, release
 from backend.library.games import Registry
 from backend.install.install_source import SourceError
 from backend.install.gateway.installs import InstallError

@@ -2,7 +2,7 @@
 
 from unittest import mock
 
-from backend.catalog import game_card, release
+from backend.game import game_card, release
 from backend.publish.gateway import publish_git
 from tests.backend.publish.publish_fakes import REPO, PublishBase
 from tests.backend.publish.test_publish import codes

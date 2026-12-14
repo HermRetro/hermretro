@@ -10,7 +10,7 @@ from backend.hermes import host as hermes_host
 from backend.hermes import tool_args
 from backend.assets import versions as host_assets
 from backend.contributions import hooks as contributions_hooks
-from backend.catalog import project
+from backend.game import project
 from backend.build import plan_checks
 from backend.build.gateway import report_tools
 from backend.library.gateway import announce

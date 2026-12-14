@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from backend.catalog import layout, release
+from backend.game import layout, release
 from backend.install import install_source
 from backend.publish import publish_github
 from backend.contributions import contribution_rpcs, changes, github, monitor, records, service, sync

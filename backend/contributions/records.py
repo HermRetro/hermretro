@@ -6,9 +6,9 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from .. import catalog
+from .. import game
 from ..install import install_locks, install_source
-from ..catalog import layout, release
+from ..game import layout, release
 from ..system import paths
 from ..system.locks import file_lock
 from ..library.gateway import JobError
@@ -20,7 +20,7 @@ def directory():
 
 
 def location(root):
-    return directory() / (catalog.game_id(root) + ".json")
+    return directory() / (game.game_id(root) + ".json")
 
 
 def identity(root):
@@ -28,7 +28,7 @@ def identity(root):
     if not record or record["mode"] != "game+source":
         raise JobError("NO_SOURCE", "Open the original game with its downloaded source.")
     source = install_source.from_record(record["source"], allow_local=True)
-    return [catalog.game_id(root), layout.game_identity(root), source.canonical]
+    return [game.game_id(root), layout.game_identity(root), source.canonical]
 
 
 def read(root):

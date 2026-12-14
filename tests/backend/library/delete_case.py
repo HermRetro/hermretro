@@ -7,7 +7,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.library.gateway import deletion, delete_chats
-from backend.catalog import layout
+from backend.game import layout
 from backend.install import install_previous
 from backend.install.install_locks import SwapError
 from backend.system import paths, trash
