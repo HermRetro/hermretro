@@ -234,7 +234,15 @@ def event_uses(nodes: list):
 
 
 def check(root: Path) -> list[tuple[str, str, int, str]]:
-    """Every broken rule as (rule, file, line, message)."""
+    """Every broken rule as (rule, file, line, message), each file parsed once in the pass."""
+    try:
+        return connections(root)
+    finally:
+        for cache in (parsed, top_bindings, stands_for):
+            cache.cache_clear()
+
+
+def connections(root: Path) -> list[tuple[str, str, int, str]]:
     problems = []
     names = features(root)
     units = halves(root, names)
@@ -319,7 +327,7 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
             if other == user(feature) or feature is None:
                 continue
             if other in SHARED:
-                problems += shared_imports(rel, line, pieces, imported, known["listed"][other])
+                problems += shared_imports(root, rel, line, pieces, imported, known["listed"][other])
                 continue
             if len(pieces) > len(unit.split(".")) + 1:
                 problems.append(("front-door", rel, line, f"imports {target}, inside the {unit} feature"))
@@ -445,7 +453,7 @@ def user(feature: str | None) -> str | None:
     return "hermes" if feature == "__root__" else feature
 
 
-def shared_imports(rel, line, pieces, imported, listed) -> list[tuple[str, str, int, str]]:
+def shared_imports(root, rel, line, pieces, imported, listed) -> list[tuple[str, str, int, str]]:
     layer, module = pieces[1], pieces[2] if len(pieces) > 2 else None
     if module is None:
         return [
@@ -462,11 +470,22 @@ def shared_imports(rel, line, pieces, imported, listed) -> list[tuple[str, str, 
         ]
     if module not in listed:
         return [("shared", rel, line, f"imports {'.'.join(pieces)}, which backend.{layer} does not list in __all__")]
-    return [
-        ("private", rel, line, f"imports the private {name!r} from {'.'.join(pieces)}")
-        for name, _alias in imported or []
-        if private(name)
-    ]
+    path = module_file(root / "backend" / layer, module)
+    found = []
+    for name, _alias in imported or []:
+        if private(name):
+            found.append(("private", rel, line, f"imports the private {name!r} from {'.'.join(pieces)}"))
+        elif path and (passed := stands_for(root, path, name)):
+            found.append(
+                (
+                    "shared",
+                    rel,
+                    line,
+                    f"imports {name!r} from {'.'.join(pieces)}, the module {passed.relative_to(root)} it imports, "
+                    "not where it is listed",
+                )
+            )
+    return found
 
 
 def aliases_in(found, units, known) -> tuple[dict, set, dict]:
@@ -772,6 +791,7 @@ class Boundaries(unittest.TestCase):
                 "layer = hermes\n"
                 "paths.safe_io.atomic_write_bytes\n"
                 "game.project.shelf_reads.read\n"
+                "from ..hermes.host import contracts as schemas\n"
             )
             edit(copy / "backend" / "game" / "project.py", r"^__all__ = \[", '__all__ = ["shelf_reads", ')
             (copy / "backend" / "device" / "planted_inner.py").write_text("__all__ = []\n")
@@ -789,9 +809,11 @@ class Boundaries(unittest.TestCase):
                 r"^__all__ = \[",
                 '__all__ = ["_planted", "planted_inner", "planted_alias", ',
             )
-            with (copy / "backend" / "device" / "__init__.py").open("a") as planted:
+            door = copy / "backend" / "device" / "__init__.py"
+            private_import = len(door.read_text().splitlines()) + 1
+            with door.open("a") as planted:
                 planted.write(
-                    "from .planted_via import planted_inner\nfrom . import planted_via\nfrom .flash_rules import _x\n"
+                    "from .flash_rules import _x\nfrom .planted_via import planted_inner\nfrom . import planted_via\n"
                     "_planted = 1\nplanted_alias = planted_via\n"
                 )
             edit(copy / "backend" / "hermes" / "__init__.py", r"^__all__ = \[", '__all__ = ["nothing_here", ')
@@ -830,7 +852,7 @@ class Boundaries(unittest.TestCase):
                 "backend/runs/deletions.py:1: [front-door-export] __all__ names 'missing', which it does not define",
                 "backend/runs/deletions.py:1: [unused] __all__ lists 'planted_unused', which no other feature uses",
                 "backend/device/__init__.py:1: [private] __all__ lists the private '_planted'",
-                "backend/device/__init__.py:11: [private] imports the private '_x'",
+                f"backend/device/__init__.py:{private_import}: [private] imports the private '_x'",
                 "backend/device/__init__.py:1: [front-door-export] exports backend/device/planted_inner.py as "
                 "'planted_inner' other than by `from . import`",
                 "backend/device/__init__.py:1: [front-door-export] exports backend/device/planted_via.py as "
@@ -855,6 +877,8 @@ class Boundaries(unittest.TestCase):
                 "planted_names.py:25: [shared] uses hermes (backend.hermes) whole, not by its names",
                 "planted_names.py:26: [shared] uses paths.safe_io, the module backend/system/safe_io.py it imports",
                 "planted_names.py:27: [front-door] uses game.project.shelf_reads, the module backend/game/shelf_reads.py",
+                "planted_names.py:28: [shared] imports 'contracts' from backend.hermes.host, the module "
+                "backend/hermes/contracts.py it imports",
             ):
                 self.assertIn(expected, text)
             for exported in (

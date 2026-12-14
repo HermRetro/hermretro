@@ -56,7 +56,10 @@ def check(root: Path) -> list[str]:
     features = sorted(p.name for p in (root / "backend").iterdir() if (p / "__init__.py").is_file())
     tests = root / "tests" / "backend"
     folders = sorted(p.name for p in tests.iterdir() if p.is_dir() and p.name != "__pycache__")
-    problems = [f"backend/{name}/ has no tests/backend/{name}/" for name in features if name not in folders]
+    problems = (
+        [] if (tests / "__init__.py").is_file() else ["tests/backend/ has no __init__.py, so the unit run skips it"]
+    )
+    problems += [f"backend/{name}/ has no tests/backend/{name}/" for name in features if name not in folders]
     problems += [
         f"tests/backend/{name}/ is not a feature: there is no backend/{name}/"
         for name in folders
@@ -98,6 +101,7 @@ class TestsMirror(unittest.TestCase):
                 (root / "backend" / feature).mkdir(parents=True)
                 (root / "backend" / feature / "__init__.py").write_text("")
             files = {
+                "tests/__init__.py": "",
                 "tests/backend/game/__init__.py": "",
                 "tests/backend/catalog/__init__.py": "",
                 "tests/backend/test_loose.py": "from backend.game import project\n",
@@ -117,6 +121,7 @@ class TestsMirror(unittest.TestCase):
             self.assertEqual(
                 check(root),
                 [
+                    "tests/backend/ has no __init__.py, so the unit run skips it",
                     "backend/library/ has no tests/backend/library/",
                     "tests/backend/catalog/ is not a feature: there is no backend/catalog/",
                     "tests/backend/runs/ has no __init__.py, so the unit run skips its tests",
