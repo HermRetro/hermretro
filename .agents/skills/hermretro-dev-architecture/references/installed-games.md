@@ -4,9 +4,9 @@
 
 ## Hardware
 
-Off by default. Setting `hardware_enabled` (plugin settings, `config_schema`) turns the five hardware
-tools on: `chromatic_device`, `chromatic_setup`, `chromatic_play`, `chromatic_flash`,
-`chromatic_device_capture`. While off they return a denial explaining how to enable them.
+Off by default. The `hardware_enabled` setting gates `chromatic_device`, `chromatic_setup`,
+`chromatic_play`, `chromatic_flash` and the optional `chromatic_device_capture`. Hermes offers
+the last tool only with a verified HermRetro Recorder installation.
 Developer Mode activation always stays in the official ModRetro Updater.
 Each hardware action goes through Hermes's approval prompt (`pre_tool_call`, `backend/hermes/hooks.py`), or, for the
 Games page's Install on Chromatic, through hermretro's own confirm dialog, every time (`device_install`, below): a

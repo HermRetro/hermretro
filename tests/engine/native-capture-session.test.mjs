@@ -238,6 +238,22 @@ test("a session closes when its project is no longer selected", async (t) => {
   await s.check("deselected");
 });
 
+test("a failed recorder launch reports the error and preserves the open session", async (t) => {
+  const { service, projectRoot } = await captureService(t, {
+    platform: "darwin",
+    helperFactory: async () => { throw new Error("Recorder launch failed."); },
+  });
+  await service.open(projectRoot, 1);
+  const { sessionId } = service.status();
+  const result = await service.control("list_devices");
+  assert.equal(result.success, false);
+  assert.equal(result.error, "Recorder launch failed.");
+  assert.equal(result.uncertain, false);
+  assert.equal(result.status.active, true);
+  assert.equal(result.status.sessionId, sessionId);
+  assert.equal(service.busy, true);
+});
+
 test("with no recorder, neither the tool nor a direct preview route can open a session", async (t) => {
   for (const platform of ["win32", "darwin", "linux"]) {
     const { service, projectRoot } = await captureService(t, { platform, helperFactory: undefined });

@@ -202,7 +202,9 @@ class ToolGuideTest(unittest.TestCase):
         conditional = {t.name for t in declare.collect("backend", FEATURES).tools if t.check_fn}
         self.assertEqual(conditional, {"chromatic_device_capture"})
         for page in markdown_files():
-            self.assertNotIn("chromatic_device_capture", page.read_text(), str(page))
+            self.assertNotRegex(
+                page.read_text(), r"(?i)chromatic_device_capture|emulation / device|device capture|USB audio", str(page)
+            )
         return plugin_tools() - conditional
 
     def cards(self) -> dict[str, list[tuple[str, str]]]:

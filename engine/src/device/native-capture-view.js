@@ -185,9 +185,9 @@ export class NativeCaptureView {
         )
       )
         throw new HttpError(404, "Not found.");
-      // Opening display state is inert: only explicit control requests may start the helper.
-      await this.#service.open(projectRoot, generation);
+      // A game preview may only share a session already opened through the hardware tool.
       const a = this.#service.active;
+      if (!a) throw new HttpError(404, "Not found.");
       this.#service.current(a);
       if (a.projectRoot !== projectRoot || a.generation !== generation)
         throw new HttpError(409, "Capture selection changed.");
@@ -307,6 +307,9 @@ export class NativeCaptureView {
     this.#service.current(a);
     if (value.sessionId !== a.sessionId || value.generation !== a.generation)
       throw new HttpError(409, "Capture session identity changed.");
+    // Both listeners share this route. Only the Hermes tool can request these approvals.
+    if (this.#service.options.recorder && ["connect", "start_recording"].includes(value.action))
+      throw new HttpError(403, "Hermes approval required.");
     if (value.action === "enable" || value.action === "disable") {
       if (value.durationMs !== undefined || value.selection !== undefined || value.inventoryId !== undefined)
         throw new HttpError(400, "Unexpected settings fields.");

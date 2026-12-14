@@ -62,7 +62,7 @@ export function renderControls(element, picker, notices, page) {
     !!state.enabled && !needsEnable && !page.discoveryFailed && (page.pendingEnable || page.listingDevices);
   const uncertain =
     !!page.uncertainRequest || state.recording?.uncertain === true || state.nativeFailure?.devicesReleased === false;
-  element("record").hidden = recording && !uncertain;
+  element("record").hidden = !!state.requiresToolApproval || (recording && !uncertain);
   element("record").disabled = busy || uncertain || !connected || !state.enabled;
   element("stop").hidden = !recording || uncertain;
   element("stop").disabled = !!page.pending || !!state.busy;
@@ -92,7 +92,7 @@ export function renderControls(element, picker, notices, page) {
   if (singleDevice.textContent !== singleLabel) singleDevice.textContent = singleLabel;
   element("capture-enable").hidden = !needsEnable || connected || recording;
   element("capture-enable").disabled = busy || !state.active || !state.supported || page.pendingEnable;
-  element("connect").hidden = connected || recording || needsEnable;
+  element("connect").hidden = !!state.requiresToolApproval || connected || recording || needsEnable;
   element("connect").disabled =
     busy ||
     discovering ||
@@ -109,7 +109,7 @@ export function renderControls(element, picker, notices, page) {
   picker.render(page.displayDevices?.videoDevices ?? [], camera.value, camera.disabled, !!soleDevice);
   if (discovering && !page.displayDevices?.videoDevices.length)
     element("device-picker-value").textContent = "Finding your Chromatic…";
-  element("duration").disabled = recording || uncertain;
+  element("duration").disabled = !!state.requiresToolApproval || recording || uncertain;
   const elapsed = state.recording
     ? Math.max(
         0,

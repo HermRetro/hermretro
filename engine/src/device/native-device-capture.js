@@ -59,6 +59,7 @@ export class NativeDeviceCaptureService {
             backend: this.permissionRequired ? "native-macos" : "native-linux",
             permissionRequired: this.permissionRequired,
             audioSupported: this.permissionRequired,
+            ...(this.options.recorder ? { requiresToolApproval: true } : {}),
           }
         : {};
     if (!a)

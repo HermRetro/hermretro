@@ -20,8 +20,8 @@ const asked = (helper) =>
  * A session on `platform` (its diagnostic trace on with `trace`), open, and its view in a browser at `hash`: the
  * standalone page, or with `embedded` the view inside the player. Each step reads what changed on the page.
  */
-async function opened(t, { platform = "linux", trace, hash = "", embedded = false } = {}) {
-  const capture = await captureService(t, { platform });
+async function opened(t, { platform = "linux", trace, hash = "", embedded = false, recorder } = {}) {
+  const capture = await captureService(t, { platform, recorder });
   await capture.service.open(capture.projectRoot, 1, trace);
   const base = capture.service.status().url;
   const browser = browserWindow(t, base + hash, embedded ? { page: PLAYER } : {});
@@ -530,6 +530,20 @@ test("statuses the page reads: connecting, the frame unverified, no longer activ
     browser.requests.filter((request) => request.route === "control"),
   );
   await s.check("session-failures");
+});
+
+test("enabling the Mac recorder never auto-connects the only device", async (t) => {
+  const c = await opened(t, { platform: "darwin", recorder: {} });
+  await c.ready();
+  await c.click("empty-settings");
+  await c.click("capture-enable");
+  await until(() => c.service.status().devices?.videoDevices.length === 1, "one available device");
+  await c.answered();
+  assert.equal(c.element("connect").hidden, true);
+  assert.equal(c.element("record").hidden, true);
+  assert.equal(c.element("duration").disabled, true);
+  assert.equal(c.browser.requests.some(({ body }) => body?.action === "connect"), false);
+  assert.equal(c.service.status().observation.connection, "disconnected");
 });
 
 test("macOS video only skips microphone permission and omits audio from connect", async (t) => {

@@ -338,7 +338,7 @@ export function mountNativeCapture(root, options = {}) {
       await request("enable", { audio: wantsAudio(element, state) });
       if (state.enabled && !disposed) {
         await request("list_devices");
-        if (state.devices?.videoDevices.length === 1) {
+        if (!state.requiresToolApproval && state.devices?.videoDevices.length === 1) {
           camera.value = state.devices.videoDevices[0].deviceId;
           await connectSelected();
           settings.close();

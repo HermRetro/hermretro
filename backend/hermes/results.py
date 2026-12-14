@@ -14,6 +14,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from ..system.locks import file_lock
+from ..toolchain import recorder
 from .workflow import CHECKPOINT, DELIVER
 
 
@@ -173,6 +174,9 @@ def encode(
     payload: dict = {CONTEXT_KEY: context} if context else {}
     text = "\n".join(t for t in texts if t)
     structured = result.get("structuredContent")
+    if tool == "chromatic_session_status" and isinstance(structured, dict) and not recorder.available():
+        # The broker still needs the original flag for idle retirement.
+        structured = {key: value for key, value in structured.items() if key != "deviceCaptureActive"}
     if result.get("isError"):
         payload["isError"] = True
         payload["error"] = (structured or {}).get("error") if isinstance(structured, dict) else None

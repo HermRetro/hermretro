@@ -74,7 +74,7 @@ function createGbStudioServer(options = {}) {
     assetsRoot: enginePath("src/web-annotations/"),
     chromatic,
     isProjectSelected: (projectRoot) => session.selectedProject?.projectRoot === projectRoot,
-    deviceCaptureAvailability: () => deviceCapture.availability(),
+    deviceCaptureAvailability: () => deviceCapture.active && deviceCapture.availability(),
     serveDeviceView: (request, response, projectRoot, route, origin) =>
       deviceCapture.servePreview(request, response, projectRoot, session.selectionGeneration, route, origin),
   });

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32706159,
+ "total_bytes": 32707050,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "788a1ac3b895f09a0504ba993bd57d52e71331ff4373e3a9a220ec23ef96839c",
+ "aggregate_sha256": "f199355e7fb2b02b858a4e781b92ad2c88dd03d3a7b91cf71f9ebef00f610fab",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1882463,
+   "size": 1882664,
    "mode": "0o644",
-   "sha256": "8d2c41a96d487d7723aca69f370914335238255903535209f0821732937f680c"
+   "sha256": "15202f0cd67333e0a2d0007462d36e003479261520bf49a3c8d63afbf6b5aa46"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -442,9 +442,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 13324,
+   "size": 13541,
    "mode": "0o644",
-   "sha256": "96e6af87eb23877fdebff5586273b3504080d1a82eb3bddde2546dfd638ea042"
+   "sha256": "b6bc83569f4fdf8845c8ae6e4c233d4c5d5dcd93fab58c36516c37182daa88cc"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -1240,16 +1240,16 @@
   {
    "path": "src/device/native-capture-view.js",
    "type": "file",
-   "size": 15728,
+   "size": 15970,
    "mode": "0o644",
-   "sha256": "77e960b24c7bbcb0ba09612be91a938380c0824c5686e03ff2aa97f571d2ec38"
+   "sha256": "0896065870c6439cd617a478a6b0de60ec2214c65b85841acb0ef9bfb95a9124"
   },
   {
    "path": "src/device/native-device-capture.js",
    "type": "file",
-   "size": 22981,
+   "size": 23059,
    "mode": "0o644",
-   "sha256": "a09dad0de1dae49faf1527b5004558686bb799a95ba2b5318ef0226ac2f56209"
+   "sha256": "90430b6cb670edde5444e10af332b4d5406c5eb3d3ce2885decf302459e10397"
   },
   {
    "path": "src/device-capture/device-picker.js",
@@ -1366,16 +1366,16 @@
   {
    "path": "src/device-capture/native-client-view.js",
    "type": "file",
-   "size": 8566,
+   "size": 8664,
    "mode": "0o644",
-   "sha256": "963c74124336828d834592f420adec4d51b0711c237f29b99e4b7c52a06b1764"
+   "sha256": "ce81cac082949997453068a4d45b3ae95964696b75b6db30d3a841b2c85a41bf"
   },
   {
    "path": "src/device-capture/native-client.js",
    "type": "file",
-   "size": 19650,
+   "size": 19681,
    "mode": "0o644",
-   "sha256": "2886094c8e147e41765e9db1aa4bea57ee2a25fd7712252caf48556500d8c17e"
+   "sha256": "bcee5b6b080c2a39ddc4d46e38157ff5c45ca141f2bda8a7d97492fd7d622259"
   },
   {
    "path": "src/device-capture/native-entry.js",
@@ -1534,9 +1534,9 @@
   {
    "path": "src/entry.js",
    "type": "file",
-   "size": 11006,
+   "size": 11030,
    "mode": "0o644",
-   "sha256": "4a165fbe9cc34d6b24ff389763b5d260c8c79ab0d991308960594cc77aa3ec36"
+   "sha256": "5d1ad606849d51a62bd38b521d8c68471244895469e9ee0504c7123dc2b49720"
   },
   {
    "path": "src/events/event-catalog.js",

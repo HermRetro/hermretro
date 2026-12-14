@@ -207,6 +207,11 @@ class CallDispatcher:
             explicit_selection=tool == "project_select",
             allow_unselected=tool in PROJECT_DIAGNOSTICS,
         )
+        if tool == "device_capture" and not engine.has_recorder:
+            raise Denied(
+                "RECORDER_RESTART_REQUIRED",
+                "This game worker started without Recorder. Open a new chat to use it.",
+            )
         broker.controller.wait_for_prune(lane)
         if select_bound:
             broker.holds.refuse_held(lane, None)  # the game it selects for this conversation may be held

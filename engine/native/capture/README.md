@@ -13,6 +13,9 @@ The broker hands the worker a lease on its verified copy and the approved digest
 The worker reads the same pin from its runtime, verifies the binary before each launch
 and uses protocol v1 over stdio. Existing workers keep their initial selection until
 they exit. An absent or incompatible recorder leaves the emulator available.
+A game preview can only share a session already opened through the hardware tool.
+The viewer handles permission settings. Connect and start recording go through
+Hermes for approval, including when the viewer is open.
 
 ## Linux
 

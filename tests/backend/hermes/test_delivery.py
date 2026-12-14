@@ -14,6 +14,15 @@ from backend.hermes import results
 class Delivery(unittest.TestCase):
     RESPONSE = {"ok": True, "result": {"content": [], "structuredContent": {"success": True}}}
 
+    def test_only_the_broker_sees_capture_status_without_recorder(self):
+        status = {"selected": True, "deviceCaptureActive": False}
+        response = {"ok": True, "result": {"content": [], "structuredContent": status}}
+        for installed in (False, True):
+            with mock.patch.object(results.recorder, "available", return_value=installed):
+                payload = json.loads(results.encode(response, "chromatic_session_status", None, False))
+                self.assertEqual(payload["structuredContent"], status if installed else {"selected": True})
+        self.assertIs(status["deviceCaptureActive"], False)
+
     def deliver(self):
         with (
             mock.patch.object(hermes_host, "data_dir", return_value=Path("/nonexistent")),

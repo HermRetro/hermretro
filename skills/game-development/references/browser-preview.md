@@ -39,13 +39,6 @@ Select, or use the on-screen controls. Pause/resume and sound stay in the
 toolbar. **⋯ More actions** contains Fullscreen, Restart game, Saved states
 with capture timestamps, and the last saved capture.
 
-Use **Emulation / Device** above the player to switch views. Your emulator stays
-mounted and pauses in Device view; returning restores its previous play/pause
-state. Device capture starts off. Open **Settings → Connection** to enable it,
-select a Chromatic, and connect; USB audio is a separate choice. Switching views
-does not connect or flash hardware. Finish an active recording or resolve its
-uncertain status before switching away.
-
 The plugin also adds native annotations in supporting browsers while retaining
 the original exported files. The returned `url` is a reusable, capability-authenticated
 `http://127.0.0.1:<port>/<secret>/` address. Treat that full URL as private.
