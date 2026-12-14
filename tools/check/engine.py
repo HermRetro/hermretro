@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import shlex
 
-from check.common import Skip, need, run, tail, test_files
+from check.common import ROOT, Skip, need, run, tail, test_files
 
 ENGINE_TESTS = [
     "--import",
@@ -18,6 +18,8 @@ ENGINE_TESTS = [
 
 def check_engine(args) -> str:
     files = test_files(args, "engine", ENGINE_TESTS[-1])
+    if files == [ENGINE_TESTS[-1]] and not any(ROOT.glob(files[0])):
+        raise AssertionError(f"no engine tests match {files[0]}\nFIX: check ENGINE_TESTS in tools/check/engine.py")
     node = need("node")
     result = run([node, "tools/engine/bundle.mjs", "--check"])
     output = (result.stdout + result.stderr).strip()

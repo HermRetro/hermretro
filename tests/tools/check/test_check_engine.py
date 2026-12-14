@@ -61,6 +61,14 @@ class EngineSchedule(unittest.TestCase):
         self.assertIn("FAILED  engine", output)
         self.assertIn(CAPTURE, output)
 
+    def test_empty_glob_cannot_pass_the_full_suite(self):
+        with patch.object(engine, "ROOT") as root:
+            root.glob.return_value = []
+            result, calls, output = self.run_checks("darwin", ["engine"])
+        self.assertEqual(result, 1)
+        self.assertIn("no engine tests match", output)
+        self.assertEqual(calls, [])
+
     def test_invalid_selection_cannot_start_node(self):
         for selected in ([], [CAPTURE, "tests/engine/gone.test.mjs"]):
             with self.subTest(selected=selected):
