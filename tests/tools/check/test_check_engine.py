@@ -50,6 +50,8 @@ class EngineSchedule(unittest.TestCase):
                 result, calls, output = self.run_checks(platform, ["affected"], selected=files)
                 self.assertEqual(result, 0, output)
                 self.assertEqual(calls, [["node", *engine.ENGINE_TESTS[:-1], *files]])
+                self.assertIn("--test-timeout=120000", calls[0])
+                self.assertIn("bundle ok", output)
                 result, calls, output = self.run_checks(platform, ["unit", "engine", "engine", "acceptance"])
                 self.assertEqual(result, 0, output)
                 self.assertCountEqual(calls[:2], ["unit", ["node", *engine.ENGINE_TESTS]])
