@@ -3,7 +3,8 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { expectedCopies } from "./expected.mjs";
-import { captureService, steps, until } from "./native-capture-fixture.mjs";
+import { VIDEO } from "./native-capture-helper.mjs";
+import { captureService, sharedPreview, steps, until } from "./native-capture-fixture.mjs";
 import { browserWindow, pageReader, retold } from "./native-client-browser.mjs";
 
 const matches = expectedCopies(new URL("./native-client/", import.meta.url));
@@ -20,10 +21,12 @@ const asked = (helper) =>
  * A session on `platform` (its diagnostic trace on with `trace`), open, and its view in a browser at `hash`: the
  * standalone page, or with `embedded` the view inside the player. Each step reads what changed on the page.
  */
-async function opened(t, { platform = "linux", trace, hash = "", embedded = false } = {}) {
-  const capture = await captureService(t, { platform });
+async function opened(t, { platform = "linux", trace, hash = "", embedded = false, recorder } = {}) {
+  const capture = await captureService(t, { platform, recorder });
   await capture.service.open(capture.projectRoot, 1, trace);
-  const base = capture.service.status().url;
+  const base = embedded && recorder
+    ? await sharedPreview(t, capture.service, capture.projectRoot)
+    : capture.service.status().url;
   const browser = browserWindow(t, base + hash, embedded ? { page: PLAYER } : {});
   const changed = [];
   const host = (name) => document.querySelector(`.${name}`);
@@ -531,6 +534,77 @@ test("statuses the page reads: connecting, the frame unverified, no longer activ
   );
   await s.check("session-failures");
 });
+
+test("enabling the Mac recorder never auto-connects the only device", async (t) => {
+  const c = await opened(t, { platform: "darwin", recorder: {} });
+  await c.ready();
+  await c.click("empty-settings");
+  await c.click("capture-enable");
+  await until(() => c.service.status().devices?.videoDevices.length === 1, "one available device");
+  await c.answered();
+  assert.equal(c.element("connect").hidden, true);
+  assert.equal(c.element("record").hidden, true);
+  assert.equal(c.element("duration").disabled, true);
+  assert.equal(c.browser.requests.some(({ body }) => body?.action === "connect"), false);
+  assert.equal(c.service.status().observation.connection, "disconnected");
+});
+
+test("an empty Recorder inventory does not direct the user to a hidden Refresh button", async (t) => {
+  const c = await opened(t, { platform: "darwin", recorder: {} });
+  await c.ready();
+  await c.service.control("permission_status");
+  c.helper().videoDevices = [];
+  await c.inSettings("capture-enable");
+  await until(() => c.service.status().devices, "the empty inventory");
+  await c.answered();
+  assert.equal(reachable(c.element("refresh")), false);
+  assert.equal(c.element("connection-hint").textContent, "");
+});
+
+for (const confirmed of [true, false]) {
+  test(`hidden game preview after ${confirmed ? "confirmed" : "unconfirmed"} recorder shutdown`, async (t) => {
+    const c = await opened(t, { platform: "darwin", recorder: {}, embedded: true });
+    await c.ready();
+    await c.service.control("permission_status");
+    const cameras = c.helper().videoDevices;
+    cameras.unshift({ ...cameras[0], deviceId: "video-2", label: "Chromatic - Player 02", player: "02" });
+    await c.inSettings("capture-enable");
+    await until(() => c.service.status().devices, "the inventory");
+    await c.answered();
+    const devices = c.service.status().devices;
+    assert.equal(devices.videoDevices.length, 2);
+    assert.equal(c.element("camera").value, "");
+    assert.equal(c.element("capture-device-field").hidden, true);
+    const connection = await c.service.control("connect", undefined, { inventoryId: devices.inventoryId, selection: VIDEO });
+    assert.equal(connection.success, true, connection.error);
+    await c.shown(1);
+    assert.equal(c.element("single-device").textContent, VIDEO.videoLabel);
+    assert.equal(c.element("camera").value, VIDEO.videoId);
+    const recording = await c.service.control("start_recording", 45000);
+    assert.equal(recording.success, true, recording.error);
+    await until(() => c.element("duration").value === "45", "the approved duration");
+    assert.equal(c.client.canLeave(), false);
+    c.client.setVisible(false);
+    await c.helper().finishRecording();
+    if (confirmed) {
+      await c.service.control("close");
+    } else {
+      c.helper().closeError = new Error("Unconfirmed shutdown");
+      await assert.rejects(c.service.control("close"));
+    }
+    c.client.setVisible(true);
+    if (confirmed) {
+      await until(() => c.client.canLeave(), "the player to allow returning to the game");
+      assert.equal(c.element("video").hidden, true);
+      assert.equal(c.element("duration").value, "");
+      assert.equal(c.service.busy, false);
+    } else {
+      await until(() => c.browser.requests.some(r => r.route === "status" && r.status === 409), "shutdown refusal");
+      assert.equal(c.client.canLeave(), false);
+      assert.equal(c.service.busy, true);
+    }
+  });
+}
 
 test("macOS video only skips microphone permission and omits audio from connect", async (t) => {
   const c = await opened(t, { platform: "darwin", embedded: true });

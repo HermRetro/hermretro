@@ -11,7 +11,6 @@ import { NativeCaptureFiles } from "../../engine/src/device-capture/native-files
 import { NativeHelperProcess } from "../../engine/src/device-capture/native-helper.js";
 import { nativeInventorySchema, nativeStatusSchema } from "../../engine/src/device-capture/native-protocol.js";
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
-import { launchNativeHelper } from "../../engine/src/device/native-capture-launch.js";
 import { preflightBatch, runBatch, shippedPin } from "./compare_capture.batch.mjs";
 import { durationTrial, replay } from "./replay_capture.mjs";
 
@@ -299,8 +298,7 @@ const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "hr-comparison-
 process.env.TMPDIR = root;
 console.log("Private comparison files", root);
 const inspect = await inspector(root);
-const helperManifest = path.resolve(here, "../../engine/native/capture/macos/manifest.json");
-const shipped = (onEvent) => launchNativeHelper({ helperManifest }, onEvent);
+const helperManifest = path.join(source, "notes/modretro-baseline/manifest.json");
 function pinned(binary) {
   return (onEvent) => NativeHelperProcess.launch({ ...binary, onEvent });
 }
@@ -318,7 +316,7 @@ if (batch) {
 } else if (matched) {
   await replay(root, durationMs, compare, target === "encoders", { build, ...await tool("movies.mjs") });
 } else {
-  if (["shipped", "both", "all"].includes(target)) await compare("Shipped", shipped);
+  if (["shipped", "both", "all"].includes(target)) await compare("Shipped", pinned(await shippedPin(helperManifest)));
   if (["candidate", "both", "all"].includes(target)) await compare("Candidate", await prepare("hardware"));
   if (["accelerated", "all"].includes(target)) await compare("Accelerated", await prepare("accelerated"));
 }

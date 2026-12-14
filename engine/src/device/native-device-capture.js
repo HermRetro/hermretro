@@ -38,7 +38,7 @@ export class NativeDeviceCaptureService {
   }
   availability() {
     const platform = this.options.platform ?? process.platform;
-    return macHelperSupported(this.options) ||
+    return (macHelperSupported(this.options) && this.options.recorder) ||
       (platform === "linux" && linuxHelperPresent(this.options.linuxHelperManifest)) ||
       this.options.helperFactory
       ? { supported: true }
@@ -59,6 +59,7 @@ export class NativeDeviceCaptureService {
             backend: this.permissionRequired ? "native-macos" : "native-linux",
             permissionRequired: this.permissionRequired,
             audioSupported: this.permissionRequired,
+            ...(this.options.recorder ? { requiresToolApproval: true } : {}),
           }
         : {};
     if (!a)
@@ -89,6 +90,7 @@ export class NativeDeviceCaptureService {
       throw new HttpError(409, "This capture session no longer belongs to the selected project.");
   }
   async open(projectRoot, generation, diagnosticTrace) {
+    if (!this.availability().supported) throw new HttpError(404, "Not found.");
     if (this.disposed || this.opening) throw new Error("Capture service is closed or already opening.");
     if (this.active) {
       const a = this.active;

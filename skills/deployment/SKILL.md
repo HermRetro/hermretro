@@ -1,6 +1,6 @@
 ---
 name: deployment
-description: "Discover, capture, stream and flash a Chromatic."
+description: "Discover, stream and flash a Chromatic."
 version: 1.0.34
 license: MIT
 metadata:
@@ -17,11 +17,10 @@ in Settings > Plugins > hermretro. Stop until enabled. Never bypass a refusal, u
 press Install on Chromatic for the user. See [setup](../setup/SKILL.md#in-hermretro) for the separate CLI
 and agreement to ModRetro's terms.
 
-Confirm the user requested this specific operation. Hermes asks on every setup, live play, flash,
-capture connection and recording start unless Approvals are off. A denial or unanswered prompt stops
+Confirm the user requested this specific operation. Hermes asks on every setup, live play and flash unless Approvals are off. A denial or unanswered prompt stops
 that action. Turning off prompts grants no consent. Use `confirm:true` only for a specifically requested
 setup, live play or write. For discovery, setup, stream and flash, give each attempt a fresh `requestId`.
-Keep its operation ID. Capture uses its own identifiers.
+Keep its operation ID.
 
 ## Choose the device and ROM
 
@@ -44,10 +43,6 @@ or the indicated shorter page.
   can reconfigure the FPGA. It requires separate permission.
 - **Stream**. [Live play](references/chromatic-device-testing.md#stream-a-live-demo) with `chromatic_play`
   runs on the host without writing the cartridge. Confirm the duration and save handling.
-- **Capture**. Use `chromatic_device_capture` and the [physical feed](references/chromatic-device-testing.md#capture-the-physical-device).
-  Check permission, list matching devices and connect the selected one. macOS requires the user's enablement
-  and OS permission. Audio must belong to that player. Linux is video only. Ask before recording.
-  Preserve recovery downloads. A feed alone cannot identify the ROM.
 - **Flash**. Verify eligibility and erasure consent below before using `chromatic_flash`.
 
 ## Prepare a first write on a new computer
@@ -77,8 +72,7 @@ Report the original write outcome. Mark gameplay unverified until observed.
 
 ## Recover an interrupted action
 
-One hardware or setup operation runs at a time. For capture use `chromatic_device_capture` with
-`action:"status"` and the returned `captureId` when known. Never replay a timed-out command.
+One hardware or setup operation runs at a time. Never replay a timed-out command.
 For discovery, setup, stream or flash, read `chromatic_device` with `command:"operation_status"`
 using the original `operationId` or the original direct request ID if its reply was lost.
 Use [recovery](references/recovery.md) for preview IDs, cancellations or missing results. Never retry an

@@ -7,12 +7,11 @@ recovery rules, which this page does not repeat.
 
 In hermretro:
 
-- `chromatic_device`, `chromatic_setup`, `chromatic_device_capture`, `chromatic_play` and `chromatic_flash` are off
+- `chromatic_device`, `chromatic_setup`, `chromatic_play` and `chromatic_flash` are off
   until the user turns on **Chromatic hardware tools** in Settings > Plugins > hermretro. Until then each fails with
   `HARDWARE_DISABLED`: tell the user exactly that; do not retry or look for another route. Turning it on is not
   consent for any particular action.
-- With hardware on, every `chromatic_flash`, `chromatic_play` and `chromatic_setup` call, and `chromatic_device_capture`
-  with `connect` or `start_recording`, goes through Hermes's approval prompt. You cannot approve for the user; a
+- With hardware on, every `chromatic_flash`, `chromatic_play` and `chromatic_setup` call goes through Hermes's approval prompt. You cannot approve for the user; a
   denied or unanswered prompt leaves the tool unrun. The Games page's Install on Chromatic is the user's own button,
   with hermretro's own confirm dialog: no tool reaches it.
 - They run only in the main conversation (`PARENT_ONLY`), one hardware or setup operation at a time on this computer
@@ -62,23 +61,6 @@ Installs device drivers or detects the cartridge in a selected Chromatic, when t
   `CHROMATIC_SELECTION_EXPIRED`: discover again and choose the device.
 - **Example:** `chromatic_setup {"command": "detect_cartridge", "deviceToken": "<token from list_devices>", "requestId": "detect-1", "confirm": true}`
 - **More:** [driver setup](../../../deployment/references/chromatic-device-testing.md#driver-setup-depends-on-the-platform).
-
-## `chromatic_device_capture`
-
-Opens a local page with the physical Chromatic's USB video feed (video only on Linux; optional USB audio on macOS),
-and takes screenshots and recordings of it. Linux needs its FFmpeg helper.
-
-- **Use it:** for "watch me play" on the device: `open`, and give the user its URL at once, never claiming it
-  opened; on macOS the user then enables capture in Connection settings and grants the system's access (no tool can
-  do it for them); then `list_devices` and `connect`, and that page is the live view. Take a `screenshot` or
-  `start_recording` only when the user asks for one (both are refused until a device is connected; recording asks
-  for approval). Close only a session this task owns, after the user's play and saves finish. Do not replay a
-  timed-out command. The feed does not prove which ROM is on the cartridge.
-- **Refusals:** `CAPTURE_NOT_ENABLED`: on macOS, capture is not enabled in Connection settings; the user turns it on.
-  "Open a capture session first": call `open`. "Connect your Chromatic before recording": `list_devices`, then
-  `connect`.
-- **Example:** `chromatic_device_capture {"action": "open"}`
-- **More:** [physical capture](../../../deployment/references/chromatic-device-testing.md#capture-the-physical-device).
 
 ## `chromatic_play`
 

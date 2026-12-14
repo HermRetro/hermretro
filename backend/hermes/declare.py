@@ -51,6 +51,7 @@ class Tool:
     step_words: tuple[str, str] | None = None
     make: Callable | None = None
     emoji: str = "🎮"
+    check_fn: Callable | None = None
 
     @property
     def name(self) -> str:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..toolchain import recorder
 from . import contracts, host, picture_source
 from .declare import Tool
 
@@ -13,6 +14,10 @@ def _handler(ctx, tool: dict):
 
 def TOOLS() -> list[Tool]:  # the name every feature's tools.py uses
     return [
-        Tool(contracts.hermes_schema(tool), make=lambda ctx, tool=tool: _handler(ctx, tool))
+        Tool(
+            contracts.hermes_schema(tool),
+            make=lambda ctx, tool=tool: _handler(ctx, tool),
+            check_fn=recorder.available if tool["name"] == "device_capture" else None,
+        )
         for tool in contracts.agent_tools()
     ]

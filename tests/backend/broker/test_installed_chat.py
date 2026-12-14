@@ -23,6 +23,7 @@ READ_ONLY = frozenset(t["name"] for t in PINNED if t.get("annotations", {}).get(
 
 
 class Engine(EngineStub):
+    has_recorder = False
     pid, ready_seconds = 0, 0.0
 
     def __init__(self, root, workspace):

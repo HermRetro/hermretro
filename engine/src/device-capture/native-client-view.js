@@ -51,7 +51,8 @@ export function renderControls(element, picker, notices, page) {
     (!state.enabled ||
       (audio && !!state.observation?.permissions && state.observation.permissions.audio !== "authorized"));
   element("capture-mode-field").hidden = !permissionRequired || !audioSupported || !state.active;
-  element("capture-device-field").hidden = needsEnable;
+  element("capture-device-field").hidden =
+    needsEnable || (!!state.requiresToolApproval && !state.observation?.selection);
   element("permission-status").hidden = !permissionRequired;
   const connection = state.observation?.connection ?? "disconnected",
     connected = connection === "connected" && !!state.enabled,
@@ -62,7 +63,7 @@ export function renderControls(element, picker, notices, page) {
     !!state.enabled && !needsEnable && !page.discoveryFailed && (page.pendingEnable || page.listingDevices);
   const uncertain =
     !!page.uncertainRequest || state.recording?.uncertain === true || state.nativeFailure?.devicesReleased === false;
-  element("record").hidden = recording && !uncertain;
+  element("record").hidden = !!state.requiresToolApproval || (recording && !uncertain);
   element("record").disabled = busy || uncertain || !connected || !state.enabled;
   element("stop").hidden = !recording || uncertain;
   element("stop").disabled = !!page.pending || !!state.busy;
@@ -85,14 +86,15 @@ export function renderControls(element, picker, notices, page) {
     !!state.devices && (state.devicesListedAt === undefined || Date.now() - state.devicesListedAt < 60000);
   const selectedVideo = page.displayDevices?.videoDevices.find((device) => device.deviceId === camera.value),
     matches = matchingAudio(state, selectedVideo);
-  const soleDevice = page.displayDevices?.videoDevices.length === 1 && !!selectedVideo,
+  const approvedVideo = state.requiresToolApproval && state.observation?.selection?.videoLabel;
+  const soleDevice = !!approvedVideo || (page.displayDevices?.videoDevices.length === 1 && !!selectedVideo),
     singleDevice = element("single-device");
   singleDevice.hidden = !soleDevice;
-  const singleLabel = soleDevice ? selectedVideo.label : "";
+  const singleLabel = approvedVideo || (soleDevice ? selectedVideo.label : "");
   if (singleDevice.textContent !== singleLabel) singleDevice.textContent = singleLabel;
   element("capture-enable").hidden = !needsEnable || connected || recording;
   element("capture-enable").disabled = busy || !state.active || !state.supported || page.pendingEnable;
-  element("connect").hidden = connected || recording || needsEnable;
+  element("connect").hidden = !!state.requiresToolApproval || connected || recording || needsEnable;
   element("connect").disabled =
     busy ||
     discovering ||
@@ -109,7 +111,9 @@ export function renderControls(element, picker, notices, page) {
   picker.render(page.displayDevices?.videoDevices ?? [], camera.value, camera.disabled, !!soleDevice);
   if (discovering && !page.displayDevices?.videoDevices.length)
     element("device-picker-value").textContent = "Finding your Chromatic…";
-  element("duration").disabled = recording || uncertain;
+  const duration = element("duration");
+  duration.disabled = !!state.requiresToolApproval || recording || uncertain;
+  if (state.requiresToolApproval) duration.value = recording ? String(state.recording.durationMs / 1000) : "";
   const elapsed = state.recording
     ? Math.max(
         0,
@@ -139,7 +143,7 @@ export function renderControls(element, picker, notices, page) {
       ? "Reopen the device view to connect."
       : !state.supported
         ? "Device capture is not supported on this platform."
-        : discovering || page.discoveryFailed
+        : state.requiresToolApproval || discovering || page.discoveryFailed
           ? ""
           : state.enabled && state.devices && !state.devices.videoDevices.length
             ? "Connect and power on your Chromatic, then refresh."
@@ -147,7 +151,13 @@ export function renderControls(element, picker, notices, page) {
               ? "Refresh devices to connect."
               : "");
   element("audio-hint").textContent =
-    state.enabled && !needsEnable && !busy && audio && selectedVideo && matches.length !== 1
+    !state.requiresToolApproval &&
+    state.enabled &&
+    !needsEnable &&
+    !busy &&
+    audio &&
+    selectedVideo &&
+    matches.length !== 1
       ? matches.length
         ? "Multiple matching USB audio inputs found. Check the connection, then refresh."
         : "USB audio not found. Check the connection, then refresh."

@@ -5,7 +5,7 @@ import { viewElements } from "./view-elements.js";
 import { mountHistoryMenu } from "./view-history.js";
 import { SOURCE_MODE_STYLES, STYLES } from "./view-styles.js";
 const BODY_CLASS = "codex-game-view-mounted";
-export function createPlayerView(canvas, title) {
+export function createPlayerView(canvas, title, deviceAvailable = true) {
   const doc = canvas.ownerDocument;
   const game = canvas.closest("#game");
   const originalParent = game?.parentNode;
@@ -182,7 +182,8 @@ export function createPlayerView(canvas, title) {
   player.append(deviceStage);
   hintArea.append(keyboardHints);
   sharedFooter.append(hintArea, installSlot, noticeStack);
-  viewsStage.append(player, deviceView, modes);
+  viewsStage.append(player);
+  if (deviceAvailable) viewsStage.append(deviceView, modes);
   modeViews.append(viewsStage, sharedFooter);
   root.append(header, modeViews);
   let pendingSourceFocus;
@@ -270,21 +271,6 @@ export function createPlayerView(canvas, title) {
     recording,
     lastCapture,
     gameButtons,
-    setDeviceUnavailable(reason) {
-      if (reason) {
-        deviceChoice.tabIndex = 0;
-        deviceChoice.dataset.unavailable = "true";
-        deviceChoice.dataset.tooltip = reason;
-        deviceChoice.setAttribute("role", "group");
-        deviceChoice.setAttribute("aria-label", `Device unavailable. ${reason}`);
-      } else {
-        deviceChoice.removeAttribute("tabindex");
-        deviceChoice.removeAttribute("role");
-        deviceChoice.removeAttribute("aria-label");
-        delete deviceChoice.dataset.unavailable;
-        delete deviceChoice.dataset.tooltip;
-      }
-    },
     rememberSourceFocus() {
       sourceHadFocus = doc.activeElement === emulationMode || doc.activeElement === deviceMode;
     },

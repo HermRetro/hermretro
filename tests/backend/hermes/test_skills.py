@@ -197,6 +197,16 @@ class ToolGuideTest(unittest.TestCase):
 
     GUIDE = SKILLS / "game-development"
 
+    def permanent_tools(self):
+        # Optional guidance lives in the conditional tool schema, never in shared skill text.
+        conditional = {t.name for t in declare.collect("backend", FEATURES).tools if t.check_fn}
+        self.assertEqual(conditional, {"chromatic_device_capture"})
+        for page in markdown_files():
+            self.assertNotRegex(
+                page.read_text(), r"(?i)chromatic_device_capture|emulation / device|device capture|USB audio", str(page)
+            )
+        return plugin_tools() - conditional
+
     def cards(self) -> dict[str, list[tuple[str, str]]]:
         """Each tool's cards: the page each is on and its body, up to the next heading."""
         found: dict[str, list[tuple[str, str]]] = {}
@@ -207,8 +217,8 @@ class ToolGuideTest(unittest.TestCase):
 
     def test_every_tool_has_exactly_one_card(self):
         cards = self.cards()
-        self.assertEqual(sorted(plugin_tools() - set(cards)), [], "a tool with no card")
-        self.assertEqual(sorted(set(cards) - plugin_tools()), [], "a card for a tool that does not exist")
+        self.assertEqual(sorted(self.permanent_tools() - set(cards)), [], "a tool with no card")
+        self.assertEqual(sorted(set(cards) - self.permanent_tools()), [], "a card for a tool that does not exist")
         self.assertEqual(
             {name: len(found) for name, found in cards.items() if len(found) > 1}, {}, "a tool with two cards"
         )
@@ -268,5 +278,7 @@ class ToolGuideTest(unittest.TestCase):
         )
         listed = [(name, page) for tools, page in rows for name in re.findall(r"`(chromatic_\w+)`", tools)]
         pages = {name: {page for page, _ in found} for name, found in self.cards().items()}
-        self.assertEqual(sorted(plugin_tools() - {name for name, _ in listed}), [], "a tool missing from the map")
+        self.assertEqual(
+            sorted(self.permanent_tools() - {name for name, _ in listed}), [], "a tool missing from the map"
+        )
         self.assertEqual([(name, page) for name, page in listed if page not in pages.get(name, set())], [])

@@ -44,6 +44,7 @@ def _register_agent(ctx, declared):
             schema=tool.schema,
             handler=tool.handler_for(ctx),
             emoji=tool.emoji,
+            check_fn=tool.check_fn,
         )
     for name, path in declared.skills:
         ctx.register_skill(name, path, description=prompt.SKILL_DESCRIPTIONS.get(name, ""))

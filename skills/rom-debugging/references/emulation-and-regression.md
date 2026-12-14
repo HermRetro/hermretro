@@ -24,7 +24,7 @@ For an unavailable, locked or unreachable browser, continue the separate
 
 After a confirmed close, the same plugin instance tries its last port again and uses another free port if it is occupied. The reopened view always gets a new private URL; old links are invalid. This does not discover, adopt, or stop other listeners.
 
-Reuse or close preview, emulator and capture sessions as [browser previews](../../game-development/SKILL.md#browser-previews) says.
+Reuse or close preview and emulator sessions as [browser previews](../../game-development/SKILL.md#browser-previews) says.
 
 The official `make:web` export contains GB Studio's Binjgb/WebAssembly player
 and actual cartridge, including its keyboard, gamepad, touch, and audio

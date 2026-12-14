@@ -32,6 +32,9 @@ const TIMING = { clock: "system-uptime", callbackReceivedAtMs: 1, encodeStartedA
 /** The native helper as the service sees it: `ready`, `request` and `close`, and its events through `onEvent`. */
 export class StandInHelper {
   log = [];
+  videoDevices = [
+    { deviceId: VIDEO.videoId, label: VIDEO.videoLabel, player: "01", formats: [{ width: 160, height: 144, minFps: 1, maxFps: 60 }] },
+  ];
   /** A command and the error each request for it throws. */
   failures = new Map();
   closeError;
@@ -120,12 +123,10 @@ export class StandInHelper {
         ...this.#identity(),
         inventoryId: INVENTORY,
         permissions: { ...this.permissions },
-        videoDevices: [
-          { deviceId: VIDEO.videoId, label: VIDEO.videoLabel, player: "01", formats: [{ width: 160, height: 144, minFps: 1, maxFps: 60 }] },
-        ],
+        videoDevices: this.videoDevices,
         audioDevices: [{ deviceId: AUDIO.audioId, label: AUDIO.audioLabel, player: "01" }],
         counts: {
-          video: { total: 1, unlabeled: 0, unsupported: 0, omitted: 0 },
+          video: { total: this.videoDevices.length, unlabeled: 0, unsupported: 0, omitted: 0 },
           audio: { total: 1, unlabeled: 0, unsupported: 0, omitted: 0 },
         },
       };

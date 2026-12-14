@@ -26,7 +26,7 @@ affected work: preserve its result and do not replay it or use another route to
 bypass it. Continue only independent authorized checks.
 
 Headless frames establish native-emulator gameplay evidence. Browser UI,
-annotations, browser recordings and physical-device/capture acceptance remain
+annotations, browser recordings and physical-device acceptance remain
 separate; emulator tools do not control hardware. Preserve active user play and
 unresolved saves/recordings. Do not switch browsers or reload a blocked view to
 continue gameplay. When the hermretro emulator is available, present the game
@@ -231,7 +231,7 @@ it, and say in the check that it is absent before and present after.
 
 ## Stop and retain only what you need
 
-Reuse or close preview, emulator and capture sessions as [browser previews](../../game-development/SKILL.md#browser-previews) says.
+Reuse or close preview and emulator sessions as [browser previews](../../game-development/SKILL.md#browser-previews) says.
 
 `chromatic_emulator_status {}` reports the current session. `chromatic_emulator_close {}` stops
 or cancels emulator work and waits for cleanup without deleting recordings.

@@ -46,7 +46,7 @@ def main() -> None:
 
 
 def require_approval(context, request, gate) -> None:
-    from backend.hermes.host import make_pre_tool_call
+    from backend.hermes.host import capture_approval
 
     if context.get_config("hardware_enabled") is not True:
         raise SystemExit("Hardware is disabled in this profile.")
@@ -55,7 +55,7 @@ def require_approval(context, request, gate) -> None:
     name = "chromatic_device_capture"
     batch = request == {"action": "comparison_batch"}
     operation = {"action": "connect"} if batch else request
-    rule = make_pre_tool_call(context)(name, operation)
+    rule = capture_approval(operation)
     if not rule or rule.get("action") != "approve":
         raise SystemExit("No hardware approval rule.")
     accepted = False

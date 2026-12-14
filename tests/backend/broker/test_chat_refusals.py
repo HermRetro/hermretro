@@ -16,6 +16,23 @@ HARDWARE_TOOLS = ("device", "setup", "flash", "play", "device_capture")
 
 
 class HardwareOff(shared.Base):
+    def test_missing_recorder_is_refused_even_with_hardware_enabled(self):
+        with mock.patch("backend.toolchain.recorder.available", return_value=False):
+            self.refused("UNKNOWN_TOOL", "chat", "device_capture", hardware_enabled=True)
+        self.assertEqual(self.started, [])
+        self.assertEqual(self.broker.lanes.by_owner, {})
+
+    def test_install_does_not_restart_a_running_game_or_dispatch_to_an_old_worker(self):
+        self.assertTrue(self.call("chat", "session_status")["ok"])
+        engine = self.broker.lanes.by_owner[(host.profile_identity(), "chat")].engine
+        with mock.patch("backend.toolchain.recorder.available", return_value=True):
+            with self.assertRaisesRegex(Denied, "Stop editing in Build") as error:
+                self.call("chat", "device_capture", {"action": "open"}, hardware_enabled=True)
+            self.assertEqual(error.exception.code, "RECORDER_RESTART_REQUIRED")
+        self.assertTrue(engine.alive())
+        self.assertEqual([tool for tool, _arguments in engine.calls], ["session_status"])
+        self.assertEqual(len(self.started), 1)
+
     def test_every_hardware_tool_is_refused_before_a_worker_or_a_lane_exists(self):
         for tool in HARDWARE_TOOLS:
             for policy in ({}, {"hardware_enabled": False}):

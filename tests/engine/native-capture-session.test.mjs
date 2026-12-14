@@ -238,18 +238,38 @@ test("a session closes when its project is no longer selected", async (t) => {
   await s.check("deselected");
 });
 
-test("a helper that cannot start on this system is reported, and the session stays open", async (t) => {
-  const reports = {};
-  for (const platform of ["win32", "darwin", "linux"]) {
-    const { service, projectRoot, normalize } = await captureService(t, { platform, helperFactory: undefined });
-    await service.open(projectRoot, 1);
-    reports[platform] = JSON.parse(normalize({ availability: service.availability(), list: await service.control("list_devices") }));
-  }
-  await matches("helpers", `${JSON.stringify(reports, null, 2)}\n`);
+test("a failed recorder launch reports the error and preserves the open session", async (t) => {
+  const { service, projectRoot } = await captureService(t, {
+    platform: "darwin",
+    helperFactory: async () => { throw new Error("Recorder launch failed."); },
+  });
+  await service.open(projectRoot, 1);
+  const { sessionId } = service.status();
+  const result = await service.control("list_devices");
+  assert.equal(result.success, false);
+  assert.equal(result.error, "Recorder launch failed.");
+  assert.equal(result.uncertain, false);
+  assert.equal(result.status.active, true);
+  assert.equal(result.status.sessionId, sessionId);
+  assert.equal(service.busy, true);
 });
 
-test("Intel Macs cannot launch the bundled capture helper", async (t) => {
-  const options = { platform: "darwin", arch: "x64", helperFactory: undefined };
+test("with no recorder, neither the tool nor a direct preview route can open a session", async (t) => {
+  for (const platform of ["win32", "darwin", "linux"]) {
+    const { service, projectRoot } = await captureService(t, { platform, helperFactory: undefined });
+    assert.equal(service.availability().supported, false);
+    await assert.rejects(service.open(projectRoot, 1), /Not found/);
+    const host = "127.0.0.1:8123";
+    const response = { setHeader() {}, end() {} };
+    await service.servePreview({ headers: { host }, rawHeaders: ["Host", host], method: "GET" },
+      response, projectRoot, 1, "status", "http://" + host);
+    assert.equal(response.statusCode, 404);
+    assert.equal(service.busy, false);
+  }
+});
+
+test("Intel Macs cannot launch even an installed recorder", async (t) => {
+  const options = { platform: "darwin", arch: "x64", recorder: {}, helperFactory: undefined };
   const { service } = await captureService(t, options);
   assert.equal(service.availability().supported, false);
   const { launchNativeHelper } = await import("../../engine/src/device/native-capture-launch.js");
