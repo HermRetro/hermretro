@@ -1,6 +1,5 @@
 import { useCallback, useContext, useEffect, useValue } from '#sdk'
-import { StudioPlayerTarget } from '#app/player/query.js'
-import { BUILD_PRESENTED } from '#app/player/inline-visit.js'
+import { BUILD_PRESENTED, StudioPlayerTarget } from '#areas/player/index.js'
 import { buildRuntime } from '#pages/build/chat/store.js'
 import { canPlayInBuild } from './play-card.js'
 import { bindPlaytest } from './use-playtest.js'

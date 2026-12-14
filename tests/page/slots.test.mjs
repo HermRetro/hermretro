@@ -20,7 +20,7 @@ const { act } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { jsx } = await import('react/jsx-runtime')
 const { PAGES } = await import('../../page/pages/index.js')
-const { PAGE_SLOTS } = await import('../../page/app/slots.js')
+const { PAGE_SLOTS } = await import('../../page/core/slots.js')
 // Importing the registry wires every page's slots into PAGE_SLOTS.
 await import('../../page/app/registry.js')
 const { scenario } = await import('./sdk-stub.mjs')

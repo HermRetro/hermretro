@@ -1,11 +1,11 @@
 // Each job is started with a request id the page keeps first (ctx.storage), so a lost answer, a reload or a reconnect
 // finds the same job with game_jobs.
 import { atom, host, randomUuid, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
-import { emit } from '#app/events.js'
-import { callStudioOnly, describeRequestError, studioError } from '#app/backend.js'
-import { ID } from '#app/ids.js'
-import { StudioProfileMissing } from '#app/routing.js'
-import { RPC_GAME_JOBS } from '#app/rpc.js'
+import { emit } from '#core/events.js'
+import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
+import { ID } from '#core/ids.js'
+import { StudioProfileMissing } from '#core/routing.js'
+import { RPC_GAME_JOBS } from '#core/rpc.js'
 
 // ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again

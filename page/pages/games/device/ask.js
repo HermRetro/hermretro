@@ -1,10 +1,10 @@
 // Every answer is `{ ok, ... }` or `{ ok: false, code?, error }`, never a throw.
 import { host } from '#sdk'
-import { callStudioOnly, studioError } from '#app/backend.js'
-import { createRegistration } from '#app/events.js'
-import { activeVisit, routeRevisions, routeStillPresent, routingVisit } from '#app/routing.js'
-import { RPC_DEVICE_INSTALL } from '#app/rpc.js'
-import { bindingCurrent } from '#app/setup/first-run/route.js'
+import { callStudioOnly, studioError } from '#core/backend.js'
+import { createRegistration } from '#core/events.js'
+import { activeVisit, routeRevisions, routeStillPresent, routingVisit } from '#core/routing.js'
+import { RPC_DEVICE_INSTALL } from '#core/rpc.js'
+import { bindingCurrent } from '#areas/setup/index.js'
 
 // A scan can finish after the person switches profiles. A routed studio can release its
 // session immediately. For an ambient studio, keep only cancellation until it returns.

@@ -1,5 +1,5 @@
 import { host } from '#sdk'
-import { createRegistration } from '#app/events.js'
+import { createRegistration } from '#core/events.js'
 import { reopenBuildChat } from './actions.js'
 import { applyBuildPick } from './model-pick.js'
 import { reduceChat } from './reducer.js'

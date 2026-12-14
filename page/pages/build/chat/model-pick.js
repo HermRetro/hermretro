@@ -1,7 +1,6 @@
 import { host } from '#sdk'
-import { describeRequestError } from '#app/backend.js'
-import { FAST_PROVIDERS, hasFastMode, modelChoice } from '#app/models/choice.js'
-import { requireDraftRoute } from '#app/models/selection.js'
+import { describeRequestError } from '#core/backend.js'
+import { FAST_PROVIDERS, hasFastMode, modelChoice, requireDraftRoute } from '#areas/models/index.js'
 import { withInfo } from './steps.js'
 import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 

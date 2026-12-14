@@ -1,6 +1,6 @@
 import { Button, Codicon, host, jsx, jsxs } from '#sdk'
-import { describeRequestError } from './backend.js'
-import { ENABLE_COMMAND, PLUGINS_HREF } from './ids.js'
+import { describeRequestError } from '#core/backend.js'
+import { ENABLE_COMMAND, PLUGINS_HREF } from '#core/ids.js'
 import { CommandLine } from '#shared/ui/links.js'
 import { Lede } from '#shared/ui/text.jsx'
 import { Working } from '#shared/ui/working.js'

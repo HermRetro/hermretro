@@ -1,5 +1,5 @@
 import { Codicon, createContext, jsx, jsxs, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
-import { AGENT } from '#app/ids.js'
+import { AGENT } from '#core/ids.js'
 import { FrameCanvas } from '#pages/build/assets/images.js'
 import { drawSpriteFrame, paintSheet } from '#pages/build/assets/sprite.js'
 import { watchSize } from '#shared/ui/watch-size.js'

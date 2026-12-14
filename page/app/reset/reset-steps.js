@@ -1,9 +1,9 @@
 // No React here, so the steps can be tested on their own.
 import { host } from '#sdk'
-import { STUDIO_PROFILE } from '#app/ids.js'
-import { forgetDeletedStudio, routingVisit } from '#app/routing.js'
-import { RPC_RESET } from '#app/rpc.js'
-import { busyChats, busySentence, requestOn, runUpdate, UPDATE_MARKER, UPDATE_PENDING } from '#app/update/flow.js'
+import { STUDIO_PROFILE } from '#core/ids.js'
+import { forgetDeletedStudio, routingVisit } from '#core/routing.js'
+import { RPC_RESET } from '#core/rpc.js'
+import { busyChats, busySentence, requestOn, runUpdate, UPDATE_MARKER, UPDATE_PENDING } from '#areas/update/index.js'
 import { remember, stored } from '#shared/storage.js'
 
 export const RESET_PARTS = [

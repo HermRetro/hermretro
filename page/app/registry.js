@@ -8,9 +8,9 @@
 //   BelowPlayer({ shell }) what follows the shell's one player on this page (needs pad)
 //   OverPlayer({ shell })  what lies over the foot of the shell's player on this page
 //   css                 its stylesheet chunks (app/style.js has the cascade order)
-//   events              { 'page.name': 'what happened, the payload' }: the events it emits (app/events.js)
+//   events              { 'page.name': 'what happened, the payload' }: the events it emits (core/events.js)
 //   listens             { 'other.event': (payload, ctx) => ... }: listeners for the plugin's whole life
-//   slots               { 'page.name': 'where, the props' }: places others may fill (app/slots.js)
+//   slots               { 'page.name': 'where, the props' }: places others may fill (core/slots.js)
 //   contributes         { 'other.slot': [Component] }: what it puts into other pages' slots
 //   register(ctx)       work started with the plugin (gateway listeners), before any page is shown
 //   flag                a feature flag (app/flags.js): hidden until it is on; a tab takes one too. A page or tab flags
@@ -19,9 +19,10 @@
 //                       page can never be hidden: hidden pages fall back to it
 import { PAGES } from '#pages/index.js'
 import { FLAGS } from './flags.js'
-import { createRegistration, PAGE_EVENTS } from './events.js'
-import { PAGE_SLOTS } from './slots.js'
-import { installPageStyles } from './style.js'
+import { createRegistration, PAGE_EVENTS } from '#core/events.js'
+import { PAGE_SLOTS } from '#core/slots.js'
+import { installPageStyles } from '#core/page-style.js'
+import { composeStyles } from './style.js'
 
 const PAGE_FIELDS = new Set(['id', 'label', 'Page', 'tabs', 'Badge', 'pad', 'BelowPlayer', 'OverPlayer', 'css', 'events', 'listens', 'slots', 'contributes', 'register', 'flag'])
 const TAB_FIELDS = new Set(['id', 'label', 'Page', 'css', 'events', 'listens', 'slots', 'contributes', 'flag'])
@@ -181,7 +182,7 @@ export function wirePages(pages, { events, slots }) {
 
 const REGISTRY = wirePages(PAGES, { events: PAGE_EVENTS, slots: PAGE_SLOTS })
 
-installPageStyles(PAGES)
+installPageStyles(composeStyles(PAGES))
 
 export const NAV_PAGES = REGISTRY.pages
 

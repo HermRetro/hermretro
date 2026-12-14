@@ -1,6 +1,6 @@
 import { atom, createContext, useCallback, useContext, useLayoutEffect, useRef, useSyncExternalStore, useValue } from '#sdk'
-import { callStudioOnly } from '#app/backend.js'
-import { RPC_ASSET } from '#app/rpc.js'
+import { callStudioOnly } from '#core/backend.js'
+import { RPC_ASSET } from '#core/rpc.js'
 
 /** Every image is asked for as that game's: the backend answers only its files and the saved frames, so a reply in
  *  one game's chat never shows another game's. */

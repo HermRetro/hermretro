@@ -1,6 +1,6 @@
 import { Codicon, useRef } from '#sdk'
-import { callStudioOnly } from '#app/backend.js'
-import { RPC_GAME_INSPECT } from '#app/rpc.js'
+import { callStudioOnly } from '#core/backend.js'
+import { RPC_GAME_INSPECT } from '#core/rpc.js'
 
 const LIMIT = 64 * 1024 * 1024
 const CHUNK = 192 * 1024

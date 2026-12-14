@@ -1,7 +1,7 @@
 import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { useAsset } from '#pages/build/assets/cache.js'
 import { AssetImage } from '#pages/build/assets/images.js'
-import { baseName } from '#app/paths.js'
+import { baseName } from '#core/paths.js'
 import { stateAnimation } from './pieces.js'
 import { SpriteFrameCanvas } from './stage.js'
 

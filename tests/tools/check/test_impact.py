@@ -75,7 +75,7 @@ class Impact(unittest.TestCase):
         for name in (
             "plugin.yaml",
             "tools/ci/selection.py",
-            "page/app/rpc-names.js",
+            "page/core/rpc-names.js",
             "engine/dist/server.js",
             "desktop/plugin.js",
             "new/area",

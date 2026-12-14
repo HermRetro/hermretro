@@ -59,7 +59,7 @@ class Layout(unittest.TestCase):
     def test_runtime_scripts_and_page_sources_are_measured(self):
         for name in ("engine/scripts/start-mcp.mjs", "engine/scripts/emulator_worker/worker.py", "page/view.jsx"):
             self.assertTrue(measured(name), name)
-        self.assertFalse(measured("page/app/tool-words.js"))
+        self.assertFalse(measured("page/core/tool-words.js"))
 
     def test_source_files_stay_readable(self):
         size, exceptions = LAYOUT["size"], LAYOUT.get("exceptions", {})

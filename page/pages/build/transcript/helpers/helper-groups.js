@@ -1,5 +1,5 @@
 // A spawn nothing is known about beyond its arguments keeps its plain step row (an older Hermes).
-import { DELEGATE_TOOL } from '#app/tools.js'
+import { DELEGATE_TOOL } from '#core/tools.js'
 import { noticedTask, noticesOf } from '#pages/build/chat/helpers.js'
 
 const spawns = tool => tool.name === DELEGATE_TOOL && (!tool.args?.action || tool.args.action === 'spawn')

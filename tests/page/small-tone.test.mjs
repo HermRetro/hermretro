@@ -15,7 +15,7 @@ const { PackageDetails } = await import('#pages/games/install/details.jsx')
 const { JSDOM } = await import('jsdom')
 const { PAGES } = await import('#pages/index.js')
 const { composeStyles } = await import('#app/style.js')
-const { deviceSoftware } = await import('#app/setup/device-setup.jsx')
+const { deviceSoftware } = await import('#areas/setup/device-setup.jsx')
 
 test('small print stays readable and an unsupported device uses the warning colour', () => {
   assert.equal(Small({ children: 'plain' }).props.className, 'cs-small')

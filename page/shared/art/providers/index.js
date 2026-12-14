@@ -3,7 +3,7 @@
 // or recoloured: an SVG is the published file byte for byte; a PNG is the published image (or SVG) scaled to 36 px,
 // twice the size the picker draws it, where that is smaller than the SVG. OpenAI's files carry a wide empty margin,
 // trimmed so its mark is the size of the others (the tile gives it room). The files are not in the bundle: the page
-// asks the backend for them (`page_art`, app/art.js). `dark` is the brand's own version for dark backgrounds (else
+// asks the backend for them (`page_art`, core/art.js). `dark` is the brand's own version for dark backgrounds (else
 // the same file);
 // `plate: 'dark'` puts a mark that has no version for dark backgrounds on a light plate in the dark theme (Novita,
 // Qwen's dark blue);

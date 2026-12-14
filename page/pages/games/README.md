@@ -3,7 +3,7 @@
 **Shows:** the games from the `games` RPC in two sections (`games-page.js`), each a plain heading over a shelf:
 **My games** (`section` `mine`: the user's own, a remix too, then the Blank cartridge) and **Downloaded** (`section`
 `downloaded`, below), one card each with its split action and menu (`game-card.js`), the games folder, and the hardware chip.
-`page/app/games/model.js` supplies the library labels.
+`page/areas/games/model.js` supplies the library labels.
 `games {summary: true, catalog: true}` reads the whole shelf in order. Direct builds later in each section may
 have state `unchecked`. They show Play and omit the build status. Their Play and Install actions check the
 selected build through the same backend calls as any other card.
@@ -11,9 +11,9 @@ The cards read these fields from the shelf summary (every field: [the game objec
 `id`, `title`, `displayTitle`, `state` (the status and the split action; `romChanged`: a game without its source whose checked ROM changed, Play disabled), `error`,
 `imageVersion`, `card` (`tagline`, `description`, `genres`, `complete`), `layout`
 (a problem or warning shows the Layout tag, titled with each finding's message), `rom`,
-`webExport`, `install` (`update`, `previous` and `repair` a downloaded game's menu rows), `job` (a change running on it), `section`, `source` (false: a game without its source, with no chat: no Open its chat, cover art, Build or Fix in chat; `chatless`, `#app/chat-insert.js`), `flash` (why Install on Chromatic is disabled), `deviceOp` (its newest write to a Chromatic), `chat` and `projectRoot`.
+`webExport`, `install` (`update`, `previous` and `repair` a downloaded game's menu rows), `job` (a change running on it), `section`, `source` (false: a game without its source, with no chat: no Open its chat, cover art, Build or Fix in chat; `chatless`, `#core/chat-insert.js`), `flash` (why Install on Chromatic is disabled), `deviceOp` (its newest write to a Chromatic), `chat` and `projectRoot`.
 When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageVersion` through `game_image`.
-`CartridgeButton` in `page/app/games/cartridge.js` draws the artwork and adds the "No cover" tag (`.nocover`, styled in
+`CartridgeButton` in `page/areas/games/cartridge.js` draws the artwork and adds the "No cover" tag (`.nocover`, styled in
 `games.css.js`) for an image that shows the title screen. Build's New Game shelf uses the same button through
 `Cartridge`.
 
@@ -49,7 +49,7 @@ downloaded game's card (`game-card.js`): the tag (`Installing…`, `Updating…`
 go to the hermretro profile only (`callStudioOnly`); the shelf stays on `callStudio`.
 
 **Install on Chromatic** (`device/`): `device_install prepare` checks the game and reports the needed setup without USB.
-`#app/setup/device-setup.jsx` collects terms acceptance for a missing CLI and explicit hardware opt-in if off.
+`#areas/setup/device-setup.jsx` collects terms acceptance for a missing CLI and explicit hardware opt-in if off.
 Only then does `startFlash(game, surface, target)` run (`device/flash.js`) for the card's menu, the
 Emulator bar and the tab beside the chat (`InstallButton`): hermretro's own dialog (`device/flash-dialog.js`), asked
 every time, with no chat: finding the Chromatic (`device_install devices`, `timeoutMs` 120000), none found (its
@@ -75,10 +75,10 @@ that moved something too.
 the page's `register`); a delete's end, heard there, emits `games.removed` with the Studio closed too.
 
 **Events:** emits `games.coverRequested` `{ game, prompt }` when Make cover art (or Finish card) is picked, and
-`games.chatPromptRequested` `{ game, prompt }` (through `openGameChat`, `#app/chat-insert.js`) for Fix in chat, Build in
+`games.chatPromptRequested` `{ game, prompt }` (through `openGameChat`, `#core/chat-insert.js`) for Fix in chat, Build in
 chat and Build & play, so Build can draft the message in the game's own Build conversation (never for a game without its
 source), and `games.removed` `{ id, part, deleted }` when a delete removed something (the Studio reads the library
-again whichever page is shown, `#app/removed-games.js`; Build lets go of the deleted chats; the tab beside the chat
+again whichever page is shown, `#areas/games/removed-games.js`; Build lets go of the deleted chats; the tab beside the chat
 reads the game again). The Games page navigates to the selected game or to the New Game form. Listens to its own
 `games.removed` for the plugin's whole life (`listens`): the Chromatic writes' status is read under a new key, so a game
 installed again into the deleted one's folder shows none of the deleted copy's install (`device/use-device-ops.js`).

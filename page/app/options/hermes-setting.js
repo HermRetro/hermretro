@@ -1,6 +1,6 @@
 import { host, useQueryClient } from '#sdk'
-import { callStudioOnly, STATUS_QUERY, studioError } from '#app/backend.js'
-import { RPC_PLUGIN_SETTING } from '#app/rpc.js'
+import { callStudioOnly, STATUS_QUERY, studioError } from '#core/backend.js'
+import { RPC_PLUGIN_SETTING } from '#core/rpc.js'
 import { infoRow, toggleRow } from './rows.js'
 
 export function useHermesSetting({ studio, setting, label, forcedOn = false, gap }) {

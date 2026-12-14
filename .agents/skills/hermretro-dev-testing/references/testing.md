@@ -799,7 +799,7 @@ it.
 - Names that must change together are checked by `tests/repo/test_lockstep.py`; the version by `tests/repo/test_version.py`.
   After adding or renaming a tool or an RPC, run just that check with `python -m unittest tests.repo.test_lockstep`
   (its opening comment lists every place to edit). For an RPC, `python tools/bundle/rpc_names.py` rewrites only
-  `page/app/rpc-names.js` and `page/app/tool-words.js` from backend RPCs and tool declarations (and only when it changes; `--check`
+  `page/core/rpc-names.js` and `page/core/tool-words.js` from backend RPCs and tool declarations (and only when it changes; `--check`
   writes nothing and exits 1 when it is stale); `node tools/bundle/bundle.mjs` runs it too, before rebuilding the
   page. Commit the generated file with the backend change.
 - `tests/engine/test_tool_shapes.py` checks that fields of one name and meaning in the pinned engine tools have one

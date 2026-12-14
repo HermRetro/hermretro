@@ -22,14 +22,37 @@ test('a forbidden import across layers is reported, an allowed one is not', { sk
     ['page/pages/build/probe.js', '#pages/games/probe.js', 1],
     ['page/pages/build/probe.js', '#pages/games/index.js', 0],
     ['page/pages/build/probe.js', '#app/studio-page.js', 1],
-    ['page/pages/build/probe.js', '#app/events.js', 0],
-    ['page/shared/ui/probe.js', '#app/events.js', 1],
+    ['page/pages/build/probe.js', '#app/look.js', 1],
+    ['page/pages/build/probe.js', '#core/events.js', 0],
+    ['page/pages/build/probe.js', '#areas/models/names.js', 1],
+    ['page/pages/build/probe.js', '#areas/models/index.js', 0],
+    ['page/app/probe.js', '#areas/player/stage.js', 1],
+    ['page/app/probe.js', '#areas/player/index.js', 0],
+    ['page/index.js', '#areas/setup/route.js', 1],
+    ['page/areas/setup/probe.js', '#areas/models/names.js', 1],
+    ['page/areas/setup/probe.js', '#areas/models/index.js', 0],
+    ['page/areas/setup/probe.js', '#areas/setup/first-run/route.js', 0],
+    ['page/areas/setup/probe.js', '#app/look.js', 1],
+    ['page/areas/setup/probe.js', '#pages/build/index.js', 1],
+    ['page/areas/setup/probe.js', '#core/rpc.js', 0],
+    ['page/core/probe.js', '#core/rpc.js', 0],
+    ['page/core/probe.js', '#shared/storage.js', 0],
+    ['page/core/probe.js', '#areas/models/index.js', 1],
+    ['page/core/probe.js', '#app/look.js', 1],
+    ['page/shared/ui/probe.js', '#core/events.js', 1],
+    ['page/shared/ui/probe.js', '#areas/models/index.js', 1],
     ['page/shared/ui/probe.js', '#shared/styles/probe.js', 0],
     ['page/frame/probe.js', '#sdk', 1],
     ['page/frame/probe.js', '#shared/player/probe.js', 0]
   ]
 
   assert.deepEqual(imports.map(([file, spec]) => [file, spec, reported(file, [spec])]), imports)
+})
+
+test("an import past an area's door is fixed to the door when the door exports every name", { skip: !eslint }, () => {
+  const fixed = spec => new eslint.Linter({ cwd: ROOT }).verifyAndFix(`import { modelName } from '${spec}'\n`, config, { filename: path.join(ROOT, 'page/pages/build/probe.js') }).output
+
+  assert.equal(fixed('#areas/models/names.js'), "import { modelName } from '#areas/models/index.js'\n")
 })
 
 test('every top-level folder of page/ has a layer', { skip: !eslint }, () => {

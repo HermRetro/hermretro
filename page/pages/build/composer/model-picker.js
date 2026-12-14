@@ -10,13 +10,22 @@ import {
   useState
 } from '#sdk'
 import { applyBuildPick, cancelBuildPick, hasFastMode, modelChoice, pickBuildModel } from '#pages/build/chat/model-pick.js'
-import { AGENT } from '#app/ids.js'
-import { effortLabel, modelName, providerMark, providerMarks } from '#app/models/names.js'
-import { ProviderMark } from '#app/models/provider-logo.js'
-import { useModelOptions } from '#app/models/options.js'
-import { effortReady, sessionProvider, signedInProviders } from '#app/models/default.js'
-import { connectProvider } from '#app/models/list.js'
-import { ModelBrowser, useModelBrowse, useModelStars } from '#app/models/browser.js'
+import { AGENT } from '#core/ids.js'
+import {
+  connectProvider,
+  effortLabel,
+  effortReady,
+  ModelBrowser,
+  modelName,
+  providerMark,
+  ProviderMark,
+  providerMarks,
+  sessionProvider,
+  signedInProviders,
+  useModelBrowse,
+  useModelOptions,
+  useModelStars
+} from '#areas/models/index.js'
 import { useDismiss } from '#shared/ui/pop.js'
 import { watchSize } from '#shared/ui/watch-size.js'
 import { EffortColumn, SpeedBar } from './model-settings.js'

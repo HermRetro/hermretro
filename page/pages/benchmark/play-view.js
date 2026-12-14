@@ -1,8 +1,8 @@
 // `benchmark_play` is asked for by Play alone: every answer is a new URL, so nothing that reads the page's queries
 // again may ask it (that would restart the game).
 import { Button, Codicon, jsx, jsxs, useEffect, useRef, useState, useValue } from '#sdk'
-import { RPC_BENCHMARK_PLAY } from '#app/rpc.js'
-import { PlayerNotice, PlayerStage } from '#app/player/stage.js'
+import { RPC_BENCHMARK_PLAY } from '#core/rpc.js'
+import { PlayerNotice, PlayerStage } from '#areas/player/index.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { FROM_FRAME } from '#shared/player/protocol.js'
 import { claimLive, LIVE_PLAYER, releaseLive } from '#shared/player/live.js'

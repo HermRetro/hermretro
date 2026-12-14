@@ -1,7 +1,6 @@
 import { Codicon, useState } from '#sdk'
-import { CartridgeButton } from '#app/games/cartridge.js'
-import { usePageArt } from '#app/art.js'
-import { useGameImage } from '#app/game-image.js'
+import { CartridgeButton, useGameImage } from '#areas/games/index.js'
+import { usePageArt } from '#core/art.js'
 
 export const SOURCE = 'game+source'
 const version = game => game.version && 'v' + game.version

@@ -5,7 +5,7 @@ nav button still selected. The menu scrolls independently. Tab stays inside, and
 Settings closes it. Tabs along the top, rows under them, ↑↓ rows, ←→
 values (or tabs, from the tab bar above the first row), ↵ opens, Esc goes back. A tab or a screen only says which
 rows it shows; the menu draws them, moves the cursor, takes the keys and writes the hints in the foot. The studio page
-keys the menu by the routing visit (`activeVisit` in `#app/routing.js`), so a connection or profile switch, even away and
+keys the menu by the routing visit (`activeVisit` in `#core/routing.js`), so a connection or profile switch, even away and
 back at once, drops every open screen, dialog and draft.
 
 ## Layout

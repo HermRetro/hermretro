@@ -150,7 +150,7 @@ was left out. The page loads image data through `asset`. Failure: `NO_GAME`.
 
 ### Page
 
-Gateway calls go to the `hermretro` profile ONLY (`studioTarget()` in `app/routing.js`: its route, or the app's
+Gateway calls go to the `hermretro` profile ONLY (`studioTarget()` in `core/routing.js`: its route, or the app's
 own connection when the app is on that profile). When it is missing or not answering, every Build/chat call
 throws `STUDIO_PROFILE_MISSING`, the Build page shows `StudioNeeded` (Repair re-runs `studio_profile` from the
 profile the plugin was installed into) and "Use in chat" copies the prompt with a notice; nothing ever runs in
@@ -382,7 +382,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   show the provider's official logo from `art/providers/` (taken only from the company's own site, brand kit or
   GitHub organisation; the source of each is beside its brand in `page/shared/art/providers/index.js`), in the
   brand's version for the theme on screen (the SDK's `useTheme`). The logos are not in the bundle: `useProviderLogo`
-  (`page/app/art.js`) reads them from the `page_art` answer, asked once per session. A provider without one (custom
+  (`page/core/art.js`) reads them from the `page_art` answer, asked once per session. A provider without one (custom
   endpoints, Mixture of Agents, ones Hermes adds later), and every provider until that answer arrives or when it
   fails, shows its first letter, two when another provider starts the same. A new Hermes provider gets its brand
   added to that index and its files to `art/providers/`. `tests/page/page-build-models.test.mjs` checks
@@ -414,9 +414,9 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   saves it as a pick. Creation passes the chosen `reasoning_effort` and the draft's `fast` choice for a ChatGPT or
   Codex Subscription or OpenAI API model. The first message is not bound or sent if the returned session already
   has history or does not confirm the model and provider sent with the request.
-  Every Build read of `model.options` uses `catalogRead` (`#app/models/catalog.js`), the Build page's kept per gateway
+  Every Build read of `model.options` uses `catalogRead` (`#areas/models/catalog.js`), the Build page's kept per gateway
   and conversation, and a read for a gateway the app has left is cancelled, not sent to the one it is on
-  (`#app/models/options.js`). Hermes answers from a model list
+  (`#areas/models/options.js`). Hermes answers from a model list
   older than an hour without the models only a fresh read of the account may list (GPT-6.2, Astra) and reads the
   account again behind that answer. So each answer is asked again once, five seconds later, and until that second
   answer a provider keeps the models its last answer listed; a first read under a key keeps those of the last
@@ -432,7 +432,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   route directly and checks its setup session. New Game requires an authenticated model from the current
   studio catalog. A stale preference cannot select another provider automatically.
   A reply names its model when it differs from the message before.
-- **Tool steps** in `transcript/step-words.js` use `#app/tool-words.js` for backend tool labels and hidden steps.
+- **Tool steps** in `transcript/step-words.js` use `#core/tool-words.js` for backend tool labels and hidden steps.
   Change `Tool.step_words` on the declaration and rebuild. The transcript owns the engine and Hermes labels.
 - **Smoothness:** text events are applied once per frame; turns are memoised (only the live one
   re-renders); 40 turns at a time with "Show earlier messages" keeping the reading position; the view

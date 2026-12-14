@@ -1,5 +1,5 @@
 import { atom } from '#sdk'
-import { ID } from '#app/ids.js'
+import { ID } from '#core/ids.js'
 
 export const ALWAYS_VISIBLE = atom(true)
 
