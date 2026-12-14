@@ -83,8 +83,7 @@ export class WebPreviewService {
     this.#isProjectSelected = options.isProjectSelected ?? (() => true);
     this.#serveDeviceView = options.serveDeviceView;
     this.#deviceCaptureAvailability = options.deviceCaptureAvailability;
-    if (options.assetsRoot !== undefined)
-      this.#scripts = readBrowserFiles(options.assetsRoot, ANNOTATION_FILES, this.#platform);
+    if (options.assetsRoot !== undefined) this.#scripts = readBrowserFiles(options.assetsRoot, ANNOTATION_FILES);
   }
   get scripts() {
     return this.#scripts;
@@ -108,7 +107,7 @@ export class WebPreviewService {
       !active ||
       !annotations?.states ||
       !annotations.players ||
-      !pathsMatch(path.resolve(input.projectRoot), annotations.projectRoot, this.#platform)
+      !pathsMatch(path.resolve(input.projectRoot), annotations.projectRoot)
     ) {
       throw new Error("Open a browser preview for the selected project first.");
     }
@@ -254,7 +253,7 @@ export class WebPreviewService {
         throw new Error("The game web-export directory must be a real directory.");
       }
       const root = await realpath(candidate);
-      if ((await verifyAssetPath(root, "index.html", this.#platform)) === null) {
+      if ((await verifyAssetPath(root, "index.html")) === null) {
         throw new Error("The game web export must contain a real index.html file.");
       }
       this.#assertClosureResolved();
@@ -266,7 +265,6 @@ export class WebPreviewService {
               root,
               annotations,
               this.#scripts,
-              this.#platform,
               !!this.#flash,
               !!this.#serveDeviceView,
               this.#deviceCaptureAvailability?.(),

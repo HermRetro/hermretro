@@ -204,7 +204,7 @@ function quote(value) {
   return "'" + value.replaceAll("'", "'\\''") + "'";
 }
 
-function component(id, roots, provenance, platform) {
+function component(id, roots, provenance) {
   return {
     id,
     status: "missing",
@@ -212,7 +212,7 @@ function component(id, roots, provenance, platform) {
     provenance,
     detectionEvidence: [],
     probeStatus: "not-run",
-    nextSteps: [nextStep(id, roots, platform)],
+    nextSteps: [nextStep(id, roots)],
     ...(DEPENDENCY_CATALOG[id].installerOnly ? { installerOnly: true } : {}),
   };
 }
@@ -252,7 +252,7 @@ async function resolveRoots(options, environment, platform) {
     "Package root",
   );
   const selectedSetup =
-    options.setupRoot ?? supplied.setupRoot ?? environmentValue(environment, "GB_STUDIO_SETUP_ROOT", platform);
+    options.setupRoot ?? supplied.setupRoot ?? environmentValue(environment, "GB_STUDIO_SETUP_ROOT");
   const explicitSetup = selectedSetup !== undefined;
   const home = environmentValue(environment, "HOME") ?? os.homedir();
   const dataRoot =
@@ -260,7 +260,7 @@ async function resolveRoots(options, environment, platform) {
       ? path.join(home, "Library", "Application Support")
       : (environmentValue(environment, "XDG_DATA_HOME") ?? path.join(home, ".local", "share"));
   const setupRoot = await directory(selectedSetup ?? path.join(dataRoot, "modretro-chromatic"), "Setup root");
-  const bound = (name) => (explicitSetup ? undefined : environmentValue(environment, name, platform));
+  const bound = (name) => (explicitSetup ? undefined : environmentValue(environment, name));
   const selectedRuntime = options.runtimeRoot ?? supplied.runtimeRoot ?? bound("GB_STUDIO_RUNTIME_ROOT");
   const selectedToolchain = options.toolchainRoot ?? supplied.toolchainRoot ?? bound("GB_STUDIO_TOOLCHAIN_ROOT");
   const origin = (option, resolved, envName, fallback) =>
@@ -419,7 +419,7 @@ async function firstPresent(candidates) {
 
 async function detectCli(result, context) {
   const root = context.roots.toolchainRoot;
-  const candidates = cliCandidates(root, context.platform);
+  const candidates = cliCandidates(root);
   result.path = await firstPresent(candidates.map((candidate) => candidate.executable));
   await detectFile(result, async () => {
     await regular(result.path, root);
@@ -440,7 +440,7 @@ async function detectCli(result, context) {
       `CLI artifact, package version, engine metadata, VM header and platform GBDK resources: ${packagePath}; --version was not run.`,
     );
     // Setup rebuilds a CLI compiled before the repeatable save signature; a desktop application's CLI is used as it is.
-    if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root, context.platform)[0].directory)) {
+    if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root)[0].directory)) {
       const worker = await boundedText(
         path.join(cliRoot, ...CLI_SAVE_SIGNATURE_PATCH.worker.split("/")),
         root,
@@ -631,7 +631,6 @@ export async function detectDependencies(options = {}) {
       id,
       resolved.roots,
       `${resolved.provenance[id === "runtime" ? "runtime" : id === "node" ? "node" : ["python", "pyboy", "pillow"].includes(id) ? "python" : id === "uv" ? "setup" : "toolchain"]}; expected source: ${DEPENDENCY_CATALOG[id].source}`,
-      platform,
     ),
   );
   const byId = Object.fromEntries(components.map((item) => [item.id, item]));
@@ -824,15 +823,10 @@ export async function probeDependencies(report, { probes, signal } = {}) {
       try {
         if ((await realpath(context.roots.toolchainRoot)) !== context.roots.toolchainRoot)
           throw new Error("The selected toolchain directory was redirected after detection.");
-        await regular(
-          spec.command,
-          name === "gbdk-version" ? context.roots.toolchainRoot : undefined,
-          true,
-          context.platform,
-        );
+        await regular(spec.command, name === "gbdk-version" ? context.roots.toolchainRoot : undefined, true);
         if (name === "cli-version") await regular(context.components.cli.path, context.roots.toolchainRoot);
         const env = { ...environment };
-        const certificateAuthority = environmentValue(context.environment, "NODE_EXTRA_CA_CERTS", context.platform);
+        const certificateAuthority = environmentValue(context.environment, "NODE_EXTRA_CA_CERTS");
         if (name !== "emulator-import" && certificateAuthority !== undefined)
           env.NODE_EXTRA_CA_CERTS = certificateAuthority;
         // GBDK 4.5's version probe expands argv[0] into a small native buffer: a fixed relative GBDKDIR avoids the crash.
@@ -871,7 +865,7 @@ export async function probeDependencies(report, { probes, signal } = {}) {
       if (spec.ids.includes(item.id)) {
         item.probeStatus = result.status;
         if (result.status === "fail")
-          item.nextSteps = [...new Set([...item.nextSteps, nextStep(item.id, context.roots, context.platform)])];
+          item.nextSteps = [...new Set([...item.nextSteps, nextStep(item.id, context.roots)])];
       }
   }
   const probed = {

@@ -87,14 +87,10 @@ export function assetContentType(relative) {
   }
   return MIME_TYPES[extension];
 }
-export async function verifyAssetPath(root, relative, platform) {
+export async function verifyAssetPath(root, relative) {
   try {
     const rootMetadata = await lstat(root);
-    if (
-      !rootMetadata.isDirectory() ||
-      rootMetadata.isSymbolicLink() ||
-      !pathsMatch(await realpath(root), root, platform)
-    ) {
+    if (!rootMetadata.isDirectory() || rootMetadata.isSymbolicLink() || !pathsMatch(await realpath(root), root)) {
       return null;
     }
     let candidate = root;

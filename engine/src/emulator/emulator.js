@@ -32,7 +32,6 @@ export class EmulatorService {
   #pythonPath;
   #workerPath;
   #requestTimeoutMs;
-  #platform;
   #worker;
   #paths;
   #nextRequestId = 1;
@@ -50,15 +49,14 @@ export class EmulatorService {
   #access;
   #replaySource;
   constructor(options = {}) {
-    this.#platform = options.platform ?? process.platform;
     this.projectRoot = emulatorProjectRoot(options);
     this.#access = new RecordingAccess(new RecordingMaintenance(this.projectRoot));
-    this.#paths = new EmulatorPaths(this.projectRoot, this.#platform, this.#access.maintenance);
+    this.#paths = new EmulatorPaths(this.projectRoot, this.#access.maintenance);
     ({
       workerPath: this.#workerPath,
       pythonPath: this.#pythonPath,
       requestTimeoutMs: this.#requestTimeoutMs,
-    } = emulatorProcess(options, this.#platform));
+    } = emulatorProcess(options));
   }
   get active() {
     return this.#activeRomPath !== undefined && this.#worker !== undefined && this.#worker.running;
@@ -486,8 +484,8 @@ export class EmulatorService {
     }
     if (this.#access.transportsAwaitingClose !== 0)
       throw new EmulatorError("Previous worker transport closure is unresolved; replacement is refused");
-    assertRuntimeAvailable(this.#workerPath, this.#pythonPath, this.#platform);
-    const environment = sanitizeSubprocessEnvironment({ ...process.env, PYTHONUNBUFFERED: "1" }, this.#platform);
+    assertRuntimeAvailable(this.#workerPath, this.#pythonPath);
+    const environment = sanitizeSubprocessEnvironment({ ...process.env, PYTHONUNBUFFERED: "1" });
     this.#access.acquire();
     let transportClosed;
     const closed = new Promise((done) => (transportClosed = done));

@@ -5,27 +5,22 @@ import { isPathWithinRoot } from "../platform.js";
 import { verifyAssetPath, pathsMatch } from "./web-preview-common.js";
 const MAX_ANNOTATION_FILE_BYTES = 1024 * 1024;
 // The rejection is handled here: each page that awaits the promise gets the error.
-export function readBrowserFiles(root, names, platform) {
+export function readBrowserFiles(root, names) {
   const reading = (async () => {
     const resolved = path.resolve(root);
     const directory = await lstat(resolved);
-    if (
-      !directory.isDirectory() ||
-      directory.isSymbolicLink() ||
-      !pathsMatch(await realpath(resolved), resolved, platform)
-    ) {
+    if (!directory.isDirectory() || directory.isSymbolicLink() || !pathsMatch(await realpath(resolved), resolved)) {
       throw new Error("Annotation assets must use a canonical directory without links or reparse points.");
     }
     const files = new Map();
-    for (const name of names)
-      files.set(name, await readAnnotationFile(resolved, name.split("/").join(path.sep), platform));
+    for (const name of names) files.set(name, await readAnnotationFile(resolved, name.split("/").join(path.sep)));
     return files;
   })();
   reading.catch(() => {});
   return reading;
 }
-export async function readAnnotationFile(root, relative, platform, maximum = MAX_ANNOTATION_FILE_BYTES) {
-  const filename = await verifyAssetPath(root, relative, platform);
+export async function readAnnotationFile(root, relative, maximum = MAX_ANNOTATION_FILE_BYTES) {
+  const filename = await verifyAssetPath(root, relative);
   if (filename === null) throw new Error(`Annotation input must be a canonical regular file: ${relative}`);
   // Nonblocking, so a regular file swapped for a FIFO cannot hold startup before its type is checked.
   const handle = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);

@@ -19,21 +19,16 @@ const UNSAFE_SUBPROCESS_VARIABLES = new Set([
 ]);
 const TEMPORARY_VARIABLES = new Set(["TMP", "TEMP", "TMPDIR"]);
 
-export function runtimeExecutablePaths(root, platform = process.platform) {
+export function runtimeExecutablePaths(root) {
   const apps = path.join(root, ".local", "apps");
   const vendorCli = path.join(root, ".local", "vendor", "gb-studio", "out", "cli", "gb-studio-cli.js");
   const macApplication = path.join(apps, "GB Studio.app");
   const macCli = path.join(macApplication, "Contents", "Resources", "app", "out", "cli", "gb-studio-cli.js");
-  const desktopCandidates =
-    platform === "darwin"
-      ? [macApplication, path.join(path.sep, "Applications", "GB Studio.app")]
-      : [path.join(apps, "gb-studio-linux.AppImage"), path.join(apps, "gb-studio-linux-arm64.AppImage")];
   return {
     gbdkCompiler: path.join(root, ".local", "gbdk", "bin", "lcc"),
     gbdkAssetConverter: path.join(root, ".local", "gbdk", "bin", "png2asset"),
     emulatorPython: path.join(root, ".local", "pyboy-venv", "bin", "python"),
     cliCandidates: [vendorCli, macCli],
-    desktopCandidates,
   };
 }
 
@@ -60,12 +55,7 @@ export function isPathWithinRoot(root, candidate) {
 }
 
 /** Keep operating-system launch variables while excluding hostile project configuration. */
-export function sanitizeSubprocessEnvironment(
-  environment,
-  _platform = process.platform,
-  trustedTemporaryDirectory,
-  options = {},
-) {
+export function sanitizeSubprocessEnvironment(environment, trustedTemporaryDirectory, options = {}) {
   const output = {};
   const certificateAuthority = options.preserveCertificateAuthority ? environment.NODE_EXTRA_CA_CERTS : undefined;
   for (const [key, value] of Object.entries(environment)) {

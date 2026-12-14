@@ -87,7 +87,6 @@ export async function prepareAnnotations(
   outputRoot,
   options,
   scripts,
-  platform,
   flashEnabled,
   deviceViewEnabled,
   deviceCaptureAvailability,
@@ -109,7 +108,7 @@ export async function prepareAnnotations(
   if (options.deviceAssetsRoot !== undefined) {
     const deviceRoot = path.resolve(options.deviceAssetsRoot);
     for (const filename of DEVICE_IMAGES) {
-      const bytes = await readAnnotationFile(deviceRoot, deviceArtworkFile(filename), platform, MAX_DEVICE_IMAGE_BYTES);
+      const bytes = await readAnnotationFile(deviceRoot, deviceArtworkFile(filename), MAX_DEVICE_IMAGE_BYTES);
       if (!bytes || bytes.length > MAX_DEVICE_IMAGE_BYTES)
         throw new Error(`Missing or oversized device artwork: ${filename}`);
       if (
@@ -128,7 +127,7 @@ export async function prepareAnnotations(
       assetHashes.push({ path: filename, sha256 });
     }
   }
-  const index = await readAnnotationFile(outputRoot, "index.html", platform);
+  const index = await readAnnotationFile(outputRoot, "index.html");
   let states;
   let captureCartridgeType = 0;
   let captures;
@@ -140,8 +139,8 @@ export async function prepareAnnotations(
       if (deviceCaptureAvailability) context.deviceCaptureAvailability = deviceCaptureAvailability;
     }
     const [rom, runtime] = await Promise.all([
-      readAnnotationFile(outputRoot, context.romPath.split("/").join(path.sep), platform, 8 * 1024 * 1024),
-      readAnnotationFile(outputRoot, path.join("js", "binjgb.wasm"), platform, 16 * 1024 * 1024),
+      readAnnotationFile(outputRoot, context.romPath.split("/").join(path.sep), 8 * 1024 * 1024),
+      readAnnotationFile(outputRoot, path.join("js", "binjgb.wasm"), 16 * 1024 * 1024),
     ]);
     if (rom.length < 0x150 || createHash("sha256").update(rom).digest("hex") !== context.romSha256) {
       throw new Error("Saved states require the verified exported cartridge.");
@@ -175,7 +174,6 @@ export async function prepareAnnotations(
       `Binjgb=options=>Promise.all([bytes,import(${JSON.stringify(`./${ANNOTATION_MOUNT}/input-owner.js`)})]).then(([wasmBinary,input])=>factory({...options,wasmBinary}).then(module=>{module.codexRuntimeSha256=expected;input.installInputOwner(module);return module;}));})();</script>\n`;
     states = new PreviewStateStore({
       projectRoot: options.projectRoot,
-      platform,
       identity: {
         romSha256: context.romSha256,
         sourceRevision: context.sourceRevision,
@@ -189,7 +187,6 @@ export async function prepareAnnotations(
       generation: context.captures.generation,
       store: new PreviewCaptureStore({
         projectRoot: options.projectRoot,
-        platform,
         identity: {
           romSha256: context.romSha256,
           sourceRevision: context.sourceRevision,

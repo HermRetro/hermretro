@@ -4,11 +4,9 @@ import { MAX_EMULATOR_BRANCH_ID_LENGTH } from "../emulator/emulator-limits.js";
 import { recordingArchiveOrigin } from "./recording-location.js";
 import { isObject } from "../shared/values.js";
 export const MAX_FRAMES = 3_600;
-export const MAX_OAM_OBJECTS = 40;
 export const MAX_RECORDING_BYTES = 512 * 1024 * 1024;
 export const MAX_RECORDING_FRAMES = 216_000;
 export const MAX_RECORDING_WALL_MS = 3_600_000;
-export const MAX_ROM_BYTES = 32 * 1024 * 1024;
 export const MAX_RECORDING_EVENTS = 250_000;
 export const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
 export const MAX_RECORDING_EVENT_BYTES = 32 * 1024 * 1024;
@@ -179,9 +177,6 @@ export function canonicalEventPayload(line) {
   whitespace();
   if (offset !== source.length) throw new Error("Unexpected trailing recording JSON bytes");
   return Buffer.from(result, "utf8");
-}
-export function sameJson(left, right) {
-  return encoded(left).equals(encoded(right));
 }
 export function inside(root, value) {
   const path = relative(root, value);

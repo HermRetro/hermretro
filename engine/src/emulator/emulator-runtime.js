@@ -19,7 +19,7 @@ export function emulatorProjectRoot(options) {
   }
   return projectRoot;
 }
-export function emulatorProcess(options, platform) {
+export function emulatorProcess(options) {
   const bundledWorker = enginePath("scripts/emulator_worker.py");
   const workerPath = resolve(options.workerPath ?? bundledWorker);
   const packageRoot = dirname(dirname(bundledWorker));
@@ -51,9 +51,7 @@ export function emulatorProcess(options, platform) {
     }
   }
   const configuredPython =
-    options.pythonPath ??
-    process.env.GB_STUDIO_PYTHON ??
-    runtimeExecutablePaths(toolchainRoot, platform).emulatorPython;
+    options.pythonPath ?? process.env.GB_STUDIO_PYTHON ?? runtimeExecutablePaths(toolchainRoot).emulatorPython;
   if (!isAbsolute(configuredPython)) {
     throw new EmulatorError("The emulator Python executable must be an absolute path");
   }
@@ -64,7 +62,7 @@ export function emulatorProcess(options, platform) {
   }
   return { workerPath, pythonPath, requestTimeoutMs };
 }
-export function assertRuntimeAvailable(workerPath, pythonPath, platform) {
+export function assertRuntimeAvailable(workerPath, pythonPath) {
   if (!existsSync(workerPath)) {
     throw new EmulatorError(`The bundled emulator worker is missing: ${workerPath}`);
   }

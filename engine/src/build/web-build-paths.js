@@ -70,8 +70,8 @@ export async function resolveOutput(root, input) {
   }
   return output;
 }
-function cliCandidates(root, runtime) {
-  return runtimeExecutablePaths(root, runtime.platform).cliCandidates;
+function cliCandidates(root) {
+  return runtimeExecutablePaths(root).cliCandidates;
 }
 async function canonicalToolchainRoot(candidate) {
   const root = await realpath(path.resolve(candidate));
@@ -91,12 +91,12 @@ async function canonicalToolchainRoot(candidate) {
   }
   return root;
 }
-async function discoverToolchainRoot(projectRoot, runtime, configuredRoot) {
+async function discoverToolchainRoot(projectRoot, configuredRoot) {
   const explicitRoot = configuredRoot ?? process.env.GB_STUDIO_TOOLCHAIN_ROOT;
   if (explicitRoot) return canonicalToolchainRoot(explicitRoot);
   let current = projectRoot;
   for (let depth = 0; depth < 8; depth += 1) {
-    if ((await Promise.all(cliCandidates(current, runtime).map((candidate) => exists(candidate)))).some(Boolean)) {
+    if ((await Promise.all(cliCandidates(current).map((candidate) => exists(candidate)))).some(Boolean)) {
       return canonicalToolchainRoot(current);
     }
     const parent = path.dirname(current);
@@ -104,14 +104,14 @@ async function discoverToolchainRoot(projectRoot, runtime, configuredRoot) {
     current = parent;
   }
   const packageRoot = await realpath(ENGINE_ROOT);
-  if ((await Promise.all(cliCandidates(packageRoot, runtime).map((candidate) => exists(candidate)))).some(Boolean)) {
+  if ((await Promise.all(cliCandidates(packageRoot).map((candidate) => exists(candidate)))).some(Boolean)) {
     return canonicalToolchainRoot(packageRoot);
   }
   return projectRoot;
 }
-export async function findOfficialCli(projectRoot, runtime, configuredRoot) {
-  const root = await discoverToolchainRoot(projectRoot, runtime, configuredRoot);
-  for (const candidate of cliCandidates(root, runtime)) {
+export async function findOfficialCli(projectRoot, configuredRoot) {
+  const root = await discoverToolchainRoot(projectRoot, configuredRoot);
+  for (const candidate of cliCandidates(root)) {
     if (!(await exists(candidate))) continue;
     const metadata = await lstat(candidate);
     if (metadata.isSymbolicLink() || !metadata.isFile()) {

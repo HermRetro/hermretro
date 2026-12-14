@@ -173,7 +173,7 @@ export async function serveAsset(request, response, active) {
     reject(response, 404, "Not found");
     return;
   }
-  const assetPath = await verifyAssetPath(active.status.outputRoot, relative, active.platform);
+  const assetPath = await verifyAssetPath(active.status.outputRoot, relative);
   if (assetPath === null) {
     reject(response, 404, "Not found");
     return;
