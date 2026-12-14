@@ -29,10 +29,12 @@ Every folder in the repository.
 | `backend/broker/` | The per-user broker process and its engine workers, composed from collaborator classes (stdlib only) |
 | `backend/setup/` | Setup page RPCs, first-run flow and removal, with `profile/` for the studio and `reset/` for factory reset |
 | `backend/catalog/` | Shared game registry, project files, workflow checks and install records |
-| `backend/library/` | Games and Build RPCs, studio tools and hooks, deletion and game management |
-| `backend/library/workflow/` | Planning, playtesting and build reports |
-| `backend/library/install/` | Installing and updating a game from a link |
-| `backend/library/publish/` | Publishing a game to GitHub |
+| `backend/library/` | The game library: the Games page's RPCs and jobs, the game tools and hooks, game workers and Delete (in `gateway/`) |
+| `backend/install/` | Installing a game from a link or files, its updates, going back and Keep both (in `gateway/`) |
+| `backend/build/` | The Build page's planning, playtesting and build reports (in `gateway/`) |
+| `backend/publish/` | Publishing a game to GitHub or a folder (in `gateway/`) |
+| `backend/contributions/` | Contributing to a downloaded game: pull requests to its author, their reviews, syncing a merged release |
+| `backend/device/` | Install on Chromatic from the Games page (in `gateway/`) |
 | `backend/assets/` | Game images for the Build page and their kept versions |
 | `backend/history/` | Build history: a snapshot of a game after each build, and restoring one |
 | `backend/runs/` | Benchmark storage, per-run registry routing and chat policy |
@@ -96,11 +98,16 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 
 | Feature | Declares | Front door / events |
 |---|---|---|
-| `backend/hermes/` | the engine tools (`tools.py`), `pre_tool_call` (hardware approvals, and every publish's push), `subagent_start`, `subagent_stop`, `post_tool_call`, `post_compaction` (where a chat stands after a compaction, `chat_state.py`, carried by the next engine result) (`hooks.py`), the skills and the `hermretro.guide` section (`prompt.py`) | `host.py` (shared helpers: data folder, profile, library, the chat's project, broker client, and for a hook `tool_result_payload` and `library_game_for`), `declare.py`; `api.py` is the one door to Hermes (with `api_chats.py`, a profile's chats, whose names it answers) |
+| `backend/hermes/` | the engine tools (`tools.py`), `pre_tool_call` (hardware approvals), `subagent_start`, `subagent_stop`, `post_tool_call`, `post_compaction` (where a chat stands after a compaction, `chat_state.py`, carried by the next engine result) (`hooks.py`), the skills and the `hermretro.guide` section (`prompt.py`) | `host.py` (shared helpers: data folder, profile, library, the chat's project, broker client, and for a hook `tool_result_payload` and `library_game_for`), `declare.py`; `api.py` is the one door to Hermes (with `api_chats.py`, a profile's chats, whose names it answers) |
 | `backend/toolchain/` | nothing (stdlib-only shared layer) | `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `select_engine`, `hold_copy`, `prune_prepared_copies`, `first_run_store`, `provision`, `prepared_copies`, `recovery`, `progress`, `copy_lease`; no events |
 | `backend/setup/` | RPCs `first_run`, `status`, `plugin_setting`, `doctor`, `studio_profile`, `install`, `remove_tools`, `releases`, `page_art`, `device_software` (`rpcs.py`), `reset_plan`, `reset` (`reset/rpcs.py`); tool `chromatic_studio_device_cli`; `pre_tool_call` (the CLI download's approval); `@on_studio_start` (`hooks.py`) | nothing (`__all__ = []`); no events |
 | `backend/catalog/` | no registrations | shared game registry and files, install records, project and workflow checks, device records, reset places |
-| `backend/library/` | Games and Build RPCs, plugin tools and hooks, install, publish and deletion | `library.build_reported`, `library.game_moved`, `library.game_deleted` |
+| `backend/library/` | RPCs `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `game_delete`; tools `chromatic_present_game`, `chromatic_game_info`; `pre_tool_call` (the game files guard), `pre_llm_call` (a new chat's kind), `post_compaction` (`gateway/`) | `backend.library.gateway`: the studio RPC helpers, `DeleteError`, `InstallError`, `JobError`, `game_context`, `announce`, `delete_rpcs`, `deletion`, `game_workers`, `jobs`; `library.build_reported`, `library.game_moved`, `library.game_deleted` |
+| `backend/install/` | RPCs `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs`; `@on_studio_start` (the install review cache) (`gateway/`) | `backend.install.gateway`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`; announces `library.game_moved` |
+| `backend/build/` | RPC `build`; tools `chromatic_playtest`, `chromatic_build_report`, `chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`; `pre_tool_call` (the plan stage guard) (`gateway/`) | nothing; announces `library.build_reported` |
+| `backend/publish/` | RPCs `game_share`, `game_share_setup`; tool `chromatic_game_publish`; `pre_tool_call` (every push's approval), `@on_studio_start` (expired reviews) (`gateway/`) | `backend.publish.gateway`: `publish_copy`, `publish_git`, `publish_scan`, `reviews` |
+| `backend/contributions/` | RPC `game_contributions`; tool `chromatic_game_contribute`; `pre_llm_call` (the Build conversation's context), `@on_studio_start` (due pull requests) | nothing; no events |
+| `backend/device/` | RPC `device_install` (`gateway/`) | nothing; no events |
 | `backend/assets/` | RPCs `asset`, `asset_info`, `asset_restore`, `assets`; `post_llm_call`, `post_tool_call` (kept image versions) | `reset_places`; listens to `library.build_reported`, `library.game_moved`, `library.game_deleted` (the fence, `fence.py`) |
 | `backend/history/` | RPCs `builds`, `build_restore`; `post_tool_call` (a snapshot after each build); listens to `library.game_moved`, `library.game_deleted` | `reset_places` |
 | `backend/runs/` | no registrations | benchmark storage, per-run game registry routing and chat policy |
@@ -118,7 +125,19 @@ hook several features declare is registered once and calls each in feature order
 
 How features may connect is checked by `tests/repo/test_boundaries.py`: a module imports the standard library,
 its own feature, the shared layers, and another feature only through its front door's `__all__`;
-imports between features must be acyclic, including imports through Hermes.
+imports must be acyclic over halves (below), including imports through Hermes.
+
+**Halves.** A feature the broker loads keeps what needs Hermes in `gateway/`, a package with its own front door
+(`backend/<feature>/gateway/__init__.py`, with `__all__`; the feature's `EVENTS` stay in its root front door). Its
+root half never imports a `gateway/`, `backend.hermes` or the broker's client, and its root front door stays
+standard library only: importing `backend.install.gateway.installs` runs `backend/install/__init__.py` first. A
+gateway imports its own root half freely, module to module, and another feature, or another feature's gateway, only
+through a front door (`from ...library.gateway import JobError`). The halves, bottom to top: the root halves (`publish`,
+`catalog`, `install`, `build`, `device`, `library`), then `hermes`, `broker`, `player`, then the gateways
+(`library.gateway`, `publish.gateway`, `install.gateway`, `build.gateway`, `contributions`, `device.gateway`), then
+`benchmark` and `setup`. A feature with nothing the broker loads (`contributions`, `assets`, `history`) has no
+`gateway/`. `__init__.register()` reads a feature's `tools.py`, `hooks.py` and `prompt.py`, and events its
+`listeners.py`, from its `gateway/` when it has one (`features.declarations`); RPC files anywhere under the feature.
 `backend/system/` imports nothing above it (Hermes's answer for its home is handed down through
 `system/hermes_home.py` when `backend.hermes` is imported); events are declared once by their owner, emitted only
 by it, and listened to from `listeners.py`.
@@ -132,15 +151,15 @@ the owner, `from .module import NAME`). Importing it from the module that define
 
 | To add | Touch |
 |---|---|
-| an RPC | `backend/<feature>/rpcs.py`: `@rpc("name") def rpc_name(ctx)`, and the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. Then `node tools/bundle/bundle.mjs` (regenerates the page's names, `RPC_<NAME>` in `page/core/rpc-names.js`). |
-| a plugin tool | `backend/<feature>/tools.py`: schema, handler, `Tool(SCHEMA, handler, step_words=(…))` in `TOOLS`; `plugin.yaml` `provides_tools`. Rebuild the page for `page/core/tool-words.js` (generated from `Tool.step_words`, with None for a hidden step). Update the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. A tool about the selected game resolves the project with `tool_project(tool, args, kwargs)`, then its library game with `host.library_game_for([root])`, and answers failures with `tool_error(message, code, next_step)` (`from ..hermes.tool_args import tool_error, tool_project`); `tool_project` keeps a game's Build conversation to its own game. A tool that calls engine tools does so as the chat with `host.engine_call(tool, args, kwargs)` (the broker's response and the chat's note after a compaction; `backend/library/workflow/playtest_tools.py`) |
+| an RPC | `backend/<feature>/rpcs.py` (in its `gateway/` when it has one): `@rpc("name") def rpc_name(ctx)`, and the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. Then `node tools/bundle/bundle.mjs` (regenerates the page's names, `RPC_<NAME>` in `page/core/rpc-names.js`). |
+| a plugin tool | `backend/<feature>/tools.py` (in its `gateway/` when it has one; a gateway's `tools.py` may gather the `TOOLS` of its `<topic>_tools.py` modules): schema, handler, `Tool(SCHEMA, handler, step_words=(…))` in `TOOLS`; `plugin.yaml` `provides_tools`. Rebuild the page for `page/core/tool-words.js` (generated from `Tool.step_words`, with None for a hidden step). Update the feature reference linked from `.agents/skills/hermretro-dev-architecture/references/contract.md`. A tool about the selected game resolves the project with `tool_project(tool, args, kwargs)`, then its library game with `host.library_game_for([root])`, and answers failures with `tool_error(message, code, next_step)` (`from ..hermes.tool_args import tool_error, tool_project`); `tool_project` keeps a game's Build conversation to its own game. A tool that calls engine tools does so as the chat with `host.engine_call(tool, args, kwargs)` (the broker's response and the chat's note after a compaction; `backend/build/gateway/playtest_tools.py`) |
 | a split of a big `rpcs.py` | Move each decorated handler to `rpcs.py` or `<topic>_rpcs.py` anywhere under that feature. Gateway and generator share recursive discovery in `backend/features.py` (`rpc_files`). Give each name one declaration. |
-| a hook | `backend/<feature>/hooks.py`: `@hook("name")`; a name no feature hooked before also goes in `plugin.yaml` `provides_hooks`. A `post_tool_call` hook reads an engine tool's result with `host.tool_result_payload(result)` (the JSON text or the multimodal envelope's summary, as a dict) and finds its library game with `host.library_game_for(paths)` (`(game id, root)` of the game containing the first matching path; `backend/history/hooks.py` passes the result's `projectRoot`, the `projectPath` argument and the chat's project). A test of a chained hook asserts only the relative order it needs, so a feature's new callback does not break it |
-| an event | the owner's front door `EVENTS` + `emit(...)` where it happens: something the broker does is announced from the gateway side (the broker stays standard library only and emits nothing), in the RPC or hook that first learns of it, once per occurrence; listeners in `backend/<other>/listeners.py` with `@on(...)`. A listener goes in each feature that reacts (not `broker` or `system`, which stay standard library only) |
+| a hook | `backend/<feature>/hooks.py` (in its `gateway/` when it has one): `@hook("name")`, or a `HOOKS` tuple of `(name, callback, needs_ctx)` where callbacks keep a set order; a name no feature hooked before also goes in `plugin.yaml` `provides_hooks`. A `post_tool_call` hook reads an engine tool's result with `host.tool_result_payload(result)` (the JSON text or the multimodal envelope's summary, as a dict) and finds its library game with `host.library_game_for(paths)` (`(game id, root)` of the game containing the first matching path; `backend/history/hooks.py` passes the result's `projectRoot`, the `projectPath` argument and the chat's project). A test of a chained hook asserts only the relative order it needs, so a feature's new callback does not break it |
+| an event | the owner's front door `EVENTS` + `emit(...)` where it happens: something the broker does is announced from the gateway side (the broker stays standard library only and emits nothing), in the RPC or hook that first learns of it, once per occurrence; listeners in `backend/<other>/listeners.py` (in its `gateway/` when it has one) with `@on(...)`. A listener goes in each feature that reacts (not `broker` or `system`, which stay standard library only) |
 | state a listener keeps | a module-level value in the feature's own module (where the listener lives, or the module it calls), with a reader function beside it (listeners run in the emitting process, so this value is per process: the gateway, a plugin host and a turn process each hold their own); export the reader in the front door's `__all__` only when another feature reads it (then as the row below). Not on `host` or another feature's module. State another process must read (the broker, the player, another Hermes process) is a file under `backend.system.paths.hermretro_home()`, written atomically with `paths.write_json_atomic(path, data)` (a temp file beside it, then `os.replace`), not module state |
-| a name exported from a feature's front door (a value other features read) | import it in the owner's `backend/<owner>/__init__.py` and add it to `__all__` (`tests/repo/test_boundaries.py` checks only these two); by hand also: that docstring's "Front door:" line when it says nothing is exported, the owner README's `## Front door` line, and the owner's "Front door / events" cell in the table above. Readers import `from ..<owner> import NAME` |
+| a name exported from a feature's front door (a value other features read) | import it in the owner's `backend/<owner>/__init__.py` (or, from its Hermes side, `backend/<owner>/gateway/__init__.py`) and add it to `__all__`; a whole module only when it declares its own `__all__` and readers use only those names (`tests/repo/test_boundaries.py` checks only these two); by hand also: that docstring's "Front door:" line when it says nothing is exported, the owner README's `## Front door` line, and the owner's "Front door / events" cell in the table above. Readers import `from ..<owner> import NAME` |
 | a module split or renamed inside a feature | as "Splitting a module" below: the feature README's module list (its opening paragraph) and any mention in `.agents/skills/hermretro-dev-architecture/references/architecture.md`; `tests/repo/test_doc_pointers.py` fails on a backtick-quoted `backend/` or `page/` path that no longer exists |
-| a feature | `backend/<name>/` with `__init__.py` (docstring, `__all__`, `EVENTS`), `README.md` and its declaration files; one line in `backend/features.py`; its line in the Map above; tests in `tests/backend/<name>/`. |
+| a feature | `backend/<name>/` with `__init__.py` (docstring, `__all__`, `EVENTS`), `README.md` and its declaration files; if the broker loads any of it, what needs Hermes in `gateway/` with its own `__init__.py` (docstring, `__all__`); one line in `backend/features.py` (registration order: a tool's place and a hook callback's place in its chain follow it); its line in the Map above and its row in the table above; tests in `tests/backend/<name>/`. |
 
 Each feature's row in the table above lists what it registers: a new RPC or tool goes in its Declares cell and a new
 event in its Front door / events cell, along with the feature's README.
@@ -158,15 +177,15 @@ modules that log with `logging.getLogger(__name__)` (`backend/player/server.py`,
 `backend/hermes/host.py`) name their logger after the module, so moved code logs under the new name; say so in the
 pull request body. The rest log through `host.logger` and keep its name.
 
-Other modules worth knowing: `backend/library/studio_rpcs.py` (what the Games page's studio-only RPCs share: the
-profile check, the params, a job under a request id), `backend/library/deletion.py`, `delete_records.py` and `delete_chats.py`
+Other modules worth knowing: `backend/library/gateway/studio_rpcs.py` (what the Games page's studio-only RPCs share: the
+profile check, the params, a job under a request id), `backend/library/gateway/deletion.py`, `delete_records.py` and `delete_chats.py`
 (Delete: the trash, then the records, then the chats, as Hermes deletes them), `backend/catalog/flash_rules.py` (which ROM Install on
 Chromatic may flash), `backend/catalog/device_records.py` (the page flash records and flash receipts),
 `backend/broker/page_flash.py`, `flash_follow.py` and `flash_receipts.py` (the broker's Install on Chromatic: its
-session, single-use confirmation, followed write and Check), `backend/library/jobs.py` (the long changes to one game, run beside the RPC that starts
+session, single-use confirmation, followed write and Check), `backend/library/gateway/jobs.py` (the long changes to one game, run beside the RPC that starts
 them, in memory: one admission per request id, the RPC's context carried to the job's thread),
-`backend/library/game_workers.py` (`reserve(root, workers)`: the game id and library path locks without waiting, then the broker's hold),
-`backend/library/install/install_swap.py` (the change of a game's folder in its own `recovered/` folder), `backend/catalog/install/install_previous.py` (the previous
+`backend/library/gateway/game_workers.py` (`reserve(root, workers)`: the game id and library path locks without waiting, then the broker's hold),
+`backend/install/gateway/install_swap.py` (the change of a game's folder in its own `recovered/` folder), `backend/catalog/install/install_previous.py` (the previous
 version kept for Go back), `backend/system/profiles.py` (the studio profile's name and rule; `host.serves_studio(ctx)`
 for a studio-only RPC), `backend/hermes/contracts.py` (pinned tool contracts → Hermes schemas),
 `backend/hermes/results.py` (a broker answer → a tool result, images saved), `backend/toolchain/provision.py`

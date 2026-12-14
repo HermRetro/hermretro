@@ -7,7 +7,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.catalog import games
-from backend.library import rpcs as library_rpcs
+from backend.library.gateway import rpcs as library_rpcs
 from backend.system import paths
 from tests.support import isolated_home, make_project
 

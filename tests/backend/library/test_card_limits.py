@@ -3,7 +3,7 @@
 import unittest
 
 from backend.catalog import game_card, game_cover
-from backend.library import tools as library_tools
+from backend.library.gateway import tools as library_tools
 
 
 class SchemaLimits(unittest.TestCase):

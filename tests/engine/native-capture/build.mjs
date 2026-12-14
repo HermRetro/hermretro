@@ -43,7 +43,7 @@ export async function build(folder, universal, target = "synthetic") {
     await add(path.resolve(src, "../accelerated"), ["AccelerateRenderer.swift", "CaptureColor.swift", "PixelBuffers.swift"]);
   }
   if (record) await add(offline, ["Archive.swift"]);
-  if (replay) await add(bench, ["RecordingScenes.swift", "PixelFidelity.swift", "TrackReader.swift", "Measurements.swift"]);
+  if (replay) await add(bench, ["RecordingScenes.swift", "PixelFidelity.swift", "TrackReader.swift", "Measurements.swift", "TemporaryMovie.swift"]);
   if (target === "acceleratedSynthetic") await add(bench, ["RecordingScenes.swift"]);
   if (entry === bench) await add(fixture, ["Tone.swift"]);
   await add(entry, (await readdir(entry)).sort().filter((file) => file.endsWith(".swift") && file !== "Decode.swift"));

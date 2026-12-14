@@ -11,7 +11,7 @@ from unittest import mock
 from backend import catalog
 from backend.hermes import host as hermes_host
 from backend.catalog import pipeline, play
-from backend.library import tools as library_tools
+from backend.library.gateway import tools as library_tools
 from backend.player import rpcs as player_rpcs, server as player_server
 from tests.backend.player.http_client import fetch
 from tests.support import complete_card, isolated_home, make_library_game, make_rom, record_build

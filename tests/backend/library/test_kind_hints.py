@@ -10,10 +10,10 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.hermes import results, workflow
-from backend.library import hooks as library_hooks
+from backend.contributions import hooks as contributions_hooks
 from backend.catalog import plan_stages
-from backend.library.workflow import stage_tools
-from backend.library import tools as library_tools
+from backend.build.gateway import stage_tools
+from backend.library.gateway import tools as library_tools
 from tests.backend.library.kind_words import foreign
 from tests.support import complete_card, isolated_home, make_library_game
 
@@ -56,7 +56,7 @@ class KindHints(unittest.TestCase):
             mock.patch.object(hermes_host, "profile_identity", return_value=None),
             mock.patch.object(plan_stages, "answered"),
         ):
-            return library_hooks.build_context(session_id=CHAT, is_first_turn=first)["context"]
+            return contributions_hooks.build_context(session_id=CHAT, is_first_turn=first)["context"]
 
     def present(self):
         with mock.patch.object(

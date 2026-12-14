@@ -12,8 +12,8 @@ from backend.hermes import workflow
 from backend.hermes import host as hermes_host
 from backend.hermes import results
 from backend.catalog import game_card, plan_stages
-from backend.library import hooks as library_hooks
-from backend.library import tools as library_tools
+from backend.contributions import hooks as contributions_hooks
+from backend.library.gateway import tools as library_tools
 from backend.setup.profile import studio_profile
 
 # The steps in their order, as each source names them.
@@ -101,7 +101,7 @@ class OneWorkflow(unittest.TestCase):
             mock.patch.object(hermes_host, "registry", return_value=registry),
             mock.patch.object(hermes_host, "profile_identity", return_value="p"),
         ):
-            return library_hooks.build_context(session_id="s", is_first_turn=first)["context"]
+            return contributions_hooks.build_context(session_id="s", is_first_turn=first)["context"]
 
     def planning(self, first=True):
         with mock.patch.object(plan_stages, "answered"):

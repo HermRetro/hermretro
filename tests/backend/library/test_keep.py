@@ -9,7 +9,7 @@ from backend import catalog
 from backend.hermes import host as hermes_host
 from backend.catalog.install import install_check
 from backend.catalog import finish_run, freshness, keep, layout, pipeline, plan_checks, playtest
-from backend.library.workflow import playtest_tools
+from backend.build.gateway import playtest_tools
 from backend.system import paths
 from tests.backend.library.playtest_fakes import FakeEngine, answer, write_recording
 from tests.support import isolated_home, make_game_folder

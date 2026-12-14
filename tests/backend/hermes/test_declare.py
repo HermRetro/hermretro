@@ -172,9 +172,9 @@ HOOKS = [
             ("make_pre_tool_call", True),
             ("make_pre_tool_call", True),
             ("approve_device_cli_install", False),
-            ("approve_publish", False),
             ("guard_game_record", False),
             ("guard_plan_stage", False),
+            ("approve_publish", False),
         ],
     ),
     ("subagent_start", [("on_subagent_start", False), ("child_started", False)]),
@@ -189,13 +189,15 @@ HOOKS = [
         ],
     ),
     ("post_compaction", [("compacted", False), ("follow_rotation", False)]),
-    ("pre_llm_call", [("build_context", False), ("make_chat_context", True)]),
+    ("pre_llm_call", [("make_chat_context", True), ("build_context", False)]),
     ("post_llm_call", [("keep_delivered_images", False)]),
 ]
 
 STUDIO_START = [
     "refresh_studio_profile",
     "start_install_review_cleanup",
+    "prune_expired_reviews",
+    "schedule_monitor",
     "resume_deletions",
 ]
 

@@ -9,7 +9,7 @@ describes the game card, the object the page receives and the publishing contrac
   ownership, session aliases, pending New Game records and the game's linked chat.
 - `plan_stages.py` keeps a Plan first game's planning session: the questions asked, the seven review stages and
   the ones approved, the plan panel's lines, the build's tasks, and which tools wait for the user.
-  `backend/library/workflow/plan_cards.py` checks each stage's card (the brief, the option pictures, the tuning) and reads the session
+  `backend/build/gateway/plan_cards.py` checks each stage's card (the brief, the option pictures, the tuning) and reads the session
   for the page.
 - `thumbnails.py` reads title-screen thumbnails and decodes PNG uploads.
 - `project.py` handles game IDs, reads project titles, settings, the game's ROM and build files. `descriptors.py` is
@@ -23,32 +23,32 @@ describes the game card, the object the page receives and the publishing contrac
   organized, `categories.py` holds its categories; `release.py` says what a publish holds and records.
 - `playtest.py` keeps the test plan's checks bound to recorded attempts and the last run's results
   (`.hermretro/playtest.json`), each result tied to its ROM, binding and check words, and the checks a build report
-  took on their own evidence (`verified`, tied to the ROM and the check's words); `backend/library/workflow/playtest_run.py` replays them
+  took on their own evidence (`verified`, tied to the ROM and the check's words); `backend/build/gateway/playtest_run.py` replays them
   on the game's ROM, one `emulator_replay` per check that judges and finishes itself in the engine. `pipeline.py` is
   the gate `chromatic_present_game` and `chromatic_build_report` hold a game to (its ROM the last build of its
   sources, its bound checks and any open F1 passed on it) and what a build left to replay (`after_build`). `recordings.py`
   says which recordings are kept and prunes the rest once the broker finds the game idle (`recordings.prune`,
   [retention rules](../../.agents/skills/hermretro-dev-architecture/references/playtesting.md)); the tools that read recordings hold its lock.
-- `backend/library/install/installs.py` installs and updates a game [from a link](../library/README.md#installing-a-game-from-a-link): `install/install_source.py` (links), `install/install_git.py` (git,
+- `backend/install/gateway/installs.py` installs and updates a game [from a link](../install/README.md#installing-a-game-from-a-link): `install/install_source.py` (links), `install/install_git.py` (git,
   and a GitHub game's card at a commit), `install/install_check.py` (what a fetched game must be), `cartridge.py` (a ROM a
-  Chromatic cartridge can hold), `backend/library/install/install_steps.py` (the fetch, payload and record steps an install and an update
-  share), `install/install_stage.py` (short-lived payloads from inspected links), `backend/library/install/install_update.py` (an update and a go back,
+  Chromatic cartridge can hold), `backend/install/gateway/install_steps.py` (the fetch, payload and record steps an install and an update
+  share), `install/install_stage.py` (short-lived payloads from inspected links), `backend/install/gateway/install_update.py` (an update and a go back,
   in order), `install/install_locks.py` (the id and games locks, and
-  the factory reset's pause of them), `backend/library/install/install_swap.py` (the change of a game's folder),
-  `backend/library/install/install_carry.py` (carrying the user's files), `install/install_previous.py` (the previous version kept for Go back),
-  `install/install_updates.py` (the update check and its cache), `backend/library/game_workers.py` (the reservation: the broker's hold on the game and its locks),
-  `backend/library/jobs.py` (the long changes, run beside their RPC) and `backend/library/install/install_rpcs.py` (the Games page's RPCs for them);
-  `backend/library/studio_rpcs.py` is what those studio-only RPCs share.
-- [Delete](../library/README.md#delete): `backend/library/deletion.py` (what each choice moves to the system trash, and its order), `backend/library/delete_records.py` (the
-  records each choice removes), `backend/library/delete_chats.py` (the chats it deletes, as Hermes deletes them) and `backend/library/delete_rpcs.py`
+  the factory reset's pause of them), `backend/install/gateway/install_swap.py` (the change of a game's folder),
+  `backend/install/gateway/install_carry.py` (carrying the user's files), `install/install_previous.py` (the previous version kept for Go back),
+  `install/install_updates.py` (the update check and its cache), `backend/library/gateway/game_workers.py` (the reservation: the broker's hold on the game and its locks),
+  `backend/library/gateway/jobs.py` (the long changes, run beside their RPC) and `backend/install/gateway/install_rpcs.py` (the Games page's RPCs for them);
+  `backend/library/gateway/studio_rpcs.py` is what those studio-only RPCs share.
+- [Delete](../library/README.md#delete): `backend/library/gateway/deletion.py` (what each choice moves to the system trash, and its order), `backend/library/gateway/delete_records.py` (the
+  records each choice removes), `backend/library/gateway/delete_chats.py` (the chats it deletes, as Hermes deletes them) and `backend/library/gateway/delete_rpcs.py`
   (`game_delete`).
-- [Install on Chromatic](../library/README.md#install-on-chromatic): `flash_rules.py` (which ROM the page may flash), `device_records.py` (the page flash
-  records and flash receipts the broker writes, which Delete empties of a deleted game) and `backend/library/device_rpcs.py` (`device_install`).
-- `backend/library/publish/publish_game.py` [shares Source or Game only](../library/README.md#export-and-github-sharing): `backend/library/publish/publish_copy.py` (the private copy it is made
-  from and the release's writes), `backend/library/publish/publish_git.py` (the commit and the atomic push), `publish/publish_github.py` (`gh`: the
-  signed-in account, a repository's state), `backend/library/publish/publish_settle.py` (a push whose outcome was not recorded) and
-  `backend/library/publish/publish_tools.py` (`chromatic_game_publish`).
-- `backend/library/rpcs.py`, `backend/library/hooks.py` and `backend/library/tools.py` connect the library to the page and Hermes.
+- [Install on Chromatic](../device/README.md#install-on-chromatic): `flash_rules.py` (which ROM the page may flash), `device_records.py` (the page flash
+  records and flash receipts the broker writes, which Delete empties of a deleted game) and `backend/device/gateway/device_rpcs.py` (`device_install`).
+- `backend/publish/gateway/publish_game.py` [shares Source or Game only](../publish/README.md#export-and-github-sharing): `backend/publish/gateway/publish_copy.py` (the private copy it is made
+  from and the release's writes), `backend/publish/gateway/publish_git.py` (the commit and the atomic push), `publish/publish_github.py` (`gh`: the
+  signed-in account, a repository's state), `backend/publish/gateway/publish_settle.py` (a push whose outcome was not recorded) and
+  `backend/publish/gateway/publish_tools.py` (`chromatic_game_publish`).
+- `backend/library/gateway/rpcs.py`, `backend/library/gateway/hooks.py` and `backend/library/gateway/tools.py` connect the library to the page and Hermes.
 
 ## Front door
 
@@ -211,11 +211,11 @@ script or note that is not UTF-8 with LF line endings and a final newline, or JS
 JSON indented by 2 spaces; GB Studio's own resources are not checked). `organization.tidy` fixes those line endings in place, never JSON (GB Studio's resources there are kept byte
 for byte) and nothing reached through a link.
 
-`backend/library/publish/package.py` selects the outgoing files after checking the ROM against the build inputs,
+`backend/publish/gateway/package.py` selects the outgoing files after checking the ROM against the build inputs,
 cartridge and card checksum. A public release needs a complete card, license and original README. A playable
 release also passes installation checks. An unfinished Source project still passes layout, size and file checks.
 Both modes scan the selected manifest
-(`backend/library/publish/publish_scan.py`: secrets and home-folder paths, in text and in the printable strings of binary files, hard links,
+(`backend/publish/gateway/publish_scan.py`: secrets and home-folder paths, in text and in the printable strings of binary files, hard links,
 files an install would refuse, and the code under `plugins/`).
 `release.py` is what a publish holds and records (nothing reaches the network): `prepare_release(root, version, notes,
 fields=, date=)` (the release's writes: `gameVersion` and `fields` in the card, the version's changelog entry, added first

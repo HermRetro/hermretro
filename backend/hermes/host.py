@@ -434,7 +434,7 @@ def make_pre_tool_call(ctx):
     def pre_tool_call(tool_name=None, args=None, **_kwargs):
         """Send every hardware-changing call through Hermes's own human-approval gate.
         Denial, timeout or nobody to ask all leave the tool unrun. (The vendor download's approval is setup's:
-        setup/hooks.py; GitHub publish approval is library's: library/hooks.py.)"""
+        setup/hooks.py; GitHub publish approval is publish's: publish/gateway/hooks.py.)"""
         if tool_name not in _APPROVAL_TOOLS or not ctx.get_config("hardware_enabled", False):
             return None  # disabled hardware is refused by the broker; nothing to approve
         args = args or {}

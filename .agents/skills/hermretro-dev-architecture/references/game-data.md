@@ -154,7 +154,7 @@ built game as changed. Unknown keys are kept (later fields need no migration).
   project file, `src/` and `assets/` it compiled, against those files in the publish's copy), `ROM_UNFIT` (not a ROM a Chromatic cartridge holds, `cartridge.py`),
   `ROM_SHA_STALE` (`romSha256` is not this ROM: build again), `NO_SOURCE`, the scan's blocking findings, and
   `INSTALL_<code>`: what an install of the published files with a ROM would refuse (`install_git.tree_problems`,
-  `install_check.take_payload` and `check`). `publish_scan.scan(copy, names)` (`backend/library/publish/publish_scan.py`) → `{ blocking,
+  `install_check.take_payload` and `check`). `publish_scan.scan(copy, names)` (`backend/publish/gateway/publish_scan.py`) → `{ blocking,
   warnings }` over exactly `release.files` (no GB Studio `.bak`/`.new` leftovers), each read without following links:
   `SECRET` and `HOME_PATH` (with `line`; a ROM's printable strings too), `UNREADABLE`, `FILE_TOO_LARGE` (over 20 MB),
   `TOO_LARGE` (over 50 MB in all), `TOO_MANY` (over 5000 files); the warnings `NOT_TEXT` (unexpected binary data, excluding
@@ -190,7 +190,7 @@ and `flash` and `webExport: false`. Play and Install check the selected game bef
 hardware write. The regular summary and the legacy response check every build as usual.
 
 One entry of the `games` RPC's `games[]` (`describe` in `backend/catalog/shelf.py`, then `rpc_games` in
-`backend/library/rpcs.py`, which reshapes `chat` and `session` and drops `updatedAt`):
+`backend/library/gateway/rpcs.py`, which reshapes `chat` and `session` and drops `updatedAt`):
 
 | Field | What it holds |
 |---|---|
@@ -207,7 +207,7 @@ One entry of the `games` RPC's `games[]` (`describe` in `backend/catalog/shelf.p
 | thumb, cover | A data URL for the shelf (the cover, else the captured title screen, else null); whether it is the cover |
 | layout | `layout.check()` (`backend/catalog/layout.py`): `{ ok, problems, warnings }`, each `{ code, path, message }`; a problem blocks presenting; a warning names what stays local (`UNKNOWN_ENTRY`) or what in `art/` is out of place (`ART_*`) |
 | duplicateId | `shelf.mark_duplicates()`: an array of the absolute paths of the other library folders whose game has this one's id (`.hermretro/identity.json`; one folder reached two ways counts once), or null; the card shows a Same id tag naming them |
-| install | `shelf.installed_from()`: for a game installed from a link, `source` (its canonical repository and folder), `url`, `ref` (its branch), `commit` (installed), `mode` (`game` or `game+source`), `rom` (the ROM the install checked, relative; a game alone's `rom` above is that file), `installedAt` (seconds), `edited` (its files changed since), `update` (`{ available, version, remoteVersion }` from the update check's cache, null when it cannot be read), `previous` (`{ version, commit, mode, playable }` of the version Go back restores, or null) and `repair` (its checked ROM is missing: Reinstall); null for a game made here. On disk, `.hermretro/install.json`: [Installing a game from a link](../../../../backend/library/README.md#installing-a-game-from-a-link) |
+| install | `shelf.installed_from()`: for a game installed from a link, `source` (its canonical repository and folder), `url`, `ref` (its branch), `commit` (installed), `mode` (`game` or `game+source`), `rom` (the ROM the install checked, relative; a game alone's `rom` above is that file), `installedAt` (seconds), `edited` (its files changed since), `update` (`{ available, version, remoteVersion }` from the update check's cache, null when it cannot be read), `previous` (`{ version, commit, mode, playable }` of the version Go back restores, or null) and `repair` (its checked ROM is missing: Reinstall); null for a game made here. On disk, `.hermretro/install.json`: [Installing a game from a link](../../../../backend/install/README.md#installing-a-game-from-a-link) |
 | version | The card's `gameVersion` (`1.2.3`), or null |
 | job | The game's running change (else its newest) this gateway knows: a `JOB` ([Downloaded games](installed-games.md#downloaded-games)), or null |
 | card | `game_card.public()` (`backend/catalog/game_card.py`), or null without `game.json`: `title`, `tagline`, `description`, `about` (text or null), `genres`, `tags` (lists of text), `controls` (`{ button: what it does }`, `{}` when none), `license` (one of `licence.LICENSES`, or null when the card names none or not one of those), `complete`, `missing` (the fields still needed to present), `hasCover`, `coverForBuild` (the ROM sha the cover was set for, or null) |

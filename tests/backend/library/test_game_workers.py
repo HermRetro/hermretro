@@ -3,8 +3,8 @@ from unittest import mock
 
 from backend.catalog import SwapError
 from backend.catalog.install import install_locks
-from backend.library import game_workers
-from tests.backend.library.install.swap_fixture import SwapCase, tree
+from backend.library.gateway import game_workers
+from tests.backend.install.swap_fixture import SwapCase, tree
 from tests.support import isolated_home
 
 

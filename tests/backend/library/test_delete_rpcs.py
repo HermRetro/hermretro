@@ -6,7 +6,7 @@ from unittest import mock
 
 from backend.hermes import api as hermes_api
 from backend.hermes import host as hermes_host
-from backend.library import delete_chats, delete_rpcs, jobs
+from backend.library.gateway import delete_chats, delete_rpcs, jobs
 from backend.system import trash
 from tests.backend.library.delete_fakes import FakeHermes, FakeWorkers
 from tests.support import isolated_home, make_library_game

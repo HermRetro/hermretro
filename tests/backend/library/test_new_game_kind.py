@@ -13,9 +13,9 @@ from backend.features import FEATURES
 from backend.hermes import declare, workflow
 from backend.hermes import host as hermes_host
 from backend.catalog import bindings
-from backend.library import hooks as library_hooks
+from backend.contributions import hooks as contributions_hooks
 from backend.catalog import plan_stages
-from backend.library.workflow import build_rpcs
+from backend.build.gateway import build_rpcs
 from tests.backend.library.kind_words import foreign
 from tests.support import isolated_home, make_c_game, make_project
 
@@ -117,7 +117,7 @@ class Context(unittest.TestCase):
             mock.patch.object(hermes_host, "profile_identity", return_value=None),
             mock.patch.object(plan_stages, "answered"),
         ):
-            return library_hooks.build_context(session_id="s", is_first_turn=first)["context"]
+            return contributions_hooks.build_context(session_id="s", is_first_turn=first)["context"]
 
     def told(self, record: dict, case: tuple[dict, bool, str]) -> str:
         fields, first, _start = case
