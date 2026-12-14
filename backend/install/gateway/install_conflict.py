@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...catalog import game_card, layout
+from ...game import game_card, layout
 from . import install_steps
 from ...library.gateway import DeleteError
 from .install_steps import InstallError, guard

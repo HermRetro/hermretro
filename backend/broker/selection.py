@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .. import catalog, library, runs
+from .. import game, library, runs
 from ..system import paths
 from ..system.safe_io import same_folder as _same_folder
 from .engine import EngineError, EngineProcess
@@ -51,9 +51,7 @@ class SelectionGuard:
                 f"{'projectPath' if tool == 'project_select' else 'destinationPath'} must be an absolute path "
                 "here. Nothing was changed.",
             )
-        real = str(
-            catalog.ownership.engine_path(path, lane.selected_root)
-        )  # ``..`` first, then links, as the engine does
+        real = str(game.ownership.engine_path(path, lane.selected_root))  # ``..`` first, then links, as the engine does
         return os.path.dirname(real) if tool == "project_select" and os.path.isfile(real) else real
 
     def _project_holding(self, target: str) -> str | None:
@@ -61,11 +59,11 @@ class SelectionGuard:
         above it holding a project file of either kind (one another chat is making right now is not in the library
         yet).
         ``target`` itself is the engine's to refuse: it only makes a project in a new folder."""
-        game = self.broker.games.owning_game(str(Path(target).parent))
-        if game is not None:
-            return os.path.realpath(game["projectRoot"])
+        owner = self.broker.games.owning_game(str(Path(target).parent))
+        if owner is not None:
+            return os.path.realpath(owner["projectRoot"])
         for folder in Path(target).parents:
-            if catalog.descriptors.project_files(folder):
+            if game.descriptors.project_files(folder):
                 return str(folder)
         return None
 
@@ -74,9 +72,9 @@ class SelectionGuard:
         requested = arguments.get("projectPath")
         try:
             if isinstance(requested, str) and (path := requested.strip()) and not path.startswith("~"):
-                candidate = catalog.ownership.engine_path(path, lane.selected_root)
+                candidate = game.ownership.engine_path(path, lane.selected_root)
                 if candidate.is_dir():
-                    choices = catalog.descriptors.project_files(candidate)
+                    choices = game.descriptors.project_files(candidate)
                     candidate = choices[0] if len(choices) == 1 else candidate
                 if descriptor := canonical_descriptor(str(candidate.parent), str(candidate)):
                     return descriptor
@@ -175,13 +173,13 @@ class SelectionGuard:
             return None
         games = self.broker.games
         data = games.load() if snapshot is None else snapshot
-        game = games.owning_game(lane.selected_root, snapshot=data)
-        if game is None:
+        owner = games.owning_game(lane.selected_root, snapshot=data)
+        if owner is None:
             return None
         kind, bound = games.binding_for(lane.owner[0], [lane.owner[1], *lane.sessions_seen], snapshot=data)
-        if kind == "game" and bound.get("id") == game["id"]:
+        if kind == "game" and bound.get("id") == owner["id"]:
             return None
-        title = game.get("title") or os.path.basename(game["projectRoot"])
+        title = owner.get("title") or os.path.basename(owner["projectRoot"])
         return Denied(
             "GAME_CHAT_ONLY",
             f'"{title}" is no longer this conversation\'s game: a game is worked on only in its own conversation. '
@@ -205,7 +203,7 @@ class SelectionGuard:
             if not isinstance(value, str) or not value.strip() or value.strip().startswith("~"):
                 continue
             found = broker.games.owning_game(
-                str(catalog.ownership.engine_path(value.strip(), lane.selected_root)), snapshot=data
+                str(game.ownership.engine_path(value.strip(), lane.selected_root)), snapshot=data
             )
             if found is not None and (mine is None or found["id"] != mine["id"]):
                 title = found.get("title") or os.path.basename(found["projectRoot"])
@@ -236,7 +234,7 @@ class SelectionGuard:
         if kind != "game":
             # A benchmark run's game is in no library: its chat is still that game's (a new broker selects it again).
             run = runs.session_of([lane.owner[1], *lane.sessions_seen])
-            if run is not None and catalog.game_project_file(run.game) is not None:
+            if run is not None and game.game_project_file(run.game) is not None:
                 kind, bound = "game", {"projectRoot": str(run.game)}
         if kind != "game" or not os.path.isdir(bound.get("projectRoot") or "") or lane.rom_workspace:
             return  # (a game without its source has no project: its worker's workspace is its folder)
@@ -255,7 +253,7 @@ class SelectionGuard:
     def _select_game(self, lane: Lane, engine: EngineProcess, bound: dict) -> None:
         broker = self.broker
         root = os.path.realpath(bound["projectRoot"])
-        project = catalog.game_project_file(Path(root))
+        project = game.game_project_file(Path(root))
         descriptor = canonical_descriptor(root, str(project)) if project is not None else None
         if descriptor is None:
             raise Denied(

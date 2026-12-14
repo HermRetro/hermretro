@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .. import catalog
+from .. import game
 from ..hermes import host
 from ..hermes.declare import hook
 from . import snapshots
@@ -49,23 +49,23 @@ def snapshot_after_build(
         found = host.library_game_for(candidates)
         if found is None:
             return
-        game, root = found
+        library_id, root = found
         build_ref = payload.get("buildRef")
         build_call = None
         if build_ref and isinstance(tool_call_id, str) and tool_call_id and not host.is_child(session_id):
             # Hermes gives a single deferred local tool its outer call ID. Its resume projection
             # retains that ID and the timestamp, which the builds RPC confirms against the stored result.
             bound = host.bound_game(conversation_id, session_id)
-            if bound and bound["id"] == game and (stored := bound["session"].get("storedId")):
+            if bound and bound["id"] == library_id and (stored := bound["session"].get("storedId")):
                 build_call = (stored, tool_call_id)
         taken = snapshots.take(
             _snapshots_dir(),
-            game,
+            library_id,
             root,
             "build",
             build_ref=build_ref,
             build_call=build_call,
-            identity=catalog.layout.game_identity(Path(root)),
+            identity=game.layout.game_identity(Path(root)),
         )
         if taken.get("skipped"):
             logger.debug("hermretro: build snapshot of %s skipped: %s", root, taken["skipped"])

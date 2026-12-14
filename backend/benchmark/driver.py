@@ -18,7 +18,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
-from .. import build, catalog, library
+from .. import build, game, library
 from ..hermes.workflow import KIND_RULES, ON_ITS_OWN
 from ..system import paths
 from ..runs import batches, kinds, store
@@ -283,9 +283,9 @@ def result_of(
     told = result or {}
     ended = time.time() if ended is None else ended
     tools, mistakes = batches.tool_counts(batch_id, folder)
-    game = batches.game_path(batch_id, folder)
+    root = batches.game_path(batch_id, folder)
     project = _project(batch_id, folder)
-    rom = game / catalog.project.canonical_rom(game) if project is not None else None
+    rom = root / game.project.canonical_rom(root) if project is not None else None
     return {
         "version": batches.VERSION,
         "state": state,
@@ -310,7 +310,7 @@ def result_of(
         "tools": tools,
         "tool_errors": mistakes,
         "game": {
-            "folder": str(game) if project is not None else None,
+            "folder": str(root) if project is not None else None,
             "title": _title(batch_id, folder, project) if project is not None else None,
             "rom": str(rom) if rom is not None and rom.is_file() else None,
         },
@@ -319,10 +319,10 @@ def result_of(
 
 def _project(batch_id: str, folder: str):
     """The run's game's project file, where neither it nor a folder of the run's is a link."""
-    game = batches.game_path(batch_id, folder)
-    if not batches.unlinked(batch_id, folder) or not game.is_dir():
+    root = batches.game_path(batch_id, folder)
+    if not batches.unlinked(batch_id, folder) or not root.is_dir():
         return None
-    project = catalog.game_project_file(game)
+    project = game.game_project_file(root)
     return None if project is None or project.is_symlink() else project
 
 
@@ -332,18 +332,18 @@ def _title(batch_id: str, folder: str, project) -> str:
     if handle is None:
         return project.stem
     with os.fdopen(handle, "rb") as reader:
-        return catalog.project.descriptor_name(reader.read(catalog.project.MAX_C_PROJECT_BYTES + 1)) or project.stem
+        return game.project.descriptor_name(reader.read(game.project.MAX_C_PROJECT_BYTES + 1)) or project.stem
 
 
 def _complete(batch_id: str, folder: str) -> bool:
-    game = batches.game_path(batch_id, folder)
-    if not batches.unlinked(batch_id, folder) or not game.is_dir():
+    root = batches.game_path(batch_id, folder)
+    if not batches.unlinked(batch_id, folder) or not root.is_dir():
         return False
     try:
-        built = (library.Registry(paths.library_dir()).entry_for(str(game)) or {}).get("lastBuild")
+        built = (library.Registry(paths.library_dir()).entry_for(str(root)) or {}).get("lastBuild")
         if not isinstance(built, dict) or not built.get("ok"):
             return False
-        where = build.pipeline.state(game, built)
+        where = build.pipeline.state(root, built)
     except Exception:  # a game that cannot be read is not shown to be complete
         logger.debug("hermretro: a benchmark run's game was not judged", exc_info=True)
         return False

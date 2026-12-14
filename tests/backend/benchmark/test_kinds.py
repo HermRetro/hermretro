@@ -5,10 +5,10 @@ import threading
 import unittest
 from pathlib import Path
 
-from backend import catalog, library
+from backend import game, library
 from backend.benchmark import driver, removal, report, results
 from backend.runs import batches, kinds, store
-from backend.catalog import game_card
+from backend.game import game_card
 from backend.build import pipeline
 from backend.system import paths
 from tests.backend.benchmark.driving import DONE, OPUS, SOL
@@ -115,8 +115,8 @@ class EitherKind(unittest.TestCase):
         registry = library.Registry(paths.library_dir())
         for kind, folder in self.folders.items():
             with self.subTest(kind=kind):
-                game = batches.game_path(self.ids[kind], folder)
-                registry.upsert(str(game), build=recorded_build(game))
+                run_root = batches.game_path(self.ids[kind], folder)
+                registry.upsert(str(run_root), build=recorded_build(run_root))
                 kept = registry.get(results.keep(self.ids[kind], folder)["game"])
                 root = Path(kept["projectRoot"])
                 card = game_card.load(root)
@@ -124,7 +124,7 @@ class EitherKind(unittest.TestCase):
                     pipeline.rom_state(root, kept.get("lastBuild"))["problem"], "its ROM is its source's build"
                 )
                 self.assertEqual((card["kind"], card["format"]), (kind, {"gbdk": 2, "gbstudio": 1}[kind]))
-                self.assertEqual(catalog.game_project_file(root).name.lower().endswith(".gbsproj"), kind == "gbstudio")
+                self.assertEqual(game.game_project_file(root).name.lower().endswith(".gbsproj"), kind == "gbstudio")
                 self.assertEqual((root / "build" / "game.gbc").read_bytes(), ROM)
                 self.assertTrue(self.run_of(kind)["kept"])
                 with self.assertRaises(store.StoreError) as again:

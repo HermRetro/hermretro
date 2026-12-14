@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .. import catalog
+from .. import game
 from ..hermes import host
 from ..hermes.declare import rpc
 from . import captures as player_captures
@@ -49,10 +49,10 @@ def rpc_player(ctx):
             root = host.game_root(identifier)
             if root is None:
                 return {"ok": False, "error": "Unknown game."}
-            title = catalog.project.project_title(root)
+            title = game.project.project_title(root)
             entry = host.registry().get(identifier) or {}
-            direct = catalog.direct_play.playable(root, entry.get("lastBuild"))
-            if direct is None and not catalog.play.plays_in_shell(root) and not catalog.project.has_web_export(root):
+            direct = game.direct_play.playable(root, entry.get("lastBuild"))
+            if direct is None and not game.play.plays_in_shell(root) and not game.project.has_web_export(root):
                 return {
                     "ok": False,
                     "title": title,
@@ -124,7 +124,7 @@ def rpc_capture_image(ctx):
             root = player_captures.capture_root(identifier, host.game_root)
             if root is None:
                 return {"ok": False, "error": "Unknown game."}
-            png = catalog.thumbnails.decode_png(params.get("png"), 4 * 1024 * 1024)
+            png = game.thumbnails.decode_png(params.get("png"), 4 * 1024 * 1024)
             receipt = player_captures.save_capture(root, identifier, "annotation", png, "image/png", None)
             return {"ok": True, "path": receipt["path"]}
         except (ValueError, frame.PlayerError) as error:

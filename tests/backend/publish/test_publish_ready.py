@@ -6,14 +6,14 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host
-from backend.catalog import game_card, layout, licence, release
+from backend.game import game_card, layout, licence, release
 from backend.library import build_record, shelf
 from backend.install.gateway import install_carry, installs
 from backend.publish.gateway import publish_ready
 from backend.library.gateway import tools as library_tools
-from backend.catalog.freshness import source_digest
+from backend.game.freshness import source_digest
 from backend.library.games import Registry
-from backend.catalog.project import file_sha256
+from backend.game.project import file_sha256
 from backend.system import paths
 from tests.backend.install.test_installs import Workers
 from tests.backend.publish.publish_fakes import prepare_release

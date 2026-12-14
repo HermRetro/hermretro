@@ -9,7 +9,7 @@ from backend.hermes import host
 from backend.install import install_previous
 from backend.install.gateway import install_rpcs, install_swap
 from backend.library.gateway import jobs, studio_rpcs
-from backend.catalog import layout, release
+from backend.game import layout, release
 from tests.backend.install.test_concurrent_updates import PEER
 from tests.backend.install.test_installs import Base
 from tests.support import make_game_repo, make_rom

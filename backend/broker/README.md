@@ -36,7 +36,7 @@ After Node discovery, the client bounds broker startup, including replacement. I
 
 ## Front door
 
-`backend.broker`: `LOG_FILES`, `ensure_broker`, `try_connect`, `request_shutdown`, `game_hold`, `test_build`, `page_flash_request`, `BrokerUnavailable` and its subclasses `BrokerNotRunning`, `BrokerRestarting` and `OtherCopyBusy`. `BrokerNotRunning` means the socket was missing or refused the connection; `BrokerRestarting` that a broker of older code is finishing its work before it makes way for this code, or (`waits` false) is from before retirement and cannot make way (nothing ran). The broker itself imports other features only through their front doors (`backend.build`, `backend.catalog`, `backend.device`, `backend.install`, `backend.library`, `backend.runs`, `backend.toolchain`), whose root halves therefore stay stdlib-only. Read `tests/backend/broker/test_broker_socket.py` before changing the socket protocol.
+`backend.broker`: `LOG_FILES`, `ensure_broker`, `try_connect`, `request_shutdown`, `game_hold`, `test_build`, `page_flash_request`, `BrokerUnavailable` and its subclasses `BrokerNotRunning`, `BrokerRestarting` and `OtherCopyBusy`. `BrokerNotRunning` means the socket was missing or refused the connection; `BrokerRestarting` that a broker of older code is finishing its work before it makes way for this code, or (`waits` false) is from before retirement and cannot make way (nothing ran). The broker itself imports other features only through their front doors (`backend.build`, `backend.device`, `backend.game`, `backend.install`, `backend.library`, `backend.runs`, `backend.toolchain`), whose root halves therefore stay stdlib-only. Read `tests/backend/broker/test_broker_socket.py` before changing the socket protocol.
 
 ## Tests
 

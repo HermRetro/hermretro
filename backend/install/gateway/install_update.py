@@ -11,10 +11,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from ... import catalog
+from ... import game
 from ...system import safe_io
 from .. import install_build, install_locks, install_previous, install_source, install_stage, install_updates
-from ...catalog import game_card, layout, project, release
+from ...game import game_card, layout, project, release
 from ...library.gateway import game_workers
 from ...library.gateway import registered_root
 from . import install_swap
@@ -161,7 +161,7 @@ def update(
             rom = report["rom"]
             if not rom or rom["sha256"] != record["rom"]["sha256"] or rom["path"] != record["rom"]["path"]:
                 raise _changed()
-            data = catalog.play.read_rom(staging / "game", rom["path"])
+            data = game.play.read_rom(staging / "game", rom["path"])
             if data is None:
                 raise _changed()
             step("installing")
@@ -173,7 +173,7 @@ def update(
                 if live != record or baseline(root, registry, live) != base or (root / "build").is_symlink():
                     raise _changed()
                 safe_io.atomic_write_bytes(root / rom["path"], data, replace=False)
-                if catalog.play.read_rom(root, rom["path"]) != data:
+                if game.play.read_rom(root, rom["path"]) != data:
                     raise _changed()
                 if not source.local:
                     install_updates.observe(root, seen)
@@ -204,15 +204,15 @@ def update(
                 unchanged = steps.done(root, base["mode"], head, changed=False)
             return steps.built(unchanged, workers) if allow_build else unchanged
         step("checking")
-        game = staging / "game"
+        staged = staging / "game"
         taken = steps.Taken(shutil.move if fetched is not None else os.rename)
-        report = steps.payload(incoming.folder, game, selected, move=taken, local=source.local)
-        if not report["rom"] and catalog.play.verified(root) and not reviewed_mode:
+        report = steps.payload(incoming.folder, staged, selected, move=taken, local=source.local)
+        if not report["rom"] and game.play.verified(root) and not reviewed_mode:
             raise InstallError(
                 "REVIEW_REQUIRED",
                 "The new version has no ROM. Preview it before updating.",
             )
-        steps.finish(game, source, head, report, selected, allow_build)
+        steps.finish(staged, source, head, report, selected, allow_build)
         step("installing")
         with _current(root, base), steps.entered(game_workers.hold(root, workers)), game_card.folder_lock(root):
             asked = _compare(root, registry, base, target)
@@ -220,12 +220,12 @@ def update(
                 taken.back()
                 return _kept(asked, incoming, at)
             if (base["edited"] or removing) and choice == "keep_both":
-                swapped = guard(lambda: install_swap.keep_both(root, registry, staged=game))
+                swapped = guard(lambda: install_swap.keep_both(root, registry, staged=staged))
             else:
                 slot = None if repair else install_previous.slot_record(root, _last_build(registry, root))
                 if switching and slot:
                     slot["successorMode"] = selected
-                swapped = guard(lambda: install_swap.replace(root, game, registry, slot=slot))
+                swapped = guard(lambda: install_swap.replace(root, staged, registry, slot=slot))
             install_updates.observe(root, seen)
             done = {**steps.done(root, selected, head, changed=True), **swapped}
     finally:
@@ -294,7 +294,7 @@ def _restore_target(root, base, kept):
         "previousVersion": kept["version"],
         "previousPlayable": kept["playable"],
         "removeSource": base["mode"] == "game+source" and kept["mode"] == "game",
-        "removeRom": not kept["playable"] and catalog.play.verified(root) is not None,
+        "removeRom": not kept["playable"] and game.play.verified(root) is not None,
     }
 
 

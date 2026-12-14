@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ...broker import game_hold, test_build
 from ...install import SwapError, install_locks
-from ...catalog import layout, project
+from ...game import layout, project
 from ...hermes import host
 from ...system import paths
 

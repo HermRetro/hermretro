@@ -7,7 +7,7 @@ from collections import Counter, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from backend import catalog, library
+from backend import game, library
 from backend.build import pipeline
 from backend.system import paths
 from bench.sessions import BenchError, decoded
@@ -164,7 +164,7 @@ class Trial:
                 and isinstance(path, str)
                 and data.get("romSha256") == rom
                 and data.get("romPath") == self.build_path
-                and self.build_path in tuple(str(self.game / file) for file in catalog.layout.GAME_ROMS)
+                and self.build_path in tuple(str(self.game / file) for file in game.layout.GAME_ROMS)
             ):
                 self.attempts.setdefault(session, Attempt(build, rom, path))
         elif tool == "chromatic_emulator_recording":

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from .. import RegistryError
-from ...catalog import layout, ownership
+from ...game import layout, ownership
 
 FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
 _BEGIN = re.compile(r"^\*\*\*\s*Begin\s+Patch\s*$")

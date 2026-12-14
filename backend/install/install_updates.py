@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ..system import paths
 from ..system.locks import file_lock
-from ..catalog import game_card, layout, release, shelf_reads
+from ..game import game_card, layout, release, shelf_reads
 from . import install_check, install_git, install_github
 from .install_locks import changes_open
 from .install_source import Source, resolve

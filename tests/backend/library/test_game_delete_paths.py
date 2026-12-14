@@ -3,7 +3,7 @@ import shutil
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import layout
+from backend.game import layout
 from backend.device import device_records
 from backend.install import install_updates
 from backend.system import paths, trash

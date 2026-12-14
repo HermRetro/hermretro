@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import tools as hermes_tools
-from backend.catalog import freshness, project, thumbnails
+from backend.game import freshness, project, thumbnails
 from backend.library import games
 from backend.hermes import host as hermes_host
 from backend.system import paths

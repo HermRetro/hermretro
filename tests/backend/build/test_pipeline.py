@@ -7,7 +7,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.hermes import results
-from backend.catalog import freshness, project
+from backend.game import freshness, project
 from backend.build import finish_run, pipeline, plan_checks, playtest
 from backend.build.gateway import playtest_run, playtest_tools, report_tools
 from backend.library import games as library

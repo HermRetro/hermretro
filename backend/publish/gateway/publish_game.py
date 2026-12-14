@@ -8,10 +8,10 @@ from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 
-from ... import catalog
+from ... import game
 from .. import github_setup, publish_github
 from ...install import install_locks
-from ...catalog import game_card, layout, licence, release
+from ...game import game_card, layout, licence, release
 from . import package, reviews, publish_copy, publish_git, publish_settle
 
 LOCK_WAIT = 10
@@ -67,7 +67,7 @@ class Plan:
         return {"version": self.version, "notes": self.changes, "fields": fields, "date": self.date}
 
 
-def check(root: Path, game, options: Options, scope=(), *, review=None, job=None) -> dict:
+def check(root: Path, read_entry, options: Options, scope=(), *, review=None, job=None) -> dict:
     """Review the staged bytes, or revalidate and consume an already authorized review."""
     blocking, account = [], None
     if not github_setup.git():
@@ -79,7 +79,7 @@ def check(root: Path, game, options: Options, scope=(), *, review=None, job=None
         github = {"installed": error.code != "GH_MISSING", "signedIn": False, "login": None, "name": None, "id": None}
         blocking.append(_finding(error.code, "", error.message, **error.details()))
     with _game_lock(root), ExitStack() as stack:
-        entry = _entry(game)
+        entry = _entry(read_entry)
         for name in (layout.PENDING_FILE, layout.PUBLISH_FILE):
             path = root / layout.STATE_DIR / name
             if path.is_symlink() or (path.exists() and not layout.state(root, name)):
@@ -150,7 +150,7 @@ def check(root: Path, game, options: Options, scope=(), *, review=None, job=None
         changed = [name for name, sha in compared.items() if old_files.get(name) != sha] if comparable else []
         card = game_card.public(root) or {}
         card.pop("missing", None)
-        cover = catalog.game_card.cover_path(root)
+        cover = game.game_card.cover_path(root)
         answer = {
             "ok": not blocking,
             "github": github,
@@ -343,8 +343,8 @@ def _message(snapshot: Path, plan: Plan) -> str:
     return f"{title if isinstance(title, str) else 'Game'} {plan.version}\n\n{plan.changes or 'Published.'}\n"
 
 
-def _entry(game) -> dict:
-    entry = game()
+def _entry(read_entry) -> dict:
+    entry = read_entry()
     if not isinstance(entry, dict):
         raise PublishError("GAME_CHAT_ONLY", "This chat is no longer the game's own chat.")
     return entry

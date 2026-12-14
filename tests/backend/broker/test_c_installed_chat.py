@@ -6,7 +6,7 @@ from pathlib import Path
 
 from backend.broker.broker import Denied
 from backend.hermes import host
-from backend.catalog import BUILD_SOURCES, freshness, game_card, release
+from backend.game import BUILD_SOURCES, freshness, game_card, release
 from backend.install import install_build
 from tests.backend.broker.test_installed_chat import Base, Engine
 from tests.support import make_installed_game

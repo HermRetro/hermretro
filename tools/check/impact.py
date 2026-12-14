@@ -45,6 +45,7 @@ ENGINE = {
 }
 # The library's tests and those of the features that grew out of it.
 GAMES = (
+    "tests.backend.game.",
     "tests.backend.library.",
     "tests.backend.install.",
     "tests.backend.build.",
@@ -215,7 +216,7 @@ def area(name):
             "backend/publish/",
             "backend/contributions/",
             "backend/device/",
-            "backend/catalog/",
+            "backend/game/",
             "backend/runs/",
             "backend/benchmark/",
         )

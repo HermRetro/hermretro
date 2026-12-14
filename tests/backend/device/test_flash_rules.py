@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from backend.hermes import host as hermes_host
-from backend.catalog import layout, play
+from backend.game import layout, play
 from backend.device import flash_rules
 from backend.library import shelf
 from tests.support import isolated_home, make_installed_game, make_library_game, make_rom, record_build

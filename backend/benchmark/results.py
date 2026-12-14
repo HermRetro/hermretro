@@ -9,7 +9,8 @@ from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
-from .. import catalog, install, library, player
+from ..game import cartridge, game_cover, valid_id
+from .. import install, library, player
 from .keep import KeepError, keep_project, kept_from
 from ..system import paths
 from . import removal
@@ -79,7 +80,7 @@ def rom(batch: str, folder: str, result) -> bytes | None:
     name = rom_name(result)
     if name is None or not settled(batch, folder, result):
         return None
-    data = _bytes(batch, folder, "build", name, most=catalog.cartridge.MAX_ROM_BYTES)
+    data = _bytes(batch, folder, "build", name, most=cartridge.MAX_ROM_BYTES)
     return data if data is not None and len(data) >= MIN_ROM_BYTES else None
 
 
@@ -92,7 +93,7 @@ def _playable(batch: str, folder: str, result, unsettled: set) -> bool:
     if handle is None:
         return False
     try:
-        return MIN_ROM_BYTES <= os.fstat(handle).st_size <= catalog.cartridge.MAX_ROM_BYTES
+        return MIN_ROM_BYTES <= os.fstat(handle).st_size <= cartridge.MAX_ROM_BYTES
     finally:
         os.close(handle)
 
@@ -131,7 +132,7 @@ def view(batch: str, usage: Callable[[str], dict | None] | None = None) -> dict:
         run["started"] = record.get("started") if isinstance(record, dict) else None
         run["rating"] = stars(run.pop("rating"))
         kept = run.pop("kept")
-        if snapshot is None and isinstance(kept, dict) and catalog.valid_id(kept.get("game")):
+        if snapshot is None and isinstance(kept, dict) and valid_id(kept.get("game")):
             snapshot = registry.load()
         run["kept"] = _kept(kept, registry, _origin(body["id"], run["folder"]), snapshot=snapshot)
         session = record.get("session") if isinstance(record, dict) else None
@@ -155,12 +156,12 @@ def view(batch: str, usage: Callable[[str], dict | None] | None = None) -> dict:
 
 @lru_cache(maxsize=64)
 def _cached_cover_image(_sha: str, data: bytes) -> str | None:
-    return catalog.game_cover.cover_image(data)
+    return game_cover.cover_image(data)
 
 
 def cover(batch: str, folder: str) -> str | None:
     """None unless it is a cover the shelf would show (the library's own check, on the bytes answered)."""
-    data = _bytes(batch, folder, catalog.game_cover.COVER_FILE, most=catalog.game_cover.MAX_COVER_BYTES)
+    data = _bytes(batch, folder, game_cover.COVER_FILE, most=game_cover.MAX_COVER_BYTES)
     return _cached_cover_image(hashlib.sha256(data).hexdigest(), data) if data is not None else None
 
 

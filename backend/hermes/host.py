@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import build, catalog, library, runs
+from .. import build, game, library, runs
 from ..system import paths, profiles
 from ..toolchain import recorder
 from . import api as hermes_api, chat_state, contracts, results
@@ -318,7 +318,7 @@ def _build_extra(response: dict, args: dict, conversation_id: str, session_id: s
         if not isinstance(structured, dict) or result.get("isError") or structured.get("success") is not True:
             return None
         root = structured.get("projectRoot") or chat_project(conversation_id, session_id)
-        built = catalog.project.built_rom_sha256(structured)
+        built = game.project.built_rom_sha256(structured)
         left = build.pipeline.after_build(Path(root), args, built) if isinstance(root, str) and root else None
         return {"testPlan": left} if left else None
     except Exception:
@@ -351,7 +351,7 @@ def registry() -> library.Registry:
 
 
 def game_root(identifier) -> Path | None:
-    entry = registry().get(identifier) if catalog.valid_id(identifier) else None
+    entry = registry().get(identifier) if game.valid_id(identifier) else None
     root = Path(entry["projectRoot"]) if entry else None
     return root if root is not None and root.is_dir() else None
 
@@ -429,7 +429,7 @@ def library_game_for(candidates) -> tuple[str, Path] | None:
         holding = [root for root in roots if (real == root or root in real.parents) and root.is_dir()]
         if holding:
             root = max(holding, key=lambda path: len(path.parts))
-            return catalog.game_id(root), root
+            return game.game_id(root), root
     return None
 
 

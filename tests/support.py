@@ -15,7 +15,7 @@ from unittest import mock
 
 from backend.hermes import api as hermes_api
 from backend.hermes import host as hermes_host
-from backend.catalog import direct_play, freshness
+from backend.game import direct_play, freshness
 from backend.system import paths
 
 

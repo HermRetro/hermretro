@@ -153,7 +153,11 @@ class Impact(unittest.TestCase):
 
     def test_focused_groups_keep_the_tests_that_left_the_library(self):
         self.write("tests/backend/__init__.py")
-        for group, module in (("capture", "device.test_flash_rules"), ("emulator", "benchmark.test_keep")):
+        for group, module in (
+            ("capture", "device.test_flash_rules"),
+            ("emulator", "benchmark.test_keep"),
+            ("emulator", "game.test_play"),
+        ):
             self.write("tests/backend/" + module.split(".")[0] + "/__init__.py")
             self.write("tests/backend/" + module.replace(".", "/") + ".py")
             self.assertIn("tests.backend." + module, impact.select(self.root, set(), self.files, group).modules)

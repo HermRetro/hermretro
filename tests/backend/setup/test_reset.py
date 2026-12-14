@@ -8,7 +8,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
-from backend import runs, catalog
+from backend import game, runs
 from backend.assets import versions
 from backend.history import snapshots
 from backend.runs import batches as benchmark_batches
@@ -221,20 +221,20 @@ class Reset(unittest.TestCase):
         self.assertEqual([place.name for place in library.iterdir()], ["games.lock"])
 
     def test_only_the_games_part_refuses_a_save_its_player_read_before(self):
-        read = catalog.saves.save_epoch()
+        read = game.saves.save_epoch()
         reset.clear("logs", self.data, [])
-        self.assertEqual(catalog.saves.save_epoch(), read)
+        self.assertEqual(game.saves.save_epoch(), read)
         self.assertTrue(reset.clear("games", self.data, [])["ok"])
-        self.assertNotEqual(catalog.saves.save_epoch(), read)
+        self.assertNotEqual(game.saves.save_epoch(), read)
 
     def test_games_reset_discards_pending_share_reviews(self):
-        pending = self.places.home / "library" / catalog.release.SHARE_REVIEWS / "review.json"
+        pending = self.places.home / "library" / game.release.SHARE_REVIEWS / "review.json"
         write(pending, 12)
         self.assertTrue(reset.clear("games", self.data, [])["ok"])
         self.assertFalse(pending.exists())
 
     def test_games_reset_counts_and_clears_contribution_history_and_recovery(self):
-        folder = self.places.home / "library" / catalog.release.CONTRIBUTIONS
+        folder = self.places.home / "library" / game.release.CONTRIBUTIONS
         before = reset.plan(self.data)["parts"]["games"]["bytes"]
         write(folder / "game.json", 144)
         self.assertEqual(reset.plan(self.data)["parts"]["games"]["bytes"], before + 144)

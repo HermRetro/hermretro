@@ -3,7 +3,7 @@ import os
 import shutil
 from unittest import mock
 
-from backend import runs, catalog
+from backend import game, runs
 from backend.runs import batches, sessions
 from backend.broker.broker import Denied, Lane
 from backend.hermes import host as hermes_host
@@ -30,7 +30,7 @@ class Reach(SessionCase):
                 self.assertEqual(runs.made_in(["bench-chat"]), kind)
                 shutil.rmtree(self.game, ignore_errors=True)
                 self.assertTrue(os.path.samefile(MAKERS[kind](self.game.parent), self.game))
-                yield kind, catalog.game_project_file(self.game)
+                yield kind, game.game_project_file(self.game)
 
     def test_a_new_broker_selects_the_runs_game_of_either_kind_again(self):
         for kind, descriptor in self.each_kind():

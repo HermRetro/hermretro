@@ -5,7 +5,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.library.gateway import delete_records
-from backend.catalog import layout, play, release
+from backend.game import layout, play, release
 from backend.install import install_locks, install_updates
 from backend.install.gateway import installs
 from backend.install.install_locks import SwapError, id_lock
@@ -180,7 +180,7 @@ class GameAndSource(DeleteCase):
         for key in ("buildConsent", "testBuild", "sourceDigest"):
             self.assertNotIn(key, record)
         self.assertIsNotNone(play.rom_only_record(self.root))
-        from backend.catalog import release
+        from backend.game import release
 
         self.assertIs(release.local_edits(self.root), False)  # an untouched copy stays untouched
         entry = self.registry.get(self.game)
