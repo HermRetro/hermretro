@@ -1,10 +1,11 @@
 // Manual comparison only. An anonymous file shared by descriptor bounds RAM
 // and disappears on last close, including when the driver is interrupted.
 import { execFileSync, spawn } from "node:child_process";
-import { open, unlink, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { open, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NativeHelperProcess, verifyExecutable } from "../../engine/src/device-capture/native-helper.js";
 import { build } from "../../tests/engine/native-capture/build.mjs";
+import { withMovies } from "../../tests/engine/native-capture/movies.mjs";
 
 export async function withArchive(root, body) {
   const name = path.join(root, "replay.tmp");
@@ -59,18 +60,15 @@ export async function replay(root, durationMs, compare) {
       return NativeHelperProcess.attach(child, onEvent);
     });
     const count = replayCount(report, durationMs);
-    const work = await mkdtemp(path.join(root, "movies-"));
-    try {
+    await withMovies(root, async (env) => {
       await verifyExecutable(offline.executable, offline.sha256);
       const output = execFileSync(offline.executable, [String(count), String(durationMs)], {
-        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", TMPDIR: work },
+        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", ...env },
         stdio: ["ignore", "pipe", "inherit", file.fd], timeout: 600000, maxBuffer: 1024 * 1024,
       });
       const result = JSON.parse(output);
       await writeFile(path.join(root, "Replay.json"), JSON.stringify(result) + "\n", { mode: 0o600, flag: "wx" });
       console.log("Matched video bytes", { coreImage: result.coreImage.videoBytes, accelerate: result.accelerate.videoBytes });
-    } finally {
-      await rm(work, { recursive: true, force: true });
-    }
+    });
   });
 }

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rename, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { cases, compare } from "./native-capture/benchmark.mjs";
 import { build } from "./native-capture/build.mjs";
+import { inspectMovie } from "./native-capture/inspect-movie.mjs";
+import { withMovies } from "./native-capture/movies.mjs";
 
 test("benchmark matrix covers both input sizes and the ten-minute bitrate budget", () => {
   const matrix = cases("suite");
@@ -41,7 +43,26 @@ test("integer scaling preserves every pixel and row padding", { skip: process.pl
   try {
     const { executable } = await build(path.join(root, "build"), false, "benchmark");
     const run = promisify(execFile);
-    await run(executable, ["--verify"], { timeout: 20000 });
+    const link = path.join(root, "link");
+    await symlink(root, link);
+    for (const folder of [undefined, "relative", link, executable, path.join(root, "missing")]) {
+      await assert.rejects(run(executable, ["--verify"], {
+        env: { TMPDIR: root, HERMRETRO_MOVIE_DIR: folder }, timeout: 20000,
+      }), /MOVIE_DIRECTORY/);
+    }
+    await withMovies(root, async (env) => {
+      const result = await inspectMovie(executable, ["--verify"], env, null, async () => {});
+      assert.deepEqual(result.exit, [0, null], result.errors);
+      assert.deepEqual(await readdir(env.HERMRETRO_MOVIE_DIR), []);
+    });
+    // Move the finished file out of Swift's way. A failed unlink must fail verification.
+    await withMovies(root, async (env) => {
+      const result = await inspectMovie(executable, ["--verify"], env, null,
+        (_, movie) => rename(movie, movie + ".moved"));
+      assert.deepEqual(result.exit, [1, null]);
+      assert.match(result.errors, /MOVIE_CLEANUP/);
+    });
+    assert.deepEqual((await readdir(root)).sort(), ["build", "link"]);
     await assert.rejects(run(executable, ["mixed", "320", "2vuy", "601", "integer"], { timeout: 5000 }), { code: 2 });
   } finally {
     await rm(root, { recursive: true, force: true });

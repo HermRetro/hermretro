@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { build } from "./build.mjs";
+import { withMovies } from "./movies.mjs";
 
 const scenes = ["title", "scroll", "sprites", "menu", "palette", "transitions", "particles", "noise"];
 const run = promisify(execFile);
@@ -56,13 +57,13 @@ export function compare(reports) {
 async function profile(root, options) {
   const { withArchive } = await import("../../../tools/engine/replay_capture.mjs");
   const { executable } = await build(path.join(root, "build"), false, "replay");
-  return withArchive(root, async (file) => {
+  return withArchive(root, (file) => withMovies(root, (env) => {
     const output = execFileSync(executable, ["--mixed", ...options], {
-      stdio: ["ignore", "pipe", "inherit", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" },
+      stdio: ["ignore", "pipe", "inherit", file.fd], env: { ...env, PATH: "/usr/bin:/bin" },
       timeout: 180000, maxBuffer: 1024 * 1024,
     });
     return JSON.parse(output);
-  });
+  }));
 }
 
 export async function benchmark(mode, emit, options = []) {
