@@ -29,8 +29,8 @@ SENSITIVE_PATHS = (
 GENERATED = (
     "desktop/plugin.js",
     "player/frame-shim.js",
-    "page/app/rpc-names.js",
-    "page/app/tool-words.js",
+    "page/core/rpc-names.js",
+    "page/core/tool-words.js",
     "engine/dist/server.js",
     "engine/contract/manifest.json",
 )

@@ -13,7 +13,7 @@ registerAliases()
 
 // --- format ---
 await (async () => {
-  const { formatBytes } = await import('#app/format.js')
+  const { formatBytes } = await import('#core/format.js')
 
   test('formatBytes() picks GB or MB by default, with one decimal below 100 MB and above 1000 MB', () => {
     assert.equal(formatBytes(18_100_000), '18.1 MB')

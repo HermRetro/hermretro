@@ -1,5 +1,5 @@
 import { Codicon, jsx, jsxs } from '#sdk'
-import { baseName } from '#app/paths.js'
+import { baseName } from '#core/paths.js'
 
 export function AttachmentChip({ item, onRemove = null, disabled = false }) {
   const label = item.name || baseName(item.path)

@@ -1,5 +1,5 @@
 import { Codicon, jsx, jsxs, useRef } from '#sdk'
-import { AGENT } from '#app/ids.js'
+import { AGENT } from '#core/ids.js'
 import { targetLabel } from '#shared/player/targets.js'
 import { markPosition } from './annotate.js'
 import { BarButton } from './control-bar.js'

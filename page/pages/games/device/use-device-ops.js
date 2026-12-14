@@ -1,5 +1,5 @@
 import { atom, host, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
-import { ID } from '#app/ids.js'
+import { ID } from '#core/ids.js'
 import { askDevice } from './ask.js'
 
 // Bumped when a flash was just sent: read the status at once, before the shelf knows of it.

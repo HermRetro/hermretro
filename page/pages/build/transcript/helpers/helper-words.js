@@ -1,4 +1,4 @@
-import { baseName } from '#app/paths.js'
+import { baseName } from '#core/paths.js'
 import { spanWords } from '#shared/ui/time.js'
 import { stepWords } from '#pages/build/transcript/step-words.js'
 

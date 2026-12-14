@@ -1,6 +1,6 @@
 import { Codicon, jsx, jsxs } from '#sdk'
-import { useVisibleGameImage } from '#app/game-image.js'
-import { playableSha } from '#app/player/stage.js'
+import { useVisibleGameImage } from '#areas/games/index.js'
+import { playableSha } from '#areas/player/index.js'
 import { Screen } from '#shared/ui/screen.js'
 
 // A running frame can keep playing its ROM after the build becomes stale.

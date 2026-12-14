@@ -1,6 +1,4 @@
-import { useNewChatModel } from '#app/models/default.js'
-import { effortLabel, effortLevels, fixedEffort, modelTitle } from '#app/models/names.js'
-import { useStartPlan } from '#app/models/start-plan.js'
+import { effortLabel, effortLevels, fixedEffort, modelTitle, useNewChatModel, useStartPlan } from '#areas/models/index.js'
 import { useHermesSetting } from './hermes-setting.js'
 import { choiceRow, infoRow, itemRow, screenRow, toggleRow } from './rows.js'
 

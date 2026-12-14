@@ -1,8 +1,8 @@
 import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useEffect, useQuery, useQueryClient, useState } from '#sdk'
-import { callStudioOnly, studioError } from '#app/backend.js'
-import { useGameImage } from '#app/game-image.js'
-import { ID } from '#app/ids.js'
-import { RPC_GAME_CONTRIBUTIONS, RPC_GAME_INSPECT, RPC_GAME_SHARE_SETUP } from '#app/rpc.js'
+import { callStudioOnly, studioError } from '#core/backend.js'
+import { useGameImage } from '#areas/games/index.js'
+import { ID } from '#core/ids.js'
+import { RPC_GAME_CONTRIBUTIONS, RPC_GAME_INSPECT, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 import { ExternalLink, revealOrCopy } from '#shared/ui/links.js'
 import { GithubSetup, running, startJob, useJobs, useStarted } from '#pages/games/index.js'
 

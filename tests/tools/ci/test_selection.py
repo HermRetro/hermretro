@@ -101,7 +101,7 @@ class Selection(unittest.TestCase):
 
     def test_generated_allowlist_matches_finish(self):
         action = (ROOT / ".github/actions/finished/action.yml").read_text()
-        for name in (*selection.impact.GENERATED, "page/app/rpc-names.js", "page/app/tool-words.js"):
+        for name in (*selection.impact.GENERATED, "page/core/rpc-names.js", "page/core/tool-words.js"):
             self.assertIn(name, action)
 
 

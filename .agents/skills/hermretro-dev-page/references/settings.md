@@ -5,7 +5,7 @@ nav button still selected. The menu scrolls independently. Tab stays inside, and
 Settings closes it. Tabs along the top, rows under them, ↑↓ rows, ←→
 values (or tabs, from the tab bar above the first row), ↵ opens, Esc goes back. A tab or a screen only says which
 rows it shows; the menu draws them, moves the cursor, takes the keys and writes the hints in the foot. The studio page
-keys the menu by the routing visit (`activeVisit` in `#app/routing.js`), so a connection or profile switch, even away and
+keys the menu by the routing visit (`activeVisit` in `#core/routing.js`), so a connection or profile switch, even away and
 back at once, drops every open screen, dialog and draft.
 
 ## Layout
@@ -13,7 +13,7 @@ back at once, drops every open screen, dialog and draft.
 ```
 page/app/options/
   menu/               the menu itself: options-menu.js (tabs, screens, keys, hints, SettingsButton), option-rows.js (drawing rows, footHints),
-                      options-dialog.js (OptionsDialog, for `dialog`), options.css.js
+                      options.css.js (with the rules of OptionsDialog, which is #shared/ui/options-dialog.js)
   rows.js             every row kind
   hermes-setting.js   useHermesSetting: a toggle row for one of hermretro's plugin settings in Hermes
   tabs.js             the tab list plus Player, Look, Chromatic and Labs tabs
@@ -30,7 +30,7 @@ studio, back })` is a hook and returns `{ rows, start?, beside?, below?, dialog?
 | `start` | the row the cursor starts on (a screen; default the first); it places the cursor until the first move, or until a row is run or opened |
 | `beside` | an element shown to the right of the rows (Player's device art) |
 | `below` | an element shown under them (Look's background preview) |
-| `dialog` | an element shown over the box: a confirm or a form; the keys pressed inside it never reach the menu, so it handles its own Esc; the tabs, rows and foot behind it are inert; `OptionsDialog({ title, onCancel, onSubmit?, actions, children })` from `menu/options-dialog.js` draws one, keeps Tab and Shift+Tab inside it, and its Esc cancels |
+| `dialog` | an element shown over the box: a confirm or a form; the keys pressed inside it never reach the menu, so it handles its own Esc; the tabs, rows and foot behind it are inert; `OptionsDialog({ title, onCancel, onSubmit?, actions, children })` from `#shared/ui/options-dialog.js` draws one, keeps Tab and Shift+Tab inside it, and its Esc cancels |
 
 The foot's hints come from the rows: ↑↓ Move when there is somewhere to move (two places among the rows and a tab's
 tab bar) or, while the cursor is hidden, a row to show, ←→ Change when a row changes, ↵ Open when a row runs or opens a screen, ↵ Choose when the rows are list

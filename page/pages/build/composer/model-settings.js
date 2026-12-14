@@ -1,7 +1,7 @@
 import { radioProps } from '#shared/ui/arrow-keys.js'
 import { Codicon, jsx, jsxs } from '#sdk'
-import { AGENT } from '#app/ids.js'
-import { effortLevels, fixedEffort, modelName } from '#app/models/names.js'
+import { AGENT } from '#core/ids.js'
+import { effortLevels, fixedEffort, modelName } from '#areas/models/index.js'
 
 const FAST_HINT = 'Quicker replies. Uses more of your plan'
 

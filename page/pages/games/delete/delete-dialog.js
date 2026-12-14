@@ -1,7 +1,7 @@
 // A choice is sent with the plan's `revision`, so a game that changed since is refused.
 import { atom, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, jsx, jsxs, useValue } from '#sdk'
-import { callStudioOnly, studioError } from '#app/backend.js'
-import { RPC_GAME_DELETE } from '#app/rpc.js'
+import { callStudioOnly, studioError } from '#core/backend.js'
+import { RPC_GAME_DELETE } from '#core/rpc.js'
 import { Working } from '#shared/ui/working.js'
 import { startJob } from '#pages/games/install/use-jobs.js'
 

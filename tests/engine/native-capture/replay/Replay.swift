@@ -124,28 +124,28 @@ enum Replay {
 
     static func trial(_ input: ReplayInput, _ duration: Int, _ profile: ReplayProfile?, _ samples: Set<Int>,
                       makeRenderer: () -> MovieRenderer) async throws -> Message {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(uuid() + ".mp4")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let renderer = try ReplayRenderer(makeRenderer(), profile, samples, count: input.times.count)
-        let usage = Usage()
-        let encoder = try Encoder(input, url, duration, renderer)
-        try await encoder.encode()
-        let resources = usage.report()
-        let accelerated = renderer.base as? AccelerateRenderer
-        try accelerated?.requireConversions(input.times.count)
-        let analysis = Analysis(input: input, asset: AVURLAsset(url: url), expectedDuration: encoder.movie.elapsed.seconds)
-        var report = try await analysis.read(renderer, inspector: makeRenderer())
-        guard let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw Failure.encoding }
-        report["fileBytes"] = bytes
-        report["encodeResources"] = resources
-        report["acceleratedFrames"] = accelerated?.converted ?? 0
-        report["fallbackFrames"] = accelerated?.fallbackFrames ?? 0
-        var hash = SHA256()
-        for (_, digest) in renderer.digests.sorted(by: { $0.key < $1.key }) {
-            hash.update(data: Data(digest))
+        try await withTemporaryMovie { url in
+            let renderer = try ReplayRenderer(makeRenderer(), profile, samples, count: input.times.count)
+            let usage = Usage()
+            let encoder = try Encoder(input, url, duration, renderer)
+            try await encoder.encode()
+            let resources = usage.report()
+            let accelerated = renderer.base as? AccelerateRenderer
+            try accelerated?.requireConversions(input.times.count)
+            let analysis = Analysis(input: input, asset: AVURLAsset(url: url), expectedDuration: encoder.movie.elapsed.seconds)
+            var report = try await analysis.read(renderer, inspector: makeRenderer())
+            guard let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw Failure.encoding }
+            report["fileBytes"] = bytes
+            report["encodeResources"] = resources
+            report["acceleratedFrames"] = accelerated?.converted ?? 0
+            report["fallbackFrames"] = accelerated?.fallbackFrames ?? 0
+            var hash = SHA256()
+            for (_, digest) in renderer.digests.sorted(by: { $0.key < $1.key }) {
+                hash.update(data: Data(digest))
+            }
+            report["sampleSHA256"] = hash.finalize().map { String(format: "%02x", $0) }.joined()
+            return report
         }
-        report["sampleSHA256"] = hash.finalize().map { String(format: "%02x", $0) }.joined()
-        return report
     }
 
     // One immutable source and one renderer choice. Only the codec and requested rate vary.

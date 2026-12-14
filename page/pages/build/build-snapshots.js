@@ -1,5 +1,5 @@
-import { callStudioOnly } from '#app/backend.js'
-import { RPC_BUILDS } from '#app/rpc.js'
+import { callStudioOnly } from '#core/backend.js'
+import { RPC_BUILDS } from '#core/rpc.js'
 
 export async function requestBuildSnapshots(game, stored) {
   const answer = await callStudioOnly(RPC_BUILDS, { game, stored }, 20_000)

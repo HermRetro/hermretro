@@ -11,7 +11,7 @@ from pathlib import Path
 ALIASES = {
     "#sdk/jsx-runtime": "page/sdk.js",
     "#sdk": "page/sdk.js",
-    **{"#" + name: "page/" + name for name in ("app", "pages", "shared", "frame", "backgrounds")},
+    **{"#" + name: "page/" + name for name in ("app", "core", "areas", "pages", "shared", "frame", "backgrounds")},
 }
 IMPORT = re.compile(r"""\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"]([^'"]+)['"]""")
 JS = (".js", ".jsx", ".mjs")

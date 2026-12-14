@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test, { after, before } from "node:test";
 import { build } from "./native-capture/build.mjs";
+import { inspectMovie } from "./native-capture/inspect-movie.mjs";
+import { withMovies } from "./native-capture/movies.mjs";
 import { durationTrial, replayCount, withArchive } from "../../tools/engine/replay_capture.mjs";
 
 test("incomplete, dropped or unreleased media cannot start a replay", () => {
@@ -40,15 +42,39 @@ test("the raw descriptor has no name even when replay fails", async (t) => {
   assert.equal(handle.fd, -1);
 });
 
+test("movie cleanup after a child timeout preserves sibling evidence and allows retry", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "hr-movies-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const evidence = path.join(root, "recording.mp4");
+  await writeFile(evidence, "retained");
+  await assert.rejects(withMovies(root, async (env) => {
+    await writeFile(path.join(env.HERMRETRO_MOVIE_DIR, "partial.mp4"), "partial");
+    execFileSync(process.execPath, ["-e", "require('node:fs').watch('.', () => {})"], {
+      cwd: env.HERMRETRO_MOVIE_DIR, timeout: 200,
+    });
+  }), { code: "ETIMEDOUT" });
+  assert.deepEqual(await readdir(root), ["recording.mp4"]);
+  await withMovies(root, async (env) => {
+    assert.deepEqual(await readdir(env.HERMRETRO_MOVIE_DIR), []);
+  });
+  assert.equal(await readFile(evidence, "utf8"), "retained");
+});
+
 // Compile once. Each comparison gets its own anonymous archive and test deadline.
 // The reference is generated independently so either test can also run alone.
 const macOnly = { skip: process.platform !== "darwin" };
 let root, executable, tuned;
 
 function invoke(file, ...args) {
-  return execFileSync(executable, args, {
-    stdio: ["ignore", "pipe", "pipe", file.fd], env: { TMPDIR: root, PATH: "/usr/bin:/bin" },
-    timeout: args.includes("--encoders") ? 60000 : 30000,
+  return withMovies(root, async (env) => {
+    try {
+      return execFileSync(executable, args, {
+        stdio: ["ignore", "pipe", "pipe", file.fd], env: { ...env, PATH: "/usr/bin:/bin" },
+        timeout: args.includes("--encoders") ? 60000 : 30000,
+      });
+    } finally {
+      assert.deepEqual(await readdir(env.HERMRETRO_MOVIE_DIR), []);
+    }
   });
 }
 
@@ -57,8 +83,8 @@ before(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "hr-offline-"));
   executable = (await build(path.join(root, "offline"), false, "replay")).executable;
   tuned = await withArchive(root, async (file) => {
-    invoke(file, "--fixture");
-    return JSON.parse(invoke(file, "12", "1000", "60", "4000000", "auto"));
+    await invoke(file, "--fixture");
+    return JSON.parse(await invoke(file, "12", "1000", "60", "4000000", "auto"));
   });
 });
 
@@ -70,23 +96,32 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
   macOnly, async () => {
     await withArchive(root, async (file) => {
       const run = (...args) => invoke(file, ...args);
-      run("--fixture");
-      assert.throws(() => run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
-      assert.throws(() => run("12", "1000", "60", "0", "auto"), /Replay failed/);
-      assert.throws(() => run("12", "1000", "60", "8000000", "other"), /Replay failed/);
-      assert.throws(() => run("12", "1000", "60", "8000000", "auto", "bad"), /Replay failed/);
-      assert.throws(() => run("12", "1000", "60", "3000000", "auto", "--encoders"), /Replay failed/);
+      await run("--fixture");
+      await assert.rejects(run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
+      await assert.rejects(run("12", "1000", "60", "0", "auto"), /Replay failed/);
+      await assert.rejects(run("12", "1000", "60", "8000000", "other"), /Replay failed/);
+      await assert.rejects(run("12", "1000", "60", "8000000", "auto", "bad"), /Replay failed/);
+      await assert.rejects(run("12", "1000", "60", "3000000", "auto", "--encoders"), /Replay failed/);
       // Make the final packed pair ambiguous. Accelerate must reject fallback
       // after encoding, remove both movies and permit a clean retry on the same fd.
       const last = (await file.stat()).size - 1;
       const luma = Buffer.alloc(1);
       await file.read(luma, 0, 1, last);
       await file.write(Buffer.from([luma[0] ^ 1]), 0, 1, last);
-      assert.throws(() => run("12", "1000"), /ACCELERATE_COVERAGE.*Accelerated 11, fallback 1/);
-      assert.throws(() => run("12", "1000", "--encoders"), /ACCELERATE_COVERAGE/);
+      await assert.rejects(run("12", "1000"), /ACCELERATE_COVERAGE.*Accelerated 11, fallback 1/);
+      await assert.rejects(run("12", "1000", "--encoders"), /ACCELERATE_COVERAGE/);
       assert.deepEqual(await readdir(root), ["offline"]);
       await file.write(luma, 0, 1, last);
-      const result = JSON.parse(run("12", "1000"));
+      await withMovies(root, async (env) => {
+        const result = await inspectMovie(executable, ["12", "1000"], env, file, (child) => {
+          assert.deepEqual(child.spawnargs, [executable, "12", "1000"]);
+          child.kill("SIGKILL");
+        });
+        assert.deepEqual(result.exit, [null, "SIGKILL"]);
+        assert.equal((await readdir(env.HERMRETRO_MOVIE_DIR)).length, 1);
+      });
+      assert.deepEqual(await readdir(root), ["offline"]);
+      const result = JSON.parse(await run("12", "1000"));
       assert.equal(result.profile, undefined);
       for (const trial of [result.accelerate, result.coreImage]) {
         assert.equal(trial.frameBytes.length, 12);
@@ -137,7 +172,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         assert.equal(seek.latencyMs.count, 11);
         assert.ok(seek.delaysMs.every((ms) => ms > 0));
       }
-      const planar = JSON.parse(run("12", "1000", "60", "4000000", "auto", "high-nv12"));
+      const planar = JSON.parse(await run("12", "1000", "60", "4000000", "auto", "high-nv12"));
       assert.equal(planar.variant, "high-nv12");
       assert.equal(planar.inputSHA256, result.inputSHA256);
       for (const name of ["accelerate", "coreImage"]) {
@@ -150,7 +185,7 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
         assert.equal(trial.maxKeyframeGap, Math.max(...end.map((next, i) => next - trial.keyframes[i])));
       }
       await file.truncate(last);
-      assert.throws(() => run("12", "1000"), /Replay failed/);
+      await assert.rejects(run("12", "1000"), /Replay failed/);
     });
     assert.deepEqual(await readdir(root), ["offline"]);
   });
@@ -159,8 +194,8 @@ test("all six encoder trials preserve the reference pixels, timestamps and seek 
   macOnly, async () => {
     await withArchive(root, async (file) => {
       const run = (...args) => invoke(file, ...args);
-      run("--fixture");
-      const sweep = JSON.parse(run("12", "1000", "--encoders"));
+      await run("--fixture");
+      const sweep = JSON.parse(await run("12", "1000", "--encoders"));
       assert.equal(sweep.source, "archive");
       assert.equal(sweep.inputSHA256, tuned.inputSHA256);
       const rates = [1482612, 3000000, 8000000];
@@ -187,7 +222,7 @@ test("all six encoder trials preserve the reference pixels, timestamps and seek 
         assert.equal(row.profileIdc !== undefined, row.codec === "h264");
       }
       await file.truncate((await file.stat()).size - 1);
-      assert.throws(() => run("12", "1000", "--encoders"), /Replay failed/);
+      await assert.rejects(run("12", "1000", "--encoders"), /Replay failed/);
     });
     assert.deepEqual(await readdir(root), ["offline"]);
   });

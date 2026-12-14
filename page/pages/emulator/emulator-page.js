@@ -1,7 +1,6 @@
 // Its own file, not index.js, so a tab can import it.
 import { jsx, useContext } from '#sdk'
-import { StudioPlayerTarget } from '#app/player/query.js'
-import { PlayerNotice } from '#app/player/stage.js'
+import { PlayerNotice, StudioPlayerTarget } from '#areas/player/index.js'
 import { EmulatorBar } from './emulator-bar.js'
 import { OverPlayer } from './over-player.js'
 

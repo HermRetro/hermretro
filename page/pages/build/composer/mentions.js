@@ -2,9 +2,9 @@ import { jsx, jsxs, useEffect, useState } from '#sdk'
 import { useAsset } from '#pages/build/assets/cache.js'
 import { SheetFrame } from '#pages/build/assets/images.js'
 import { KIND_NAMES } from '#pages/build/assets/kinds.js'
-import { callStudioOnly } from '#app/backend.js'
-import { AGENT } from '#app/ids.js'
-import { RPC_ASSETS } from '#app/rpc.js'
+import { callStudioOnly } from '#core/backend.js'
+import { AGENT } from '#core/ids.js'
+import { RPC_ASSETS } from '#core/rpc.js'
 
 export const MENTION_AT = /(^|\s)@([^\s@]{0,40})$/
 

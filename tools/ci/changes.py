@@ -93,11 +93,11 @@ def hermes_checks(old: str, new: str) -> str:
         if name == "desktop/plugin.js":
             bundle = True
             continue
-        if name in {"page/app/rpc-names.js", "page/app/tool-words.js"}:
+        if name in {"page/core/rpc-names.js", "page/core/tool-words.js"}:
             return "full"
-        if name.startswith(("page/pages/", "page/app/", "page/shared/", "page/backgrounds/")) and name.endswith(
-            (".js", ".jsx")
-        ):
+        if name.startswith(
+            ("page/pages/", "page/app/", "page/core/", "page/areas/", "page/shared/", "page/backgrounds/")
+        ) and name.endswith((".js", ".jsx")):
             page = True
             continue
         return "full"

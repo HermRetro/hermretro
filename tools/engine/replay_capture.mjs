@@ -1,10 +1,11 @@
 // Manual comparison only. An anonymous file shared by descriptor bounds RAM
 // and disappears on last close, including when the driver is interrupted.
 import { execFileSync, spawn } from "node:child_process";
-import { open, unlink, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { open, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NativeHelperProcess, verifyExecutable } from "../../engine/src/device-capture/native-helper.js";
 import { build } from "../../tests/engine/native-capture/build.mjs";
+import { withMovies } from "../../tests/engine/native-capture/movies.mjs";
 
 export async function withArchive(root, body) {
   const name = path.join(root, "replay.tmp");
@@ -59,13 +60,12 @@ export async function replay(root, durationMs, compare, encoders = false) {
       return NativeHelperProcess.attach(child, onEvent);
     });
     const count = replayCount(report, durationMs);
-    const work = await mkdtemp(path.join(root, "movies-"));
-    try {
+    await withMovies(root, async (movieEnv) => {
       await verifyExecutable(offline.executable, offline.sha256);
       const args = [String(count), String(durationMs)];
       if (encoders) args.push("--encoders");
       const output = execFileSync(offline.executable, args, {
-        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", TMPDIR: work },
+        env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8", ...movieEnv },
         stdio: ["ignore", "pipe", "inherit", file.fd], timeout: encoders ? 1200000 : 600000, maxBuffer: 1024 * 1024,
       });
       const result = JSON.parse(output);
@@ -77,8 +77,6 @@ export async function replay(root, durationMs, compare, encoders = false) {
           rgbRMSE: decoded.rgbRMSE, edgeRMSE: decoded.edgeRMSE,
         })));
       } else console.log("Matched video bytes", { coreImage: result.coreImage.videoBytes, accelerate: result.accelerate.videoBytes });
-    } finally {
-      await rm(work, { recursive: true, force: true });
-    }
+    });
   });
 }
