@@ -28,17 +28,17 @@ Every folder in the repository.
 | `backend/toolchain/` | Stdlib-only toolchain provisioning, verified worker runtimes, install recovery, and first-run storage (shared by `broker/` and `setup/`) |
 | `backend/broker/` | The per-user broker process and its engine workers, composed from collaborator classes (stdlib only) |
 | `backend/setup/` | Setup page RPCs, first-run flow and removal, with `profile/` for the studio and `reset/` for factory reset |
-| `backend/catalog/` | Shared game registry, project files, workflow checks and install records |
-| `backend/library/` | The game library: the Games page's RPCs and jobs, the game tools and hooks, game workers and Delete (in `gateway/`) |
-| `backend/install/` | Installing a game from a link or files, its updates, going back and Keep both (in `gateway/`) |
-| `backend/build/` | The Build page's planning, playtesting and build reports (in `gateway/`) |
-| `backend/publish/` | Publishing a game to GitHub or a folder (in `gateway/`) |
+| `backend/catalog/` | One game on disk: project files, the game card, the layout, releases, playback and saves |
+| `backend/library/` | The game library: the registry, the shelf and the Build binding; the Games page's RPCs and jobs, the game tools and hooks, game workers and Delete (in `gateway/`) |
+| `backend/install/` | Installing a game from a link or files: links, checks, locks, the previous version and the update check; its updates, going back and Keep both (in `gateway/`) |
+| `backend/build/` | The Build page's planning, playtesting and build reports: the plan, test-plan checks, the build gate and recordings; their tools (in `gateway/`) |
+| `backend/publish/` | Publishing a game to GitHub or a folder: `gh` and Git setup; the rest in `gateway/` |
 | `backend/contributions/` | Contributing to a downloaded game: pull requests to its author, their reviews, syncing a merged release |
-| `backend/device/` | Install on Chromatic from the Games page (in `gateway/`) |
+| `backend/device/` | Install on Chromatic from the Games page: which ROM may be flashed and the flash records; its RPC in `gateway/` |
 | `backend/assets/` | Game images for the Build page and their kept versions |
 | `backend/history/` | Build history: a snapshot of a game after each build, and restoring one |
 | `backend/runs/` | Benchmark storage, per-run registry routing and chat policy |
-| `backend/benchmark/` | The Benchmark page, run tracking and startup recovery |
+| `backend/benchmark/` | The Benchmark page, run tracking, startup recovery and keeping a run's game (`keep.py`) |
 | `backend/player/` | The loopback server and RPCs (`player`, `skins_folder`, `captures`, `capture_image`) for the page's emulator |
 | `page/` | Source of the Hermes Desktop page and the player frame script |
 | `page/app/` | The page shell (registry, nav, page view, stylesheet) and the areas only it uses (`options/`, `reset/`) |
@@ -102,13 +102,13 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | `backend/hermes/` | the engine tools (`tools.py`), `pre_tool_call` (hardware approvals), `subagent_start`, `subagent_stop`, `post_tool_call`, `post_compaction` (where a chat stands after a compaction, `chat_state.py`, carried by the next engine result) (`hooks.py`), the skills and the `hermretro.guide` section (`prompt.py`) | `host.py` (shared helpers: data folder, profile, library, the chat's project, broker client, and for a hook `tool_result_payload` and `library_game_for`), `declare.py`; `api.py` is the one door to Hermes (with `api_chats.py`, a profile's chats, whose names it answers) |
 | `backend/toolchain/` | nothing (stdlib-only shared layer) | `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `select_engine`, `hold_copy`, `prune_prepared_copies`, `first_run_store`, `provision`, `prepared_copies`, `recovery`, `progress`, `copy_lease`; no events |
 | `backend/setup/` | RPCs `first_run`, `status`, `plugin_setting`, `doctor`, `studio_profile`, `install`, `remove_tools`, `releases`, `page_art`, `device_software` (`rpcs.py`), `reset_plan`, `reset` (`reset/rpcs.py`); tool `chromatic_studio_device_cli`; `pre_tool_call` (the CLI download's approval); `@on_studio_start` (`hooks.py`) | nothing (`__all__ = []`); no events |
-| `backend/catalog/` | no registrations | shared game registry and files, install records, project and workflow checks, device records, reset places |
-| `backend/library/` | RPCs `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `game_delete`; tools `chromatic_present_game`, `chromatic_game_info`; `pre_tool_call` (the game files guard), `pre_llm_call` (a new chat's kind), `post_compaction` (`gateway/`) | `backend.library.gateway`: the studio RPC helpers, `DeleteError`, `InstallError`, `JobError`, `game_context`, `announce`, `delete_rpcs`, `deletion`, `game_workers`, `jobs`; `library.build_reported`, `library.game_moved`, `library.game_deleted` |
-| `backend/install/` | RPCs `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs`; `@on_studio_start` (the install review cache) (`gateway/`) | `backend.install.gateway`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`; announces `library.game_moved` |
-| `backend/build/` | RPC `build`; tools `chromatic_playtest`, `chromatic_build_report`, `chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`; `pre_tool_call` (the plan stage guard) (`gateway/`) | nothing; announces `library.build_reported` |
-| `backend/publish/` | RPCs `game_share`, `game_share_setup`; tool `chromatic_game_publish`; `pre_tool_call` (every push's approval), `@on_studio_start` (expired reviews) (`gateway/`) | `backend.publish.gateway`: `publish_copy`, `publish_git`, `publish_scan`, `reviews` |
+| `backend/catalog/` | no registrations | one game on disk: `descriptors`, `project`, `layout`, `game_card`, `release`, `play` and the rest; `file_sha256`, `game_id`, `valid_id`, `game_project_file`, `BUILD_SOURCES`, `DIRECT_PLAYER_RECEIPT`, `PNG_MAGIC` |
+| `backend/library/` | RPCs `games`, `game_build_status`, `game_image`, `game_thumb`, `presentations`, `game_delete`; tools `chromatic_present_game`, `chromatic_game_info`; `pre_tool_call` (the game files guard), `pre_llm_call` (a new chat's kind), `post_compaction` (`gateway/`) | `Registry`, `RegistryError`, `SELECTORS`, `BindingError`, `public_session`, `bindings`, `reset_places`, `started_kind`; `backend.library.gateway`: the studio RPC helpers, `DeleteError`, `InstallError`, `JobError`, `game_context`, `announce`, `delete_rpcs`, `deletion`, `game_workers`, `jobs`; `library.build_reported`, `library.game_moved`, `library.game_deleted` |
+| `backend/install/` | RPCs `game_inspect`, `game_install`, `game_update`, `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs`; `@on_studio_start` (the install review cache) (`gateway/`) | the `install_*` modules other features use (each with `__all__`) and `SwapError`; `backend.install.gateway`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`; announces `library.game_moved` |
+| `backend/build/` | RPC `build`; tools `chromatic_playtest`, `chromatic_build_report`, `chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`; `pre_tool_call` (the plan stage guard) (`gateway/`) | `pipeline`, `plan_stages`, `recordings` (each with `__all__`); announces `library.build_reported` |
+| `backend/publish/` | RPCs `game_share`, `game_share_setup`; tool `chromatic_game_publish`; `pre_tool_call` (every push's approval), `@on_studio_start` (expired reviews) (`gateway/`) | `publish_github` (with `__all__`); `backend.publish.gateway`: `publish_copy`, `publish_git`, `publish_scan`, `reviews` |
 | `backend/contributions/` | RPC `game_contributions`; tool `chromatic_game_contribute`; `pre_llm_call` (the Build conversation's context), `@on_studio_start` (due pull requests) | nothing; no events |
-| `backend/device/` | RPC `device_install` (`gateway/`) | nothing; no events |
+| `backend/device/` | RPC `device_install` (`gateway/`) | `device_records`, `flash_rules` (each with `__all__`); no events |
 | `backend/assets/` | RPCs `asset`, `asset_info`, `asset_restore`, `assets`; `post_llm_call`, `post_tool_call` (kept image versions) | `reset_places`; listens to `library.build_reported`, `library.game_moved`, `library.game_deleted` (the fence, `fence.py`) |
 | `backend/history/` | RPCs `builds`, `build_restore`; `post_tool_call` (a snapshot after each build); listens to `library.game_moved`, `library.game_deleted` | `reset_places` |
 | `backend/runs/` | no registrations | benchmark storage, per-run game registry routing and chat policy |
@@ -134,7 +134,7 @@ root half never imports a `gateway/`, `backend.hermes` or the broker's client, a
 standard library only: importing `backend.install.gateway.installs` runs `backend/install/__init__.py` first. A
 gateway imports its own root half freely, module to module, and another feature, or another feature's gateway, only
 through a front door (`from ...library.gateway import JobError`). The halves, bottom to top: the root halves (`publish`,
-`catalog`, `install`, `build`, `device`, `library`), then `hermes`, `broker`, `player`, then the gateways
+`catalog`, `install`, `build`, `device`, `library`), then `broker`, `hermes`, `player`, then the gateways
 (`library.gateway`, `publish.gateway`, `install.gateway`, `build.gateway`, `contributions`, `device.gateway`), then
 `benchmark` and `setup`. A feature with nothing the broker loads (`contributions`, `assets`, `history`) has no
 `gateway/`. `__init__.register()` reads a feature's `tools.py`, `hooks.py` and `prompt.py`, and events its
@@ -180,13 +180,13 @@ pull request body. The rest log through `host.logger` and keep its name.
 
 Other modules worth knowing: `backend/library/gateway/studio_rpcs.py` (what the Games page's studio-only RPCs share: the
 profile check, the params, a job under a request id), `backend/library/gateway/deletion.py`, `delete_records.py` and `delete_chats.py`
-(Delete: the trash, then the records, then the chats, as Hermes deletes them), `backend/catalog/flash_rules.py` (which ROM Install on
-Chromatic may flash), `backend/catalog/device_records.py` (the page flash records and flash receipts),
+(Delete: the trash, then the records, then the chats, as Hermes deletes them), `backend/device/flash_rules.py` (which ROM Install on
+Chromatic may flash), `backend/device/device_records.py` (the page flash records and flash receipts),
 `backend/broker/page_flash.py`, `flash_follow.py` and `flash_receipts.py` (the broker's Install on Chromatic: its
 session, single-use confirmation, followed write and Check), `backend/library/gateway/jobs.py` (the long changes to one game, run beside the RPC that starts
 them, in memory: one admission per request id, the RPC's context carried to the job's thread),
 `backend/library/gateway/game_workers.py` (`reserve(root, workers)`: the game id and library path locks without waiting, then the broker's hold),
-`backend/install/gateway/install_swap.py` (the change of a game's folder in its own `recovered/` folder), `backend/catalog/install/install_previous.py` (the previous
+`backend/install/gateway/install_swap.py` (the change of a game's folder in its own `recovered/` folder), `backend/install/install_previous.py` (the previous
 version kept for Go back), `backend/system/profiles.py` (the studio profile's name and rule; `host.serves_studio(ctx)`
 for a studio-only RPC), `backend/hermes/contracts.py` (pinned tool contracts → Hermes schemas),
 `backend/hermes/results.py` (a broker answer → a tool result, images saved), `backend/toolchain/provision.py`
@@ -272,7 +272,7 @@ reset and every change of the games apart. The gateway keeps a private, bounded 
 payloads, and of those an update asked about, under `<hermretro home>/install-reviews/`, with its inventory in
 memory. Jobs are in the gateway's memory only. `<hermretro home>/device/` holds
 what this computer put on a Chromatic (`page-flash.json`, `flashes.json`, written by the broker and, to forget a
-deleted game, by Delete in the gateway, under the records' lock: `backend/catalog/device_records.py`). Delete moves to
+deleted game, by Delete in the gateway, under the records' lock: `backend/device/device_records.py`). Delete moves to
 the system trash (`backend/system/trash.py`), and fences a deleted game's image versions in the profile's
 `asset-versions/deleted.json`. Per-profile state (saved frames, asset versions) is in that profile's
 `plugin-data/hermretro/`. The benchmark's prompts, lineups and batches (each run's records and the game it made) are in

@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 from backend.catalog import descriptors, game_card, layout, ownership, project, release
-from backend.catalog.install import install_previous
+from backend.install import install_previous
 from backend.install.gateway import installs
 from tests.backend.install.test_installs import Base
 from tests.support import commit_all, make_game_repo

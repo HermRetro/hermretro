@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ...hermes import host
-from ...catalog import plan_stages
+from .. import plan_stages
 
 
 def guard_plan_stage(tool_name=None, conversation_id=None, session_id=None, **_kwargs):

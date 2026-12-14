@@ -19,8 +19,8 @@ from ...system.locks import history_lock
 from ...system.capture_lock import capture_changes
 from ...system.capture_staging import cancel_copies, directory_identity
 from . import delete_chats, delete_records
+from ...install import install_locks, install_previous, install_stage
 from ...catalog import layout, ownership, play, release
-from ...catalog import install_previous, install_stage
 from .game_workers import reserve
 
 __all__ = ["delete"]
@@ -183,7 +183,7 @@ def delete(
         with (
             history_lock(host.data_dir()) if part != "game" else nullcontext(),
             capture_changes(),
-            catalog.install_locks.games_lock(games) if part == "everything" else nullcontext(),
+            install_locks.games_lock(games) if part == "everything" else nullcontext(),
         ):
             reviews_left = _move_and_forget(
                 moving, trashed, part, facts["identity"], root=root, capture_owner=capture_owner

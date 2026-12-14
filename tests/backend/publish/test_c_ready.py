@@ -6,7 +6,8 @@ import shutil
 import unittest
 from pathlib import Path
 
-from backend.catalog import build_record, cartridge, game_card, layout, release
+from backend.catalog import cartridge, game_card, layout, release
+from backend.library import build_record
 from backend.catalog.freshness import source_digest
 from backend.catalog.project import file_sha256
 from backend.publish.gateway import publish_copy, publish_ready

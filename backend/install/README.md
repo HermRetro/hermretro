@@ -1,21 +1,24 @@
 # backend/install
 
-Installing a game from a link or from files, its updates, going back to the version before and Keep both. All of it
-needs Hermes and sits in `gateway/`; the root half is its front door (the model it builds on, `backend/catalog/install/`,
-moves here in a later step).
+Installing a game from a link or from files, its updates, going back to the version before and Keep both. Its root
+half, which the broker loads, is what an install is made of: links (`install_source.py`), git and GitHub
+(`install_git.py`, `install_github.py`, `install_archive.py`), what a fetched game must be (`install_check.py`), the
+locks (`install_locks.py`), the test build (`install_build.py`), reviewed payloads (`install_stage.py`), the previous
+version (`install_previous.py`) and the update check (`install_updates.py`). What needs Hermes sits in `gateway/`.
 
 ## What it adds
 
 - RPCs (`gateway/install_rpcs.py`, the studio profile only): `game_inspect`, `game_install`, `game_update`,
   `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs`.
 - Tools: none.
-- Hooks: none. On studio start (`gateway/install_rpcs.py`), sweeps the install review cache (`catalog.start_cleanup`).
+- Hooks: none. On studio start (`gateway/install_rpcs.py`), sweeps the install review cache (`install_stage.start_cleanup`).
 - Events emitted: `library.game_moved` (through `announce.game_moved` of `backend.library.gateway`: Keep both moved an
   edited copy to its own folder). Listens to: none.
 
 ## Front door
 
-`backend.install` exports nothing. `backend.install.gateway` exports the modules contributions builds on, each with
+`backend.install` exports the `install_*` modules other features use, each with its own `__all__`, and `SwapError`.
+`backend.install.gateway` exports the modules contributions builds on, each with
 its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`.
 
 ## Tests
@@ -146,7 +149,7 @@ its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`
 - **Its conversation**: a game alone has no project; its own chat's worker has its folder as its workspace and runs
   only reads, the emulator and the hardware tools on its checked ROM (`backend/broker/installed.py`). The Install on
   Chromatic prompt goes to the game's own Build conversation and claims only what was verified for its very ROM.
-- **The test build** (`backend/catalog/install/install_build.py`): building a game with its source trusts its author's source here (a GB
+- **The test build** (`backend/install/install_build.py`): building a game with its source trusts its author's source here (a GB
   Studio game's plugins, the project's own engine in `assets/engine/`, compiler settings GB Studio hands to a shell; a
   game written in C's source, handed to a compiler that is not confined to it), so it waits for the
   user's consent, `install.json`'s `buildConsent: {commit, digest, at}` for the commit installed and the digest of its
@@ -289,7 +292,7 @@ After Take theirs it is the user's edited copy. An update retires the one before
 a slot requires a verified ROM or an intentionally unbuilt source project. It holds the old payload and nothing of the user's, so it is
 at most one more copy of the game per game. `shelf.installed_from` shows it as `previous: {version, commit, mode, playable}`.
 
-### The update check (`backend/catalog/install/install_updates.py`)
+### The update check (`backend/install/install_updates.py`)
 
 `<library dir>/updates.json`, by game id: `{attemptAt, seen: {canonical, ref, commit, version, at} | null}`, changed
 under `updates.lock`. `start(registry)` (the `game_check_updates` RPC, when the Games page opens and hourly) takes

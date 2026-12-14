@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ...install import install_git
+from .. import publish_github
 from ...catalog import game_card, release
-from ...catalog import install_git
 from . import publish_copy, publish_git
-from ...catalog import publish_github
 
 
 class SettleError(Exception):

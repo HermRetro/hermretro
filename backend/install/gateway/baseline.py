@@ -4,7 +4,8 @@ import hashlib
 import zipfile
 
 from ... import catalog
-from ...catalog import install_archive, install_check, layout, release
+from .. import install_archive, install_check, install_git, install_github, install_source
+from ...catalog import layout, release
 from ...system.safe_io import FileTooLarge, read_nofollow
 from ...library.gateway import JobError
 from ...publish.gateway import publish_git, publish_scan
@@ -59,14 +60,14 @@ def original(root, record, folder, login=None):
 
 
 def checkout(record, folder, commit, login=None):
-    source = catalog.install_source.from_record(record["source"])
-    if not source.url.startswith(catalog.install_source.GITHUB) or not catalog.install_git.is_commit(commit):
+    source = install_source.from_record(record["source"])
+    if not source.url.startswith(install_source.GITHUB) or not install_git.is_commit(commit):
         raise JobError("NO_BASE", "No GitHub revision for this project. Import the original source again.")
     if login:
-        with catalog.install_github.account(login):
-            catalog.install_github.download(source, commit, folder)
+        with install_github.account(login):
+            install_github.download(source, commit, folder)
     else:
-        catalog.install_github.download(source, commit, folder)
+        install_github.download(source, commit, folder)
 
 
 def blobs(files):

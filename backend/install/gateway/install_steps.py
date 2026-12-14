@@ -13,10 +13,18 @@ from ... import catalog
 from ...library.gateway import InstallError
 from . import baseline
 from ...system import paths
+from .. import (
+    install_github,
+    install_locks,
+    install_source,
+    install_build,
+    install_check,
+    install_git,
+    install_stage,
+    SwapError,
+)
+from ...library import Registry
 from ...catalog import game_card, layout, release
-from ...catalog import install_build, install_check, install_git, install_stage
-from ...catalog import Registry
-from ...catalog import SwapError
 
 __all__ = ["finish", "payload", "payload_kind"]
 
@@ -31,19 +39,19 @@ def quiet(_step: str) -> None:
     """A change's ``step`` callback when nobody follows it (``jobs.Job.step`` when the page does)."""
 
 
-def settled(link, allow_local: bool) -> catalog.install_source.Source:
-    source = guard(lambda: catalog.install_source.resolve(link, allow_local=allow_local))
+def settled(link, allow_local: bool) -> install_source.Source:
+    source = guard(lambda: install_source.resolve(link, allow_local=allow_local))
     if source.local:
         return source
-    if source.url.startswith(catalog.install_source.GITHUB):
-        return guard(lambda: catalog.install_github.settle(source))
+    if source.url.startswith(install_source.GITHUB):
+        return guard(lambda: install_github.settle(source))
     return guard(lambda: install_git.settle(source))
 
 
 def guard(step):
     try:
         return step()
-    except (catalog.install_source.SourceError, SwapError) as error:
+    except (install_source.SourceError, SwapError) as error:
         raise InstallError(error.code, error.message, **getattr(error, "details", {})) from error
 
 
@@ -59,7 +67,7 @@ def holding_off_reset(change):
 
     @functools.wraps(change)
     def held(*args, **kwargs):
-        with entered(catalog.install_locks.changes_open()):
+        with entered(install_locks.changes_open()):
             return change(*args, **kwargs)
 
     return held
@@ -90,7 +98,7 @@ class Fetched:
     """A private raw payload, its checked card and the tip observation that selected it."""
 
     folder: Path
-    source: catalog.install_source.Source
+    source: install_source.Source
     commit: str
     card: dict
     at: float
@@ -99,7 +107,7 @@ class Fetched:
 def remember(fetched: Fetched, at: float) -> None:
     """A GitHub or local confirmation can only consume the exact bytes kept here."""
     source = fetched.source
-    required = source.local or source.url.startswith(catalog.install_source.GITHUB)
+    required = source.local or source.url.startswith(install_source.GITHUB)
     saved = install_stage.remember(source, fetched.commit, fetched.folder, fetched.card, at, wait=install_stage.WAIT)
     if required and not saved:
         raise InstallError(
@@ -107,13 +115,13 @@ def remember(fetched: Fetched, at: float) -> None:
         )
 
 
-def checked_tip(source: catalog.install_source.Source, commit: str | None) -> tuple[str, float]:
+def checked_tip(source: install_source.Source, commit: str | None) -> tuple[str, float]:
     """Observe the tip and refuse a reviewed commit the source has moved past."""
     if source.local:
         if commit is None:
             raise InstallError("PREVIEW_EXPIRED", "Choose the local game again.")
         return commit, time.time()
-    transport = catalog.install_github if source.url.startswith(catalog.install_source.GITHUB) else install_git
+    transport = install_github if source.url.startswith(install_source.GITHUB) else install_git
     seen = guard(lambda: transport.remote_commit(source))
     at = time.time()
     if commit is not None and seen != commit:
@@ -121,10 +129,10 @@ def checked_tip(source: catalog.install_source.Source, commit: str | None) -> tu
     return seen, at
 
 
-def fetch(source: catalog.install_source.Source, workspace: Path, commit: str | None = None) -> Fetched:
+def fetch(source: install_source.Source, workspace: Path, commit: str | None = None) -> Fetched:
     """Restore the reviewed files for a GitHub or local confirmation. Fresh GitHub reads resolve
     the tip before fetching a pinned archive. Git clones must still match the observed tip."""
-    github = source.url.startswith(catalog.install_source.GITHUB)
+    github = source.url.startswith(install_source.GITHUB)
     if source.local or (github and commit is not None):
         if commit and (kept := reviewed(source, workspace, commit, wait=install_stage.WAIT)) is not None:
             return kept
@@ -132,7 +140,7 @@ def fetch(source: catalog.install_source.Source, workspace: Path, commit: str | 
     seen, at = checked_tip(source, commit)
     if github:
         folder = workspace / "github"
-        guard(lambda: catalog.install_github.download(source, seen, folder))
+        guard(lambda: install_github.download(source, seen, folder))
         card, problems = install_check.read_card(folder)
         if problems:
             raise InstallError(
@@ -160,14 +168,14 @@ def fetch(source: catalog.install_source.Source, workspace: Path, commit: str | 
     if unsafe:
         raise InstallError("NOT_INSTALLABLE", "This game cannot be installed.", problems=unsafe, commit=head)
     guard(lambda: install_git.checkout(checkout, source.subdir))
-    folder = guard(lambda: catalog.install_source.within(checkout, source.subdir))
+    folder = guard(lambda: install_source.within(checkout, source.subdir))
     card, problems = install_check.read_card(folder)
     if problems:
         raise InstallError("NOT_INSTALLABLE", "This game cannot be installed.", problems=problems, commit=head)
     return Fetched(folder, source, head, card, at)
 
 
-def reviewed(source: catalog.install_source.Source, workspace: Path, commit: str, *, wait: float = 0) -> Fetched | None:
+def reviewed(source: install_source.Source, workspace: Path, commit: str, *, wait: float = 0) -> Fetched | None:
     """The raw files an earlier fetch of ``commit`` kept (``install_stage``), verified and with their card checked
     again, as that fetch saw them: no remote is read. ``wait``: seconds to wait for a busy cache."""
     kept = install_stage.restore(source, commit, workspace, wait=wait)
@@ -222,7 +230,7 @@ def payload_kind(folder: Path, card: dict) -> str:
 
 
 def finish(
-    game: Path, source: catalog.install_source.Source, commit: str, report: dict, mode: str, allow_build: bool = False
+    game: Path, source: install_source.Source, commit: str, report: dict, mode: str, allow_build: bool = False
 ) -> None:
     """The fetched game as an installed game, still in staging: its layout, its install record (in ``mode``, with
     ``rom.published``: its author's card named the checked ROM's SHA-256) and, for a game with its source the user

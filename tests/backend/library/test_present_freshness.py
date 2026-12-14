@@ -6,7 +6,8 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import games
+from backend.catalog import freshness, project
+from backend.library import games
 from backend.library.gateway import tools as library_tools
 from backend.system import paths
 from tests.support import isolated_home, make_library_game
@@ -28,15 +29,15 @@ class PresentFreshness(unittest.TestCase):
         return json.loads(answer)
 
     def freshness(self):
-        entry = games.Registry(paths.library_dir()).get(games.game_id(self.root)) or {}
-        return games.export_freshness(self.root, entry.get("lastBuild"), entry.get("lastWebExport"))
+        entry = games.Registry(paths.library_dir()).get(project.game_id(self.root)) or {}
+        return freshness.export_freshness(self.root, entry.get("lastBuild"), entry.get("lastWebExport"))
 
     def test_the_engines_own_copy_of_the_current_game_is_shown(self):
         self.assertEqual(self.freshness(), (True, None, None))
         self.assertTrue(self.present()["ok"])
 
     def test_a_copy_without_the_engines_record_is_refused(self):
-        (self.web / games.WEB_MANIFEST).unlink()  # assembled by hand, e.g. from the GB Studio command line
+        (self.web / freshness.WEB_MANIFEST).unlink()  # assembled by hand, e.g. from the GB Studio command line
         refused = self.present()
         self.assertEqual(refused["code"], "BUILD_FIRST")
         self.assertIn("not made by hermretro", refused["error"])
@@ -47,7 +48,7 @@ class PresentFreshness(unittest.TestCase):
         stamp = rom.stat().st_mtime
         rom.write_bytes(b"\2" * 512)
         os.utime(rom, (stamp, stamp))
-        self.assertFalse(games.engine_made_export(self.root))
+        self.assertFalse(freshness.engine_made_export(self.root))
         self.assertEqual(self.present()["code"], "BUILD_FIRST")
 
     def test_a_copy_that_plays_another_build_of_the_game_is_refused(self):
@@ -77,7 +78,7 @@ class PresentFreshness(unittest.TestCase):
         (other / "index.html").write_text("<html>another game</html>")
         shutil.rmtree(self.web)
         shutil.copytree(other, self.web)
-        self.assertFalse(games.engine_made_export(self.root))
+        self.assertFalse(freshness.engine_made_export(self.root))
 
     def test_a_source_edit_after_the_copy_asks_for_a_build(self):
         scene = self.root / "project" / "scene.gbsres"
@@ -140,11 +141,13 @@ class PresentFreshness(unittest.TestCase):
         self.assertIn("changed after the playable copy", why)
 
     def test_an_export_to_another_folder_says_nothing_about_build_web(self):
-        before = games.Registry(paths.library_dir()).get(games.game_id(self.root)).get("lastWebExport")
+        before = games.Registry(paths.library_dir()).get(project.game_id(self.root)).get("lastWebExport")
         self.export({"outputPath": str(self.root / "elsewhere")})
-        self.assertEqual(games.Registry(paths.library_dir()).get(games.game_id(self.root)).get("lastWebExport"), before)
+        self.assertEqual(
+            games.Registry(paths.library_dir()).get(project.game_id(self.root)).get("lastWebExport"), before
+        )
         self.export({"outputPath": "build/web"})
-        self.assertIn("sources", games.Registry(paths.library_dir()).get(games.game_id(self.root))["lastWebExport"])
+        self.assertIn("sources", games.Registry(paths.library_dir()).get(project.game_id(self.root))["lastWebExport"])
 
     def test_a_missing_copy_of_a_current_build_asks_only_for_the_copy(self):
         shutil.rmtree(self.web)
@@ -154,7 +157,7 @@ class PresentFreshness(unittest.TestCase):
         self.assertNotIn("Run chromatic_rom_build", self.freshness()[2])
 
     def test_the_record_must_name_the_index_the_player_serves(self):
-        manifest = json.loads((self.web / games.WEB_MANIFEST).read_text())
+        manifest = json.loads((self.web / freshness.WEB_MANIFEST).read_text())
         manifest["indexPath"] = "other.html"
-        (self.web / games.WEB_MANIFEST).write_text(json.dumps(manifest))
-        self.assertFalse(games.engine_made_export(self.root))
+        (self.web / freshness.WEB_MANIFEST).write_text(json.dumps(manifest))
+        self.assertFalse(freshness.engine_made_export(self.root))

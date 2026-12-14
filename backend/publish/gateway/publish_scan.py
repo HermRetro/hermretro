@@ -18,7 +18,8 @@ import re
 import stat
 from pathlib import Path
 
-from ...catalog import install_check, install_git, layout
+from ...install import install_check, install_git
+from ...catalog import layout
 
 __all__ = ["decode", "line_findings", "read", "scan"]
 

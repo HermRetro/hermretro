@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...hermes import api
-from ...catalog import bindings
+from .. import bindings
 
 
 def _ids(binding) -> set[str]:

@@ -6,7 +6,7 @@ import base64
 import hashlib
 from pathlib import Path
 
-from backend import catalog
+from backend import catalog, library
 from backend.catalog.game_cover import decode_png
 from tests.acceptance.fixture import structured
 
@@ -70,7 +70,7 @@ def check(suite, client):
     built = call(client, "rom_build")
     rom = built.get("outputPath")
     start, end, before, after = play(client, rom)
-    registry = catalog.Registry(suite.state)
+    registry = library.Registry(suite.state)
     as_built = catalog.freshness.source_digest(root)
     source = root / "src" / "main.c"
     source.write_text(source.read_text().replace("int16_t x = 24, y = 72;", "int16_t x = 40, y = 72;"))

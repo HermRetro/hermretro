@@ -9,7 +9,8 @@ from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
-from .. import catalog, player
+from .. import catalog, install, library, player
+from .keep import KeepError, keep_project, kept_from
 from ..system import paths
 from . import removal
 from ..runs import batches, kinds, store
@@ -37,7 +38,7 @@ def _kept(record, registry, origin: dict, *, snapshot=None) -> bool:
     there must say it was kept from this run."""
     game = record.get("game") if isinstance(record, dict) else None
     entry = registry.get(game, snapshot=snapshot) if isinstance(game, str) else None
-    return bool(entry) and catalog.keep.kept_from(Path(entry["projectRoot"])) == origin
+    return bool(entry) and kept_from(Path(entry["projectRoot"])) == origin
 
 
 def rate(batch: str, folder: str, value) -> dict:
@@ -123,7 +124,7 @@ def _live(batch: str, folder: str, session: str, usage: Callable[[str], dict | N
 def view(batch: str, usage: Callable[[str], dict | None] | None = None) -> dict:
     body = batches.detail(batch)
     unsettled = _unsettled()
-    registry = catalog.Registry(paths.library_dir())
+    registry = library.Registry(paths.library_dir())
     snapshot = None
     for run in body["runs"]:
         record, result = run.pop("run"), run["result"]
@@ -194,7 +195,7 @@ def _keep(batch: str, folder: str) -> dict:
     if run is None:
         raise store.StoreError("BATCH_UNKNOWN", "That benchmark run is not here.")
     result = run["result"]
-    registry = catalog.Registry(paths.library_dir())
+    registry = library.Registry(paths.library_dir())
     if _kept(run["kept"], registry, _origin(batch, folder)):
         raise store.StoreError("ALREADY_KEPT", "This game is already in your games.")
     game = batches.open_game(batch, folder) if rom_name(result) and settled(batch, folder, result) else None
@@ -206,8 +207,8 @@ def _keep(batch: str, folder: str) -> dict:
         title = result["game"].get("title")
         title = title if isinstance(title, str) else None
         # Named by its run, so a keep whose note was not written finds its own copy again, and no other game.
-        kept = catalog.keep.keep_project(game, where, title, record.get("lastBuild"), _origin(batch, folder))["id"]
-    except (catalog.keep.KeepError, catalog.SwapError) as error:
+        kept = keep_project(game, where, title, record.get("lastBuild"), _origin(batch, folder))["id"]
+    except (KeepError, install.SwapError) as error:
         raise store.StoreError(error.code, str(error)) from error
     finally:
         os.close(game)

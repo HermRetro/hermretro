@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from .. import catalog, toolchain
+from .. import catalog, library, toolchain
 from . import leases
 from .engine import EngineError
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection, take_build_meta
@@ -16,7 +16,7 @@ from .operations_file import scene_apply_arguments
 HARDWARE = frozenset({"device", "setup", "flash", "play", "device_capture"})
 PREPARE = frozenset({"toolchain_prepare"})
 PROJECT_DIAGNOSTICS = frozenset({"session_status", "toolchain_doctor", "toolchain_prepare"})
-SELECTORS = catalog.games.SELECTORS
+SELECTORS = library.SELECTORS
 PARENT_ONLY = frozenset({"emulator_close", "web_preview_close"}) | SELECTORS | PREPARE | HARDWARE
 RUNTIME_PREFIXES = ("emulator_", "web_preview")
 

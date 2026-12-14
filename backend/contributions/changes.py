@@ -3,7 +3,9 @@
 import difflib
 from pathlib import Path
 
-from ..catalog import game_card, install_archive, release, publish_github
+from ..install import install_archive
+from ..publish import publish_github
+from ..catalog import game_card, release
 from ..install.gateway import baseline
 from ..library.gateway import JobError
 from ..publish.gateway import publish_git, publish_scan, reviews

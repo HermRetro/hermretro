@@ -5,9 +5,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from backend.catalog.install import install_git, install_locks, install_previous, install_stage, install_updates
+from backend.install import install_git, install_locks, install_previous, install_stage, install_updates
 from backend.install.gateway import install_steps, install_swap, installs
-from backend.catalog import layout, release, shelf
+from backend.catalog import layout, release
+from backend.library import shelf
 from backend.system import paths
 from tests.backend.install.test_installs import Base
 from tests.support import commit_all, git, make_game_repo

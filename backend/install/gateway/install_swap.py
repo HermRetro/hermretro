@@ -12,16 +12,15 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from ... import catalog
 from ...hermes import host
 from ...system.locks import history_lock
 from ...system.capture_staging import cancel_copies
 from ...system.capture_lock import capture_changes
 from ...system.events import listeners_ready
 from ...library.gateway import announce
+from .. import SwapError, install_locks, install_previous
 from ...catalog import game_card, layout, licence, play
 from .install_carry import RECORDS, carry, undo
-from ...catalog import SwapError
 
 __all__ = ["replace"]
 
@@ -35,7 +34,7 @@ class Change:
 
     def __init__(self, root: Path, what: str):
         self.root, self.games, self.what = Path(root), Path(root).parent, what
-        place = self.games / catalog.install_locks.STATE / RECOVERED
+        place = self.games / install_locks.STATE / RECOVERED
         place.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         for number in range(1, 1000):
@@ -97,7 +96,7 @@ def _swap_folders(change: Change, slot: dict | None, from_slot: bool, kept: list
             layout.write_state(root, layout.SLOT_FILE, slot)
         carry(root, change.incoming, moved, kept)  # 1: the user's files into the new version
         (change.incoming / layout.STATE_DIR).mkdir(exist_ok=True)
-        with catalog.install_locks.games_lock(change.games):  # 2: the swap, back to back
+        with install_locks.games_lock(change.games):  # 2: the swap, back to back
             os.rename(root, change.previous)
             swapped.append("aside")
             os.replace(_lock_file(change.previous), _lock_file(change.incoming))  # the lock follows the game
@@ -159,10 +158,10 @@ def _undo_swap(change: Change, moved: list, swapped: list, wrote_slot: bool, fro
 def _keep_previous(change: Change, identity: str) -> None:
     """Step 5: retire the previous version kept so far (``W/old-slot``, removed with ``W``), then keep the version that
     went out if it has a playable ROM or was installed as an unbuilt project."""
-    slot = catalog.install_previous.slot_folder(change.games, identity)
+    slot = install_previous.slot_folder(change.games, identity)
     if slot.exists():
         os.rename(slot, change.old_slot)
-    if catalog.install_previous.restorable(change.previous):
+    if install_previous.restorable(change.previous):
         slot.parent.mkdir(parents=True, exist_ok=True)
         os.rename(change.previous, slot)
 
@@ -170,10 +169,10 @@ def _keep_previous(change: Change, identity: str) -> None:
 def _take_slot(change: Change) -> None:
     """Go back's step 0: the slot into ``W/incoming`` before anything moves, so the user's files carried into it are in
     ``W`` (never in a slot a later update deletes)."""
-    with catalog.install_locks.games_lock(change.games):
+    with install_locks.games_lock(change.games):
         try:
             os.rename(
-                catalog.install_previous.slot_folder(change.games, layout.game_identity(change.root) or ""),
+                install_previous.slot_folder(change.games, layout.game_identity(change.root) or ""),
                 change.incoming,
             )
         except OSError:
@@ -183,9 +182,7 @@ def _take_slot(change: Change) -> None:
 
 def _put_slot_back(change: Change) -> list:
     try:
-        os.rename(
-            change.incoming, catalog.install_previous.slot_folder(change.games, layout.game_identity(change.root) or "")
-        )
+        os.rename(change.incoming, install_previous.slot_folder(change.games, layout.game_identity(change.root) or ""))
         return []
     except OSError:
         return ["slot"]
@@ -213,9 +210,9 @@ def keep_both(root: Path, registry, *, staged: Path | None = None, build=None) -
         identity, remix = _move_remix(change, registry, from_slot=staged is None, title=title)
     try:
         registry.upsert(str(root), build=build(root) if build is not None else None)  # 5
-        if staged is not None and catalog.install_previous.slot_folder(change.games, identity).exists():
+        if staged is not None and install_previous.slot_folder(change.games, identity).exists():
             os.rename(
-                catalog.install_previous.slot_folder(change.games, identity), change.old_slot
+                install_previous.slot_folder(change.games, identity), change.old_slot
             )  # an update retires the previous version
         (root / layout.STATE_DIR / layout.SLOT_FILE).unlink(missing_ok=True)
     except Exception as error:
@@ -236,8 +233,8 @@ def _move_remix(change: Change, registry, *, from_slot: bool, title: str) -> tup
         make_own(root, title)  # named apart from the other version on the shelf
     except Exception as error:
         raise _undo_identity(change, saved, from_slot, error) from error
-    with catalog.install_locks.games_lock(change.games):
-        remix = catalog.install_locks.unique_folder(change.games, title)
+    with install_locks.games_lock(change.games):
+        remix = install_locks.unique_folder(change.games, title)
         try:
             os.rename(root, remix)  # 2: the remix to its new name
         except Exception as error:

@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from .. import catalog
+from ..device import device_records, flash_rules
 from .flash_follow import FlashFollower
 from .flash_receipts import NO_DEVICE, WORKER, FlashReceipts, location
 from .lane import Denied
@@ -46,7 +47,7 @@ class PageFlashCoordinator:
     def recover(self) -> None:
         broker = self.broker
         try:
-            catalog.device_records.unsettled_unknown(self.device_dir)  # an earlier broker's flash: not ours to follow
+            device_records.unsettled_unknown(self.device_dir)  # an earlier broker's flash: not ours to follow
         except OSError as error:
             broker.trace(event="page_flash_records_unreadable", error=str(error)[:200])
 
@@ -187,7 +188,7 @@ class PageFlashCoordinator:
         root = entry.get("projectRoot") if entry else None
         if not isinstance(root, str) or not os.path.isdir(root):
             raise Denied("NO_GAME", "This game is not in the library any more.")
-        found = catalog.flash_rules.checked(Path(root), entry.get("lastBuild"))
+        found = flash_rules.checked(Path(root), entry.get("lastBuild"))
         if not found["ok"]:
             raise Denied(found["code"], found["error"])
         return os.path.realpath(root), found
@@ -226,7 +227,7 @@ class PageFlashCoordinator:
             "device": device,
             "sizeBytes": found["sizeBytes"],
             "sha256": found["sha256"],
-            "lastFlashed": catalog.device_records.last_flashed(self.device_dir, found["identity"]),
+            "lastFlashed": device_records.last_flashed(self.device_dir, found["identity"]),
         }
 
     def flash(self, request: dict) -> dict:

@@ -9,7 +9,8 @@ from backend.broker.broker import Denied, Lane
 from backend.broker.engine import EngineError
 from backend.broker.lane import canonical_hash
 from backend import toolchain
-from backend.catalog import games
+from backend.catalog import project
+from backend.library import games
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_project
 
@@ -22,16 +23,16 @@ class Engine(EngineStub):
     def __init__(self, root, selects=None):
         super().__init__(root)
         self.closed, self.selects = False, selects
-        self.project_path = games.project_file(self.root)
+        self.project_path = project.project_file(self.root)
 
     def call_tool(self, tool, arguments, timeout=None):
         if tool == "project_select":
             if self.selects is not None:
                 self.root = self.selects
-                self.project_path = games.project_file(self.root)
+                self.project_path = project.project_file(self.root)
             else:
                 asked = Path(arguments["projectPath"])
-                self.project_path = games.project_file(asked) if asked.is_dir() else asked
+                self.project_path = project.project_file(asked) if asked.is_dir() else asked
             self.calls.append((tool, arguments))
             return {
                 "structuredContent": {
@@ -77,7 +78,7 @@ class Ownership(unittest.TestCase):
     def lane(self, conversation, root=None, engine=None):
         lane = Lane((PROFILE, conversation))
         lane.selected_root = os.path.realpath(root) if root else None
-        lane.selected_project_path = str(games.project_file(Path(root))) if root else None
+        lane.selected_project_path = str(project.project_file(Path(root))) if root else None
         lane.engine = engine or Engine(root or self.base)
         lane.observer = self.broker.record_game  # as lane_for gives every lane: the library hears of selections
         self.broker.lanes.by_owner[lane.owner] = lane
@@ -124,7 +125,7 @@ class Ownership(unittest.TestCase):
         lane = self.lane("st-frog", self.frog)
         lane.engine.closed = True
         other = make_project(self.base, "Second")
-        lane.selected_project_path = str(games.project_file(other))
+        lane.selected_project_path = str(project.project_file(other))
         fresh = Engine(self.frog)
         self.broker.lanes.new_engine = lambda _name, _workspace=None: fresh
         self.broker.pinned_hash = canonical_hash([])
@@ -134,7 +135,7 @@ class Ownership(unittest.TestCase):
         self.assertEqual(refused.exception.code, "PROJECT_RESELECT_REQUIRED")
         self.assertEqual(fresh.calls, [])
         self.assertTrue(fresh.closed)
-        self.assertEqual(lane.selected_project_path, str(games.project_file(other)))
+        self.assertEqual(lane.selected_project_path, str(project.project_file(other)))
 
     def test_a_restarted_worker_is_discarded_if_it_reported_a_different_project(self):
         lane = self.lane("st-frog", self.frog)
@@ -149,7 +150,7 @@ class Ownership(unittest.TestCase):
         self.assertEqual(refused.exception.code, "PROJECT_RESELECT_FAILED")
         self.assertTrue(fresh.closed)
         self.assertIs(lane.engine, previous)
-        self.assertEqual(lane.selected_project_path, str(games.project_file(self.frog)))
+        self.assertEqual(lane.selected_project_path, str(project.project_file(self.frog)))
 
     def test_a_restore_timeout_never_switches_a_retried_build_to_another_descriptor(self):
         lane = self.lane("st-frog", self.frog)

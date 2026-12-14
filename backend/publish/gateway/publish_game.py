@@ -9,10 +9,10 @@ from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 
 from ... import catalog
+from .. import github_setup, publish_github
+from ...install import install_locks
 from ...catalog import game_card, layout, licence, release
-from ...catalog import install_locks
 from . import package, reviews, publish_copy, publish_git, publish_settle
-from ...catalog import publish_github
 
 LOCK_WAIT = 10
 FALLBACK_NAME = "chromatic-game"
@@ -70,7 +70,7 @@ class Plan:
 def check(root: Path, game, options: Options, scope=(), *, review=None, job=None) -> dict:
     """Review the staged bytes, or revalidate and consume an already authorized review."""
     blocking, account = [], None
-    if not catalog.github_setup.git():
+    if not github_setup.git():
         blocking.append(_finding("NO_GIT", "", "Set up Git in Share → GitHub before publishing."))
     try:
         account = publish_github.identity(options.account) if options.account else publish_github.identity()

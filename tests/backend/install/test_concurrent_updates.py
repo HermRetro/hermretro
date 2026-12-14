@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.install.gateway import install_steps, install_swap
-from backend.catalog.install import install_updates, install_locks
+from backend.install import install_locks, install_updates
 from backend.catalog import layout, release
 from tests.backend.install.test_installs import Base
 from tests.support import git, make_game_repo, make_rom

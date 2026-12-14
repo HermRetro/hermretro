@@ -31,7 +31,7 @@ class PlayerRangeAndCache(unittest.TestCase):
         self.root = Path(self.tmp.name).resolve() / "game"
         self.root.mkdir()
         (self.root / "game.gbsproj").write_text("{}")
-        self.gid = catalog.games.game_id(self.root)
+        self.gid = catalog.game_id(self.root)
         self.srv = server.PlayerServer(lambda ident: self.root if ident == self.gid else None)
         self.addCleanup(self.srv.close)
 

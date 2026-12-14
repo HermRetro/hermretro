@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from .. import catalog
+from ..device import device_records
 from .engine import EngineError
 from .lane import Denied
 
@@ -77,15 +78,13 @@ class FlashReceipts:
         return {
             "ok": True,
             "session": shown,
-            "records": catalog.device_records.page_records(self.page.device_dir),
+            "records": device_records.page_records(self.page.device_dir),
         }
 
     def check(self, request: dict) -> dict:
         broker = self.broker
         identity = request.get("identity")
-        record = catalog.device_records.page_record(
-            self.page.device_dir, identity if isinstance(identity, str) else None
-        )
+        record = device_records.page_record(self.page.device_dir, identity if isinstance(identity, str) else None)
         if record is None or record.get("outcome") != "unknown":
             return {"ok": True, "record": record}
         try:
@@ -98,17 +97,17 @@ class FlashReceipts:
             snapshot = {}
         finally:
             engine.close()
-        if snapshot.get("state") in TERMINAL and snapshot.get("operationId") == catalog.device_records.operation_id(
+        if snapshot.get("state") in TERMINAL and snapshot.get("operationId") == device_records.operation_id(
             record["requestId"]
         ):
             ended = {**record, "outcome": snapshot["state"], "t": time.time()}
             if not self.write_record(identity, ended, replacing=record["requestId"]):  # deleted or replaced meanwhile
                 return {
                     "ok": True,
-                    "record": catalog.device_records.page_record(self.page.device_dir, identity),
+                    "record": device_records.page_record(self.page.device_dir, identity),
                 }
             record = ended
-            catalog.device_records.settle(self.page.device_dir, snapshot, self.known)
+            device_records.settle(self.page.device_dir, snapshot, self.known)
         return {"ok": True, "record": record}
 
     def known(self, identity: str) -> bool:
@@ -125,7 +124,7 @@ class FlashReceipts:
 
     def write_record(self, identity: str, record: dict, *, replacing: str | None = None) -> bool:
         try:
-            return catalog.device_records.write_page(
+            return device_records.write_page(
                 self.page.device_dir, identity, dict(record), self.known, replacing=replacing
             )
         except OSError as error:
@@ -134,25 +133,23 @@ class FlashReceipts:
 
     def settle_pending(self, engine) -> None:
         """A chat's flash nobody followed."""
-        for request_id in catalog.device_records.pending(self.page.device_dir):
+        for request_id in device_records.pending(self.page.device_dir):
             try:
                 snapshot = self.device(engine, {"command": "operation_status", "requestId": request_id})
             except Denied:
                 continue
-            catalog.device_records.settle(self.page.device_dir, snapshot, self.known)
+            device_records.settle(self.page.device_dir, snapshot, self.known)
 
     def note_device_call(self, lane, tool: str, arguments: dict, result: dict, dispatched: float) -> None:
         broker = self.broker
         structured = structured_of(result)
         try:
             if tool == "device" and arguments.get("command") == "operation_status":
-                catalog.device_records.settle(self.page.device_dir, structured, self.known)
+                device_records.settle(self.page.device_dir, structured, self.known)
             elif tool == "flash" and structured.get("state") == "running":
                 facts = self._chat_flash_facts(lane, arguments)
                 if facts is not None:
-                    catalog.device_records.bind(
-                        self.page.device_dir, arguments.get("requestId"), facts, structured, dispatched
-                    )
+                    device_records.bind(self.page.device_dir, arguments.get("requestId"), facts, structured, dispatched)
         except OSError as error:
             broker.trace(event="flash_receipt_failed", error=str(error)[:200])
 

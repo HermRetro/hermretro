@@ -7,7 +7,8 @@ from collections import Counter, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from backend import catalog
+from backend import catalog, library
+from backend.build import pipeline
 from backend.system import paths
 from bench.sessions import BenchError, decoded
 from engine.scripts.emulator_worker.recording import read_recording, recorded_buttons
@@ -19,8 +20,8 @@ LAUNCHES = ("chromatic_project_select", "chromatic_rom_build", "chromatic_emulat
 
 def current_build(game: Path) -> dict:
     """The scorer and the report require the same successful build of the current sources."""
-    last = (catalog.Registry(paths.library_dir()).entry_for(str(game)) or {}).get("lastBuild")
-    rom = catalog.pipeline.rom_state(game, last)
+    last = (library.Registry(paths.library_dir()).entry_for(str(game)) or {}).get("lastBuild")
+    rom = pipeline.rom_state(game, last)
     if rom["problem"] or not last or not last.get("ok"):
         raise BenchError(rom["problem"] or "No successful build for this repair trial.")
     return rom

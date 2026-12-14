@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.install.gateway import install_carry, install_swap
-from backend.catalog.install import install_previous
+from backend.install import install_previous
 from backend.catalog import layout
 from backend.install.gateway.install_swap import SwapError
 from backend.system import capture_lock, capture_staging

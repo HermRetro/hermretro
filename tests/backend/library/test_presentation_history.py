@@ -6,7 +6,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import games
+from backend.catalog import project
+from backend.library import games
 from backend.library.gateway import rpcs as library_rpcs
 from backend.system import paths
 from tests.support import isolated_home, make_project
@@ -40,7 +41,7 @@ class PresentationHistory(unittest.TestCase):
         self.assertIsNotNone(shown, index)
         self.count += 1
         return {
-            "gameId": games.game_id(self.roots[index % 3]),
+            "gameId": project.game_id(self.roots[index % 3]),
             "t": START + index,
             "note": f"note {index}",
             "title": self.titles[index % 3],

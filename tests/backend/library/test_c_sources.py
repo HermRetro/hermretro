@@ -11,7 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import c_sources, freshness, games, pipeline
+from backend.catalog import c_sources, freshness
+from backend.library import games
+from backend.build import pipeline
 from tests.support import isolated_home, make_c_game, make_rom, recorded_build
 
 MIB = 1024 * 1024

@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import (
-    freshness,
+from backend.catalog import freshness, play, release
+from backend.install import (
     install_build,
     install_github,
     install_previous,
@@ -19,10 +19,8 @@ from backend.catalog import (
     install_stage,
     install_updates,
     install_check,
-    play,
-    release,
-    shelf,
 )
+from backend.library import shelf
 from backend.library.gateway import jobs
 from backend.install.gateway import import_files, installs, projects
 from tests.support import make_game_folder, make_rom

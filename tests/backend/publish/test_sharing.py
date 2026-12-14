@@ -10,7 +10,9 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import game_card, github_setup, install_check, layout, publish_github, release
+from backend.catalog import game_card, layout, release
+from backend.publish import github_setup, publish_github
+from backend.install import install_check
 from backend.library.gateway import jobs
 from backend.install.gateway import installs
 from backend.publish.gateway import hooks, publish_git, reviews, share_rpcs

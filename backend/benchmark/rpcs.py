@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .. import catalog
+from .. import library
 from ..hermes import api as hermes_api
 from ..hermes import finite_chat, host
 from ..hermes.declare import on_studio_start, rpc
@@ -266,7 +266,7 @@ def _export(params: dict) -> dict:
 
 @rpc("benchmark_run_start")
 def rpc_benchmark_run_start(ctx):
-    return _switched_handler(ctx, lambda params, switched: _start(params, catalog.started_kind(switched)))
+    return _switched_handler(ctx, lambda params, switched: _start(params, library.started_kind(switched)))
 
 
 @rpc("benchmark_run_stop")

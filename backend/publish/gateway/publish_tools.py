@@ -8,10 +8,10 @@ from pathlib import Path
 from ... import runs
 from ...hermes import host
 from ...hermes.declare import Tool
+from .. import publish_github
 from ...catalog import licence, release
 from . import publish_game, reviews, export_game
 from ...library.gateway import JobError
-from ...catalog import publish_github
 from ...hermes.tool_args import tool_error, tool_project
 
 logger = host.logger

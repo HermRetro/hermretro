@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.catalog import freshness, release
-from backend.catalog.install import install_check
+from backend.install import install_check
 from backend.publish.gateway import publish_copy, publish_scan
 from tests.backend.publish.test_publish_ready import Base, codes
 from tests.support import make_rom

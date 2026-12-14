@@ -1,7 +1,8 @@
 # backend/publish
 
 Publishing a game: the Share buttons, `chromatic_game_publish` and the reviewed copy both export from. All of it needs
-Hermes and sits in `gateway/`; the root half is its front door (`backend/catalog/publish/` moves here in a later step).
+Hermes and sits in `gateway/` but GitHub's side, which the broker loads through the catalog's release records:
+`publish_github.py` (`gh`: the signed-in account, a repository's state) and `github_setup.py` (installing `gh` and Git).
 
 ## What it adds
 
@@ -14,7 +15,7 @@ Hermes and sits in `gateway/`; the root half is its front door (`backend/catalog
 
 ## Front door
 
-`backend.publish` exports nothing. `backend.publish.gateway` exports the modules install and contributions build on,
+`backend.publish` exports `publish_github`, with its own `__all__`. `backend.publish.gateway` exports the modules install and contributions build on,
 each with its own `__all__`: `publish_copy`, `publish_git`, `publish_scan`, `reviews`.
 
 ## Tests

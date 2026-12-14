@@ -3,8 +3,9 @@
 from unittest import mock
 
 from backend.hermes import host
-from backend.catalog import game_card, publish_github, release
-from backend.catalog.install import install_check
+from backend.catalog import game_card, release
+from backend.publish import publish_github
+from backend.install import install_check
 from backend.publish.gateway import publish_git
 from tests.backend.publish.publish_fakes import NOREPLY, REPO, TOKEN, PublishBase
 from tests.support import git, make_installed_game, make_project
@@ -146,7 +147,7 @@ class FirstPublish(PublishBase):
 
 class Refusals(PublishBase):
     def test_gh_missing_or_signed_out_is_step_two(self):
-        with mock.patch("backend.catalog.publish.publish_github.find_gh", return_value=None):
+        with mock.patch("backend.publish.publish_github.find_gh", return_value=None):
             checked = self.call(action="check")
         self.assertEqual(checked["github"]["installed"], False)
         self.assertIn("GH_MISSING", codes(checked))

@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 
-from .. import catalog
+from .. import build
 from . import leases
 from .engine import EngineError, EngineProcess
 from .lane import Denied, Lane
@@ -314,7 +314,7 @@ class BrokerControl:
         for root, used in due:
             outcome = {"outcome": "skipped"}
             try:
-                outcome = catalog.recordings.prune(broker.games, root, exclusive)
+                outcome = build.recordings.prune(broker.games, root, exclusive)
             except Exception as error:  # the prune is housekeeping; it must never stop the broker
                 broker.trace(event="recordings_prune_failed", error=f"{type(error).__name__}: {error}"[:200])
             finally:

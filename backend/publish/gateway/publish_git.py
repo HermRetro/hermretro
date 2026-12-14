@@ -18,9 +18,8 @@ import shlex
 import tempfile
 from pathlib import Path
 
-from ... import catalog
-from ...catalog import install_git
-from ...catalog import publish_github
+from ...install import install_git, install_source
+from .. import github_setup, publish_github
 from .publish_scan import read
 
 __all__ = ["blob_id", "run_git"]
@@ -53,7 +52,7 @@ class PublishGitError(Exception):
 
 def remote_url(repo: str) -> str:
     """The HTTPS address git pushes ``owner/name`` to."""
-    return f"{catalog.install_source.GITHUB}{repo}.git"
+    return f"{install_source.GITHUB}{repo}.git"
 
 
 def remote_refs(url: str, account: publish_github.Identity) -> dict[str, str]:
@@ -208,7 +207,7 @@ def _run(
     stdin: bytes | None = None,
     identity: dict | None = None,
 ) -> tuple[int, str, str]:
-    git = catalog.github_setup.git()
+    git = github_setup.git()
     if git is None:
         raise PublishGitError("NO_GIT", "git is not installed; install it to publish games.")
     environment = publish_github.environment_for(bool(account and account.managed), install_git.git_environment())
@@ -231,6 +230,6 @@ def _run(
         code, output, error = install_git.run_command(
             [git, *install_git.SAFE_CONFIG, *CONFIG, *remote, *args], cwd, environment, timeout, stdin
         )
-    except catalog.install_source.SourceError as failure:
+    except install_source.SourceError as failure:
         raise PublishGitError(failure.code, publish_github.scrub(failure.message)) from failure
     return code, output, error

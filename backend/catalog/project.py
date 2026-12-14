@@ -120,7 +120,7 @@ def game_kind(root: Path) -> str | None:
     found = game_project_file(Path(root))
     if found is not None:
         return "gbdk" if found.name.lower() == C_PROJECT_FILE else "gbstudio"
-    recorded = _json(Path(root) / "game.json").get("kind")
+    recorded = json_object(Path(root) / "game.json").get("kind")
     return recorded if recorded in KINDS else None
 
 
@@ -154,7 +154,7 @@ def build_cli(structured: dict) -> str | None:
     return args[0] if isinstance(args[0], str) else None
 
 
-def _json(path: Path, *, required: bool = False) -> dict:
+def json_object(path: Path, *, required: bool = False) -> dict:
     try:
         info = _file_info(path)
         if info is None:
@@ -208,13 +208,13 @@ def descriptor_name(data: bytes) -> str | None:
 def project_title(root: Path, fallback: str | None = None) -> str:
     project = game_project_file(root)
     name = (
-        _name(_c_project_json(project) if project.name.lower() == C_PROJECT_FILE else _json(project))
+        _name(_c_project_json(project) if project.name.lower() == C_PROJECT_FILE else json_object(project))
         if project
         else None
     )
     if name:
         return name
-    exported = _json(web_dir(root) / "gbstudio.json").get("project")
+    exported = json_object(web_dir(root) / "gbstudio.json").get("project")
     name = exported.get("name") if isinstance(exported, dict) else None
     if isinstance(name, str) and name.strip():
         return name.strip()[:200]
@@ -267,7 +267,7 @@ def web_rom(root: Path, *, required: bool = False) -> Path | None:
     """The ROM inside the web export, from its ``gbstudio.json`` (path-checked)."""
     web = web_dir(root)
     try:
-        rel = _json(web / "gbstudio.json", required=required).get("rom")
+        rel = json_object(web / "gbstudio.json", required=required).get("rom")
         path = _web_rom_path(web, rel)
         if path is not None:
             return path
@@ -336,11 +336,11 @@ def canonical_rom(root: Path) -> str:
 def project_settings(root: Path) -> dict:
     """The project's GB Studio settings: ``project/settings.gbsres``, else the ``settings`` an older single-file
     ``.gbsproj`` holds ({} when neither can be read)."""
-    settings = _json(Path(root) / "project" / "settings.gbsres")
+    settings = json_object(Path(root) / "project" / "settings.gbsres")
     if settings:
         return settings
     descriptor = project_file(Path(root))
-    legacy = _json(descriptor).get("settings") if descriptor else None
+    legacy = json_object(descriptor).get("settings") if descriptor else None
     return legacy if isinstance(legacy, dict) else {}
 
 
@@ -374,6 +374,11 @@ def _legacy_rom(root: Path) -> tuple[Path, float] | None:
     """The newest ROM in ``build/`` of a game last built before every build wrote the game's ROM."""
     roms = _build_roms(root)
     return roms[0] if roms else None
+
+
+def newest_rom(root: Path) -> tuple[Path, float] | None:
+    """The game's own ROM, or the newest in ``build/`` of a game last built before every build wrote it."""
+    return _game_rom(root) or _legacy_rom(root)
 
 
 def _rom_info(path: Path | None) -> tuple[dict | None, float | None]:

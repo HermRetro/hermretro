@@ -51,6 +51,7 @@ GAMES = (
     "tests.backend.publish.",
     "tests.backend.contributions.",
     "tests.backend.device.",
+    "tests.backend.benchmark.test_keep",
 )
 PYTHON = {
     "skins": ("tests.backend.player.", "tests.backend.library.test_skins"),
@@ -70,9 +71,8 @@ PYTHON = {
         "tests.backend.player.test_capture",
         "tests.backend.broker.test_page_flash",
         "tests.backend.hermes.test_hardware",
-        "tests.backend.library.test_device",
         "tests.backend.device.test_device",
-        "tests.backend.library.test_flash",
+        "tests.backend.device.test_flash",
     ),
     "compiler": (
         "tests.engine.",
@@ -193,7 +193,9 @@ def area(name):
         name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
     ):
         return "docs"
-    if name.startswith(("backend/catalog/publish/", "tests/backend/publish/")):
+    if name.startswith(("backend/publish/", "tests/backend/publish/")) and not name.startswith(
+        "backend/publish/gateway/"
+    ):
         return "publishing"
     if name.startswith(CAPTURE) or name.startswith("tests/engine/") and name.split("/", 2)[2].startswith(NATIVE_TEST):
         return "capture"

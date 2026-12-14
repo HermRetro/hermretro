@@ -7,7 +7,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from ...catalog import install_archive, install_check
+from .. import install_archive, install_check
 from .install_steps import InstallError, guard
 
 

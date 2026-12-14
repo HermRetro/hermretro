@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .. import catalog
+from .. import catalog, library
 from ..system import paths
 from . import skins
 from .assets import (
@@ -101,7 +101,7 @@ class PlayerServer:
 
     @staticmethod
     def _registered_build(identifier: str) -> dict | None:
-        entry = catalog.Registry(paths.library_dir()).get(identifier) or {}
+        entry = library.Registry(paths.library_dir()).get(identifier) or {}
         return entry.get("lastBuild")
 
     def base(self, identifier: str) -> str:
@@ -320,7 +320,7 @@ class _Handler(GuestRoutes):
                     player,
                     rel[len(ANNOTATION_MOUNT) + 1 :],
                     lambda: (
-                        demo_web_dir() if shell or catalog.play.plays_in_shell(root) else catalog.games.web_dir(root)
+                        demo_web_dir() if shell or catalog.play.plays_in_shell(root) else catalog.project.web_dir(root)
                     ),
                 )
             if rel == "codex-states":
@@ -383,7 +383,7 @@ class _Handler(GuestRoutes):
         body = self._body(length)
         if not body:
             raise UploadError(400, "Expected the cartridge's RAM.")
-        registry = catalog.Registry(paths.library_dir())
+        registry = library.Registry(paths.library_dir())
         try:
             kept = catalog.saves.keep_battery_save(registry, identifier, body, revision, asked)
         except catalog.saves.SaveChanged as error:
@@ -462,7 +462,7 @@ class _Handler(GuestRoutes):
                 identifier,
                 _Generation(destination, (self.pin, self.direct_pin), build["romSha256"], build["sourceRevision"]),
             )
-        save = catalog.saves.battery_save(catalog.Registry(paths.library_dir()), identifier)
+        save = catalog.saves.battery_save(library.Registry(paths.library_dir()), identifier)
         document = frame_document(build, generation, player.annotation_path(), save)
         return self._send(200, document, "text/html; charset=utf-8")
 
@@ -484,7 +484,7 @@ class _Handler(GuestRoutes):
                 return self._shell_rom(root, rel)
             web = demo_web_dir().resolve()
         else:
-            web = catalog.games.web_dir(root).resolve()
+            web = catalog.project.web_dir(root).resolve()
         return self._web_file(web, rel)
 
     def _shell_rom(self, root: Path, rel: str):

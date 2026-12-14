@@ -8,9 +8,9 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog.install import install_git, install_locks, install_updates
+from backend.install import install_git, install_locks, install_updates
 from backend.install.gateway import installs
-from backend.catalog.install.install_source import Source
+from backend.install.install_source import Source
 from backend.system import paths
 from tests.backend.install.test_installs import Base
 from tests.support import git, make_game_repo
@@ -205,7 +205,7 @@ class RemoteCard(unittest.TestCase):
     def test_an_update_check_never_uses_the_users_account(self):
         refused = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
         opener = Opener(refused, b"{}")
-        with mock.patch("backend.catalog.publish_github.identity") as account:
+        with mock.patch("backend.publish.publish_github.identity") as account:
             self.assertIsNone(install_git.remote_card(self.source, "a" * 40, opener=opener))
         self.assertEqual(len(opener.requests), 1)
         account.assert_not_called()

@@ -5,7 +5,7 @@
 ## The test plan, replayed (`chromatic_playtest`)
 
 A check of `docs/game/TEST-PLAN.md` can be bound to a recorded attempt; `chromatic_playtest` replays every bound check
-whose recording is in the game on the game's ROM as it is now (`backend/catalog/playtest.py`, `backend/build/gateway/playtest_run.py`, `backend/build/gateway/playtest_tools.py`). It calls the
+whose recording is in the game on the game's ROM as it is now (`backend/build/playtest.py`, `backend/build/gateway/playtest_run.py`, `backend/build/gateway/playtest_tools.py`). It calls the
 engine as the chat (`host.engine_call`, so the chat's state follows the replays), never touches a device, and is the
 main conversation's: a subagent's call is refused (`PARENT_ONLY`) before anything is read from the engine or written.
 Every answer, a refusal included, keeps the note after a compaction first as `hermretroContext` and the broker's
@@ -100,7 +100,7 @@ reported check to the result that stands: `passed` is refused for `failed`, and 
 does `passed` for a bound check with no result on this ROM. Each reported check with a result gets
 `playtest: { result, ranAt, verifiedBy? }`.
 
-## A game's recordings, pruned (`backend/catalog/recordings.py`)
+## A game's recordings, pruned (`backend/build/recordings.py`)
 
 A recording is made only as a new folder directly inside `artifacts/playtests/` or `artifacts/playtest-runs/` (the
 engine refuses any other `outputPath`, and a clip under `artifacts/.recording-access/`). The broker keeps each game's
@@ -109,7 +109,7 @@ last call from any chat (`idle_games`, memory only); every call from this releas
 idle for `lane_idle` (5 min) that no lane holds (a call in flight or a live worker on it); at the broker's stop, only
 games already idle that long. A call on a game being pruned waits for it before its engine call.
 
-The prune (`catalog.recordings.prune`) takes the game's id lock (no wait) and library path lock, checks the game's
+The prune (`build.recordings.prune`) takes the game's id lock (no wait) and library path lock, checks the game's
 identity against its library entry, holds the engine's lease (`leases.exclusive`) and `.hermretro/recordings.lock`
 (no wait), then removes each attempt in the two folders that is not kept. Kept: what `bindings.*.recording`,
 `results.*.recordingPath`, `verified.*.evidence`, `reported.finishRun.recordingPath` (the last accepted report's; gone when it named none) and

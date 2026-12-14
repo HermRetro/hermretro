@@ -5,7 +5,7 @@ inside one feature cannot quietly break another:
 
 - A module may import the standard library, its own feature, backend.system and backend.hermes (the shared
   layers), and another feature only through its front door: ``from .. import catalog`` or
-  ``from ..catalog import Registry``, using names in that front door's ``__all__``.
+  ``from ..library import Registry``, using names in that front door's ``__all__``.
 - Halves: a feature the broker loads keeps what needs Hermes in ``gateway/``, a package with its own front door
   (``from ..library.gateway import JobError``). Its root half never imports a gateway, backend.hermes or the
   broker's client; its gateway imports its own root half freely.
@@ -341,7 +341,7 @@ class Boundaries(unittest.TestCase):
             shutil.copytree(ROOT / "backend", copy / "backend", ignore=shutil.ignore_patterns("__pycache__"))
             assets = copy / "backend" / "assets" / "planted.py"
             assets.write_text(
-                "from ..catalog.games import _json\n"
+                "from ..catalog.project import json_object\n"
                 "from .. import player\n"
                 "from ..system.events import emit, on\n"
                 "player.server\n"
@@ -364,10 +364,11 @@ class Boundaries(unittest.TestCase):
                 "from ...library.gateway.jobs import cancel\nfrom ...library.gateway import file_guard\n"
                 "import backend.library.gateway\nfrom ...library import gateway\n\n"
                 "backend.library.gateway.file_guard\ngateway.file_guard\nbackend.library.gateway.jobs\ngateway.jobs\n"
-                "backend.catalog.observe\nbackend.library.EVENTS\n"
+                "backend.library.observe\nbackend.library.EVENTS\n"
             )
             (copy / "backend" / "hermes" / "planted.py").write_text("from .. import features\n\nfeatures.rpc_files\n")
             (copy / "backend" / "publish" / "planted.py").write_text("from . import gateway\n")
+            (copy / "backend" / "build" / "planted.py").write_text("from ..library import games\n")
             (copy / "backend" / "device" / "planted.py").write_text(
                 "import backend.library\n\nbackend.library.gateway.JobError\n"
             )
@@ -382,12 +383,13 @@ class Boundaries(unittest.TestCase):
                 "backend/install/gateway/planted.py:2: [front-door] imports 'file_guard' from backend.library.gateway",
                 "backend/install/gateway/planted.py:6: [front-door] uses backend.library.gateway.file_guard,",
                 "backend/install/gateway/planted.py:7: [front-door] uses gateway.file_guard,",
-                "backend/install/gateway/planted.py:10: [front-door] uses backend.catalog.observe,",
+                "backend/install/gateway/planted.py:10: [front-door] uses backend.library.observe,",
                 "backend/install/gateway/planted.py:11: [front-door] uses backend.library.EVENTS,",
                 "backend/publish/planted.py:1: [halves] imports backend.publish.gateway",
+                "backend/build/planted.py:1: [front-door] imports 'games' from backend.library",
                 "backend/device/planted.py:3: [front-door] uses backend.library.gateway,",
                 "__init__.py:1: [front-door] imports backend.benchmark.rpcs",
-                "planted.py:1: [front-door] imports backend.catalog.games",
+                "planted.py:1: [front-door] imports backend.catalog.project",
                 "planted.py:4: [front-door] uses player.server",
                 "planted.py:5: [event] emit('assets.not_declared')",
                 "planted.py:6: [event] emits 'library.build_reported', owned by library",

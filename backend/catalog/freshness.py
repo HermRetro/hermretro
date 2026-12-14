@@ -14,7 +14,7 @@ from .project import (
     NOT_SOURCE,
     _game_rom,
     _legacy_rom,
-    _json,
+    json_object,
     file_sha256,
     game_kind,
     has_web_export,
@@ -55,7 +55,7 @@ def engine_made_export(root: Path) -> bool:
     ROM and ``index.html`` it wrote, with their hashes, and both files still match. A copy assembled or edited
     by hand has no such record, or one whose hashes no longer match."""
     web = web_dir(root)
-    manifest = _json(web / WEB_MANIFEST)
+    manifest = json_object(web / WEB_MANIFEST)
     files = manifest.get("files")
     rom = web_rom(root)
     if not isinstance(files, list) or rom is None or manifest.get("indexPath") != "index.html":

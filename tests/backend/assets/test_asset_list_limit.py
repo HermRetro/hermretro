@@ -4,7 +4,7 @@ from unittest import mock
 
 from backend.assets import rpcs as assets_rpcs
 from backend.hermes import host
-from backend.catalog import Registry
+from backend.library import Registry
 from tests.support import add_images, isolated_home, make_library_game
 
 

@@ -7,9 +7,9 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 
-from ... import catalog
 from ...broker import game_hold, test_build
-from ...catalog import SwapError, layout, project
+from ...install import SwapError, install_locks
+from ...catalog import layout, project
 from ...hermes import host
 from ...system import paths
 
@@ -83,8 +83,8 @@ def reserve(root: Path, workers):
     if identity is None and not root.is_dir():
         raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.")
     with (
-        catalog.install_locks.id_lock(root.parent, identity or "unknown", wait=0),
-        catalog.install_locks.root_lock(project.game_id(root)),
+        install_locks.id_lock(root.parent, identity or "unknown", wait=0),
+        install_locks.root_lock(project.game_id(root)),
         hold(root, workers),
     ):
         yield

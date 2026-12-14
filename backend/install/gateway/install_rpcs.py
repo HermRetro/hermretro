@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ... import catalog
 from ...hermes import host
 from ...hermes.declare import on_studio_start, rpc
 from ...system import paths
 from ...library.gateway import delete_rpcs, deletion, game_workers, jobs
-from ...catalog import game_card, layout, install_updates, valid_id
+from .. import install_git, install_github, install_locks, install_source, install_stage, install_updates
+from ...publish import publish_github
+from ...catalog import game_card, layout, valid_id
 from . import (
     import_files,
     install_conflict,
@@ -36,7 +37,7 @@ def rpc_game_inspect(params: dict) -> dict:
             return {"ok": True}
         return installs.inspect_files(files, directory=params.get("directory") is True, registry=host.registry())
     if action == "accounts":
-        return {"ok": True, "accounts": catalog.publish_github.accounts()}
+        return {"ok": True, "accounts": publish_github.accounts()}
     if action == "buildPreview":
         return {"ok": True, "approval": projects.review(game_root(game_param(params)))}
     # Older gateways retry a "link" with credentials. New pages omit both legacy fields
@@ -48,10 +49,10 @@ def rpc_game_inspect(params: dict) -> dict:
         login = params["account"]
         if not isinstance(login, str) or not login:
             return bad("Choose a GitHub account.")
-        source = install_steps.guard(lambda: catalog.install_source.resolve(link))
-        if not source.url.startswith(catalog.install_source.GITHUB):
+        source = install_steps.guard(lambda: install_source.resolve(link))
+        if not source.url.startswith(install_source.GITHUB):
             return bad("Choose a GitHub HTTPS link.")
-        with install_steps.entered(catalog.install_github.account(login)) as login:
+        with install_steps.entered(install_github.account(login)) as login:
             return {**installs.inspect(link.strip(), registry=host.registry()), "account": login}
     return installs.inspect(link.strip(), registry=host.registry())
 
@@ -89,7 +90,7 @@ def rpc_game_install(params: dict) -> dict:
     title, identity, holder = params.get("title"), params.get("identity"), params.get("holder")
     if not isinstance(source, dict) or not isinstance(title, str) or not title.strip():
         return bad("Install the source and title the link was read as.")
-    if not catalog.install_git.is_commit(commit):
+    if not install_git.is_commit(commit):
         return bad("Install the exact commit that was read (40 hex digits).", "BAD_COMMIT")
     if mode not in install_steps.MODES:
         return bad(f"Install as one of {', '.join(install_steps.MODES)}.", "BAD_MODE")
@@ -167,7 +168,7 @@ def _update_root(game: str) -> Path:
     except InstallError as error:
         if error.code != "NO_GAME":
             raise
-    with install_steps.entered(catalog.install_locks.root_lock(game, shared=True, create=False)):
+    with install_steps.entered(install_locks.root_lock(game, shared=True, create=False)):
         return game_root(game)
 
 
@@ -183,7 +184,7 @@ def rpc_game_go_back(params: dict) -> dict:
     def check():
         nonlocal target
         _update_root(game)  # A missing game should not leave a new path lock file.
-        with install_steps.entered(catalog.install_locks.root_lock(game, shared=True)):
+        with install_steps.entered(install_locks.root_lock(game, shared=True)):
             target = install_update.go_back_target(registry, game)
 
     def run(job):
@@ -223,7 +224,7 @@ def rpc_game_jobs(params: dict) -> dict:
 
 @on_studio_start
 def start_install_review_cleanup() -> None:
-    catalog.start_cleanup()
+    install_stage.start_cleanup()
 
 
 def _choice(params: dict) -> tuple[str | None, dict | None]:

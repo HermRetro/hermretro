@@ -3,7 +3,8 @@
 import time
 
 from .. import catalog
-from ..catalog import game_card, install_build, install_locks, release
+from ..install import install_build, install_locks, install_source
+from ..catalog import game_card, release
 from ..hermes import host
 from ..library.gateway import game_workers
 from ..install.gateway import baseline, projects
@@ -202,7 +203,7 @@ def local(root, data, login=None):
     record = release.installed(root)
     if not record:
         return None
-    if not record.get("baseArchive") and not record["source"]["url"].startswith(catalog.install_source.GITHUB):
+    if not record.get("baseArchive") and not record["source"]["url"].startswith(install_source.GITHUB):
         raise JobError("NO_BASE", "Original version unavailable. Reimport the original source to compare changes.")
     with publish_copy.staging(root) as work:
         original = baseline.original(root, record, work / "original", login)
@@ -227,7 +228,7 @@ def view(root, *, include_files=False, login=None):
     if include_files:
         try:
             public["files"] = local(root, data, login)
-        except (catalog.install_source.SourceError, JobError, OSError) as error:
+        except (install_source.SourceError, JobError, OSError) as error:
             public["files"] = None
             public["comparisonCode"] = getattr(error, "code", None)
             public["comparisonError"] = getattr(error, "message", None) or "Original source unavailable."

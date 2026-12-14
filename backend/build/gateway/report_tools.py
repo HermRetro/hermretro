@@ -8,8 +8,8 @@ from pathlib import Path
 from ... import runs
 from ...hermes import host
 from ...hermes.declare import Tool
-from ...catalog import games as library
-from ...catalog import finish_run, pipeline, plan_checks, playtest, recordings
+from ...catalog import game_id
+from .. import finish_run, pipeline, plan_checks, playtest, recordings
 from .report_plan import plan_problems, playtest_problems
 from ...library.gateway import announce
 from ...hermes.tool_args import other_game_refusal, tool_error
@@ -482,7 +482,7 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
         playtest.report(root, report["finishRun"], checks)  # chromatic_present_game counts the checks on this ROM
     # The card shows each image as it is now, even after a later turn rewrites it (assets listens).
     announce.build_reported(
-        game=library.game_id(root) if root else None,
+        game=game_id(root) if root else None,
         assets=[change["asset"] for change in report["changes"] if change.get("asset")],
     )
     answer = {

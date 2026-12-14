@@ -8,7 +8,7 @@ import stat
 from pathlib import Path
 
 from ... import catalog
-from ...catalog import plan_stages
+from .. import plan_stages
 from ...system.safe_io import atomic_write_bytes, read_nofollow
 
 MAX_IMAGE_BYTES = 512 * 1024
@@ -30,12 +30,12 @@ def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
     least, most = _COUNTS[stage]
     if not isinstance(value, list) or not least <= len(value) <= most:
         count = f"{least}" if least == most else f"{least} to {most}"
-        raise catalog.plan_stages.StageError("INVALID", f"The {stage} review takes {count} options.")
+        raise plan_stages.StageError("INVALID", f"The {stage} review takes {count} options.")
     if value and root is None:
-        raise catalog.plan_stages.StageError("INVALID", "Pictures are reviewed once the project exists.")
+        raise plan_stages.StageError("INVALID", "Pictures are reviewed once the project exists.")
     found = [_option(stage, item, root, frames) for item in value]
     if stage in plan_stages.PICKED and len({_look(option["data"]) for option in found}) < len(found):
-        raise catalog.plan_stages.StageError(
+        raise plan_stages.StageError(
             "INVALID", f"Each {stage} option needs its own picture: two of these look the same."
         )
     return [{"name": o["name"], "note": o["note"], "image": _kept(o["data"], root)} for o in found]
@@ -45,15 +45,13 @@ def _option(stage: str, item, root: Path, frames: Path) -> dict:
     item = item if isinstance(item, dict) else {}
     name = plan_stages.text(item.get("name"), 40)
     if not name:
-        raise catalog.plan_stages.StageError("INVALID", "Each option needs a name of up to 40 characters.")
+        raise plan_stages.StageError("INVALID", "Each option needs a name of up to 40 characters.")
     source = _source(item.get("image"), root, frames)
     if stage == "cover":
         _cover(root, source)
     data = _read(source)
     if data is None:
-        raise catalog.plan_stages.StageError(
-            "INVALID", f"{source} is not a PNG file of up to {MAX_IMAGE_BYTES // 1024} KB."
-        )
+        raise plan_stages.StageError("INVALID", f"{source} is not a PNG file of up to {MAX_IMAGE_BYTES // 1024} KB.")
     return {"name": name, "note": plan_stages.text(item.get("note"), 120) or "", "data": data}
 
 
@@ -71,10 +69,10 @@ def _look(data: bytes) -> str:
 def _cover(root: Path, source: Path) -> None:
     checked = catalog.game_cover.check_cover(source)
     if not checked["ok"]:
-        raise catalog.plan_stages.StageError("INVALID", checked["problem"])
+        raise plan_stages.StageError("INVALID", checked["problem"])
     copied = catalog.game_cover.copied_asset(root, source)
     if copied:
-        raise catalog.plan_stages.StageError(
+        raise plan_stages.StageError(
             "INVALID", f"{source.name} is an unchanged copy of {copied}. Draw cover art for it."
         )
 
@@ -88,7 +86,7 @@ def _source(value, root: Path | None, frames: Path) -> Path:
     homes = [home.resolve() for home in (root, frames) if home]
     inside = path is not None and any(path.is_relative_to(home) for home in homes)
     if not inside or path.suffix.lower() != ".png" or not path.is_file():
-        raise catalog.plan_stages.StageError(
+        raise plan_stages.StageError(
             "INVALID", "Each option's image is a PNG file in the project or one a tool result saved."
         )
     return path
@@ -98,7 +96,7 @@ def _kept(data: bytes, root: Path) -> str:
     folder = root / catalog.game_card.RECORD_DIR / "plan"
     folder.mkdir(parents=True, exist_ok=True)
     if folder.resolve() != root.resolve() / catalog.game_card.RECORD_DIR / "plan":
-        raise catalog.plan_stages.StageError("INVALID", "This project's record folder is not inside it.")
+        raise plan_stages.StageError("INVALID", "This project's record folder is not inside it.")
     path = folder / f"{hashlib.sha256(data).hexdigest()}.png"
     if _snapshot(path) is None:
         atomic_write_bytes(path, data, create_parent=False)

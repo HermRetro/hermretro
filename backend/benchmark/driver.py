@@ -18,7 +18,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
-from .. import catalog
+from .. import build, catalog, library
 from ..hermes.workflow import KIND_RULES, ON_ITS_OWN
 from ..system import paths
 from ..runs import batches, kinds, store
@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 
 def kind_context(kind: str) -> str:
-    return f"Create its project with {catalog.bindings.NEW_PROJECT[kind]}. {KIND_RULES[kind]}"
+    return f"Create its project with {library.bindings.NEW_PROJECT[kind]}. {KIND_RULES[kind]}"
 
 
 def sent(batch: dict) -> str:
@@ -340,10 +340,10 @@ def _complete(batch_id: str, folder: str) -> bool:
     if not batches.unlinked(batch_id, folder) or not game.is_dir():
         return False
     try:
-        built = (catalog.Registry(paths.library_dir()).entry_for(str(game)) or {}).get("lastBuild")
+        built = (library.Registry(paths.library_dir()).entry_for(str(game)) or {}).get("lastBuild")
         if not isinstance(built, dict) or not built.get("ok"):
             return False
-        where = catalog.pipeline_state(game, built)
+        where = build.pipeline.state(game, built)
     except Exception:  # a game that cannot be read is not shown to be complete
         logger.debug("hermretro: a benchmark run's game was not judged", exc_info=True)
         return False

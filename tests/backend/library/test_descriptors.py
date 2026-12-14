@@ -9,8 +9,9 @@ import unittest
 
 from backend import catalog
 from backend.broker.broker import Denied, Lane, game_rom_arguments
-from backend.catalog import games, layout, project, release
-from backend.catalog.install import install_check
+from backend.catalog import layout, project, release
+from backend.library import games
+from backend.install import install_check
 from backend.publish.gateway import publish_copy
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_game_folder
@@ -123,7 +124,7 @@ class OneRule(unittest.TestCase):
 
     def selected(self, root, conversation) -> str:
         self.registry.upsert(str(root))
-        self.registry.bind(games.game_id(root), conversation, PROFILE)
+        self.registry.bind(project.game_id(root), conversation, PROFILE)
         lane = Lane((PROFILE, conversation))
         engine = lane.engine = EngineStub(root)
         try:

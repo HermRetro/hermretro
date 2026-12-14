@@ -8,8 +8,9 @@ from ... import runs
 from ... import player as player_server
 from ...hermes import host
 from ...hermes.declare import Tool
-from ...catalog import freshness, game_card, layout, licence, organization, pipeline, play
-from ...catalog import games as library
+from ...build import pipeline
+from .. import games as library
+from ...catalog import freshness, game_card, layout, licence, organization, play
 from ...catalog import direct_play
 from ...hermes.tool_args import tool_error, tool_project
 
@@ -282,7 +283,7 @@ def game_info_handler(args: dict, **kwargs) -> str:
         from_user = args.get("genresFromUser")
         if from_user is not None and (not isinstance(from_user, bool) or "genres" not in args):
             return tool_error("genresFromUser is true or false, beside genres.", "INVALID_ARGUMENTS")
-        title = library.project_title(path)
+        title = catalog.project.project_title(path)
         game_card.scaffold(path, title)
         fields = {key: args[key] for key in _CARD_FIELDS if key in args}
         cover = args.get("cover")

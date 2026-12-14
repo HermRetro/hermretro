@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...catalog import finish_run, plan_checks, playtest
+from .. import finish_run, plan_checks, playtest
 
 NO_RUN = "finishRun names no recording: this report shows no recorded run from power-on of this ROM."
 

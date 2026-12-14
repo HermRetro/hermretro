@@ -4,7 +4,8 @@ import base64
 import secrets
 from urllib.parse import quote, urlencode
 
-from ..catalog import install_git, install_source, publish_github
+from ..install import install_git, install_source
+from ..publish import publish_github
 from ..library.gateway import JobError
 from . import records
 

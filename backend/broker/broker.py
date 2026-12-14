@@ -18,7 +18,7 @@ import time
 import weakref
 from pathlib import Path
 
-from .. import catalog
+from .. import library
 from ..system import engine_check, fingerprint, paths
 from .control import PREVIEW_IDLE_SECONDS, PRESSURE_IDLE_SECONDS, BrokerControl
 from .dispatch import (
@@ -96,7 +96,7 @@ class Broker:
         if paths.engine_identity() != paths.ENGINE_IDENTITY:
             self.code_fingerprint = self.release_fingerprint = None
         self.engine_check = engine_check.verify_engine()
-        self.games = catalog.Registry(paths.library_dir_for(state_dir))
+        self.games = library.Registry(paths.library_dir_for(state_dir))
         self.trace_path = state_dir / "trace.jsonl"
         self.trace_lock = threading.Lock()
         self._trace_ref: list = [None]
@@ -201,7 +201,7 @@ class Broker:
         direct_receipt=None,
         build_sources=None,
     ) -> None:
-        if tool not in catalog.games.SELECTORS and tool not in ("rom_build", "web_preview"):
+        if tool not in library.SELECTORS and tool not in ("rom_build", "web_preview"):
             return
         try:
             self.games.observe(

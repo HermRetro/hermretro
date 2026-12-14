@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urljoin
 
-from backend import catalog
+from backend import catalog, library
 from backend.broker.engine import EngineProcess
 from backend.catalog import game_card, layout, licence, project
 from backend.player.server import PlayerServer
@@ -229,7 +229,7 @@ def live_player_sample(root: Path, identifier: str, registry, server: PlayerServ
             sample["config"] = json.load(config)
         with urllib.request.urlopen(urljoin(url, sample["config"]["rom"]), timeout=10) as binary:
             sample["played"] = hashlib.sha256(binary.read()).hexdigest()
-        sample["expected_route"] = "/direct-" in url and "url" not in ready and not catalog.games.has_web_export(root)
+        sample["expected_route"] = "/direct-" in url and "url" not in ready and not catalog.project.has_web_export(root)
     except OSError as error:
         sample["error"] = str(error)
     return sample
@@ -239,7 +239,7 @@ def check_live_builds(suite, client, plain: dict) -> tuple[dict, dict]:
     """An unchanged build keeps its frame URL. A supported toolchain skips the engine preview."""
     root = suite.project_a
     identifier = catalog.game_id(root)
-    registry = catalog.Registry(suite.state)
+    registry = library.Registry(suite.state)
 
     def last_build(game):
         return (registry.get(game) or {}).get("lastBuild")

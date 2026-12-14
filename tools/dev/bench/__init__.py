@@ -24,7 +24,7 @@ from typing import NamedTuple
 sys.path.append(str(Path(__file__).resolve().parents[3]))
 
 import local_hermes as hermes
-from backend.catalog import started_kind
+from backend.library import started_kind
 from backend.system import paths
 from bench import chat as bench_chat
 from bench import evidence as bench_evidence

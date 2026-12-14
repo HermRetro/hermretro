@@ -117,7 +117,7 @@ studio profile only, every action synchronous, `hardware_enabled` read from its 
 - `{ action: "prepare", game }` checks the ROM before offering setup, then gives the [device software preview](setup.md#device_software). No device access.
 - `{ action: "devices", game }` → `{ ok, session, devices: [{ choice, player, location }], conflicts, unmatched,
   diagnostics }`, or `NO_DEVICE` (with the diagnostics), `HARDWARE_DISABLED`, `OPERATION_IN_PROGRESS`, or the game's
-  refusal (`NOT_BUILT`, `CHANGED`, `ROM_CHANGED`, `NO_PROVENANCE`, `NOT_A_ROM`; `backend/catalog/flash_rules.py`).
+  refusal (`NOT_BUILT`, `CHANGED`, `ROM_CHANGED`, `NO_PROVENANCE`, `NOT_A_ROM`; `backend/device/flash_rules.py`).
   The page sends it with `timeoutMs: 120000`.
 - `{ action: "confirm", session, choice }` → `{ ok, confirm, title, version, device, sizeBytes, sha256, lastFlashed:
   { gameVersion, romSha256, device, finishedAt } | null }`: the game read again, and its single-use confirmation (120 s).
@@ -127,7 +127,7 @@ studio profile only, every action synchronous, `hardware_enabled` read from its 
 - `{ action: "cancel", session }` → `{ ok, cancelled }`, `FLASH_RUNNING` once it writes.
 - `{ action: "check", game }` → `{ ok, record }`: an `unknown` record asked again; only a terminal answer settles it.
 
-`RECORD` (`<hermretro home>/device/page-flash.json`, `backend/catalog/device_records.py`): `{ requestId, operationId,
+`RECORD` (`<hermretro home>/device/page-flash.json`, `backend/device/device_records.py`): `{ requestId, operationId,
 profile, game, title, version, commit, romSha256, sizeBytes, device, phase, outcome, stage, error?, t }`, `phase`
 `dispatching`, `admitted` or `settled`, `outcome` `succeeded`, `failed`, `refused` or `unknown`. The flash receipts
 (`device/flashes.json`) say what was last flashed from this computer for each game, page or chat.

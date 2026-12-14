@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 from . import c_sources, game_card, layout, licence, organization
-from .publish import publish_github
+from ..publish import publish_github
 from .freshness import source_digest
 from .layout import INSTALL_FILE, PENDING_FILE, PUBLISH_FILE
 from .descriptors import game_project_file, project_files

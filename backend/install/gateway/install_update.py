@@ -13,8 +13,8 @@ from pathlib import Path
 
 from ... import catalog
 from ...system import safe_io
+from .. import install_build, install_locks, install_previous, install_source, install_stage, install_updates
 from ...catalog import game_card, layout, project, release
-from ...catalog import install_build, install_previous, install_stage, install_updates
 from ...library.gateway import game_workers
 from ...library.gateway import registered_root
 from . import install_swap
@@ -95,7 +95,7 @@ def update(
     root = Path(root)
     steps.check_params(choice=choice, commit=commit, mode=mode)
     registry = steps.registry_of(registry)
-    with steps.entered(catalog.install_locks.root_lock(project.game_id(root), shared=True)):
+    with steps.entered(install_locks.root_lock(project.game_id(root), shared=True)):
         record = steps.record_of(root)
         base = baseline(root, registry, record)
         kept = (
@@ -137,7 +137,7 @@ def update(
         head, card = incoming.commit, incoming.card
         at = (
             steps.checked_tip(source, head)[1]
-            if fetched is not None and not source.url.startswith(catalog.install_source.GITHUB)
+            if fetched is not None and not source.url.startswith(install_source.GITHUB)
             else incoming.at
         )
         seen = observation(source, head, card, at)
@@ -248,7 +248,7 @@ def go_back(
     library_id = target.library_id if target is not None else project.game_id(root)
     steps.check_params(choice=choice)
     registry = steps.registry_of(registry)
-    with steps.entered(catalog.install_locks.root_lock(library_id, shared=True)):
+    with steps.entered(install_locks.root_lock(library_id, shared=True)):
         if target is not None and go_back_target(registry, library_id) != target:
             raise _changed()
         base = baseline(root, registry, steps.record_of(root))
@@ -369,8 +369,8 @@ def _current(root: Path, base: dict):
     if not project.project_exists(root.parent):
         raise _changed()
     with (
-        steps.entered(catalog.install_locks.id_lock(root.parent, base["identity"] or "unknown", wait=0)),
-        steps.entered(catalog.install_locks.root_lock(project.game_id(root))),
+        steps.entered(install_locks.id_lock(root.parent, base["identity"] or "unknown", wait=0)),
+        steps.entered(install_locks.root_lock(project.game_id(root))),
     ):
         if layout.game_identity(root) != base["identity"]:
             raise _changed()

@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
-from backend.catalog import games
+from backend.catalog import project
 from backend.hermes import host as hermes_host
 from backend.assets import versions as host_assets
 from backend.history import snapshots
@@ -267,7 +267,7 @@ class BuildHistoryHost(unittest.TestCase):
         self.hook(result="not json")
         self.hook(result=success(self.outsider))  # not in the library
         self.assertEqual(self.listed(), {"ok": True, "builds": []})
-        self.assertFalse((self.store / games.game_id(self.outsider)).exists())
+        self.assertFalse((self.store / project.game_id(self.outsider)).exists())
         self.hook()
         builds = self.listed()["builds"]
         self.assertEqual(len(builds), 1)
@@ -377,7 +377,7 @@ class BuildHistoryHost(unittest.TestCase):
         restore = history_rpcs.rpc_build_restore(None)
         self.assertEqual(history_rpcs.rpc_builds(None)({"game": "nope"})["code"], "NO_GAME")
         self.assertEqual(history_rpcs.rpc_builds(None)({})["code"], "NO_GAME")
-        self.assertEqual(restore({"game": games.game_id(self.outsider), "id": "1"})["code"], "NO_GAME")
+        self.assertEqual(restore({"game": project.game_id(self.outsider), "id": "1"})["code"], "NO_GAME")
         self.hook()
         first = self.listed()["builds"][0]["id"]
         self.assertEqual(restore({"game": self.game, "id": "999"})["code"], "MISSING")

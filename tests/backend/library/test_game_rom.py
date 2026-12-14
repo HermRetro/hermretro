@@ -6,7 +6,8 @@ import os
 import unittest
 from unittest import mock
 
-from backend.catalog import games, project
+from backend.catalog import project
+from backend.library import games
 from tests.support import isolated_home, make_project
 
 
@@ -41,7 +42,7 @@ class GameRom(unittest.TestCase):
         for descriptor in self.root.glob("*.gbsproj"):
             descriptor.unlink()
         (self.root / "game.json").write_text(json.dumps({"kind": "gbdk"}))
-        with mock.patch.object(project, "_json", wraps=project._json) as read:
+        with mock.patch.object(project, "json_object", wraps=project.json_object) as read:
             self.assertEqual(project.canonical_rom(self.root), "build/game.gbc")
         self.assertNotIn(self.root / "game.json", [call.args[0] for call in read.call_args_list])
 
@@ -93,4 +94,4 @@ class GameRom(unittest.TestCase):
             lane_root=str(self.root),
             conversation_id="c",
         )
-        self.assertEqual(registry.get(games.game_id(self.root))["lastBuild"]["rom"], str(rom))
+        self.assertEqual(registry.get(project.game_id(self.root))["lastBuild"]["rom"], str(rom))

@@ -4,9 +4,9 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.catalog import playtest
+from backend.build import playtest
 from backend.build.gateway import playtest_run, playtest_tools, report_tools
-from tests.backend.library.playtest_fakes import (
+from tests.backend.build.playtest_fakes import (
     MiB,
     ROM,
     ROM_SHA,
@@ -18,7 +18,7 @@ from tests.backend.library.playtest_fakes import (
     replayed,
     write_recording,
 )
-from tests.backend.library.recording_fakes import archived
+from tests.backend.build.recording_fakes import archived
 
 DENIED = {"ok": False, "dispatched": False, "denied": {"code": "LEASE_REQUIRED", "message": "Not from a subagent."}}
 

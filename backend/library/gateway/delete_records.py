@@ -10,8 +10,9 @@ from pathlib import Path
 from ...system import paths
 from ...system.events import emit
 from ...system.locks import file_lock
-from ...catalog import device_records, game_card, layout, release, valid_id
-from ...catalog import install_updates
+from ...device import device_records
+from ...install import install_updates
+from ...catalog import game_card, layout, release, valid_id
 
 logger = logging.getLogger(__name__)
 

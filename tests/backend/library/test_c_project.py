@@ -43,13 +43,13 @@ class ProjectFileRule(unittest.TestCase):
     def test_only_a_gbsproj(self):
         root = self.folder("space.gbsproj")
         self.assertRule(root, ["space.gbsproj"], "space.gbsproj", "gbstudio")
-        self.assertEqual(catalog.games.project_file(root), root / "space.gbsproj")
+        self.assertEqual(catalog.project.project_file(root), root / "space.gbsproj")
         self.assertFalse(catalog.project.written_in_c(root))
 
     def test_only_a_gbdk_json(self):
         root = self.folder("gbdk.json")
         self.assertRule(root, ["gbdk.json"], "gbdk.json", "gbdk")
-        self.assertIsNone(catalog.games.project_file(root), "project_file keeps meaning the .gbsproj")
+        self.assertIsNone(catalog.project.project_file(root), "project_file keeps meaning the .gbsproj")
         self.assertTrue(catalog.project.written_in_c(root))
         self.assertEqual(project.project_kind(root), "gbdk")
 

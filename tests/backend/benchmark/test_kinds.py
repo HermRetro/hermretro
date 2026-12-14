@@ -5,10 +5,11 @@ import threading
 import unittest
 from pathlib import Path
 
-from backend import catalog
+from backend import catalog, library
 from backend.benchmark import driver, removal, report, results
 from backend.runs import batches, kinds, store
-from backend.catalog import game_card, pipeline
+from backend.catalog import game_card
+from backend.build import pipeline
 from backend.system import paths
 from tests.backend.benchmark.driving import DONE, OPUS, SOL
 from tests.backend.benchmark.test_removal import Hermes
@@ -111,7 +112,7 @@ class EitherKind(unittest.TestCase):
                 self.assertEqual([run["result"]["kind"] for run in exported["runs"]], [kind])
 
     def test_each_kind_is_kept_as_a_game_of_its_kind(self):
-        registry = catalog.Registry(paths.library_dir())
+        registry = library.Registry(paths.library_dir())
         for kind, folder in self.folders.items():
             with self.subTest(kind=kind):
                 game = batches.game_path(self.ids[kind], folder)

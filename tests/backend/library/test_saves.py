@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend import catalog
-from backend.catalog import games
+from backend.library import games
 from backend.player import captures_paused
 from backend.system import paths
 from tests.support import isolated_home
