@@ -6,6 +6,7 @@ const registry = `+-o Chromatic - Player 01@01140000  <class IOUSBHostDevice, id
       "idProduct" = 257
       "idVendor" = 14158`;
 const device = playerDevice(registry);
+const granted = { video: "authorized", audio: "authorized" };
 const paired = { videoDeviceId: "0x1140000374E0101", audioDeviceId: "usb" };
 
 test("USB identity binds the location, model and full registry instance", () => {
@@ -20,9 +21,10 @@ test("one approval covers exactly nine ordered clips with per-action profile che
   const approvals = [], clips = [];
   await runBatch((request) => approvals.push(request), async (name, trial) => {
     const selection = trial.mode === "paired" ? paired : { videoDeviceId: paired.videoDeviceId };
-    await trial.authorize("connect", selection);
-    await trial.verify(selection);
-    await trial.authorize("start_recording", selection);
+    const permissions = trial.mode === "paired" ? granted : { ...granted, audio: "denied" };
+    await trial.authorize("connect", selection, permissions);
+    await trial.verify({ selection, permissions });
+    await trial.authorize("start_recording", selection, permissions);
     clips.push([name, trial.mode, trial.durationMs]);
     return { durationVerified: true };
   }, () => device);
@@ -38,27 +40,43 @@ test("denial, failed preflight and failed verification never advance", async () 
       if (fail === (request ? "deny" : "disabled")) throw Error(fail);
     }, async (_, trial) => {
       calls++;
-      await trial.authorize("connect", paired);
-      await trial.authorize("start_recording", paired);
+      await trial.authorize("connect", paired, granted);
+      await trial.authorize("start_recording", paired, granted);
       return { durationVerified: false };
     }, () => device), fail === "duration" ? /stopped/ : new RegExp(fail));
     assert.equal(calls, fail === "deny" ? 0 : 1);
   }
 });
 
-test("a session cannot reconnect, skip connect, extend, or substitute inputs", async () => {
-  for (const fault of ["repeat", "skip", "expired", "late", "instance", "audio", "video"]) {
-    let now = 0, current = device;
+test("each disallowed operation fails on the first trial", async () => {
+  const faults = {
+    repeat: /Unexpected batch operation/,
+    skip: /Unexpected batch operation/,
+    expired: /expired/,
+    late: /expired/,
+    instance: /changed/,
+    audio: /changed/,
+    video: /changed/,
+    microphoneDenied: /permission/,
+    cameraDenied: /permission/,
+  };
+  for (const [fault, expected] of Object.entries(faults)) {
+    let now = 0, current = device, calls = 0;
     await assert.rejects(runBatch(() => {}, async (_, trial) => {
-      if (fault !== "skip") await trial.authorize("connect", paired);
+      calls++;
+      if (fault !== "skip") await trial.authorize("connect", paired, granted);
       if (fault === "expired") now = 45 * 60000 - 46000;
       if (fault === "instance") current = { ...device, instance: "0xffffffffffffff02" };
-      const selection = { ...paired };
+      const selection = { ...paired }, permissions = { ...granted };
       if (fault === "audio") selection.audioDeviceId = "other";
       if (fault === "video") selection.videoDeviceId = "other";
-      await trial.authorize(fault === "repeat" ? "connect" : "start_recording", selection);
-      if (fault === "late") now = 45 * 60000;
+      if (fault === "microphoneDenied") permissions.audio = "denied";
+      if (fault === "cameraDenied") permissions.video = "denied";
+      await trial.authorize(fault === "repeat" ? "connect" : "start_recording", selection, permissions);
+      assert.equal(fault, "late", "the faulty authorization succeeded");
+      now = 45 * 60000;
       return { durationVerified: true };
-    }, () => current, () => now), /Unexpected batch operation|expired|changed/);
+    }, () => current, () => now), expected);
+    assert.equal(calls, 1);
   }
 });

@@ -61,7 +61,7 @@ async function connect(helper, status, audio, trial) {
   const [sound] = sounds;
   const selection = { videoDeviceId: video.deviceId };
   if (audio) selection.audioDeviceId = sound.deviceId;
-  if (trial) await trial.authorize("connect", selection);
+  if (trial) await trial.authorize("connect", selection, inventory.permissions);
   else await approve({ action: "connect", selection: { videoLabel: video.label, audioId: selection.audioDeviceId } });
   const start = performance.now();
   const connected = await status("connect", { inventoryId: inventory.inventoryId, selection, previewFps: 60 });
@@ -71,7 +71,7 @@ async function connect(helper, status, audio, trial) {
     connected.selection.audioDeviceId !== selection.audioDeviceId
   )
     throw Error("Selected inputs changed.");
-  if (trial) await trial.verify(connected.selection);
+  if (trial) await trial.verify(connected);
   return connectReplyMs;
 }
 
@@ -162,7 +162,7 @@ async function measure(helper, bus, report, trial) {
   const before = await status("status");
   if (trial) {
     if (before.connection !== "connected" || before.lastError) throw Error("Lost the approved connection.");
-    await trial.authorize("start_recording", before.selection);
+    await trial.authorize("start_recording", before.selection, before.permissions);
   }
   const start = performance.now();
   const timeout = AbortSignal.timeout(requested + 15000);
@@ -198,7 +198,7 @@ async function measure(helper, bus, report, trial) {
     }
   }
   if (end?.connection === "connected") report.manualDisconnect = (await status("disconnect")).connection;
-  if (trial) await trial.verify(end?.selection);
+  if (trial) await trial.verify(end);
   if (retry) {
     if (!report.interrupted) throw Error("No interruption observed during recording.");
     const previous = before.latestFrame?.connectionId;

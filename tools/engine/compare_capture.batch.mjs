@@ -37,7 +37,10 @@ export async function runBatch(approve, compare, read = readPlayer, now = Date.n
     if (elapsed + duration + 10_000 >= limitMs) throw Error("Comparison approval expired or insufficient time left.");
   }
 
-  async function verify(selection, paired) {
+  async function verify(selection, paired, permissions) {
+    if (permissions?.video !== "authorized" || (paired && permissions.audio !== "authorized")) {
+      throw Error("Missing required capture permission.");
+    }
     const current = await read(signal);
     check();
     if (current.instance !== player.instance || current.videoId !== player.videoId ||
@@ -54,15 +57,15 @@ export async function runBatch(approve, compare, read = readPlayer, now = Date.n
       check(durationMs);
       const paired = mode === "paired";
       let next = "connect";
-      async function authorize(action, selection) {
+      async function authorize(action, selection, permissions) {
         if (next !== action || !next) throw Error("Unexpected batch operation.");
         next = action === "connect" ? "start_recording" : null;
         await approve(undefined, signal); // Recheck the temporary profile and hardware setting.
-        await verify(selection, paired);
+        await verify(selection, paired, permissions);
         check(durationMs);
       }
       const report = await compare(name, { mode, durationMs, signal, authorize, check,
-        verify: (selection) => verify(selection, paired) });
+        verify: (state) => verify(state?.selection, paired, state?.permissions) });
       check();
       if (next || !report.durationVerified) throw Error("Comparison batch stopped.");
     }
