@@ -53,7 +53,6 @@ test("each disallowed operation fails on the first trial", async () => {
     repeat: /Unexpected batch operation/,
     skip: /Unexpected batch operation/,
     expired: /expired/,
-    late: /expired/,
     instance: /changed/,
     audio: /changed/,
     video: /changed/,
@@ -73,10 +72,20 @@ test("each disallowed operation fails on the first trial", async () => {
       if (fault === "microphoneDenied") permissions.audio = "denied";
       if (fault === "cameraDenied") permissions.video = "denied";
       await trial.authorize(fault === "repeat" ? "connect" : "start_recording", selection, permissions);
-      assert.equal(fault, "late", "the faulty authorization succeeded");
-      now = 45 * 60000;
-      return { durationVerified: true };
+      assert.fail("the faulty authorization succeeded");
     }, () => current, () => now), expected);
     assert.equal(calls, 1);
   }
+});
+
+test("a late final report cannot pass after the approval expires", async () => {
+  let now = 0, clips = 0;
+  await assert.rejects(runBatch(() => {}, async (_, trial) => {
+    const selection = trial.mode === "paired" ? paired : { videoDeviceId: paired.videoDeviceId };
+    await trial.authorize("connect", selection, granted);
+    await trial.authorize("start_recording", selection, granted);
+    if (++clips === 9) now = 45 * 60000;
+    return { durationVerified: true };
+  }, () => device, () => now), /expired/);
+  assert.equal(clips, 9);
 });
