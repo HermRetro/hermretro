@@ -65,12 +65,12 @@ test("movie cleanup after a child timeout preserves sibling evidence and allows 
 const macOnly = { skip: process.platform !== "darwin" };
 let root, executable, tuned;
 
-function invoke(file, ...args) {
+function invoke(file, args, timeout = 30000) {
   return withMovies(root, async (env) => {
     try {
       return execFileSync(executable, args, {
         stdio: ["ignore", "pipe", "pipe", file.fd], env: { ...env, PATH: "/usr/bin:/bin" },
-        timeout: args.includes("--encoders") ? 60000 : 30000,
+        timeout,
       });
     } finally {
       assert.deepEqual(await readdir(env.HERMRETRO_MOVIE_DIR), []);
@@ -83,8 +83,8 @@ before(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "hr-offline-"));
   executable = (await build(path.join(root, "offline"), false, "replay")).executable;
   tuned = await withArchive(root, async (file) => {
-    await invoke(file, "--fixture");
-    return JSON.parse(await invoke(file, "12", "1000", "60", "4000000", "auto"));
+    await invoke(file, ["--fixture"]);
+    return JSON.parse(await invoke(file, ["12", "1000", "60", "4000000", "auto"]));
   });
 });
 
@@ -95,7 +95,7 @@ after(async () => {
 test("offline comparison preserves irregular timestamps and rejects a short archive",
   macOnly, async () => {
     await withArchive(root, async (file) => {
-      const run = (...args) => invoke(file, ...args);
+      const run = (...args) => invoke(file, args);
       await run("--fixture");
       await assert.rejects(run("12", "1000", "31", "8000000", "auto"), /Replay failed/);
       await assert.rejects(run("12", "1000", "60", "0", "auto"), /Replay failed/);
@@ -193,9 +193,10 @@ test("offline comparison preserves irregular timestamps and rejects a short arch
 test("all six encoder trials preserve the reference pixels, timestamps and seek targets",
   macOnly, async () => {
     await withArchive(root, async (file) => {
-      const run = (...args) => invoke(file, ...args);
+      const run = (...args) => invoke(file, args);
       await run("--fixture");
-      const sweep = JSON.parse(await run("12", "1000", "--encoders"));
+      // Six sequential encodes, decodes and seek checks exceed 60 s on Intel CI.
+      const sweep = JSON.parse(await invoke(file, ["12", "1000", "--encoders"], 100000));
       assert.equal(sweep.source, "archive");
       assert.equal(sweep.inputSHA256, tuned.inputSHA256);
       const rates = [1482612, 3000000, 8000000];
