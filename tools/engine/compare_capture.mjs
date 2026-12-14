@@ -1,5 +1,5 @@
-// Manual qualification only. Use the same launcher and file checks for both builds.
-import { execFileSync } from "node:child_process";
+// Manual qualification only. Use the same launcher and file checks for all builds.
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import { mkdtemp, realpath, watch, writeFile } from "node:fs/promises";
@@ -13,17 +13,18 @@ import { nativeInventorySchema, nativeStatusSchema } from "../../engine/src/devi
 import { readImage } from "../../engine/src/device/native-capture-frames.js";
 import { launchNativeHelper } from "../../engine/src/device/native-capture-launch.js";
 import { build, inspector } from "../../tests/engine/native-capture/build.mjs";
+import { runBatch } from "./compare_capture.batch.mjs";
 import { durationTrial, replay } from "./replay_capture.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const approvalEnv = { ...process.env };
 const [player, mode, seconds, target = "both", retry] = process.argv.slice(2);
 const durationMs = Number(seconds) * 1000;
-const audio = mode === "paired";
+const batch = process.argv.length === 4 && player === "01" && mode === "batch";
 if (
   process.argv.length > 7 ||
   !["shipped", "candidate", "both", "accelerated", "all", "replay"].includes(target) ||
-  (target === "replay" && (!audio || retry || durationMs > 60000)) ||
+  (target === "replay" && (mode !== "paired" || retry || durationMs > 60000)) ||
   (retry !== undefined && retry !== "reconnect") ||
   !path.isAbsolute(process.env.HERMES_RUNTIME_PY ?? "") ||
   process.platform !== "darwin" ||
@@ -31,34 +32,37 @@ if (
   !process.stdin.isTTY ||
   !process.stdout.isTTY ||
   !/^(0[1-9]|[1-9][0-9])$/.test(player) ||
-  !["video", "paired"].includes(mode) ||
-  !Number.isSafeInteger(durationMs) ||
-  durationMs < 1000 ||
-  durationMs > 600000
+  (!batch && (!["video", "paired"].includes(mode) || !Number.isSafeInteger(durationMs) ||
+    durationMs < 1000 || durationMs > 600000))
 ) {
   throw Error("Run interactively on macOS with a two-digit player, video or paired, and 1–600 seconds.");
 }
 
-function approve(request) {
+async function approve(request, signal) {
   const args = ["-I", path.join(here, "capture_approval.py")];
   if (request) args.push(JSON.stringify(request));
   try {
-    execFileSync(process.env.HERMES_RUNTIME_PY, args, { stdio: "inherit", timeout: 65000, env: approvalEnv });
+    const child = spawn(process.env.HERMES_RUNTIME_PY, args, {
+      stdio: "inherit", timeout: 65000, env: approvalEnv, signal,
+    });
+    const [code] = await once(child, "close");
+    if (code !== 0) throw Error();
   } catch {
     throw Error("The interactive Hermes hardware check did not authorize this action.");
   }
 }
 
-async function connect(helper, status) {
+async function connect(helper, status, audio, trial) {
   const inventory = nativeInventorySchema.parse(await helper.request("list"));
   const videos = inventory.videoDevices.filter((device) => device.player === player);
   const sounds = inventory.audioDevices.filter((device) => device.player === player);
   if (videos.length !== 1 || (audio && sounds.length !== 1)) throw Error("Missing or ambiguous Player " + player);
   const [video] = videos;
   const [sound] = sounds;
-  approve({ action: "connect", selection: { videoLabel: video.label, audioId: audio ? sound.deviceId : undefined } });
   const selection = { videoDeviceId: video.deviceId };
   if (audio) selection.audioDeviceId = sound.deviceId;
+  if (trial) await trial.authorize("connect", selection, inventory.permissions);
+  else await approve({ action: "connect", selection: { videoLabel: video.label, audioId: selection.audioDeviceId } });
   const start = performance.now();
   const connected = await status("connect", { inventoryId: inventory.inventoryId, selection, previewFps: 60 });
   const connectReplyMs = performance.now() - start;
@@ -67,6 +71,7 @@ async function connect(helper, status) {
     connected.selection.audioDeviceId !== selection.audioDeviceId
   )
     throw Error("Selected inputs changed.");
+  if (trial) await trial.verify(connected);
   return connectReplyMs;
 }
 
@@ -82,13 +87,13 @@ function windowStats(before, after) {
 
 // A connection acknowledgement may precede the first usable frame. Wait for
 // publication events in this helper's private directory, with a hard cutoff.
-async function resumedMedia(frames, status, previous) {
+async function resumedMedia(frames, status, previous, audio) {
   const timeoutMs = 8000;
   const deadline = performance.now() + timeoutMs;
   const signal = AbortSignal.timeout(timeoutMs);
   // Drain each request (including the frame lease) before disconnecting.
   function checkDeadline() {
-    if (performance.now() >= deadline) throw Error("No fresh media within eight seconds of reconnect.");
+    if (performance.now() >= deadline) throw Error("No fresh media within eight seconds.");
   }
   const initial = await status("status");
   checkDeadline();
@@ -102,8 +107,8 @@ async function resumedMedia(frames, status, previous) {
     const samples = state.source?.audioSamples ?? 0;
     if (
       state.connection !== "connected" ||
-      !latest?.connectionId ||
-      latest.connectionId === previous ||
+      !latest ||
+      (previous && (!latest.connectionId || latest.connectionId === previous)) ||
       latest.frameId === initial.latestFrame?.frameId ||
       (audio && samples <= initialAudio)
     )
@@ -116,7 +121,7 @@ async function resumedMedia(frames, status, previous) {
   throw Error("No fresh media after reconnect.");
 }
 
-async function reconnect(frames, status, report, previous) {
+async function reconnect(frames, status, report, previous, audio) {
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const answer = await terminal.question("Press Return after reconnecting the Chromatic, or type n to stop. ", {
@@ -124,9 +129,9 @@ async function reconnect(frames, status, report, previous) {
     });
     if (answer !== "") throw Error("Reconnect skipped.");
     const recovery = (report.reconnect = {});
-    recovery.connectReplyMs = await connect(frames.helper, status);
+    recovery.connectReplyMs = await connect(frames.helper, status, audio);
     try {
-      recovery.media = await resumedMedia(frames, status, previous);
+      recovery.media = await resumedMedia(frames, status, previous, audio);
     } finally {
       recovery.disconnect = (await status("disconnect")).connection;
     }
@@ -136,27 +141,40 @@ async function reconnect(frames, status, report, previous) {
   }
 }
 
-async function measure(helper, bus, report) {
+async function measure(helper, bus, report, trial) {
+  const audio = (trial?.mode ?? mode) === "paired";
+  const requested = trial?.durationMs ?? durationMs;
   const status = async (action, args) => nativeStatusSchema.parse(await helper.request(action, args));
   for (const media of audio ? ["video", "audio"] : ["video"]) {
-    const permission = (await status("request_permission", { media })).permissions[media];
+    const state = trial ? await status("permission_status") : await status("request_permission", { media });
+    const permission = state.permissions[media];
     report.permissions[media] = permission;
     if (permission !== "authorized") throw Error("Missing " + media + " access.");
   }
-  report.connectReplyMs = await connect(helper, status);
+  report.connectReplyMs = await connect(helper, status, audio, trial);
   const files = await NativeCaptureFiles.create(helper.ready.sessionDir);
   const frames = { helper, files, frameWaiters: new Set() };
-  approve({ action: "start_recording", durationMs, ...(target === "replay" ? { replay: true } : {}) });
+  // The shipped helper can acknowledge a connection before the first frame.
+  if (trial) await resumedMedia(frames, status, undefined, false);
+  else await approve({ action: "start_recording", durationMs, ...(target === "replay" ? { replay: true } : {}) });
   await readImage(frames, "screenshot");
   const captureId = randomUUID();
   const before = await status("status");
+  if (trial) {
+    if (before.connection !== "connected" || before.lastError) throw Error("Lost the approved connection.");
+    await trial.authorize("start_recording", before.selection, before.permissions);
+  }
   const start = performance.now();
-  const completion = once(bus, "recording_finished", { signal: AbortSignal.timeout(durationMs + 15000) });
+  const timeout = AbortSignal.timeout(requested + 15000);
+  const completion = once(bus, "recording_finished", {
+    signal: trial ? AbortSignal.any([timeout, trial.signal]) : timeout,
+  });
   const [{ recording }, metrics] = await Promise.all([
     completion.then(([event]) => event),
-    status("start_recording", { captureId, durationMs }).then(() =>
-      samplePreview(frames, completion).catch((error) => ({ previewError: error.message })),
-    ),
+    status("start_recording", { captureId, durationMs: requested }).then(() => {
+      const preview = samplePreview(frames, completion, trial);
+      return trial ? preview : preview.catch((error) => ({ previewError: error.message }));
+    }),
   ]);
   if (recording.captureId !== captureId) throw Error("Unexpected capture ID.");
   report.recording = recording;
@@ -180,16 +198,19 @@ async function measure(helper, bus, report) {
     }
   }
   if (end?.connection === "connected") report.manualDisconnect = (await status("disconnect")).connection;
+  if (trial) await trial.verify(end);
   if (retry) {
     if (!report.interrupted) throw Error("No interruption observed during recording.");
     const previous = before.latestFrame?.connectionId;
     if (!previous) throw Error("Cannot verify a new connection without the original frame identity.");
-    await reconnect(frames, status, report, previous);
+    await reconnect(frames, status, report, previous, audio);
   }
 }
 
-async function compare(name, launch) {
-  console.log(name);
+async function compare(name, launch, trial) {
+  const label = trial ? [name, trial.mode, trial.durationMs].join("-") : name;
+  const media = trial?.mode ?? mode;
+  console.log(label);
   const bus = new EventEmitter();
   const report = { name, permissions: {}, released: false };
   try {
@@ -197,9 +218,13 @@ async function compare(name, launch) {
       if (event.event === "fatal" && bus.listenerCount("error")) bus.emit("error", Error(event.error.message));
       else bus.emit(event.event, event);
     });
+    const close = () => { void helper.close().catch(() => {}); };
+    trial?.signal.addEventListener("abort", close);
     try {
-      await measure(helper, bus, report);
+      trial?.check();
+      await measure(helper, bus, report, trial);
     } finally {
+      trial?.signal.removeEventListener("abort", close);
       await helper.close();
       report.released = true;
     }
@@ -208,28 +233,30 @@ async function compare(name, launch) {
   }
   if (report.file) {
     try {
-      report.decoded = await inspect(report.file, mode);
+      report.decoded = await inspect(report.file, media, trial?.signal);
     } catch (error) {
       report.decodeError = error.message;
     }
   }
-  report.durationVerified = durationTrial(report, durationMs, audio, name === "Accelerated");
+  report.durationVerified = durationTrial(report, trial?.durationMs ?? durationMs, media === "paired", name === "Accelerated");
   const output = JSON.stringify(report, null, 2);
-  await writeFile(path.join(root, name + ".json"), output + "\n", { mode: 0o600, flag: "wx" });
+  await writeFile(path.join(root, label + ".json"), output + "\n", { mode: 0o600, flag: "wx" });
   console.log(output);
   if (!report.durationVerified) throw Error("Duration trial incomplete. See the private report.");
   return report;
 }
 
-async function samplePreview(frames, completion) {
+async function samplePreview(frames, completion, trial) {
   let last = -1;
   const timings = [],
     gaps = [];
   let pending, failure, time;
+  const failed = Promise.withResolvers();
   const timer = setInterval(() => {
     if (pending || failure) return;
     pending = readImage(frames, "live_frame")
       .then(({ metadata }) => {
+        trial?.check();
         if (metadata.frameId === last) return;
         last = metadata.frameId;
         const now = performance.now();
@@ -240,6 +267,7 @@ async function samplePreview(frames, completion) {
       })
       .catch((error) => {
         failure = error;
+        if (trial) failed.reject(error);
       })
       .finally(() => {
         pending = undefined;
@@ -247,7 +275,7 @@ async function samplePreview(frames, completion) {
   }, 16);
   const p95 = (values) => values.sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1] ?? null;
   try {
-    await completion;
+    await Promise.race([completion, failed.promise]);
   } finally {
     clearInterval(timer);
     await pending;
@@ -257,23 +285,24 @@ async function samplePreview(frames, completion) {
   return { frameGapP95Ms: p95(gaps), publicationP95Ms: p95(timings), frames: gaps.length + 1 };
 }
 
-approve();
+await approve();
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "hr-comparison-")));
 process.env.TMPDIR = root;
 console.log("Private comparison files", root);
 const inspect = await inspector(root);
-if (target === "replay") {
+const helperManifest = path.resolve(here, "../../engine/native/capture/macos/manifest.json");
+const shipped = (onEvent) => launchNativeHelper({ helperManifest }, onEvent);
+async function prepare(buildTarget) {
+  const binary = await build(path.join(root, buildTarget), false, buildTarget);
+  return (onEvent) => NativeHelperProcess.launch({ ...binary, onEvent });
+}
+if (batch) {
+  const launch = { Shipped: shipped, Candidate: await prepare("hardware"), Accelerated: await prepare("accelerated") };
+  await runBatch(approve, (name, trial) => compare(name, launch[name], trial));
+} else if (target === "replay") {
   await replay(root, durationMs, compare);
-} else if (["shipped", "both", "all"].includes(target)) {
-  const helperManifest = path.resolve(here, "../../engine/native/capture/macos/manifest.json");
-  await compare("Shipped", (onEvent) => launchNativeHelper({ helperManifest }, onEvent));
-}
-if (["candidate", "both", "all"].includes(target)) {
-  const binary = await build(path.join(root, "candidate"), false, "hardware");
-  await compare("Candidate", (onEvent) => NativeHelperProcess.launch({ ...binary, onEvent }));
-}
-
-if (target === "accelerated" || target === "all") {
-  const binary = await build(path.join(root, "accelerated"), false, "accelerated");
-  await compare("Accelerated", (onEvent) => NativeHelperProcess.launch({ ...binary, onEvent }));
+} else {
+  if (["shipped", "both", "all"].includes(target)) await compare("Shipped", shipped);
+  if (["candidate", "both", "all"].includes(target)) await compare("Candidate", await prepare("hardware"));
+  if (["accelerated", "all"].includes(target)) await compare("Accelerated", await prepare("accelerated"));
 }
