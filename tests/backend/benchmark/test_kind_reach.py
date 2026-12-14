@@ -8,7 +8,7 @@ from backend.runs import batches, sessions
 from backend.broker.broker import Denied, Lane
 from backend.hermes import host as hermes_host
 from backend.hermes import tool_args
-from backend.library.publish import publish_tools
+from backend.publish.gateway import publish_tools
 from tests.backend.benchmark.test_kinds import MAKERS
 from tests.backend.benchmark.test_sessions import PROFILE, SessionCase
 from tests.backend.broker.bare import EngineStub, bare_broker

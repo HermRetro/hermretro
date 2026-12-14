@@ -4,7 +4,7 @@
 shown); this page's `Page` (`emulator-page.js`) adds the bar above it (`emulator-bar.js`) and the notice, and its `OverPlayer` what lies over the foot of the player's stage without moving it
 (`over-player.js`: the rebuilt banner);
 the captures strip (`Captures` in `emulator-bar.js`, shown while the bar's captures toggle is open, refetched
-every 5 s) lists the `captures` RPC (`backend/library/rpcs.py`, which reads `list_captures` in
+every 5 s) lists the `captures` RPC (`backend/library/gateway/rpcs.py`, which reads `list_captures` in
 `backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`);
 the descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,

@@ -15,4 +15,5 @@ description: How hermretro's backend fits together and where each piece goes. Us
   and [game data](references/game-data.md). When adding an RPC or tool, update the relevant reference and the index.
 
 Features reach each other only through front doors and events; `tests/repo/test_boundaries.py` enforces it.
-Modules the broker imports stay standard library only.
+Modules the broker imports stay standard library only: a feature the broker loads keeps what needs Hermes in its
+`gateway/` ("Halves" in the architecture reference).

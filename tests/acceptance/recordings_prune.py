@@ -9,7 +9,7 @@ import time
 
 from backend.broker import leases
 from backend.catalog import finish_run, layout, recordings
-from backend.library.workflow import playtest_run
+from backend.build.gateway import playtest_run
 from tests.acceptance import playtest
 from tests.acceptance.fixture import OWNER_B
 

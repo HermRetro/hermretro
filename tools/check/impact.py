@@ -40,13 +40,22 @@ ENGINE = {
     "compiler": ("build", "bundled-compiler", "c-", "web-build", "toolchain-prepare", "entry."),
     "c-templates": ("c-game-", "c-sample-", "c-pieces-"),
 }
+# The library's tests and those of the features that grew out of it.
+GAMES = (
+    "tests.backend.library.",
+    "tests.backend.install.",
+    "tests.backend.build.",
+    "tests.backend.publish.",
+    "tests.backend.contributions.",
+    "tests.backend.device.",
+)
 PYTHON = {
     "skins": ("tests.backend.player.", "tests.backend.library.test_skins"),
     "backgrounds": ("tests.backend.assets.",),
-    "player": ("tests.backend.player.", "tests.backend.library.", "tests.engine.", "tests.tools.engine."),
+    "player": ("tests.backend.player.", *GAMES, "tests.engine.", "tests.tools.engine."),
     "device": (
         "tests.backend.broker.",
-        "tests.backend.library.",
+        *GAMES,
         "tests.backend.hermes.",
         "tests.engine.",
         "tests.tools.engine.",
@@ -59,6 +68,7 @@ PYTHON = {
         "tests.backend.broker.test_page_flash",
         "tests.backend.hermes.test_hardware",
         "tests.backend.library.test_device",
+        "tests.backend.device.test_device",
         "tests.backend.library.test_flash",
     ),
     "compiler": (
@@ -67,10 +77,10 @@ PYTHON = {
         "tests.backend.toolchain.",
         "tests.backend.hermes.test_c_game",
     ),
-    "emulator": ("tests.engine.", "tests.tools.engine.", "tests.backend.player.", "tests.backend.library."),
-    "skills": ("tests.backend.hermes.", "tests.backend.library.", "tests.tools.engine."),
+    "emulator": ("tests.engine.", "tests.tools.engine.", "tests.backend.player.", *GAMES),
+    "skills": ("tests.backend.hermes.", *GAMES, "tests.tools.engine."),
     "page": ("tests.backend.player.", "tests.backend.library.test_skins", "tests.backend.hermes.test_image"),
-    "publishing": ("tests.backend.library.", "tests.backend.hermes.", "tests.backend.broker."),
+    "publishing": (*GAMES, "tests.backend.hermes.", "tests.backend.broker."),
 }
 # Input files read directly by tests, outside the import graph.
 READERS = {
@@ -180,7 +190,7 @@ def area(name):
         name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
     ):
         return "docs"
-    if name.startswith(("backend/catalog/publish/", "tests/backend/library/publish/")):
+    if name.startswith(("backend/catalog/publish/", "tests/backend/publish/")):
         return "publishing"
     if name.startswith(CAPTURE) or name.startswith("tests/engine/") and name.split("/", 2)[2].startswith(NATIVE_TEST):
         return "capture"
@@ -195,6 +205,11 @@ def area(name):
             "backend/assets/",
             "backend/history/",
             "backend/library/",
+            "backend/install/",
+            "backend/build/",
+            "backend/publish/",
+            "backend/contributions/",
+            "backend/device/",
             "backend/catalog/",
             "backend/runs/",
             "backend/benchmark/",

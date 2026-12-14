@@ -5,8 +5,8 @@ import threading
 import unittest
 from unittest import mock
 
-from backend.library import jobs
-from backend.library.install.installs import InstallError
+from backend.library.gateway import jobs
+from backend.install.gateway.installs import InstallError
 
 PROFILE = contextvars.ContextVar("profile", default="none")
 

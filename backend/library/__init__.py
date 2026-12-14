@@ -1,4 +1,4 @@
-"""Game tools, installation, deletion and publishing for the studio."""
+"""The game library: the Games page, the game tools, game workers and Delete. Its Hermes side is gateway/."""
 
 __all__: list[str] = []
 

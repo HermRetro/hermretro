@@ -1,0 +1,57 @@
+# backend/publish
+
+Publishing a game: the Share buttons, `chromatic_game_publish` and the reviewed copy both export from. All of it needs
+Hermes and sits in `gateway/`; the root half is its front door (`backend/catalog/publish/` moves here in a later step).
+
+## What it adds
+
+- RPCs (`gateway/share_rpcs.py`, the studio profile only): `game_share`, `game_share_setup`.
+- Tools (`gateway/tools.py`): `chromatic_game_publish` (`gateway/publish_tools.py`: check and push a publish to
+  GitHub, below).
+- Hooks (`gateway/hooks.py`): `pre_tool_call` — asks before every push or export of `chromatic_game_publish`; on studio
+  start, prunes expired share reviews.
+- Events emitted: none. Listens to: none.
+
+## Front door
+
+`backend.publish` exports nothing. `backend.publish.gateway` exports the modules install and contributions build on,
+each with its own `__all__`: `publish_copy`, `publish_git`, `publish_scan`, `reviews`.
+
+## Tests
+
+`tests/backend/publish/`.
+
+## Export and GitHub sharing
+
+The Games and Build Share buttons use `game_share` and `game_share_setup`. The main conversation of a
+registered game can use `chromatic_game_publish`. Local preview/export needs no Git installation, network,
+account or agent. Check/push uses Git and the official GitHub CLI. A signed-in account is verified with GitHub.
+The setup RPC offers a pinned, digest-checked CLI in the local tools cache and the OS installer for Git.
+Sign in directly with the CLI. Only its active account in each configuration is available, including the
+older studio CLI configuration. Activate an inactive account with the CLI before selecting it. HermRetro
+never changes the active login. Creation explicitly targets the reviewed owner's GitHub node ID. Git uses
+the CLI helper for github.com with the reviewed username. CLI requests recheck the public account ID
+around private downloads and contribution requests. Independent CLI processes cannot lock out a concurrent
+account switch. Avoid switching during a request. A mismatch stops further work and requires a new review.
+
+- Under the game identity lock, `publish_copy.snapshot` reads the entire native project under its folder lock.
+  `package.prepare` verifies the original ROM against the cartridge, card checksum and last build's source digest
+  before filtering. Source without a current ROM omits the ROM, path, checksum and build provenance.
+  Game only requires a current ROM and omits the project. The public card records availability on the copy.
+  The final manifest drives file checks, scans, ZIP, folder and Git output. No private records are promoted.
+  A playable public release must also pass the existing installation checks. A source-only project cannot be installed.
+- A local export can lack finished presentation metadata. It stages under the destination and promotes without
+  replacement. A GitHub release requires the public card, cover, license and a README of its own.
+  Review pins options, destination, account, repository ID and head, last publication, warnings and file hashes.
+  Reviews expire in 15 minutes and are consumed once. Studio startup and new reviews prune expired
+  receipts in the library's private `share-reviews/` folder. Games reset clears that folder.
+  A job retry with the same request ID returns the job.
+  Cancellation stops at repository creation, publication or local promotion. Chat asks for approval per call.
+- A confirmed push creates a missing personal public repository, verifies its ID and emptiness, or updates only
+  the recorded repository and branch. Git pushes the verified tree and version tag atomically with exact leases.
+  Changes to remote history stop publication. Review shows removed files. Older commits remain public.
+- Before Git push, a pending record holds the expected refs, metadata, mode, baseline and payload digest.
+  The next check resolves an interrupted push before staging another. Never treat an unknown outcome as failure.
+  A successful push records its commit and a bounded version history. Apply release writes only if the live
+  project still matches the original snapshot. Compare local changes to the local baseline independently of
+  the public card and any omitted ROM.

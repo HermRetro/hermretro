@@ -6,12 +6,16 @@ inside one feature cannot quietly break another:
 - A module may import the standard library, its own feature, backend.system and backend.hermes (the shared
   layers), and another feature only through its front door: ``from .. import catalog`` or
   ``from ..catalog import Registry``, using names in that front door's ``__all__``.
+- Halves: a feature the broker loads keeps what needs Hermes in ``gateway/``, a package with its own front door
+  (``from ..library.gateway import JobError``). Its root half never imports a gateway, backend.hermes or the
+  broker's client; its gateway imports its own root half freely.
 - backend.system imports nothing of ours outside itself; only backend.hermes imports backend.features.
-- A front door (``backend/<feature>/__init__.py``) has a literal ``__all__`` of names it binds, and never
-  imports a private name except under a public alias listed in ``__all__``.
+- A front door (``backend/<feature>/__init__.py``, ``backend/<feature>/gateway/__init__.py``) has a literal
+  ``__all__`` of names it binds, and never imports a private name except under a public alias listed in ``__all__``.
 - Events: each name is declared once, in its owner's front door ``EVENTS`` (``<owner>.<what happened>``),
   emitted only by the owner, listened to only from a feature's listeners.py, and always a literal.
-- backend/features.py lists every feature folder once. Feature imports are acyclic.
+- backend/features.py lists every feature folder once. Imports are acyclic over halves (each feature's root half
+  and its gateway).
 """
 
 import ast
@@ -27,6 +31,16 @@ SHARED = ("system", "hermes")
 
 def features(root: Path) -> list[str]:
     return sorted(p.name for p in (root / "backend").iterdir() if p.is_dir() and (p / "__init__.py").is_file())
+
+
+def halves(root: Path, names: list[str]) -> list[str]:
+    return names + [f"{name}.gateway" for name in names if (root / "backend" / name / "gateway").is_dir()]
+
+
+def half(path_parts: tuple[str, ...], units) -> str:
+    """The half a module of backend/ (its parts below backend/) or an import target (below backend.) is in."""
+    gateway = ".".join(path_parts[:2])
+    return gateway if gateway in units else path_parts[0]
 
 
 def module_name(root: Path, path: Path) -> str:
@@ -52,8 +66,8 @@ def imports(root: Path, path: Path):
             yield node.lineno, source, [(a.name, a.asname) for a in node.names], None
 
 
-def front_door(root: Path, feature: str) -> dict:
-    tree = ast.parse((root / "backend" / feature / "__init__.py").read_text(encoding="utf-8"))
+def front_door(root: Path, unit: str) -> dict:
+    tree = ast.parse((root / "backend" / unit.replace(".", "/") / "__init__.py").read_text(encoding="utf-8"))
     found = {"__all__": None, "EVENTS": None, "bound": set(), "tree": tree}
     for node in tree.body:
         targets = [node.target] if isinstance(node, ast.AnnAssign) else getattr(node, "targets", [])
@@ -88,10 +102,11 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
     """Every broken rule as (rule, file, line, message)."""
     problems = []
     names = features(root)
-    doors = {feature: front_door(root, feature) for feature in names}
-    exported = {feature: set(door["__all__"] or []) for feature, door in doors.items()}
-    for feature, door in doors.items():
-        where = f"backend/{feature}/__init__.py"
+    units = halves(root, names)
+    doors = {unit: front_door(root, unit) for unit in units}
+    exported = {unit: set(door["__all__"] or []) for unit, door in doors.items()}
+    for unit, door in doors.items():
+        where = f"backend/{unit.replace('.', '/')}/__init__.py"
         if not isinstance(door["__all__"], list):
             problems.append(
                 ("front-door-export", where, 1, "has no literal __all__ list (what other features may use)")
@@ -99,7 +114,7 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
             continue
         for missing in sorted(set(door["__all__"]) - door["bound"]):
             problems.append(("front-door-export", where, 1, f"__all__ names {missing!r}, which it does not define"))
-        if feature not in SHARED and not isinstance(door["EVENTS"], dict):
+        if unit in names and unit not in SHARED and not isinstance(door["EVENTS"], dict):
             problems.append(("event", where, 1, "has no literal EVENTS dict (the events it emits; {} for none)"))
         for node in door["tree"].body:
             if isinstance(node, ast.ImportFrom):
@@ -118,7 +133,8 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
                             )
                         )
     declared: dict[str, list[str]] = {}
-    for feature, door in doors.items():
+    for feature in names:
+        door = doors[feature]
         for event in door["EVENTS"] if isinstance(door["EVENTS"], dict) else {}:
             declared.setdefault(event, []).append(feature)
             if event.split(".")[0] != feature:
@@ -133,7 +149,7 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
     for event, owners in declared.items():
         if len(owners) > 1:
             problems.append(("event", f"backend/{owners[1]}/__init__.py", 1, f"{event!r} is declared by {owners}"))
-    dependencies = {feature: set() for feature in names}
+    dependencies = {unit: set() for unit in units}
     emitted = set()
     paths_to_check = sorted((root / "backend").rglob("*.py"))
     if (root / "__init__.py").is_file():
@@ -141,10 +157,12 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
     for path in paths_to_check:
         rel = str(path.relative_to(root))
         if rel == "__init__.py":
-            feature = "__root__"
+            feature = own = "__root__"
         else:
             parts = path.relative_to(root / "backend").parts
             feature = parts[0] if len(parts) > 1 else None
+            own = half(parts, units) if feature else None
+        root_half = feature is not None and f"{feature}.gateway" in units and own == feature
         checked = []
         for line, target, imported, _asname in imports(root, path):
             if target == "backend" and imported:
@@ -172,23 +190,29 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
                 continue
             if other is None:  # `import backend`
                 continue
-            if feature in dependencies and other in dependencies and other != feature:
-                dependencies[feature].add(other)
+            unit = half(tuple(pieces[1:]), units)
+            if own in dependencies and unit in dependencies and unit != own:
+                dependencies[own].add(unit)
+            if root_half and (unit.endswith(".gateway") or other in ("hermes", "broker")):
+                problems.append(
+                    ("halves", rel, line, f"imports {target}, which needs Hermes, from {feature}'s root half")
+                )
+                continue
             if other == feature or other in SHARED or feature is None:
                 continue
-            if len(pieces) > 2:
-                problems.append(("front-door", rel, line, f"imports {target}, inside the {other} feature"))
+            if len(pieces) > len(unit.split(".")) + 1:
+                problems.append(("front-door", rel, line, f"imports {target}, inside the {unit} feature"))
             for name, _alias in imported or []:
-                if name not in exported.get(other, set()):
+                if name not in exported.get(unit, set()):
                     problems.append(
                         (
                             "front-door",
                             rel,
                             line,
-                            f"imports {name!r} from backend.{other}, which its front door does not export (__all__)",
+                            f"imports {name!r} from backend.{unit}, which its front door does not export (__all__)",
                         )
                     )
-        problems += attribute_uses(root, path, rel, feature, names, exported)
+        problems += attribute_uses(root, path, rel, feature, units, exported)
         for line, kind, event in event_uses(path):
             if event is None:
                 problems.append(("event", rel, line, f"{kind}() with a name that is not a string literal"))
@@ -209,7 +233,7 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
     try:
         TopologicalSorter(dependencies).prepare()
     except CycleError as cycle:
-        problems.append(("layer", "backend/features.py", 1, "feature import cycle: " + " -> ".join(cycle.args[1])))
+        problems.append(("layer", "backend/features.py", 1, "import cycle over halves: " + " -> ".join(cycle.args[1])))
     listed = feature_list(root)
     expected = [name for name in names if name != "system"]
     if sorted(listed) != expected or len(listed) != len(set(listed)):
@@ -219,23 +243,23 @@ def check(root: Path) -> list[tuple[str, str, int, str]]:
     return problems
 
 
-def attribute_uses(root, path, rel, feature, names, exported):
+def attribute_uses(root, path, rel, feature, units, exported):
     """``alias.name`` (or ``backend.<feature>.name``) where alias is another feature's front door: the name must
     be exported. Covers `from backend import library [as x]`, `from .. import library`, `import backend.library
-    as x` and plain `import backend.library`."""
+    as x`, `import backend.library.gateway as x` and plain `import backend.library`."""
     aliases = {}
     qualified = False
     for _line, target, imported, asname in imports(root, path):
         if target == "backend" and imported:
             for name, alias in imported:
-                if name in names and name not in SHARED and name != feature:
+                if name in units and name not in SHARED and name != feature:
                     aliases[alias or name] = name
         elif imported is None and target.startswith("backend."):
-            other = target.split(".")[1]
-            if len(target.split(".")) == 2 and other in names and other not in SHARED and other != feature:
+            other = target.removeprefix("backend.")
+            if other in units and other.split(".")[0] not in (*SHARED, feature):
                 if asname:
                     aliases[asname] = other
-                else:
+                elif "." not in other:
                     qualified = True
     found = []
     if not aliases and not qualified:
@@ -251,7 +275,7 @@ def attribute_uses(root, path, rel, feature, names, exported):
             and isinstance(value, ast.Attribute)
             and isinstance(value.value, ast.Name)
             and value.value.id == "backend"
-            and value.attr in names
+            and value.attr in units
             and value.attr not in SHARED
             and value.attr != feature
         ):
@@ -284,6 +308,8 @@ FIXES = {
     "layer": "move the code to the layer that may know about it (backend/hermes registers features; backend/system "
     "receives what it needs, as system/hermes_home.py does)",
     "front-door-export": "list the public name in __all__ (import a private one under a public alias)",
+    "halves": "keep the root half loadable by the broker: move the code that needs Hermes (backend.hermes, the "
+    "broker's client, a gateway) into the feature's gateway/, or hand the value in from there",
     "event": "declare the event once in its owner's front door EVENTS ('<owner>.<what happened>': 'payload'), emit it "
     "only there, listen from backend/<feature>/listeners.py, and use string literals",
 }
@@ -329,10 +355,22 @@ class Boundaries(unittest.TestCase):
                 "import backend.library as lib\nimport backend.library\n\nlib.games\nbackend.library.games\n"
             )
             (copy / "__init__.py").write_text("from .backend.benchmark.rpcs import resume_deletions\n")
-            (copy / "backend" / "catalog" / "planted.py").write_text("from .. import library\n")
+            (copy / "backend" / "catalog" / "planted.py").write_text("from ..library.gateway import jobs\n")
+            (copy / "backend" / "install" / "planted.py").write_text(
+                "from ..hermes import host\nfrom ..broker import try_connect\nfrom .gateway import installs\n"
+            )
+            (copy / "backend" / "install" / "gateway" / "planted.py").write_text(
+                "from ...library.gateway.jobs import cancel\nfrom ...library.gateway import file_guard\n"
+            )
             text = report(check(copy))
             for expected in (
-                "feature import cycle:",
+                "import cycle over halves:",
+                "backend/install/planted.py:1: [halves] imports backend.hermes, which needs Hermes, from install's root half",
+                "backend/install/planted.py:2: [halves] imports backend.broker",
+                "backend/install/planted.py:3: [halves] imports backend.install.gateway",
+                "backend/install/gateway/planted.py:1: [front-door] imports backend.library.gateway.jobs, inside the "
+                "library.gateway feature",
+                "backend/install/gateway/planted.py:2: [front-door] imports 'file_guard' from backend.library.gateway",
                 "__init__.py:1: [front-door] imports backend.benchmark.rpcs",
                 "planted.py:1: [front-door] imports backend.catalog.games",
                 "planted.py:4: [front-door] uses player.server",

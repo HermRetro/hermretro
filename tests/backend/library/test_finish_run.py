@@ -9,7 +9,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.assets import versions as host_assets
 from backend.catalog import plan_checks, playtest
-from backend.library.workflow import report_tools
+from backend.build.gateway import report_tools
 from tests.support import isolated_home, record_build
 
 REPORT = {"title": "Burrow Run", "summary": "Three mazes to the den."}

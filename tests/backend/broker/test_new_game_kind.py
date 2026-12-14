@@ -14,7 +14,7 @@ from backend import catalog
 from backend.broker.broker import Denied
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
-from backend.library.workflow import build_rpcs
+from backend.build.gateway import build_rpcs
 from backend.catalog.project import game_kind
 from backend.system import paths
 from tests.backend.broker.bare import EngineStub, bare_broker

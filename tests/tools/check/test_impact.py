@@ -169,7 +169,7 @@ class Impact(unittest.TestCase):
 
     def test_runtime_subscribers_and_skin_assets(self):
         self.write("tests/engine/player-view.test.mjs")
-        for name in ("backend/setup/maintenance.py", "backend/broker/server.py", "backend/library/rpcs.py"):
+        for name in ("backend/setup/maintenance.py", "backend/broker/server.py", "backend/library/gateway/rpcs.py"):
             choice = self.choice(name)
             self.assertEqual(choice.parts, list(impact.PARTS))
             self.assertIsNone(choice.modules)

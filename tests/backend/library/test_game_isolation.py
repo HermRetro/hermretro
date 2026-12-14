@@ -7,9 +7,9 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.catalog.descriptors import project_file
-from backend.library import rpcs as library_rpcs
-from backend.library.workflow import report_tools
-from backend.library import tools as library_tools
+from backend.library.gateway import rpcs as library_rpcs
+from backend.build.gateway import report_tools
+from backend.library.gateway import tools as library_tools
 from backend.broker.broker import Denied, Lane
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import FakeBrokerClient, isolated_home, make_library_game, make_project

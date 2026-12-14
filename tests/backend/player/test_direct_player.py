@@ -10,7 +10,7 @@ from urllib.parse import urljoin, urlsplit
 
 from backend.hermes import host
 from backend.catalog import direct_play, games, shelf
-from backend.library import rpcs as library_rpcs
+from backend.library.gateway import rpcs as library_rpcs
 from backend.player import http_response, rpcs, server as player_server
 from backend.player.server import PlayerServer
 from tests.backend.player.http_client import fetch, multipart

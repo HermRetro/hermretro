@@ -14,8 +14,8 @@ from backend.hermes import host as hermes_host
 from backend.system import paths
 from tests.backend.broker.bare import bare_broker
 from backend.broker.broker import Lane
-from backend.library import rpcs as library_rpcs
-from backend.library import tools as library_tools
+from backend.library.gateway import rpcs as library_rpcs
+from backend.library.gateway import tools as library_tools
 from backend.setup import tools as setup_tools
 from tests.support import FakeBrokerClient, isolated_home, make_library_game, make_project, registered_hook
 from tests.support import record_build, recorded_build
