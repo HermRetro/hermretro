@@ -723,8 +723,8 @@ that (it only stops writing `.pyc` files), the fresh, empty `PYTHONPYCACHEPREFIX
 ## Moving or splitting tests
 
 A move or split must not lose a test, and a moved module's name changes wherever it is written: `tools/check/impact.py`
-(its focused groups), `tools/check/unit_weights.json` and the READMEs that list it. From the repository root, list every Python test id before and after, then
-compare the two lists (their counts too: `s.countTestCases()` on the same `discover(...)`):
+(its focused groups) and the READMEs that list it. From the repository root, list every Python test id before and
+after, then compare the two lists (their counts too: `s.countTestCases()` on the same `discover(...)`):
 
 ```sh
 python -c "import unittest; ids=lambda s: [i for t in s for i in (ids(t) if isinstance(t, unittest.BaseTestSuite) else [t.id()])]; print(*sorted(ids(unittest.defaultTestLoader.discover('tests', top_level_dir='.'))), sep='\n')" > notes/ids-before.txt

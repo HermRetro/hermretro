@@ -84,7 +84,7 @@ def check(root: Path) -> list[str]:
 
 FIX = (
     "FIX: move each test file to tests/backend/<the feature whose behaviour it asserts>/ (git mv; its module name "
-    "changes, so update tools/check/impact.py and tools/check/unit_weights.json if they name it), and give a feature "
+    "changes, so update tools/check/impact.py if it names it), and give a feature "
     "without tests its folder with an empty __init__.py"
 )
 
