@@ -110,8 +110,13 @@ enum RecordingBenchmark {
         umask(0o077)
         let args = CommandLine.arguments
         if args == [args[0], "--verify"] {
-            do { try ScalerChecks.run(); try await ColorChecks.checkMovie(); return }
-            catch {
+            do {
+                try await withTemporaryMovie { url in
+                    try ScalerChecks.run()
+                    try await ColorChecks.checkMovie(at: url)
+                }
+                return
+            } catch {
                 FileHandle.standardError.write(Data("Scaler checks failed: \(error)\n".utf8))
                 exit(1)
             }
