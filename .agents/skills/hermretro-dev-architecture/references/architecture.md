@@ -95,7 +95,7 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | Feature | Declares | Front door / events |
 |---|---|---|
 | `backend/hermes/` | the engine tools (`tools.py`), `pre_tool_call` (hardware approvals, and every publish's push), `subagent_start`, `subagent_stop`, `post_tool_call`, `post_compaction` (where a chat stands after a compaction, `chat_state.py`, carried by the next engine result) (`hooks.py`), the skills and the `hermretro.guide` section (`prompt.py`) | `host.py` (shared helpers: data folder, profile, library, the chat's project, broker client, and for a hook `tool_result_payload` and `library_game_for`), `declare.py`; `api.py` is the one door to Hermes (with `api_chats.py`, a profile's chats, whose names it answers) |
-| `backend/toolchain/` | nothing (stdlib-only shared layer) | `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `select_engine`, `hold_copy`, `prune_prepared_copies`, `first_run_store`, `provision`, `prepared_copies`, `recovery`, `progress`, `copy_lease`, `seed`; no events |
+| `backend/toolchain/` | nothing (stdlib-only shared layer) | `install_progress`, `broker_python`, `download_bytes`, `seed_toolchain_cache`, `select_engine`, `hold_copy`, `prune_prepared_copies`, `first_run_store`, `provision`, `prepared_copies`, `recovery`, `progress`, `copy_lease`; no events |
 | `backend/setup/` | RPCs `first_run`, `status`, `plugin_setting`, `doctor`, `studio_profile`, `install`, `remove_tools`, `releases`, `page_art`, `device_software` (`rpcs.py`), `reset_plan`, `reset` (`reset/rpcs.py`); tool `chromatic_studio_device_cli`; `pre_tool_call` (the CLI download's approval); `@on_studio_start` (`hooks.py`) | nothing (`__all__ = []`); no events |
 | `backend/catalog/` | no registrations | shared game registry and files, install records, project and workflow checks, device records, reset places |
 | `backend/library/` | Games and Build RPCs, plugin tools and hooks, install, publish and deletion | `library.build_reported`, `library.game_moved`, `library.game_deleted` |
@@ -103,7 +103,7 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | `backend/history/` | RPCs `builds`, `build_restore`; `post_tool_call` (a snapshot after each build); listens to `library.game_moved`, `library.game_deleted` | `reset_places` |
 | `backend/runs/` | no registrations | benchmark storage, per-run game registry routing and chat policy |
 | `backend/benchmark/` | flagged page RPCs, run tracking and startup recovery | `reset_places`, `reset_refusal`, `batches_paused`, `StoreError` |
-| `backend/player/` | RPCs `player`, `skins_folder`, `captures`, `capture_image` (`rpcs.py`) | the loopback player server (`CAPTURES_DIR`, `get_server`, `guest_url`, `game_build`, …) |
+| `backend/player/` | RPCs `player`, `skins_folder`, `captures`, `capture_image` (`rpcs.py`) | the loopback player server (`CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused`, `get_server`, `guest_url`) |
 | `backend/broker/` | nothing (a separate process) | the client (`LOG_FILES`, `ensure_broker`, `try_connect`, `game_hold`, `test_build`, `page_flash_request`, `BrokerUnavailable`, `BrokerNotRunning`, `BrokerRestarting`, `OtherCopyBusy`) |
 | `backend/system/` | nothing | a shared layer: `paths.py`, `node_discovery.py`, `engine_tree.py`, `engine_check.py`, `fingerprint.py`, `host.py`, `events.py`, `hermes_home.py`, `trash.py` (the system trash) |
 

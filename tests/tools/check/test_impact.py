@@ -2,7 +2,6 @@
 
 import io
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +9,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+
+from tests.support import commit_all, git
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -207,34 +208,14 @@ class Impact(unittest.TestCase):
         self.assertIn("tests.test_one", choice.modules)
         self.assertIn("tests.test_two", choice.modules)
 
-    def git(self, *args):
-        subprocess.run(
-            [
-                "git",
-                "-c",
-                "user.name=test",
-                "-c",
-                "user.email=test@example.org",
-                "-c",
-                "commit.gpgsign=false",
-                "-c",
-                "core.hooksPath=/dev/null",
-                *args,
-            ],
-            cwd=self.root,
-            capture_output=True,
-            check=True,
-        )
-
     def test_both_sides_of_rename_and_all_working_tree_layers(self):
-        self.git("init")
+        git(self.root, "init")
         self.write("README.md")
-        self.git("add", ".")
-        self.git("commit", "-m", "base")
-        self.git("mv", "README.md", "AGENTS.md")
-        self.git("commit", "-m", "move")
+        commit_all(self.root, "base")
+        git(self.root, "mv", "README.md", "AGENTS.md")
+        git(self.root, "commit", "-m", "move")
         self.write("staged")
-        self.git("add", "staged")
+        git(self.root, "add", "staged")
         self.write("tests/repo/test_layout.py", "# unstaged")
         self.write("new\nname")
         self.assertEqual(
@@ -244,8 +225,7 @@ class Impact(unittest.TestCase):
         self.assertEqual(impact.changes(self.root, "HEAD^", False), {"README.md", "AGENTS.md"})
         self.assertEqual(impact.plan("HEAD^", root=self.root).areas, ["full"])
         self.assertEqual(impact.plan("missing", root=self.root).areas, ["full"])
-        self.git("add", ".")
-        self.git("commit", "-m", "other")
+        commit_all(self.root, "other")
         self.write("tests/test_added.py")
         self.assertIn("tests.test_added", impact.plan("HEAD", root=self.root).modules)
 

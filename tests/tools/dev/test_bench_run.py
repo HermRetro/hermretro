@@ -5,7 +5,6 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,7 +12,7 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from tests.support import isolated_home, registered_hook
+from tests.support import git, isolated_home, registered_hook
 
 TOP = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(TOP / "tools" / "dev"))
@@ -348,12 +347,9 @@ class RunTest(unittest.TestCase):
     def test_another_worktree_of_the_checkout_is_the_checkout(self):
         main, worktree = self.folder / "main", self.folder / "worktree"
         main.mkdir()
-        for command in (
-            ["init", "-q"],
-            ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x"],
-            ["worktree", "add", "-q", str(worktree)],
-        ):
-            subprocess.run(["git", "-C", str(main), *command], check=True, capture_output=True)
+        git(main, "init", "-q")
+        git(main, "commit", "-q", "--allow-empty", "-m", "x")
+        git(main, "worktree", "add", "-q", str(worktree))
         with mock.patch.dict(os.environ, {"BENCH_CWD": str(main)}):
             cwd, why = bench_chat.workspace("hermretro", self.folder / "home", worktree)
         self.assertEqual(cwd, self.folder / "home" / "workspace")

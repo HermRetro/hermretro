@@ -10,7 +10,6 @@ def parse(description, argv):
         "command", choices=("start", "prepare", "status", "publish", "abandon", "recover", "refresh"), nargs="?"
     )
     parser.add_argument("tag", nargs="?")
-    parser.add_argument("--publish", dest="legacy_tag", metavar="TAG")
     parser.add_argument("--rc", action="store_true")
     parser.add_argument("--sha")
     parser.add_argument("--wait", action="store_true")
@@ -19,10 +18,6 @@ def parse(description, argv):
     for name in ("highlights", "limitations", "actions", "testing"):
         parser.add_argument(f"--{name}", default="")
     args = parser.parse_args(argv)
-    if args.legacy_tag:
-        if args.command or args.tag:
-            parser.error("pass only one publish command")
-        args.command, args.tag = "publish", args.legacy_tag
     if not args.command:
         args.command = "start"
     if args.command in ("publish", "abandon", "recover", "refresh"):

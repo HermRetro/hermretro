@@ -35,6 +35,9 @@ class FakeDevice:
     def alive(self) -> bool:
         return self.living
 
+    def still_running(self) -> bool:
+        return self.alive()
+
     def close(self, grace: float = 8.0):
         self.closed, self.living = True, False
 

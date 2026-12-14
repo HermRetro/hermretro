@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.support import git
+
 SCRIPT = Path(__file__).resolve().parents[3] / "tools" / "ci" / "published_baseline.py"
 
 
@@ -21,34 +23,19 @@ class PublishedBaseline(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.git("init", "-q", "-b", "dev")
+        git(self.root, "init", "-q", "-b", "dev")
         self.earlier = self.tag_commit(tag(8))
         self.tag_commit(tag(9))
         self.tag_commit(tag(10))
         self.tag_commit(tag(11) + "-rc.1")
         self.candidate = self.tag_commit(tag(11))
         self.tag_commit(tag(12))
-        self.git("switch", "--detach", self.candidate)
-
-    def git(self, *args: str) -> str:
-        cmd = [
-            "git",
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "commit.gpgsign=false",
-            "-c",
-            "core.hooksPath=/dev/null",
-            *args,
-        ]
-        return subprocess.run(cmd, cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+        git(self.root, "switch", "--detach", self.candidate)
 
     def tag_commit(self, tag: str) -> str:
-        self.git("commit", "--quiet", "--allow-empty", "-m", tag)
-        self.git("tag", "-a", tag, "-m", tag)
-        return self.git("rev-parse", "HEAD")
+        git(self.root, "commit", "--quiet", "--allow-empty", "-m", tag)
+        git(self.root, "tag", "-a", tag, "-m", tag)
+        return git(self.root, "rev-parse", "HEAD")
 
     def select(self, data: object):
         return subprocess.run(

@@ -34,6 +34,9 @@ class BlockedEngine:
     def alive(self):
         return not self.closed
 
+    def still_running(self):
+        return self.alive()
+
     def close(self, grace=None):
         self.closed = True
 
@@ -237,7 +240,6 @@ class Ownership(unittest.TestCase):
             fresh.installer.start_install()
         self.assertEqual(again.exception.code, "WORKER_STILL_RUNNING", "a new broker waits for it too")
         engine.alive = lambda: False
-        engine._group_exists, engine._proc = (lambda: False), object()
         self.assertIs(broker.control({"op": "install_status"})["install"]["worker_left"], False)
         self.assertIsNone(broker.installer.engine)
         broker.control({"op": "shutdown"})
@@ -247,6 +249,23 @@ class Ownership(unittest.TestCase):
         recovery.write_journal({"state": "failed", "code": "WORKER_STILL_RUNNING", "worker_pgid": 2**22 + 12345})
         self.assertFalse(recovery.worker_left(recovery.read_journal()))
         self.assertFalse(recovery.worker_left({"worker_pgid": 1}), "never the init process group")
+
+    def test_engine_process_still_running_checks_process_and_session_group(self):
+        from backend.broker.engine import EngineProcess
+
+        engine = EngineProcess.__new__(EngineProcess)
+        engine._proc = None
+        engine.alive = lambda: True
+        self.assertTrue(engine.still_running())
+        engine.alive = lambda: False
+        self.assertFalse(engine.still_running())
+        engine._proc = object()
+        engine._group_exists = lambda: True
+        self.assertTrue(engine.still_running())
+        engine._group_exists = lambda: False
+        self.assertFalse(engine.still_running())
+        engine._group_exists = mock.Mock(side_effect=OSError("probe failed"))
+        self.assertTrue(engine.still_running())
 
 
 def _answered(answer):

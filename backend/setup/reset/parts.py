@@ -105,7 +105,7 @@ def _log_files() -> list[Path]:
 
 
 def _capture_folders(data: Path) -> list[Path]:
-    # The library's captures/ holds the demo cartridge's (player.demo_captures_root), and only that folder is ours.
+    # The library's captures/ holds the demo cartridge's (backend/player/captures.py demo_captures_root), and only that folder is ours.
     demo = [folder / DEMO_ID for folder in _in_library(CAPTURES) if _real_folder(folder)]
     return [data / host.FRAMES_DIR, *demo, *(root / CAPTURES for root in _own_games())]
 

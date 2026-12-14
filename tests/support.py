@@ -326,7 +326,7 @@ def make_rom(size: int = 32 * 1024, *, colour: bool = True, kind: int = 0x1E, ra
     return bytes(rom)
 
 
-def git(cwd: Path, *args: str) -> str:
+def git(cwd: Path, *args: str, strip: bool = True) -> str:
     import subprocess
 
     environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -336,7 +336,7 @@ def git(cwd: Path, *args: str) -> str:
     result = subprocess.run(
         ["git", *config, *args], cwd=cwd, env=environment, capture_output=True, text=True, check=True
     )
-    return result.stdout.strip()
+    return result.stdout.strip() if strip else result.stdout
 
 
 def make_game_folder(

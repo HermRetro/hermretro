@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.support import commit_all, git
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "dev"))
 
@@ -43,15 +45,15 @@ class Pass(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         base = Path(temp.name)
         self.origin, self.root = base / "origin.git", base / "work"
-        self.git(base, "init", "--quiet", "--bare", str(self.origin))
-        self.git(base, "init", "--quiet", "-b", "dev", str(self.root))
+        git(base, "init", "--quiet", "--bare", str(self.origin))
+        git(base, "init", "--quiet", "-b", "dev", str(self.root))
         shutil.copytree(ROOT / "tools" / "review", self.root / "tools" / "review")
         (self.root / "AGENTS.md").write_text("# guide\n")
         (self.root / ".gitignore").write_text("notes/\n")
         self.commit("start")
-        self.git(self.root, "remote", "add", "origin", str(self.origin))
-        self.git(self.root, "push", "--quiet", "-u", "origin", "dev")
-        self.git(self.root, "checkout", "--quiet", "-b", "feat/thing")
+        git(self.root, "remote", "add", "origin", str(self.origin))
+        git(self.root, "push", "--quiet", "-u", "origin", "dev")
+        git(self.root, "checkout", "--quiet", "-b", "feat/thing")
         self.write("backend/thing.py", "X = 1\n")
         self.push("thing")
         self.body = "## Summary\nA thing.\n\n## Why\nIt was missing.\n\n## Review\nUnder review.\n"
@@ -65,27 +67,20 @@ class Pass(unittest.TestCase):
         for n in range(1, 4):
             self.addCleanup(shutil.rmtree, self.review.checkout(n), True)
 
-    def git(self, cwd: Path, *args: str) -> str:
-        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
-        if done.returncode:
-            raise AssertionError(f"git {' '.join(args)}: {done.stderr}")
-        return done.stdout
-
     def write(self, rel: str, text: str) -> None:
         (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
         (self.root / rel).write_text(text)
 
     def move(self, old: str, new: str) -> None:
         (self.root / new).parent.mkdir(parents=True, exist_ok=True)
-        self.git(self.root, "mv", old, new)
+        git(self.root, "mv", old, new)
 
     def commit(self, message: str) -> None:
-        self.git(self.root, "add", "-A")
-        self.git(self.root, "commit", "--quiet", "-m", message)
+        commit_all(self.root, message)
 
     def push(self, message: str) -> None:
         self.commit(message)
-        self.git(self.root, "push", "--quiet", "-u", "origin", "HEAD")
+        git(self.root, "push", "--quiet", "-u", "origin", "HEAD")
 
     def fake_gh(self, _root, *args: str) -> str:
         if self.gh_fails:
@@ -118,11 +113,11 @@ class Pass(unittest.TestCase):
         self.assertIn("tier standard", self.review.prepare(1))
         brief = (self.review.pass_folder(1) / "brief.md").read_text()
         self.assertNotRegex(brief, r"\{\{\w+\}\}")
-        head = self.git(self.root, "rev-parse", "HEAD").strip()
+        head = git(self.root, "rev-parse", "HEAD")
         self.assertIn(head, brief)
         self.assertIn("> A thing.", brief)
         checkout = self.review.checkout(1)
-        self.assertEqual(self.git(checkout, "rev-parse", "HEAD").strip(), head, "pinned to the pushed head")
+        self.assertEqual(git(checkout, "rev-parse", "HEAD"), head, "pinned to the pushed head")
         (self.review.pass_folder(1) / "findings.md").write_text(
             "## Important: backend/thing.py:1 X is wrong\nhow\n## Nit: backend/thing.py:1 name\n"
         )
@@ -196,21 +191,21 @@ class Pass(unittest.TestCase):
         self.assertIn("No other pass is due", self.review.record(1, "gpt-6.2-sol"))
 
     def on_dev(self, rel: str, text: str) -> None:
-        self.git(self.root, "checkout", "--quiet", "dev")
+        git(self.root, "checkout", "--quiet", "dev")
         self.write(rel, text)
         self.commit(f"dev: {rel}")
-        self.git(self.root, "push", "--quiet", "origin", "dev")
-        self.git(self.root, "checkout", "--quiet", "feat/thing")
+        git(self.root, "push", "--quiet", "origin", "dev")
+        git(self.root, "checkout", "--quiet", "feat/thing")
 
     def merge_dev(self, resolved: dict[str, str] | None = None) -> None:
         """Its conflicts `resolved` as {path: text}."""
-        self.git(self.root, "fetch", "--quiet", "origin")
+        git(self.root, "fetch", "--quiet", "origin")
         merging = subprocess.run(["git", "merge", "--quiet", "--no-edit", "origin/dev"], cwd=self.root)
         if merging.returncode:
             for rel, text in (resolved or {}).items():
                 self.write(rel, text)
             self.commit("merge dev")
-        self.git(self.root, "push", "--quiet", "origin", "HEAD")
+        git(self.root, "push", "--quiet", "origin", "HEAD")
 
     def test_what_a_merge_of_dev_brings_in_needs_no_pass(self):
         self.write("AGENTS.md", "# guide\n\n\nRead the tools.\n")
@@ -389,7 +384,7 @@ class Pass(unittest.TestCase):
         self.review.prepare(1)
         (self.review.pass_folder(1) / "findings.md").write_text("No findings.\n")
         self.review.take(1)
-        head = self.git(self.root, "rev-parse", "HEAD").strip()
+        head = git(self.root, "rev-parse", "HEAD")
         self.gh_fails = True
         with self.assertRaises(review.ReviewError):
             self.review.record(1, "gpt-6.2-sol")
@@ -412,7 +407,7 @@ class Pass(unittest.TestCase):
         self.assertTrue(self.review.checkout(1).exists())
 
     def test_a_light_change_says_so_in_its_review_section(self):
-        self.git(self.root, "rm", "--quiet", "backend/thing.py")
+        git(self.root, "rm", "--quiet", "backend/thing.py")
         self.write("README.md", "# docs\n")
         self.push("docs only")
         self.assertIn("Tier light", self.review.prepare(1))
