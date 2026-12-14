@@ -637,7 +637,11 @@ Tests mirror the code: `tests/backend/<feature>/test_*.py` for each backend feat
 with `node --test`, and in Python what it ships: its scripts, served files and tool contracts), `tests/tools/` for
 `tools/` (one folder per tool folder: `check/`, `ci/`, `dev/`, `engine/`, `py/`, `review/`), `tests/repo/` for repository-wide checks
 (names in lock step, the version, the folder map and file sizes, only listed documents, no personal paths) and
-`tests/acceptance/` for the real-engine run. Each folder is a package, so discovery runs from the root:
+`tests/acceptance/` for the real-engine run. Every backend feature has its folder in `tests/backend/`, and each test
+file there refers to its feature: it imports it, names it in a patch target or a child process's code, or does so
+through a helper module of its own folder; a test of several features sits with the one whose behaviour it asserts,
+and a test of `tests/support.py` itself in `tests/repo/` (`tests/repo/test_tests_mirror.py`). Each folder is a
+package, so discovery runs from the root:
 `python -m unittest discover -s tests -t .`; one file: `python -m unittest tests/backend/broker/test_leases.py`;
 one feature's tests: `python -m unittest discover -s tests/backend/<feature> -t .`. These run with your own home
 folder; only `python tools/check.py unit` gives the suite an empty one (and fails on anything written there), so
@@ -730,7 +734,8 @@ that (it only stops writing `.pyc` files), the fresh, empty `PYTHONPYCACHEPREFIX
 
 ## Moving or splitting tests
 
-A move or split must not lose a test. From the repository root, list every Python test id before and after, then
+A move or split must not lose a test, and a moved module's name changes wherever it is written: `tools/check/impact.py`
+(its focused groups), `tools/check/unit_weights.json` and the READMEs that list it. From the repository root, list every Python test id before and after, then
 compare the two lists (their counts too: `s.countTestCases()` on the same `discover(...)`):
 
 ```sh

@@ -8,6 +8,8 @@ from pathlib import Path
 from ..system.paths import benchmark_dir
 from . import batches, kinds, store
 
+__all__ = ["session_of"]
+
 
 def in_benchmark(path) -> bool:
     """Decided by the folders' identity, not by spelling, so another case on a volume that ignores it, or a link into

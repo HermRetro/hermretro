@@ -295,7 +295,7 @@ class TheTools(SessionCase):
         pins = {"version": "1.0", "package": {"bytes": 1, "url": "https://example.invalid/cli"}}
         with (
             mock.patch.object(provision, "host_target", return_value={"target": "linux-x64"}),
-            mock.patch.object(provision, "_pins", return_value=pins),
+            mock.patch.object(provision, "cli_pins", return_value=pins),
         ):
             ask = {"tool_name": "chromatic_studio_device_cli", "args": {"action": "install"}}
             self.assertIsNone(setup_hooks.approve_device_cli_install(**ask, conversation_id="bench-chat"))

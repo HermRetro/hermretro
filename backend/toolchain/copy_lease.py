@@ -12,6 +12,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+__all__ = ["unused"]
+
 # The environment variable naming the lease's descriptor in the engine's launcher (engine/scripts/start-mcp.mjs).
 DESCRIPTOR_VARIABLE = "HERMRETRO_COPY_LEASE_FD"
 _TRIES = 3  # a lease file removed and made again while a worker waited for it is opened again, this often

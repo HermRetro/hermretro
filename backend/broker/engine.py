@@ -14,7 +14,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from ..system import host as host_os, paths
+from ..system import host_os, paths
 
 PROTOCOL_VERSION = "2024-11-05"
 

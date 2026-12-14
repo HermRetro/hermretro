@@ -37,8 +37,8 @@ def approve_device_cli_install(tool_name=None, args=None, **_kwargs):
         if runs.session_of(ids) is not None:
             return None  # a benchmark run's chat is refused by the tool itself: nothing to approve
         try:
-            host = provision.host_target()
-            pins = provision._pins(host["target"]) if host["target"] else None
+            machine = provision.host_target()
+            pins = provision.cli_pins(machine["target"]) if machine["target"] else None
         except Exception:
             pins = None
         if pins is None:

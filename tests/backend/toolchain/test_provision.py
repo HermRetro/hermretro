@@ -43,7 +43,7 @@ class ProvisionTests(unittest.TestCase):
 
     def test_pins_point_at_modretro_on_the_npm_registry(self):
         for target in provision._RUST_TARGETS:
-            pins = provision._pins(target)
+            pins = provision.cli_pins(target)
             self.assertTrue(pins["package"]["url"].startswith("https://registry.npmjs.org/@modretro/chromatic-cli-"))
             self.assertEqual(len(pins["executable"]["sha256"]), 64)
             self.assertTrue(pins["executable"]["path"].startswith(target + "/bin/chromatic-cli"))
@@ -52,9 +52,9 @@ class ProvisionTests(unittest.TestCase):
         host = provision.host_target()
         if host["target"] is None:
             self.skipTest(host["reason"])
-        size = provision._pins(host["target"])["package"]["bytes"]
+        size = provision.cli_pins(host["target"])["package"]["bytes"]
         with tempfile.TemporaryDirectory() as scratch, throwaway_deps(Path(scratch)):
-            root = provision.cli_root(host["target"], provision._pins(host["target"]))
+            root = provision.cli_root(host["target"], provision.cli_pins(host["target"]))
             before = root.exists(), provision.read_receipt(root)
             with self.assertRaises(provision.ProvisionError) as caught:
                 provision.install_device_cli(True, opener=lambda *a, **k: _Response(b"\0" * size))

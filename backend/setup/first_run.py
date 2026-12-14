@@ -6,7 +6,7 @@ import stat
 from pathlib import Path
 
 from ..hermes import api as hermes_api, host
-from ..system import file_identity, host as host_os, node_discovery, paths
+from ..system import file_identity, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import first_run_store as store, progress, recovery
 from . import maintenance

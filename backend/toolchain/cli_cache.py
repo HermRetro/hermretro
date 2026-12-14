@@ -24,7 +24,7 @@ def choose(node_path: str | None = None) -> Path | None:
     if target is None:
         return None
     try:
-        pins = provision._pins(target)
+        pins = provision.cli_pins(target)
         root = provision.cli_root(target, pins)
         if provision.verified_cli(target, pins):
             return root

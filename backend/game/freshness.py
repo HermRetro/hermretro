@@ -7,7 +7,7 @@ from collections import OrderedDict
 from pathlib import Path
 from threading import Lock
 
-from ..system.host import ignores_case
+from ..system.host_os import ignores_case
 from . import c_sources
 from .project import (
     GAME_FILES,

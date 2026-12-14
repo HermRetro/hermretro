@@ -12,6 +12,8 @@ from ..system.safe_io import remove_tree
 from . import cli_cache, copy_lease, provision
 from .seed import _seed_source
 
+__all__ = ["device_setup", "summary"]
+
 
 def _prepare_runtime() -> None:
     """The provision lock serializes first starts and keeps Setup's removal out until publication."""
@@ -105,4 +107,4 @@ def device_setup() -> dict | None:
         raise provision.ProvisionError("UNSUPPORTED_HOST", host["reason"])
     if cli_cache.choose() is not None:
         return None
-    return provision.device_download(provision._pins(host["target"]))
+    return provision.device_download(provision.cli_pins(host["target"]))

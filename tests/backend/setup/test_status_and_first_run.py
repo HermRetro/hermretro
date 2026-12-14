@@ -11,7 +11,7 @@ from backend.broker import client
 from backend.broker import engine
 from backend.broker import lane
 from backend.hermes import host as hermes_host
-from backend.system import host as host_os
+from backend.system import host_os
 from backend.system import fingerprint, node_discovery, paths
 from backend.toolchain import provision
 from backend.setup.profile import studio_profile
@@ -57,7 +57,7 @@ class NodeIsAskedOnce(unittest.TestCase):
             mock.patch.object(node_discovery, "find_node", return_value=node),
             mock.patch.object(provision.subprocess, "run", return_value=answer) as run,
         ):
-            first, second = provision._node_platform(), provision._node_platform()
+            first, second = provision.node_platform(), provision.node_platform()
         self.assertEqual(first, ("linux", "x64"))
         self.assertEqual(second, first)
         self.assertEqual(run.call_count, 1)
@@ -72,7 +72,7 @@ class NodeArchitecture(unittest.TestCase):
                 "describe",
                 return_value={"system": "darwin", "machine": machine, "rosetta": False, "supported": True},
             ),
-            mock.patch.object(provision, "_node_platform", return_value=node),
+            mock.patch.object(provision, "node_platform", return_value=node),
         ):
             return setup_rpcs._platform_report()
 

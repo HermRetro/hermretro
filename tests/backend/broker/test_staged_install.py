@@ -21,7 +21,7 @@ class StagedInstall(unittest.TestCase):
         self.engine = BlockedEngine()
         self.installer = bare_broker(self.engine).installer
         for name, value in [("free_space", {"enough": True}), ("seed_toolchain_cache", {})]:
-            patch = mock.patch("backend.broker.install.toolchain." + name, return_value=value)
+            patch = mock.patch("backend.broker.toolchain_install.toolchain." + name, return_value=value)
             patch.start()
             self.addCleanup(patch.stop)
         self.addCleanup(self.engine.release.set)
@@ -63,7 +63,7 @@ class StagedInstall(unittest.TestCase):
     def test_verified_compiler_retry_does_not_touch_build(self):
         self.engine.call_tool = mock.Mock(return_value={"structuredContent": {"success": True}})
         record = {"operation": "a" * 16, "build_verified": store.tool_identity(build_only=True)}
-        with mock.patch("backend.broker.install.toolchain.save_first_run"):
+        with mock.patch("backend.broker.toolchain_install.toolchain.save_first_run"):
             self.assertTrue(self.installer.start_install(first_run=record)["play_only"])
         self.assertTrue(self.installer.finished.wait(3))
         self.assertEqual(self.engine.call_tool.call_args.args[1], {"components": ["emulator"]})

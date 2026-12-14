@@ -9,6 +9,8 @@ from pathlib import Path
 
 from ..system import paths
 
+__all__ = ["TERMINAL", "free_space", "read_journal", "recovered", "worker_left"]
+
 
 JOURNAL_NAME = "page-install.json"
 TERMINAL = frozenset({"done", "failed", "cancelled", "interrupted"})

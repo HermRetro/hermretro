@@ -7,12 +7,10 @@ from .bindings import kind_of as started_kind
 from .games import Registry, reset_places
 from .observe import SELECTORS
 from .shelf import public_session
-from .store import RegistryError
 
 __all__ = [
     "BindingError",
     "Registry",
-    "RegistryError",
     "SELECTORS",
     "bindings",
     "public_session",

@@ -15,6 +15,24 @@ from pathlib import Path
 
 from ..system import file_identity, paths, safe_io
 
+__all__ = [
+    "FirstRunError",
+    "build_ready",
+    "deletion_stamp",
+    "fingerprint",
+    "incarnation",
+    "locked",
+    "names",
+    "needs_repair",
+    "new",
+    "provider_decision",
+    "read",
+    "record_path",
+    "required",
+    "save",
+    "tool_identity",
+]
+
 
 def record_path() -> Path:
     return paths.hermretro_home() / "first-run" / "record.json"

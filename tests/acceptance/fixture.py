@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.broker.client import BrokerClient, spawn_broker
-from backend.system import engine_check, fingerprint, host as host_os, node_discovery, paths
+from backend.system import engine_check, fingerprint, host_os, node_discovery, paths
 from tests.support import home_isolation
 
 HANDOFF = 3.0

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from . import store
 
+__all__ = ["RECORD", "read", "write"]
+
 RECORD = "deletions.json"
 VERSION = 1
 MAX_GONE = 10_000

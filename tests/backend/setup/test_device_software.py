@@ -26,7 +26,7 @@ class DeviceSoftware(unittest.TestCase):
         self.assertFalse(answer["hardware_enabled"])
         reviewed = answer["download"]
         self.assertEqual(reviewed["terms"], provision.VENDOR_TERMS_URL)
-        self.assertEqual(reviewed["sha256"], provision._pins("darwin-arm64")["package"]["sha256"])
+        self.assertEqual(reviewed["sha256"], provision.cli_pins("darwin-arm64")["package"]["sha256"])
         with mock.patch.object(provision, "install_device_cli") as install:
             result = self.call({"action": "install", "acceptVendorTerms": True, "reviewed": reviewed})
             install.assert_called_once_with(True, reviewed=reviewed)

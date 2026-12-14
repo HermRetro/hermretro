@@ -17,7 +17,7 @@ from .bindings import session_aliases as session_aliases
 from .observe import SELECTORS as SELECTORS
 from .shelf import public_session as public_session
 from .shelf import ERROR_CHARS as ERROR_CHARS
-from .store import (
+from .registry_store import (
     VERSION as VERSION,
     RegistryError as RegistryError,
     RegistryStore,

@@ -42,7 +42,7 @@ class Refresh(unittest.TestCase):
         paths.DEPS_ROOT.mkdir(parents=True)
         for patcher in (
             mock.patch.object(provision, "host_target", return_value={"target": TARGET, "reason": None}),
-            mock.patch.object(provision, "_pins", return_value=PINS),
+            mock.patch.object(provision, "cli_pins", return_value=PINS),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

@@ -55,7 +55,7 @@ GAMES = (
     "tests.backend.benchmark.test_keep",
 )
 PYTHON = {
-    "skins": ("tests.backend.player.", "tests.backend.library.test_skins"),
+    "skins": ("tests.backend.player.",),
     "backgrounds": ("tests.backend.assets.",),
     "player": ("tests.backend.player.", *GAMES, "tests.engine.", "tests.tools.engine."),
     "device": (
@@ -83,7 +83,7 @@ PYTHON = {
     ),
     "emulator": ("tests.engine.", "tests.tools.engine.", "tests.backend.player.", *GAMES),
     "skills": ("tests.backend.hermes.", *GAMES, "tests.tools.engine."),
-    "page": ("tests.backend.player.", "tests.backend.library.test_skins", "tests.backend.hermes.test_image"),
+    "page": ("tests.backend.player.", "tests.backend.hermes.test_image"),
     "publishing": (*GAMES, "tests.backend.hermes.", "tests.backend.broker."),
 }
 # Input files read directly by tests, outside the import graph.
@@ -274,7 +274,11 @@ def select(root, names, files, focus=None):
     prefixes = ("tests.repo.", *(p for group in areas for p in PYTHON.get(group, ())))
     prefixes += tuple(module for prefix, module in READERS.items() if any(n.startswith(prefix) for n in names))
     if areas & set(FOCUS):
-        prefixes += ("tests.backend.system.", "tests.backend.setup.test_prepared", "tests.backend.setup.test_provision")
+        prefixes += (
+            "tests.backend.system.",
+            "tests.backend.toolchain.test_prepared",
+            "tests.backend.toolchain.test_provision",
+        )
     selected = [m for m in modules if m.startswith(prefixes) or m.replace(".", "/") + ".py" in related]
     if any(m.replace(".", "/") + ".py" in related and not m.startswith("tests.repo.") for m in modules):
         areas.add("unit-tests")

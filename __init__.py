@@ -5,9 +5,9 @@ the broker and engine workers start lazily on the first tool call.
 from __future__ import annotations
 
 # Linux and macOS only. Checked before the rest of the backend is imported (it uses POSIX-only modules), so
-# Windows gets one plain sentence in `hermes plugins list` instead of an import error. backend.system.host is
+# Windows gets one plain sentence in `hermes plugins list` instead of an import error. backend.system.host_os is
 # stdlib-only.
-from .backend.system.host import unsupported_reason
+from .backend.system.host_os import unsupported_reason
 
 _UNSUPPORTED = unsupported_reason()
 

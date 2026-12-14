@@ -234,7 +234,7 @@ class FirstRun(FirstRunFixture):
         start = self.begin()
         broker = bare_broker(None)
         request = {"op": "first_run_install", "session": start["session"], "operation": start["operation"]}
-        with mock.patch("backend.broker.install.threading.Thread.start") as launch:
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
             running = broker.control(request)["install"]
             self.assertEqual(running["run_id"], start["operation"])
             broker.installer.state["state"] = "done"
@@ -270,7 +270,7 @@ class FirstRun(FirstRunFixture):
             store.save(claim)
         broker = bare_broker(None, generation="after-restart")
         request = {"op": "first_run_install", "session": start["session"], "operation": start["operation"]}
-        with mock.patch("backend.broker.install.threading.Thread.start") as launch:
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
             self.assertEqual(broker.control(request)["install"]["state"], "interrupted")
             launch.assert_not_called()
             retried = broker.control({**request, "retry": True})
@@ -354,7 +354,7 @@ class FirstRun(FirstRunFixture):
             store.save(record)
         broker = bare_broker(None)
         broker.installer.state = {"state": "done", "run_id": start["operation"]}
-        with mock.patch("backend.broker.install.threading.Thread.start") as launch:
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
             retried = broker.control(
                 {"op": "first_run_install", "session": start["session"], "operation": start["operation"], "retry": True}
             )
@@ -445,7 +445,7 @@ class FirstRun(FirstRunFixture):
         self.ensure.side_effect = None
         self.ensure.return_value = FakeBrokerClient(broker.control)
         action = {"session": view["session"], "operation": view["operation"]}
-        with mock.patch("backend.broker.install.threading.Thread.start") as launch:
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
             self.assertEqual(self.rpc({"action": "retry_install", **action})["install"]["state"], "running")
             self.assertTrue(store.read()["completed"])
             self.assertEqual(self.rpc({})["state"], "installing")
@@ -473,7 +473,7 @@ class FirstRun(FirstRunFixture):
         args = {"snapshot": self.rpc({})["snapshot"]}
         engine = mock.Mock()
         broker = bare_broker(engine)
-        with mock.patch("backend.broker.install.threading.Thread.start"):
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start"):
             broker.installer.start_install()  # the legacy Setup page
         self.assertEqual(self.verify_through_broker(broker, args)["code"], "INSTALL_IN_PROGRESS")
         self.assertEqual(self.rpc({})["state"], "verify")

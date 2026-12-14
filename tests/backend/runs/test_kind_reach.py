@@ -10,7 +10,7 @@ from backend.hermes import host as hermes_host
 from backend.hermes import tool_args
 from backend.publish.gateway import publish_tools
 from tests.backend.benchmark.test_kinds import MAKERS
-from tests.backend.benchmark.test_sessions import PROFILE, SessionCase
+from tests.backend.runs.test_sessions import PROFILE, SessionCase
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import FakeBrokerClient
 

@@ -29,7 +29,7 @@ class StagedSetup(FirstRunFixture):
         before = store.read()
         space = {"enough": False, "free_bytes": 0, "needed_bytes": 1000000}
         with (
-            mock.patch("backend.broker.install.toolchain.free_space", return_value=space),
+            mock.patch("backend.broker.toolchain_install.toolchain.free_space", return_value=space),
             self.assertRaises(Denied) as refused,
         ):
             installer.first_run_install({**self.args, "retry": True})

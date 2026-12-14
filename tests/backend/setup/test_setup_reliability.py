@@ -25,7 +25,7 @@ class Welcome(FirstRunFixture):
                 "NODE_REQUIRED",
                 mock.patch.object(node_discovery, "find_node", return_value={"ok": False, "required": "22"}),
             ),
-            ("UNSUPPORTED_PLATFORM", mock.patch("backend.system.host.native_arch", return_value="unavailable")),
+            ("UNSUPPORTED_PLATFORM", mock.patch("backend.system.host_os.native_arch", return_value="unavailable")),
         ]:
             with self.subTest(code=code), check:
                 self.assertEqual(self.rpc({})["blocker"]["code"], code)
@@ -120,7 +120,7 @@ class Reopen(FirstRunFixture):
         store.save({**store.read(), "admitted": True})
         self.args = {"session": start["session"], "operation": start["operation"], "retry": True, "automatic": True}
         self.journal = {"state": "running", "broker": "old", "correlated": True, "run_id": start["operation"]}
-        self.launch = self.enterContext(mock.patch("backend.broker.install.threading.Thread.start"))
+        self.launch = self.enterContext(mock.patch("backend.broker.toolchain_install.threading.Thread.start"))
 
     def test_only_one_resumption_even_if_a_second_broker_exits(self):
         recovery.write_journal(self.journal)

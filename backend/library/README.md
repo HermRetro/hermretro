@@ -1,9 +1,9 @@
 # backend/library
 
 The studio's game library. Its root half, which the broker loads, is the registry of games (`games.py`, stored by
-`store.py`), what the broker records of a game's calls and builds (`observe.py`, `build_record.py`), the shelf's
-entries (`shelf.py`) and the Build conversation's binding (`bindings.py`). The Games page, the game tools, jobs, game
-workers and Delete need Hermes and sit in `gateway/`. One game on disk is [game](../game/README.md).
+`registry_store.py`), what the broker records of a game's calls and builds (`observe.py`, `build_record.py`), the
+shelf's entries (`shelf.py`) and the Build conversation's binding (`bindings.py`). The Games page, the game tools, jobs,
+game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [game](../game/README.md).
 
 ## What it adds
 
@@ -36,7 +36,7 @@ workers and Delete need Hermes and sit in `gateway/`. One game on disk is [game]
 ## Front door
 
 The library owns game operations, RPCs, tools and the `library.*` events. `backend.library` exports the registry
-(`Registry`, `RegistryError`, and `reset_places`: the library's thumbnails, saves and update cache, for the factory
+(`Registry`, and `reset_places`: the library's thumbnails, saves and update cache, for the factory
 reset), what the broker observes (`SELECTORS`), the Build binding (`bindings`, with its own `__all__`, `BindingError`,
 `public_session`) and `started_kind` (the kind a New Game or a Benchmark batch starts: `gbdk` with Custom games on).
 `backend.library.gateway` exports what the features above it use: the studio RPC helpers (`answered`,
@@ -156,7 +156,7 @@ describes the library's payloads. For example, changing `library.build_reported`
 - a game in a test: `make_library_game(isolated_home(self), "<name>")` (`tests/support.py`) is ready to present (a
   ROM, a fresh web copy, a complete card); `web=False` gives one with no playable copy, `card=False` one with no card
   (`built=False` drops only the native ROM), and it answers `(game id, root)` either way
-  (`tests/backend/library/test_library_fixture.py`). Pictures for the Assets panel: `add_images(root, count)` writes
+  (`tests/repo/test_library_fixture.py`). Pictures for the Assets panel: `add_images(root, count)` writes
   real PNGs into `<root>/assets/sprites/` (`folder="backgrounds"` etc.), as `tests/backend/assets/test_asset_list_limit.py` does.
 - splitting `gateway/tools.py` past 400 lines: each `<name>_tools.py` holds its schemas, handlers and its own `TOOLS = (Tool(...), ...)`, and `gateway/tools.py` takes them in with `from . import game_tools`. The `TOOLS` order is the order Hermes registers them in: existing tools moved out keep their places (put `*game_tools.TOOLS` where the moved `Tool(...)` entries were: moving `chromatic_game_info` gives `TOOLS = (Tool(PRESENT_TOOL, ...), *game_tools.TOOLS)`), and a new tool goes last. A tool module imports `tool_error` and `tool_project` from `backend/hermes/tool_args.py`; a name a handler still uses is imported in the module that uses it. Patch dependencies in the module that defines the handler (for example, `mock.patch.object(game_tools, "game_card")`).
 - a field in the games RPC answer: `describe` (`backend/library/shelf.py`), the key set pinned by

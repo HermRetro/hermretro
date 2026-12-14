@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.history import snapshots
-from backend.system import host
+from backend.system import host_os
 from tests.support import isolated_home
 
 STABLE_BYTES = b"stable" * 1024
@@ -73,8 +73,8 @@ class SnapshotClones(unittest.TestCase):
             raise error
 
         with (
-            mock.patch.object(host, "LINUX", True),
-            mock.patch.object(host, "MACOS", False),
+            mock.patch.object(host_os, "LINUX", True),
+            mock.patch.object(host_os, "MACOS", False),
             mock.patch.object(fcntl, "ioctl", side_effect=damage_previous) as ioctl,
         ):
             self.assertEqual(self.take(2), {"id": "2", "created": True})
@@ -171,8 +171,8 @@ class SnapshotClones(unittest.TestCase):
                     raise OSError(code, "no space for clone probe")
 
                 with (
-                    mock.patch.object(snapshots, "supports_file_clone", wraps=host.supports_file_clone),
-                    mock.patch.object(host, "clone_file", side_effect=fail_probe) as probe,
+                    mock.patch.object(snapshots, "supports_file_clone", wraps=host_os.supports_file_clone),
+                    mock.patch.object(host_os, "clone_file", side_effect=fail_probe) as probe,
                 ):
                     self.assertEqual(self.take(at), {"id": str(at), "created": True})
                 probe.assert_called_once()
@@ -183,8 +183,8 @@ class SnapshotClones(unittest.TestCase):
         self.edited.write_bytes(NEW_BYTES)
         error = OSError(errno.ENOSPC, "disk full")
         with (
-            mock.patch.object(host, "LINUX", True),
-            mock.patch.object(host, "MACOS", False),
+            mock.patch.object(host_os, "LINUX", True),
+            mock.patch.object(host_os, "MACOS", False),
             mock.patch.object(fcntl, "ioctl", side_effect=error),
         ):
             with self.assertRaises(snapshots.SnapshotError) as failed:

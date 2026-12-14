@@ -4,6 +4,8 @@ run's kind)."""
 
 from __future__ import annotations
 
+__all__ = ["game_kind", "made_in"]
+
 KINDS = ("gbdk", "gbstudio")
 
 

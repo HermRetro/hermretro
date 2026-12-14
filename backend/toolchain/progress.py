@@ -6,7 +6,9 @@ import sys
 import time
 from pathlib import Path
 
-from ..system import host as host_os
+from ..system import host_os
+
+__all__ = ["manifest", "progress", "read_run"]
 
 
 def broker_python() -> str | None:
@@ -25,7 +27,7 @@ def broker_python() -> str | None:
 
 
 # What the engine's managed setup installs for ["build", "emulator"]. Versions are the pins in
-# engine/scripts/dependency-catalog.mjs (tests/backend/setup/test_onboarding.py keeps them in
+# engine/scripts/dependency-catalog.mjs (tests/backend/toolchain/test_progress.py keeps them in
 # step). Sizes were measured on linux-x64; other platforms differ a little, so the page shows them
 # as approximate there.
 MEASURED_ON = "linux-x64"

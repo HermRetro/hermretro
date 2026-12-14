@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
-from backend.system import host as host_os
+from backend.system import host_os
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -33,7 +33,7 @@ def short_base():
 class HostOs(unittest.TestCase):
     def test_boot_identity_is_shared_by_gateway_processes(self):
         other = subprocess.check_output(
-            [sys.executable, "-B", "-c", "from backend.system.host import boot_id; print(boot_id())"],
+            [sys.executable, "-B", "-c", "from backend.system.host_os import boot_id; print(boot_id())"],
             cwd=ROOT,
             text=True,
         ).strip()
@@ -166,11 +166,11 @@ class HostOs(unittest.TestCase):
         from backend.toolchain import provision
 
         with (
-            mock.patch.object(provision, "_node_platform", return_value=("darwin", "x64")),
+            mock.patch.object(provision, "node_platform", return_value=("darwin", "x64")),
             mock.patch.object(host_os, "native_arch", return_value="arm64"),
         ):
             self.assertEqual(provision.host_target()["target"], "darwin-x64")
-        with mock.patch.object(provision, "_node_platform", return_value=("darwin", "arm64")):
+        with mock.patch.object(provision, "node_platform", return_value=("darwin", "arm64")):
             self.assertEqual(provision.host_target()["target"], "darwin-arm64")
 
     def test_architecture_is_the_computers_own_even_under_rosetta(self):
@@ -197,7 +197,7 @@ class HostOs(unittest.TestCase):
             mock.patch.object(host_os, "LINUX", False),
             mock.patch.object(host_os, "MACOS", False),
             mock.patch.object(host_os.sys, "platform", "win32"),
-            mock.patch.dict(sys.modules, {"hermretro_on_windows.backend.system.host": host_os}),
+            mock.patch.dict(sys.modules, {"hermretro_on_windows.backend.system.host_os": host_os}),
         ):
             spec.loader.exec_module(module)
         self.assertNotIn("hermretro_on_windows.backend.hermes.host", sys.modules)
