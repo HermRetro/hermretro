@@ -54,11 +54,24 @@ def node_usable(path: str) -> bool:
     return bool(version and version[0] >= NODE_REQUIRED_MAJOR)
 
 
+def _broker_hermes_root() -> Path | None:
+    """Old gateways pass HERMRETRO_HOME but strip HERMES_HOME. Only trust the installed plugin's own root."""
+    plugin = paths.PLUGIN_ROOT  # resolved, even when the studio profile links to another profile's install
+    if plugin.parent.name != "plugins" or plugin.name != paths.PLUGIN_ID:
+        return None
+    owner = plugin.parent.parent
+    root = owner.parents[1] if owner.parent.name == "profiles" else owner
+    home = paths.hermretro_home()
+    if home.name == paths.PLUGIN_ID and home.parent.resolve() == root:
+        return root
+    return None
+
+
 def broker_node(path: str) -> str:
     """An older gateway may pass x64 Node to a newly installed broker."""
     if not host.MACOS or node_usable(path):
         return path
-    found = find_node()
+    found = find_node(hermes_root=_broker_hermes_root())
     if not found["ok"]:
         raise RuntimeError(f"{node_requirement()} is required but was not found.")
     return found["path"]
@@ -95,7 +108,7 @@ def _installed_node_version(path: str, stamp: tuple[int, ...]) -> tuple[int, ...
     return version
 
 
-def _candidates():
+def _candidates(hermes_root: Path | None):
     override = os.environ.get("HERMRETRO_NODE")
     if override:
         yield override
@@ -107,7 +120,8 @@ def _candidates():
         yield from map(str, sorted(managed.glob("**/bin/node"), reverse=True))
     home = Path.home()
     # Desktop launched from Finder may not have the shell's PATH.
-    for store in dict.fromkeys((paths._hermes_root() / "tools", home / ".hermes" / "tools")):
+    root = hermes_root or paths._hermes_root()
+    for store in dict.fromkeys((root / "tools", home / ".hermes" / "tools")):
         yield from map(str, sorted(store.glob("node-*/bin/node"), reverse=True))
     yield str(home / ".local/bin/node")
     yield "/opt/homebrew/bin/node"
@@ -116,11 +130,11 @@ def _candidates():
     yield from map(str, sorted((home / ".nvm/versions/node").glob("*/bin/node"), reverse=True))
 
 
-def find_node() -> dict:
+def find_node(*, hermes_root: Path | None = None) -> dict:
     """Check the first usable Node before walking the fallback installation directories."""
     seen = set()
     best: dict | None = None
-    for candidate in _candidates():
+    for candidate in _candidates(hermes_root):
         if candidate in seen:
             continue
         seen.add(candidate)

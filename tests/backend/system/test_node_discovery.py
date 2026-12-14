@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.system import node_discovery, paths
+from tests.support import isolated_home
 
 
 def node_script(version):
@@ -12,6 +13,35 @@ def node_script(version):
 
 
 class NodeDiscovery(unittest.TestCase):
+    def test_updated_broker_finds_native_node_only_in_its_own_hermes_store(self):
+        home = isolated_home(self)
+        root = home.base / "custom-hermes"
+        translated = home.base / "bin" / "node"
+        native = root / "tools" / "node-24.1.0-darwin-arm64" / "bin" / "node"
+        for node, script in ((translated, "#!/bin/sh\necho x64 v24.1.0\n"), (native, node_script("v24.1.0"))):
+            node.parent.mkdir(parents=True)
+            node.write_text(script)
+            node.chmod(0o755)
+        # The old gateway forwards the shared data path, but strips HERMES_HOME.
+        env = {"HOME": str(home.base), "HERMRETRO_HOME": str(root / "hermretro"), "PATH": str(translated.parent)}
+        stamp = node_discovery._node_stamp
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.object(paths.hermes_home, "asked", return_value=None),
+            mock.patch.object(node_discovery.host, "MACOS", True),
+            mock.patch.object(
+                node_discovery, "_node_stamp", lambda p: stamp(p) if Path(p) in (translated, native) else None
+            ),
+        ):
+            for owner in (root, root / "profiles" / "work"):
+                with mock.patch.object(paths, "PLUGIN_ROOT", owner / "plugins" / "hermretro"):
+                    self.assertEqual(node_discovery.broker_node(str(translated)), str(native))
+            with (
+                mock.patch.object(paths, "PLUGIN_ROOT", home.base / "other" / "plugins" / "hermretro"),
+                self.assertRaisesRegex(RuntimeError, "arm64"),
+            ):
+                node_discovery.broker_node(str(translated))
+
     def test_mac_skips_translated_node_and_uses_native_node(self):
         with (
             mock.patch.object(node_discovery.host, "MACOS", True),

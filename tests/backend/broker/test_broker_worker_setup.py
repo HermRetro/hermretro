@@ -31,16 +31,15 @@ def executable(path: Path) -> Path:
 
 class StaleWorkerSetup(unittest.TestCase):
     def setUp(self):
-        self.base = Path(tempfile.mkdtemp(prefix="hw-", dir="/tmp")).resolve()  # short: socket paths are capped
-        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
-        self.state = self.base / "run"
-        self.state.mkdir(mode=0o700)
+        home = isolated_home(self)
+        self.base = home.base
+        self.state = home.runtime
         self.old_node = executable(self.base / "node-24.0.0" / "bin" / "node")
         self.new_node = executable(self.base / "node-24.1.0" / "bin" / "node")
         self.found = {"ok": True, "path": str(self.new_node)}
         self.temp_broken = False
         for patch in (
-            mock.patch.dict(os.environ, {"HERMRETRO_HOME": str(self.base / "home"), "TMPDIR": str(self.base)}),
+            mock.patch.dict(os.environ, {"TMPDIR": str(self.base)}),
             mock.patch.object(engine_check, "verify_engine", lambda: {"verified": True}),
             mock.patch.object(node_discovery, "find_node", lambda: self.found),
             mock.patch.object(lifecycle, "RETIRE_RECHECK", 0.05),
@@ -83,14 +82,6 @@ class StaleWorkerSetup(unittest.TestCase):
             self.assertEqual(len(self.started), 1, "the broker of the deleted Node was kept")
             self.assertEqual(connection.hello["node"], str(self.new_node))
         self.assertTrue(old.stopped.wait(5))
-
-    def test_a_gateway_from_before_the_update_can_pass_a_translated_node(self):
-        self.old_node.write_text("#!/bin/sh\necho x64 v24.1.0\n")
-        with mock.patch.object(node_discovery.host, "MACOS", True):
-            self.assertEqual(node_discovery.broker_node(str(self.old_node)), str(self.new_node))
-            self.found = {"ok": False}
-            with self.assertRaisesRegex(RuntimeError, "arm64"):
-                node_discovery.broker_node(str(self.old_node))
 
     def test_an_idle_broker_whose_node_was_replaced_by_x64_is_retired(self):
         with mock.patch.object(node_discovery.host, "MACOS", True):
