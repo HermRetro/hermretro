@@ -1,6 +1,5 @@
 import { Button, Codicon, jsx, jsxs, useState } from '#sdk'
-import { modelName } from '#app/models/names.js'
-import { ProviderMark } from '#app/models/provider-logo.js'
+import { modelName, ProviderMark } from '#areas/models/index.js'
 import { stopHelpers } from '#pages/build/chat/helper-actions.js'
 import { openHelperPanel } from '#pages/build/chat/store.js'
 import { timeOfDay, useNow } from '#shared/ui/time.js'

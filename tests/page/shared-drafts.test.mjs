@@ -8,7 +8,7 @@ registerAliases()
 // --- message-draft ---
 await (async () => {
   const { messageDraft, editMessage, bindDraft } = await import('../../page/pages/build/composer/draft.js')
-  const { restoreWorkspace, workspaceKey } = await import('../../page/app/workspace.js')
+  const { restoreWorkspace, workspaceKey } = await import('../../page/core/workspace.js')
 
   function workspace(name, data = {}) {
     return { workspace: name, storage: { get: key => data[key], set: (key, value) => { data[key] = value } } }
@@ -153,7 +153,7 @@ await (async () => {
 // --- page-new-chat-fails ---
 await (async () => {
   const { scenario } = await import('@hermes/plugin-sdk')
-  const { sendPromptToChat } = await import('#app/chat-insert.js')
+  const { sendPromptToChat } = await import('#core/chat-insert.js')
 
   test('a new chat that fails to open leaves the prompt on the clipboard', async () => {
     const route = { profile: 'hermretro', targetProfile: 'hermretro', connectionId: 'local' }

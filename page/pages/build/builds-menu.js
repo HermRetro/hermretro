@@ -1,5 +1,5 @@
 import { Button, Codicon, jsx, jsxs, Tip, useEffect, useRef, useState } from '#sdk'
-import { AGENT } from '#app/ids.js'
+import { AGENT } from '#core/ids.js'
 import { Elapsed, timeOfDay } from '#shared/ui/time.js'
 import { useDismiss } from '#shared/ui/pop.js'
 import { requestBuildSnapshots, snapshotFor } from './build-snapshots.js'

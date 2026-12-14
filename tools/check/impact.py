@@ -174,7 +174,7 @@ def area(name):
         return "skins"
     if name.startswith(("player/web/", "page/frame/", "page/shared/player/")):
         return "player"
-    if name.startswith(("page/backgrounds/", "page/app/background")):
+    if name.startswith(("page/backgrounds/", "page/core/background.js", "page/app/background-layer.js")):
         return "backgrounds"
     if name in ("README.md", "AGENTS.md", "CONTRIBUTING.md") or (
         name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
@@ -205,7 +205,7 @@ def area(name):
         return "emulator"
     if name.startswith("engine/src/build/"):
         return "compiler"
-    if name.startswith(("page/app/rpc-names.", "page/app/tool-words.")):
+    if name.startswith(("page/core/rpc-names.", "page/core/tool-words.")):
         return "full"
     if name.startswith(("page/", "art/")):
         return "page"

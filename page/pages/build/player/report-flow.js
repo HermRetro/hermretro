@@ -1,7 +1,7 @@
 import { host } from '#sdk'
 import { injectBuildDraft } from '#pages/build/chat/store.js'
 import { attachToBuild } from '#pages/build/composer/composer.js'
-import { saveCapture } from '#app/player/capture.js'
+import { saveCapture } from '#areas/player/index.js'
 
 async function attachFrame({ game, stored, image, text, canUseBackend }) {
   if (!stored || !canUseBackend()) {

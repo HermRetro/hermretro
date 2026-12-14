@@ -15,44 +15,46 @@ import { ART_DATA } from '#shared/art/index.js'
 import { remember, stored } from '#shared/storage.js'
 import { claimLive } from '#shared/player/live.js'
 import { Footer } from '#shared/ui/page.js'
-import { usePageArt } from './art.js'
-import { callStudio, PlayerRouteConfirmed, useBackend } from './backend.js'
+import { usePageArt } from '#core/art.js'
+import { callStudio, PlayerRouteConfirmed, useBackend } from '#core/backend.js'
 import { BackgroundLayer } from './background-layer.js'
-import { lendGo } from './chat-insert.js'
+import { lendGo } from '#core/chat-insert.js'
 import { flagsOn } from './flags.js'
-import { ID } from './ids.js'
+import { ID } from '#core/ids.js'
 import { StudioNav } from './nav.js'
 import { NotRunning } from './not-running.js'
-import { useDraftCatalogVisit } from './models/options.js'
+import { useDraftCatalogVisit } from '#areas/models/index.js'
 import { OptionsMenu } from './options/menu/options-menu.js'
 import { PageView } from './page-view.js'
-import { usePlayerContinuity } from './player/continuity.js'
-import { createBuildPlayerVisit } from './player/inline-visit.js'
-import { PlayerRequestsAllowed, StudioPlayerTarget } from './player/query.js'
-import { PlayerAway, PlayerStage } from './player/stage.js'
-import { useStudioEmulator } from './player/use-studio-emulator.js'
+import {
+  createBuildPlayerVisit,
+  PlayerAway,
+  PlayerRequestsAllowed,
+  PlayerStage,
+  StudioPlayerTarget,
+  usePlayerContinuity,
+  useStudioEmulator
+} from '#areas/player/index.js'
 import { pageById, visiblePages } from './registry.js'
 import { ResetRun } from './reset/reset-run.js'
 import { useReset } from './reset/use-reset.js'
-import { activeVisit, currentRouting, setAmbientStudio } from './routing.js'
+import { activeVisit, currentRouting, setAmbientStudio } from '#core/routing.js'
 import {
+  canDraft,
   computeSteps,
   FirstRunScreen,
+  InstallStatus,
   RepairBanner,
+  SetupDemo,
+  useDeviceSetup,
   useFirstRun,
-  useInstall
-} from './setup/index.js'
-import { useDeviceSetup } from './setup/device-setup.jsx'
-import { SetupDemo } from './setup/first-run/demo.js'
-import { InstallStatus } from './setup/first-run/install-status.js'
-import { canDraft } from './setup/first-run/use-first-run.js'
-import { useInstallVerification } from './setup/use-install-verification.js'
+  useInstall,
+  useInstallVerification
+} from '#areas/setup/index.js'
 import { refreshStudio } from './studio-refresh.js'
-import { workspaceKey } from './workspace.js'
-import { PageStyle } from './style.js'
-import { UpdateCard } from './update/update-card.js'
-import { UpdateDialog } from './update/update-dialog.js'
-import { usePluginUpdate } from './update/use-update.js'
+import { workspaceKey } from '#core/workspace.js'
+import { PageStyle } from '#core/page-style.js'
+import { UpdateCard, UpdateDialog, usePluginUpdate } from '#areas/update/index.js'
 
 function pageVisit(page, visit, workspace, selection = null) {
   const build = page === 'build'

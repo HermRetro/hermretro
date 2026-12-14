@@ -1,5 +1,5 @@
 import { jsx, jsxs } from '#sdk'
-import { RPC_BENCHMARK_RATE } from '#app/rpc.js'
+import { RPC_BENCHMARK_RATE } from '#core/rpc.js'
 import { useStoreChange } from './use-store-change.js'
 
 const STARS = [1, 2, 3, 4, 5]

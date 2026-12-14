@@ -178,7 +178,7 @@ once per session: a setup provider picker (first run's and plugin settings') thr
 shown with (`requestAt` with its route checks, no status discovery), and the studio page once the studio answers
 `status`, with `callStudio` (the backend already chosen: it never changes the route or looks for another profile);
 a setup screen without a picker asks nothing. Whichever asks first answers for the session; a failure, or an older backend without it, is kept for the session as no
-pictures, under a key outside `[ID]` so a refresh or an update does not ask again (`page/app/art.js`). Never raises.
+pictures, under a key outside `[ID]` so a refresh or an update does not ask again (`page/core/art.js`). Never raises.
 
 ```
 { ok: true, cart: "data:image/png;base64,…", logos: { "openai.png": "data:image/png;base64,…", "xai.svg": "data:image/svg+xml;base64,…" } }

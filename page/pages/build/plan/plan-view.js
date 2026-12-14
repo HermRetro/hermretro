@@ -1,5 +1,5 @@
 import { Codicon, createContext, jsx, jsxs } from '#sdk'
-import { AGENT } from '#app/ids.js'
+import { AGENT } from '#core/ids.js'
 
 export const PlanQuiet = createContext(false)
 export const PlanView = createContext({ aside: null, tail: null })

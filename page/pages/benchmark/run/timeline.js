@@ -1,6 +1,6 @@
 import { jsx, jsxs, useQuery } from '#sdk'
-import { ID } from '#app/ids.js'
-import { RPC_BENCHMARK_TIMELINE } from '#app/rpc.js'
+import { ID } from '#core/ids.js'
+import { RPC_BENCHMARK_TIMELINE } from '#core/rpc.js'
 import { stepWords } from '#pages/build/index.js'
 import { count } from '#pages/benchmark/numbers.js'
 

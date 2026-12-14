@@ -32,6 +32,8 @@ export const ALIASES = {
   '#sdk/jsx-runtime': `${SOURCE}/sdk.js`,
   '#sdk': `${SOURCE}/sdk.js`,
   '#app': `${SOURCE}/app`,
+  '#core': `${SOURCE}/core`,
+  '#areas': `${SOURCE}/areas`,
   '#pages': `${SOURCE}/pages`,
   '#shared': `${SOURCE}/shared`,
   '#frame': `${SOURCE}/frame`,

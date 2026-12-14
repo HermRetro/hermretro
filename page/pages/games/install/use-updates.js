@@ -1,8 +1,8 @@
 // The backend checks only the games that are due (never one more often than every 15 minutes) and downloads nothing.
 import { useQuery, useQueryClient } from '#sdk'
-import { callStudioOnly } from '#app/backend.js'
-import { ID } from '#app/ids.js'
-import { RPC_GAME_CHECK_UPDATES } from '#app/rpc.js'
+import { callStudioOnly } from '#core/backend.js'
+import { ID } from '#core/ids.js'
+import { RPC_GAME_CHECK_UPDATES } from '#core/rpc.js'
 
 const HOUR_MS = 3_600_000
 

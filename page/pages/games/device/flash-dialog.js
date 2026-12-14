@@ -1,5 +1,5 @@
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, jsx, jsxs } from '#sdk'
-import { formatBytes } from '#app/format.js'
+import { formatBytes } from '#core/format.js'
 import { Working } from '#shared/ui/working.js'
 import { chooseDevice, closeFlash, confirmFlash, startFlash, useFlash } from './flash.js'
 

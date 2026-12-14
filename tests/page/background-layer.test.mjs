@@ -15,7 +15,7 @@ const { act } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { jsx, jsxs } = await import('react/jsx-runtime')
 const { BACKGROUNDS } = await import('../../page/backgrounds/index.js')
-const { Background } = await import('../../page/app/background.js')
+const { Background } = await import('../../page/core/background.js')
 const { BackgroundLayer } = await import('../../page/app/background-layer.js')
 
 test('every background has a unique id, a start function and its own folder', () => {

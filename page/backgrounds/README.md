@@ -2,7 +2,7 @@
 
 **Shows:** what pages draw behind them. Each background is one folder here with an `index.js` exporting its
 descriptor `{ id, css, start }`; `index.js` lists them, one line each. A page shows one by rendering
-`jsx(Background, { id })` (`#app/background.js`); the shell's layer (`app/background-layer.js`) draws it behind the
+`jsx(Background, { id })` (`#core/background.js`); the shell's layer (`app/background-layer.js`) draws it behind the
 page area, keeps it running when the next page asks for the same one, and keeps it paused while no page does or
 the user chose Blank (the OPTIONS menu's Look tab, `app/look.js`). `BackgroundPreview` starts one in a page-sized box
 scaled down (that tab's preview); it runs only while that preview is shown.

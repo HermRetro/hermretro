@@ -1,7 +1,6 @@
 import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
-import { useVisibleGameImage } from '#app/game-image.js'
-import { AGENT } from '#app/ids.js'
-import { GAME_STATES } from '#app/games/model.js'
+import { GAME_STATES, useVisibleGameImage } from '#areas/games/index.js'
+import { AGENT } from '#core/ids.js'
 
 function SwitcherThumb({ game }) {
   const [ref, image] = useVisibleGameImage(game)

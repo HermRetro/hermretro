@@ -1,6 +1,6 @@
 import { atom } from '#sdk'
-import { restoreStartPlan, setStartPlanListener, START_PLAN } from '#app/models/start-plan.js'
-import { workspaceKey } from '#app/workspace.js'
+import { restoreStartPlan, setStartPlanListener, START_PLAN } from '#areas/models/index.js'
+import { workspaceKey } from '#core/workspace.js'
 import { remember, stored } from '#shared/storage.js'
 
 const drafts = new Map()

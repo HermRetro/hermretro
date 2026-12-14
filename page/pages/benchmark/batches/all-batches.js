@@ -1,5 +1,5 @@
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, jsx, jsxs, useState } from '#sdk'
-import { RPC_BENCHMARK_BATCH_DELETE } from '#app/rpc.js'
+import { RPC_BENCHMARK_BATCH_DELETE } from '#core/rpc.js'
 import { batchTitle } from '#pages/benchmark/numbers.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 import { BatchRow } from './batch-shelf.js'

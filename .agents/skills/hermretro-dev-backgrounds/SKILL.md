@@ -88,7 +88,7 @@ export const STARFIELD = {
 
 ## Show it on a page
 
-Render `jsx(Background, { id: '<id>' })` from `#app/background.js` anywhere in the page's tree (or only in the state
+Render `jsx(Background, { id: '<id>' })` from `#core/background.js` anywhere in the page's tree (or only in the state
 that wants it: Build renders it in New Game). Changing a page's background is changing that id. Pages that ask for
 the same id share one running background; switching between them never restarts it. Content above it should be
 transparent where the background should show.

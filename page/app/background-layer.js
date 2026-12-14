@@ -2,7 +2,7 @@
 // carries on where it was instead of starting again.
 import { jsx, useLayoutEffect, useRef, useState } from '#sdk'
 import { BACKGROUNDS } from '#backgrounds/index.js'
-import { onBackgroundChange, wantedBackground } from './background.js'
+import { onBackgroundChange, wantedBackground } from '#core/background.js'
 import { useLook } from './look.js'
 
 const byId = new Map(BACKGROUNDS.map(background => [background.id, background]))

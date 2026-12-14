@@ -1,7 +1,7 @@
-import { doctorQueryOptions, DOCTOR_QUERY, statusMatchesSelection, STATUS_QUERY } from './backend.js'
-import { ID } from './ids.js'
-import { recoverPlayerOpens } from './player/query.js'
-import { currentRouting, forgetRoute, routeStillPresent, routingVisit } from './routing.js'
+import { doctorQueryOptions, DOCTOR_QUERY, statusMatchesSelection, STATUS_QUERY } from '#core/backend.js'
+import { ID } from '#core/ids.js'
+import { recoverPlayerOpens } from '#areas/player/index.js'
+import { currentRouting, forgetRoute, routeStillPresent, routingVisit } from '#core/routing.js'
 
 const backendQuery = query => [STATUS_QUERY[1], DOCTOR_QUERY[1]].includes(query.queryKey[1])
 

@@ -1,9 +1,6 @@
 import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, jsx, jsxs, useEffect, useMemo, useRef, useState } from '#sdk'
-import { ModelBrowser, useModelBrowse, useModelStars } from '#app/models/browser.js'
-import { connectProvider, starKey } from '#app/models/list.js'
-import { modelName, providerMarks } from '#app/models/names.js'
-import { ProviderMark } from '#app/models/provider-logo.js'
-import { RPC_BENCHMARK_LINEUP_DELETE, RPC_BENCHMARK_LINEUP_SAVE } from '#app/rpc.js'
+import { connectProvider, ModelBrowser, modelName, ProviderMark, providerMarks, starKey, useModelBrowse, useModelStars } from '#areas/models/index.js'
+import { RPC_BENCHMARK_LINEUP_DELETE, RPC_BENCHMARK_LINEUP_SAVE } from '#core/rpc.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 import { SavedMenu } from './menus.js'
 

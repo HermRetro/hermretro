@@ -1,6 +1,6 @@
 import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { OPTION_TABS } from '#app/options/tabs.js'
-import { containTab } from './options-dialog.js'
+import { containTab } from '#shared/ui/options-dialog.js'
 import { footHints, OptionRows } from './option-rows.js'
 
 const TABS_ROW = -1

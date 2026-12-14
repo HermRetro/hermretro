@@ -1,5 +1,5 @@
 import { jsx, jsxs } from '#sdk'
-import { RPC_BENCHMARK_PROMPT_DELETE, RPC_BENCHMARK_PROMPT_SAVE } from '#app/rpc.js'
+import { RPC_BENCHMARK_PROMPT_DELETE, RPC_BENCHMARK_PROMPT_SAVE } from '#core/rpc.js'
 import { SavedMenu } from './menus.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 
