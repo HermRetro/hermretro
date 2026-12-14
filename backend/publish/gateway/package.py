@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from ...install import install_check, install_git
-from ...game import descriptors, file_sha256, game_card, game_project_file, layout, release
+from ...game import descriptors, file_sha256, game_card, game_files, game_project_file, layout, layout_check, release
 from . import publish_copy, publish_ready, publish_scan
 
 
@@ -76,7 +76,7 @@ def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | N
             problems.extend(why)
     else:
         result["rom"] = relative
-    for item in layout.check(copy)["problems"]:
+    for item in layout_check.check(copy)["problems"]:
         if not source and item["code"] == "NO_SOURCE":
             continue
         if not written and item["code"] == "NOT_LAID_OUT":
@@ -91,7 +91,7 @@ def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | N
     metadata.extend(publish_ready.licence_problems(copy, card))
     if written:
         problems.extend(publish_ready.readme_problems(copy))
-    elif layout.replaceable(copy / "README.md"):
+    elif game_files.replaceable(copy / "README.md"):
         # A starter README describes a different game and references template files outside the project.
         (copy / "README.md").unlink(missing_ok=True)
     if card:
@@ -99,7 +99,7 @@ def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | N
         if why:
             for field in ("rom", "romSha256", "builtWith"):
                 card.pop(field, None)
-        layout.write_text(copy / "game.json", game_card.card_text(card))
+        game_files.write_text(copy / "game.json", game_card.card_text(card))
     names = release.files(copy, source=source)
     for name in names:
         if not name.isprintable() or "\\" in name:
@@ -117,7 +117,7 @@ def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | N
     result["warnings"].extend(
         scan["warnings"] + publish_ready.readme_links(copy, names) + publish_ready.unused_assets(copy, names)
     )
-    result["warnings"].extend(layout.check(root)["warnings"])
+    result["warnings"].extend(layout_check.check(root)["warnings"])
     if written and not problems and not why:
         problems.extend(publish_ready.installable(copy, source=source))
     return result

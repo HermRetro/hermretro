@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host
-from backend.game import freshness, game_card, project
+from backend.game import build_output, freshness, game_card
 from backend.library import games, shelf
 from backend.library.gateway import rpcs
 from tests.support import FakeBrokerClient, isolated_home, make_project
@@ -175,14 +175,14 @@ class RegistryReads(unittest.TestCase):
         unreadable.touch()
         now = rom.stat().st_mtime + 10
         os.utime(unreadable, (now, now))
-        file_sha256 = project.file_sha256
+        file_sha256 = build_output.file_sha256
 
         def sha256(path):
             if path == unreadable:
                 raise PermissionError("cannot read this ROM")
             return file_sha256(path)
 
-        with mock.patch.object(project, "file_sha256", sha256):
+        with mock.patch.object(build_output, "file_sha256", sha256):
             answer = self.status({"id": identifier})
             games_on_shelf = {game["id"]: game for game in self.registry.library()}
         self.assertTrue(answer["ok"], answer)
@@ -243,9 +243,9 @@ class RegistryReads(unittest.TestCase):
     def test_status_only_reads_the_requested_game_and_keeps_its_chat_route(self):
         self.registry.upsert(str(self.second))
         self.registry.bind(self.game, "stored-first", host.profile_identity())
-        real_artifacts = project.build_artifacts
+        real_artifacts = build_output.build_artifacts
         with (
-            mock.patch.object(project, "build_artifacts", wraps=real_artifacts) as artifacts,
+            mock.patch.object(build_output, "build_artifacts", wraps=real_artifacts) as artifacts,
             mock.patch.object(freshness, "sources_newer_than", side_effect=AssertionError("source walk")),
             mock.patch.object(game_card, "public", side_effect=AssertionError("card read")),
             mock.patch.object(shelf, "describe", side_effect=AssertionError("shelf description")),

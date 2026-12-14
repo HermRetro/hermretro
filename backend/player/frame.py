@@ -10,6 +10,7 @@ from html import escape
 from pathlib import Path
 
 from .. import game
+from ..game import build_output
 from ..system import paths
 from . import skins
 from .assets import annotation_bytes, version_web_assets
@@ -196,7 +197,7 @@ def game_build(root: Path, direct: dict | None = None, *, previous: dict | None 
     if not game.project.has_web_export(root):
         raise PlayerError("This game has no playable web build yet.")
     try:
-        with game.project.web_export_metadata(
+        with build_output.web_export_metadata(
             root, previous=previous["legacyMetadata"] if previous is not None else None
         ) as (
             rom,

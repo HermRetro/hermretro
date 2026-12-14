@@ -1,6 +1,6 @@
 import unittest
 
-from backend.game import game_card, layout, release
+from backend.game import game_card, game_files, layout, release
 from tests.support import isolated_home, make_project
 
 REPO = "https://example.invalid/space-game"
@@ -97,7 +97,7 @@ class Release(unittest.TestCase):
         self.assertEqual(release.installed(self.root), record)
         self.assertNotIn(".hermretro/install.json", release.files(self.root, source=True))
         self.assertIs(release.local_edits(self.root), False)
-        (self.root / "README.md").write_text(f"{layout.MARKERS[0]}\n# Renamed\n")  # one an older hermretro made
+        (self.root / "README.md").write_text(f"{game_files.MARKERS[0]}\n# Renamed\n")  # one an older hermretro made
         self.assertIs(release.local_edits(self.root), False)
         (self.root / "project" / "scene.gbsres").write_text('{"edited": true}')
         self.assertIs(release.local_edits(self.root), True)

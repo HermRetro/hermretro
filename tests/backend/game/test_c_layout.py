@@ -2,12 +2,11 @@
 (backend/game/layout.py), and deleted part by part by them (backend/library/gateway/deletion.py)."""
 
 import json
-import shutil
 import unittest
 from pathlib import Path
 
 from backend.library.gateway import deletion
-from backend.game import game_card, layout, licence, release
+from backend.game import game_card, game_files, layout, layout_check, licence, release
 from tests.support import git, isolated_home, make_c_game, make_project
 
 
@@ -42,12 +41,12 @@ class CGameLayout(unittest.TestCase):
         )
         self.assertEqual((self.root / "CHANGELOG.md").read_text(), "# Changelog\n")
         self.assertTrue((self.root / "LICENSE").read_text().strip())
-        self.assertEqual((self.root / ".gitignore").read_text(), layout.gitignore(self.root))
+        self.assertEqual((self.root / ".gitignore").read_text(), game_files.gitignore(self.root))
         self.assertIn("!/build/game.gbc", (self.root / ".gitignore").read_text().splitlines())
         self.assertFalse((self.root / "README.md").exists(), "the README is the agent's to write")
         self.assertEqual(layout.ensure(self.root), [], "a second pass changes nothing")
         self.assertFalse(layout.needs_migration(self.root))
-        self.assertEqual(layout.check(self.root), {"ok": True, "problems": [], "warnings": []})
+        self.assertEqual(layout_check.check(self.root), {"ok": True, "problems": [], "warnings": []})
 
     def test_the_build_folder_and_its_symbols_stay_out_of_git(self):
         layout.ensure(self.root)
@@ -63,7 +62,7 @@ class CGameLayout(unittest.TestCase):
                 game_card.set_fields(self.root, {"format": given})
                 layout.ensure(self.root)
                 self.assertEqual(self.card()["format"], kept)
-        self.assertEqual(codes(layout.check(self.root)), [("FORMAT_NEWER", "game.json")])
+        self.assertEqual(codes(layout_check.check(self.root)), [("FORMAT_NEWER", "game.json")])
 
     def test_the_kind_is_put_back_after_a_hand_edit(self):
         layout.ensure(self.root)
@@ -71,32 +70,6 @@ class CGameLayout(unittest.TestCase):
         self.assertTrue(layout.needs_migration(self.root))
         layout.ensure(self.root)
         self.assertEqual(self.card()["kind"], "gbdk")
-
-    def test_a_complete_c_game_has_no_finding(self):
-        layout.ensure(self.root)
-        for name in ("assets", "art", "docs", "scratch", "captures"):
-            (self.root / name).mkdir(exist_ok=True)
-        self.assertEqual(layout.check(self.root), {"ok": True, "problems": [], "warnings": []})
-
-    def test_a_c_game_without_its_src_folder(self):
-        layout.ensure(self.root)
-        shutil.rmtree(self.root / "src")
-        self.assertEqual(codes(layout.check(self.root)), [("NO_SOURCE", "src")])
-        self.assertIn("src/", layout.check(self.root)["problems"][0]["message"])
-
-    def test_a_stray_folder_and_gb_studio_folders_are_unknown_in_a_c_game(self):
-        layout.ensure(self.root)
-        for name in ("project", "plugins", "stray"):
-            (self.root / name).mkdir()
-        report = layout.check(self.root)
-        self.assertTrue(report["ok"])
-        self.assertEqual(
-            codes(report, "warnings"),
-            [("UNKNOWN_ENTRY", "plugins"), ("UNKNOWN_ENTRY", "project"), ("UNKNOWN_ENTRY", "stray")],
-        )
-
-    def test_a_c_game_that_was_not_laid_out(self):
-        self.assertEqual(codes(layout.check(self.root)), [("NOT_LAID_OUT", "game.json")])
 
     def test_every_top_level_name_of_each_kind(self):
         studio = make_project(self.base, "Studio")

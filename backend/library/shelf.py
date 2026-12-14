@@ -7,10 +7,12 @@ from typing import NamedTuple
 
 from ..system import paths
 from ..game import (
+    build_output,
     direct_play,
     freshness,
     game_card,
     layout,
+    layout_check,
     ownership,
     play,
     project,
@@ -66,7 +68,7 @@ def last_build(entry: dict) -> dict:
 def artifacts_for(
     root: Path, last: dict, *, require_web_rom: bool = False, shelf_listing: bool = False
 ) -> tuple[dict, float | None]:
-    """The game's ROM and what its player plays (``project.build_artifacts``), and when it was built. A game the
+    """The game's ROM and what its player plays (``build_output.build_artifacts``), and when it was built. A game the
     player's shell plays (installed from a link, or kept from one) has only the ROM the shell plays (``play``), never
     another file found in ``build/``: none when that ROM changed or is gone."""
     if play.plays_in_shell(root):
@@ -85,7 +87,7 @@ def artifacts_for(
             "webExport": True,
             "web": {"sha256": direct["romSha256"], "buildId": direct["identity"], "builtAt": int(built)},
         }, built
-    return project.build_artifacts(root, last, require_web_rom=require_web_rom)
+    return build_output.build_artifacts(root, last, require_web_rom=require_web_rom)
 
 
 def build_state(root: Path, last: dict, artifacts: dict, built: float | None, *, walk: bool = True) -> str:
@@ -187,7 +189,7 @@ def describe(
         "kind": project.project_kind(root),
         **image,
         "card": card,
-        "layout": layout.check(root),
+        "layout": layout_check.check(root),
         "install": installed_from(root, summary=summary),
         "displayTitle": (card or {}).get("title") or game["title"],
         "deviceOp": device_op(root),

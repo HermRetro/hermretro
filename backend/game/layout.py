@@ -2,22 +2,26 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
 import json
-import os
 import re
 import uuid
 from pathlib import Path
-from stat import S_ISREG
 
 from ..system import paths
-from . import game_card, licence, organization, shelf_reads
+from . import game_card, licence, shelf_reads
+from .game_files import (
+    _ignore_scratch,
+    _needs_ignore_migration,
+    _template_files,
+    _template_text,
+    gitignore,
+    replaceable,
+    write_text,
+)
 from .organization import finding as finding
 from .project import (
-    C_PROJECT_FILE,
     GAME_FILES,
     ROM_STEM,
-    json_object,
     canonical_rom,
     file_sha256,
     game_kind,
@@ -41,7 +45,6 @@ __all__ = [
     "SLOT_FILE",
     "STATE_DIR",
     "VERSION_PATTERN",
-    "check",
     "ensure",
     "finding",
     "game_identity",
@@ -52,21 +55,16 @@ __all__ = [
     "needs_migration",
     "new_identity",
     "project_title",
-    "replaceable",
     "same",
     "source_folders",
     "state",
     "write_state",
-    "write_text",
 ]
 
 # A GB Studio game's source: the folders below and its .gbsproj.
 SOURCE_FOLDERS = ("project", "assets", "plugins", "art")
 # A C game's source: the folders below and its gbdk.json.
 C_SOURCE_FOLDERS = ("src", "assets", "art")
-# Folders hermretro, the engine and the agent write that stay on this machine (docs/ holds the agent's plans,
-# scratch/ its helper scripts and working files).
-LOCAL_FOLDERS = ("build", "captures", "save-states", "artifacts", "node_modules", "docs", "scratch", ".hermretro")
 GAME_ROMS = (ROM_STEM + ".gbc", ROM_STEM + ".gb")
 # Each ROM's symbols, which belong to it alone (a C build writes them beside the ROM).
 DEBUG_FOLDERS = tuple(rom + ".debug" for rom in GAME_ROMS)
@@ -93,12 +91,7 @@ FIRST_FORMAT = {"gbstudio": 1, "gbdk": 2}
 MANAGED_FIELDS = ("format", "kind", "romSha256", "builtWith")
 VERSION_PATTERN = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
-# The first line of every file ensure writes and may rewrite; a file without it is left as it is.
-GENERATED = "made by hermretro from game.json; edits here are replaced"
 CHANGELOG_HEAD = "# Changelog\n"
-# The exact first lines of the files ensure wrote: the README's (an older hermretro made the README from the card; a
-# README that still starts so is one nobody wrote, so an install's fingerprint leaves it out) and the .gitignore's.
-MARKERS = (f"<!-- {GENERATED} -->", f"# {GENERATED}")
 
 
 def source_folders(root: Path) -> tuple[str, ...]:
@@ -207,21 +200,6 @@ def needs_migration(root: Path) -> bool:
         or _needs_ignore_migration(root)
         or _licence_to_write(root, card) is not None
     )
-
-
-def _needs_ignore_migration(root: Path) -> bool:
-    path = root / ".gitignore"
-    if path.is_symlink():
-        return False
-    try:
-        text = shelf_reads.read_text(path)
-    except FileNotFoundError:
-        return True
-    except (OSError, ValueError):
-        return False
-    if text.split("\n", 1)[0] in MARKERS:
-        return text != gitignore(root)
-    return not _ignores_scratch(text)
 
 
 @game_card.locked
@@ -354,146 +332,3 @@ def _write_licence(root: Path, card: dict, installing: bool) -> bool:
     kept = [item for item in _licence_records(root) if item != written][-(MAX_LICENCE_RECORDS - 1) :]
     write_state(root, LICENCE_FILE, {"sha256": [*kept, written]})
     return True
-
-
-def _ignore_scratch(path: Path) -> bool:
-    """Add ``/scratch/`` to a ``.gitignore`` of the user's own that has no line for ``scratch`` (a link or an unreadable
-    file is left alone). Returns whether it wrote."""
-    if path.is_symlink():
-        return False
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return False
-    if _ignores_scratch(text):
-        return False
-    return write_text(path, text + ("\n" if text and not text.endswith("\n") else "") + "/scratch/\n")
-
-
-def _ignores_scratch(text: str) -> bool:
-    return any(line.strip().lstrip("!").strip("/") == "scratch" for line in text.splitlines())
-
-
-def replaceable(path: Path) -> bool:
-    """Whether ``path`` holds nothing anyone wrote for this game: it is missing, hermretro made it (its first line is
-    a marker), or it is the README a template project starts with. Ensure rewrites such a ``.gitignore``; an
-    install's fingerprint leaves out such a README and ``.gitignore``; a publish needs a README that is not one."""
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return True
-    except (OSError, ValueError):
-        return False
-    return text.split("\n", 1)[0] in MARKERS or (path.name == "README.md" and text in _template_files("README.md"))
-
-
-@lru_cache(maxsize=8)
-def _cached_template_files(engine_root: str, name: str) -> frozenset[str]:
-    texts = set()
-    for template_file in (Path(engine_root) / "examples").glob(f"*/{name}"):
-        try:
-            texts.add(template_file.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n"))
-        except OSError:
-            continue
-    return frozenset(texts)
-
-
-def _template_files(name: str) -> frozenset[str]:
-    """The ``name`` files (``README.md``, ``LICENSE``) of the engine's project templates, which every new game starts
-    with."""
-    return _cached_template_files(str(paths.ENGINE_ROOT), name)
-
-
-def _template_text(path: Path, info: os.stat_result | None = None) -> str | None:
-    info = path.stat() if info is None else info
-    if not S_ISREG(info.st_mode) or info.st_size > 64 * 1024:
-        return None
-    try:
-        return shelf_reads.read_text(path, info)
-    except ValueError:
-        return None
-
-
-def write_text(path: Path, text: str) -> bool:
-    try:
-        if path.read_text(encoding="utf-8") == text:
-            return False
-    except (OSError, ValueError):
-        pass
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
-    replaced = False
-    try:
-        temporary.write_text(text, encoding="utf-8")
-        os.replace(temporary, path)
-        replaced = True
-    finally:
-        if not replaced:
-            temporary.unlink(missing_ok=True)
-    return True
-
-
-def gitignore(root: Path) -> str:
-    rom = canonical_rom(Path(root))
-    lines = [f"# {GENERATED}", f"/{STATE_DIR}/", "/build/*", f"!/{rom}"]
-    lines += [f"/{folder}/" for folder in LOCAL_FOLDERS if folder not in ("build", STATE_DIR)]
-    return "\n".join(lines) + "\n"
-
-
-def check(root: Path) -> dict:
-    """A problem stops the game from being shown or published until it is fixed; a warning does not (what it names
-    stays on this machine)."""
-    root = Path(root)
-    problems, warnings = [], []
-    card = game_card.load(root)
-    descriptor = game_project_file(root)
-    if descriptor is None and not card:
-        problems.append(_finding("NO_PROJECT", "", "The game has no project file (a .gbsproj or a gbdk.json)."))
-    elif descriptor is None and not (root / game_rom(root)).is_file():
-        problems.append(_finding("NO_ROM", game_rom(root), "The game has neither its project nor its ROM."))
-    elif descriptor is not None and (missing := _missing_source(root, descriptor)):
-        problems.append(_finding("NO_SOURCE", missing, f"The game's {missing}/ folder is missing."))
-    identifier = game_identity(root)
-    if (root / game_card.CARD_FILE).exists() and not card:
-        problems.append(_finding("CARD_UNREADABLE", game_card.CARD_FILE, "game.json cannot be read."))
-    elif card and identifier and card.get("id") != identifier:
-        problems.append(_finding("ID_CHANGED", game_card.CARD_FILE, "game.json's id is not this game's id."))
-    elif descriptor is not None and not (
-        identifier and card.get("rom") == canonical_rom(root) and VERSION_PATTERN.match(str(card.get("gameVersion")))
-    ):
-        problems.append(_finding("NOT_LAID_OUT", game_card.CARD_FILE, "The game folder could not be given its layout."))
-    newer = card_format(card)
-    if newer is not None and newer > FORMAT_VERSION:
-        problems.append(
-            _finding(
-                "FORMAT_NEWER",
-                game_card.CARD_FILE,
-                f"The game is format {newer}; this hermretro reads up to {FORMAT_VERSION}.",
-            )
-        )
-    try:
-        entries = sorted(os.listdir(root))
-    except OSError:
-        entries = []
-    sources = (
-        C_SOURCE_FOLDERS
-        if (descriptor is not None and descriptor.name.lower() == C_PROJECT_FILE)
-        else source_folders(root)
-    )
-    descriptor_name = descriptor.name if descriptor is not None else None
-    for name in entries:
-        if name not in GAME_FILES and name not in sources and name != descriptor_name and name not in LOCAL_FOLDERS:
-            warnings.append(_finding("UNKNOWN_ENTRY", name, f"{name} is not part of the game layout; it stays local."))
-    if descriptor is not None:
-        warnings += organization.check(root)  # how its art/ is organized
-    return {"ok": not problems, "problems": problems, "warnings": warnings}
-
-
-def _missing_source(root: Path, descriptor: Path) -> str | None:
-    """The source folder a game's project cannot do without, when it is missing: a C game's ``src``, a GB Studio
-    game's ``project`` (an older single-file ``.gbsproj`` holds its scenes itself)."""
-    if descriptor.name.lower() == C_PROJECT_FILE:
-        return None if (root / "src").is_dir() else "src"
-    return None if (root / "project").is_dir() or "scenes" in json_object(descriptor) else "project"
-
-
-_finding = finding

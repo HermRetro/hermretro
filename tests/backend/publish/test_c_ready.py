@@ -6,7 +6,7 @@ import shutil
 import unittest
 from pathlib import Path
 
-from backend.game import cartridge, game_card, layout, release
+from backend.game import cartridge, game_card, layout, layout_check, release
 from backend.library import build_record
 from backend.game.freshness import source_digest
 from backend.game.project import file_sha256
@@ -79,7 +79,7 @@ class CReady(unittest.TestCase):
         self.assertLessEqual(set(files), {item["path"] for item in ready["manifest"]})
 
         (self.root / "art/grid/Bad Name.txt").write_bytes(b"missing newline")
-        self.assertEqual(codes(layout.check(self.root)["warnings"]), ["ART_NAME", "ART_FORMAT"])
+        self.assertEqual(codes(layout_check.check(self.root)["warnings"]), ["ART_NAME", "ART_FORMAT"])
 
     def test_its_publish_holds_its_kinds_files_and_nothing_local(self):
         for name in (

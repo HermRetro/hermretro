@@ -12,7 +12,7 @@ import re
 import stat
 from pathlib import Path
 
-from ..game import project
+from ..game import build_output, project
 
 # Where the engine puts a recording whose run names no outputPath.
 RECORDINGS = Path("artifacts", "playtests")
@@ -132,7 +132,7 @@ def find_recording(root: Path, value: str, field: str = "finishRun") -> tuple[Pa
 
 
 def current_rom(root: Path, field: str = "finishRun") -> tuple[Path | None, str | None, str | None]:
-    game = project.newest_rom(root)
+    game = build_output.newest_rom(root)
     if game is None:
         return None, None, f"{field}: this game has no ROM in build/ to check the recording against."
     try:

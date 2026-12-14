@@ -140,7 +140,7 @@ built game as changed. Unknown keys are kept (later fields need no migration).
   replaced; an installed game's `LICENSE` is its author's and a `LICENSE` of the user's own is kept, and an update never carries the
   record). `format`, `kind`, `romSha256`, `builtWith` and that `LICENSE` never count as an edit of an installed game.
 - **The README** is the agent's: hermretro never writes it. A README that still starts with the marker an older
-  hermretro wrote, or is a template project's, counts as none (`layout.replaceable`; an install's fingerprint leaves it
+  hermretro wrote, or is a template project's, counts as none (`game_files.replaceable`; an install's fingerprint leaves it
   out).
 - **Publishing** (`package.prepare(root, copy, entry, source, written)` → a manifest, problems, warnings and
   the included ROM path when available). Source checks the project layout. Game only checks the current build
@@ -205,7 +205,7 @@ One entry of the `games` RPC's `games[]` (`describe` in `backend/library/shelf.p
 | deviceOp | Its newest page flash (`RECORD`, [Install on Chromatic](installed-games.md#install-on-chromatic)), or null |
 | webExport, web | Whether the player is available from a direct build, an installed ROM or a web export; its ROM `{ sha256, builtAt }`, plus `buildId` for direct builds, or null |
 | thumb, cover | A data URL for the shelf (the cover, else the captured title screen, else null); whether it is the cover |
-| layout | `layout.check()` (`backend/game/layout.py`): `{ ok, problems, warnings }`, each `{ code, path, message }`; a problem blocks presenting; a warning names what stays local (`UNKNOWN_ENTRY`) or what in `art/` is out of place (`ART_*`) |
+| layout | `layout_check.check()` (`backend/game/layout_check.py`): `{ ok, problems, warnings }`, each `{ code, path, message }`; a problem blocks presenting; a warning names what stays local (`UNKNOWN_ENTRY`) or what in `art/` is out of place (`ART_*`) |
 | duplicateId | `shelf.mark_duplicates()`: an array of the absolute paths of the other library folders whose game has this one's id (`.hermretro/identity.json`; one folder reached two ways counts once), or null; the card shows a Same id tag naming them |
 | install | `shelf.installed_from()`: for a game installed from a link, `source` (its canonical repository and folder), `url`, `ref` (its branch), `commit` (installed), `mode` (`game` or `game+source`), `rom` (the ROM the install checked, relative; a game alone's `rom` above is that file), `installedAt` (seconds), `edited` (its files changed since), `update` (`{ available, version, remoteVersion }` from the update check's cache, null when it cannot be read), `previous` (`{ version, commit, mode, playable }` of the version Go back restores, or null) and `repair` (its checked ROM is missing: Reinstall); null for a game made here. On disk, `.hermretro/install.json`: [Installing a game from a link](../../../../backend/install/README.md#installing-a-game-from-a-link) |
 | version | The card's `gameVersion` (`1.2.3`), or null |

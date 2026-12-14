@@ -9,7 +9,7 @@ import unittest
 
 from backend import game
 from backend.broker.broker import Denied, Lane, game_rom_arguments
-from backend.game import layout, project, release
+from backend.game import layout_check, project, release
 from backend.library import games
 from backend.install import install_check
 from backend.publish.gateway import publish_copy
@@ -114,7 +114,7 @@ class OneRule(unittest.TestCase):
                 self.assertEqual(self.selected(root, f"chat-{index}"), str(chosen) if selectable else "REFUSED")
                 for name in entries:
                     self.assertEqual(self.builds_from(root, name), name == expected, name)
-                codes = [problem["code"] for problem in layout.check(root)["problems"]]
+                codes = [problem["code"] for problem in layout_check.check(root)["problems"]]
                 self.assertEqual("NO_PROJECT" in codes, expected is None, codes)
                 for card, taken in zip((GB_CARD, C_CARD), inferred, strict=True):
                     self.assertEqual(self.installed(root, entries, None, card), taken, card)

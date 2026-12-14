@@ -14,7 +14,7 @@ from urllib.parse import unquote
 
 from ...build import pipeline
 from ...install import install_check, install_git
-from ...game import cartridge, descriptors, game_card, layout, licence, project, release
+from ...game import cartridge, descriptors, game_card, game_files, layout, licence, project, release
 from ...game import game_project_file
 from ...game import file_sha256
 
@@ -43,7 +43,7 @@ def readme_problems(root: Path) -> list[dict]:
     asks for it: installing, updating and presenting a game never do."""
     path = root / "README.md"
     try:
-        written = "README.md" in release.files(root, source=False) and not layout.replaceable(path)
+        written = "README.md" in release.files(root, source=False) and not game_files.replaceable(path)
         written = written and bool(path.read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
         written = False
