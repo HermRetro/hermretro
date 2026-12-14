@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32707050,
+ "total_bytes": 32708131,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "f199355e7fb2b02b858a4e781b92ad2c88dd03d3a7b91cf71f9ebef00f610fab",
+ "aggregate_sha256": "a65112b99d225ae57e5245f4e248467b9c4cfea50cb52b25717d11d08ac2cca3",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1882664,
+   "size": 1882817,
    "mode": "0o644",
-   "sha256": "15202f0cd67333e0a2d0007462d36e003479261520bf49a3c8d63afbf6b5aa46"
+   "sha256": "fea1add11c62d92f7b2858515838e616e4cb1c605dbf93d7dc4725b08f054ebe"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1240,9 +1240,9 @@
   {
    "path": "src/device/native-capture-view.js",
    "type": "file",
-   "size": 15970,
+   "size": 16408,
    "mode": "0o644",
-   "sha256": "0896065870c6439cd617a478a6b0de60ec2214c65b85841acb0ef9bfb95a9124"
+   "sha256": "25e4df052c752806956bdf5661d3be8ece1abf0821c1cc80c38d954a10d9d044"
   },
   {
    "path": "src/device/native-device-capture.js",
@@ -1366,16 +1366,16 @@
   {
    "path": "src/device-capture/native-client-view.js",
    "type": "file",
-   "size": 8664,
+   "size": 9011,
    "mode": "0o644",
-   "sha256": "ce81cac082949997453068a4d45b3ae95964696b75b6db30d3a841b2c85a41bf"
+   "sha256": "3c4b31749098f7ed547cbaf73ff136e60edefc967e2a3b81f8f6ec0184f928ea"
   },
   {
    "path": "src/device-capture/native-client.js",
    "type": "file",
-   "size": 19681,
+   "size": 19824,
    "mode": "0o644",
-   "sha256": "bcee5b6b080c2a39ddc4d46e38157ff5c45ca141f2bda8a7d97492fd7d622259"
+   "sha256": "49fdf5981fd4a9fe7d1f7fc4e4ca6457397a96628ebce21b4aff0171ec38e57f"
   },
   {
    "path": "src/device-capture/native-entry.js",

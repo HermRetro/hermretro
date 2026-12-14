@@ -26,9 +26,9 @@ class HardwareOff(shared.Base):
         self.assertTrue(self.call("chat", "session_status")["ok"])
         engine = self.broker.lanes.by_owner[(host.profile_identity(), "chat")].engine
         with mock.patch("backend.toolchain.recorder.available", return_value=True):
-            self.refused(
-                "RECORDER_RESTART_REQUIRED", "chat", "device_capture", {"action": "open"}, hardware_enabled=True
-            )
+            with self.assertRaisesRegex(Denied, "Stop editing in Build") as error:
+                self.call("chat", "device_capture", {"action": "open"}, hardware_enabled=True)
+            self.assertEqual(error.exception.code, "RECORDER_RESTART_REQUIRED")
         self.assertTrue(engine.alive())
         self.assertEqual([tool for tool, _arguments in engine.calls], ["session_status"])
         self.assertEqual(len(self.started), 1)

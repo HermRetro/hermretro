@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { expectedCopies } from "./expected.mjs";
-import { call, callAt, captureService, steps, until } from "./native-capture-fixture.mjs";
+import { call, callAt, captureService, sharedPreview, steps, until } from "./native-capture-fixture.mjs";
 import { VIDEO } from "./native-capture-helper.mjs";
 
 const matches = expectedCopies(new URL("./native-capture-routes/", import.meta.url));
@@ -126,12 +126,7 @@ test("the emulator's listener serves the same view for the selected project only
 
 test("an installed recorder needs the hardware tool to open, connect and start recording", async (t) => {
   const { service, projectRoot, helper } = await captureService(t, { platform: "darwin", recorder: {} });
-  const listener = createServer((request, response) => {
-    void service.servePreview(request, response, projectRoot, 1, request.url.slice(1), `http://127.0.0.1:${listener.address().port}`);
-  });
-  await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => listener.close(resolve)));
-  const base = `http://127.0.0.1:${listener.address().port}/`;
+  const base = await sharedPreview(t, service, projectRoot);
   assert.equal((await callAt(base, "status")).status, 404);
   assert.equal(service.busy, false);
   await service.open(projectRoot, 1);

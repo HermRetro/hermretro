@@ -210,7 +210,8 @@ class CallDispatcher:
         if tool == "device_capture" and not engine.has_recorder:
             raise Denied(
                 "RECORDER_RESTART_REQUIRED",
-                "This game worker started without Recorder. Open a new chat to use it.",
+                "This session started without Recorder. For a library game, use Stop editing in Build, "
+                "then edit that game again. Otherwise open a new chat.",
             )
         broker.controller.wait_for_prune(lane)
         if select_bound:

@@ -208,7 +208,8 @@ export function mountNativeCapture(root, options = {}) {
   }
   function accept(value) {
     if (disposed) return;
-    if (requestResolved(uncertainRequest, value)) uncertainRequest = undefined;
+    if (requestResolved(uncertainRequest, value) || (value.active === false && value.devicesReleased === true))
+      uncertainRequest = undefined;
     if (value.sessionId !== state.sessionId || value.generation !== state.generation) discoveryFailed = false;
     feed.statusChanged(state, value);
     const sameSession =
@@ -217,7 +218,7 @@ export function mountNativeCapture(root, options = {}) {
     else if (!sameSession || !(value.busy || pending)) displayDevices = undefined;
     inventoryId = value.devices?.inventoryId ?? "";
     const videos = displayDevices?.videoDevices ?? [],
-      previous = camera.value;
+      previous = value.requiresToolApproval ? value.observation?.selection?.videoDeviceId : camera.value;
     const nextOptionsKey = JSON.stringify(videos.map((device) => [device.deviceId, device.label]));
     if (nextOptionsKey !== videoOptionsKey) {
       videoOptionsKey = nextOptionsKey;

@@ -187,7 +187,15 @@ export class NativeCaptureView {
         throw new HttpError(404, "Not found.");
       // A game preview may only share a session already opened through the hardware tool.
       const a = this.#service.active;
-      if (!a) throw new HttpError(404, "Not found.");
+      if (!a) {
+        // A hidden preview can miss the final recording receipt. Only a confirmed shutdown
+        // clears active. An unconfirmed session stays reserved and fails current() below.
+        if (this.#service.closedPort && route === "status" && req.method === "GET") {
+          res.setHeader("Cache-Control", "no-store");
+          return json(res, 200, { ...this.#service.status(), devicesReleased: true });
+        }
+        throw new HttpError(404, "Not found.");
+      }
       this.#service.current(a);
       if (a.projectRoot !== projectRoot || a.generation !== generation)
         throw new HttpError(409, "Capture selection changed.");

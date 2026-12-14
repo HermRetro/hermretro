@@ -51,7 +51,8 @@ export function renderControls(element, picker, notices, page) {
     (!state.enabled ||
       (audio && !!state.observation?.permissions && state.observation.permissions.audio !== "authorized"));
   element("capture-mode-field").hidden = !permissionRequired || !audioSupported || !state.active;
-  element("capture-device-field").hidden = needsEnable;
+  element("capture-device-field").hidden =
+    needsEnable || (!!state.requiresToolApproval && !state.observation?.selection);
   element("permission-status").hidden = !permissionRequired;
   const connection = state.observation?.connection ?? "disconnected",
     connected = connection === "connected" && !!state.enabled,
@@ -85,10 +86,11 @@ export function renderControls(element, picker, notices, page) {
     !!state.devices && (state.devicesListedAt === undefined || Date.now() - state.devicesListedAt < 60000);
   const selectedVideo = page.displayDevices?.videoDevices.find((device) => device.deviceId === camera.value),
     matches = matchingAudio(state, selectedVideo);
-  const soleDevice = page.displayDevices?.videoDevices.length === 1 && !!selectedVideo,
+  const approvedVideo = state.requiresToolApproval && state.observation?.selection?.videoLabel;
+  const soleDevice = !!approvedVideo || (page.displayDevices?.videoDevices.length === 1 && !!selectedVideo),
     singleDevice = element("single-device");
   singleDevice.hidden = !soleDevice;
-  const singleLabel = soleDevice ? selectedVideo.label : "";
+  const singleLabel = approvedVideo || (soleDevice ? selectedVideo.label : "");
   if (singleDevice.textContent !== singleLabel) singleDevice.textContent = singleLabel;
   element("capture-enable").hidden = !needsEnable || connected || recording;
   element("capture-enable").disabled = busy || !state.active || !state.supported || page.pendingEnable;
@@ -109,7 +111,9 @@ export function renderControls(element, picker, notices, page) {
   picker.render(page.displayDevices?.videoDevices ?? [], camera.value, camera.disabled, !!soleDevice);
   if (discovering && !page.displayDevices?.videoDevices.length)
     element("device-picker-value").textContent = "Finding your Chromatic…";
-  element("duration").disabled = !!state.requiresToolApproval || recording || uncertain;
+  const duration = element("duration");
+  duration.disabled = !!state.requiresToolApproval || recording || uncertain;
+  if (state.requiresToolApproval) duration.value = recording ? String(state.recording.durationMs / 1000) : "";
   const elapsed = state.recording
     ? Math.max(
         0,
