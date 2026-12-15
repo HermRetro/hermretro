@@ -10,7 +10,7 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...build import pipeline
 from .. import games as library
-from ...game import freshness, game_card, layout, licence, organization, play
+from ...game import freshness, game_card, layout, layout_check, licence, organization, play
 from ...game import direct_play
 from ...hermes.tool_args import tool_error, tool_project
 
@@ -110,7 +110,7 @@ def present_game_handler(args: dict, **kwargs) -> str:
             layout.ensure(Path(root))
         except OSError:
             pass
-        checked = layout.check(Path(root))
+        checked = layout_check.check(Path(root))
         problems = checked["problems"]
         if problems:
             return tool_error(

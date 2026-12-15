@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Barrier
 from unittest import mock
 
-from backend.game import game_id, project, shelf_reads
+from backend.game import build_output, game_id, shelf_reads
 from backend.player import captures, frame
 from backend.player.server import PlayerServer
 from tests.backend.player.http_client import fetch, multipart
@@ -83,8 +83,8 @@ class CaptureExportMetadataTest(unittest.TestCase):
 
     def test_oversized_record_after_cross_volume_copy_has_no_body_read_or_publication(self):
         cases = (
-            ("gbstudio.json", project._MAX_WEB_CONFIG_BYTES),
-            (MANIFEST, project._MAX_WEB_MANIFEST_BYTES),
+            ("gbstudio.json", build_output._MAX_WEB_CONFIG_BYTES),
+            (MANIFEST, build_output._MAX_WEB_MANIFEST_BYTES),
         )
         copy = shutil.copyfileobj
         rename = captures.rename_unoccupied

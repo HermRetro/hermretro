@@ -1,5 +1,6 @@
 """Standard-library game data and operations shared by the gateway, player and broker."""
 
+from . import build_output
 from . import c_sources
 from . import cartridge
 from . import descriptors
@@ -7,7 +8,9 @@ from . import direct_play
 from . import freshness
 from . import game_card
 from . import game_cover
+from . import game_files
 from . import layout
+from . import layout_check
 from . import licence
 from . import organization
 from . import ownership
@@ -30,6 +33,7 @@ __all__ = [
     "BUILD_SOURCES",
     "DIRECT_PLAYER_RECEIPT",
     "PNG_MAGIC",
+    "build_output",
     "c_sources",
     "cartridge",
     "descriptors",
@@ -38,9 +42,11 @@ __all__ = [
     "freshness",
     "game_card",
     "game_cover",
+    "game_files",
     "game_id",
     "game_project_file",
     "layout",
+    "layout_check",
     "licence",
     "organization",
     "ownership",

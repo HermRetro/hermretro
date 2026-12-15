@@ -7,14 +7,16 @@ Install on Chromatic keep their records in their own features' root halves. The
 describes the game card, the object the page receives and the publishing contract.
 
 - `thumbnails.py` reads title-screen thumbnails and decodes PNG uploads.
-- `project.py` handles game IDs, reads project titles, settings, the game's ROM and build files. `descriptors.py` is
+- `project.py` handles game IDs, reads project titles and settings and names the game's ROM; `build_output.py` reads
+  what a build leaves in `build/` (the game's ROM, older ROMs, the web export's ROM). `descriptors.py` is
   the one rule that names a game's project file. `freshness.py` says whether the playable copy is the current game
   (`export_freshness`; the sources, `source_files`, `source_digest`, `sources_newer_than`); `c_sources.py` lists what
   a C game's build reads, as the engine stages it.
 - `game_card.py` reads and writes `game.json`. `game_cover.py` validates `cover.png` (a byte-identical copy of a PNG
   under `assets/` is refused).
-- `layout.py` keeps every game folder in the game layout (below), `organization.py` checks how its `art/` is
-  organized, `categories.py` holds its categories; `release.py` says what a publish holds and records.
+- `layout.py` keeps every game folder in the game layout (below), `layout_check.py` checks a folder against it,
+  `game_files.py` holds the text hermretro writes there and the templates' files it recognises, `organization.py`
+  checks how its `art/` is organized, `categories.py` holds its categories; `release.py` says what a publish holds and records.
 - `cartridge.py` (a ROM a Chromatic cartridge can hold), `play.py` (which player plays a game and an installed game's
   checked ROM), `direct_play.py` (the live player's receipt), `saves.py` (battery saves), `ownership.py` (which game
   holds a path, and whether it may have a chat) and `shelf_reads.py` (bounded reads of a game's files).
@@ -30,11 +32,14 @@ The broker and player load it without Hermes.
   wins, then a top-level `gbdk.json`. Files and links count. Directories do not. The broker checks
   that the real file stays inside the game before selection. `project.descriptor_name` reads the title
   from bytes supplied by the caller, subject to `project.MAX_C_PROJECT_BYTES` for C projects.
-- `project` holds `ROM_STEM`, `canonical_rom`, `built_rom_sha256`, `written_in_c` and the web export
-  helpers (`has_web_export`, `web_dir`, `web_export_metadata`). `BUILD_SOURCES` is the engine's `_meta`
+- `project` holds `ROM_STEM`, `canonical_rom`, `built_rom_sha256`, `written_in_c` and where the web export
+  is (`has_web_export`, `web_dir`). `build_output` reads the ROMs a build left (`build_artifacts`, `newest_rom`)
+  and the web export's ROM and metadata (`web_export_metadata`). `BUILD_SOURCES` is the engine's `_meta`
   key for the source digest of a C build. `freshness` checks source digests and whether the web export
   plays the game's ROM. `play` verifies installed games and chooses playback.
-- `release.publish_preview` supplies the approval prompt. `layout` reads game identities and versions.
+- `release.publish_preview` supplies the approval prompt. `layout` reads game identities and versions,
+  `layout_check.check` checks a game folder against the layout, and `game_files` writes a game's text files
+  (`write_text`) and says which of them nobody wrote (`replaceable`).
 - `game_card.folder_lock` protects the game folder. `game_cover` owns cover paths, size limits
   and conversion of the caller's image bytes to a data URL. `cartridge.MAX_ROM_BYTES` bounds a ROM.
 
@@ -84,7 +89,7 @@ source, and updated without being reshaped:
   written in C, its `gbdk.json`, `src/`, `assets/`, `art/` (`layout.source_folders`).
 - **local** (never published): `build/` but the ROM (a C build's symbols beside it, `build/game.gb[c].debug/`, too), `docs/` (the agent's plans), `scratch/` (its helper scripts and
   working files), `captures/`, `save-states/`,
-  `artifacts/`, `node_modules/`, `.hermretro/`, and anything else (`check` warns about an unknown top-level entry).
+  `artifacts/`, `node_modules/`, `.hermretro/`, and anything else (`layout_check.check` warns about an unknown top-level entry).
 
 `layout.ensure(root)` runs when a project is created (`Registry.observe`), when a library game needs its managed
 layout (`layout.needs_migration`) and after `chromatic_game_info` changes the card. It gives the game an id (32 hex digits, the same
@@ -95,13 +100,13 @@ is at least its kind's first: 1 for a GB Studio game, 2, `layout.FORMAT_VERSION`
 `.gitignore` whose first line says hermretro made it, adds `/scratch/` to one of the user's own that has no line for
 it, and never moves or deletes anything; for a game installed without its source it only keeps the author's id. The
 README is the agent's: hermretro never writes it, and one that still starts with the marker an older hermretro wrote,
-or is a template project's, counts as none (`layout.replaceable`). A game made here starts with `license` `MIT`
+or is a template project's, counts as none (`game_files.replaceable`). A game made here starts with `license` `MIT`
 (`licence.DEFAULT`, from `Registry.observe`); a card made for an older game names none. None of
 these files is game source (`freshness.source_files` leaves them out). `layout.new_identity` makes a copy (a remix) a
 game of its own: a new id, the first version, a fresh changelog, no publish or install record, and `remixOf: {id,
 version}` in `game.json`.
 
-`layout.check(root)` answers `{ok, problems, warnings}` (each `{code, path, message}`), which the games RPC returns
+`layout_check.check(root)` answers `{ok, problems, warnings}` (each `{code, path, message}`), which the games RPC returns
 as `layout`. A problem (`NO_PROJECT`, `NO_ROM` for a game without its source, `NO_SOURCE`, `CARD_UNREADABLE`,
 `ID_CHANGED`) makes `chromatic_present_game` refuse with `LAYOUT`; a warning shows the Games card's Layout tag
 (each finding's message as its tooltip): `UNKNOWN_ENTRY`, and how `art/` is organized (`organization.check`, also in

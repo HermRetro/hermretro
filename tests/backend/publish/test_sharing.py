@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from backend.game import game_card, layout, release
+from backend.game import game_card, game_files, layout, release
 from backend.publish import github_setup, publish_github
 from backend.install import install_check
 from backend.library.gateway import jobs
@@ -121,7 +121,7 @@ class Sharing(PublishBase):
     def test_export_counts_only_the_readme_that_ships(self):
         (self.root / "build/game.gbc").unlink()
         readme = self.root / "README.md"
-        readme.write_text(f"{layout.MARKERS[0]}\n# Starter\n")
+        readme.write_text(f"{game_files.MARKERS[0]}\n# Starter\n")
         manifest = self.preview()["manifest"]
         self.assertNotIn("README.md", [file["path"] for file in manifest])
         with mock.patch.object(install_check, "MAX_FILES", len(manifest)):

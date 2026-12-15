@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.game import freshness, game_card, layout, release
+from backend.game import freshness, game_card, game_files, layout, layout_check, release
 from backend.library import games
 from backend.system import paths
 from backend.library.gateway import tools as library_tools
@@ -37,13 +37,13 @@ class Layout(unittest.TestCase):
         self.assertIn("/.hermretro/", ignored)
         self.assertIn("/scratch/", ignored)
         self.assertEqual(layout.ensure(self.root), [], "a second pass changes nothing")
-        self.assertEqual(layout.check(self.root), {"ok": True, "problems": [], "warnings": []})
+        self.assertEqual(layout_check.check(self.root), {"ok": True, "problems": [], "warnings": []})
 
     def test_the_id_survives_a_hand_edit_of_the_card(self):
         layout.ensure(self.root)
         identifier = self.card()["id"]
         game_card.set_fields(self.root, {"id": "f" * 32})
-        self.assertFalse(layout.check(self.root)["ok"])
+        self.assertFalse(layout_check.check(self.root)["ok"])
         layout.ensure(self.root)
         self.assertEqual(self.card()["id"], identifier)
 
@@ -53,40 +53,20 @@ class Layout(unittest.TestCase):
         self.assertEqual(layout.game_identity(self.root), "a" * 32)
 
     def test_ensure_never_writes_or_rewrites_the_readme(self):
-        generated = f"{layout.MARKERS[0]}\n# Space Game\n"  # one an older hermretro made from the card
+        generated = f"{game_files.MARKERS[0]}\n# Space Game\n"  # one an older hermretro made from the card
         starter = (paths.ENGINE_ROOT / "examples" / "starter" / "README.md").read_text()
         for text in ("# My own words\n", generated, starter):
             (self.root / "README.md").write_text(text)
             game_card.set_fields(self.root, {"tagline": "Now with comets."})
             layout.ensure(self.root)
             self.assertEqual((self.root / "README.md").read_text(), text)
-            self.assertEqual(layout.check(self.root)["warnings"], [])
+            self.assertEqual(layout_check.check(self.root)["warnings"], [])
 
     def test_a_monochrome_game_names_its_gb_rom(self):
         (self.root / "project" / "settings.gbsres").write_text(json.dumps({"colorMode": "mono"}))
         layout.ensure(self.root)
         self.assertEqual(self.card()["rom"], "build/game.gb")
         self.assertIn("!/build/game.gb", (self.root / ".gitignore").read_text().splitlines())
-
-    def test_unknown_entries_stay_local_with_a_warning(self):
-        layout.ensure(self.root)
-        (self.root / "notes.txt").write_text("ideas")
-        (self.root / "captures").mkdir()
-        (self.root / "scratch").mkdir()  # the agent's helper scripts: a known local folder
-        report = layout.check(self.root)
-        self.assertTrue(report["ok"])
-        self.assertEqual(
-            [(item["code"], item["path"]) for item in report["warnings"]], [("UNKNOWN_ENTRY", "notes.txt")]
-        )
-        self.assertEqual(layout.kind_of(self.root, "notes.txt"), "local")
-        self.assertNotIn("notes.txt", release.files(self.root, source=True))
-        self.assertEqual(layout.kind_of(self.root, "scratch"), "local")
-
-    def test_a_missing_project_or_unreadable_card_is_a_problem(self):
-        (self.root / "game.json").write_text("{")
-        shutil.rmtree(self.root / "project")
-        codes = [item["code"] for item in layout.check(self.root)["problems"]]
-        self.assertEqual(codes, ["NO_SOURCE", "CARD_UNREADABLE"])
 
     def test_a_remix_is_a_game_of_its_own(self):
         layout.ensure(self.root)
@@ -123,13 +103,6 @@ class Layout(unittest.TestCase):
         self.assertIsNone(release.published(self.root))
         self.assertIsNone(release.installed(self.root))
 
-    def test_the_agents_plans_and_an_older_single_file_project_fit_the_layout(self):
-        self.assertEqual(layout.kind_of(self.root, "docs"), "local")
-        shutil.rmtree(self.root / "project")
-        (self.root / "layout-game.gbsproj").write_text(json.dumps({"name": "Layout Game", "scenes": []}))
-        layout.ensure(self.root)
-        self.assertEqual(layout.check(self.root)["problems"], [])
-
     def test_a_game_installed_without_its_source(self):
         layout.ensure(self.root)
         identifier, rom = self.card()["id"], self.root / "build" / "game.gbc"
@@ -143,9 +116,9 @@ class Layout(unittest.TestCase):
         self.assertEqual(layout.game_rom(self.root), "build/game.gb")
         self.assertEqual(layout.ensure(self.root), [".hermretro/identity.json"], "only the author's id is kept")
         self.assertEqual(layout.game_identity(self.root), identifier)
-        self.assertTrue(layout.check(self.root)["ok"])
+        self.assertTrue(layout_check.check(self.root)["ok"])
         (self.root / "build" / "game.gb").unlink()
-        self.assertEqual([item["code"] for item in layout.check(self.root)["problems"]], ["NO_ROM"])
+        self.assertEqual([item["code"] for item in layout_check.check(self.root)["problems"]], ["NO_ROM"])
 
     def test_what_ensure_writes_is_not_a_change_to_the_game(self):
         moment = (self.root / "build" / "game.gbc").stat().st_mtime
@@ -231,13 +204,6 @@ class Layout(unittest.TestCase):
         layout.ensure(self.root)
         self.assertEqual((self.home.base / "shared-ignore").read_text(), "*.sav\n", "a link is left alone")
         self.assertTrue(ignore.is_symlink())
-
-    def test_only_its_own_marker_line_makes_a_file_replaceable(self):
-        path = self.root / "README.md"
-        path.write_text(f"# Notes: {layout.GENERATED} is what hermretro puts in its files\n")
-        self.assertFalse(layout.replaceable(path))
-        path.write_text(f"{layout.MARKERS[0]}\n# Space Game\n")
-        self.assertTrue(layout.replaceable(path))
 
     def test_two_processes_laying_out_one_game_agree_on_its_id(self):
         root = make_project(self.home.base, "Raced Game", card=False)

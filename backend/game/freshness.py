@@ -9,11 +9,10 @@ from threading import Lock
 
 from ..system.host_os import ignores_case
 from . import c_sources
+from .build_output import _game_rom, _legacy_rom, web_rom
 from .project import (
     GAME_FILES,
     NOT_SOURCE,
-    _game_rom,
-    _legacy_rom,
     json_object,
     file_sha256,
     game_kind,
@@ -22,7 +21,6 @@ from .project import (
     project_settings,
     timestamp,
     web_dir,
-    web_rom,
 )
 from .shelf_reads import stamp
 

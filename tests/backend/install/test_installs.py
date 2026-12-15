@@ -12,7 +12,7 @@ from unittest import mock
 
 from backend.install import install_build, install_updates
 from backend.install.gateway import install_swap, installs
-from backend.game import layout, ownership, play, release
+from backend.game import layout, layout_check, ownership, play, release
 from backend.library.games import Registry
 from backend.install.install_source import SourceError
 from backend.install.gateway.installs import InstallError
@@ -146,7 +146,7 @@ class Installing(Base):
         self.assertEqual((result["mode"], result["testBuildDue"]), ("game+source", True))
         root = Path(result["root"])
         self.assertTrue((root / "assets" / ".hidden" / "keep.txt").is_file())
-        self.assertTrue(layout.check(root)["ok"], layout.check(root))
+        self.assertTrue(layout_check.check(root)["ok"], layout_check.check(root))
         self.assertIsNone(play.rom_only_record(root))  # it plays what it builds
 
     def test_a_game_from_a_subfolder(self):

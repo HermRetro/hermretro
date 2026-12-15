@@ -3,7 +3,7 @@ import stat
 import unittest
 from pathlib import Path
 
-from backend.game import layout, organization
+from backend.game import layout, layout_check, organization
 from tests.support import isolated_home, make_project
 
 
@@ -59,7 +59,7 @@ class Organization(unittest.TestCase):
         ):
             self.write(relative, data)
         self.assertEqual(self.found(), [])
-        self.assertEqual(layout.check(self.root)["warnings"], [])
+        self.assertEqual(layout_check.check(self.root)["warnings"], [])
 
     def test_each_thing_out_of_place_is_named_with_what_to_do(self):
         self.write("imports/beetle.png")
@@ -96,7 +96,7 @@ class Organization(unittest.TestCase):
                 ("ART_FILE", "art/sprites/notes.docx"),
             ],
         )
-        warnings = layout.check(self.root)
+        warnings = layout_check.check(self.root)
         self.assertTrue(warnings["ok"], "organization never blocks")
         self.assertIn("ART_FOLDER", [item["code"] for item in warnings["warnings"]])
         self.assertTrue(all(item["message"] for item in organization.check(self.root)))
@@ -138,6 +138,6 @@ class Organization(unittest.TestCase):
         broken.chmod(0)
         try:
             self.assertEqual(self.found(), [] if os.geteuid() else [("ART_FORMAT", "art/sprites/draw.py")])
-            self.assertTrue(layout.check(self.root)["ok"])
+            self.assertTrue(layout_check.check(self.root)["ok"])
         finally:
             broken.chmod(0o644)

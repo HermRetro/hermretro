@@ -4,7 +4,7 @@ from pathlib import Path
 from backend import game
 from backend.hermes import host
 from backend.history import snapshots
-from backend.game import layout
+from backend.game import layout_check
 from backend.build import plan_checks
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
@@ -99,7 +99,7 @@ def create(check, studio, root):
     check(
         not made.get("isError")
         and studio.engine("chromatic_session_status").get("projectRoot") == str(root)
-        and layout.check(root)["ok"]
+        and layout_check.check(root)["ok"]
         and (entry.get("chat") or {}).get("conversationId") == CHAT["conversation_id"]
         and plan is not None
         and plan.checks == ["T1", "F1"],
