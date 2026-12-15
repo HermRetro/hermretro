@@ -129,7 +129,7 @@ output is meant to show and only then. `crafted-project.mjs` makes the project t
 variables, reusable scripts, an actor prefab, scenes, actors and a trigger whose scripts use the events the script graph
 reads, well formed and not, and a reviewed plugin event. The capture page's client runs in jsdom
 (`native-client-browser.mjs`: jsdom comes from `tools/npm/` too, with stand-ins for what it leaves out) against
-a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). The [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder)
+a capture service whose native helper is a stand-in (`native-capture-fixture.mjs`). The [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder)
 suite builds Swift, tests synthetic streams against the pinned HermRetro client and owns the
 scaler, replay, encoder and Capture Lab checks. Refresh the companion's consumer pin after a
 capture protocol change. For manual comparisons only, see `engine/native/capture/README.md`.
@@ -291,7 +291,7 @@ Use the existing performance report for actual runner time, queue and setup meas
 - **Caches** (`nightly.yml`): the daily dispatch by GitHub Actions on `dev` prunes old toolchain caches and
   closed pull requests' caches. Pull requests and manual dispatches skip this job. The newest two toolchain
   caches for each system on each of `dev` and `main` stay. This helps keep GitHub's 10 GB cache limit from
-  evicting a toolchain a run needs. Use `python tools/ci/caches.py prune --dry-run --repository ThePickle31/hermretro`
+  evicting a toolchain a run needs. Use `python tools/ci/caches.py prune --dry-run --repository HermRetro/hermretro`
   to list what would go.
 - **Nightly** (`nightly.yml`), the full run: the newest Hermes (validate, scan, CLI and Desktop Git installs, update)
   on Linux and macOS, the public GitHub link on both during the scheduled night, integration on Linux and Apple Silicon,

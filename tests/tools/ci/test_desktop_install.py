@@ -30,7 +30,7 @@ class DesktopInstall(unittest.TestCase):
         with patch.dict(os.environ, inherited), patch.object(subprocess, "run") as run:
             self.assertEqual(desktop.main(["--github"]), 0)
         args, options = run.call_args
-        self.assertEqual(args[0][-1], "https://github.com/ThePickle31/hermretro")
+        self.assertEqual(args[0][-1], "https://github.com/HermRetro/hermretro")
         work, env = options["cwd"], options["env"]
         self.assertFalse(work.is_relative_to(ROOT))
         self.assertEqual(env["HOME"], str(work))
