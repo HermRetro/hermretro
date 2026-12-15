@@ -10,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { NativeDeviceCaptureService } from "../../engine/src/device/native-device-capture.js";
+import { cleanup } from "./cleanup.mjs";
 import { CONNECTION, INVENTORY, JPEG, MP4, NATIVE_SESSION, PNG, RECONNECTION, StandInHelper, sha256 } from "./native-capture-helper.mjs";
 
 const REPOSITORY = fileURLToPath(new URL("../../", import.meta.url));
@@ -32,7 +33,11 @@ export async function sharedPreview(t, service, projectRoot, generation = () => 
   listener.on("request", (request, response) => {
     void service.servePreview(request, response, projectRoot, generation(), request.url.slice(1), origin);
   });
-  t.after(() => new Promise((resolve) => listener.close(resolve)));
+  cleanup(t, () => {
+    const closed = new Promise((resolve) => listener.close(resolve));
+    listener.closeAllConnections();
+    return closed;
+  });
   return origin + "/";
 }
 
@@ -58,7 +63,7 @@ export async function captureService(t, { platform = "linux", ...options } = {})
     },
     ...options,
   });
-  t.after(async () => {
+  cleanup(t, async () => {
     await service.dispose().catch(() => {});
     for (const folder of [projectRoot, ...helpers.map((helper) => helper.ready.sessionDir)])
       await rm(folder, { recursive: true, force: true });

@@ -10,6 +10,7 @@ import { resolveObjectURL } from "node:buffer";
 import { JSDOM } from "jsdom";
 
 import { NATIVE_CAPTURE_PAGE } from "../../engine/src/device-capture/native-page.js";
+import { cleanup } from "./cleanup.mjs";
 
 // Node's own fetch, for what the page loads without a script asking (an image's bytes).
 const load = globalThis.fetch;
@@ -141,7 +142,7 @@ export function browserWindow(t, url, { page = NATIVE_CAPTURE_PAGE } = {}) {
     });
   }
   Object.defineProperty(globalThis, "fetch", { value: browser.fetch, configurable: true, writable: true });
-  t.after(() => {
+  cleanup(t, () => {
     for (const unload of browser.unload) unload();
     window.close();
     for (const [name, descriptor] of saved)
