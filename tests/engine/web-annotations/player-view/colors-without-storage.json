@@ -25,7 +25,6 @@
         "data-action": "device-color",
         "data-device-color": "codex",
         "data-tooltip": "DevDay Edition",
-        "style": "order: -1;",
         "type": "button"
       },
       "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][leaf]": {

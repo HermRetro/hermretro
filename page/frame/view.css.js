@@ -4,6 +4,7 @@
 const FULL = `
 html:not([data-hr-ui=inline]) .codex-game-view .cgv-player,
 html:not([data-hr-ui=inline]) .codex-game-view .cgv-mode-views{width:max(220px,min(calc((100svh - 136px)*850/1440),calc(100vw - 112px)));max-width:none}
+@media(max-height:455px){html:not([data-hr-ui=inline]) .codex-game-view .cgv-player,html:not([data-hr-ui=inline]) .codex-game-view .cgv-mode-views{max-width:calc(100vw - var(--cgv-color-gutters))}}
 `
 
 const INLINE = `

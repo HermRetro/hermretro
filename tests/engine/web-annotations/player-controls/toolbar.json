@@ -222,13 +222,34 @@
         "aria-label": "Device color",
         "role": "group"
       },
+      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co]": {
+        "aria-label": "Supply Co. Edition",
+        "aria-pressed": "false",
+        "data-action": "device-color",
+        "data-device-color": "supply-co",
+        "data-tooltip": "Supply Co. Edition",
+        "type": "button"
+      },
+      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co] > span.cgv-color-chip": {
+        "aria-hidden": "true",
+        "style": "background-color: transparent; color: rgb(148, 128, 171);",
+        "classes": "cgv-codex-chip"
+      },
+      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co] > span.cgv-color-chip > svg": {
+        "aria-hidden": "true",
+        "fill-rule": "evenodd",
+        "focusable": "false",
+        "viewBox": "180 180 356 356"
+      },
+      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co] > span.cgv-color-chip > svg > path": {
+        "d": "<path 12c15f8dc2c3>"
+      },
       "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][codex]": {
         "aria-label": "DevDay Edition",
         "aria-pressed": "true",
         "data-action": "device-color",
         "data-device-color": "codex",
         "data-tooltip": "DevDay Edition",
-        "style": "order: -1;",
         "type": "button"
       },
       "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][codex] > span.cgv-color-chip": {
@@ -292,29 +313,6 @@
       "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][transparent-purple] > span.cgv-color-chip": {
         "aria-hidden": "true",
         "style": "background-color: rgb(161, 123, 181);"
-      },
-      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co]": {
-        "aria-label": "Supply Co. Edition",
-        "aria-pressed": "false",
-        "data-action": "device-color",
-        "data-device-color": "supply-co",
-        "data-tooltip": "Supply Co. Edition",
-        "style": "order: -2;",
-        "type": "button"
-      },
-      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co] > span.cgv-color-chip": {
-        "aria-hidden": "true",
-        "style": "background-color: transparent; color: rgb(148, 128, 171);",
-        "classes": "cgv-codex-chip"
-      },
-      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co] > span.cgv-color-chip > svg": {
-        "aria-hidden": "true",
-        "fill-rule": "evenodd",
-        "focusable": "false",
-        "viewBox": "180 180 356 356"
-      },
-      "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][supply-co] > span.cgv-color-chip > svg > path": {
-        "d": "<path 12c15f8dc2c3>"
       },
       "section#codex-player.codex-game-view > div.cgv-mode-views > div.cgv-views-stage > div.cgv-player > div.cgv-device-stage > div.cgv-colors > button.cgv-color[device-color][cloud]": {
         "aria-label": "Cloud device",
@@ -689,8 +687,8 @@
       },
       "p#after": {},
       "head > style[codexGameView]": {
-        "bytes": 20120,
-        "sha256": "0e8bb9c9c1fda3d60b5610b51aab9d8380efa4750e23bd88096c2ed7f2771c90"
+        "bytes": 20372,
+        "sha256": "56d82dc05875462bfd26ffb1da3b9b6d4e21ed407685491e3b0678d3b7e1af25"
       },
       "focus": "body"
     }
