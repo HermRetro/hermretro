@@ -98,6 +98,7 @@ REHEARSE = (
     "tools/release.py",
     "tools/check/cli.py",
     "tools/check/engine.py",
+    "tools/check/engine-runner.mjs",
     "tools/check/unit_shards.py",
     "tools/check/impact.py",
     "tools/check/dependencies.py",

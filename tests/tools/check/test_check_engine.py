@@ -1,8 +1,11 @@
-"""Engine tests run once per platform and reject stale selections."""
+"""Engine tests run once per platform, reject stale selections and name a file that never ends."""
 
 import io
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -23,7 +26,7 @@ class EngineSchedule(unittest.TestCase):
         calls = []
 
         def node(command):
-            if "--test" not in command:
+            if engine.ENGINE_RUNNER not in command:
                 return subprocess.CompletedProcess(command, 0, "bundle ok", "")
             calls.append(command)
             return subprocess.CompletedProcess(command, int(fail_path in command), "", "")
@@ -49,12 +52,12 @@ class EngineSchedule(unittest.TestCase):
             with self.subTest(platform=platform):
                 result, calls, output = self.run_checks(platform, ["affected"], selected=files)
                 self.assertEqual(result, 0, output)
-                self.assertEqual(calls, [["node", *engine.ENGINE_TESTS[:-1], *files]])
-                self.assertIn("--test-timeout=120000", calls[0])
+                self.assertEqual(calls, [["node", engine.ENGINE_RUNNER, str(engine.DEADLINE), *files]])
                 self.assertIn("bundle ok", output)
                 result, calls, output = self.run_checks(platform, ["unit", "engine", "engine", "acceptance"])
                 self.assertEqual(result, 0, output)
-                self.assertCountEqual(calls[:2], ["unit", ["node", *engine.ENGINE_TESTS]])
+                every = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob(engine.ENGINE_TESTS[-1]))
+                self.assertCountEqual(calls[:2], ["unit", ["node", engine.ENGINE_RUNNER, str(engine.DEADLINE), *every]])
                 self.assertEqual(calls[2:], ["acceptance"])
 
     def test_capture_failure_fails_the_job(self):
@@ -78,3 +81,26 @@ class EngineSchedule(unittest.TestCase):
                 self.assertEqual(result, 1)
                 self.assertIn("empty or stale engine selection", output)
                 self.assertEqual(calls, [])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is missing")
+class EngineDeadline(unittest.TestCase):
+    def test_a_file_that_never_ends_stops_the_run_and_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ended = Path(tmp, "ended.test.mjs")
+            ended.write_text("import test from 'node:test'\ntest('ends', () => {})\n")
+            hung = Path(tmp, "hung.test.mjs")
+            hung.write_text(
+                "import test from 'node:test'\ntest('leaves a timer', () => { setInterval(() => {}, 1000) })\n"
+            )
+            files = [str(ended), str(hung)]
+            started = time.monotonic()
+            with patch.object(engine, "DEADLINE", 2), self.assertRaises(AssertionError) as failed:
+                engine.run_tests(shutil.which("node"), files, files)
+        self.assertLess(time.monotonic() - started, 30)
+        said = str(failed.exception)
+        self.assertIn(f"unfinished after 2 s: {hung}", said)
+        fix = said.splitlines()[-1]
+        self.assertTrue(fix.startswith("FIX: node --import ./tests/engine/register.mjs"), fix)
+        self.assertIn(str(hung), fix)
+        self.assertNotIn(str(ended), fix)
