@@ -92,7 +92,7 @@ Testing a tab: a scenario file `tests/page/pages/<page>/page-<page>-<tab>.test.m
 run alone with `node tests/page/pages/<page>/page-<page>-<tab>.test.mjs` after `node tools/bundle/bundle.mjs` (`python tools/check.py
 page` runs it with every other `tests/page/**/*test*.mjs`). `tab('<Page>')` clicks the studio nav, `pageTab('<Label>')` the page's own tab bar.
 `currentTab()` names the studio nav's open page and `currentPageTab()` the selected tab of the mounted page's own
-tab bar (null for a page without tabs). As written it opens Setup (which has no tabs yet), so it runs unchanged;
+tab bar (null for a page without tabs). As written it opens Games (which has no tabs yet), so it runs unchanged;
 for your tab, open its page, uncomment the `pageTab` line and expect your tab's label from `currentPageTab()`:
 
 ```js
@@ -100,19 +100,16 @@ import assert from 'node:assert/strict'
 
 import { runScenario } from '../../harness.mjs'
 
-await runScenario(async ({ scenario, render, tab, pageTab, currentTab, currentPageTab, heading, shows, check, answered, doctor, complete }) => {
-  // A finished setup in emulator mode (the harness's buildScenario starts the same way), on Build.
-  scenario.storage = { setup: { onboarded: true }, page: 'build' }
-  scenario.status = answered({ ...complete, hardware_enabled: false }); scenario.doctor = answered(doctor([]))
-  scenario.ambient = complete
+await runScenario(async ({ scenario, buildScenario, render, tab, pageTab, currentTab, currentPageTab, heading, check, answered }) => {
+  buildScenario()               // a finished setup in emulator mode, on Build
+  scenario.games = answered({ games: [] })  // an empty shelf
   await render()
-  await tab('Setup')            // the studio nav: the page that has your tab
+  await tab('Games')            // the studio nav: the page that has your tab
   // await pageTab('<Label>')   // then your tab, in the page's own tab bar (.cs-tabs)
-  check('Setup opens on its finished summary', () => {
-    assert.equal(currentTab(), 'Setup')
+  check('Games opens on its empty shelf', () => {
+    assert.equal(currentTab(), 'Games')
     assert.equal(currentPageTab(), null)  // '<Label>' once pageTab opened your tab
-    assert.equal(heading(), 'Setup is complete')
-    shows(/emulator only/)
+    assert.equal(heading(), 'No games yet')
   })
 })
 ```
