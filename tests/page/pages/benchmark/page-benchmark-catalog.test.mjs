@@ -6,7 +6,7 @@ await runScenarios([
   {
     name: 'page-benchmark-catalog', liveQueries: ['benchmark', 'benchmarkModels'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, complete, dom, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, complete, dom, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const FULL = ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-sol']
@@ -46,10 +46,6 @@ await runScenarios([
       const rows = () => [...sheet().querySelectorAll('.cs-b-mp-row')].map(node => node.title.split(' · ')[0])
       const head = () => sheet().querySelector('.cs-b-mp-head').textContent
       const marked = () => Boolean(sheet().querySelector('.cs-bm-chip [aria-label="Not available"]'))
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
       const askAgain = async () => {
         const due = [...again.values()]
         const before = reads
@@ -142,7 +138,7 @@ await runScenarios([
   },
   {
     name: 'page-benchmark-catalog-saved', liveQueries: ['benchmark', 'benchmarkModels'],
-    body: async ({ act, answered, buildScenario, check, complete, dom, mount, page, scenario, settle, tab }) => {
+    body: async ({ act, answered, buildScenario, check, complete, dom, mount, page, scenario, settle, tab, until }) => {
       const document = dom.window.document
       const FULL = ['gpt-6.2-sol', 'gpt-6.1-sol']
       const SHORT = ['gpt-6.1-sol']
@@ -163,10 +159,6 @@ await runScenarios([
       const pill = () => document.querySelector('.cs-bm-box > .cs-bm-foot button[aria-haspopup="dialog"]')
       const sheet = () => document.querySelector('.cs-bm-sheet')
       const rows = () => [...sheet().querySelectorAll('.cs-b-mp-row')].map(node => node.title.split(' · ')[0])
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       await mount(page)
       await settle()
@@ -183,7 +175,7 @@ await runScenarios([
   {
     name: 'page-benchmark-entry', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun'],
     body: async helpers => {
-      const { answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab, typeInto } = helpers
+      const { answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab, typeInto, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const pair = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -220,10 +212,6 @@ await runScenarios([
       const box = () => document.querySelector('.cs-bm-box')
       const shelf = () => document.querySelector('.cs-bm-shelf')
       const prompt = () => document.querySelector('.cs-bm-prompt')
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       await mount(page)
       await settle()

@@ -134,11 +134,13 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   const disposers = []
   const pendingTimeouts = new Set()
   const mountedRoots = new Set()
+  let framesAnswer = false
   const ctx = {
     registerMany: list => registrations.push(...list),
     registerSettingsPage: entry => settingsPages.push(entry),
     onDispose: fn => { if (typeof fn === 'function') disposers.push(fn) },
     setTimeout: (fn, ms) => {
+      if (framesAnswer && ms >= 2_500) return () => {}
       const id = setTimeout(() => { pendingTimeouts.delete(id); fn() }, 0)
       pendingTimeouts.add(id)
       return () => { pendingTimeouts.delete(id); clearTimeout(id) }
@@ -179,11 +181,12 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   // that mount() added beside it; currentTab() above is the studio nav's.
   const currentPageTab = () => selectedPageTab(dom.window.document.getElementById('root'))
   // A test that answers the player frame itself: the bridge's wait for an answer (2.5 s) then never runs out.
-  const frameAnswersWait = () => {
-    const timer = ctx.setTimeout
-    ctx.setTimeout = (fn, ms) => (ms >= 2_500 ? () => {} : timer(fn, ms))
-  }
+  const frameAnswersWait = () => { framesAnswer = true }
   const settle = async (ms = 20) => { await act(async () => { await new Promise(resolve => realSetTimeout(resolve, ms)) }) }
+  const until = async (what, met) => {
+    for (let turn = 0; turn < 100 && !met(); turn++) await settle()
+    assert.ok(met(), what)
+  }
   const button = label => [...dom.window.document.querySelectorAll('button')].find(node => node.textContent.includes(label))
   const typeInto = async (input, value) => {
     const proto = input.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype
@@ -264,7 +267,7 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   return {
     act, createRoot, dom, emit, host, plugin, scenario, buildScenario, frameAnswersWait, cleanup,
     registrations, settingsPages, intervals, ctx, page, root, render, text, shows, hides, heading, WELCOME, headings, click, nav, tab, pageTab, currentTab,
-    currentPageTab, settle, button, typeInto, key, mount, checks, check, holdTimers,
+    currentPageTab, settle, until, button, typeInto, key, mount, checks, check, holdTimers,
     answered, notLoaded, cli, status, doctor, manifest, installAnswer, complete: completeStatus()
   }
 }

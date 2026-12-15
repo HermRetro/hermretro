@@ -6,7 +6,7 @@ await runScenarios([
   {
     name: 'page-benchmark-stored', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkTranscript'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const opus = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -62,10 +62,6 @@ await runScenarios([
       const view = () => document.querySelector('.cs-bm-batch')
       const chat = () => document.querySelector('.cs-bm-one .cs-bm-chat')
       const head = () => chat().querySelector('.cs-bm-chat-head')
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
       const exchanges = () => [...chat().querySelectorAll('.cs-bm-io')]
       const pair = (exchange, label) => [...exchange.querySelectorAll('.cs-bm-io-pair')].find(node => node.firstChild.textContent === label)
       const code = (exchange, label) => pair(exchange, label)?.querySelector('pre').textContent ?? null
@@ -181,7 +177,7 @@ await runScenarios([
   {
     name: 'page-benchmark-stored-switch', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkTranscript'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, complete, dom, emit, holdTimers, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, complete, dom, emit, holdTimers, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const opus = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -214,10 +210,6 @@ await runScenarios([
       const chat = () => document.querySelector('.cs-bm-one .cs-bm-chat')
       const returned = () => [...chat().querySelectorAll('.cs-bm-io-pair')].find(node => node.firstChild.textContent === 'Returned')
       const press = async node => { await act(async () => { node.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) }) }
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       holdTimers()
       await mount(page)
@@ -244,7 +236,7 @@ await runScenarios([
   {
     name: 'page-benchmark-technical', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const opus = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -283,10 +275,6 @@ await runScenarios([
       const view = () => document.querySelector('.cs-bm-batch')
       const chat = () => document.querySelector('.cs-bm-one .cs-bm-chat')
       const radios = () => [...chat().querySelectorAll('.cs-bm-chat-head [role="radio"]')]
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
       const code = (exchange, label) => [...exchange.querySelectorAll('.cs-bm-io-pair')].find(node => node.firstChild.textContent === label)?.querySelector('pre').textContent ?? null
 
       await mount(page)
@@ -328,7 +316,7 @@ await runScenarios([
   {
     name: 'page-benchmark-gone', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkCover', 'benchmarkTimeline'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, complete, dom, emit, holdTimers, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, complete, dom, emit, holdTimers, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const opus = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -348,10 +336,6 @@ await runScenarios([
       scenario.byMethod['session.transcript'] = () => new Promise((_, refuse) => reads.push(() => refuse(new Error('not_found'))))
       const view = () => document.querySelector('.cs-bm-batch')
       const one = () => document.querySelector('.cs-bm-one')
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       holdTimers()
       await mount(page)

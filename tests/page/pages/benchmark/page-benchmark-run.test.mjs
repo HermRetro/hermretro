@@ -6,7 +6,7 @@ await runScenarios([
   {
     name: 'page-benchmark-run', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab, typeInto } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab, typeInto, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const opus = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -58,10 +58,6 @@ await runScenarios([
       const stopButton = () => [...view().querySelectorAll('button')].find(node => node.textContent === 'Stop')
       const lines = () => [...(view()?.querySelectorAll('.cs-bm-board .cs-bm-row:not(.head)') ?? [])]
       const rows = () => lines().map(node => [node.querySelector('.cs-bm-model').textContent, node.querySelector('.cs-bm-state').textContent])
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       await mount(page)
       await settle()
@@ -169,7 +165,7 @@ await runScenarios([
     name: 'page-benchmark-live', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkCover', 'benchmarkTimeline'],
     body: async helpers => {
       // The Benchmark page while a run works: its chat is read from Hermes's stored transcript, never attached.
-      const { act, answered, buildScenario, check, click, complete, dom, emit, holdTimers, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, emit, holdTimers, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const opus = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -231,10 +227,6 @@ await runScenarios([
       const named = () => [...chat().querySelectorAll('.cs-b-tool-id')].map(node => node.textContent)
       const reading = () => [...chat().querySelectorAll('.cs-bm-chat-head [role="radio"]')].map(node => [node.textContent, node.getAttribute('aria-checked')])
       const lists = () => [...one().querySelectorAll('.cs-bm-side .cs-bm-list')].map(table => [table.querySelector('caption').textContent, [...table.querySelectorAll('tr')].map(row => [...row.children].map(cell => cell.textContent))])
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       const clock = holdTimers()
       await mount(page)
@@ -376,7 +368,7 @@ await runScenarios([
   {
     name: 'page-benchmark-results', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkCover'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const pairs = [
@@ -427,10 +419,6 @@ await runScenarios([
       }
       const view = () => document.querySelector('.cs-bm-batch')
       const one = () => document.querySelector('.cs-bm-one')
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
       const openRun = async name => {
         const cart = view().querySelector(`.cs-cart[aria-label="${name}"]`)
         assert.ok(cart, 'cartridge not found: ' + name)
@@ -573,7 +561,7 @@ await runScenarios([
     name: 'page-benchmark-play', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkCover'],
     body: async helpers => {
       // Play on the Benchmark page: its frame is the URL `benchmark_play` answers, never the library's player.
-      const { act, answered, buildScenario, check, click, complete, dom, holdTimers, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, holdTimers, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const pairs = [
@@ -608,10 +596,6 @@ await runScenarios([
       const view = () => document.querySelector('.cs-bm-batch')
       const play = () => document.querySelector('.cs-bm-play')
       const frame = () => play()?.querySelector('.cs-rp-stage iframe')
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
       const plays = scope => [...scope.querySelectorAll('button')].filter(node => node.textContent === 'Play')
 
       await mount(page)

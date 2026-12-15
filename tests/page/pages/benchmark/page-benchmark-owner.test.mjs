@@ -9,7 +9,7 @@ await runScenarios([
       // What the owner does with an ended batch on the Benchmark page: a rating, the same batch run again, the export,
       // a game kept as their own, a run's chat opened, what a run did step by step, batches read side by side, and
       // batches deleted, one or several.
-      const { act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const pairs = [
@@ -101,10 +101,6 @@ await runScenarios([
       const shelf = () => document.querySelector('.cs-bm-shelf')
       const list = () => document.querySelector('.cs-bm-all-batches')
       const listed = () => list()?.querySelectorAll('li').length ?? 0
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
       const press = async node => {
         assert.ok(node, 'nothing to press')
         await act(async () => { node.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
@@ -303,7 +299,7 @@ await runScenarios([
   {
     name: 'page-benchmark-history', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkCover'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const pairs = [
@@ -389,10 +385,6 @@ await runScenarios([
       const boxes = () => [...document.querySelectorAll('.cs-bm-rows input[type="checkbox"]')]
       const show = async (node, isIntersecting) => { await act(async () => { watched.get(node)([{ target: node, isIntersecting }]) }) }
       const see = node => show(node, true)
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       await mount(page)
       await settle()
@@ -546,7 +538,7 @@ await runScenarios([
     body: async helpers => {
       // Compare on the Benchmark page with batches of both kinds: each batch says its kind, and a model's numbers are
       // pooled only over batches of one kind, each kind's best marked among its own rows.
-      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, mount, page, scenario, settle, tab, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const pairs = [
@@ -579,10 +571,6 @@ await runScenarios([
       scenario.byMethod[rpc('benchmark_compare')] = params => ({ ok: true, batches: params.batches.map(id => batches.find(item => item.id === id)) })
 
       const list = () => document.querySelector('.cs-bm-all-batches')
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
       const press = async node => {
         assert.ok(node, 'nothing to press')
         await act(async () => { node.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
