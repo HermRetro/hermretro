@@ -188,3 +188,30 @@ class NodeDiscovery(unittest.TestCase):
                     node_discovery.find_node()
                 self.assertEqual(probed.count(str(stalled)), 3)
                 self.assertEqual(probed.count(str(working)), 1, "the working one stays cached")
+
+    def test_apple_silicon_homebrew_is_tried_before_usr_local(self):
+        tried = []
+
+        def version(candidate):
+            tried.append(candidate)
+            return None
+
+        node_discovery._failed_probes.clear()  # every candidate is probed: none is cooling down from an earlier failure
+        self.addCleanup(node_discovery._failed_probes.clear)
+        with (
+            mock.patch.dict(os.environ, {"PATH": ""}),
+            mock.patch.object(node_discovery, "_node_stamp", return_value=(0,)),
+            mock.patch.object(node_discovery, "_node_version", side_effect=version),
+        ):
+            node_discovery.find_node()
+        self.assertLess(tried.index("/opt/homebrew/bin/node"), tried.index("/usr/local/bin/node"))
+
+    def test_node_on_path_skips_the_other_stores(self):
+        with (
+            mock.patch.dict("os.environ", {"HERMRETRO_NODE": ""}),
+            mock.patch.object(Path, "glob", side_effect=AssertionError("unnecessary scan")),
+            mock.patch("shutil.which", return_value="/node"),
+            mock.patch.object(node_discovery, "_node_stamp", return_value=(1,)),
+            mock.patch.object(node_discovery, "_installed_node_version", return_value=(22, 1, 0)),
+        ):
+            self.assertTrue(node_discovery.find_node()["ok"])

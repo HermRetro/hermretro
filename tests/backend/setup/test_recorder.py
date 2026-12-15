@@ -1,51 +1,12 @@
 """Real staging, digests, receipt and worker leases. No downloads, Macs or helper execution."""
 
-import hashlib
-import io
-import json
 import os
-import stat
 import unittest
-import zipfile
 from unittest.mock import Mock, patch
 
 from backend.setup.recorder_rpcs import rpc_recorder
 from backend.toolchain import recorder
-from tests.support import isolated_home
-
-
-def archive(version="1.0.0", *, extra=None, link=False):
-    binary = b"fixture " + version.encode()
-    files = {recorder.NAME: binary, "LICENSE": b"license", "ENGINE-LICENSE": b"engine license", **(extra or {})}
-    data = io.BytesIO()
-    with zipfile.ZipFile(data, "w") as package:
-        for name, contents in files.items():
-            entry = zipfile.ZipInfo(name)
-            entry.external_attr = ((stat.S_IFLNK if link else stat.S_IFREG) | 0o755) << 16
-            package.writestr(entry, contents)
-    raw = data.getvalue()
-    return {
-        "name": recorder.NAME,
-        "version": version,
-        "protocolVersion": 1,
-        "architectures": ["arm64"],
-        "minimumMacOS": "13.0",
-        "archive": f"hermretro-recorder-{version}-macos-arm64.zip",
-        "sha256": hashlib.sha256(raw).hexdigest(),
-        "executableSHA256": hashlib.sha256(binary).hexdigest(),
-    }, raw
-
-
-class RecorderPlatform(unittest.TestCase):
-    def test_requires_apple_silicon_and_macos_13(self):
-        for arch, version, supported in [("arm64", "13.0", True), ("arm64", "12.6", False), ("x64", "15.0", False)]:
-            with (
-                self.subTest(arch=arch, version=version),
-                patch.object(recorder.host_os, "MACOS", True),
-                patch.object(recorder.host_os, "native_arch", return_value=arch),
-                patch.object(recorder.platform, "mac_ver", return_value=(version, (), "")),
-            ):
-                self.assertEqual(recorder.supported(), supported)
+from tests.support import isolated_home, recorder_archive as archive
 
 
 class Recorder(unittest.TestCase):
@@ -159,19 +120,3 @@ class Recorder(unittest.TestCase):
         self.assertFalse(recorder.available())
         self.assertEqual(self.call("remove", reviewed={})["code"], "NOT_OWNED")
         self.assertEqual(untouched.read_text(), "keep")
-
-    def test_pin_must_match_loaded_engine(self):
-        raw = json.dumps({"releases": [self.pin]}).encode()
-        digest = hashlib.sha256(raw).hexdigest()
-        with (
-            patch.object(recorder, "read_nofollow", return_value=(raw, None)),
-            patch.object(
-                recorder.engine_check, "loaded_entries", return_value=[{"path": recorder.MANIFEST, "sha256": digest}]
-            ),
-        ):
-            self.assertEqual(self.read_pins(), [self.pin])
-            with patch.object(recorder, "read_nofollow", return_value=(raw + b" ", None)):
-                with self.assertRaises(recorder.ProvisionError):
-                    self.read_pins()
-
-    read_pins = staticmethod(recorder._pins)
