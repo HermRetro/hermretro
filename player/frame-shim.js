@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 2959d8a3e2034878a918fc28fe231045afb5d298d5335032c9d265e59a4bb026
- * body: sha256 94093be05ccb9bb1f8a8688f5d775853f4d5ac84d58c26dad4d8e9b5431435eb
+ * sources: sha256 28aef936b7f4c87953df356115cfcbb44f9ff5fadbbeb2eb2c77d352807e3a28
+ * body: sha256 f91a4d892bf7f9858df69d5329970ef5b21ec65a4bea11693f0f7d8e2b617722
  */
 (() => {
   // page/shared/player/protocol.js
@@ -213,7 +213,8 @@
   // page/frame/view.css.js
   var FULL = `
 html:not([data-hr-ui=inline]) .codex-game-view .cgv-player,
-html:not([data-hr-ui=inline]) .codex-game-view .cgv-mode-views{width:max(220px,calc((100svh - 136px)*850/1440));max-width:calc(100vw - max(112px,var(--cgv-color-gutters,112px)))}
+html:not([data-hr-ui=inline]) .codex-game-view .cgv-mode-views{width:max(220px,min(calc((100svh - 136px)*850/1440),calc(100vw - 112px)));max-width:none}
+@media(max-height:455px){html:not([data-hr-ui=inline]) .codex-game-view .cgv-player,html:not([data-hr-ui=inline]) .codex-game-view .cgv-mode-views{max-width:calc(100vw - var(--cgv-color-gutters))}}
 `;
   var INLINE = `
 html[data-hr-ui=inline],html[data-hr-ui=inline] body{margin:0;width:100%;height:100%;overflow:hidden!important;background:transparent!important}

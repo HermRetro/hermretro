@@ -299,6 +299,8 @@ main{min-height:100svh;display:flex;flex-direction:column;justify-content:safe c
 .capture-layout .capture-notices> :not(:empty){max-width:100%;min-height:0;margin:0;padding:6px 10px;border-radius:8px;background:var(--cgv-ink,#27272b);color:var(--cgv-background,#fff);box-shadow:0 4px 16px #0002;font-size:11px;line-height:1.4}
 .capture-layout .capture-notices> :empty{display:none}
 @media(max-width:420px){main{padding:16px}.capture-layout{max-width:calc(100vw - 112px)}}
+@media(max-height:455px){.capture-layout{max-width:calc(100vw - 136px)}}
+@media(max-height:355px) and (min-width:410px){.capture-layout{max-width:calc(100vw - 184px)}}
 </style></head><body><main id="capture-app" aria-label="Chromatic device capture">
 <div class="capture-layout">
 

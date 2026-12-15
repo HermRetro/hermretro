@@ -169,10 +169,10 @@ class PlayerServer(unittest.TestCase):
             html,
         )
         self.assertNotIn("__COLOR_KEY__", html)
-        # The handheld fills the frame: sized by the frame's height (850:1440 device) and capped by its width less the
-        # finish rail's room, instead of the engine's fixed 420 px.
-        self.assertIn("width:max(220px,calc((100svh - 136px)*850/1440))", html)
-        self.assertIn("max-width:calc(100vw - max(112px,var(--cgv-color-gutters,112px)))", html)
+        # The handheld fills the frame: sized by the frame's height (850:1440 device) and capped by its width,
+        # instead of the engine's fixed 420 px; in a short frame, by its width less the finish rail's room.
+        self.assertIn("min(calc((100svh - 136px)*850/1440),calc(100vw - 112px))", html)
+        self.assertIn("max-width:calc(100vw - var(--cgv-color-gutters))", html)
         boot = html.index("installInputOwner")
         self.assertLess(html.index('src="js/binjgb.js"'), boot)
         script = html.index('src="js/script.js?hermretro_asset_sha256=')

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32707390,
+ "total_bytes": 32707726,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "af2e43fd3c42200687880a874e1f0b0b69796f7cd5f56f694ab12fdb6629bdcd",
+ "aggregate_sha256": "f12b1ed4091dd33dac37dd084255290650fb4e0094e806901b7eb6a3a8f8b0de",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1883096,
+   "size": 1883264,
    "mode": "0o644",
-   "sha256": "ff032c6940b4dd9b5ef5cc2f5840343c8d4f9c25d8832c4df2722f13acf33765"
+   "sha256": "55f5fbd92d0c17fb37ca8ad86c8510dd0c13a1d5e578ab8736ca356d06f2a8ce"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1429,9 +1429,9 @@
   {
    "path": "src/device-capture/page.js",
    "type": "file",
-   "size": 21573,
+   "size": 21741,
    "mode": "0o644",
-   "sha256": "3d48efa70250049fca968d2b2f9f1a6aa6bbec8d99e98cd4c1e0782098369525"
+   "sha256": "6f254be6c9fdeb8eef86a0cd17b265488d1ed043a4fcb1a2a1d7a21bd8c39378"
   },
   {
    "path": "src/device-capture/service-stage-trace.js",
