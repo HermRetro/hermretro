@@ -161,7 +161,7 @@ await runScenarios([
     name: 'page-player-saves', liveQueries: ['benchmark', 'benchmarkModels', 'benchmarkRuns', 'benchmarkRun', 'benchmarkCover'],
     body: async helpers => {
       // A player whose game keeps a battery save is replaced or taken away only once its frame kept the save.
-      const { act, answered, button, check, click, complete, dom, frameAnswersWait, mount, scenario, settle, tab } = helpers
+      const { act, answered, button, check, click, complete, dom, frameAnswersWait, mount, scenario, settle, tab, until } = helpers
       const { games, studio } = await gamesStudio(helpers)
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
@@ -206,10 +206,6 @@ await runScenarios([
       }
       const resumed = frame => sent.get(frame).filter(type => type === 'resume').length
       frameAnswersWait()
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       const first = await keepsSave(pageFrame())
       scenario.gameBuildStatus = answered({ ok: true, game: { ...comet, web: { sha256: 'sha-two' } }, device: { hardwareEnabled: true } })

@@ -441,7 +441,7 @@ await runScenarios([
   },
   {
     name: 'page-build-plugin-install', liveQueries: ['models'],
-    body: async ({ act, answered, buildScenario, check, mount, page, scenario, settle, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, mount, page, scenario, settle, typeInto, until }) => {
       for (const fresh of [true, false]) {
         const game = frogPost()
         const label = fresh ? 'New Game' : 'First edit'
@@ -499,7 +499,7 @@ await runScenarios([
         })
         catalog = offered
         await act(async () => query.fetch())
-        await settle()
+        await until(label + ' offers Send once the catalog has the model again', () => !send().disabled)
         await click()
         await release({ ok: false, code: 'INVALID', error: 'Unknown action.' })
         assert.match(scenario.notices.at(-1).message, /Restart Hermes/)
@@ -522,7 +522,7 @@ await runScenarios([
         })
         catalog = offered
         await act(async () => query.fetch())
-        await settle()
+        await until(label + ' offers Send once the catalog has the model again', () => !send().disabled)
         await click()
         // The scheduled follow-up may advance the model revision while the installer runs.
         await act(async () => query.fetch())

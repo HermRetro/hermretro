@@ -323,7 +323,7 @@ await runScenarios([
   {
     name: 'page-benchmark-models', liveQueries: ['benchmark', 'benchmarkModels'],
     body: async helpers => {
-      const { act, answered, buildScenario, check, click, complete, dom, holdTimers, mount, page, scenario, settle, tab, typeInto, button } = helpers
+      const { act, answered, buildScenario, check, click, complete, dom, holdTimers, mount, page, scenario, settle, tab, typeInto, button, until } = helpers
       const document = dom.window.document
       const rpc = name => `plugin.hermretro.${name}`
       const opus = { provider: 'claude-sub', model: 'claude-opus-5-5[1m]' }
@@ -399,10 +399,6 @@ await runScenarios([
       const saveName = () => [...sheet().querySelectorAll('button')].find(node => node.textContent === 'Save')
 
       // The catalog is its own read: wait for it rather than for a fixed time (a loaded machine answers late).
-      const until = async (what, met) => {
-        for (let turn = 0; turn < 100 && !met(); turn++) await settle()
-        assert.ok(met(), what)
-      }
 
       await mount(page)
       await settle()
