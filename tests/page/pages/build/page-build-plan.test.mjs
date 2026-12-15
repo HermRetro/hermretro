@@ -6,7 +6,8 @@ import { runScenarios } from '../../harness.mjs'
 await runScenarios([
   {
     name: 'page-build-plan',
-    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
+      holdTimers()
       const STAGES = ['brief', 'style', 'art', 'title', 'cover', 'level', 'levels']
       const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
       const session = fields => ({ all: STAGES, approved: [], shown: null, review: 0, questions: [], building: false, sheet: [], cards: {}, picked: {}, tasks: [], ...fields })
@@ -130,7 +131,8 @@ await runScenarios([
   },
   {
     name: 'page-build-plan-cards',
-    body: async ({ act, answered, buildScenario, check, click, dom, emit, key, mount, page, scenario, settle, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, holdTimers, key, mount, page, scenario, settle, typeInto }) => {
+      holdTimers()
       const STAGES = ['brief', 'style', 'art', 'title', 'cover', 'level', 'levels']
       const session = fields => ({ all: STAGES, approved: [], shown: null, questions: [], building: false, sheet: [], cards: {}, picked: {}, tasks: [], ...fields })
       const brief = {
@@ -231,7 +233,8 @@ await runScenarios([
   },
   {
     name: 'page-build-plan-switch',
-    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
+    body: async ({ act, answered, buildScenario, check, click, dom, holdTimers, mount, page, scenario, settle }) => {
+      holdTimers()
       const STAGES = ['brief', 'style', 'art', 'title', 'cover', 'level', 'levels']
       const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
       const session = fields => ({ all: STAGES, approved: [], shown: null, review: 0, questions: [], building: false, sheet: [], cards: {}, picked: {}, tasks: [], ...fields })
@@ -441,7 +444,8 @@ await runScenarios([
   },
   {
     name: 'page-build-plugin-install', liveQueries: ['models'],
-    body: async ({ act, answered, buildScenario, check, mount, page, scenario, settle, typeInto, until }) => {
+    body: async ({ act, answered, buildScenario, check, holdTimers, mount, page, scenario, settle, typeInto, until }) => {
+      holdTimers()
       for (const fresh of [true, false]) {
         const game = frogPost()
         const label = fresh ? 'New Game' : 'First edit'
