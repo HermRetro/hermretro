@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from check import cli, engine
 
 
-CAPTURE = "tests/engine/native-capture-session.test.mjs"
+CAPTURE = "tests/engine/device/native-capture-session.test.mjs"
 
 
 class EngineSchedule(unittest.TestCase):

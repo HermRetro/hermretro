@@ -77,24 +77,24 @@ conversation. The transcript taking a message clears only that edit, including w
 
 **Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the OPTIONS menu's Game tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Game tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the OPTIONS menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 
-**Tests:** `tests/page/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
-`tests/page/page-build-transcript.test.mjs` (traces, media, far turns, interrupted conversations, reattach and unfinished turns),
-`tests/page/build-transcript-unit.test.mjs` (call history, traces, turn keys and steps),
-`tests/page/build-thought.test.mjs` (a thought's two lines and its fold),
-`tests/page/page-build-inline-player.test.mjs` (playing builds and keyboard focus),
-`tests/page/page-build-feedback.test.mjs` (guided feedback, game controls and frame pins),
-`tests/page/page-build-player-flow.test.mjs` (presentations, binding, reconnects, game switches, speed, saves and artwork),
-`tests/page/page-build-models.test.mjs` (model picker, routing, fallbacks, gateway switching, selected providers and logos),
-`tests/page/page-build-plan.test.mjs` (plan mode, cards, switching, contributions and plugin install),
-`tests/page/page-build-history.test.mjs` (Builds menu, history restores, legacy snapshots and Undo redraw),
-`tests/page/page-build-viewer.test.mjs` (art popup, asking for changes, Plan mode Art card and report images),
-`tests/page/build-model-player-unit.test.mjs` (model catalog reads and player frame helpers),
-`tests/page/page-shell-return.test.mjs` (model/provider recovery and live reopen),
-`tests/page/page-first-run-models.test.mjs` (first-edit sign-out and catalog retries),
-`tests/page/page-setup.test.mjs` and `tests/page/shared-drafts.test.mjs` (setup handoff, drafts and provider notices),
-`tests/page/registry.test.mjs` (its listeners), `tests/page/platformer-run.test.mjs` (the New Game form over the platformer),
-`tests/page/cart-shelf.test.mjs` (the New Game shelf),
-`tests/page/build-helpers.test.mjs`, `tests/page/build-helpers-unit.test.mjs` and `tests/page/page-build-helpers.test.mjs` (helpers, their panel, reports and completion rows).
+**Tests:** `tests/page/pages/build/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
+`tests/page/pages/build/transcript/page-build-transcript.test.mjs` (traces, media, far turns, interrupted conversations, reattach and unfinished turns),
+`tests/page/pages/build/transcript/build-transcript-unit.test.mjs` (call history, traces, turn keys and steps),
+`tests/page/pages/build/transcript/build-thought.test.mjs` (a thought's two lines and its fold),
+`tests/page/pages/build/player/page-build-inline-player.test.mjs` (playing builds and keyboard focus),
+`tests/page/pages/build/player/page-build-feedback.test.mjs` (guided feedback, game controls and frame pins),
+`tests/page/pages/build/player/page-build-player-flow.test.mjs` (presentations, binding, reconnects, game switches, speed, saves and artwork),
+`tests/page/pages/build/page-build-models.test.mjs` (model picker, routing, fallbacks, gateway switching, selected providers and logos),
+`tests/page/pages/build/page-build-plan.test.mjs` (plan mode, cards, switching, contributions and plugin install),
+`tests/page/pages/build/page-build-history.test.mjs` (Builds menu, history restores, legacy snapshots and Undo redraw),
+`tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, Plan mode Art card and report images),
+`tests/page/areas/models/build-model-player-unit.test.mjs` (model catalog reads and player frame helpers),
+`tests/page/app/page-shell-return.test.mjs` (model/provider recovery and live reopen),
+`tests/page/areas/setup/first-run/page-first-run-models.test.mjs` (first-edit sign-out and catalog retries),
+`tests/page/areas/setup/page-setup.test.mjs` and `tests/page/pages/build/shared-drafts.test.mjs` (setup handoff, drafts and provider notices),
+`tests/page/app/registry.test.mjs` (its listeners), `tests/page/backgrounds/platformer/platformer-run.test.mjs` (the New Game form over the platformer),
+`tests/page/pages/build/cart-shelf.test.mjs` (the New Game shelf),
+`tests/page/pages/build/build-helpers.test.mjs`, `tests/page/pages/build/build-helpers-unit.test.mjs` and `tests/page/pages/build/page-build-helpers.test.mjs` (helpers, their panel, reports and completion rows).
 
 ## Helpers
 

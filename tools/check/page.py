@@ -9,18 +9,27 @@ PAGE_TESTS = "tests/page/**/*test*.mjs"  # node's glob and Python's agree: ** al
 # The reporter is named: without it node picks TAP whenever its output is captured (CI, this script), spec only on a
 # terminal. page_summary reads both.
 PAGE_COMMAND = ["--test", "--test-reporter=spec", PAGE_TESTS]
+PAGE_RUNNER = "tools/check/page-runner.mjs"
+
+
+def by_name(files: list[str]) -> list[str]:
+    if files == [PAGE_TESTS]:
+        files = [path.relative_to(ROOT).as_posix() for path in ROOT.glob(PAGE_TESTS)]
+    return sorted(files, key=lambda file: (file.rsplit("/", 1)[-1], file))
 
 
 def check_page(args) -> str:
     node = need("node")
-    files = test_files(args, "page", PAGE_TESTS)
-    result = run([node, *PAGE_COMMAND[:-1], *files])
+    files = by_name(test_files(args, "page", PAGE_TESTS))
+    if not files:
+        raise AssertionError(f"no page tests match {PAGE_TESTS}\nFIX: check PAGE_TESTS in tools/check/page.py")
+    result = run([node, PAGE_RUNNER, *files])
     output = result.stdout + result.stderr
     if "were not found" in output and result.returncode and not args.strict:
         raise Skip("react, react-dom and jsdom were not found (npm ci --prefix tools/npm --ignore-scripts)")
     if result.returncode:
         raise AssertionError(page_failure(output))
-    return page_summary.summary(output, len(list(ROOT.glob(PAGE_TESTS))) if files == [PAGE_TESTS] else len(files))
+    return page_summary.summary(output, len(files))
 
 
 FAILING_AT = re.compile(r"^test at (tests/page/\S+?\.mjs):\d+:\d+$")
@@ -71,7 +80,7 @@ def page_failure(output: str) -> str:
     failures = page_failures(output)
     if not failures:
         return tail(output, 40) + (
-            "\nFIX: run the failing file alone for its full output (node tests/page/page-<name>.test.mjs, named in "
+            "\nFIX: run the failing file alone for its full output (node tests/page/<folder>/page-<name>.test.mjs, named in "
             "the failure above); after editing page/ run node tools/bundle/bundle.mjs first"
         )
     parts = []

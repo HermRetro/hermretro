@@ -123,7 +123,7 @@ its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`
   sha256, published}, kind, fingerprint, fingerprintVersion, installedAt}` (`url` carries no credentials; `rom` is the
   ROM the install checked, `published` whether the author's `game.json` named its SHA-256; `kind` the version's kind
   as installed, `gbstudio` or `gbdk`, which a record without one is taken to be `gbstudio`). `installed_digest` (the
-  `fingerprint`, version 3) covers the game files but a README and `.gitignore` nobody wrote (`layout.replaceable`),
+  `fingerprint`, version 3) covers the game files but a README and `.gitignore` nobody wrote (`game_files.replaceable`),
   the `LICENSE` hermretro writes and `game.json`'s fields it writes itself (`layout.MANAGED_FIELDS`: `format`,
   `romSha256`, `builtWith`), every file of the project and the source folders (hidden ones too), a project file that
   is a link by its link text (never followed), a C game's `src/` as its build lists it (`c_sources.entries`; a

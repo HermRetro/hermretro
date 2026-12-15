@@ -3,14 +3,15 @@
 import io
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.system import node_discovery, paths
+from backend.system import host_os, node_discovery, paths
 from backend.toolchain import provision, seed_toolchain_cache
-from tests.support import isolated_home
+from tests.support import PROXY, isolated_home
 from tests.support import throwaway_deps
 
 
@@ -92,6 +93,15 @@ class ProvisionTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in foreign.iterdir()), ["downloads"])
             self.assertEqual(list(paths.DEPS_ROOT.glob("toolchain.seeding-*")), [])
 
+    def test_the_cli_download_matches_the_nodejs_that_runs_it(self):
+        with (
+            mock.patch.object(provision, "node_platform", return_value=("darwin", "x64")),
+            mock.patch.object(host_os, "native_arch", return_value="arm64"),
+        ):
+            self.assertIsNone(provision.host_target()["target"])
+        with mock.patch.object(provision, "node_platform", return_value=("darwin", "arm64")):
+            self.assertEqual(provision.host_target()["target"], "darwin-arm64")
+
 
 class SeedTests(unittest.TestCase):
     def setUp(self):
@@ -123,3 +133,33 @@ class SeedTests(unittest.TestCase):
         for name in skipped:
             self.assertFalse((paths.setup_root() / name).exists())
             self.assertEqual((source / name).read_text(), name)
+
+
+class NodeIsAskedOnce(unittest.TestCase):
+    def test_two_polls_start_node_once(self):
+        provision._platform_of.cache_clear()
+        node = {"found": True, "path": sys.executable, "version": "24.0.0", "required": "22", "ok": True}
+        answer = subprocess.CompletedProcess([], 0, stdout="linux x64\n", stderr="")
+        with (
+            mock.patch.object(node_discovery, "find_node", return_value=node),
+            mock.patch.object(provision.subprocess, "run", return_value=answer) as run,
+        ):
+            first, second = provision.node_platform(), provision.node_platform()
+        self.assertEqual(first, ("linux", "x64"))
+        self.assertEqual(second, first)
+        self.assertEqual(run.call_count, 1)
+        provision._platform_of.cache_clear()
+
+
+class ProxySettingsReachDownloads(unittest.TestCase):
+    def test_setup_scripts_get_them(self):
+        node = {"found": True, "path": "/usr/bin/node", "version": "24.0.0", "required": "22", "ok": True}
+        done = subprocess.CompletedProcess([], 0, stdout="{}", stderr="")
+        with (
+            mock.patch.dict(os.environ, PROXY),
+            mock.patch.object(node_discovery, "find_node", return_value=node),
+            mock.patch.object(provision.subprocess, "run", return_value=done) as run,
+        ):
+            provision._node("process.stdout.write('{}')", cwd=Path("/"))
+        env = run.call_args.kwargs["env"]
+        self.assertEqual({k: env.get(k) for k in PROXY}, PROXY)

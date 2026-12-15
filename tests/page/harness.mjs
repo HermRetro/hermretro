@@ -18,7 +18,7 @@ const realSetTimeout = globalThis.setTimeout  // settle() waits on the real cloc
 const realClearTimeout = globalThis.clearTimeout
 
 /** The optional node_modules folder after the file's name, absolute: the temp folder links to it, and a relative
- *  link target would be read from inside that folder (so `node tests/page/<file> tools/npm/node_modules` works). */
+ *  link target would be read from inside that folder (so `node tests/page/<folder>/<file> tools/npm/node_modules` works). */
 export const modulesFrom = argv => (argv[2] ? path.resolve(argv[2]) : null)
 
 /** The button labelled `label` in a page's own tab bar (`.cs-tabs`, app/page-view.js), not the studio nav. */

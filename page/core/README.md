@@ -18,6 +18,6 @@ chats), `tools.js` (agent tool names), `tool-words.js` (step labels generated fr
 **Boundaries** (`tools/bundle/lint-rules.mjs`): core/ sits under everything but `shared/`: it imports only `#sdk`,
 `#shared/` and its own files. Code that needs an area, a page or the shell belongs there, not here.
 
-**Tests:** `tests/page/registry.test.mjs` (events, slots), `tests/page/shared-utils.test.mjs` (format),
-`tests/page/registration-lifetime.test.mjs`, `tests/page/shared-drafts.test.mjs` (workspace); the page tests
+**Tests:** `tests/page/app/registry.test.mjs` (events, slots), `tests/page/shared/shared-utils.test.mjs` (format),
+`tests/page/core/registration-lifetime.test.mjs`, `tests/page/pages/build/shared-drafts.test.mjs` (workspace); the page tests
 cover the rest through the bundle.

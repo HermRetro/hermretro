@@ -19,7 +19,7 @@ from backend.library.gateway import rpcs as library_rpcs
 from backend.library.gateway import tools as library_tools
 from backend.setup import tools as setup_tools
 from tests.support import FakeBrokerClient, isolated_home, make_library_game, make_project, registered_hook
-from tests.support import record_build, recorded_build
+from tests.support import CTX, HomeCase, record_build, recorded_build
 
 
 PNG = base64.b64decode(
@@ -581,3 +581,13 @@ class GamesRpc(unittest.TestCase):
         self.assertTrue(thumb({"id": identifier, "png": later})["ok"])
         self.assertEqual((games.Registry(paths.library_dir()).thumbs / f"{identifier}.png").read_bytes(), PNG)
         self.assertTrue(library_rpcs.rpc_games(self.ctx)({})["games"][0]["thumb"].startswith("data:image/png"))
+
+
+class FreshInstall(HomeCase):
+    def test_the_games_folder_exists_once_the_page_asks_for_it(self):
+        games = self.base / "hr" / "games"
+        self.assertFalse(games.exists())
+        answer = library_rpcs.rpc_games(CTX)({})
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(Path(answer["gamesDir"]), games)
+        self.assertTrue(games.is_dir())

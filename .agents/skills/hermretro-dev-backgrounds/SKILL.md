@@ -96,6 +96,6 @@ transparent where the background should show.
 ## Check it
 
 `node tools/bundle/bundle.mjs`, then `python tools/check.py` (the lint enforces the folder's imports;
-`tests/page/background-layer.test.mjs` checks every descriptor). Add a test of your own for anything with logic,
-driving `start` with a fake `env` as `tests/page/platformer-run.test.mjs` does. Then look at it in Hermes, in both
+`tests/page/app/background-layer.test.mjs` checks every descriptor). Add a test of your own for anything with logic,
+driving `start` with a fake `env` as `tests/page/backgrounds/platformer/platformer-run.test.mjs` does. Then look at it in Hermes, in both
 themes, with reduced motion on and off. `page/backgrounds/README.md` lists what is there.

@@ -1,6 +1,6 @@
 # Adding to the page
 
-Each of these touches one folder plus at most one registry line. `tests/page/registry.test.mjs` checks the
+Each of these touches one folder plus at most one registry line. `tests/page/app/registry.test.mjs` checks the
 registry, and every descriptor is checked when the bundle loads (`app/registry.js`): a mistake fails the page
 tests with the exact problem.
 
@@ -26,7 +26,7 @@ Optional fields: `Badge({ nav })`, `pad`, `BelowPlayer`, `OverPlayer`, `css`, `r
 player (`PlayerStage` in `app/studio-page.js`, shown on the Emulator page) full width in the page's column, after
 `Page` and before `BelowPlayer`: a page puts its content above the player (`Page`), below it (`BelowPlayer`,
 which needs `pad`) or over the foot of its stage, taking no room (`OverPlayer`); content beside the player needs a change to that shell. Add the page to the registry (`page/pages/index.js`) and to
-the registry test's nav list (`tests/page/registry.test.mjs`) in the same place.
+the registry test's nav list (`tests/page/app/registry.test.mjs`) in the same place.
 
 ## Behind a flag
 
@@ -85,34 +85,31 @@ drawn by `app/studio-page.js` after the page view, so they stay under every tab 
 page only). There is no per-tab switch to hide them: the player is shown whenever the page is Emulator
 (`onEmulator`) and `BelowPlayer` whenever the page has `pad`, whichever tab is chosen (`page-view.js` draws only
 the tab bar and the tab's body, and the shell does not know the chosen tab, which `page-view.js` keeps in
-`ctx.storage` as `tab:<page>`). A tab that must hide the player needs a shell change in `app/studio-page.js`. Tests that render a page's own `Page` directly (`tests/page/slots.test.mjs` `HOSTS`, any helper like it) must render the first tab's `Page` once the page has tabs: draw `page.Page ?? page.tabs[0].Page` (`ownPage` in `tests/page/shells.mjs`). That needs the page's `Page` in its own file, imported by name in `index.js` (a tab importing `index.js` would be a cycle; `tests/page/registry.test.mjs` checks every page keeps it in its own file). Mention the tab in the page's `README.md`. A tab imports
+`ctx.storage` as `tab:<page>`). A tab that must hide the player needs a shell change in `app/studio-page.js`. Tests that render a page's own `Page` directly (`tests/page/core/slots.test.mjs` `HOSTS`, any helper like it) must render the first tab's `Page` once the page has tabs: draw `page.Page ?? page.tabs[0].Page` (`ownPage` in `tests/page/core/shells.mjs`). That needs the page's `Page` in its own file, imported by name in `index.js` (a tab importing `index.js` would be a cycle; `tests/page/app/registry.test.mjs` checks every page keeps it in its own file). Mention the tab in the page's `README.md`. A tab imports
 its page's own files as `#pages/<page>/<file>.js` (a path with `../` is refused: no import climbs a folder).
 
-Testing a tab: a scenario file `tests/page/page-<page>-<tab>.test.mjs` on the real harness (`tests/page/harness.mjs`),
-run alone with `node tests/page/page-<page>-<tab>.test.mjs` after `node tools/bundle/bundle.mjs` (`python tools/check.py
+Testing a tab: a scenario file `tests/page/pages/<page>/page-<page>-<tab>.test.mjs` on the real harness (`tests/page/harness.mjs`),
+run alone with `node tests/page/pages/<page>/page-<page>-<tab>.test.mjs` after `node tools/bundle/bundle.mjs` (`python tools/check.py
 page` runs it with every other `tests/page/**/*test*.mjs`). `tab('<Page>')` clicks the studio nav, `pageTab('<Label>')` the page's own tab bar.
 `currentTab()` names the studio nav's open page and `currentPageTab()` the selected tab of the mounted page's own
-tab bar (null for a page without tabs). As written it opens Setup (which has no tabs yet), so it runs unchanged;
+tab bar (null for a page without tabs). As written it opens Games (which has no tabs yet), so it runs unchanged;
 for your tab, open its page, uncomment the `pageTab` line and expect your tab's label from `currentPageTab()`:
 
 ```js
 import assert from 'node:assert/strict'
 
-import { runScenario } from './harness.mjs'
+import { runScenario } from '../../harness.mjs'
 
-await runScenario(async ({ scenario, render, tab, pageTab, currentTab, currentPageTab, heading, shows, check, answered, doctor, complete }) => {
-  // A finished setup in emulator mode (the harness's buildScenario starts the same way), on Build.
-  scenario.storage = { setup: { onboarded: true }, page: 'build' }
-  scenario.status = answered({ ...complete, hardware_enabled: false }); scenario.doctor = answered(doctor([]))
-  scenario.ambient = complete
+await runScenario(async ({ scenario, buildScenario, render, tab, pageTab, currentTab, currentPageTab, heading, check, answered }) => {
+  buildScenario()               // a finished setup in emulator mode, on Build
+  scenario.games = answered({ games: [] })  // an empty shelf
   await render()
-  await tab('Setup')            // the studio nav: the page that has your tab
+  await tab('Games')            // the studio nav: the page that has your tab
   // await pageTab('<Label>')   // then your tab, in the page's own tab bar (.cs-tabs)
-  check('Setup opens on its finished summary', () => {
-    assert.equal(currentTab(), 'Setup')
+  check('Games opens on its empty shelf', () => {
+    assert.equal(currentTab(), 'Games')
     assert.equal(currentPageTab(), null)  // '<Label>' once pageTab opened your tab
-    assert.equal(heading(), 'Setup is complete')
-    shows(/emulator only/)
+    assert.equal(heading(), 'No games yet')
   })
 })
 ```
@@ -132,7 +129,7 @@ The host page declares it: `slots: { '<page>.<name>': 'where it is; the props it
 `page/pages/<page>/index.js`, and renders `jsx(Slot, { name: '<page>.<name>', props: { ... } })` (from
 `#core/slots.js`) where the contributions go. Empty, it renders nothing, so declaring one changes nothing on
 screen. Write the props in the doc string as `Props: { a, b, ... }` (a prop
-passed only in one place: `plus x(...) on the <where> only`): `tests/page/slots.test.mjs` renders each host with a
+passed only in one place: `plus x(...) on the <where> only`): `tests/page/core/slots.test.mjs` renders each host with a
 probe contribution and fails when the props passed differ from those, so give its `HOSTS` the new slot's host.
 
 ## A contribution to a slot
@@ -151,15 +148,15 @@ slot's doc string (and the host's README Slots line).
 Every place to edit for a new contribution: `contributes` in the contributing page's `index.js`; that page's README
 **Slots** line ("Contributes `X` to `<page>.<name>`"); the host page's README **Slots** line (who fills it: "Games
 fills it with Install"); the "Events and slots today" line below; and, when the host renders the slot in a new
-place, its recipe in `HOSTS` in `tests/page/slots.test.mjs`.
+place, its recipe in `HOSTS` in `tests/page/core/slots.test.mjs`.
 
 Test what the item does in the host page's scenario test, where the slot is drawn with the real page around it: for
-`games.cardMenu`, `tests/page/page-games.test.mjs` (`openGameMenu(card)` opens a card's arrow menu, then
+`games.cardMenu`, `tests/page/pages/games/page-games.test.mjs` (`openGameMenu(card)` opens a card's arrow menu, then
 `click('<label>', menu)`). The harness records what the page does: `scenario.clipboard` the text given to
 `ctx.os.writeClipboard`, `scenario.notices` each `host.notify({ kind, message })`, `scenario.revealed` the last
 `ctx.os.revealPath`, `scenario.inserted` what went into a chat's composer (`tests/page/sdk-stub.mjs`,
 `tests/page/harness.mjs`; "Show in folder on a remote Hermes" in `page-games.test.mjs` is one). For
-`emulator.barActions`, `tests/page/page-emulator.test.mjs`.
+`emulator.barActions`, `tests/page/pages/emulator/page-emulator.test.mjs`.
 
 ## Calling the backend from a page
 

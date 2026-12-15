@@ -16,7 +16,7 @@ import os
 import time
 from pathlib import Path
 
-from . import c_sources, game_card, layout, licence, organization
+from . import c_sources, game_card, game_files, layout, licence, organization
 from ..publish import publish_github
 from .freshness import source_digest
 from .layout import INSTALL_FILE, PENDING_FILE, PUBLISH_FILE
@@ -153,7 +153,7 @@ def prepare_release(
     except FileNotFoundError:
         changelog = layout.CHANGELOG_HEAD
     entry = f"## {version} ({date or time.strftime('%Y-%m-%d')})\n" + (f"\n{notes.strip()}\n" if notes.strip() else "")
-    layout.write_text(root / "CHANGELOG.md", with_entry(changelog, entry))
+    game_files.write_text(root / "CHANGELOG.md", with_entry(changelog, entry))
     if tidy_art:
         organization.tidy(root)
     layout.ensure(root, publishing=True)
@@ -293,7 +293,7 @@ def _install_record(root: Path, name: str) -> dict | None:
 
 def installed_digest(root: Path, *, mode: str, exclude=()) -> str:
     """What a user's edit of an installed game changes: its game files (but a README or ``.gitignore`` nobody wrote,
-    ``layout.replaceable``, the ``LICENSE`` hermretro writes itself, which a newer hermretro may rewrite, and the
+    ``game_files.replaceable``, the ``LICENSE`` hermretro writes itself, which a newer hermretro may rewrite, and the
     fields of ``game.json`` it records as it lays out and builds the game), every file of its project and source
     folders, hidden ones too, a project file that is a link by its link text (never followed), a C game's ``src/`` as
     its build lists it (``c_sources.entries``; a refused walk counts as changed), and for a game alone its ROM. A game
@@ -301,7 +301,9 @@ def installed_digest(root: Path, *, mode: str, exclude=()) -> str:
     never counts as an edit. A game alone that gains a project counts."""
     root = Path(root)
     found = [name for name in GAME_FILES if _regular(root / name)]
-    found = [name for name in found if not (name in ("README.md", ".gitignore") and layout.replaceable(root / name))]
+    found = [
+        name for name in found if not (name in ("README.md", ".gitignore") and game_files.replaceable(root / name))
+    ]
     if licence.LICENSE_FILE in found and layout.licence_owned(root, root / licence.LICENSE_FILE):
         found.remove(licence.LICENSE_FILE)  # the LICENSE hermretro wrote from the card
     if mode == "game":

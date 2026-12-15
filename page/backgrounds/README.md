@@ -11,9 +11,9 @@ How to make one: `.agents/skills/hermretro-dev-backgrounds/SKILL.md`.
 **Boundaries:** a background imports only its own folder and `#shared/`; only `app/` imports this registry, and
 pages choose a background by its id (`tools/bundle/lint-rules.mjs`).
 
-**Tests:** `tests/page/background-layer.test.mjs` (the registry and the layer), `tests/page/platformer.test.mjs`
-(the platformer run headless), `tests/page/platformer-run.test.mjs` (running it in the page area),
-`tests/page/cart-shelf.test.mjs` (the flat ground under the Build page's shelf).
+**Tests:** `tests/page/app/background-layer.test.mjs` (the registry and the layer), `tests/page/backgrounds/platformer/platformer.test.mjs`
+(the platformer run headless), `tests/page/backgrounds/platformer/platformer-run.test.mjs` (running it in the page area),
+`tests/page/pages/build/cart-shelf.test.mjs` (the flat ground under the Build page's shelf).
 
 ## The platformer (`platformer/`)
 

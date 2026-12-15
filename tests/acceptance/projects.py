@@ -12,7 +12,7 @@ from urllib.parse import urljoin
 
 from backend import game, library
 from backend.broker.engine import EngineProcess
-from backend.game import game_card, layout, licence, project
+from backend.game import game_card, game_files, layout, layout_check, licence
 from backend.player.server import PlayerServer
 from backend.system import paths
 from tests.acceptance import build_output
@@ -35,7 +35,7 @@ def png_info(block: dict) -> dict:
 
 
 def played_hash(root: Path) -> str | None:
-    played = project.web_rom(root)
+    played = game.build_output.web_rom(root)
     return hashlib.sha256(played.read_bytes()).hexdigest() if played else None
 
 
@@ -70,7 +70,7 @@ def create_and_edit(suite, client_a, client_b):
         a=first_status.get("lane"),
         b=sb.get("lane"),
     )
-    made = {str(root): layout.check(root) for root in (suite.project_a, suite.project_b)}
+    made = {str(root): layout_check.check(root) for root in (suite.project_a, suite.project_b)}
     suite.check(
         "G1",
         "Each new game is made in the game layout: its id, version, MIT licence, changelog and .gitignore, and the "
@@ -84,8 +84,8 @@ def create_and_edit(suite, client_a, client_b):
             and game_card.load(root).get("license") == "MIT"
             and (root / "LICENSE").read_text() == licence.text(root, game_card.load(root))
             and (root / "README.md").is_file()
-            and layout.replaceable(root / "README.md")
-            and (root / "README.md").read_text().split("\n", 1)[0] not in layout.MARKERS
+            and game_files.replaceable(root / "README.md")
+            and (root / "README.md").read_text().split("\n", 1)[0] not in game_files.MARKERS
             and all((root / name).is_file() for name in ("CHANGELOG.md", ".gitignore"))
             for root in (suite.project_a, suite.project_b)
         ),

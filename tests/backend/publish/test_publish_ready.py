@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host
-from backend.game import game_card, layout, licence, release
+from backend.game import game_card, game_files, layout, layout_check, licence, release
 from backend.library import build_record, shelf
 from backend.install.gateway import install_carry, installs
 from backend.publish.gateway import publish_ready
@@ -81,7 +81,7 @@ class Format(Base):
         game_card.set_fields(self.root, {"format": layout.FORMAT_VERSION + 1})
         layout.ensure(self.root)
         self.assertEqual(game_card.load(self.root)["format"], layout.FORMAT_VERSION + 1, "a newer one is kept")
-        self.assertIn("FORMAT_NEWER", codes(layout.check(self.root)["problems"]))
+        self.assertIn("FORMAT_NEWER", codes(layout_check.check(self.root)["problems"]))
         self.assertIn("FORMAT_NEWER", codes(prepare_release(self.root, None, source=False)["problems"]))
 
 
@@ -260,7 +260,7 @@ class Readiness(Base):
             ("missing", lambda: None),
             ("blank", lambda: readme.write_text("  \n\n")),
             ("the template's", lambda: readme.write_text(starter)),
-            ("an older hermretro's", lambda: readme.write_text(f"{layout.MARKERS[0]}\n# Ready Game\n")),
+            ("an older hermretro's", lambda: readme.write_text(f"{game_files.MARKERS[0]}\n# Ready Game\n")),
             ("a link", lambda: readme.symlink_to(outside)),
         ):
             with self.subTest(name):
