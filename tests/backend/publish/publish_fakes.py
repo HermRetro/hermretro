@@ -5,6 +5,7 @@ import json
 import os
 import stat
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -12,7 +13,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.game import game_card, layout
 from backend.library import build_record
-from backend.publish.gateway import package, publish_copy, publish_git, publish_tools
+from backend.publish.gateway import package, publish_copy, publish_game, publish_git, publish_tools
 from backend.publish import publish_github
 from backend.game.project import file_sha256
 from tests.support import git, isolated_home, make_library_game, make_rom, recorded_build
@@ -22,6 +23,8 @@ TOKEN = "gho_" + "T0k3n" * 8  # a fake token, shaped like gh's
 ACCOUNT = {"id": 4242, "login": "pixel-maker", "name": "Pixel Maker"}
 REPO = "pixel-maker/Space-Game"
 NOREPLY = "4242+pixel-maker@users.noreply.github.com"
+STRFTIME = time.strftime
+TODAY = time.strptime("2026-12-10", "%Y-%m-%d")
 
 # Use the interpreter's installed stdlib bytecode. Under the isolated test runner
 # every CLI invocation would otherwise recompile json and its imports.
@@ -60,8 +63,8 @@ def prepare_release(root: Path, last_build: dict | None, *, source=True, checkou
 
 
 class PublishBase(unittest.TestCase):
-    """A library game bound to ``CHAT``, ready to publish, a fake ``gh`` signed in as ``ACCOUNT`` and a GitHub of
-    local bare repositories."""
+    """A library game bound to ``CHAT``, ready to publish on a day that does not turn over between a check and its
+    push, a fake ``gh`` signed in as ``ACCOUNT`` and a GitHub of local bare repositories."""
 
     def setUp(self):
         self.home = isolated_home(self)
@@ -83,6 +86,9 @@ class PublishBase(unittest.TestCase):
         # Only the fake: a gh installed on this machine is never run.
         self.enterContext(mock.patch.object(publish_github, "find_gh", lambda: str(gh)))
         self.enterContext(mock.patch.object(publish_git, "remote_url", lambda repo: self.remote(repo).as_uri()))
+        self.enterContext(
+            mock.patch.object(publish_game.time, "strftime", lambda pattern, when=TODAY: STRFTIME(pattern, when))
+        )
 
     def rebuild(self) -> None:
         """What a successful build records: the card's ROM hash and the library's last build of the sources as they
