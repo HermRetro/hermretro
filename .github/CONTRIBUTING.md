@@ -4,7 +4,7 @@ Thanks for helping. hermretro is a Hermes Agent plugin for making Game Boy and G
 ModRetro Chromatic.
 
 1. Fork the repository and branch from `dev` (your fork has only `main`, the last release):
-   `git fetch https://github.com/ThePickle31/hermretro.git dev`, then `git switch -c fix/my-change FETCH_HEAD`.
+   `git fetch https://github.com/HermRetro/hermretro.git dev`, then `git switch -c fix/my-change FETCH_HEAD`.
 2. Change the source files. You never need to rebuild a generated file, the engine's manifest or the formatting:
    CI does it to test your change, and the maintainer commits it before the merge.
 3. Open a pull request into `dev` and fill in Summary, Why and Testing. CI is green when the change works; a

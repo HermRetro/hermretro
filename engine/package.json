@@ -1,14 +1,14 @@
 {
   "name": "hermretro-engine",
   "description": "hermretro's engine: author, build, and playtest native Game Boy and Game Boy Color games.",
-  "homepage": "https://github.com/ThePickle31/hermretro",
+  "homepage": "https://github.com/HermRetro/hermretro",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ThePickle31/hermretro.git",
+    "url": "git+https://github.com/HermRetro/hermretro.git",
     "directory": "engine"
   },
   "bugs": {
-    "url": "https://github.com/ThePickle31/hermretro/issues"
+    "url": "https://github.com/HermRetro/hermretro/issues"
   },
   "private": true,
   "type": "module",

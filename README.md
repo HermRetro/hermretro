@@ -12,8 +12,8 @@ not verified yet. See [what works](#what-works-today).
 
 hermretro needs Hermes 1.0 or later.
 
-1. In Hermes Desktop: Hermes Market → Plugins → **Install from Git**, enter `https://github.com/ThePickle31/hermretro`,
-   press **Review repository**, then **Install**. Or open the link `hermes://plugin/install?repo=ThePickle31/hermretro&enable=1`:
+1. In Hermes Desktop: Hermes Market → Plugins → **Install from Git**, enter `https://github.com/HermRetro/hermretro`,
+   press **Review repository**, then **Install**. Or open the link `hermes://plugin/install?repo=HermRetro/hermretro&enable=1`:
    the dialog opens already reviewing the repository, so press **Install**. This installs the latest release (`main`).
 2. Open **HermRetro** from the sidebar (if it is not there, turn on **hermretro** under Hermes Market → Plugins).
 3. Review the tools and storage estimate, then press **Setup HermRetro**. This creates the studio profile and installs its game tools.
@@ -46,7 +46,7 @@ hermretro needs Hermes 1.0 or later.
   ModRetro publishes its
   device software for macOS and for Linux on x64 and ARM64 (glibc 2.39 or newer). The hardware tools have not been tested on
   a device yet.
-- **Optional physical recording.** Options → External manages [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder)
+- **Optional physical recording.** Options → External manages [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder)
   on Apple Silicon with macOS 13 or newer. No release is approved yet. An explicit install downloads a pinned arm64
   ZIP from the official GitHub release to HermRetro’s cache, verifies the archive and executable,
   checks macOS signing and runs a version check. The engine starts the helper for physical capture.
@@ -77,7 +77,7 @@ Updates are supported from the newest release only; after updating from an older
 - **An install stopped.** Reopen HermRetro to resume. **Pause** stops this install, and **Resume install** retries it with the downloaded parts.
 - **A tool needs repair.** HermRetro verifies the installed tools and attempts a repair. **Check again** and **Repair game tools** are also available in plugin settings.
 - **Start the tools over.** In plugin settings choose **Remove downloaded tools**. Your games stay in the library. Resume installation when you want the tools again.
-- **From a terminal or a chat instead.** `hermes plugins install ThePickle31/hermretro --enable` installs the
+- **From a terminal or a chat instead.** `hermes plugins install HermRetro/hermretro --enable` installs the
   plugin; `hermes plugins update hermretro` (in the profile you installed it into, never inside the hermretro
   profile, which Hermes refuses) updates it, after which quit and reopen Hermes. The game tools can also be
   installed by asking Hermes in a hermretro chat: *"Set up hermretro so I can create games, build ROMs, and run
@@ -142,7 +142,7 @@ Tested so far on Linux x64 (including the Desktop install above); macOS (Apple S
 hermretro supports Linux (x64 and arm64) and macOS on Apple Silicon. Use the native arm64 builds of
 Hermes and Node.js on Mac. On Intel Macs and Windows, the plugin stays unloaded and
 `hermes plugins list` explains why.
-The [last release for Intel Macs](https://github.com/ThePickle31/hermretro/tree/278ed26abbe425fcf986f38ff4f344e58b59b8c2)
+The [last release for Intel Macs](https://github.com/HermRetro/hermretro/tree/278ed26abbe425fcf986f38ff4f344e58b59b8c2)
 remains available.
 
 ## Where your games and downloads live

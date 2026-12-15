@@ -13,7 +13,7 @@ This guide holds the map, the commands and the rules. How to do each kind of wor
 Everything an outside contributor, or their agent, needs:
 
 1. **Start from `dev`, not `main`.** A fork copies `main` alone, and `main` is the last release:
-   `git fetch https://github.com/ThePickle31/hermretro.git dev`, then `git switch -c <type>/<topic> FETCH_HEAD`
+   `git fetch https://github.com/HermRetro/hermretro.git dev`, then `git switch -c <type>/<topic> FETCH_HEAD`
    (`feat`, `fix`, `docs` or `chore`).
 2. **Change source files.** The generated files, the engine's manifest and the formats (rules 1 and 2 below) are
    finished by a maintainer before the merge, and CI finishes them itself to test a fork's pull request. Committing
@@ -86,7 +86,7 @@ and engine tests. Compatibility checks add Python 3.11. The install scan, creden
 tests always run. Page-only changes keep clean installs. CLI and Desktop use separate temporary homes.
 A fork gets full checks after CI finishes its patch. A cancelled push stays in the next comparison.
 The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
-Capture pull requests test the client on Apple Silicon. [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
+Capture pull requests test the client on Apple Silicon. [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
 jobs when shared workflows, CI helpers or acceptance coverage change. Nightly runs on a pull request only
 for changes to `nightly.yml` itself. Nightly and frozen release qualification retain full coverage.
 The scheduled night also installs the public GitHub URL anonymously and prunes old Actions caches on `dev`.

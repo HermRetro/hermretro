@@ -65,7 +65,7 @@ class ReleaseGate(unittest.TestCase):
             event="push",
             head_branch="dev",
             id=15,
-            head_repository={"full_name": gate.REPOSITORY},
+            head_repository={"full_name": "HermRetro/hermretro"},
             status="completed",
             conclusion="success",
             run_attempt=2,
@@ -85,7 +85,7 @@ class ReleaseGate(unittest.TestCase):
                 ("status", "in_progress"),
                 ("head_branch", BRANCH),
                 ("path", "other.yml"),
-                ("head_repository", {"full_name": "other/repo"}),
+                ("head_repository", {"full_name": "other/hermretro"}),
             ):
                 with self.subTest(key=key), self.assertRaises(ValueError):
                     evidence({**run, key: value})

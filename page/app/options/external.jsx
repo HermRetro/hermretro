@@ -6,7 +6,7 @@ import { OptionsDialog } from '#shared/ui/options-dialog.js'
 import { actionRow, infoRow, screenRow } from './rows.js'
 
 const NAME = 'HermRetro Recorder'
-const URL = 'https://github.com/ThePickle31/hermretro-recorder'
+const URL = 'https://github.com/HermRetro/hermretro-recorder'
 const STATUS = {
   unsupported: 'Unsupported', unreleased: 'Unavailable', missing: 'Not installed',
   installed: 'Installed', update: 'Update available', damaged: 'Damaged', incompatible: 'Incompatible'

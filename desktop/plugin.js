@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 d486a726d6fe4c03171615a6e06a86e7dbede56d5cf6379e516223b5fb030bd9
- * body: sha256 fe8910dd1d4620f6695f6f646d3794214ffef2cf6667e01a16dd1f06ea9460f3
+ * sources: sha256 b9ba35eccf64928dfd64aa92a1c84359b6426600f752b5b00f20143206b2f1d4
+ * body: sha256 a6f7adaf60f66018f56f5010363ff04e6be2cd0145821c43abd5fac4cc239570
  */
 var ak=Object.defineProperty;var s=(e,t)=>ak(e,"name",{value:t,configurable:!0});import{atom as me,Button as j,Codicon as G,CopyButton as za,Dialog as ft,DialogContent as mt,DialogFooter as Bt,DialogHeader as ct,DialogTitle as dt,host as F,Input as Ua,ListRow as zf,MessageTextContent as di,
 PALETTE_AREA as Uf,randomUuid as Qn,ROUTES_AREA as jf,SandboxedFrame as qf,ScrollArea as Wf,SegmentedControl as $f,SIDEBAR_NAV_AREA as Hf,Tip as Rt,ToolsetConfigPanel as Yf,useQuery as ve,useQueryClient as Le,
@@ -262,7 +262,7 @@ ${e.error}
 `:". "}Find the cause, fix it, rebuild, and show me the result.`}s(ru,"fixPrompt");function ou({emulator:e,inline:t,refetchBuild:n,refetchShelf:r,isCurrentGateway:o}){let i=Le();I(()=>ps("games.removed",l=>{let c={queryKey:[W,"games"]},d=s(u=>u.queryKey.at(-1)==="catalog"&&u.state.data===
 void 0,"firstCatalog");i.cancelQueries({...c,predicate:d}),i.invalidateQueries(c),i.invalidateQueries({queryKey:[W,"gameBuildStatus"]}),!(!l?.id||!o())&&(l.id===t?r?.():l.id===e&&n?.())}),[i,e,t,n,r,o])}
 s(ou,"useRemovedGames");var su={row:{alignItems:"center",display:"flex",flexWrap:"wrap",gap:8},code:{background:"var(--ui-bg-quaternary)",borderRadius:4,color:"var(--ui-text-primary)",fontSize:12,overflowWrap:"anywhere",padding:"\
-4px 8px",userSelect:"text"}},Z="var(--dt-font-mono, 'JetBrains Mono', ui-monospace, monospace)",We="'Hermretro Pixel', var(--dt-font-sans, system-ui), sans-serif";var fn={terms:"https://modretro.com/eula",quickstart:"https://support.modretro.com/en_us/chromatic-codex-edition-quickstart-guide-By1iOlcMg",releases:"https://github.com/ThePickle31/hermretro/releases"};
+4px 8px",userSelect:"text"}},Z="var(--dt-font-mono, 'JetBrains Mono', ui-monospace, monospace)",We="'Hermretro Pixel', var(--dt-font-sans, system-ui), sans-serif";var fn={terms:"https://modretro.com/eula",quickstart:"https://support.modretro.com/en_us/chromatic-codex-edition-quickstart-guide-By1iOlcMg",releases:"https://github.com/HermRetro/hermretro/releases"};
 function Wt({ctx:e,href:t,children:n,variant:r="link"}){return f(j,{onClick:s(()=>{e.os.openExternal(t)},"onClick"),size:r==="link"?"inline":"sm",variant:r,children:[n,a(G,{name:"link-external",size:12})]})}
 s(Wt,"ExternalLink");function Ch({command:e}){return f("div",{style:{...su.row,gap:4},children:[a("code",{className:"font-mono",style:su.code,children:e}),a(za,{appearance:"icon",label:"Copy command",
 text:e})]})}s(Ch,"CommandLine");async function en(e,t,n){if(!await e.os?.revealPath?.(t).catch(()=>!1)){let o=await e.os?.writeClipboard?.(t).catch(()=>!1);F.notify({kind:"info",message:o?n:t})}}s(en,
@@ -4452,8 +4452,8 @@ let{pick:n,providers:r,slug:o,chooseModel:i}=dl(e),l=r.flatMap(c=>c.models.map(d
 ose")})));return{rows:l,start:Math.max(0,l.findIndex(c=>c.picked))}}s(GB,"useModelRows");var LB={title:"Model",useRows:GB};function FB({ctx:e,studio:t}){let[n,r]=Yd(),o=dl(e),i=ho({studio:t,setting:"l\
 ive_player",label:"Playable copy",gap:!0}),l=o.pick.effort??"";return{rows:[ln({id:"start",label:"Start with",choices:DB,current:n,choose:r}),mo({id:"model",label:"Model",value:o.pick.model?gs(o.pick.
 model):"",screen:LB}),o.effortOpen?ln({id:"effort",label:"Effort",choices:OB(o.caps),current:l,choose:s(c=>o.change({effort:c}),"choose")}):xn({id:"effort",label:"Effort"}),o.fastOffered&&Fa({id:"fast",
-label:"Fast",on:o.pick.fast===!0,set:s(c=>o.change({fast:c}),"set")}),i]}}s(FB,"useGameRows");var q1={id:"game",label:"Game",useRows:FB};var Df="HermRetro Recorder",zB="https://github.com/ThePickle31/hermretro-recorder",W1={unsupported:"Unsupported",unreleased:"Unavailable",missing:"Not installed",installed:"Installed",update:"Update a\
-vailable",damaged:"Damaged",incompatible:"Incompatible"},If={missing:"Install",damaged:"Repair",update:"Update",incompatible:"Update"};function $1(){let[e,t]=K(null),[n,r]=K(!1),[o,i]=K(null),l=O(null),
+label:"Fast",on:o.pick.fast===!0,set:s(c=>o.change({fast:c}),"set")}),i]}}s(FB,"useGameRows");var q1={id:"game",label:"Game",useRows:FB};var Df="HermRetro Recorder",zB="https://github.com/HermRetro/hermretro-recorder",W1={unsupported:"Unsupported",unreleased:"Unavailable",missing:"Not installed",installed:"Installed",update:"Update ava\
+ilable",damaged:"Damaged",incompatible:"Incompatible"},If={missing:"Install",damaged:"Repair",update:"Update",incompatible:"Update"};function $1(){let[e,t]=K(null),[n,r]=K(!1),[o,i]=K(null),l=O(null),
 c=O(!1);async function d(u,p){let m=l.current;if(!(c.current||!m)){c.current=!0,r(!0);try{let h=await et(m,Pm,{action:u,reviewed:p},18e4);if(m!==l.current)return;t(h.plan),u==="prepare"?i(h.plan):u===
 "verify"&&["installed","update"].includes(h.plan.state)&&F.notify({kind:"success",message:"Recorder verified."})}catch(h){m===l.current&&Ve(m)&&(u==="status"&&t({state:"unreleased"}),F.notify({kind:"e\
 rror",message:h.message}))}finally{c.current=!1,m===l.current&&(r(!1),u!=="prepare"&&i(null))}}}return s(d,"run"),I(()=>{let u=at();if(!u){t({state:"unreleased"});return}return l.current={owner:Ce(),revision:rt.

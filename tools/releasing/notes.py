@@ -6,6 +6,8 @@ import hashlib
 import json
 import re
 
+from ci.release_gate import REPOSITORY
+
 from .remote import Stop, run
 
 CHANGE = re.compile(r"^(feat|fix)(?:\(([^)]*)\))?!?:\s*(.+)$")
@@ -42,17 +44,15 @@ def compose(state: dict, highlights: str, actions: str, limitations: str, testin
     compat = f"Hermes `{state['requires']}` on Linux (x64 and arm64) and macOS (Apple Silicon)."
     if state["requires"] != state["previous_requires"]:
         actions = f"Update Hermes to meet `{state['requires']}` before installing.\n{actions}".strip()
+    url = f"https://github.com/{REPOSITORY}"
     if state["rc"]:
         compat += " This prerelease leaves the public default branch unchanged."
     else:
-        compat += (
-            "\n\nIn Hermes Desktop, choose **Install from Git** and paste `https://github.com/ThePickle31/hermretro`."
-        )
+        compat += f"\n\nIn Hermes Desktop, choose **Install from Git** and paste `{url}`."
     sections = [("Highlights", highlights), ("Compatibility", compat), ("Required actions", actions or "None.")]
     for key, heading in (("feat", "Features"), ("fix", "Fixes")):
         if groups[key]:
             sections.append((heading, "\n".join(f"* {title}" for title in groups[key])))
-    url = "https://github.com/ThePickle31/hermretro"
     checks = f"[Release checks]({url}/actions/runs/{state['evidence']['qualification']['id']})"
     checks += f" include an upgrade from {state['previous']} and a scripted studio build and replay."
     sections += [

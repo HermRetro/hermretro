@@ -11,7 +11,7 @@ import urllib.request
 
 from ..system import paths
 
-RELEASES_URL = "https://api.github.com/repos/ThePickle31/hermretro/releases?per_page=30"
+RELEASES_URL = "https://api.github.com/repos/HermRetro/hermretro/releases?per_page=30"
 CACHE_SECONDS = 600  # GitHub answers 60 unsigned requests an hour; every open page asks every 30 minutes
 FETCH_TIMEOUT = 10.0
 
