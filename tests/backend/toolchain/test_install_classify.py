@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.toolchain import recovery
+from tests.support import isolated_home, throwaway_deps
 
 ROOT = Path("/t/toolchain")
 FINISHED_NOT = (
@@ -200,3 +201,37 @@ class FreeSpace(unittest.TestCase):
             space = recovery.free_space(self.root)
         self.assertTrue(space["enough"])
         self.assertIn("could not be measured", space["warning"])
+
+
+class RecoveryInAHome(unittest.TestCase):
+    def setUp(self):
+        self.base = isolated_home(self).base
+        self.enterContext(throwaway_deps(self.base))
+
+    def test_partial_is_not_a_reusable_cache(self):
+        root = self.base / "stopped"
+        for part in ["partial/abcd", "downloads/old.partial"]:
+            file = root / part
+            file.parent.mkdir(parents=True)
+            file.write_bytes(b"fragment")
+        self.assertEqual(recovery.free_space(root)["estimate"], "fresh")
+        (root / "downloads" / "complete").write_bytes(b"archive")
+        self.assertEqual(recovery.free_space(root)["estimate"], "reuse")
+
+    def test_temporary_network_errors_are_distinct_from_a_refused_download(self):
+        for transient in [True, False]:
+            result = {
+                "structuredContent": {
+                    "result": {
+                        "components": [
+                            {
+                                "status": "failed",
+                                "error": {"code": "DOWNLOAD_FAILED", "details": {"transient": transient}},
+                            }
+                        ]
+                    }
+                }
+            }
+            diagnosis = recovery.classify(result, self.base)
+            self.assertEqual(diagnosis["code"], "NETWORK")
+            self.assertEqual(bool(diagnosis.get("retry_network")), transient)

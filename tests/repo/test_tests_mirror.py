@@ -1,5 +1,5 @@
-"""Tests mirror the code: tests/backend/<feature>/ holds the tests of backend/<feature>/, tests/page/<folder>/ those of
-page/<folder>/.
+"""Tests mirror the code: tests/backend/<feature>/ holds the tests of backend/<feature>/, tests/engine/<part>/ those of
+the engine's part, and tests/page/<folder>/ those of page/<folder>/.
 
 - Every feature folder (backend/<feature>/ with an __init__.py) has tests/backend/<feature>/ with an __init__.py,
   and every folder there is a feature.
@@ -9,6 +9,9 @@ page/<folder>/.
   it), names it in a string (a patch target, code a child process runs), or does either through a helper module of
   its own folder (tests.backend.<feature>.<helper>). A test of several features sits with the one whose behaviour it
   asserts.
+- Every test under tests/engine/ (*.test.mjs, test*.py) sits one folder deep, in a domain of engine/src/ or a folder
+  ENGINE_FOLDERS names with why, or at the top when it tests the engine as a whole: a module at the top of engine/src/,
+  or a rule ENGINE_TOP names. A folder holding Python tests is a package.
 - Every folder under tests/page/ that holds a test (*test*.mjs, what the page check runs) has the path of a folder of
   page/, apart from tooling/ (the build tooling and the harness) and preview/; none sits loose in tests/page/.
 """
@@ -20,6 +23,15 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+ENGINE_FOLDERS = {
+    "scripts": "engine/scripts/: setup, the doctor and the emulator worker",
+    "contract": "engine/contract/: the tool contracts",
+    "c-real": "the C games the real toolchain builds and plays, one suite (tests/acceptance/c_games.py)",
+}
+ENGINE_TOP = {
+    "imports.test.mjs": "no import cycles in engine/src/",
+    "shared.test.mjs": "every module's use of engine/src/shared/",
+}
 
 
 def mentions(path: Path) -> tuple[set[str], set[str]]:
@@ -85,6 +97,28 @@ def check(root: Path) -> list[str]:
     return problems
 
 
+def engine_check(root: Path) -> list[str]:
+    tests = root / "tests" / "engine"
+    domains = {p.name for p in (root / "engine" / "src").iterdir() if p.is_dir()}
+    problems = (
+        [] if (tests / "__init__.py").is_file() else ["tests/engine/ has no __init__.py, so the unit run skips it"]
+    )
+    for path in sorted([*tests.rglob("*.test.mjs"), *tests.rglob("test*.py")]):
+        shown = path.relative_to(root)
+        *folders, name = path.relative_to(tests).parts
+        if not folders:
+            whole = name in ENGINE_TOP or (root / "engine" / "src" / name.replace(".test.mjs", ".js")).is_file()
+            if not whole:
+                problems.append(f"{shown} sits at the top of tests/engine/, which holds tests of the engine as a whole")
+        elif len(folders) > 1:
+            problems.append(f"{shown} sits more than one folder deep in tests/engine/")
+        elif folders[0] not in domains and folders[0] not in ENGINE_FOLDERS:
+            problems.append(f"{shown} is in tests/engine/{folders[0]}/, which is no part of the engine")
+        elif name.endswith(".py") and not (path.parent / "__init__.py").is_file():
+            problems.append(f"{shown} is in a folder without __init__.py, so the unit run skips it")
+    return problems
+
+
 PAGE_TOOLING = ("tooling", "preview")
 
 
@@ -100,6 +134,14 @@ def page_problems(root: Path) -> list[str]:
         elif inside.parts[0] not in PAGE_TOOLING and not (root / "page" / inside).is_dir():
             problems.append(f"{folder.relative_to(root)}/ holds tests, but there is no page/{inside.as_posix()}/")
     return problems
+
+
+ENGINE_FIX = (
+    "FIX: git mv each test, with a helper or expected-copy folder only its tests use, to tests/engine/<the part of the "
+    "engine whose behaviour it asserts>/ (a folder of engine/src/, or one ENGINE_FOLDERS in tests/repo/"
+    "test_tests_mirror.py names with why), point its relative paths one folder deeper, give a folder of Python tests an "
+    "empty __init__.py, and update tools/check/impact.py where it names the old path"
+)
 
 
 FIX = (
@@ -158,6 +200,45 @@ class TestsMirror(unittest.TestCase):
                     "tests/backend/game/testcoverage.py does not refer to backend.game",
                     "tests/backend/runs/test_helper_elsewhere.py does not refer to backend.runs",
                     "tests/backend/test_loose.py sits outside a feature's folder",
+                ],
+            )
+
+    def test_each_engine_test_sits_in_its_part_of_the_engine(self):
+        problems = engine_check(ROOT)
+        self.assertEqual(problems, [], "\n  ".join(["", *problems, ENGINE_FIX]))
+
+    def test_the_engine_check_bites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "engine" / "src" / "build").mkdir(parents=True)
+            (root / "engine" / "src" / "entry.js").write_text("")
+            for name in (
+                "tests/engine/entry.test.mjs",
+                "tests/engine/imports.test.mjs",
+                "tests/engine/loose.test.mjs",
+                "tests/engine/test_loose.py",
+                "tests/engine/build/build.test.mjs",
+                "tests/engine/build/deeper/nested.test.mjs",
+                "tests/engine/worker/test_worker.py",
+                "tests/engine/scripts/test_unmarked.py",
+                "tests/engine/contract/__init__.py",
+                "tests/engine/contract/test_shapes.py",
+                "tests/engine/c-real/c-game-real.test.mjs",
+                "tests/engine/build/expected/test-like.json",
+            ):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("")
+            self.assertEqual(
+                engine_check(root),
+                [
+                    "tests/engine/ has no __init__.py, so the unit run skips it",
+                    "tests/engine/build/deeper/nested.test.mjs sits more than one folder deep in tests/engine/",
+                    "tests/engine/loose.test.mjs sits at the top of tests/engine/, which holds tests of the engine as a "
+                    "whole",
+                    "tests/engine/scripts/test_unmarked.py is in a folder without __init__.py, so the unit run skips it",
+                    "tests/engine/test_loose.py sits at the top of tests/engine/, which holds tests of the engine as a "
+                    "whole",
+                    "tests/engine/worker/test_worker.py is in tests/engine/worker/, which is no part of the engine",
                 ],
             )
 

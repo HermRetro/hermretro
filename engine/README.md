@@ -34,6 +34,7 @@ tag `engine-upstream-1.0.34` holds that release as published.
 | `assets/music/` | The bundled music tracks |
 | `native/capture/` | Release pins for the optional Mac recorder and the Linux helper manifest |
 | `third-party/chromatic-cli/` | The provenance, SBOM and notice of ModRetro's Chromatic CLI, which setup downloads |
+| `third-party/gb-studio/` | `gb-studio-4.3.2.tar.gz`, the GB Studio CLI and GBVM built ahead (`tools/engine/package_compiler.py`): setup unpacks it on Linux and Apple Silicon, after checking its size and digest, unless asked to build from source |
 | `licenses/`, `LICENSE`, `THIRD_PARTY_NOTICES.md` | The licence and the notices of everything the engine includes |
 
 ## Modules

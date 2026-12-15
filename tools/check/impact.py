@@ -29,9 +29,9 @@ CAPTURE = (
     "tools/engine/capture_approval.",
 )
 CAPTURE_TESTS = {
-    "tests/engine/native-capture-session.test.mjs",
-    "tests/engine/native-client.test.mjs",
-    "tests/engine/native-replay.test.mjs",
+    "tests/engine/device/native-capture-session.test.mjs",
+    "tests/engine/device-capture/native-client.test.mjs",
+    "tests/engine/device-capture/native-replay.test.mjs",
 }
 NATIVE_TEST = ("native-capture", "native-replay", "native-client", "native-timing", "linux-helper", "chromatic-service")
 ENGINE = {
@@ -93,7 +93,7 @@ READERS = {
     "art/": "tests.backend.setup.test_page_art",
     ".agents/skills/hermretro-dev-page/references/build-page.md": "tests.backend.assets.test_asset_versions",
     "skills/game-planning/templates/TEST-PLAN.md": "tests.backend.benchmark.test_driver_complete",
-    "tests/engine/c-sample-game-real.test.mjs": "tests.backend.hermes.test_c_game_skill",
+    "tests/engine/c-real/c-sample-game-real.test.mjs": "tests.backend.hermes.test_c_game_skill",
 }
 ENGINE_INVARIANTS = {
     "tests/engine/shared.test.mjs",
@@ -198,7 +198,11 @@ def area(name):
         "backend/publish/gateway/"
     ):
         return "publishing"
-    if name.startswith(CAPTURE) or name.startswith("tests/engine/") and name.split("/", 2)[2].startswith(NATIVE_TEST):
+    if (
+        name.startswith(CAPTURE)
+        or name.startswith("tests/engine/")
+        and any(part.startswith(NATIVE_TEST) for part in name.split("/")[2:])
+    ):
         return "capture"
     if name.startswith("engine/src/device/"):
         return "device"
@@ -298,9 +302,7 @@ def select(root, names, files, focus=None):
         tests = {
             p
             for p in files
-            if p.startswith("tests/engine/")
-            and p.endswith(".test.mjs")
-            and p.split("/", 2)[2].startswith(ENGINE[group])
+            if p.startswith("tests/engine/") and p.endswith(".test.mjs") and Path(p).name.startswith(ENGINE[group])
         }
         if not tests:
             return full("missing engine group")
@@ -331,11 +333,7 @@ def select(root, names, files, focus=None):
     # CG1 supplies the real toolchain and rejects skipped C tests. Other groups run
     # documented examples, or exercise the same worker via different broker calls.
     if areas & {"publishing", "c-templates"} or any(
-        n.startswith("tests/engine/c-")
-        and n.endswith("-real.test.mjs")
-        or n.startswith("skills/")
-        and n.endswith("/SKILL.md")
-        for n in related
+        n.startswith("tests/engine/c-real/") or n.startswith("skills/") and n.endswith("/SKILL.md") for n in related
     ):
         parts.add("compiler")
     if names & {
