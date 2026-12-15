@@ -7,7 +7,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from backend.toolchain import progress
 from backend.toolchain import progress as onboarding
+from tests.support import isolated_home, throwaway_deps
 
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG = (ROOT / "engine/scripts/dependency-catalog.mjs").read_text()
@@ -139,3 +141,67 @@ class Progress(unittest.TestCase):
             }
         )
         self.assertEqual([check["file"] for check in checks], ["python 3.13.12", "3 pinned PyPI packages"])
+
+
+class ProgressInAHome(unittest.TestCase):
+    def setUp(self):
+        self.base = isolated_home(self).base
+        self.enterContext(throwaway_deps(self.base))
+
+    def test_stalled_transfer_loses_only_its_own_rate(self):
+        parts = [
+            {
+                "id": name,
+                "status": "installing",
+                "activity": {
+                    "stage": "downloading",
+                    "bytes": 40,
+                    "total": 80,
+                    "rate": 25,
+                    "sampledAt": stamp,
+                },
+            }
+            for name, stamp in (("gbdk", 1000), ("uv", 4500))
+        ]
+        (self.base / "last-run.json").write_text(json.dumps({"components": parts}))
+        with mock.patch.object(progress.time, "time", return_value=5):
+            components = progress.read_run(self.base)["components"]
+        self.assertEqual(components["gbdk"]["activity"], {"stage": "downloading", "bytes": 40, "total": 80})
+        self.assertEqual(components["uv"]["activity"]["rate"], 25)
+
+    def test_stage_updates_avoid_cache_scans_and_ignore_stale_operations(self):
+        root = self.base
+        journal = root / "last-run.json"
+        journal.write_text(
+            json.dumps(
+                {
+                    "operation": "op",
+                    "activityVersion": 1,
+                    "components": [
+                        {
+                            "id": "gbdk",
+                            "status": "installing",
+                            "activity": {
+                                "stage": "downloading",
+                                "bytes": 42,
+                                "total": 80,
+                                "rate": 11,
+                                "sampledAt": int(time.time() * 1000),
+                                "source": "ignored",
+                            },
+                        },
+                        {"id": "uv", "status": "installing", "activity": {"stage": "extracting", "bytes": -1}},
+                    ],
+                }
+            )
+        )
+        state = {"state": "running", "started_at": time.time(), "correlated": True, "run_id": "op"}
+        with mock.patch.object(progress, "download_bytes", side_effect=AssertionError("recursive scan")):
+            current = progress.progress(state, root)
+        self.assertEqual(current["active"], ["gbdk", "uv"])
+        self.assertEqual(
+            current["run"]["components"]["gbdk"]["activity"],
+            {"stage": "downloading", "bytes": 42, "total": 80, "rate": 11},
+        )
+        self.assertEqual(current["run"]["components"]["uv"]["activity"], {"stage": "extracting"})
+        self.assertIsNone(progress.progress({**state, "run_id": "replacement"}, root)["run"])

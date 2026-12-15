@@ -3,6 +3,7 @@ A versioned Node replaced at another path, or a TMPDIR fixed and Hermes restarte
 restart (Linux keeps it in its own scope) failing every new worker.
 """
 
+import io
 import os
 import shutil
 import signal
@@ -14,11 +15,11 @@ from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
-from backend.broker import client, lane, lifecycle, server
+from backend.broker import client, engine, lane, lifecycle, server
 from backend.broker.lane import Denied
 from backend.system import engine_check, node_discovery, paths
 from backend.toolchain import cli_cache, copy_lease
-from tests.support import isolated_home, throwaway_deps
+from tests.support import PROXY, isolated_home, throwaway_deps
 from tests.backend.broker.test_broker_fingerprint import Running, launched
 
 
@@ -176,6 +177,41 @@ class ChoosingTheEngine(unittest.TestCase):
             with self.assertRaises(Denied) as raised:
                 lane._chosen_engine(sys.executable)
         self.assertEqual(raised.exception.code, "ENGINE_COPY_GONE")
+
+
+class ProxySettingsReachDownloads(unittest.TestCase):
+    def test_the_engine_gets_them(self):
+        # The environment Popen actually receives from the broker's launch, not a helper's return value:
+        # checking sanitized_environment() alone stays green if new_engine stops passing its result.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "engine"
+            (root / "scripts").mkdir(parents=True)
+            (root / "scripts" / "start-mcp.mjs").write_text("", encoding="utf-8")
+            broker = mock.Mock(node="/usr/bin/node")
+            with (
+                mock.patch.object(node_discovery, "node_usable", return_value=True),
+                mock.patch.dict(
+                    os.environ, {**PROXY, "HERMES_GATEWAY_TOKEN": "secret", "HERMRETRO_CHROMATIC_CLI_DIR": "foreign"}
+                ),
+                mock.patch.object(
+                    lane.toolchain,
+                    "select_engine",
+                    return_value={"root": root, "prepared": True, "check": {"verified": True}},
+                ),
+                mock.patch.object(paths, "setup_root", return_value=Path(folder) / "toolchain"),
+                mock.patch.object(engine.subprocess, "Popen") as popen,
+                mock.patch.object(engine.EngineProcess, "request", return_value={}),
+                mock.patch.object(engine.EngineProcess, "notify"),
+            ):
+                popen.return_value.stdin = io.StringIO()
+                popen.return_value.stdout = io.StringIO("")
+                popen.return_value.stderr = io.StringIO("")
+                lane.LaneManager(broker).new_engine("test-client")
+        env = popen.call_args.kwargs["env"]
+        self.assertEqual({k: env.get(k) for k in PROXY}, PROXY)
+        self.assertNotIn("HERMES_GATEWAY_TOKEN", env)
+        self.assertNotIn("HERMRETRO_CHROMATIC_CLI_DIR", env)
+        self.assertEqual(env["CHROMATIC_DEVICE_SKINS"], str(paths.SKINS_DIR), "the engine's device art")
 
 
 @unittest.skipUnless(node_discovery.find_node()["ok"], "no usable Node.js")

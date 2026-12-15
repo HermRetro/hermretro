@@ -111,7 +111,7 @@ https://pypi.org/simple --output-file engine/scripts/emulator-wheels.lock`. Revi
 check wheel availability on Linux (x64 and arm64) and Apple Silicon and run a fresh install on both systems.
 Refresh `engine/scripts/emulator-wheels.tsv` with the PyPI package paths and matching lock hashes
 for CPython 3.13 and 3.14 on each platform and architecture. Use `*` for wheels shared by both Python
-versions. Run `tests/engine/setup-fast.test.mjs` and rebuild the engine manifest with both files.
+versions. Run `tests/engine/scripts/setup-fast.test.mjs` and rebuild the engine manifest with both files.
 
 ## The engine's tests
 
@@ -628,8 +628,11 @@ with `node --test`, and in Python what it ships: its scripts, served files and t
 `tests/acceptance/` for the real-engine run. Every backend feature has its folder in `tests/backend/`, every test
 file there sits in one and refers to its feature: it imports it, names it in a patch target or a child process's code, or does so
 through a helper module of its own folder; a test of several features sits with the one whose behaviour it asserts,
-and a test of `tests/support.py` itself in `tests/repo/` (`tests/repo/test_tests_mirror.py`). Each folder is a
-package, so discovery runs from the root:
+and a test of `tests/support.py` itself in `tests/repo/` (`tests/repo/test_tests_mirror.py`). `tests/engine/` is grouped
+the same way: a test sits in the folder of the part of the engine whose behaviour it asserts (a domain of `engine/src/`,
+`scripts/`, `contract/`, or `c-real/` for the C games the real toolchain builds), a test of the engine as a whole at
+the top beside the shared helpers (`register.mjs`, `support.mjs`, `expected.mjs`), and a helper or expected-copy folder
+of one folder's tests in that folder. Each folder holding Python tests is a package, so discovery runs from the root:
 `python -m unittest discover -s tests -t .`; one file: `python -m unittest tests/backend/broker/test_leases.py`;
 one feature's tests: `python -m unittest discover -s tests/backend/<feature> -t .`. These run with your own home
 folder; only `python tools/check.py unit` gives the suite an empty one (and fails on anything written there), so
@@ -787,10 +790,10 @@ it.
   `page/core/rpc-names.js` and `page/core/tool-words.js` from backend RPCs and tool declarations (and only when it changes; `--check`
   writes nothing and exits 1 when it is stale); `node tools/bundle/bundle.mjs` runs it too, before rebuilding the
   page. Commit the generated file with the backend change.
-- `tests/engine/test_tool_shapes.py` checks that fields of one name and meaning in the pinned engine tools have one
+- `tests/engine/contract/test_tool_shapes.py` checks that fields of one name and meaning in the pinned engine tools have one
   shape (types, enums, number, length and item ranges, patterns, object and required keys) across them. After pinning
   a changed tool contract, a mismatch it names is fixed in the engine or its path is listed in
-  `tests/engine/tool_shape_differences.py` with why it differs (`OWN`, `GROUPS`, `NARROWER` or `WIDER`); an entry no
+  `tests/engine/contract/tool_shape_differences.py` with why it differs (`OWN`, `GROUPS`, `NARROWER` or `WIDER`); an entry no
   longer needed, or a schema form it does not compare, fails it.
 
 ## Looking at the page

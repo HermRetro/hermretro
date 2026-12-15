@@ -2,12 +2,16 @@
 shadow the real backend package."""
 
 import hashlib
+import io
 import json
 import os
 import secrets
 import shutil
+import stat
 import tempfile
 import time
+import unittest
+import zipfile
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +20,9 @@ from unittest import mock
 from backend.hermes import api as hermes_api
 from backend.hermes import host as hermes_host
 from backend.game import direct_play, freshness
+from backend.setup.profile import studio_profile
 from backend.system import paths
+from backend.toolchain import recorder
 
 
 # Set in a developer's shell, these would win over HERMRETRO_HOME.
@@ -95,6 +101,57 @@ def throwaway_deps(base: Path):
         stack.enter_context(mock.patch.object(paths, "DEPS_ROOT", cache))
         stack.enter_context(mock.patch.object(paths, "setup_root", lambda: cache / "toolchain"))
         yield cache
+
+
+CTX = mock.Mock(get_config=lambda key, default=None: default)
+PROXY = {
+    "HTTPS_PROXY": "http://proxy.example:3128",
+    "no_proxy": "localhost",
+    "NODE_EXTRA_CA_CERTS": "/etc/company-ca.pem",
+    "SSL_CERT_FILE": "/etc/company-ca.pem",
+}
+
+
+class HomeCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("HERMRETRO_")}
+        hermes_home = str(self.base / "hermes")
+        for patch in (
+            mock.patch.dict(
+                os.environ, {**clean, "HERMRETRO_HOME": str(self.base / "hr"), "HERMES_HOME": hermes_home}, clear=True
+            ),
+            throwaway_profile(self.base),
+            throwaway_deps(self.base / "hr"),
+            mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)),
+            # The profile report asks Hermes itself; these tests run without Hermes installed.
+            mock.patch.object(studio_profile, "describe", return_value={}),
+        ):
+            self.enterContext(patch)
+
+
+def recorder_archive(version="1.0.0", *, extra=None, link=False):
+    binary = b"fixture " + version.encode()
+    files = {recorder.NAME: binary, "LICENSE": b"license", "ENGINE-LICENSE": b"engine license", **(extra or {})}
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as package:
+        for name, contents in files.items():
+            entry = zipfile.ZipInfo(name)
+            entry.external_attr = ((stat.S_IFLNK if link else stat.S_IFREG) | 0o755) << 16
+            package.writestr(entry, contents)
+    raw = data.getvalue()
+    return {
+        "name": recorder.NAME,
+        "version": version,
+        "protocolVersion": 1,
+        "architectures": ["arm64"],
+        "minimumMacOS": "13.0",
+        "archive": f"hermretro-recorder-{version}-macos-arm64.zip",
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "executableSHA256": hashlib.sha256(binary).hexdigest(),
+    }, raw
 
 
 class FakeBrokerClient:

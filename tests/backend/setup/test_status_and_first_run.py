@@ -1,67 +1,14 @@
-import io
 import os
-import subprocess
-import sys
-import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
-from backend.broker import client
-from backend.broker import engine
-from backend.broker import lane
 from backend.hermes import host as hermes_host
 from backend.system import host_os
-from backend.system import fingerprint, node_discovery, paths
+from backend.system import fingerprint, paths
 from backend.toolchain import provision
 from backend.setup.profile import studio_profile
-from backend.library.gateway import rpcs as library_rpcs
 from backend.setup import rpcs as setup_rpcs
-from tests.support import FakeBrokerClient, throwaway_deps, throwaway_profile
-
-CTX = mock.Mock(get_config=lambda key, default=None: default)
-PROXY = {
-    "HTTPS_PROXY": "http://proxy.example:3128",
-    "no_proxy": "localhost",
-    "NODE_EXTRA_CA_CERTS": "/etc/company-ca.pem",
-    "SSL_CERT_FILE": "/etc/company-ca.pem",
-}
-
-
-class Home(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(tmp.name).resolve()
-        clean = {k: v for k, v in os.environ.items() if not k.startswith("HERMRETRO_")}
-        hermes_home = str(self.base / "hermes")
-        for patch in (
-            mock.patch.dict(
-                os.environ, {**clean, "HERMRETRO_HOME": str(self.base / "hr"), "HERMES_HOME": hermes_home}, clear=True
-            ),
-            throwaway_profile(self.base),
-            throwaway_deps(self.base / "hr"),
-            mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)),
-            # The profile report asks Hermes itself; these tests run without Hermes installed.
-            mock.patch.object(studio_profile, "describe", return_value={}),
-        ):
-            self.enterContext(patch)
-
-
-class NodeIsAskedOnce(unittest.TestCase):
-    def test_two_polls_start_node_once(self):
-        provision._platform_of.cache_clear()
-        node = {"found": True, "path": sys.executable, "version": "24.0.0", "required": "22", "ok": True}
-        answer = subprocess.CompletedProcess([], 0, stdout="linux x64\n", stderr="")
-        with (
-            mock.patch.object(node_discovery, "find_node", return_value=node),
-            mock.patch.object(provision.subprocess, "run", return_value=answer) as run,
-        ):
-            first, second = provision.node_platform(), provision.node_platform()
-        self.assertEqual(first, ("linux", "x64"))
-        self.assertEqual(second, first)
-        self.assertEqual(run.call_count, 1)
-        provision._platform_of.cache_clear()
+from tests.support import CTX, FakeBrokerClient, HomeCase
 
 
 class NodeArchitecture(unittest.TestCase):
@@ -85,83 +32,8 @@ class NodeArchitecture(unittest.TestCase):
         self.assertTrue(self.report("arm64", ("darwin", "arm64"))["qualified"])
         self.assertTrue(self.report("arm64", None)["qualified"])
 
-    def test_apple_silicon_homebrew_is_tried_before_usr_local(self):
-        tried = []
 
-        def version(candidate):
-            tried.append(candidate)
-            return None
-
-        node_discovery._failed_probes.clear()  # every candidate is probed: none is cooling down from an earlier failure
-        self.addCleanup(node_discovery._failed_probes.clear)
-        with (
-            mock.patch.dict(os.environ, {"PATH": ""}),
-            mock.patch.object(node_discovery, "_node_stamp", return_value=(0,)),
-            mock.patch.object(node_discovery, "_node_version", side_effect=version),
-        ):
-            node_discovery.find_node()
-        self.assertLess(tried.index("/opt/homebrew/bin/node"), tried.index("/usr/local/bin/node"))
-
-
-class ProxySettingsReachDownloads(unittest.TestCase):
-    def test_the_broker_gets_them(self):
-        with (
-            mock.patch.dict(os.environ, PROXY),
-            mock.patch.object(client.subprocess, "Popen") as popen,
-            mock.patch.object(client, "own_scope", return_value=[]),
-            tempfile.TemporaryDirectory() as run,
-        ):
-            client.spawn_broker(Path(run), "/usr/bin/node")
-        env = popen.call_args.kwargs["env"]
-        self.assertEqual({k: env.get(k) for k in PROXY}, PROXY)
-
-    def test_the_engine_gets_them(self):
-        # The environment Popen actually receives from the broker's launch, not a helper's return value:
-        # checking sanitized_environment() alone stays green if new_engine stops passing its result.
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder) / "engine"
-            (root / "scripts").mkdir(parents=True)
-            (root / "scripts" / "start-mcp.mjs").write_text("", encoding="utf-8")
-            broker = mock.Mock(node="/usr/bin/node")
-            with (
-                mock.patch.object(node_discovery, "node_usable", return_value=True),
-                mock.patch.dict(
-                    os.environ, {**PROXY, "HERMES_GATEWAY_TOKEN": "secret", "HERMRETRO_CHROMATIC_CLI_DIR": "foreign"}
-                ),
-                mock.patch.object(
-                    lane.toolchain,
-                    "select_engine",
-                    return_value={"root": root, "prepared": True, "check": {"verified": True}},
-                ),
-                mock.patch.object(paths, "setup_root", return_value=Path(folder) / "toolchain"),
-                mock.patch.object(engine.subprocess, "Popen") as popen,
-                mock.patch.object(engine.EngineProcess, "request", return_value={}),
-                mock.patch.object(engine.EngineProcess, "notify"),
-            ):
-                popen.return_value.stdin = io.StringIO()
-                popen.return_value.stdout = io.StringIO("")
-                popen.return_value.stderr = io.StringIO("")
-                lane.LaneManager(broker).new_engine("test-client")
-        env = popen.call_args.kwargs["env"]
-        self.assertEqual({k: env.get(k) for k in PROXY}, PROXY)
-        self.assertNotIn("HERMES_GATEWAY_TOKEN", env)
-        self.assertNotIn("HERMRETRO_CHROMATIC_CLI_DIR", env)
-        self.assertEqual(env["CHROMATIC_DEVICE_SKINS"], str(paths.SKINS_DIR), "the engine's device art")
-
-    def test_setup_scripts_get_them(self):
-        node = {"found": True, "path": "/usr/bin/node", "version": "24.0.0", "required": "22", "ok": True}
-        done = subprocess.CompletedProcess([], 0, stdout="{}", stderr="")
-        with (
-            mock.patch.dict(os.environ, PROXY),
-            mock.patch.object(node_discovery, "find_node", return_value=node),
-            mock.patch.object(provision.subprocess, "run", return_value=done) as run,
-        ):
-            provision._node("process.stdout.write('{}')", cwd=Path("/"))
-        env = run.call_args.kwargs["env"]
-        self.assertEqual({k: env.get(k) for k in PROXY}, PROXY)
-
-
-class DoctorReadiness(Home):
+class DoctorReadiness(HomeCase):
     def test_missing_installer_does_not_trigger_repair_but_missing_play_dependencies_do(self):
         components = [
             {"id": name, "status": "ready"} for name in ("node", "runtime", "cli", "gbdk", "python", "pyboy", "pillow")
@@ -182,17 +54,7 @@ class DoctorReadiness(Home):
             self.assertEqual(doctor({})["missing_required"], ["pillow"])
 
 
-class FreshInstall(Home):
-    def test_the_games_folder_exists_once_the_page_asks_for_it(self):
-        games = self.base / "hr" / "games"
-        self.assertFalse(games.exists())
-        answer = library_rpcs.rpc_games(CTX)({})
-        self.assertTrue(answer["ok"], answer)
-        self.assertEqual(Path(answer["gamesDir"]), games)
-        self.assertTrue(games.is_dir())
-
-
-class UpdatedOnDisk(Home):
+class UpdatedOnDisk(HomeCase):
     def test_restart_only_checks_both_identities_without_profile_or_tool_discovery(self):
         status = setup_rpcs.rpc_status(CTX)
         params = {"sync": False, "restart_only": True}

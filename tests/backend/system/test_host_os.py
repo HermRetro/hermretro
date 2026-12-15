@@ -173,17 +173,6 @@ class HostOs(unittest.TestCase):
             self.assertIn("Apple Silicon", host_os.unsupported_reason())
             self.assertFalse(host_os.describe()["supported"])
 
-    def test_the_cli_download_matches_the_nodejs_that_runs_it(self):
-        from backend.toolchain import provision
-
-        with (
-            mock.patch.object(provision, "node_platform", return_value=("darwin", "x64")),
-            mock.patch.object(host_os, "native_arch", return_value="arm64"),
-        ):
-            self.assertIsNone(provision.host_target()["target"])
-        with mock.patch.object(provision, "node_platform", return_value=("darwin", "arm64")):
-            self.assertEqual(provision.host_target()["target"], "darwin-arm64")
-
     def test_architecture_is_the_computers_own_even_under_rosetta(self):
         self.assertIn(host_os.native_arch(), ("arm64", "x64"))
         with (

@@ -1,6 +1,6 @@
 """The C game skill without a toolchain: what it names exists, its C is the pieces' own text, every tool call it
 shows is one the tool's schema accepts, and no command it shows runs a path through a shell.
-tests/engine/c-*-real.test.mjs build and play the pieces themselves."""
+tests/engine/c-real/c-*-real.test.mjs build and play the pieces themselves."""
 
 import json
 import re
@@ -55,7 +55,7 @@ class CGameSkillTest(unittest.TestCase):
         for name in re.findall(r"`((?:src/)?[\w.]+\.(?:c|h|json))`", game):
             self.assertTrue((TEMPLATES / "game" / name).is_file(), name)
         used = re.findall(r"`(\w+)`", game.split("It uses the pieces", 1)[1].split(":", 1)[0])
-        runner = text(ROOT / "tests" / "engine" / "c-sample-game-real.test.mjs")
+        runner = text(ROOT / "tests" / "engine" / "c-real" / "c-sample-game-real.test.mjs")
         listed = json.loads(re.search(r"GAME_PIECES = (\[.*?\]);", runner).group(1))
         self.assertEqual(used, listed)
         self.assertIn(", ".join(listed[:-1]) + " and " + listed[-1], text(TEMPLATES / "game" / "src" / "main.c"))
