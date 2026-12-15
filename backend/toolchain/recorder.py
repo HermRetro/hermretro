@@ -26,7 +26,7 @@ __all__ = ["available", "change", "lease", "status"]
 
 NAME = "hermretro-recorder"
 MANIFEST = "native/capture/macos/recorder.json"
-SOURCE = "https://github.com/ThePickle31/hermretro-recorder/releases/download"
+SOURCE = "https://github.com/HermRetro/hermretro-recorder/releases/download"
 MEMBERS = {NAME: 16 << 20, "LICENSE": 64 << 10, "ENGINE-LICENSE": 64 << 10}
 MAX_ARCHIVE = 18 << 20
 HASH = re.compile("[a-f0-9]{64}")

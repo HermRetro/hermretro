@@ -18,7 +18,7 @@ MAC_PARTIAL = "Selected Mac checks pass"
 LINUX_PARTIAL = "Selected tests (Python 3.14)"
 REHEARSAL = "Rehearsal / "
 LINUX = ("author", "compiler", "repeat", "play")
-REPOSITORY = "ThePickle31/hermretro"
+REPOSITORY = "HermRetro/hermretro"
 
 
 def required_release(apple: str) -> set[str]:
