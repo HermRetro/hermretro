@@ -3,7 +3,7 @@
 
 const FULL = `
 html:not([data-hr-ui=inline]) .codex-game-view .cgv-player,
-html:not([data-hr-ui=inline]) .codex-game-view .cgv-mode-views{width:max(220px,min(calc((100svh - 136px)*850/1440),calc(100vw - 112px)));max-width:none}
+html:not([data-hr-ui=inline]) .codex-game-view .cgv-mode-views{width:max(220px,calc((100svh - 136px)*850/1440));max-width:calc(100vw - max(112px,var(--cgv-color-gutters,112px)))}
 `
 
 const INLINE = `

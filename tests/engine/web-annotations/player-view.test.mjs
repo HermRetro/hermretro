@@ -53,6 +53,10 @@ test("the view mounts around the game's canvas and leaves the page as it was", a
   // The canvas the page finds (the frame's screenshots read the first) is that one, and the only one.
   const canvases = document.querySelectorAll("#mainCanvas");
   assert.ok(canvases.length === 1 && canvases[0] === before.canvas, "the only canvas is the original one");
+  assert.deepEqual(
+    Array.from(document.querySelectorAll(".cgv-colors button"), (button) => button.dataset.deviceColor).slice(0, 2),
+    ["supply-co", "codex"],
+  );
   assert.match(document.body.outerHTML, /<!--Official browser player location-->/);
   view.destroy();
   read("destroyed");

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32706987,
+ "total_bytes": 32707390,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "4cb3bf7f46d2004f4c0a5adf5a553e59dfce76d873ae5d34d3440203c51c481c",
+ "aggregate_sha256": "af2e43fd3c42200687880a874e1f0b0b69796f7cd5f56f694ab12fdb6629bdcd",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1883025,
+   "size": 1883096,
    "mode": "0o644",
-   "sha256": "5fca71b168318c8dd3053a57b8f37a5b73049de662418d974cfee1c5aa2d1458"
+   "sha256": "ff032c6940b4dd9b5ef5cc2f5840343c8d4f9c25d8832c4df2722f13acf33765"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1429,9 +1429,9 @@
   {
    "path": "src/device-capture/page.js",
    "type": "file",
-   "size": 21502,
+   "size": 21573,
    "mode": "0o644",
-   "sha256": "065949b4a5a3170b8e9a93026797e6838ff145446cabd9346f9b9f3e45507e12"
+   "sha256": "3d48efa70250049fca968d2b2f9f1a6aa6bbec8d99e98cd4c1e0782098369525"
   },
   {
    "path": "src/device-capture/service-stage-trace.js",
@@ -2409,9 +2409,9 @@
   {
    "path": "src/web-annotations/view-colors.js",
    "type": "file",
-   "size": 6874,
+   "size": 6883,
    "mode": "0o644",
-   "sha256": "8669d805f2dc9a513b6a7735593e59a1d77219fcc897132a720d5c10170cae79"
+   "sha256": "c302c9583295481104ca2a92366b4d2724d0039909139f254343467dcf35128b"
   },
   {
    "path": "src/web-annotations/view-elements.js",
@@ -2430,9 +2430,9 @@
   {
    "path": "src/web-annotations/view-styles.js",
    "type": "file",
-   "size": 20184,
+   "size": 20436,
    "mode": "0o644",
-   "sha256": "acf03c9bb529c43457c6b1713c6d4ae43f72a66f0a94201df571ce80ea73ba34"
+   "sha256": "a698da7fbe733517fb815db9f1c1dff1138064716a83325d6d9bcbf23230492b"
   },
   {
    "path": "src/web-annotations/view.js",

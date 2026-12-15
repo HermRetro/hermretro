@@ -1,5 +1,8 @@
 /// <reference lib="dom" />
 import { DEVICE_COLORS, DEVICE_RAIL_ORDER } from "./device-colors.js";
+export const DEVICE_COLOR_CHOICES = [...DEVICE_COLORS].sort(
+  (a, b) => (DEVICE_RAIL_ORDER[a.id] ?? 0) - (DEVICE_RAIL_ORDER[b.id] ?? 0),
+);
 export const DEVICE_COLOR_KEY = "codex-gb-studio:device-color:v1";
 /** The number the last click on a color took, in either view, and the number of the click whose pick is remembered. */
 const DEVICE_COLOR_CLICKS_KEY = "hermretro:device-color-clicks:v1";
@@ -58,15 +61,13 @@ export function mountColorRail(root, make) {
     value: doc.body.style.getPropertyValue(name),
     priority: doc.body.style.getPropertyPriority(name),
   }));
-  for (const color of DEVICE_COLORS) {
+  for (const color of DEVICE_COLOR_CHOICES) {
     const swatch = button(
       "device-color",
       color.id === "codex" || color.id === "supply-co" ? color.name : `${color.name} device`,
       "cgv-color",
     );
     swatch.dataset.deviceColor = color.id;
-    if (Object.prototype.hasOwnProperty.call(DEVICE_RAIL_ORDER, color.id))
-      swatch.style.order = String(DEVICE_RAIL_ORDER[color.id]);
     swatch.dataset.tooltip = color.name;
     const chip = element("span", "cgv-color-chip");
     chip.style.backgroundColor = color.id === "codex" || color.id === "supply-co" ? "transparent" : color.background;

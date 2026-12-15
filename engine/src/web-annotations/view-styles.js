@@ -12,6 +12,7 @@ body.codex-game-view-mounted {
 body.codex-game-view-mounted #controller { display: none !important; }
 .codex-game-view, .codex-game-view * { box-sizing: border-box; }
 .codex-game-view {
+  --cgv-color-gutters: 80px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -35,7 +36,7 @@ body.codex-game-view-mounted #controller { display: none !important; }
   max-width: 100%;
   flex: none;
 }
-.codex-game-view .cgv-mode-views{position:relative;display:grid;grid-template-columns:minmax(0,1fr);width:min(420px,max(0px,calc((100svh - 195px)*850/1440)));max-width:calc(100vw - 80px)}
+.codex-game-view .cgv-mode-views{position:relative;display:grid;grid-template-columns:minmax(0,1fr);width:min(420px,max(0px,calc((100svh - 195px)*850/1440)));max-width:calc(100vw - var(--cgv-color-gutters))}
 .codex-game-view .cgv-header {
   position: sticky;
   top: 0;
@@ -359,9 +360,14 @@ body.codex-game-view-mounted .codex-game-view #game canvas {
   fill: currentColor;
   stroke: none;
 }
-@media (max-height: 355px) {
+@media (max-height: 455px) {
+  .codex-game-view { --cgv-color-gutters: 128px; }
   .codex-game-view .cgv-colors { display: grid; grid-template-columns: repeat(2, 28px); width: 56px; }
-  .codex-game-view .cgv-color { width: 28px; height: clamp(24px, calc((100svh - 195px) / 4), 28px); }
+  .codex-game-view .cgv-color { width: 28px; height: 28px; }
+}
+@media (max-height: 355px) and (min-width: 410px) {
+  .codex-game-view { --cgv-color-gutters: 184px; }
+  .codex-game-view .cgv-colors { grid-template-columns: repeat(3, 28px); width: 84px; }
 }
 @media (max-width: 360px) {
   .codex-game-view .cgv-toolbar .cgv-icon-button { width: 36px; }
