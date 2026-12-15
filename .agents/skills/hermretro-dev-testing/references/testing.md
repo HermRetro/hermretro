@@ -118,7 +118,8 @@ versions. Run `tests/engine/scripts/setup-fast.test.mjs` and rebuild the engine 
 `tests/engine/` tests the engine's `src/` modules directly, one `<module>.test.mjs` per module (`entry.test.mjs` drives
 the whole server in-process over an in-memory MCP connection), with Node's own runner:
 `node --import ./tests/engine/register.mjs --test 'tests/engine/**/*.test.mjs'` (what `python tools/check.py engine` runs
-after its bundle check, with the spec reporter and two minutes for each test), or one file in place of the pattern. `register.mjs` makes every package an engine module (or
+after its bundle check, through `tools/check/engine-runner.mjs`: the spec reporter, two minutes for each test, and five
+minutes for the whole run, after which it stops and names the files that had not ended), or one file in place of the pattern. `register.mjs` makes every package an engine module (or
 a test) imports by name come from `tools/npm/`, the very ones the bundle holds. Install them with `python tools/dev setup`.
 A test that edits a project works on its own copy of an example (`copyStarter` in `support.mjs`, removed
 after it) and compares files with `projectFiles`. A test that compares what a module returns with an expected copy does
