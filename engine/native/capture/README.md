@@ -2,7 +2,7 @@
 
 ## macOS
 
-Physical capture uses [HermRetro Recorder](https://github.com/ThePickle31/hermretro-recorder)
+Physical capture uses [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder)
 on Apple Silicon with macOS 13 or later. The plugin does not ship a Mac executable. Options → External
 manages the companion. An empty `macos/recorder.json` release list disables installation.
 For a reviewed release, verify the archive's build attestation against the exact companion
@@ -31,9 +31,9 @@ ModRetro's build scripts expect `/build` to contain the source archives, `ffmpeg
 
 ## HermRetro Recorder
 
-The [companion repository](https://github.com/ThePickle31/hermretro-recorder) owns the development
+The [companion repository](https://github.com/HermRetro/hermretro-recorder) owns the development
 Mac helper, synthetic streams, Capture Lab, scaler and encoder benchmarks. It exercises the
-[protocol](https://github.com/ThePickle31/hermretro-recorder/blob/dev/docs/protocol.md) against a
+[protocol](https://github.com/HermRetro/hermretro-recorder/blob/dev/docs/protocol.md) against a
 pinned HermRetro client. Update its HERMRETRO_REVISION and rerun the Apple Silicon tests when the
 client contract changes.
 
@@ -165,5 +165,5 @@ end offset alone cannot measure sync. These measurements never adjust playback o
 
 For an H.264 and HEVC comparison, replace the final `replay` argument with `encoders`.
 This uses the same approvals, temporary archive and 60-second paired limit. The six trials
-share the same input after release. See the [measurement guide](https://github.com/ThePickle31/hermretro-recorder/blob/dev/docs/testing.md)
+share the same input after release. See the [measurement guide](https://github.com/HermRetro/hermretro-recorder/blob/dev/docs/testing.md)
 for the `Encoders.json` report and hardware-free alternatives.

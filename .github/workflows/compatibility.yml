@@ -93,5 +93,5 @@ jobs:
           FINISHED_SHA: ${{ steps.finished.outputs.sha }}
         run: python3 tools/ci/install_matrix.py --baseline "$BASE"
       - name: Desktop Install from Git (public GitHub link)
-        if: github.repository == 'ThePickle31/hermretro' && inputs.public
+        if: github.repository == 'HermRetro/hermretro' && inputs.public
         run: '"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --github'

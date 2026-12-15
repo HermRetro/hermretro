@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32706922,
+ "total_bytes": 32706906,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "997daed7b3c8e2e70d82ddf5dee708001c06aa470cec11dfd62f97ab0ccade74",
+ "aggregate_sha256": "7a386e303b1e5596dba9891264be600d12473e924a30ded30a1884ace00ee2d9",
  "entries": [
   {
    "path": "LICENSE",
@@ -134,9 +134,9 @@
   {
    "path": "examples/starter/README.md",
    "type": "file",
-   "size": 842,
+   "size": 840,
    "mode": "0o644",
-   "sha256": "117bfb56ebef5151633eab4b4b7ed637be2adf27f8bd2f96e596f4b53899d56e"
+   "sha256": "3221dbe82e8aefd5b7e9b4ac4119ea217b2361a10e68c39e1568ab2419126131"
   },
   {
    "path": "examples/starter/assets/avatars/README.md",
@@ -442,9 +442,9 @@
   {
    "path": "native/capture/README.md",
    "type": "file",
-   "size": 13547,
+   "size": 13539,
    "mode": "0o644",
-   "sha256": "823272ed0e64884402e941634f66f61ca8bc23d22cdda57b561dbb54a8fb54ef"
+   "sha256": "c6e8ceae3ac187bd56faefc9c33c3d5bd48c2049a8709ccebf6d6235913d3e82"
   },
   {
    "path": "native/capture/linux/arm64/ffmpeg",
@@ -484,9 +484,9 @@
   {
    "path": "package.json",
    "type": "file",
-   "size": 2034,
+   "size": 2028,
    "mode": "0o644",
-   "sha256": "fd1d723c9b1aac05c8bf76eadbe819a9c6be19ce9bbcaf2532647ccfbf808fa9"
+   "sha256": "e173c4d03baeb108b9c2b04c63ce781158d4ba241630a6aadce431c6ee9fb04e"
   },
   {
    "path": "scripts/chromatic-runtime.mjs",

@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PUBLIC = "https://github.com/ThePickle31/hermretro"
+PUBLIC = "https://github.com/HermRetro/hermretro"
 
 
 def isolated_env(work: Path) -> dict[str, str]:
