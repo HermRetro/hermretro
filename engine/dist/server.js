@@ -300,7 +300,6 @@ main{min-height:100svh;display:flex;flex-direction:column;justify-content:safe c
 .capture-layout .capture-notices> :empty{display:none}
 @media(max-width:420px){main{padding:16px}.capture-layout{max-width:calc(100vw - 112px)}}
 @media(max-height:455px){.capture-layout{max-width:calc(100vw - 136px)}}
-@media(max-height:355px) and (min-width:410px){.capture-layout{max-width:calc(100vw - 184px)}}
 </style></head><body><main id="capture-app" aria-label="Chromatic device capture">
 <div class="capture-layout">
 
