@@ -107,7 +107,7 @@ class PageSummary(unittest.TestCase):
         self.assertEqual(said, "7 files passed (check count unavailable)")
         self.assertNotIn("0 checks passed", said)
 
-    def test_the_page_command_names_the_spec_reporter(self):
+    def test_the_page_check_runs_its_files_through_the_page_runner(self):
         seen = []
         done = subprocess.CompletedProcess([], 0, SPEC_CAPTURED, "")
         with (
@@ -115,7 +115,8 @@ class PageSummary(unittest.TestCase):
             mock.patch.object(page, "need", lambda tool: tool),
         ):
             page.check_page(mock.Mock(strict=False))
-        self.assertEqual(seen[0][:3], ["node", "--test", "--test-reporter=spec"])
+        self.assertEqual(seen[0][:2], ["node", "tools/check/page-runner.mjs"])
+        self.assertTrue((ROOT / page.PAGE_RUNNER).is_file())
 
     def test_node_starts_the_page_tests_in_the_order_of_their_names_whatever_their_folders(self):
         seen = []
@@ -135,7 +136,7 @@ class PageSummary(unittest.TestCase):
             ):
                 page.check_page(mock.Mock(strict=False))
         self.assertEqual(
-            seen[0][3:],
+            seen[0][2:],
             ["tests/page/pages/build/player/page-build-inline-player.test.mjs", "tests/page/app/page-shell.test.mjs"],
         )
 
@@ -150,6 +151,33 @@ class PageSummary(unittest.TestCase):
             ):
                 page.check_page(mock.Mock(strict=False))
         self.assertEqual(seen, [])
+
+    @unittest.skipUnless(shutil.which("node"), "node is missing")
+    def test_the_page_runner_reports_with_spec_and_fails_as_node_test_does(self):
+        node = shutil.which("node")
+        assert node is not None
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "page-probe.test.mjs").write_text("console.log('page-probe.test.mjs: 3 passed, 0 failed')\n")
+            (root / "ordinary.test.mjs").write_text(
+                "import { test } from 'node:test'\ntest('ordinary check', () => {})\n"
+            )
+            (root / "broken.test.mjs").write_text("throw new Error('broken')\n")
+            runner = str(ROOT / page.PAGE_RUNNER)
+            passed = subprocess.run(
+                [node, runner, "page-probe.test.mjs", "ordinary.test.mjs"],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+            failed = subprocess.run(
+                [node, runner, "broken.test.mjs"], cwd=root, text=True, capture_output=True, timeout=30
+            )
+        self.assertEqual(passed.returncode, 0, passed.stdout[-2000:] + passed.stderr[-2000:])
+        self.assertEqual(page_summary.summary(passed.stdout + passed.stderr, 2), "2 files, 4 checks passed, 0 failed")
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("✖ broken.test.mjs", failed.stdout)
 
     @unittest.skipUnless(shutil.which("node"), "node is missing")
     def test_a_live_run_reads_the_same_with_either_reporter(self):

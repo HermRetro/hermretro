@@ -9,6 +9,7 @@ PAGE_TESTS = "tests/page/**/*test*.mjs"  # node's glob and Python's agree: ** al
 # The reporter is named: without it node picks TAP whenever its output is captured (CI, this script), spec only on a
 # terminal. page_summary reads both.
 PAGE_COMMAND = ["--test", "--test-reporter=spec", PAGE_TESTS]
+PAGE_RUNNER = "tools/check/page-runner.mjs"
 
 
 def by_name(files: list[str]) -> list[str]:
@@ -22,7 +23,7 @@ def check_page(args) -> str:
     files = by_name(test_files(args, "page", PAGE_TESTS))
     if not files:
         raise AssertionError(f"no page tests match {PAGE_TESTS}\nFIX: check PAGE_TESTS in tools/check/page.py")
-    result = run([node, *PAGE_COMMAND[:-1], *files])
+    result = run([node, PAGE_RUNNER, *files])
     output = result.stdout + result.stderr
     if "were not found" in output and result.returncode and not args.strict:
         raise Skip("react, react-dom and jsdom were not found (npm ci --prefix tools/npm --ignore-scripts)")
