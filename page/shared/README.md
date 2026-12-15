@@ -9,7 +9,7 @@ protocol with the frame, values from the frame checked before use, the live-play
 `#core/`, `#areas/`, `#app/` or `#pages/` (`tools/bundle/lint-rules.mjs`). Code that needs the backend or a chat
 belongs in `core/` (page-wide), an area or the page that uses it.
 
-**Tests:** `tests/page/build-model-player-unit.test.mjs` (frame values, protocol, targets), `tests/page/shared-utils.test.mjs` (format, links, storage, time, watch-size, gateway-rpc, pixel-font, sprite-frame); the page tests cover the rest
+**Tests:** `tests/page/areas/models/build-model-player-unit.test.mjs` (frame values, protocol, targets), `tests/page/shared/shared-utils.test.mjs` (format, links, storage, time, watch-size, gateway-rpc, pixel-font, sprite-frame); the page tests cover the rest
 through the bundle.
 
 ## Adding a tab

@@ -385,7 +385,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   (`page/core/art.js`) reads them from the `page_art` answer, asked once per session. A provider without one (custom
   endpoints, Mixture of Agents, ones Hermes adds later), and every provider until that answer arrives or when it
   fails, shows its first letter, two when another provider starts the same. A new Hermes provider gets its brand
-  added to that index and its files to `art/providers/`. `tests/page/page-build-models.test.mjs` checks
+  added to that index and its files to `art/providers/`. `tests/page/pages/build/page-build-models.test.mjs` checks
   representative aliases, theme variants and the letter fallback.
 - **Model and effort** (user picked mockup C, "one button, one panel"; its panel redrawn after the user's
   reference, round 2 direction F1): one button under the message box, "<mark> Claude Opus 5.5 · High". Its

@@ -91,10 +91,10 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 
 **Uses from other pages:** none.
 
-**Tests:** Downloaded in `tests/page/page-games-install.test.mjs` (every state with its labels, late preview replies,
-jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, arrow menu, Delete, Install on Chromatic and New Game navigation), `tests/page/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/page-games-share.test.mjs` (sharing and login);
-`tests/page/registry.test.mjs` (its events), `tests/page/slots.test.mjs` (the props `games.cardMenu` passes), and
-`tests/page/page-emulator.test.mjs` with `tests/page/page-emulator-panels.test.mjs` (Install in each emulator bar and chatless players).
+**Tests:** Downloaded in `tests/page/pages/games/page-games-install.test.mjs` (every state with its labels, late preview replies,
+jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, arrow menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login);
+`tests/page/app/registry.test.mjs` (its events), `tests/page/core/slots.test.mjs` (the props `games.cardMenu` passes), and
+`tests/page/pages/emulator/page-emulator.test.mjs` with `tests/page/pages/emulator/page-emulator-panels.test.mjs` (Install in each emulator bar and chatless players).
 
 ## Adding a tab here
 

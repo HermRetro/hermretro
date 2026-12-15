@@ -1,0 +1,258 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { registerAliases } from '../../aliases.mjs'
+
+registerAliases()
+
+const { JSDOM } = await import('jsdom')
+const dom = new JSDOM('<!doctype html><div id="root"></div>')
+
+globalThis.window = dom.window
+globalThis.document = dom.window.document
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const { act } = await import('react')
+const { createRoot } = await import('react-dom/client')
+const { jsx } = await import('react/jsx-runtime')
+const { actionRow, choiceRow, infoRow, itemRow, screenRow, toggleRow } = await import('#app/options/rows.js')
+const { footHints, OptionRows } = await import('#app/options/menu/option-rows.js')
+const { OptionsMenu } = await import('#app/options/menu/options-menu.js')
+
+const SIZES = [{ id: 1, label: 'Small' }, { id: 2, label: 'Medium' }, { id: 3, label: 'Large' }]
+const labels = (rows, tabs) => footHints(rows, tabs).map(([key, label]) => `${key} ${label}`)
+
+test('choiceRow shows the current choice and its arrows step through the choices, wrapping round', () => {
+  const chosen = []
+  const row = choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 3, choose: id => chosen.push(id) })
+
+  assert.equal(row.value, 'Large')
+  row.change(1)
+  row.change(-1)
+  assert.deepEqual(chosen, [1, 2])
+})
+
+test('choiceRow falls back to the first choice and changes nothing when locked or with one choice', () => {
+  assert.equal(choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 9, choose: () => {} }).value, 'Small')
+  assert.equal(choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 2, choose: () => {}, locked: true }).change, null)
+  assert.equal(choiceRow({ id: 'size', label: 'Size', choices: SIZES.slice(0, 1), current: 1, choose: () => {} }).change, null)
+  assert.equal(choiceRow({ id: 'size', label: 'Size', choices: [], current: 1, choose: () => {} }).value, '')
+})
+
+test('toggleRow is On or Off and sets the other', () => {
+  const set = []
+  const on = toggleRow({ id: 'fast', label: 'Fast', on: true, set: value => set.push(value) })
+
+  assert.equal(on.value, 'On')
+  assert.equal(toggleRow({ id: 'fast', label: 'Fast', on: false, set: () => {} }).value, 'Off')
+  on.change(1)
+  assert.deepEqual(set, [false])
+  assert.equal(toggleRow({ id: 'fast', label: 'Fast', on: true, set: () => {}, locked: true }).change, null)
+})
+
+test('actionRow runs its action, and without one shows no ▶', () => {
+  const run = () => {}
+
+  assert.deepEqual(actionRow({ id: 'skins', label: 'Your skins', value: 'Open folder', run }), { id: 'skins', label: 'Your skins', value: 'Open folder', gap: false, tone: undefined, note: undefined, open: run })
+  assert.equal(actionRow({ id: 'skins', label: 'Your skins' }).open, null)
+  assert.equal(actionRow({ id: 'skins', label: 'Your skins' }).value, '')
+})
+
+test('screenRow carries its screen, infoRow only its value, and every kind takes gap, tone and note', () => {
+  const screen = { title: 'Model', useRows: () => ({ rows: [] }) }
+
+  assert.equal(screenRow({ id: 'model', label: 'Model', screen }).screen, screen)
+  assert.deepEqual(infoRow({ id: 'version', label: 'Version', value: '1.0' }), { id: 'version', label: 'Version', value: '1.0', gap: false, tone: undefined, note: undefined })
+  for (const make of [choiceRow, toggleRow, actionRow, screenRow, infoRow, itemRow]) {
+    const row = make({ id: 'x', label: 'X', choices: SIZES, current: 1, choose: () => {}, set: () => {}, gap: true, tone: 'warn', note: 'Why' })
+
+    assert.deepEqual([row.gap, row.tone, row.note], [true, 'warn', 'Why'], make.name)
+  }
+})
+
+test('itemRow is a list entry: picked or not, chosen as a whole', () => {
+  const choose = () => {}
+  const row = itemRow({ id: 'a:m', label: 'M', title: 'm-1', value: 'A', picked: true, choose })
+
+  assert.deepEqual([row.picked, row.pick, row.title, row.value], [true, choose, 'm-1', 'A'])
+})
+
+test('itemRow names its ↵ verb, changes through choices as choiceRow does, and carries a tone', () => {
+  const switched = []
+  const row = itemRow({ id: 'p', label: 'P', value: 'Add key', tone: 'good', verb: 'Add key', choose: () => {}, choices: SIZES, current: 3, switchTo: id => switched.push(id) })
+
+  assert.equal(row.verb, 'Add key')
+  row.change(1)
+  row.change(-1)
+  assert.deepEqual(switched, [1, 2])
+  assert.deepEqual([row.picked, row.tone, row.value], [undefined, 'good', 'Add key'])
+  assert.equal(itemRow({ id: 'p', label: 'P', choose: () => {} }).verb, 'Choose')
+  assert.equal(itemRow({ id: 'p', label: 'P', choose: () => {} }).change, undefined)
+  assert.equal(itemRow({ id: 'p', label: 'P', choose: () => {}, choices: SIZES.slice(0, 1), current: 1, switchTo: () => {} }).change, null)
+  assert.deepEqual(labels([row], true), ['↑↓ Move', '←→ Change', '↵ Add key', 'Esc Back'])
+})
+
+test('the hints name only what the rows shown do, in a fixed order', () => {
+  const choice = choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 1, choose: () => {} })
+  const locked = toggleRow({ id: 'fast', label: 'Fast', on: true, locked: true })
+  const screen = screenRow({ id: 'model', label: 'Model', screen: {} })
+  const action = actionRow({ id: 'skins', label: 'Your skins', run: () => {} })
+  const item = itemRow({ id: 'm', label: 'M', value: 'A', picked: false, choose: () => {} })
+
+  assert.deepEqual(labels([screen, choice]), ['↑↓ Move', '←→ Change', '↵ Open', 'Esc Back'])
+  assert.deepEqual(labels([choice], true), ['↑↓ Move', '←→ Change', 'Esc Back'])
+  assert.deepEqual(labels([action, item]), ['↑↓ Move', '↵ Open', '↵ Choose', 'Esc Back'])
+  assert.deepEqual(labels([locked, infoRow({ id: 'v', label: 'V' }), actionRow({ id: 'r', label: 'R' })]), ['↑↓ Move', 'Esc Back'])
+})
+
+test('↑↓ Move shows only where there is somewhere to move: a second row, or the tab bar above a tab', () => {
+  const item = itemRow({ id: 'm', label: 'M', value: 'A', picked: false, choose: () => {} })
+
+  assert.deepEqual(labels([item]), ['↵ Choose', 'Esc Back'])
+  assert.deepEqual(labels([]), ['Esc Back'])
+  assert.deepEqual(labels([], true), ['Esc Back'])
+  assert.deepEqual(labels([item], true), ['↑↓ Move', '↵ Choose', 'Esc Back'])
+})
+
+test('↑↓ shows on a single row while the cursor is hidden, since a key brings it back', () => {
+  const item = itemRow({ id: 'm', label: 'M', value: 'A', picked: false, choose: () => {} })
+
+  assert.deepEqual(footHints([item], false, true).map(([key]) => key), ['↑↓', '↵', 'Esc'])
+  assert.deepEqual(footHints([], false, true).map(([key]) => key), ['Esc'])
+})
+
+const mount = async element => {
+  const node = document.createElement('div')
+  const root = createRoot(node)
+
+  document.body.append(node)
+  await act(async () => root.render(element))
+
+  return { node, unmount: () => act(async () => root.unmount()) }
+}
+
+test('a tone colours a choice, a plain value and an unpicked entry, and a picked entry keeps its ✓', async () => {
+  const rows = [
+    choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 1, choose: () => {}, tone: 'warn' }),
+    infoRow({ id: 'version', label: 'Version', value: '1.0', tone: 'good' }),
+    actionRow({ id: 'reset', label: 'Reset', run: () => {}, tone: 'danger' }),
+    { ...itemRow({ id: 'p', label: 'P', value: 'Ready', choose: () => {}, tone: 'good' }), picked: undefined },
+    itemRow({ id: 'm', label: 'M', value: 'A', picked: true, choose: () => {}, tone: 'warn' }),
+    itemRow({ id: 'n', label: 'N', value: 'B', picked: false, choose: () => {} })
+  ]
+  const { node, unmount } = await mount(jsx(OptionRows, { at: 0, onPoint: () => {}, rows }))
+  const values = [...node.querySelectorAll('.cs-opt-row > span')].map(span => [span.className, span.textContent.replace(/[◀▶︎]/g, '')])
+
+  assert.deepEqual(values, [['cs-opt-warn', 'Small'], ['cs-opt-good', '1.0'], ['cs-opt-danger', ''], ['cs-opt-good', 'Ready'], ['cs-opt-picked', '✓ A'], ['cs-opt-dim', 'B']])
+  await unmount()
+})
+
+test('a note is drawn inside its row\'s label, and a row without one draws none', async () => {
+  const rows = [
+    choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 1, choose: () => {}, note: 'Deleted with Games' }),
+    infoRow({ id: 'version', label: 'Version', value: '1.0' })
+  ]
+  const { node, unmount } = await mount(jsx(OptionRows, { at: 0, onPoint: () => {}, rows }))
+  const notes = [...node.querySelectorAll('.cs-opt-row > b')].map(label => label.querySelector('small')?.textContent)
+
+  assert.deepEqual(notes, ['Deleted with Games', undefined])
+  await unmount()
+})
+
+test('changing a row with its arrows points the cursor at that row first', async () => {
+  const chosen = []
+  const tab = {
+    id: 'form',
+    label: 'Form',
+    useRows: () => ({
+      rows: [infoRow({ id: 'v', label: 'V' }), choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 1, choose: id => chosen.push(id) })]
+    })
+  }
+  const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
+
+  await act(async () => node.querySelector('button[aria-label="Next Size"]').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, detail: 1 })))
+
+  assert.deepEqual([chosen, node.querySelector('.cs-opt-row.on b').textContent], [[2], 'Size'])
+  await unmount()
+})
+
+test('keys pressed inside a dialog stay the dialog\'s: the menu neither moves, changes nor closes', async () => {
+  const chosen = []
+  let closed = 0
+  const tab = {
+    id: 'form',
+    label: 'Form',
+    useRows: () => ({
+      rows: [choiceRow({ id: 'size', label: 'Size', choices: SIZES, current: 1, choose: id => chosen.push(id) }), infoRow({ id: 'v', label: 'V' })],
+      dialog: jsx('input', { 'aria-label': 'Key' })
+    })
+  }
+  const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => { closed += 1 }, tabs: [tab, { ...tab, id: 'other', label: 'Other' }] }))
+  const input = node.querySelector('.cs-opt-dlg-slot input')
+  const press = async key => {
+    const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    await act(async () => { input.dispatchEvent(event) })
+    return event.defaultPrevented
+  }
+
+  input.focus()
+  const taken = [await press('ArrowRight'), await press('ArrowLeft'), await press('ArrowDown'), await press('Escape')]
+
+  assert.deepEqual(taken, [false, false, false, false])
+  assert.deepEqual([chosen, closed, node.querySelector('.cs-opt-row.on b')?.textContent], [[], 0, undefined])
+  assert.equal(node.querySelector('.cs-opt-tabs [aria-selected="true"]').textContent, 'Form')
+  await unmount()
+})
+
+test('Tab wraps through the provider selects even when the picker handles its own keys', async () => {
+  const picker = jsx('section', {
+    onKeyDown: event => event.stopPropagation(),
+    children: [jsx('select', {}, 'provider'), jsx('button', { children: 'Back' }, 'back')]
+  })
+  const screen = { title: 'Providers', useRows: () => ({ rows: [], below: picker }) }
+  const tab = { id: 'studio', label: 'Studio', useRows: () => ({ rows: [screenRow({ id: 'open', label: 'Providers', screen })] }) }
+  const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
+  await act(async () => node.querySelector('.cs-opt-row').click())
+  const select = node.querySelector('select')
+  const back = node.querySelector('button')
+  const tabKey = async shiftKey => {
+    const event = new dom.window.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+    await act(async () => { document.activeElement.dispatchEvent(event) })
+    assert.ok(event.defaultPrevented)
+  }
+
+  select.focus()
+  await tabKey(true)
+  assert.ok(document.activeElement === back)
+  await tabKey(false)
+  assert.ok(document.activeElement === select)
+  await unmount()
+})
+
+test('losing a picker control returns keys to Options without changing screens', async () => {
+  const screen = {
+    title: 'Providers',
+    useRows: () => ({ rows: [], below: jsx('fieldset', { children: jsx('button', { children: 'Refresh' }) }) })
+  }
+  const tab = { id: 'studio', label: 'Studio', useRows: () => ({ rows: [screenRow({ id: 'open', label: 'Providers', screen })] }) }
+  const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
+  await act(async () => node.querySelector('.cs-opt-row').click())
+  const control = node.querySelector('fieldset button')
+  const box = node.querySelector('.cs-opt-box')
+  control.focus()
+  await act(async () => { control.parentElement.disabled = true })
+  assert.ok(document.activeElement === box)
+  control.parentElement.disabled = false
+  control.focus()
+  await act(async () => control.remove())
+  assert.ok(document.activeElement === box)
+
+  const shortcut = event => event.preventDefault()
+  window.addEventListener('keydown', shortcut)
+  const key = new dom.window.KeyboardEvent('keydown', { key: '1', ctrlKey: true, bubbles: true, cancelable: true })
+  document.activeElement.dispatchEvent(key)
+  window.removeEventListener('keydown', shortcut)
+  assert.equal(key.defaultPrevented, false, 'the Build shortcut never reached window')
+  await act(async () => document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  assert.ok(node.querySelector('.cs-opt-tabs'), 'Escape goes back to the studio tab')
+  await unmount()
+})

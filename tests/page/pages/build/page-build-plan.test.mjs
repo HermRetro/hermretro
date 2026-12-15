@@ -1,0 +1,537 @@
+import assert from 'node:assert/strict'
+
+import { frogJumpMessages, frogPost, lamplight, resumeConversation } from '../../frog-post-fixture.mjs'
+import { runScenarios } from '../../harness.mjs'
+
+await runScenarios([
+  {
+    name: 'page-build-plan',
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, typeInto }) => {
+      const STAGES = ['brief', 'style', 'art', 'title', 'cover', 'level', 'levels']
+      const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
+      const session = fields => ({ all: STAGES, approved: [], shown: null, review: 0, questions: [], building: false, sheet: [], cards: {}, picked: {}, tasks: [], ...fields })
+      const history = () => [
+        { role: 'user', content: 'a frog delivers the post', timestamp: 1000 },
+        { role: 'assistant', reasoning: 'A pond needs lily pads.', content: 'Three looks for the pond.', timestamp: 1010 }
+      ]
+      buildScenario({ selected: 'fff666fff666' })
+      const game = fields => answered({ games: [frogPost({ session: { storedId: 'st-frog' }, ...fields })], device: { hardwareEnabled: false, skipped: true } })
+      const calls = []
+      const sent = []
+      let plan = session({ questions: ['How does the frog move?', 'How many levels?'] })
+      scenario.games = game({ stages: { all: STAGES, approved: [], shown: null, questions: plan.questions, building: false } })
+      scenario.byMethod['session.resume'] = () => ({ session_id: 'rt-frog', running: false, messages: history() })
+      scenario.byMethod['config.get'] = () => ({ key: 'show_reasoning', value: '1', scope: 'session' })
+      scenario.byMethod['prompt.submit'] = params => { sent.push(params.text); return { ok: true } }
+      scenario.byMethod['plugin.hermretro.build'] = params => {
+        calls.push(params)
+        return params.action === 'plan' ? { ok: true, plan } : { ok: true }
+      }
+
+      const view = await mount(page)
+      await settle(50)
+      const find = selector => view.node.querySelector(selector)
+      const reply = async next => {
+        plan = next
+        scenario.games = game({ stages: next })
+        await act(async () => emit({ type: 'message.complete', session_id: 'rt-frog', payload: { text: 'Done.' } }))
+        await settle(50)
+      }
+
+      check('a planning game shows its steps, with the questions step current', () => {
+        assert.deepEqual(calls.find(call => call.action === 'plan'), { action: 'plan', game: 'fff666fff666' })
+        const steps = [...find('.cs-b-pm-track').children]
+        assert.deepEqual(steps.map(step => step.textContent), ['Questions', 'Brief', 'Style', 'Art', 'Title', 'Cover', 'First level', 'Levels', 'Build'])
+        assert.equal(find('.cs-b-pm-track [aria-current="step"]').textContent, 'Questions')
+      })
+      check('the questions replace the message box, one at a time', () => {
+        assert.match(find('.cs-b-pm-form').textContent, /Question 1 of 2How does the frog move\?/)
+        assert.doesNotMatch(find('.cs-b-pm-form').textContent, /How many levels/)
+        assert.ok(!view.node.querySelector('.cs-b-comp textarea:not(#cs-b-pm-answer)'))
+      })
+      check('the agent’s thinking stays out of the way until Show work', () => {
+        assert.doesNotMatch(view.node.textContent, /Thought/)
+      })
+      await click('Show work', view.node)
+      check('Show work brings the usual chat back', () => assert.match(view.node.textContent, /Thought/))
+      await click('Hide work', view.node)
+
+      await typeInto(find('#cs-b-pm-answer'), 'It hops between lily pads')
+      await click('Next', view.node)
+      check('the next question follows the answer', () => assert.match(find('.cs-b-pm-form').textContent, /Question 2 of 2How many levels\?/))
+      await click('Decide for me', view.node)
+      await settle()
+      check('the answers go back as one message, undecided ones left to the agent', () => {
+        assert.equal(sent.at(-1), 'How does the frog move?\nIt hops between lily pads\n\nHow many levels?\nYou decide.')
+      })
+
+      const options = ['Dusk', 'Noon', 'Night'].map(name => ({ name, image: PIXEL, note: '' }))
+      check('while the agent works there is nothing to review, and its work is one folded line', () => {
+        assert.ok(!find('.cs-b-pm-form')); assert.ok(!find('.cs-b-pm-review'))
+        assert.equal(find('.cs-b-wk.live').dataset.open, 'false')
+      })
+      await act(async () => emit({ type: 'tool.start', session_id: 'rt-frog', payload: { tool_id: 't1', name: 'chromatic_project_inspect', args: {} } }))
+      check('a step under way stays folded', () => assert.ok(!find('.cs-b-wk.live .cs-b-tr')))
+      await act(async () => { find('.cs-b-wk.live .cs-b-wk-head').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+      await settle()
+      check('the line opens to what the agent is doing', () => {
+        assert.equal(find('.cs-b-wk.live').dataset.open, 'true')
+        assert.equal(view.node.querySelectorAll('.cs-b-wk.live .cs-b-tr').length, 1)
+      })
+      await reply(session({ approved: ['brief'], shown: 'style', review: 4, cards: { style: { options } }, sheet: [{ section: 'Game', text: 'A frog delivers the post', by: 'user' }] }))
+      const approve = () => [...view.node.querySelectorAll('.cs-b-pm-review button')].find(button => button.textContent === 'Approve')
+      check('the finished turn’s work is hidden again', () => assert.ok(!find('.cs-b-wk')))
+      check('a style review shows its versions and waits for a pick', () => {
+        assert.equal(find('.cs-b-pm-track [aria-current="step"]').textContent, 'Style')
+        assert.deepEqual([...view.node.querySelectorAll('.cs-b-pm-shot b')].map(name => name.textContent), ['ADusk', 'BNoon', 'CNight'])
+        assert.equal(approve().disabled, true)
+        assert.match(find('.cs-b-pm-sheet').textContent, /A frog delivers the post/)
+      })
+      await act(async () => { view.node.querySelectorAll('.cs-b-pm-shot')[1].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+      await click('Approve', view.node)
+      await settle()
+      check('Approve records the pick and tells the agent', () => {
+        assert.deepEqual(calls.find(call => call.action === 'approve'), { action: 'approve', game: 'fff666fff666', pick: 1, rest: false, review: 4, stage: 'style' })
+        assert.equal(sent.at(-1), 'Approved: style (Noon).')
+      })
+      await reply(plan)
+      await act(async () => { view.node.querySelectorAll('.cs-b-pm-shot')[2].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+      await click('Skip the rest', view.node)
+      check('Skip the rest asks first, naming what is skipped', () => {
+        assert.match(find('[role="dialog"]').textContent, /Approve the style and skip the rest\?ArtTitleCoverFirst levelLevels/)
+      })
+      await click('Skip the rest', find('[role="dialog"]'))
+      await settle()
+      check('then approves every review left', () => {
+        assert.equal(calls.filter(call => call.action === 'approve').at(-1).rest, true)
+        assert.equal(sent.at(-1), 'Approved: style (Night). Skip the rest of the reviews and build the game.')
+      })
+
+      await reply(session({ approved: STAGES, building: true, tasks: [{ name: 'Pond level', state: 'done' }, { name: 'Post office', state: 'now' }, { name: 'Ending', state: 'next' }] }))
+      check('the build shows its list as it goes', () => {
+        assert.equal(view.node.querySelector('.cs-b-pm-track [aria-current="step"]').textContent, 'Build')
+        assert.match(view.node.textContent, /Pond level.*Post office.*Ending/)
+        assert.ok(!view.node.querySelector('.cs-b-pm-review'))
+      })
+
+      const before = calls.length
+      scenario.games = game({ stages: null })
+      await view.close()
+      const plain = await mount(page)
+      await settle(50)
+      check('a game that is not being planned keeps the usual chat', () => {
+        assert.ok(!plain.node.querySelector('.cs-b-pm-head'))
+        assert.ok(!plain.node.querySelector('.cs-b-plan'))
+        assert.match(plain.node.textContent, /Thought/)
+        assert.equal(calls.slice(before).some(call => call.action === 'plan'), false)
+      })
+      await plain.close()
+    }
+  },
+  {
+    name: 'page-build-plan-cards',
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, key, mount, page, scenario, settle, typeInto }) => {
+      const STAGES = ['brief', 'style', 'art', 'title', 'cover', 'level', 'levels']
+      const session = fields => ({ all: STAGES, approved: [], shown: null, questions: [], building: false, sheet: [], cards: {}, picked: {}, tasks: [], ...fields })
+      const brief = {
+        title: 'Frog Post', summary: 'A frog carries letters across a pond.', plays: ['Hop between lily pads', 'Deliver every letter before dusk'],
+        controls: [{ action: 'Hop', button: 'A' }, { action: 'Move', button: 'D-pad' }], details: [{ name: 'Level 1', text: 'The pond' }]
+      }
+      const art = (name, kind) => ({ name, kind, path: `/home/u/games/FrogPost/assets/${kind}/${name}.png`, modifiedAt: 1 })
+      buildScenario({ selected: 'fff666fff666' })
+      const sent = []
+      let plan = session({ shown: 'brief', cards: { brief } })
+      const publish = () => { scenario.games = answered({ games: [frogPost({ session: { storedId: 'st-frog' }, stages: plan })], device: { hardwareEnabled: false, skipped: true } }) }
+      publish()
+      scenario.byMethod['session.resume'] = () => ({ session_id: 'rt-frog', running: false, messages: [
+        { role: 'user', content: 'a frog delivers the post', timestamp: 1000 }, { role: 'assistant', content: `Here is the brief.\nMEDIA:${art('Frog', 'sprite').path}`, timestamp: 1010 }] })
+      scenario.byMethod['plugin.hermretro.asset'] = ({ path }) => ({ ok: true, path, name: path.split('/').at(-1), kind: 'sprite', width: 16, height: 16, versionId: '1', dataUrl: 'data:image/png;base64,AA==' })
+      scenario.byMethod['plugin.hermretro.asset_info'] = ({ path }) => ({ ok: true, path, kind: 'sprite', versions: [{ id: '1', current: true }] })
+      scenario.byMethod['prompt.submit'] = params => { sent.push(params.text); return { ok: true } }
+      scenario.byMethod['plugin.hermretro.build'] = params => (params.action === 'plan' ? { ok: true, plan } : { ok: true })
+      scenario.byMethod['plugin.hermretro.assets'] = () => ({ ok: true, assets: [art('Frog', 'sprite'), art('Heron', 'sprite'), art('Pond', 'background')] })
+
+      const view = await mount(page)
+      await settle(50)
+      const find = selector => view.node.querySelector(selector)
+
+      check('the brief says what will be built and how it plays', () => {
+        const card = find('.cs-b-pm-brief')
+        assert.match(card.textContent, /Frog PostA frog carries letters across a pond\.How it playsHop between lily padsDeliver every letter before dusk/)
+        assert.match(card.textContent, /Level 1The pond/)
+      })
+      check('its controls name the keyboard, the mouse and the Chromatic', () => {
+        const rows = [...find('.cs-b-pm-ctl').querySelectorAll('tbody tr')].map(row => [...row.children].map(cell => cell.textContent))
+        assert.deepEqual([...find('.cs-b-pm-ctl').querySelectorAll('th')].map(head => head.textContent), ['', 'Keyboard', 'Chromatic'])
+        assert.deepEqual(rows.slice(0, 2), [['Hop', 'Z', 'A'], ['Move', '←↑↓→', 'D-pad']])
+        assert.equal(rows[2][0], 'Mouse')
+      })
+      await click('Approve', view.node)
+      await settle()
+      check('approving the brief needs no pick', () => assert.equal(sent.at(-1), 'Approved: brief.'))
+
+      plan = session({ approved: ['brief', 'style'], shown: 'art' })
+      publish()
+      await act(async () => emit({ type: 'message.complete', session_id: 'rt-frog', payload: { text: 'The art is ready.' } }))
+      await settle(50)
+      const rail = () => Object.fromEntries([...view.node.querySelectorAll('.cs-b-pm-rail [role="tab"]')].map(tab => [tab.firstChild.textContent, tab.lastChild.textContent]))
+      const tiles = () => [...view.node.querySelectorAll('.cs-b-pm-tile')].map(tile => tile.textContent)
+      const pondNoted = () => Boolean([...view.node.querySelectorAll('.cs-b-pm-tile')].find(tile => tile.textContent === 'Pond')?.querySelector('em[aria-label="Noted"]'))
+      check('the art card counts its pieces on a rail', () => {
+        assert.deepEqual(rail(), { All: '3', Sprites: '2', Backgrounds: '1', Interface: '0', New: '0', Noted: '0' })
+      })
+      await click('Backgrounds', view.node)
+      check('a category shows its own pieces', () => assert.deepEqual(tiles(), ['Pond']))
+      await act(async () => find('.cs-b-pm-tile').click())
+      await settle()
+      const popup = () => find('.cs-v')
+      check('clicking a piece opens the art popup over the whole page body, on that piece, to note it', () => {
+        assert.ok(popup().closest('.cs-b-body').contains(find('.cs-b-plan')))
+        assert.equal(popup().querySelector('.cs-v-name').textContent, 'Pond')
+        assert.deepEqual([...popup().querySelectorAll('.cs-v-list small')].map(node => node.textContent), ['Sprites', 'Backgrounds'])
+        assert.equal(popup().querySelector('.cs-v-input').placeholder, 'Note on this piece')
+      })
+      await typeInto(popup().querySelector('.cs-v-input'), 'More reeds')
+      await click('Save note', popup())
+      check('a saved note marks its piece in the list and on the card, and Approve becomes Send', () => {
+        assert.ok(popup().querySelector('.cs-v-row.on em'))
+        assert.equal(rail().Noted, '1')
+        assert.ok(pondNoted())
+        assert.equal([...view.node.querySelectorAll('.cs-b-pm-review button')].some(button => button.textContent === 'Approve'), false)
+      })
+      await key('keydown', 'ArrowUp', popup())
+      await key('keydown', 'ArrowDown', popup())
+      check('the note is there again when its piece comes back', () => assert.equal(popup().querySelector('.cs-v-input').value, 'More reeds'))
+      await typeInto(popup().querySelector('.cs-v-input'), '')
+      await click('Save note', popup())
+      check('saving it empty removes the note', () => {
+        assert.equal(rail().Noted, '0')
+        assert.equal(pondNoted(), false)
+      })
+      await typeInto(popup().querySelector('.cs-v-input'), 'More reeds')
+      await act(async () => { popup().querySelector('.cs-v-input').form.requestSubmit() })
+      await key('keydown', 'Escape', popup())
+      check('Escape closes the popup and the note stays', () => {
+        assert.ok(!popup())
+        assert.ok(dom.window.document.activeElement === find('.cs-b-pm-tile'))
+        assert.equal(rail().Noted, '1')
+        assert.ok(pondNoted())
+      })
+      await act(async () => find('button[aria-label="Look closer at Frog.png"]').click())
+      await settle()
+      check('a picture in the chat opens to note it too while the art is shown', () => assert.equal(popup().querySelector('.cs-v-input').placeholder, 'Note on this piece'))
+      await key('keydown', 'Escape', popup())
+      await click('Send 1 note', view.node)
+      await settle()
+      check('the notes go to the agent with each piece’s file', () => {
+        assert.equal(sent.at(-1), 'Notes on the art:\n- Pond (/home/u/games/FrogPost/assets/background/Pond.png): More reeds')
+      })
+      await view.close()
+    }
+  },
+  {
+    name: 'page-build-plan-switch',
+    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
+      const STAGES = ['brief', 'style', 'art', 'title', 'cover', 'level', 'levels']
+      const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
+      const session = fields => ({ all: STAGES, approved: [], shown: null, review: 0, questions: [], building: false, sheet: [], cards: {}, picked: {}, tasks: [], ...fields })
+      const history = () => [
+        { role: 'user', content: 'a frog delivers the post', timestamp: 1000 },
+        { role: 'assistant', reasoning: 'A pond needs lily pads.', content: 'Three looks for the pond.', timestamp: 1010 }
+      ]
+      const frog = frogPost({ session: { storedId: 'st-frog' } })
+      const lamp = lamplight()
+      buildScenario({ selected: frog.id })
+      const plan = session({ shown: 'style', review: 1, cards: { style: { options: [{ name: 'Dusk', image: PIXEL }] } } })
+      scenario.games = answered({ games: [{ ...frog, stages: plan }, { ...lamp, stages: plan }], device: { skipped: true } })
+      scenario.byMethod['session.resume'] = resumeConversation(history)
+      const sent = []
+      scenario.byMethod['prompt.submit'] = params => { sent.push(params); return { ok: true } }
+      let approve, load
+      scenario.byMethod['plugin.hermretro.build'] = params => {
+        if (params.action === 'approve') return new Promise(resolve => { approve = resolve })
+        if (params.game === lamp.id) return new Promise(resolve => { load = resolve })
+        return { ok: true, plan }
+      }
+      const view = await mount(page)
+      await settle(50)
+      await act(async () => { view.node.querySelector('.cs-b-pm-shot').click() })
+      await click('Approve', view.node)
+      await act(async () => { view.node.querySelector('.cs-b-sw').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+      await act(async () => { [...view.node.querySelectorAll('.cs-b-sw-pop button')].find(node => node.textContent.includes('Lamplight')).click() })
+      await settle(50)
+      await act(async () => { approve({ ok: true }) })
+      await settle()
+      await act(async () => { load({ ok: true, plan: session({ questions: ['Where is the lamp?'] }) }) })
+      await settle()
+      check('a delayed approval reaches its original chat and leaves the selected plan intact', () => {
+        assert.deepEqual(sent.map(params => [params.session_id, params.text]), [['rt-of-st-frog', 'Approved: style (Dusk).']])
+        assert.match(view.node.textContent, /Where is the lamp/)
+      })
+    }
+  },
+  {
+    name: 'page-build-contributions',
+    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
+      const game = frogPost({ rom: { sha256: 'w1' }, session: { storedId: 'st-old' }, install: { mode: 'game+source' } })
+      buildScenario({ selected: game.id })
+      scenario.games = answered({ ok: true, games: [game], device: { hardwareEnabled: false, skipped: true } })
+      scenario.gameJobs = answered({ ok: true, jobs: [] })
+      scenario.byMethod['session.resume'] = resumeConversation(frogJumpMessages)
+      const open = { number: 42, repo: 'author/light', base: 'main', title: 'Slow the beam', state: 'open',
+        files: [{ change: 'modified', path: 'src/light.c', added: 2, removed: 1 }], commits: 1, tested: true }
+      const merged = { ...open, number: 41, title: 'Light the pier', state: 'merged', mergedAt: '2026-01-02T00:00:00Z' }
+      const closed = { ...open, number: 40, title: 'Too fast', state: 'closed', error: 'Could not refresh this closed PR.' }
+      const events = [{ kind: 'opened', id: 'one', number: 42 }, { kind: 'comment', id: 'two', number: 42, text: '@author · Try eight seconds' }]
+      let draft = { key: 'pinned', summary: { kind: 'pr', title: 'Add lightning', destination: { repo: open.repo, base: 'main', login: 'player', fork: 'player/light' }, files: open.files } }
+      let pending = null
+      const writes = []
+      scenario.byMethod['plugin.hermretro.game_contributions'] = params => {
+        assert.equal(params.id, game.id)
+        if (params.action === 'confirm') {
+          writes.push(params.review)
+          if (draft.summary.destination.number) pending = draft.summary.title
+          draft = null
+          return { ok: true, job: { kind: 'contribution', id: params.requestId, game: game.id, state: 'succeeded', result: pending ? { pending: true } : { number: 43 } } }
+        }
+        return { ok: true, events, pulls: [open, merged, closed], draft, pending, awaitingConfirmation: Boolean(pending), files: params.local ? ['src/unsent.c'] : null }
+      }
+      const read = scenario.byMethod['plugin.hermretro.game_contributions']
+      scenario.contributions = () => answered(read({ id: game.id }))
+      scenario.contributionFiles = answered({ ...read({ id: game.id, local: true }), error: 'Watch interrupted' })
+      const chat = await mount(page)
+      await settle(80)
+      check('review and current feedback appear inline with no automatic submission', () => {
+        assert.match(chat.node.textContent, /Slow the beam/)
+        assert.match(chat.node.textContent, /Try eight seconds/)
+        assert.match(chat.node.textContent, /Create fork player\/light/)
+        assert.doesNotMatch(chat.node.textContent, /Light the pier|Too fast/)
+        assert.deepEqual(writes, [])
+      })
+      await click('Open pull request', chat.node)
+      await settle()
+      assert.deepEqual(writes, ['pinned'])
+      draft = { key: 'follow-up', summary: { kind: 'pr', title: 'Adjust the beam', destination: { repo: open.repo, base: 'main', number: 42 }, files: open.files } }
+      await chat.rerender()
+      await click('Update #42', chat.node)
+      await settle()
+      await chat.rerender()
+      check('a verified push awaiting the PR read is pending without a failure alert or toast', () => {
+        assert.match(chat.node.textContent, /Awaiting GitHub confirmation · Adjust the beam/)
+        assert.doesNotMatch(chat.node.textContent, /Submission interrupted/)
+        assert.ok(!chat.node.querySelector('.cs-pr [role="alert"]'), 'no inline error')
+        assert.ok(!scenario.notices.some(n => n.kind === 'error'))
+      })
+      pending = null
+      open.commits = 2
+      events.push({ kind: 'updated', id: 'three', number: 42 })
+      await chat.rerender()
+      await settle()
+      check('the next status replaces pending with the updated card without a retry', () => {
+        assert.doesNotMatch(chat.node.textContent, /Awaiting GitHub confirmation|Submission interrupted/)
+        assert.match(chat.node.textContent, /2 commits/)
+        assert.deepEqual(writes, ['pinned', 'follow-up'])
+      })
+      await act(async () => chat.node.querySelector('[aria-label="Contributions"]').click())
+      await settle()
+      const modal = dom.window.document.querySelector('.cs-share')
+      check('open, local work, collapsed merge history and closed PRs stay separate', () => {
+        assert.match(modal.textContent, /Watching/)
+        assert.match(modal.textContent, /Could not refresh this closed PR/)
+        assert.doesNotMatch(modal.textContent, /Reconnecting/)
+        assert.match(modal.textContent, /src\/unsent.c/)
+        assert.doesNotMatch(modal.textContent, /Watch interrupted/)
+        const history = [...modal.querySelectorAll('details')].find(d => d.querySelector('summary').textContent === 'History (1)')
+        assert.ok(history && !history.open)
+        assert.match(history.textContent, /Light the pier/)
+        assert.doesNotMatch(history.textContent, /Too fast|Slow the beam/)
+        assert.match(modal.textContent, /Closed \(1\)/)
+      })
+      await chat.close()
+      scenario.contributions = answered({ ok: true, events, pulls: [merged, closed] })
+      scenario.contributionFiles = answered({ ok: true, files: null, comparisonCode: 'GITHUB_ACCESS', comparisonError: 'Original source unavailable.' })
+      const comparisons = []
+      scenario.byMethod['plugin.hermretro.game_inspect'] = params => {
+        assert.equal(params.action, 'accounts')
+        comparisons.push('choose')
+        return { ok: true, accounts: ['reader', 'designer'] }
+      }
+      scenario.byMethod['plugin.hermretro.game_contributions'] = params => {
+        if (!params.account) return read(params)
+        assert.equal(params.local, true)
+        assert.equal(params.id, game.id)
+        comparisons.push(params.account)
+        return { ok: true, error: 'Watch interrupted', files: ['art/title.png'] }
+      }
+      const reopened = await mount(page)
+      await settle(80)
+      check('no merged or closed contribution stays pinned after reconnect', () => {
+        assert.doesNotMatch(reopened.node.textContent, /Slow the beam|Try eight seconds|Light the pier|Too fast/)
+      })
+      await act(async () => reopened.node.querySelector('[aria-label="Contributions"]').click())
+      await settle()
+      const history = dom.window.document.querySelector('.cs-share')
+      check('can refresh a closed PR and distinguish an unavailable comparison from an empty one', () => {
+        assert.match(history.textContent, /Refresh/)
+        assert.match(history.textContent, /Original source unavailable/)
+        assert.doesNotMatch(history.textContent, /Watching/)
+      })
+      assert.deepEqual(comparisons, [])
+      await click('Use GitHub account', history)
+      await settle()
+      assert.deepEqual(comparisons, ['choose'])
+      await click('@designer', history)
+      await settle()
+      check('the selected GitHub account is used only for an explicit comparison', () => {
+        assert.deepEqual(comparisons, ['choose', 'designer'])
+        assert.match(history.textContent, /art\/title.png/)
+        assert.doesNotMatch(history.textContent, /Original source unavailable/)
+      })
+      await reopened.close()
+
+      scenario.contributions = answered({ ok: true, setup: true, events: [], pulls: [] })
+      const actions = []
+      let accounts = []
+      scenario.contributionSetup = { ...answered({ ok: true, gh: true, accounts }), refetch: async () => {
+        actions.push('status')
+        return answered({ ok: true, gh: true, accounts })
+      } }
+      scenario.byMethod['plugin.hermretro.game_contributions'] = ({ action }) => {
+        if (action) actions.push(action)
+        return { ok: true }
+      }
+      const connecting = await mount(page)
+      await settle()
+      await click('Check GitHub sign-in', connecting.node)
+      await settle()
+      check('a signed-out check keeps setup open', () => {
+        assert.deepEqual(actions, ['status'])
+        assert.match(connecting.node.textContent, /gh auth login/)
+      })
+      accounts = ['player']
+      await click('Check GitHub sign-in', connecting.node)
+      await settle()
+      check('an active CLI account completes setup', () => assert.deepEqual(actions, ['status', 'status', 'connected']))
+      await connecting.close()
+    }
+  },
+  {
+    name: 'page-contribution-rom',
+    body: async ({ act, answered, buildScenario, check, dom, mount, page, scenario, settle }) => {
+      buildScenario()
+      scenario.storage.page = 'games'
+      const ready = { id:'abcdabcdabcd', section:'downloaded', title:'Light', source:true, state:'ready', rom:{ sha256:'1' }, install:{ mode:'game+source' } }
+      const remix = { ...ready, title:'Remix', id:'123412341234', section:'mine', install:null, imported:true, state:'failed' }
+      const source = { ...ready, title:'Source', id:'567856785678', state:'unbuilt', rom:null }
+      scenario.games = answered({ ok:true, games:[ready,remix,source], unavailable:[], pending:[] })
+      scenario.gameJobs = answered({ ok:true, jobs:[] })
+      const shelf = await mount(page)
+      await settle()
+      for (const game of [ready, remix, source]) {
+        const more = dom.window.document.querySelector('[aria-label="More for ' + game.title + '"]')
+        await act(async () => more.click())
+        await settle()
+        check('Build ROM matches the playable state of ' + game.title, () => {
+          assert.equal(shelf.node.textContent.includes('Build ROM'), game === source)
+        })
+        await act(async () => more.click())
+      }
+      await shelf.close()
+    }
+  },
+  {
+    name: 'page-build-plugin-install', liveQueries: ['models'],
+    body: async ({ act, answered, buildScenario, check, mount, page, scenario, settle, typeInto }) => {
+      for (const fresh of [true, false]) {
+        const game = frogPost()
+        const label = fresh ? 'New Game' : 'First edit'
+        buildScenario({ selected: fresh ? 'new' : game.id })
+        scenario.games = answered({ games: fresh ? [] : [game], pending: [] })
+        const choice = { provider: 'relay', model: 'workshop' }
+        const offered = { ...choice, providers: [{ slug: 'relay', name: 'Relay', authenticated: true, models: ['workshop'] }] }
+        const calls = []
+        let catalog = offered
+        let ready = Promise.withResolvers()
+        scenario.byMethod['model.options'] = () => catalog
+        scenario.byMethod['plugin.hermretro.build'] = ({ action }) => {
+          calls.push(action)
+          return action === 'prepare' ? ready.promise : { ok: true }
+        }
+        scenario.byMethod['session.create'] = params => {
+          calls.push(['create', params.provider, params.model])
+          return { session_id: 'live-' + fresh, stored_session_id: 'saved-' + fresh, info: params, messages: [] }
+        }
+        scenario.byMethod['prompt.submit'] = params => { calls.push(params.text); return { status: 'queued' } }
+        const view = await mount(page)
+        await settle()
+        const box = () => view.node.querySelector(fresh ? '.cs-b-new textarea' : 'textarea[aria-label="Message Hermes"]')
+        const send = () => view.node.querySelector(fresh ? '.cs-b-new .cs-b-send' : 'button[aria-label="Send"]')
+        const click = async () => {
+          await act(async () => { send().click(); send().click() })
+          await settle()
+        }
+        const release = async result => {
+          await act(async () => ready.resolve(result))
+          await settle()
+          ready = Promise.withResolvers()
+        }
+        await typeInto(box(), 'A little workshop')
+        await click()
+        check(label + ' waits once before creating a conversation', () => {
+          assert.deepEqual(calls, ['prepare'])
+          assert.equal(scenario.timeoutByMethod['plugin.hermretro.build'], 45_000)
+        })
+        await release({ ok: false, code: 'INSTALLING', error: 'Still installing' })
+        check(label + ' keeps the draft through installer timeout', () => {
+          assert.equal(box().value, 'A little workshop')
+          assert.equal(send().disabled, false)
+          assert.deepEqual(calls, ['prepare'])
+          assert.match(scenario.notices.at(-1).message, /Still installing/)
+        })
+        const query = scenario.queryClient.getQueryCache().findAll().find(item => item.queryKey[1] === 'models' && item.isActive())
+        await click()
+        catalog = { providers: [] }
+        await release({ ok: true, waited: false })
+        check(label + ' retries after timeout with the post-install catalog even if the installer has exited', () => {
+          assert.equal(box().value, 'A little workshop')
+          assert.equal(send().disabled, true)
+          assert.deepEqual(calls, ['prepare', 'prepare'])
+        })
+        catalog = offered
+        await act(async () => query.fetch())
+        await settle()
+        await click()
+        await release({ ok: false, code: 'INVALID', error: 'Unknown action.' })
+        assert.match(scenario.notices.at(-1).message, /Restart Hermes/)
+        await click()
+        await release({})
+        assert.deepEqual(calls, Array(4).fill('prepare'))
+        await click()
+        const stale = Promise.withResolvers()
+        catalog = stale.promise
+        const old = query.fetch().catch(() => {})
+        catalog = { providers: [] }
+        await release({ ok: true, waited: true })
+        stale.resolve(offered)
+        await old
+        await settle()
+        check(label + ' rechecks the provider after the installation', () => {
+          assert.equal(box().value, 'A little workshop')
+          assert.equal(send().disabled, true)
+          assert.deepEqual(calls, Array(5).fill('prepare'))
+        })
+        catalog = offered
+        await act(async () => query.fetch())
+        await settle()
+        await click()
+        // The scheduled follow-up may advance the model revision while the installer runs.
+        await act(async () => query.fetch())
+        await release({ ok: true, waited: true })
+        check(label + ' creates, binds and submits exactly once after a successful retry', () => {
+          assert.deepEqual(calls, [...Array(6).fill('prepare'), ['create', 'relay', 'workshop'], fresh ? 'start' : 'bind', 'A little workshop'])
+        })
+        await view.close()
+      }
+    }
+  }
+])

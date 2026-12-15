@@ -32,7 +32,7 @@ show (`visiblePages` in `registry.js`, read from the status answer's `flags`).
 It imports `#sdk`, `#shared/`, `#core/`, each area through its door (`#areas/<area>/index.js`), its own files and,
 of the pages, only `#pages/index.js`. `options/` and `reset/` are areas only the shell uses, so they stay here.
 
-**Tests:** `tests/page/registry.test.mjs` (registry, events, slots, tabs, feature flags, stylesheet order); `tests/page/page-options*.test.mjs` (the OPTIONS menu, its row kinds and hints, and each tab: [Tests](../../.agents/skills/hermretro-dev-page/references/settings.md#tests); `page-options-rows` reads the sources); `tests/page/page-reset.test.mjs` and `tests/page/page-reset-flows.test.mjs` (the factory reset: choices, confirm, steps, restart, Benchmark part, route recovery); every other `tests/page/page-*.test.mjs` drives the shell through the built bundle.
+**Tests:** `tests/page/app/registry.test.mjs` (registry, events, slots, tabs, feature flags, stylesheet order); `tests/page/app/options/page-options*.test.mjs` (the OPTIONS menu, its row kinds and hints, and each tab: [Tests](../../.agents/skills/hermretro-dev-page/references/settings.md#tests); `page-options-rows` reads the sources); `tests/page/app/reset/page-reset.test.mjs` and `tests/page/app/reset/page-reset-flows.test.mjs` (the factory reset: choices, confirm, steps, restart, Benchmark part, route recovery); every other `tests/page/**/page-*.test.mjs` drives the shell through the built bundle.
 
 ## Adding a tab
 

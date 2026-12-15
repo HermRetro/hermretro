@@ -27,7 +27,7 @@ page-b.test.mjs: 34 passed, 0 failed
 ℹ fail 0
 """
 
-# Real `node --test --test-reporter=<spec|tap> tests/page/harness-text.test.mjs tests/page/page-setup.test.mjs` output
+# Real `node --test --test-reporter=<spec|tap> tests/page/harness-text.test.mjs tests/page/areas/setup/page-setup.test.mjs` output
 # (Node 26), only the scenario's JSON dump left out: 5 node:test tests plus one scenario file of 51 checks.
 SPEC_CAPTURED = """\
 ✔ the closest match is the longest leading part of a string or a RegExp the page has (1.255284ms)
@@ -36,7 +36,7 @@ SPEC_CAPTURED = """\
 ✔ a relative node_modules argument is made absolute (the temp folder links to it); none means look it up (0.093666ms)
 ✔ pageTab looks only in a page's own tab bar (.cs-tabs), by its exact label (0.136933ms)
 page-setup.test.mjs: 51 passed, 0 failed
-✔ tests/page/page-setup.test.mjs (1243.582308ms)
+✔ tests/page/areas/setup/page-setup.test.mjs (1243.582308ms)
 ℹ tests 6
 ℹ suites 0
 ℹ pass 6
@@ -59,8 +59,8 @@ ok 4 - a relative node_modules argument is made absolute (the temp folder links 
 # Subtest: pageTab looks only in a page's own tab bar (.cs-tabs), by its exact label
 ok 5 - pageTab looks only in a page's own tab bar (.cs-tabs), by its exact label
 # page-setup.test.mjs: 51 passed, 0 failed
-# Subtest: tests/page/page-setup.test.mjs
-ok 2 - tests/page/page-setup.test.mjs
+# Subtest: tests/page/areas/setup/page-setup.test.mjs
+ok 2 - tests/page/areas/setup/page-setup.test.mjs
 1..6
 # tests 6
 # suites 0
@@ -107,7 +107,7 @@ class PageSummary(unittest.TestCase):
         self.assertEqual(said, "7 files passed (check count unavailable)")
         self.assertNotIn("0 checks passed", said)
 
-    def test_the_page_command_names_the_spec_reporter(self):
+    def test_the_page_check_runs_its_files_through_the_page_runner(self):
         seen = []
         done = subprocess.CompletedProcess([], 0, SPEC_CAPTURED, "")
         with (
@@ -115,7 +115,69 @@ class PageSummary(unittest.TestCase):
             mock.patch.object(page, "need", lambda tool: tool),
         ):
             page.check_page(mock.Mock(strict=False))
-        self.assertEqual(seen[0][:3], ["node", "--test", "--test-reporter=spec"])
+        self.assertEqual(seen[0][:2], ["node", "tools/check/page-runner.mjs"])
+        self.assertTrue((ROOT / page.PAGE_RUNNER).is_file())
+
+    def test_node_starts_the_page_tests_in_the_order_of_their_names_whatever_their_folders(self):
+        seen = []
+        done = subprocess.CompletedProcess([], 0, SPEC_CAPTURED, "")
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in (
+                "pages/build/player/page-build-inline-player.test.mjs",
+                "app/page-shell.test.mjs",
+                "harness.mjs",
+            ):
+                (Path(tmp) / "tests/page" / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / "tests/page" / name).write_text("")
+            with (
+                mock.patch.object(page, "run", lambda cmd, *_a, **_k: seen.append(cmd) or done),
+                mock.patch.object(page, "need", lambda tool: tool),
+                mock.patch.object(page, "ROOT", Path(tmp)),
+            ):
+                page.check_page(mock.Mock(strict=False))
+        self.assertEqual(
+            seen[0][2:],
+            ["tests/page/pages/build/player/page-build-inline-player.test.mjs", "tests/page/app/page-shell.test.mjs"],
+        )
+
+    def test_no_page_tests_fails_before_node_looks_for_tests_everywhere(self):
+        seen = []
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(page, "run", lambda cmd, *_a, **_k: seen.append(cmd)),
+                mock.patch.object(page, "need", lambda tool: tool),
+                mock.patch.object(page, "ROOT", Path(tmp)),
+                self.assertRaisesRegex(AssertionError, "no page tests match"),
+            ):
+                page.check_page(mock.Mock(strict=False))
+        self.assertEqual(seen, [])
+
+    @unittest.skipUnless(shutil.which("node"), "node is missing")
+    def test_the_page_runner_reports_with_spec_and_fails_as_node_test_does(self):
+        node = shutil.which("node")
+        assert node is not None
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "page-probe.test.mjs").write_text("console.log('page-probe.test.mjs: 3 passed, 0 failed')\n")
+            (root / "ordinary.test.mjs").write_text(
+                "import { test } from 'node:test'\ntest('ordinary check', () => {})\n"
+            )
+            (root / "broken.test.mjs").write_text("throw new Error('broken')\n")
+            runner = str(ROOT / page.PAGE_RUNNER)
+            passed = subprocess.run(
+                [node, runner, "page-probe.test.mjs", "ordinary.test.mjs"],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+            failed = subprocess.run(
+                [node, runner, "broken.test.mjs"], cwd=root, text=True, capture_output=True, timeout=30
+            )
+        self.assertEqual(passed.returncode, 0, passed.stdout[-2000:] + passed.stderr[-2000:])
+        self.assertEqual(page_summary.summary(passed.stdout + passed.stderr, 2), "2 files, 4 checks passed, 0 failed")
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("✖ broken.test.mjs", failed.stdout)
 
     @unittest.skipUnless(shutil.which("node"), "node is missing")
     def test_a_live_run_reads_the_same_with_either_reporter(self):

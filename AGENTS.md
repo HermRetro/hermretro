@@ -46,7 +46,7 @@ Everything an outside contributor, or their agent, needs:
 | `engine/dist/server.js` | The engine's bundle, generated from its modules by `tools/engine/bundle.mjs` and committed |
 | `art/` | Pictures the page asks the backend for (the cartridge, the provider logos), kept out of the bundle |
 | `player/`, `skills/`, `profile/` | The browser player and device art; the skills the plugin gives the agent (for making games, not for working on hermretro); the `hermretro` studio profile's files |
-| `tests/` | Mirrors the code: `backend/<feature>/`, `page/`, `engine/` (a folder per part of the engine: its source modules, with `node --test`, and what it ships, in Python), `tools/`, `repo/` (repository-wide checks), `acceptance/` (real engine); `support.py` temp-folder helpers |
+| `tests/` | Mirrors the code: `backend/<feature>/`, `page/` (each test in the folder of `page/` it asserts, `tooling/` for the bundler and the harness), `engine/` (a folder per part of the engine: its source modules, with `node --test`, and what it ships, in Python), `tools/`, `repo/` (repository-wide checks), `acceptance/` (real engine); `support.py` temp-folder helpers |
 | `tools/` | `check.py` (every check) and `check/` (its modules), `dev/` (the development loop, with a folder per tool it runs: `bench/`, `studio/`, `mockup/`), `release.py`, `bundle/` (page build), `ci/`, `engine/`, `debug/`, `npm/` and `py/` (pinned dev tools), `review/` (how a change is reviewed, the rules it is held to and the code of `python tools/dev review`), `layout.toml` (committed documents and file sizes) |
 | `.agents/skills/` | The development skills (below); `.claude/skills` links to the same folder |
 
@@ -67,7 +67,7 @@ python tools/check.py fix        # automatic lint fixes, the Python formatting a
 python tools/check.py finish     # the same fixes, then the generated files and the engine's manifest rebuilt
 python tools/check.py full       # plus the real-engine run (its toolchain: hermretro-dev-testing)
 python -m unittest tests.backend.<feature>.test_<name>   # one module (unittest, not pytest)
-node tests/page/<name>.test.mjs  # one page test (rebuild the bundle first after editing page/)
+node tests/page/<folder>/<name>.test.mjs  # one page test (rebuild the bundle first after editing page/)
 node --import ./tests/engine/register.mjs --test tests/engine/<part>/<name>.test.mjs   # one engine test file
 node tools/bundle/bundle.mjs     # rebuild the page and the generated files after editing page/ or an RPC
 node tools/engine/bundle.mjs     # rebuild the engine's dist/server.js after editing its modules
