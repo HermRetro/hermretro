@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { PNG_SIGNATURE } from "../../../engine/src/shared/bytes.js";
+import { deviceArtworkMatchesFormat } from "../../../engine/src/preview/web-preview-annotations.js";
 
 import { expectedCopies } from "../expected.mjs";
 import { call, callAt, captureService, sharedPreview, steps, until } from "../native-capture-fixture.mjs";
@@ -90,6 +94,23 @@ test("the session's view serves its page, scripts and device artwork", async (t)
   s.add("HEAD its client script", await served(head, CLIENT));
   for (const [image, skin] of Object.entries(ARTWORK)) s.add(image, await served(call(service, image, { raw: true }), skin));
   await s.check("assets");
+});
+
+test("live capture refuses artwork whose bytes do not match its extension", async (t) => {
+  const deviceAssetsRoot = await mkdtemp(path.join(await realpath(tmpdir()), "capture-artwork-"));
+  t.after(() => rm(deviceAssetsRoot, { recursive: true, force: true }));
+  await cp(path.join(REPOSITORY, "player/skins"), deviceAssetsRoot, { recursive: true });
+  const webp = path.join(deviceAssetsRoot, "codex/skin.webp");
+  const webpBytes = await readFile(webp);
+  const { service, projectRoot } = await captureService(t, { deviceAssetsRoot });
+
+  await writeFile(webp, Buffer.concat([PNG_SIGNATURE, webpBytes]));
+  await assert.rejects(service.open(projectRoot, 1), /must match its WebP or PNG format: .*chromatic-codex\.webp/);
+  assert.equal(deviceArtworkMatchesFormat("chromatic-supply-co.png", webpBytes), false);
+
+  await writeFile(webp, webpBytes);
+  await service.open(projectRoot, 1);
+  assert.equal(service.status().active, true);
 });
 
 test("the emulator's listener serves the same view for the selected project only", async (t) => {
