@@ -8,7 +8,7 @@ import { DEVICE_CAPTURE_IMAGES } from "../device-capture/page.js";
 import { NativeHelperError } from "../device-capture/native-helper.js";
 import { NativeCaptureFiles, readBoundedCaptureAsset } from "../device-capture/native-files.js";
 import { nativeInventorySchema, nativeStatusSchema } from "../device-capture/native-protocol.js";
-import { deviceArtworkFile } from "../preview/web-preview-annotations.js";
+import { deviceArtworkFile, deviceArtworkMatchesFormat } from "../preview/web-preview-annotations.js";
 import { readBrowserFiles } from "../preview/browser-files.js";
 import { HttpError, json } from "./native-capture-http.js";
 import { readImage, wakeFrameWaiters } from "./native-capture-frames.js";
@@ -129,13 +129,9 @@ export class NativeDeviceCaptureService {
           path.join(this.options.deviceAssetsRoot, deviceArtworkFile(path.basename(name))),
           3 * 1024 * 1024,
         );
-        if (
-          !data ||
-          data.length > 3 * 1024 * 1024 ||
-          (data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" &&
-            (data.toString("ascii", 0, 4) !== "RIFF" || data.toString("ascii", 8, 12) !== "WEBP"))
-        )
-          throw new Error("Device artwork is invalid.");
+        if (!data || data.length > 3 * 1024 * 1024) throw new Error(`Missing or oversized device artwork: ${name}`);
+        if (!deviceArtworkMatchesFormat(name, data))
+          throw new Error(`Device artwork must match its WebP or PNG format: ${name}`);
         assets.set(name, data);
       }
       let a;

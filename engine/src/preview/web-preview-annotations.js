@@ -5,6 +5,7 @@ import { PreviewStateStore } from "./web-preview-states.js";
 import { PreviewCaptureStore } from "./web-preview-captures.js";
 import { PreviewPlayerControl } from "./web-preview-player.js";
 import { readAnnotationFile } from "./browser-files.js";
+import { PNG_SIGNATURE } from "../shared/bytes.js";
 export const ANNOTATION_FILES = [
   "bridge.js",
   "native.js",
@@ -59,6 +60,12 @@ const DEVICE_IMAGES = [
   "supply-co",
 ].map((color) => `chromatic-${color}.webp`);
 export const deviceArtworkFile = (filename) => filename.replace(/^chromatic-([a-z0-9-]+)\.(webp|png)$/, "$1/skin.$2");
+export function deviceArtworkMatchesFormat(filename, bytes) {
+  if (filename.endsWith(".png")) return bytes.subarray(0, 8).equals(PNG_SIGNATURE);
+  return (
+    filename.endsWith(".webp") && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP"
+  );
+}
 const MAX_DEVICE_IMAGE_BYTES = 3 * 1024 * 1024;
 function annotationContext(options) {
   if (typeof options !== "object" || options === null) throw new Error("Annotations require their options.");
@@ -111,13 +118,8 @@ export async function prepareAnnotations(
       const bytes = await readAnnotationFile(deviceRoot, deviceArtworkFile(filename), MAX_DEVICE_IMAGE_BYTES);
       if (!bytes || bytes.length > MAX_DEVICE_IMAGE_BYTES)
         throw new Error(`Missing or oversized device artwork: ${filename}`);
-      if (
-        filename.endsWith(".png")
-          ? bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a"
-          : bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP"
-      ) {
+      if (!deviceArtworkMatchesFormat(filename, bytes))
         throw new Error(`Device artwork must match its WebP or PNG format: ${filename}`);
-      }
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       assets.set(filename, {
         bytes,
