@@ -129,7 +129,6 @@ export class NativeDeviceCaptureService {
           path.join(this.options.deviceAssetsRoot, deviceArtworkFile(path.basename(name))),
           3 * 1024 * 1024,
         );
-        if (!data || data.length > 3 * 1024 * 1024) throw new Error(`Missing or oversized device artwork: ${name}`);
         if (!deviceArtworkMatchesFormat(name, data))
           throw new Error(`Device artwork must match its WebP or PNG format: ${name}`);
         assets.set(name, data);

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32707128,
+ "total_bytes": 32706922,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "31bf77f3781466175ce8c3d47d61da5f50b6234a0c25adc2b3d8ebb9d6a43cbf",
+ "aggregate_sha256": "997daed7b3c8e2e70d82ddf5dee708001c06aa470cec11dfd62f97ab0ccade74",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1883035,
+   "size": 1882946,
    "mode": "0o644",
-   "sha256": "d5d5779a754c58fe04c66266123f9495f9557b2993b8e14727c9a448c30233ee"
+   "sha256": "5e12f6eebd5b3788b65525f3f3d2d60aae56de71fd42188a957b78724fa641f7"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1247,9 +1247,9 @@
   {
    "path": "src/device/native-device-capture.js",
    "type": "file",
-   "size": 23073,
+   "size": 22956,
    "mode": "0o644",
-   "sha256": "3ade0a704bf5de3b71a78d7471f66a1f46cd0a29286eca6a86d11455a94d0340"
+   "sha256": "13fc1df048364435bdfb11208c9f69f764a9fd3df45c6145313ef4f7c6a1b1db"
   },
   {
    "path": "src/device-capture/device-picker.js",
