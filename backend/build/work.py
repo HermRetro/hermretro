@@ -233,10 +233,15 @@ def delivery(bound, tool, *, unfinished=None, shown=(), checks=None, finish=None
         raise StageError("WRONG_STAGE", "Wait for the user's approval first.")
     if (shown or finish) and plan.get("revisedAt"):
         # The report's own timestamp says nothing about when its evidence was recorded.
-        recordings = dict(shown)
+        # A finish run and the evidence credited for an F1 replay error can be different recordings.
+        recordings = {
+            verified: check["id"]
+            for check in checks or ()
+            if (verified := (check.get("playtest") or {}).get("verifiedBy"))
+        }
         if finish:
-            recordings["finishRun"] = finish["recordingPath"]
-        for key, path in recordings.items():
+            recordings[finish["recordingPath"]] = "finishRun"
+        for path, key in recordings.items():
             _, manifest, _ = finish_run.find_recording(Path(bound["projectRoot"]), path)
             try:
                 created = datetime.fromisoformat((manifest or {}).get("createdAt", ""))

@@ -410,6 +410,39 @@ class Deliver(Delivery):
         self.assertDelivered(self.present())
         self.assertEqual(self.stage(), "done")
 
+    def test_new_finish_run_cannot_mask_old_replay_error_evidence_for_the_same_check(self):
+        self.to_deliver()
+        self.revise_and_rebuild(add=False)
+        self.replay()
+        plan = self.root / "docs/game/TEST-PLAN.md"
+        plan.write_text(plan.read_text() + "| F1 | finish the new route | not run |\n")
+        rom = (self.root / "build/game.gbc").read_bytes()
+        folder = self.root / "artifacts/playtests"
+        old = write_recording(folder / "old", outcome="passed", rom=rom, createdAt="2001-04-01T00:00:00+00:00")
+        new = write_recording(folder / "new", outcome="passed", rom=rom, createdAt=datetime.now(UTC).isoformat())
+        _, problems = playtest.bind_many(self.root, FakeEngine(), str(new), [{"check": "F1"}], named=False)
+        self.assertFalse(problems)
+        engine = FakeEngine(emulator_replay=[{"ok": False, "dispatched": True, "error": "worker gone"}])
+        self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [], only=["F1"])[1])
+        coverage = [COVERAGE[0], {"requirement": "R2", "checks": ["F1"]}]
+        self.assertTrue(self.submit("verify", revision=2, summary="New ending.", coverage=coverage)["ok"])
+
+        def report(evidence):
+            return self.report(
+                checks=[
+                    {"id": "T1", "text": "Reach the door", "result": "passed"},
+                    {"id": "F1", "text": "Finish the route", "result": "passed", "evidence": str(evidence)},
+                ],
+                finishRun=str(new),
+            )
+
+        refused = report(old)
+        self.assertEqual(refused.get("code"), "STALE", refused)
+        self.assertEqual(self.status()["receipts"], [])
+        self.assertDelivered(report(new))
+        self.assertDelivered(self.present())
+        self.assertEqual(self.stage(), "done")
+
     def test_reverification_cannot_drop_the_new_requirements_check(self):
         self.to_deliver()
         self.revise_and_rebuild()
