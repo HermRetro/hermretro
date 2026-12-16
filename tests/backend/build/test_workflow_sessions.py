@@ -394,6 +394,20 @@ class PlanFirst(Workflow):
         self.assertEqual(self.approve(chat, "brief", review=first, rest=True)["code"], "STALE")
         self.assertEqual((self.plan(chat)["skipped"], self.plan(chat)["approved"]), ([], []))
 
+    def test_skip_dialog_uses_the_pending_brief_without_replacing_the_active_scope(self):
+        chat = self.start("plan")
+        self.shown_brief(chat, {**BRIEF, "otherLevels": False})
+        self.assertNotIn("levels", self.plan(chat)["all"])
+        self.assertTrue(self.approve(chat, "brief", rest=True)["ok"])
+        old = self.plan(chat)
+        self.assertEqual(old["all"], ["brief"])
+        self.shown_brief(chat, {**BRIEF, "otherLevels": True})
+        new = self.plan(chat)
+        self.assertEqual(new["all"], list(REVIEWS))
+        self.assertEqual(new["skipped"], old["skipped"])
+        self.turn(chat)
+        self.assertEqual(self.plan(chat)["all"], ["brief"])
+
     def test_a_skipped_stage_is_not_approved_by_a_revised_brief(self):
         chat = self.brief_approved("plan", rest=True)
         self.turn(chat)

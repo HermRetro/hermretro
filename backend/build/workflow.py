@@ -115,11 +115,6 @@ def approve(plan: dict, stage: str, rest: bool) -> None:
             requirements[previous[line]] = line
         if plan["revision"]:
             plan["revisedAt"] = time.time()
-            # A new promise needs a new test, even if the binary happens to be identical.
-            proof = plan.get("proof")
-            if proof:
-                plan["priorChecks"] = list(proof["definitions"].values())
-                plan["priorRequirements"] = list(plan["requirements"])
         plan.update(brief=brief, revision=plan["revision"] + 1, requirements=requirements)
         plan["history"].append({"revision": plan["revision"], "brief": brief, "requirements": requirements})
         plan.update(approved=[], completed={}, picked={}, cards={"brief": brief}, receipts=[], tasks=[], skipped=[])
@@ -134,10 +129,12 @@ def approve(plan: dict, stage: str, rest: bool) -> None:
 
 def status(plan: dict) -> dict:
     stage = current(plan)
+    # Show exactly the reviews this click will leave, without changing the approved assignment yet.
+    proposed = {**plan, "brief": plan["cards"]["brief"], "skipped": []} if plan["shown"] == "brief" else plan
     return {
         "stage": stage,
         "reviewRequired": stage in reviews(plan),
-        "all": reviews(plan),
+        "all": reviews(proposed),
         "building": stage not in reviews(plan) and not plan["shown"],
         **{key: plan[key] for key in ("version", "mode", "engine", "revision", "skipped")},
     }
@@ -195,5 +192,5 @@ def details(plan: dict) -> dict:
         "receipts": plan["receipts"],
         "nextStep": assignment(plan),
         "coverage": plan.get("proof", {}).get("coverage", {}),
-        "tuning": plan["cards"].get("level", {}).get("tuning", []),
+        "tuning": plan["cards"].get("level", {}).get("tuning", []) if "level" in plan["approved"] else [],
     }

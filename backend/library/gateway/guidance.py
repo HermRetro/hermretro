@@ -14,7 +14,7 @@ def assignment(plan):
     task = detail["nextStep"]
     if plan["held"]:
         return task
-    if stage == "brief":
+    if stage == "brief" and plan["mode"] == "plan":
         task = "Use hermretro:game-planning. " + task
     elif detail["reviewRequired"]:
         task = instructions.stage_guidance(plan["approved"], stage, plan["engine"])

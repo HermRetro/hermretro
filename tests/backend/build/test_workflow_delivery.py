@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 import hashlib
 import json
 import os
@@ -111,6 +112,8 @@ class Delivery(unittest.TestCase):
 
     def prepare(self, *, bind=True, run="passed"):
         """The game's evidence: a sprite, a test plan with T1, a fresh ROM, T1 bound to a recording and replayed."""
+        card = self.root / "game.json"
+        card.write_text(json.dumps({**json.loads(card.read_text()), "controls": {"D-pad": "Steer", "A": "Throw"}}))
         add_images(self.root, 1)
         plan = self.root / "docs" / "game" / "TEST-PLAN.md"
         plan.parent.mkdir(parents=True, exist_ok=True)
@@ -127,9 +130,9 @@ class Delivery(unittest.TestCase):
         if run:
             self.replay(run)
 
-    def replay(self, outcome="passed"):
+    def replay(self, outcome="passed", **options):
         diverged = {"status": "diverged"} if outcome == "failed" else {}
-        engine = FakeEngine(emulator_replay=[replayed(outcome, rom=self.sha, **diverged)])
+        engine = FakeEngine(emulator_replay=[replayed(outcome, rom=self.sha, **diverged, **options)])
         self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
 
     def to_verify(self, **evidence):
@@ -322,6 +325,110 @@ class Deliver(Delivery):
         self.registry = hermes_host.registry()
         self.assertEqual(self.stage(), "done")
 
+    def test_rebinding_and_passing_again_does_not_retain_a_report(self):
+        self.to_deliver()
+        self.assertDelivered(self.report())
+        write_recording(self.root / "artifacts/playtests/another", session="a" * 32)
+        _, problems = playtest.bind_many(
+            self.root, FakeEngine(), "artifacts/playtests/another", [{"check": "T1"}], named=False
+        )
+        self.assertFalse(problems)
+        self.replay(session="a" * 32)
+        self.assertEqual(playtest.read(self.root)["results"]["T1"]["result"], "passed")
+        self.assertFalse(self.present()["ok"])
+        self.assertEqual(self.stage(), "verify")
+        self.assertEqual(self.status()["receipts"], [])
+        self.finish()
+
+    def test_reopening_keeps_the_last_verified_check_definitions(self):
+        self.to_deliver()
+        playtest.unbind(self.root, "T1")
+        self.assertEqual(self.stage(), "verify")
+        self.revise_and_rebuild()
+        _, problems = playtest.bind_many(
+            self.root, FakeEngine(), "artifacts/playtests/t1", [{"check": "T1"}], named=False
+        )
+        self.assertFalse(problems)
+        self.replay()
+        verify = self.submit(
+            "verify", revision=2, summary="Reuse.", coverage=[*COVERAGE, {"requirement": "R3", "checks": ["T1"]}]
+        )
+        self.assertEqual(verify["code"], "COVERAGE")
+
+    def revise_and_rebuild(self, add=True):
+        brief = {**BRIEF, "plays": [*BRIEF["plays"], "Collect three stars."]} if add else BRIEF
+        self.assertTrue(self.call(stage_tools.plan_review_handler, {"stage": "brief", "brief": brief})["ok"])
+        review = self.build({"action": "plan", "stored": CHAT})["plan"]
+        self.assertTrue(
+            self.build({"action": "approve", "stored": CHAT, "stage": "brief", "review": review["review"]})["ok"]
+        )
+        self.rebuild()
+        for stage in AUTONOMOUS:
+            self.assertTrue(self.submit(stage, revision=2, summary="Rebuilt.")["ok"])
+
+    def test_revised_finish_and_replay_error_require_new_recordings(self):
+        self.to_deliver()
+        self.revise_and_rebuild(add=False)
+        plan = self.root / "docs/game/TEST-PLAN.md"
+        plan.write_text(plan.read_text() + "| F1 | finish the new route | not run |\n")
+        engine = FakeEngine(emulator_replay=[{"ok": False, "dispatched": True, "error": "worker gone"}])
+        self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
+        coverage = [COVERAGE[0], {"requirement": "R2", "checks": ["F1"]}]
+        result = self.submit("verify", revision=2, summary="Record both.", coverage=coverage)
+        self.assertTrue(result["ok"], result)
+        self.assertLess(
+            result["nextStep"].index("chromatic_build_report"), result["nextStep"].index("chromatic_present_game")
+        )
+
+        def run(name, created):
+            return str(
+                write_recording(
+                    self.root / "artifacts/playtests" / name,
+                    outcome="passed",
+                    rom=(self.root / "build/game.gbc").read_bytes(),
+                    createdAt=created,
+                )
+            )
+
+        old = run("old", "2001-04-01T00:00:00+00:00")
+        new = run("new", datetime.now(UTC).isoformat())
+
+        def report(t1, finish):
+            return self.report(
+                checks=[
+                    {"id": "T1", "text": "Reach a doorway", "result": "passed", "evidence": t1},
+                    {"id": "F1", "text": "Complete the new route", "result": "passed"},
+                ],
+                finishRun=finish,
+            )
+
+        for args in [(new, old), (old, new)]:
+            reply = report(*args)
+            self.assertEqual(reply.get("code"), "STALE", reply)
+            self.assertEqual(self.status()["receipts"], [])
+        self.assertDelivered(report(new, new))
+        self.assertDelivered(self.present())
+        self.assertEqual(self.stage(), "done")
+
+    def test_controls_are_required_for_build_and_delivery(self):
+        self.start()
+        self.approve_brief()
+        self.create_game()
+        self.prepare()
+        for stage in AUTONOMOUS[:-1]:
+            self.assertTrue(self.submit(stage, summary=stage)["ok"])
+        card = self.root / "game.json"
+        original = card.read_text()
+        for incomplete in ({}, {"D-pad": "Steer"}, {"D-pad": "Steer", "A": "  "}):
+            card.write_text(json.dumps({**json.loads(original), "controls": incomplete}))
+            self.assertEqual(self.submit("build", summary="No controls.")["code"], "GAME_INFO_INCOMPLETE")
+        card.write_text(original)
+        self.assertTrue(self.submit("build", summary="Controls included.")["ok"])
+        self.assertTrue(self.submit("verify", summary="Ready.", coverage=COVERAGE)["ok"])
+        card.write_text(json.dumps({**json.loads(original), "controls": {}}))
+        self.assertFalse(self.report()["ok"])
+        self.assertFalse(self.present()["ok"])
+
     def test_revised_scope_requires_a_rebuild_and_new_evidence_even_on_the_same_rom(self):
         self.to_deliver()
         self.assertDelivered(self.present())
@@ -418,7 +525,9 @@ class Deliver(Delivery):
             self.registry.save(data)
 
         def review():
-            return self.call(stage_tools.plan_review_handler, {"stage": "level"})
+            return self.call(
+                stage_tools.plan_review_handler, {"stage": "level", "tuning": [{"name": "Speed", "value": "Fast"}]}
+            )
 
         self.assertEqual(review()["code"], "PREVIEW_FIRST")
         self.assertTrue(self.present(unfinished=UNFINISHED)["ok"])
@@ -426,6 +535,14 @@ class Deliver(Delivery):
         self.assertEqual(review()["code"], "PREVIEW_FIRST")
         self.assertTrue(self.present(unfinished=UNFINISHED)["ok"])
         self.assertTrue(review()["ok"])
+        self.assertEqual(self.status()["tuning"], [])
+        turn = hooks.game_context(lambda root: "")
+        self.assertNotIn("Fast", turn(session_id=CHAT, user_message="Slow it down")["context"])
+        self.assertEqual(self.status()["tuning"], [])
+        self.assertTrue(review()["ok"])
+        number = self.build({"action": "plan", "stored": CHAT})["plan"]["review"]
+        self.assertTrue(self.build({"action": "approve", "stage": "level", "review": number, "stored": CHAT})["ok"])
+        self.assertEqual(self.status()["tuning"], [{"name": "Speed", "value": "Fast"}])
 
     def test_next_turn_after_delivery_is_an_edit(self):
         self.to_deliver()

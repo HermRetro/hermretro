@@ -133,7 +133,7 @@ event, so a renamed event goes unheard there. Another feature that announces one
   `chromatic_present_game` (shows the built game in the Studio emulator beside the chat; see
   `.agents/skills/hermretro-dev-page/references/player.md`), `chromatic_game_info` ([the game card](game-data.md)), `chromatic_playtest`
   ([replayed checks](playtesting.md)), `chromatic_build_report` ([the build card](build-workflow.md)),
-  `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` ([planning](build-workflow.md)) and
+  `chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`, `chromatic_work_status` and `chromatic_work_submit` ([planning](build-workflow.md)) and
   `chromatic_game_publish` and `chromatic_game_contribute` ([publishing and contributions](game-data.md)).
 - Skills are loaded as `skill_view("hermretro:<skill>")`:
   `setup`, `game-planning`, `authoring`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
@@ -205,7 +205,7 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 `unavailable` lists the registered game IDs the shelf could not read, and a registered game whose folder is away while
 a job changes it (it is not removed).
 Each public pending record has `storedId`, `name` (up to 120 characters or null), `createdAt`
-(finite seconds or null), `exists`, and `stages` (as a game's `stages`, null unless it is a Plan first one).
+(finite seconds or null), `exists`, and `stages` (as a game's `stages`, present in both modes for new sessions and only Plan first for older sessions).
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
 The start also records on the pending record the `kind` of game the conversation makes, read once from Custom games

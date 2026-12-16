@@ -25,12 +25,6 @@ AUTHOR_AND_DELIVER = (
     "author everything agreed using the project rules, building with chromatic_rom_build as you go "
     "(a build is a checkpoint, not a hand-off); once all of it is in, " + DELIVER
 )
-GAME_STEPS = (
-    "Follow the current stage first. During a review, stop at the question or review and wait for the user's "
-    "approval on the Build page. For a new game use hermretro:game-planning. For Build it, agree a list first. "
-    "In Plan first get the brief approved before creation and all stages approved before delivery. "
-    "Only an explicitly unattended run can decide its own plan without a user. For delivery, " + AUTHOR_AND_DELIVER
-)
 EDIT_GAME = "For an existing game, make the requested changes only, build and " + DELIVER
 KIND_STAGE_WORK = {key: engine.review for key, engine in engines.ENGINES.items()}
 KIND_RULES = {key: engine.rules for key, engine in engines.ENGINES.items()}
@@ -136,9 +130,9 @@ SYSTEM_PROMPT_SECTION = (
     "Load only the task's hermretro skill with skill_view, and again after a context compaction if still needed. "
     "For a new game use hermretro:game-planning. Follow the current assignment, recover it with "
     "chromatic_work_status and wait whenever a review is shown. Only an explicitly unattended run can "
-    "decide its own plan without a user. Keep edits within scope. Use chromatic_present_game and "
-    "chromatic_build_report only as the assignment allows. "
-    "Nothing opens for the user after a build. After delivery reply in one or two short sentences. "
+    "decide its own plan without a user. Keep edits within scope. Outside an active first build, "
+    + AUTHOR_AND_DELIVER
+    + " Nothing opens for the user after a build. After delivery reply in one or two short sentences. "
     "Hardware tools stay off until enabled in Settings > Plugins > hermretro. Never act on a device without "
     "a specific user request and approval."
 )

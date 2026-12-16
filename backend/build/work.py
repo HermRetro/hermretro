@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
 from ..game import freshness, game_card, game_cover, project
 from ..system import paths
 from ..system.safe_io import read_nofollow
-from . import pipeline, plan_checks, plan_stages, workflow
+from . import finish_run, pipeline, plan_checks, plan_stages, playtest, workflow
 from .plan_stages import StageError
 
 
@@ -81,9 +82,21 @@ def output(bound, stage: str, *, review=False) -> dict:
                 "PREVIEW_FIRST", "Show this level with chromatic_present_game and unfinished before review."
             )
     if stage in ("build", "verify", "deliver"):
-        card = game_card.status(root, strict=True)
+        data = game_card.load(root)
+        card = game_card.status(root, data=data, strict=True)
         if not card["complete"]:
             raise StageError("GAME_INFO_INCOMPLETE", game_card.next_step(card["missing"]))
+        controls = data.get("controls")
+        mapped = (
+            {key.casefold() for key, action in controls.items() if isinstance(action, str) and action.strip()}
+            if isinstance(controls, dict)
+            else set()
+        )
+        missing = [row["button"] for row in plan["brief"]["controls"] if row["button"].casefold() not in mapped]
+        if missing:
+            raise StageError(
+                "GAME_INFO_INCOMPLETE", "Set these approved controls with chromatic_game_info: " + ", ".join(missing)
+            )
         if "cover" in plan["picked"]:
             image = plan["cards"]["cover"]["options"][plan["picked"]["cover"]]["image"]
             if card["cover"]["sha256"] != Path(image).stem:
@@ -116,9 +129,11 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
     root = Path(bound["projectRoot"])
     tests = plan_checks.read_plan(root)
     plan = _active(bound)
-    checks = pipeline.checks_state(root, stamp["rom"], shown, since=int(plan.get("revisedAt", 0) * 1000))
-    if not tests or not checks or not tests.checks:
+    if not tests or not tests.checks:
         raise StageError("COVERAGE", "Add the required checks to docs/game/TEST-PLAN.md.")
+    checks, results = pipeline.assess(
+        tests, playtest.read(root), stamp["rom"], shown, since=int(plan.get("revisedAt", 0) * 1000)
+    )
     passed = {plan_checks.check_key(key) for group in ("passed", "sampled", "verified") for key in checks[group]}
     # Only errors and F1 can be resolved by a report's own recording. Hold delivery until it arrives.
     deferred = {plan_checks.check_key(key) for key in checks["error"]}
@@ -130,12 +145,17 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
         names = sorted(missing | set(checks["failed"] + checks["notRun"]) | deferred)
         raise StageError("PLAYTEST_FIRST", "Bind and pass these checks on this ROM: " + ", ".join(names))
     definitions = {key: hashlib.sha256(words.encode()).hexdigest() for key, words in tests.definitions.items()}
-    if "priorChecks" in plan:
-        prior = set(plan["priorChecks"])
-        for name in coverage.keys() - set(plan["priorRequirements"]):
+    previous = plan.get("verifiedScope")
+    if previous and previous["revision"] < plan["revision"]:
+        prior = set(previous["checks"])
+        for name in coverage.keys() - set(previous["requirements"]):
             if all(definitions.get(key) in prior for key in coverage[name]):
                 raise StageError("COVERAGE", f"Add or revise a check for {name} and replay it on the current ROM.")
-    return {**stamp, "definitions": definitions, "coverage": coverage}, bool(deferred)
+    # A report can supply evidence for an error or an unbound F1 without changing the underlying replay.
+    replays = {
+        key: {field: result.get(field) for field in ("revision", "result", "ranAt")} for key, result in results.items()
+    }
+    return {**stamp, "definitions": definitions, "coverage": coverage, "replays": replays}, bool(deferred)
 
 
 def _save(registry, find, before, change):
@@ -188,6 +208,11 @@ def submit(registry, find, args):
         work["completed"][stage] = {"summary": summary, **result}
         if stage == "verify":
             work.update(proof=proof, needsReport=deferred, receipts=[])
+            work["verifiedScope"] = {
+                "revision": work["revision"],
+                "requirements": list(work["requirements"]),
+                "checks": list(proof["definitions"].values()),
+            }
 
     return workflow.details(_save(registry, find, bound, advance))
 
@@ -197,6 +222,17 @@ def delivery(bound, tool, *, unfinished=None, shown=(), checks=None):
     plan = _active(bound)
     if plan["held"] or workflow.current(plan) == "brief":
         raise StageError("WRONG_STAGE", "Wait for the user's approval first.")
+    if shown and plan.get("revisedAt"):
+        # The report's own timestamp says nothing about when its evidence was recorded.
+        for key, path in shown.items():
+            _, manifest, _ = finish_run.find_recording(Path(bound["projectRoot"]), path)
+            try:
+                created = datetime.fromisoformat((manifest or {}).get("createdAt", ""))
+                fresh = created.tzinfo is not None and created.timestamp() >= plan["revisedAt"]
+            except (ValueError, TypeError, OSError, OverflowError):
+                fresh = False
+            if not fresh:
+                raise StageError("STALE", f"Record {key} again after the revised brief.")
     if unfinished:
         return None
     if workflow.current(plan) != "deliver":

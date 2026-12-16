@@ -31,7 +31,8 @@ versions cannot advance. The profile owns the session across compaction and rebi
   and missing delivery actions. `chromatic_work_submit {stage, revision, summary, coverage?}` validates
   an automatic outcome and returns the next assignment. At verify, `coverage` maps each requirement
   once with `{requirement, checks: [id, ...]}`. The selected engine, current source and ROM hashes, card,
-  approved cover, test definitions and current passing results are checked before final delivery.
+  approved cover and control buttons, test definitions, replay bindings and current verdicts are checked
+  before delivery. Recordings offered by a report after a revision must also postdate it.
 - `work.py` records two successful calls, presentation and report, for the same proof in either order.
   Report first for the existing evidence exceptions. An explicit unfinished preview or report never
   counts. Status reopens verification on changed proof. Only both receipts yield `done`, followed on

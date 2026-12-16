@@ -83,7 +83,7 @@ def rom_state(root: Path, last_build: dict | None, sources: str | None = None) -
     return {"path": str(rom), "sha256": sha256, "problem": problem}
 
 
-def checks_state(root: Path, rom_sha256: str | None, shown=(), *, since: int = 0) -> dict | None:
+def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
     """The test plan's bound checks by their result on the ROM ``rom_sha256`` (``passed``, ``sampled``, ``failed``,
     ``error``, ``notRun``: no result that stands on it, ``verified``: one a build report showed passed on this ROM
     with its own evidence, ``shown`` (check IDs) or kept (``playtest.verified``), that had no result or an
@@ -93,7 +93,11 @@ def checks_state(root: Path, rom_sha256: str | None, shown=(), *, since: int = 0
     plan = plan_checks.read_plan(Path(root))
     if plan is None:
         return None
-    state = playtest.read(Path(root))
+    return assess(plan, playtest.read(Path(root)), rom_sha256, shown)[0]
+
+
+def assess(plan, state, rom_sha256, shown, *, since=0):
+    """Use the same playtest snapshot for the gate and the replay identity retained by first builds."""
     # A replacement brief invalidates earlier evidence, even when the ROM is identical.
     if since:
         for group, stamp in (("results", "ranAt"), ("verified", "at")):
@@ -113,7 +117,7 @@ def checks_state(root: Path, rom_sha256: str | None, shown=(), *, since: int = 0
     checks.update(
         unbound=cover["unbound"], stale=cover["stale"], finish=finish, finishUnbound=waiting and FINISH_KEY not in shown
     )
-    return checks
+    return checks, results
 
 
 def state(root: Path, last_build: dict | None, shown=(), sources: str | None = None) -> dict:

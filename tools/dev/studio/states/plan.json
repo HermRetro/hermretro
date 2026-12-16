@@ -64,7 +64,9 @@
               ],
               "controls": {
                 "D-pad": "hop",
-                "A": "pick up or deliver"
+                "A": "pick up or deliver",
+                "B": "look at the map",
+                "Start": "pause"
               },
               "cover": "{GAMES}/Frog Post/art/plan-cover-leap.png"
             }
@@ -87,7 +89,9 @@
               ],
               "controls": {
                 "D-pad": "hop",
-                "A": "pick up or deliver"
+                "A": "pick up or deliver",
+                "B": "look at the map",
+                "Start": "pause"
               },
               "cover": "{GAMES}/Frog Post/art/plan-cover-letter.png"
             }
@@ -110,7 +114,9 @@
               ],
               "controls": {
                 "D-pad": "hop",
-                "A": "pick up or deliver"
+                "A": "pick up or deliver",
+                "B": "look at the map",
+                "Start": "pause"
               },
               "cover": "{GAMES}/Frog Post/art/plan-cover-round.png"
             }
