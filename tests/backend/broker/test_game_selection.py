@@ -81,7 +81,8 @@ class Guards(unittest.TestCase):
 
     def test_a_new_game_conversation_makes_a_project_but_opens_no_project(self):
         self.registry.build_start("st-new", PROFILE)
-        self.guard("st-new", "project_create", {"name": "Z", "destinationPath": str(self.base / "z")})
+        refused = self.denied("st-new", "project_create", {"name": "Z", "destinationPath": str(self.base / "z")})
+        self.assertEqual(refused.code, "APPROVAL_REQUIRED")
         # Not even one without a conversation, nor one outside the library: it would stay selected once the new
         # project claims this chat.
         loose = make_project(self.base / "elsewhere", "Loose")

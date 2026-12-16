@@ -27,5 +27,7 @@ export const TOOL_WORDS = {
   "studio_device_cli": [
     "Setting up the Chromatic tools",
     "Set up the Chromatic tools"
-  ]
+  ],
+  "work_status": null,
+  "work_submit": null
 }

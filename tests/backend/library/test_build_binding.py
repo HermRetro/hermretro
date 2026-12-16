@@ -70,6 +70,12 @@ class Binding(unittest.TestCase):
 
     def test_plan_first_keeps_the_explicit_approval_gate_after_the_project_claims_the_chat(self):
         self.registry.build_start("st-plan", PROFILE, "Lamplight", plan=True)
+        with self.registry.locked():
+            data = self.registry.load()
+            pending = data["pending"]["st-plan"]
+            pending.pop("workflow")
+            pending["stages"] = {"approved": [], "profile": PROFILE}
+            self.registry.save(data)
         self.registry.note_alias(PROFILE, "st-plan", "st-live")
         with (
             mock.patch.object(hermes_host, "registry", return_value=self.registry),
@@ -321,7 +327,8 @@ class RpcAndContext(unittest.TestCase):
         context = contributions_hooks.build_context(session_id="st-new", is_first_turn=True)["context"]
         self.assertIn("chromatic_project_create", context)
         self.assertIn('called "Lamplight"', context)
-        self.assertIn("chromatic_present_game", context)
+        self.assertIn("chromatic_plan_review", context)
+        self.assertNotIn("chromatic_present_game", context)
         self.assertNotIn("their message is the idea", contributions_hooks.build_context(session_id="st-new")["context"])
         self.rpc({"action": "start", "stored": "st-plan", "plan": True})
         self.assertIn(

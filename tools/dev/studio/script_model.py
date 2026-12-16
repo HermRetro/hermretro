@@ -66,7 +66,14 @@ def next_step(messages: list[dict], scripts: list[dict]) -> tuple[dict, str]:
     said = text_of(messages[last_user]).lower()
     replies = sum(1 for message in messages[last_user + 1 :] if message.get("role") == "assistant")
     for script in scripts:
-        if script["match"].lower() in said:
+        if script["match"].lower() not in said:
+            continue
+        if script.get("after") and not any(
+            item.get("role") == "user" and script["after"].lower() in text_of(item).lower()
+            for item in messages[:last_user]
+        ):
+            continue
+        if not script.get("afterStage") or f"approved: {script['afterStage']}" in said:
             steps = script["steps"]
             return (steps[replies] if replies < len(steps) else {}), script["file"]
     return ({"say": UNMATCHED} if replies == 0 else {}), ""
@@ -138,6 +145,13 @@ class Handler(BaseHTTPRequestHandler):
         except state_files.StateError as error:
             step, script = {"say": f"(The sandbox's state files do not read: {error})"}, ""
         step = fill(step, self.names)
+        if "{RECORDING}" in str(step):
+            for message in reversed(body.get("messages") or []):
+                if message.get("role") == "tool":
+                    found = re.search(r'"sessionId"\s*:\s*"([a-f0-9]{32})"', text_of(message))
+                    if found:
+                        step = fill(step, {"RECORDING": found[1]})
+                        break
         calls = tool_calls(step, offered)
         if self.log:
             entry = {

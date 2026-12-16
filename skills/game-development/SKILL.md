@@ -85,6 +85,6 @@ and recovery. Replay bound checks after rebuilding. Leave balance to the player.
 
 Complete `chromatic_game_info` with title, tagline, description, cover, controls and one to three genres.
 Set `genresFromUser` only for categories the user named. Replace the starter README with how to play.
-Use `chromatic_present_game` then one `chromatic_build_report`. If replay cannot judge a check and the report
+At delivery only, use `chromatic_present_game` then one `chromatic_build_report`. If replay cannot judge a check and the report
 must verify evidence or an unbound F1, report first and present that same ROM once accepted.
 Use `hermretro:hermretro-game-uploading` only for an export or publication request.

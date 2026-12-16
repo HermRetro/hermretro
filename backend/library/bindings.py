@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..system import flags
 from ..game import ownership, project
-from ..build import plan_stages
+from ..build import engines, plan_stages
 
 __all__ = ["NEW_PROJECT", "kind", "new_game_kind", "plan_in"]
 
@@ -15,10 +15,7 @@ MAX_FORMER = 32
 CHAT_KINDS = "chatKinds"
 NO_SOURCE = "This game was installed without its source, so it has no chat."
 # How a New Game conversation creates its project, by the kind of game it makes.
-NEW_PROJECT = {
-    "gbstudio": "chromatic_project_create or chromatic_project_create_blank",
-    "gbdk": 'chromatic_project_create, template "c"',
-}
+NEW_PROJECT = {key: engine.creator for key, engine in engines.ENGINES.items()}
 
 
 def _pending_name(name) -> str | None:
@@ -151,8 +148,7 @@ def build_start(
             "plan": plan is True,
             "kind": kind(),
         }
-        if plan is True:
-            plan_stages.begin(record, profile)
+        plan_stages.begin(record, profile)
         data["pending"][stored] = record
         _keep_newest(data["pending"], max_pending)  # an abandoned New Game should not linger forever
         registry.save(data)
@@ -228,6 +224,8 @@ def bind(registry, identifier: str, stored: str, profile: str | None, *, replace
         if not chats_allowed(entry):
             raise BindingError("NO_SOURCE", NO_SOURCE)
         kind, _, other = _binding_in(data, profile, {stored})
+        if kind == "pending" and "workflow" in other and ("workflow" in entry or "stages" in entry):
+            raise BindingError("BOUND", "This game already has a first build.")
         if kind == "game" and other is not entry:
             raise BindingError("BOUND", "This conversation already belongs to another game.")
         current = entry.get("session")
@@ -286,38 +284,48 @@ def claim_pending(registry, identifier: str, profile: str | None, ids) -> dict |
     wanted = {value for value in ids if isinstance(value, str) and value}
     with registry.locked():
         data = registry.load()
-        record = next((r for r in data["pending"].values() if _session_matches(r, profile, wanted)), None)
-        entry = data["games"].get(identifier)
-        if record is None or not isinstance(entry, dict) or isinstance(entry.get("session"), dict):
-            return None
-        if not chats_allowed(entry):
-            return None
-        entry["session"] = {
-            "storedId": record["storedId"],
-            "profile": record.get("profile"),
-            "createdAt": time.time(),
-            "aliases": record.get("aliases", []),
-        }
-        entry.setdefault("initialPlan", record.get("plan") is True)
-        plan_stages.carry(entry, record)
-        if entry["initialPlan"] is True:
-            entry["session"]["plan"] = True
-        _chat_follows_session(entry)
-        data["pending"].pop(record["storedId"], None)
-        registry.save(data)
-        return project.identified_game(identifier, entry)
+        result = _transfer(data, identifier, profile, wanted)
+        if result:
+            registry.save(data)
+        return result
 
 
-def claim_in(data: dict, identifier: str, profile: str | None, conversation_id, sessions_seen=()) -> bool:
+def _transfer(data, identifier, profile, wanted):
+    record = next((r for r in data["pending"].values() if _session_matches(r, profile, wanted)), None)
+    entry = data["games"].get(identifier)
+    if record is None or not isinstance(entry, dict) or isinstance(entry.get("session"), dict):
+        return None
+    if not chats_allowed(entry) or ("workflow" in record and ("workflow" in entry or "stages" in entry)):
+        return None
+    entry["session"] = {
+        "storedId": record["storedId"],
+        "profile": record.get("profile"),
+        "createdAt": time.time(),
+        "aliases": record.get("aliases", []),
+    }
+    entry.setdefault("initialPlan", record.get("plan") is True)
+    plan_stages.carry(entry, record)
+    if entry["initialPlan"] is True:
+        entry["session"]["plan"] = True
+    _chat_follows_session(entry)
+    data["pending"].pop(record["storedId"], None)
+    return project.identified_game(identifier, entry)
+
+
+def claim_in(
+    data: dict, identifier: str, profile: str | None, conversation_id, sessions_seen=(), created=False
+) -> bool:
     """In a registry snapshot ``data`` held under its lock: make a chat that belongs to no game the conversation of
     ``identifier`` (the game it just made, or the project it just brought into the library), so every library game is
     edited from one chat. Nothing changes (False) when the chat already belongs to a game or is a New Game conversation
-    (``claim_pending`` is that one's), or the game already has its conversation."""
+    (only creation consumes a pending session), or the game already has its conversation."""
     if not isinstance(conversation_id, str) or not conversation_id or len(conversation_id) > 256:
         return False
     wanted = {conversation_id, *(value for value in sessions_seen if isinstance(value, str) and value)}
     entry = data["games"].get(identifier)
     kind, _, _ = _binding_in(data, profile, wanted)
+    if kind == "pending" and created:
+        return _transfer(data, identifier, profile, wanted) is not None
     if kind is not None or not isinstance(entry, dict) or isinstance(entry.get("session"), dict):
         return False
     if not chats_allowed(entry):

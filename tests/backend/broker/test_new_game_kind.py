@@ -14,7 +14,7 @@ from backend import game, library
 from backend.broker.broker import Denied
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
-from backend.build.gateway import build_rpcs
+from backend.build.gateway import build_rpcs, stage_tools
 from backend.game.project import game_kind
 from backend.system import paths
 from tests.backend.broker.bare import EngineStub, bare_broker
@@ -96,7 +96,17 @@ class NewGameKind(BrokerCase):
         self.chats += 1
         chat = f"new-game-{self.chats}"
         self.settings["flag_custom_games"] = on
-        self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
+        build = build_rpcs.rpc_build(self.ctx)
+        self.assertTrue(build({"action": "start", "stored": chat})["ok"])
+        brief = {
+            "title": "Lily",
+            "summary": "Hop across a pond.",
+            "plays": ["Hop"],
+            "controls": [{"button": "A", "action": "Hop"}],
+        }
+        shown = stage_tools.plan_review_handler({"stage": "brief", "brief": brief}, session_id=chat)
+        self.assertTrue(json.loads(shown)["ok"])
+        self.assertTrue(build({"action": "approve", "stored": chat, "stage": "brief", "review": 1})["ok"])
         return chat
 
     def binding(self, chat):
@@ -168,6 +178,7 @@ class NewGameKind(BrokerCase):
         with registry.locked():
             data = registry.load()
             del data["pending"]["older"]["kind"]
+            del data["pending"]["older"]["workflow"]
             registry.save(data)
         self.assertNotIn("kind", self.binding("older")[1])
         self.refused("older", CREATORS["gbdk"][0], "gbstudio")

@@ -57,6 +57,7 @@ export async function timeSetup(page, sandbox) {
   mark('submit')
   await app.locator('.cs-b-new').waitFor({ state: 'hidden' })
   mark('conversation')
+  await button('Approve').click({ timeout: 120_000 })
   // The stage also reveals a stalled frame after a timeout. Require a boot acknowledgement
   // from the same inline player before counting that visible frame as playable.
   const player = app.locator('.cs-ip[aria-label="Play Tinker Shop"]:has(.cs-ip-bar button[aria-label="Pause"]:enabled)')

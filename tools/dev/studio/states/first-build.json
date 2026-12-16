@@ -4,11 +4,47 @@
   "saved": true,
   "steps": [
     "say Make a cozy workshop where a little robot fixes toys. --timeout 900",
+    "wait Approve",
+    "click Approve",
+    "wait Tinker Shop is ready --timeout 150",
     "wait Build #1"
   ],
   "scripts": [
     {
       "match": "a cozy workshop where a little robot fixes toys",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "brief",
+                "brief": {
+                  "title": "Tinker Shop",
+                  "summary": "A little robot runs a toy repair shop. Walk the workshop, pick up broken toys and bring them to the bench before the morning bell.",
+                  "plays": [
+                    "Start and walk right."
+                  ],
+                  "controls": [
+                    {
+                      "action": "Walk",
+                      "button": "D-pad"
+                    }
+                  ],
+                  "otherLevels": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "say": "Here is the brief."
+        }
+      ]
+    },
+    {
+      "match": "Approved: brief.",
+      "after": "a cozy workshop where a little robot fixes toys",
       "steps": [
         {
           "think": "A toy repair shop is one room, a robot and a bench. The workshop starter has all three, so start from it and build before adding toys.",
@@ -21,6 +57,16 @@
                 "destinationPath": "{GAMES}/Tinker Shop",
                 "template": "starter",
                 "select": true
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "terminal",
+              "args": {
+                "command": "cp \"{ART}/workshop_player.png\" \"{GAMES}/Tinker Shop/assets/sprites/toy_robot.png\""
               }
             }
           ]
@@ -58,6 +104,168 @@
         {
           "call": [
             {
+              "tool": "chromatic_work_submit",
+              "args": {
+                "stage": "style",
+                "revision": 1,
+                "summary": "Style checkpoint."
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_work_submit",
+              "args": {
+                "stage": "art",
+                "revision": 1,
+                "summary": "Art checkpoint."
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_work_submit",
+              "args": {
+                "stage": "title",
+                "revision": 1,
+                "summary": "Title checkpoint."
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_work_submit",
+              "args": {
+                "stage": "cover",
+                "revision": 1,
+                "summary": "Cover checkpoint."
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_work_submit",
+              "args": {
+                "stage": "level",
+                "revision": 1,
+                "summary": "Level checkpoint."
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_work_submit",
+              "args": {
+                "stage": "build",
+                "revision": 1,
+                "summary": "Build checkpoint."
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "terminal",
+              "args": {
+                "command": "mkdir -p \"{GAMES}/Tinker Shop/docs/game\" && printf 'T1: Start and walk right.\\n' > \"{GAMES}/Tinker Shop/docs/game/TEST-PLAN.md\""
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_emulator_run",
+              "args": {
+                "restart": true,
+                "romPath": "build/game.gbc",
+                "recording": {}
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_emulator_step",
+              "args": {
+                "inputs": [
+                  {
+                    "buttons": [
+                      "right"
+                    ],
+                    "frames": 32
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_emulator_recording",
+              "args": {
+                "action": "stop",
+                "outcome": "passed"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_playtest",
+              "args": {
+                "action": "bind",
+                "check": "T1",
+                "recording": "{RECORDING}"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_playtest",
+              "args": {}
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_work_submit",
+              "args": {
+                "stage": "verify",
+                "revision": 1,
+                "summary": "Verify checkpoint.",
+                "coverage": [
+                  {
+                    "requirement": "R1",
+                    "checks": [
+                      "T1"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
               "tool": "chromatic_build_report",
               "args": {
                 "title": "Tinker Shop",
@@ -88,6 +296,13 @@
                   "Add broken toys",
                   "Make the robot brighter",
                   "Add a morning bell"
+                ],
+                "checks": [
+                  {
+                    "id": "T1",
+                    "text": "Start and walk right.",
+                    "result": "passed"
+                  }
                 ]
               }
             },
@@ -100,7 +315,7 @@
           ]
         },
         {
-          "say": "**Tinker Shop** is ready to play. The robot can walk the workshop; next it needs toys to fix."
+          "say": "The workshop build is complete. The robot can walk the workshop; next it needs toys to fix."
         }
       ]
     }

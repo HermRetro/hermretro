@@ -8,7 +8,36 @@ The studio's `build` RPC accepts `{action: "prepare"}` before `session.create`. 
 after any active Hermes default plugin installation finishes. `INSTALLING` means the 30-second wait expired.
 The page keeps the draft on failure and requests the catalog again after a wait. Preparation creates no binding.
 
-## Planning session (`chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`)
+## First builds in either mode
+
+New interactive starts store `workflow` version 1 on the pending row and transfer it to the game during
+registration in the same registry write. The page reads it through the existing public `stages` and
+`build` plan/approve interfaces. Records without that key retain the older behaviour below. Unsupported
+versions cannot advance. The profile owns the session across compaction and rebinding.
+
+- `backend/build/workflow.py` owns stage order, applicability and review policy. Both modes approve a
+  numbered brief. Each distinct play becomes a requirement R1, R2 and so on. Replacing an approved brief
+  requires another click. Only then does the revision advance, retaining IDs for unchanged lines and
+  restarting work on the existing project. Rebuild and replay after replacement. A new requirement
+  needs a new or revised check if the previous scope was verified. Set `brief.otherLevels` false to omit additional layouts.
+- Build it works automatically after approval. Plan first reviews each applicable design stage. Skip
+  the rest records skipped reviews separately and runs their work automatically. The public plan includes
+  `stage`, `mode`, `engine`, `revision`, `skipped`, `reviewRequired`; detail adds `steps`, `completed` and
+  `requirements`. The plan panel and Markdown notes never authorize a transition.
+- The art stage requires a decodable PNG under assets whose bytes differ from the bundled examples.
+  The first-level review requires a preview of this revision and ROM marked unfinished. Background
+  notifications marked by Hermes leave a waiting review in place.
+- Parent-only `chromatic_work_status {}` returns the active assignment, approved choices, coverage targets
+  and missing delivery actions. `chromatic_work_submit {stage, revision, summary, coverage?}` validates
+  an automatic outcome and returns the next assignment. At verify, `coverage` maps each requirement
+  once with `{requirement, checks: [id, ...]}`. The selected engine, current source and ROM hashes, card,
+  approved cover, test definitions and current passing results are checked before final delivery.
+- `work.py` records two successful calls, presentation and report, for the same proof in either order.
+  Report first for the existing evidence exceptions. An explicit unfinished preview or report never
+  counts. Status reopens verification on changed proof. Only both receipts yield `done`, followed on
+  the next turn by ordinary editing. Existing games, benchmarks and ordinary chats keep their own flow.
+
+## Legacy planning session (`chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`)
 
 A game started with Plan first (`build` `start` with `plan: true`) is planned with its user in a session
 (`backend/build/plan_stages.py`): the agent's questions, then seven review stages in order, `brief`, `style`,

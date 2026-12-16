@@ -52,7 +52,24 @@ def first_turn(studio, name: str, custom_games: bool) -> str:
         started = studio.ctx.rpcs["build"]({"action": "start", "stored": studio.chat["session_id"], "name": name})
     if not started.get("ok"):
         raise ToolFailure("build", started.get("code"), started.get("error"))
-    return turn(studio, IDEA, first=True)
+    context = turn(studio, IDEA, first=True)
+    blocked = studio.call("chromatic_project_create", {"name": name, "template": "c" if custom_games else "starter"})
+    if not blocked.get("error") or "approval" not in blocked["error"]:
+        raise ToolFailure("chromatic_project_create", "EARLY", "Project creation was not held for the brief.")
+    brief = {
+        "title": name,
+        "summary": IDEA,
+        "plays": ["Start play."],
+        "controls": [{"action": "Start", "button": "Start"}],
+        "otherLevels": False,
+    }
+    studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
+    approved = studio.ctx.rpcs["build"](
+        {"action": "approve", "stored": studio.chat["session_id"], "stage": "brief", "review": 1}
+    )
+    if not approved.get("ok"):
+        raise ToolFailure("build", approved.get("code"), approved.get("error"))
+    return context
 
 
 def turn(studio, message: str, first: bool = False) -> str:
@@ -97,7 +114,7 @@ def make_in_c(check, studio):
     later = turn(studio, "Approved, build it.")
     check(
         template == "c"
-        and skills == ["hermretro:game-planning", "hermretro:c-game-development"]
+        and set(skills) == {"hermretro:game-planning", "hermretro:c-game-development"}
         and all(skill_exists(skill) for skill in skills)
         and "GB Studio" not in context
         and "chromatic_project_create_blank" not in context
@@ -125,20 +142,56 @@ def make_in_c(check, studio):
     "chromatic_present_game",
 )
 def build_and_present(check, studio, root):
+    folder = Path(root)
+    (folder / "assets" / "sprites").mkdir(parents=True, exist_ok=True)
+    (folder / "assets" / "sprites" / "frog.png").write_bytes(encode_png(8, 8, cover))
+    (folder / "docs" / "game").mkdir(parents=True, exist_ok=True)
+    (folder / "docs" / "game" / "TEST-PLAN.md").write_text("T1: Start play.\n")
     built = studio.engine("chromatic_rom_build")
     (Path(root) / "art").mkdir(exist_ok=True)
     (Path(root) / "art" / "cover.png").write_bytes(encode_png(160, 144, cover))
     card = studio.call("chromatic_game_info", {**CARD, "cover": "art/cover.png"})
+    for stage in ("style", "art", "title", "cover", "level", "build"):
+        result = studio.call(
+            "chromatic_work_submit", {"stage": stage, "revision": 1, "summary": "Template checkpoint."}
+        )
+        if not result.get("ok"):
+            raise ToolFailure(stage, result.get("code"), result.get("error"))
+    boot = studio.engine("chromatic_emulator_run", {"romPath": built["outputPath"], "restart": True, "recording": {}})
+    studio.engine("chromatic_emulator_step", {"inputs": [{"buttons": ["start"], "frames": 30}]})
+    studio.engine("chromatic_emulator_recording", {"action": "stop", "outcome": "passed"})
+    studio.call(
+        "chromatic_playtest", {"action": "bind", "check": "T1", "recording": boot["recording"]["recordingPath"]}
+    )
+    studio.call("chromatic_playtest")
+    verified = studio.call(
+        "chromatic_work_submit",
+        {
+            "stage": "verify",
+            "revision": 1,
+            "summary": "Startup replay.",
+            "coverage": [{"requirement": "R1", "checks": ["T1"]}],
+        },
+    )
     shown = studio.call("chromatic_present_game", {"note": "Hop with A."})
+    report = studio.call(
+        "chromatic_build_report",
+        {"title": CARD["title"], "summary": IDEA, "checks": [{"id": "T1", "text": "Start play.", "result": "passed"}]},
+    )
+    status = studio.call("chromatic_work_status")
     entry = host.registry().get(game.game_id(root)) or {}
     check(
         built.get("success") is True
         and built.get("outputPath") == str(Path(root) / "build" / "game.gbc")
         and card.get("ok") is True
+        and verified.get("stage") == "deliver"
         and shown.get("ok") is True
+        and report.get("ok") is True
+        and status.get("stage") == "done"
         and (entry.get("presented") or {}).get("note") == "Hop with A.",
         built=built.get("error") or built.get("diagnostics"),
         card=card.get("problems") or card.get("missing") or card.get("error"),
+        workflow=[verified.get("error"), report.get("error"), status.get("stage")],
         shown=shown.get("error") or shown.get("nextStep") or shown.get("studio"),
     )
 

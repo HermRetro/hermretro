@@ -79,7 +79,7 @@ them one at a time, each with a box to type into, and sends every answer back in
 
 ## `chromatic_plan_review`
 
-Hands the current stage of a Plan first game's planning session to the user: the Build page draws it as a card from
+Hands either mode's brief or a Plan first review to the user: the Build page draws it as a card from
 this call's arguments and asks them to approve it.
 
 - **Use it:** from the main conversation, once the current stage's work is done, as the last call of the turn.
@@ -97,9 +97,27 @@ this call's arguments and asks them to approve it.
 - **Example:** `chromatic_plan_review {"stage": "style", "options": [{"name": "Dusk", "note": "Purple sky, flat tiles", "image": "docs/game/style/dusk.png"}, {"name": "Noon", "note": "Bright, dithered ground", "image": "docs/game/style/noon.png"}, {"name": "Night", "note": "Deep blues, lit windows", "image": "docs/game/style/night.png"}]}`
 - **More:** [planning session](../../../game-planning/SKILL.md#planning-session).
 
+## `chromatic_work_status`
+
+Recovers the current first-build assignment, approved brief, requirement IDs, choices, tuning and
+accepted delivery calls. Follow `nextStep`. A changed build reopens verification.
+
+- **Use it** after a restart, compaction, restore or stale submission. Only the main conversation can call it.
+- **Example:** `chromatic_work_status {}`
+
+## `chromatic_work_submit`
+
+Submit the current automatic stage with its revision and an outcome. Continue with `nextStep`.
+At verification link every requirement to one or more passing checks on this ROM. For replay errors
+or unbound F1, supply the required recording in the report before presenting.
+
+- **Refusals** include `STALE` for a changed revision, `WRONG_STAGE` for work out of order,
+  `BUILD_FIRST` for an old ROM, `COVERAGE` for missing links and `PLAYTEST_FIRST` for missing proof.
+- **Example:** `chromatic_work_submit {"stage":"verify","revision":1,"summary":"Dash and recovery passed.","coverage":[{"requirement":"R1","checks":["T1","T2"]}]}`
+
 ## `chromatic_plan_progress`
 
-Lists what is left to build in a Plan first game once every stage is approved; the Build page shows the list while
+For legacy Plan first sessions only. Lists remaining work once every stage is approved; the Build page shows the list while
 you work.
 
 - **Use it:** when the build starts, and again as each task is done, with the whole list each time: up to 12 tasks

@@ -39,6 +39,17 @@ def shade(name):
 
 
 class PlanSession(unittest.TestCase):
+    """Sessions saved before the versioned workflow must still be resumable."""
+
+    def legacy(self, chat, plan):
+        with self.registry.locked():
+            data = self.registry.load()
+            record = data["pending"][chat]
+            record.pop("workflow")
+            if plan:
+                record["stages"] = {"approved": [], "profile": PROFILE}
+            self.registry.save(data)
+
     def setUp(self):
         self.home = isolated_home(self)
         patch = mock.patch.object(hermes_host, "profile_identity", lambda: PROFILE)
@@ -48,6 +59,7 @@ class PlanSession(unittest.TestCase):
         self.build = build_rpcs.rpc_build(mock.Mock())
         started = self.build({"action": "start", "stored": CHAT, "plan": True})
         self.assertTrue(started["ok"], started)
+        self.legacy(CHAT, True)
         self.root = None
 
     def call(self, handler, args):
@@ -109,6 +121,7 @@ class PlanSession(unittest.TestCase):
 
     def test_a_build_it_game_has_no_planning_session(self):
         self.build({"action": "start", "stored": "st-build", "plan": False})
+        self.legacy("st-build", False)
         self.assertIsNone(self.build({"action": "plan", "stored": "st-build"})["plan"])
         answer = json.loads(stage_tools.plan_ask_handler({"questions": ["Why?"]}, session_id="st-build"))
         self.assertEqual(answer["code"], "NO_PLAN")

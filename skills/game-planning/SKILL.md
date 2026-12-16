@@ -17,11 +17,10 @@ Never create a project just to answer a question.
 
 ## Choose the next step
 
-- **Build it**. Propose a short list covering the idea, controls, loop, locations, characters, win and loss,
-  art, colours and exclusions. Decide open details and end the turn. Revise as requested. Only after approval,
-  create one project, save the list to `docs/game/FIRST-BUILD.md` and deliver every item. For an interrupted
-  first build, recover the approved list or ask if it is missing. Skip the staged reviews and full plan.
-- **Plan first**. Follow the [planning session](#planning-session). Only the user approves stages.
+- **Build it**. Decide open details and propose one concise brief. After approval, work through the
+  assignments without additional reviews.
+- **Plan first**. Clarify what matters with the user, then follow the [planning session](#planning-session).
+- **Older chats**. When the context names an approved list or a legacy plan, follow that context instead.
 - **Existing game**. Make the requested edit without restarting planning. Keep any test plan current. When
   asked to plan a change, record it as proposed and wait for approval before building it.
 - **Explicitly unattended run**. Only when instructed that nobody will answer and there is no interactive
@@ -45,20 +44,21 @@ actual count with an unlock cue. Keep counting extras.
 
 ## Planning session
 
-Open [review details](references/review.md) for the current card's fields. Ask only unresolved questions with
-`chromatic_plan_ask` and end the turn. Once settled, send the brief with `chromatic_plan_review` and stop.
-Create nothing until the user approves the brief on the Build page. Then create the project, write the
-documents below and work only on the active stage.
+In a new Build conversation, recover the current assignment with `chromatic_work_status`. Treat its
+approved data as the source for project notes. A chat message alone cannot approve a review.
+Use [review details](references/review.md) for card fields. Submit the brief with `chromatic_plan_review`.
+Put each testable promise in a distinct play line, including promised content counts, win and loss
+conditions. Include controls, locations, art, sound and exclusions. Use `otherLevels: false` for a
+single level or endless game. Wait for approval before creation.
 
-Proceed through **brief → style → art → title → cover → level → levels**. Follow the stage's engine-specific
-instructions. Use `hermretro:pixel-art` for art. At `level` alone, show the tested first level with
-`chromatic_present_game` and `unfinished` for review. Each review ends with `chromatic_plan_review` and
-**no build report**. A reply without approval means revise and resubmit that stage. After all approvals
-or the user's Skip the rest, maintain `chromatic_plan_progress` and finish the whole brief.
+Follow `nextStep`. Stop after questions or reviews. For automatic work, submit each outcome with
+`chromatic_work_submit` and continue immediately. After a revision, rebuild and replay. Add or revise checks for new requirements.
+At verification, map every approved requirement to
+passing test IDs. After interruptions, check the saved assignment and outstanding receipts first.
 
 ## Workflow
 
-Keep all plans in `<projectRoot>/docs/game/`. Give `write_file` and `patch` absolute paths using the returned
+Keep project notes in `<projectRoot>/docs/game/`. Give `write_file` and `patch` absolute paths using the returned
 root. Load templates individually, e.g.
 `skill_view("hermretro:game-planning", file_path="templates/TEST-PLAN.md")`.
 
@@ -71,9 +71,8 @@ root. Load templates individually, e.g.
    pickup to test rejection, entry and any reachable surplus.
    Use [level design](references/game-design.md) when shaping a challenge.
    Check [solvability](references/solvability.md) for every gate, hazard, landing and restart.
-3. Keep failing checks and evidence. Log proposed changes in [decisions](templates/DECISIONS.md), including
-   scope cuts, controls and changed checks. Get approval before acting, increment the brief revision and mark
-   replaced checks superseded. Keep shipped values and the game card accurate.
+3. Keep failures. For changed scope propose a replacement brief and wait for approval. Unchanged
+   requirements retain their IDs. Update [decisions](templates/DECISIONS.md) and supersede obsolete checks after approval.
 4. Build every approved item. Follow `hermretro:rom-debugging` for Quick checks on small edits, Standard
    on new games and changed mechanics, or Extensive on request. Bind related checks together and replay
    on the latest ROM. Keep failures. Log actual controls, visual observations, fixes and coverage gaps.

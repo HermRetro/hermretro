@@ -62,7 +62,7 @@ await (async () => {
     const declared = manifest.split('provides_tools:\n')[1].split('\n').filter(line => line.startsWith('  - ')).map(line => line.slice(4).trim())
     const expected = {
       Project: `
-        game_info plan_ask plan_progress plan_review session_status project_discover project_select
+        game_info plan_ask plan_progress plan_review work_status work_submit session_status project_discover project_select
         project_create project_create_blank project_inspect project_inventory project_refresh settings_update
         engine_field_inspect engine_field_update world_dependencies`,
       'Scenes and scripts': `

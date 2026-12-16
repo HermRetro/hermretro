@@ -1,9 +1,9 @@
 # backend/build
 
-The Build page's work on a game: its Plan first session, its playtests and its build reports. Its root half, which the
-broker loads, keeps a Plan first game's planning session (`plan_stages.py`: the questions asked, the seven review
-stages and the ones approved, the plan panel's lines, the build's tasks, and which tools wait for the user), the test
-plan's checks (`plan_checks.py`), their bindings to recorded attempts and the last run's results (`playtest.py`,
+The Build page's first builds, playtests and build reports. The broker loads the root modules.
+`engines.py` describes C and GB Studio. `workflow.py` defines stages, reviews and revisions for both
+modes. `work.py` validates the evidence and records delivery. `plan_stages.py` stores the session in
+the library, handles approval and keeps legacy planning sessions working. Other modules handle the test plan's checks (`plan_checks.py`), their bindings to recorded attempts and the last run's results (`playtest.py`,
 `.hermretro/playtest.json`, each result tied to its ROM, binding and check words), the finishable run's recording
 (`finish_run.py`), the gate `chromatic_present_game` and `chromatic_build_report` hold a game to and what a build left
 to replay (`pipeline.py`: its ROM the last build of its sources, its bound checks and any open F1 passed on it), and
@@ -18,11 +18,10 @@ in `gateway/`.
   and replays them through the engine, `gateway/playtest_run.py`), `chromatic_build_report` (`gateway/report_tools.py`,
   held to the game's test plan and the last playtest run by `gateway/report_plan.py` and
   `backend/build/plan_checks.py`, its finishable run's recording read by `backend/build/finish_run.py`),
-  `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Plan first
-  game's planning session, its questions, its current review stage and the build's tasks; `gateway/plan_cards.py`
+  `chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`, `chromatic_work_status` and `chromatic_work_submit` (`gateway/stage_tools.py`: first builds, questions, reviews and legacy progress; `gateway/plan_cards.py`
   checks each stage's card).
-- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds a Plan first game's tools while its session waits for the user,
-  project creation until the brief is approved and the build report until every stage is
+- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds project creation until brief approval,
+  writes while the user decides, and final reports until verification
   (`backend/build/plan_stages.py`).
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card
   was accepted). Listens to: none.
@@ -30,7 +29,7 @@ in `gateway/`.
 ## Front door
 
 `backend.build` exports `pipeline` (`state` and `after_build` give presentation, Build and Benchmark the same verdict
-and outstanding checks), `plan_stages` and `recordings`, each with its own `__all__`. `backend.build.gateway` exports
+and outstanding checks), `plan_stages`, `engines`, `workflow`, `work` and `recordings`, each with its own `__all__`. `backend.build.gateway` exports
 nothing.
 
 ## Tests

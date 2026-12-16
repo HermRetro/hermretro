@@ -15,7 +15,7 @@ export const PLAN_STEPS = [
   ['levels', 'Levels'],
   ['build', 'Build']
 ]
-export const STAGE_NAMES = Object.fromEntries(PLAN_STEPS)
+export const STAGE_NAMES = { ...Object.fromEntries(PLAN_STEPS), verify: 'Verify', deliver: 'Deliver' }
 export const PICKED_STAGES = ['style', 'title', 'cover']
 export const APPROVED = 'Approved: '
 const APPROVAL = new RegExp(`^${APPROVED}(${PLAN_STEPS.slice(1, -1).map(([, name]) => name.toLowerCase()).join('|')})( \\(.*\\))?\\.( Skip the rest of the reviews and build the game\\.)?$`)
@@ -23,6 +23,9 @@ const APPROVAL = new RegExp(`^${APPROVED}(${PLAN_STEPS.slice(1, -1).map(([, name
 export const isApproval = text => APPROVAL.test(text)
 
 function planStep(plan) {
+  if (plan.shown) return plan.shown
+  if (plan.version === 1 && plan.mode === 'build' && !plan.building) return 'brief'
+
   if (plan.building) {
     return 'build'
   }
@@ -35,7 +38,10 @@ function planStep(plan) {
 const pickedOption = (plan, stage) => plan.cards[stage]?.options?.[plan.picked[stage]] ?? null
 
 export function PlanTrack({ plan, work, onWork }) {
-  const now = PLAN_STEPS.findIndex(([id]) => id === planStep(plan))
+  const steps = plan.version === 1
+    ? PLAN_STEPS.filter(([id]) => id === 'build' || plan.all.includes(id) || (id === 'questions' && plan.mode === 'plan'))
+    : PLAN_STEPS
+  const now = steps.findIndex(([id]) => id === planStep(plan))
 
   return jsxs('div', {
     className: 'cs-b-pm-head',
@@ -44,7 +50,7 @@ export function PlanTrack({ plan, work, onWork }) {
       jsx('ol', {
         'aria-label': 'Planning steps',
         className: 'cs-b-pm-track',
-        children: PLAN_STEPS.map(([id, name], index) =>
+        children: steps.map(([id, name], index) =>
           jsxs('li', {
             'aria-current': index === now ? 'step' : undefined,
             className: index < now ? 'done' : index === now ? 'now' : '',

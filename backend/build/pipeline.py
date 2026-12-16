@@ -83,7 +83,7 @@ def rom_state(root: Path, last_build: dict | None, sources: str | None = None) -
     return {"path": str(rom), "sha256": sha256, "problem": problem}
 
 
-def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
+def checks_state(root: Path, rom_sha256: str | None, shown=(), *, since: int = 0) -> dict | None:
     """The test plan's bound checks by their result on the ROM ``rom_sha256`` (``passed``, ``sampled``, ``failed``,
     ``error``, ``notRun``: no result that stands on it, ``verified``: one a build report showed passed on this ROM
     with its own evidence, ``shown`` (check IDs) or kept (``playtest.verified``), that had no result or an
@@ -94,6 +94,10 @@ def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
     if plan is None:
         return None
     state = playtest.read(Path(root))
+    # A replacement brief invalidates earlier evidence, even when the ROM is identical.
+    if since:
+        for group, stamp in (("results", "ranAt"), ("verified", "at")):
+            state[group] = {key: row for key, row in state[group].items() if (row.get(stamp) or 0) >= since}
     cover = playtest.coverage(plan, state)
     results = playtest.current(plan, state, rom_sha256)
     shown = {plan_checks.check_key(identifier) for identifier in shown} | playtest.verified(plan, state, rom_sha256)

@@ -2,9 +2,24 @@ from __future__ import annotations
 
 import time
 
-__all__ = ["answered", "begin", "carry", "delivered", "open_stage", "own", "owned", "public", "state"]
+from . import workflow
+from .engines import ENGINES
 
-STAGES = ("brief", "style", "art", "title", "cover", "level", "levels")
+__all__ = [
+    "StageError",
+    "answered",
+    "begin",
+    "carry",
+    "delivered",
+    "open_stage",
+    "own",
+    "owned",
+    "public",
+    "refusal",
+    "state",
+]
+
+STAGES = workflow.REVIEWS
 PICKED = ("style", "title", "cover")
 BUTTONS = ("D-pad", "Up", "Down", "Left", "Right", "A", "B", "Start", "Select")
 WRITERS = ("user", "agent", "open")
@@ -63,7 +78,7 @@ class StageError(Exception):
 
 
 def begin(record: dict, profile: str | None) -> None:
-    record["stages"] = {"approved": [], "profile": profile}
+    workflow.begin(record, profile)
 
 
 def own(bound, profile: str | None) -> dict | None:
@@ -76,11 +91,35 @@ def owned(bound, profile: str | None) -> bool:
 
 
 def carry(entry: dict, record: dict) -> None:
-    if isinstance(record.get("stages"), dict) and "stages" not in entry:
-        entry["stages"] = record["stages"]
+    for key in ("workflow", "stages"):
+        if key in record and key not in entry:
+            entry[key] = record[key]
 
 
 def state(bound) -> dict | None:
+    if isinstance(bound, dict) and "workflow" in bound:
+        work = bound["workflow"]
+        if (
+            isinstance(work, dict)
+            and type(work.get("version")) is int
+            and work["version"] == 1
+            and work.get("mode") in ("build", "plan")
+            and isinstance(work.get("engine"), str)
+            and work["engine"] in ENGINES
+            and all(isinstance(work.get(k), dict) for k in ("completed", "cards", "requirements", "picked"))
+            and all(
+                isinstance(work.get(k), list)
+                for k in ("approved", "skipped", "sheet", "questions", "receipts", "history", "tasks")
+            )
+            and all(type(work.get(k)) is int and work[k] >= 0 for k in ("review", "revision"))
+            and all(type(work.get(k)) is bool for k in ("held", "closed"))
+            and "profile" in work
+            and "shown" in work
+            and ("brief" not in work or isinstance(work["brief"], dict))
+            and ("verify" not in work["completed"] or isinstance(work.get("proof", {}).get("coverage"), dict))
+        ):
+            return work
+        return {"version": 0, "profile": None, "closed": False}
     record = bound.get("stages") if isinstance(bound, dict) else None
     if not isinstance(record, dict) or not isinstance(record.get("approved"), list):
         return None
@@ -102,12 +141,19 @@ def state(bound) -> dict | None:
 
 
 def open_stage(plan: dict | None) -> str | None:
+    if plan and "version" in plan:
+        if not plan["version"]:
+            return None
+        stage = workflow.current(plan)
+        return stage if stage in workflow.reviews(plan) else None
     return next((stage for stage in STAGES if stage not in plan["approved"]), None) if plan else None
 
 
 def public(bound) -> dict | None:
     plan = state(bound)
     if plan is None or plan["closed"]:
+        return None
+    if plan.get("version") == 0:
         return None
     return {
         "all": list(STAGES),
@@ -116,10 +162,21 @@ def public(bound) -> dict | None:
         "review": plan["review"],
         "questions": plan["questions"],
         "building": open_stage(plan) is None,
+        **(workflow.status(plan) if "version" in plan else {}),
     }
 
 
 def refusal(plan: dict | None, tool: str) -> str | None:
+    if plan and "version" in plan and not plan["closed"]:
+        if plan["version"] != 1:
+            return workflow.assignment(plan)
+        if plan["held"]:
+            return f"The user has not answered yet, so {tool} changed nothing. End your turn and wait for them."
+        if tool == "chromatic_build_report" and workflow.current(plan) != "deliver":
+            return "Finish the current assignment before reporting. Read chromatic_work_status."
+        if workflow.current(plan) == "brief":
+            return f"{tool} waits for the user's approval of the brief. Show it with chromatic_plan_review."
+        return None
     current = open_stage(plan)
     if current is None or tool not in WAITS_FOR:
         return None
@@ -134,6 +191,8 @@ def refusal(plan: dict | None, tool: str) -> str | None:
 
 
 def delivered(bound, plan: dict | None) -> bool:
+    if plan and "version" in plan:
+        return workflow.current(plan) == "done"
     presented = bound.get("presented") if isinstance(bound, dict) else None
     if not plan or plan["finishedAt"] is None or not isinstance(presented, dict) or presented.get("unfinished"):
         return False
@@ -148,8 +207,10 @@ def _change(registry, find, change, *, bound: bool = False) -> dict:
         plan = state(found)
         if plan is None or plan["closed"]:
             raise StageError("NO_PLAN", "This game has no planning session.")
+        if plan.get("version") == 0:
+            raise StageError("UNSUPPORTED", workflow.assignment(plan))
         change(plan, found) if bound else change(plan)
-        found["stages"] = plan
+        found["workflow" if "version" in plan else "stages"] = plan
         registry.save(data)
         return plan
 
@@ -161,8 +222,10 @@ def ask(registry, find, questions, sheet) -> dict:
     noted = _sheet(sheet)
 
     def change(plan):
-        if open_stage(plan) is None:
-            raise StageError("NO_STAGE", "Every stage is approved: there is nothing left to ask about.")
+        if plan.get("mode") == "build":
+            raise StageError("NO_PLAN", "Build it takes a brief directly.")
+        if open_stage(plan) is None or plan["held"]:
+            raise StageError("NO_STAGE", "There is no open question step.")
         plan.update(questions=asked, held=True, shown=None)
         _note(plan, noted)
 
@@ -170,6 +233,11 @@ def ask(registry, find, questions, sheet) -> dict:
 
 
 def _current(plan: dict, stage) -> None:
+    if "version" in plan:
+        if plan.get("version") != 1 or plan["held"] or workflow.current(plan) == "done":
+            raise StageError("NO_STAGE", "No new review can be shown now.")
+        if stage == "brief":
+            return
     current = open_stage(plan)
     if current is None:
         raise StageError("NO_STAGE", "Every stage is approved: there is nothing left to review.")
@@ -177,27 +245,33 @@ def _current(plan: dict, stage) -> None:
         raise StageError("WRONG_STAGE", f"The stage to show now is {current}.")
 
 
-def expect(registry, find, stage) -> None:
-    plan = state(find(registry.load()))
+def expect(registry, find, stage):
+    found = find(registry.load())
+    plan = state(found)
     if plan is None or plan["closed"]:
         raise StageError("NO_PLAN", "This game has no planning session.")
     _current(plan, stage)
+    return found
 
 
-def show(registry, find, stage, card: dict, sheet) -> dict:
+def show(registry, find, stage, card: dict, sheet, expected=None) -> dict:
     noted = _sheet(sheet)
 
-    def change(plan):
+    def change(plan, bound):
+        if expected is not None and expected != bound:
+            raise StageError("STALE", "The project changed. Read the current assignment again.")
         _current(plan, stage)
         plan["cards"] = {**plan["cards"], stage: card}
         plan.update(shown=stage, review=plan["review"] + 1, held=True, questions=[])
         _note(plan, noted)
 
-    return _change(registry, find, change)
+    return _change(registry, find, change, bound=True)
 
 
 def answered(registry, find) -> None:
     def change(plan, bound):
+        if plan.get("brief") and plan["shown"] == "brief":
+            plan["cards"]["brief"] = plan["brief"]
         plan.update(held=False, questions=[], shown=None)
         if delivered(bound, plan):
             plan["closed"] = True
@@ -207,13 +281,24 @@ def answered(registry, find) -> None:
 
 def approve(registry, find, stage, review, *, rest: bool = False, pick=None) -> dict:
     def change(plan):
-        if stage != plan["shown"] or stage != open_stage(plan) or review != plan["review"]:
+        replacing = "version" in plan and stage == "brief"
+        if (
+            not stage
+            or stage != plan["shown"]
+            or (not replacing and stage != open_stage(plan))
+            or type(review) is not int
+            or review != plan["review"]
+        ):
             raise StageError("STALE", "That review is not the one waiting for you.")
         options = plan["cards"].get(stage, {}).get("options") or []
         if stage in PICKED:
             if not isinstance(pick, int) or isinstance(pick, bool) or not 0 <= pick < len(options):
                 raise StageError("NO_PICK", "Pick one of the options first.")
             plan["picked"] = {**plan["picked"], stage: pick}
+        if "version" in plan:
+            workflow.approve(plan, stage, rest)
+            plan.update(shown=None, held=False)
+            return
         plan["approved"] = list(STAGES) if rest else [*plan["approved"], stage]
         plan.update(shown=None, held=False)
         if open_stage(plan) is None:
@@ -228,7 +313,7 @@ def progress(registry, find, tasks) -> dict:
         raise StageError("INVALID", "tasks lists at least one task.")
 
     def change(plan):
-        if open_stage(plan) is not None:
+        if open_stage(plan) is not None or "version" in plan:
             raise StageError("NOT_BUILDING", "The build's tasks are listed once every stage is approved.")
         plan["tasks"] = listed
 
@@ -280,7 +365,12 @@ def brief_card(value) -> dict:
     controls = rows(value.get("controls") or [], 10, {"action": 40, "button": BUTTONS}, "brief.controls")
     if not title or not summary or not plays or not controls:
         raise StageError("INVALID", "brief needs a title, a summary, plays (line by line) and controls.")
+    if not isinstance(value.get("plays"), list) or len(plays) != len(value["plays"]) or len(set(plays)) != len(plays):
+        raise StageError("INVALID", "Give one distinct, nonempty line per requirement.")
+    if type(value.get("otherLevels", True)) is not bool:
+        raise StageError("INVALID", "otherLevels must be a boolean.")
     return {
+        **({"otherLevels": value["otherLevels"]} if "otherLevels" in value else {}),
         "title": title,
         "summary": summary,
         "plays": plays,

@@ -247,6 +247,9 @@ def encode(
         # No playable copy was refreshed (the setting is off, or the export failed): still a checkpoint.
         payload["nextStep"] = "Continue with your work. " + CHECKPOINT + DELIVER
 
+    if extra and "nextStep" in extra and not (isinstance(player, dict) and player.get("stale")):
+        payload["nextStep"] = extra["nextStep"]
+
     images = save_images(result, image_dir) if image_dir is not None else []
     if images:
         # Each file is named by its SHA-256 and its extension is its type: the result repeats neither.
