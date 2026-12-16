@@ -136,7 +136,7 @@ It focuses the dialog on open and returns focus to the opening button on close w
 
 ## The planning session
 
-A Plan first game (a game or a pending conversation whose row has `stages`) is drawn as a planning session by
+A first build in either mode or a legacy Plan first game (a game or a pending conversation whose row has `stages`) is drawn as a planning session by
 `plan/plan-session.js` `usePlanSession`, which `build-page.js` calls once; every other game gets `null` from it and
 the usual chat. It reads the session with the `build` RPC's `plan` action (again whenever the turn starts, ends or
 gains a step) and approves with its `approve` action, then sends `Approved: <stage> (<pick>).` as the user's message.
@@ -152,6 +152,9 @@ gains a step) and approves with its `approve` action, then sends `Approved: <sta
 `PlanView` (`plan/plan-view.js`) is the context the transcript and the player read. `PlanQuiet` hides each finished turn's
 Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and `aside` (the first level's tuning) puts
 the in-chat player's controls and that card beside a smaller screen. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
+
+For version 1 the server supplies review steps and automatic progress. Build it shows just Brief and Build.
+Only the explicit done stage shows Ready. Legacy sessions keep task-based progress.
 
 The Art card (approved mockups N1 + N2, `chromatic-studio-mockups/art-many`) has a rail (All, Sprites, Backgrounds,
 Interface, New, Noted, each with its count; New is a piece changed since the user's last message, Noted one with a

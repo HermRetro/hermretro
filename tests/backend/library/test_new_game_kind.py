@@ -121,7 +121,9 @@ class Context(unittest.TestCase):
 
     def told(self, record: dict, case: tuple[dict, bool, str]) -> str:
         fields, first, _start = case
-        return self.context("pending", {**record, **fields}, first)
+        # These are snapshots of the unversioned conversations.
+        legacy = {key: value for key, value in record.items() if key != "workflow"}
+        return self.context("pending", {**legacy, **fields}, first)
 
 
 class SwitchOff(Context):

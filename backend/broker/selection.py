@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from .. import game, library, runs
+from ..build import plan_stages
 from ..system import paths
 from ..system.safe_io import same_folder as _same_folder
 from .engine import EngineError, EngineProcess
@@ -123,6 +124,10 @@ class SelectionGuard:
             made_in = self._made_in(profile, ids, kind, bound)
             if made_in and made_in != _created_kind(tool, arguments):
                 raise Denied(*OTHER_KIND[made_in])
+            if kind == "pending":
+                blocked = plan_stages.refusal(plan_stages.own(bound, profile), f"chromatic_{tool}")
+                if blocked:
+                    raise Denied("APPROVAL_REQUIRED", blocked)
             holder = self._project_holding(target) if target else None
             if holder is not None:
                 where = os.path.realpath(paths.games_dir())

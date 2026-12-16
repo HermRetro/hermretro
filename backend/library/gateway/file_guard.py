@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ..registry_store import RegistryError
 from ...game import layout, ownership
+from ...build import plan_stages
 
 FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
 _BEGIN = re.compile(r"^\*\*\*\s*Begin\s+Patch\s*$")
@@ -102,6 +103,16 @@ def refusal(args: dict, registry, profile: str, ids) -> str | None:
         if not ownership.editable(root):
             return f"\"{title}\" ({root}) was installed without its source, so its files are not edited. Nothing was changed."
         if identifier == mine:
+            workflow = plan_stages.own(bound, profile)
+            if workflow and workflow.get("version") == 1 and not workflow["closed"]:
+                if where.suffix.lower() in (".gbsproj", ".gbsres"):
+                    return "Use the selected engine's authoring tools for project resources."
+                if where.name.lower() == "gbdk.json" and workflow["engine"] != "gbdk":
+                    return "Keep this game's selected engine. Its descriptor cannot be replaced."
+                if where.is_relative_to(root) and [part.lower() for part in where.relative_to(root).parts[:1]] == [
+                    "build"
+                ]:
+                    return "Use chromatic_rom_build to produce the game's build files."
             continue
         again = f"To work on \"{title}\", tell the user to open it on the hermretro Build page and continue there."
         if mine is not None:

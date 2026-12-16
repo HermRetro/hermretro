@@ -35,8 +35,16 @@
           {
             "tool": "terminal",
             "args": {
-              "command": "mkdir -p \"{GAMES}/Frog Post/art\" && cp \"{ART}/plan-cover-leap.png\" \"{ART}/plan-cover-letter.png\" \"{ART}/plan-cover-round.png\" \"{ART}/plan-level-bank.png\" \"{ART}/plan-level-reeds.png\" \"{ART}/plan-style-dusk.png\" \"{ART}/plan-style-morning.png\" \"{ART}/plan-style-night.png\" \"{ART}/plan-title-night.png\" \"{ART}/plan-title-postmark.png\" \"{ART}/plan-title-ripples.png\" \"{GAMES}/Frog Post/art/\""
+              "command": "mkdir -p \"{GAMES}/Frog Post/art\" && cp \"{ART}/plan-cover-leap.png\" \"{ART}/plan-cover-letter.png\" \"{ART}/plan-cover-round.png\" \"{ART}/plan-level-bank.png\" \"{ART}/plan-level-reeds.png\" \"{ART}/plan-style-dusk.png\" \"{ART}/plan-style-morning.png\" \"{ART}/plan-style-night.png\" \"{ART}/plan-title-night.png\" \"{ART}/plan-title-postmark.png\" \"{ART}/plan-title-ripples.png\" \"{GAMES}/Frog Post/art/\" && cp \"{ART}/plan-style-dusk.png\" \"{GAMES}/Frog Post/assets/backgrounds/pond.png\""
             }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_rom_build",
+            "args": {}
           }
         ]
       }
@@ -56,7 +64,9 @@
               ],
               "controls": {
                 "D-pad": "hop",
-                "A": "pick up or deliver"
+                "A": "pick up or deliver",
+                "B": "look at the map",
+                "Start": "pause"
               },
               "cover": "{GAMES}/Frog Post/art/plan-cover-leap.png"
             }
@@ -79,7 +89,9 @@
               ],
               "controls": {
                 "D-pad": "hop",
-                "A": "pick up or deliver"
+                "A": "pick up or deliver",
+                "B": "look at the map",
+                "Start": "pause"
               },
               "cover": "{GAMES}/Frog Post/art/plan-cover-letter.png"
             }
@@ -102,7 +114,9 @@
               ],
               "controls": {
                 "D-pad": "hop",
-                "A": "pick up or deliver"
+                "A": "pick up or deliver",
+                "B": "look at the map",
+                "Start": "pause"
               },
               "cover": "{GAMES}/Frog Post/art/plan-cover-round.png"
             }
@@ -124,7 +138,8 @@
           {
             "tool": "chromatic_present_game",
             "args": {
-              "note": "Round 1 is playable."
+              "note": "Round 1 is playable.",
+              "unfinished": "First level review"
             }
           }
         ]
@@ -157,35 +172,6 @@
         "say": "Round 1 is ready to play."
       }
     ],
-    "start-round-2": [
-      {
-        "call": [
-          {
-            "tool": "chromatic_plan_progress",
-            "args": {
-              "tasks": [
-                {
-                  "name": "Round 1",
-                  "state": "done"
-                },
-                {
-                  "name": "Round 2",
-                  "state": "now"
-                },
-                {
-                  "name": "Round 3",
-                  "state": "next"
-                },
-                {
-                  "name": "Title and ending",
-                  "state": "next"
-                }
-              ]
-            }
-          }
-        ]
-      }
-    ],
     "build-round-2": [
       {
         "think": "Round 2 next.",
@@ -202,24 +188,117 @@
       {
         "call": [
           {
-            "tool": "chromatic_plan_progress",
+            "tool": "chromatic_work_submit",
             "args": {
-              "tasks": [
+              "stage": "build",
+              "revision": 1,
+              "summary": "Build checkpoint."
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "terminal",
+            "args": {
+              "command": "mkdir -p \"{GAMES}/Frog Post/docs/game\" && printf 'T1: Start and walk right.\\n' > \"{GAMES}/Frog Post/docs/game/TEST-PLAN.md\""
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_emulator_run",
+            "args": {
+              "restart": true,
+              "romPath": "build/game.gbc",
+              "recording": {}
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_emulator_step",
+            "args": {
+              "inputs": [
                 {
-                  "name": "Round 1",
-                  "state": "done"
+                  "buttons": [
+                    "right"
+                  ],
+                  "frames": 32
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_emulator_recording",
+            "args": {
+              "action": "stop",
+              "outcome": "passed"
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_playtest",
+            "args": {
+              "action": "bind",
+              "check": "T1",
+              "recording": "{RECORDING}"
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_playtest",
+            "args": {}
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_work_submit",
+            "args": {
+              "stage": "verify",
+              "revision": 1,
+              "summary": "Verify checkpoint.",
+              "coverage": [
+                {
+                  "requirement": "R1",
+                  "checks": [
+                    "T1"
+                  ]
                 },
                 {
-                  "name": "Round 2",
-                  "state": "done"
+                  "requirement": "R2",
+                  "checks": [
+                    "T1"
+                  ]
                 },
                 {
-                  "name": "Round 3",
-                  "state": "done"
+                  "requirement": "R3",
+                  "checks": [
+                    "T1"
+                  ]
                 },
                 {
-                  "name": "Title and ending",
-                  "state": "done"
+                  "requirement": "R4",
+                  "checks": [
+                    "T1"
+                  ]
                 }
               ]
             }
@@ -248,6 +327,13 @@
               "notes": [],
               "suggestions": [
                 "Add sound"
+              ],
+              "checks": [
+                {
+                  "id": "T1",
+                  "text": "Start and walk right.",
+                  "result": "passed"
+                }
               ]
             }
           },
@@ -262,6 +348,90 @@
       {
         "say": "**Frog Post** is ready."
       }
+    ],
+    "submit-style": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_work_submit",
+            "args": {
+              "stage": "style",
+              "revision": 1,
+              "summary": "Style checkpoint."
+            }
+          }
+        ]
+      }
+    ],
+    "submit-art": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_work_submit",
+            "args": {
+              "stage": "art",
+              "revision": 1,
+              "summary": "Art checkpoint."
+            }
+          }
+        ]
+      }
+    ],
+    "submit-title": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_work_submit",
+            "args": {
+              "stage": "title",
+              "revision": 1,
+              "summary": "Title checkpoint."
+            }
+          }
+        ]
+      }
+    ],
+    "submit-cover": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_work_submit",
+            "args": {
+              "stage": "cover",
+              "revision": 1,
+              "summary": "Cover checkpoint."
+            }
+          }
+        ]
+      }
+    ],
+    "submit-level": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_work_submit",
+            "args": {
+              "stage": "level",
+              "revision": 1,
+              "summary": "Level checkpoint."
+            }
+          }
+        ]
+      }
+    ],
+    "submit-levels": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_work_submit",
+            "args": {
+              "stage": "levels",
+              "revision": 1,
+              "summary": "Levels checkpoint."
+            }
+          }
+        ]
+      }
     ]
   },
   "scripts": [
@@ -270,7 +440,12 @@
       "steps": [
         "setup-project",
         "cover-default",
-        "start-round-2",
+        "submit-style",
+        "submit-art",
+        "submit-title",
+        "submit-cover",
+        "submit-level",
+        "submit-levels",
         "build-round-2",
         "finish"
       ]
@@ -279,7 +454,8 @@
       "match": "Approved: cover (The letter). Skip the rest of the reviews",
       "steps": [
         "cover-letter",
-        "start-round-2",
+        "submit-level",
+        "submit-levels",
         "build-round-2",
         "finish"
       ]
@@ -288,7 +464,8 @@
       "match": "Approved: cover (The round). Skip the rest of the reviews",
       "steps": [
         "cover-round",
-        "start-round-2",
+        "submit-level",
+        "submit-levels",
         "build-round-2",
         "finish"
       ]
@@ -296,7 +473,7 @@
     {
       "match": "Approved: first level. Skip the rest of the reviews",
       "steps": [
-        "start-round-2",
+        "submit-levels",
         "build-round-2",
         "finish"
       ]
@@ -304,16 +481,56 @@
     {
       "match": "Approved: levels. Skip the rest of the reviews",
       "steps": [
-        "start-round-2",
         "build-round-2",
         "finish"
       ]
     },
     {
       "match": "Skip the rest of the reviews",
+      "afterStage": "style",
       "steps": [
         "cover-default",
-        "start-round-2",
+        "submit-art",
+        "submit-title",
+        "submit-cover",
+        "submit-level",
+        "submit-levels",
+        "build-round-2",
+        "finish"
+      ]
+    },
+    {
+      "match": "Skip the rest of the reviews",
+      "afterStage": "art",
+      "steps": [
+        "cover-default",
+        "submit-title",
+        "submit-cover",
+        "submit-level",
+        "submit-levels",
+        "build-round-2",
+        "finish"
+      ]
+    },
+    {
+      "match": "Skip the rest of the reviews",
+      "afterStage": "title",
+      "steps": [
+        "cover-default",
+        "submit-cover",
+        "submit-level",
+        "submit-levels",
+        "build-round-2",
+        "finish"
+      ]
+    },
+    {
+      "match": "Skip the rest of the reviews",
+      "afterStage": "cover",
+      "steps": [
+        "cover-default",
+        "submit-level",
+        "submit-levels",
         "build-round-2",
         "finish"
       ]
@@ -501,6 +718,14 @@
         {
           "call": [
             {
+              "tool": "chromatic_rom_build",
+              "args": {}
+            }
+          ]
+        },
+        {
+          "call": [
+            {
               "tool": "chromatic_plan_review",
               "args": {
                 "stage": "title",
@@ -619,7 +844,6 @@
     {
       "match": "Approved: levels",
       "steps": [
-        "start-round-2",
         {
           "think": "Round 2 next.",
           "say": "Building round 2.",

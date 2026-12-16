@@ -80,7 +80,7 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
   useEffect(() => {
     setPick(null)
     setNotes({})
-  }, [shown])
+  }, [shown, found?.review, found?.key])
 
   useEffect(() => {
     if (target && !busy) {
@@ -143,7 +143,7 @@ export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing
           ready: !options.length || pick != null
         })
       : null,
-    sheet: jsx(PlanSheet, { plan }),
+    sheet: plan.mode === 'build' ? null : jsx(PlanSheet, { plan }),
     track: jsx(PlanTrack, { onWork: () => setWork(!work), plan, work }),
     quiet: !work,
     view

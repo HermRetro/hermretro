@@ -46,6 +46,42 @@ class ScriptModelTest(unittest.TestCase):
         self.assertEqual(script_model.next_step(messages, [SCRIPT])[0], {"say": script_model.UNMATCHED})
         self.assertEqual(script_model.next_step([*messages, {"role": "assistant", "content": "x"}], [SCRIPT])[0], {})
 
+    def test_brief_approval_resumes_the_matching_game(self):
+        scripts = script_model.state_files.scripts(script_model.state_files.read())
+        for idea, name in (
+            ("a frog delivers letters across a pond", "plan.json"),
+            ("a cozy workshop where a little robot fixes toys", "first-build.json"),
+        ):
+            messages = [{"role": "user", "content": idea}, {"role": "user", "content": "Approved: brief."}]
+            step, script = script_model.next_step(messages, scripts)
+            self.assertEqual(script, name)
+            self.assertEqual(step["call"][0]["tool"], "chromatic_project_create")
+
+    def test_skip_still_submits_the_remaining_stages(self):
+        scripts = script_model.state_files.scripts(script_model.state_files.read())
+        stages = ["style", "art", "title", "cover", "level", "levels", "build", "verify"]
+        for index, stage in enumerate(stages[:4]):
+            said = f"Approved: {stage}. Skip the rest of the reviews and build the game."
+            messages = [{"role": "user", "content": said}]
+            submitted = []
+            for _ in range(40):
+                step, script = script_model.next_step(messages, scripts)
+                self.assertEqual(script, "plan.json")
+                if not step.get("call"):
+                    break
+                submitted.extend(c["args"]["stage"] for c in step["call"] if c["tool"] == "chromatic_work_submit")
+                messages.append({"role": "assistant", "content": ""})
+            self.assertEqual(submitted, stages[index + 1 :])
+
+    def test_recording_comes_from_the_last_tool_reply(self):
+        recording = "a" * 32
+        messages = turn()
+        for role, value in (("tool", "b" * 32), ("tool", recording), ("system", "c" * 32)):
+            messages.append({"role": role, "content": json.dumps({"sessionId": value})})
+        script = {**SCRIPT, "steps": [{"say": "{RECORDING}"}]}
+        words, _, _ = self.streamed({"shows": "a state", "saved": True, "scripts": [script]}, messages)
+        self.assertEqual(words, recording)
+
     def test_names_fill_strings_at_any_depth(self):
         filled = script_model.fill(SCRIPT["steps"][0], {"GAMES": "/g"})
         self.assertEqual(filled["call"][0]["args"]["outputPath"], "/g/x.gbc")
@@ -78,9 +114,9 @@ class ScriptModelTest(unittest.TestCase):
         status, body = self.completion({"shows": "a state", "saved": True, "scripts": [refusal]})
         self.assertEqual((status, json.loads(body)["error"]["message"]), (402, "Out of credits."))
 
-    def streamed(self, state: dict) -> tuple[str, list, str]:
+    def streamed(self, state: dict, messages=None) -> tuple[str, list, str]:
         """The completion's words, tool calls and finish."""
-        status, body = self.completion(state)
+        status, body = self.completion(state, messages)
         events = [line[6:] for line in body.splitlines() if line.startswith("data: ")]
         chunks = [json.loads(event) for event in events[:-1]]
         self.assertEqual((status, events[-1]), (200, "[DONE]"))
@@ -88,7 +124,7 @@ class ScriptModelTest(unittest.TestCase):
         calls = [call for chunk in chunks for call in chunk["choices"][0]["delta"].get("tool_calls", [])]
         return words, calls, chunks[-1]["choices"][0]["finish_reason"]
 
-    def completion(self, state: dict) -> tuple[int, str]:
+    def completion(self, state: dict, messages=None) -> tuple[int, str]:
         """One completion of the turn, from a states folder holding ``state``: its HTTP status and body."""
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "t.json").write_text(json.dumps(state), encoding="utf-8")
@@ -99,7 +135,7 @@ class ScriptModelTest(unittest.TestCase):
                 server = script_model.Server(("127.0.0.1", 0), script_model.Handler)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
-                body = {"stream": True, "messages": turn(), "tools": [{"function": {"name": "tool_call"}}]}
+                body = {"stream": True, "messages": messages or turn(), "tools": [{"function": {"name": "tool_call"}}]}
                 request = urllib.request.Request(
                     f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions", data=json.dumps(body).encode()
                 )

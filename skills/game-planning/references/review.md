@@ -45,24 +45,9 @@ Each option is `{name, note, image}`: `note` one line on what sets it apart,
 `image` a PNG of up to 512 KB that is a file in the project or the frame file
 a tool result's `images` listed (a leading `MEDIA:` is accepted).
 
-- **Picking and approving.** For `style`, `title` and `cover` the user picks
-  one option and approves it; the other stages they approve as shown. The
-  approval arrives as their message, "Approved: style (Dusk).", naming the
-  stage and the option picked. Carry on with what they picked. "Skip the rest" approves every remaining stage at
-  once: build the game without further reviews.
-- **A message without an approval withdraws the review.** Make what it asks
-  and show the stage again, even when it only asked a question. A note left on assets in the `art` stage arrives as such a
-  message, naming the assets.
-- **While the user has not answered**, your questions or a shown stage, the
-  tools that change the game refuse (the file tools too), and the build report refuses until every
-  stage is approved. Never work around a refusal with another tool or by
-  writing project files yourself.
+Only the Build page can approve a review. A regular message withdraws the card. Address feedback
+and resubmit. Skip the rest removes the remaining pauses. Keep doing the work in the returned order.
+Use `chromatic_work_status` to recover the actual choices, tuning and current revision. Use the selected
+cover file with `chromatic_game_info`. A first-level demonstration is always an unfinished preview.
 
-Write each approval into the brief (stage, date, brief revision) and each
-change the user asked for into `DECISIONS.md`. The approved style is the
-brief's art direction; the approved first level's tuning is the tuning every
-other level uses.
-
-After the last stage, list what is left to build with
-`chromatic_plan_progress` (each task `done`, `now` or `next`), call it again
-as each task is done, build the rest in one go and deliver it as in the [workflow](../SKILL.md#workflow).
+For legacy planning sessions only, follow the conversation's instructions about `chromatic_plan_progress`.

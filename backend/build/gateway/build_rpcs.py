@@ -64,7 +64,10 @@ def rpc_build(ctx):
                     rest=params.get("rest") is True,
                     pick=params.get("pick"),
                 )
-                return {"ok": True, "stages": plan_stages.public({"stages": stages})}
+                return {
+                    "ok": True,
+                    "stages": plan_stages.public({"workflow" if "version" in stages else "stages": stages}),
+                }
             return {"ok": False, "code": "INVALID", "error": "Unknown action."}
         except (library.BindingError, plan_stages.StageError) as error:
             return {"ok": False, "code": error.code, "error": str(error)}

@@ -1,6 +1,9 @@
 """Build instructions shared by the studio prompt, per-game context and tool results."""
 
+from ..build import engines
+
 CHECKPOINT = (
+    "For an active first build follow chromatic_work_status instead of the general delivery steps. "
     "During an open review stage, follow only that stage and end with chromatic_plan_review without a build report. "
     "Otherwise a build is a checkpoint, not a hand-off: keep authoring until everything agreed for this build "
     "is in the game; "
@@ -22,34 +25,11 @@ AUTHOR_AND_DELIVER = (
     "author everything agreed using the project rules, building with chromatic_rom_build as you go "
     "(a build is a checkpoint, not a hand-off); once all of it is in, " + DELIVER
 )
-GAME_STEPS = (
-    "Follow the current stage first. During a review, stop at the question or review and wait for the user's "
-    "approval on the Build page. For a new game use hermretro:game-planning. For Build it, agree a list first. "
-    "In Plan first get the brief approved before creation and all stages approved before delivery. "
-    "Only an explicitly unattended run can decide its own plan without a user. For delivery, " + AUTHOR_AND_DELIVER
-)
 EDIT_GAME = "For an existing game, make the requested changes only, build and " + DELIVER
-GAME_RULES_END = (
-    "Run helper code from a script file, not python -c or a heredoc. When no tool can do what the game needs, tell "
-    "the user what is missing. hermretro owns LICENSE, .hermretro/ and game.json's id, gameVersion and rom. Do not "
-    "create or change skills unless the user asks."
-)
-GAME_RULES = (
-    "Use hermretro:game-development for this GB Studio game. "
-    "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools, never yourself, and "
-    "never open another game's project. Make art as PNG files and bring it and audio in with chromatic_asset_import; "
-    "never write under build/, and never build, export or playtest the game with other programs. " + GAME_RULES_END
-)
-# A game written in C (its project file is gbdk.json): its source is the agent's own to write.
-C_GAME_RULES = (
-    "This game is written in C. Use hermretro:c-game-development. Write src/ and gbdk.json directly and "
-    "build it only with chromatic_rom_build. On failure fix the first error in diagnostics (each a code and a suggestedAction). "
-    "Use chromatic_graphics_to_c for PNGs. Follow use for show_<name> and sprite load_<name>. "
-    "Play build/game.gbc and inspect variables with chromatic_emulator_inspect (symbol). "
-    "Never open another game's project, never write under build/ or compile or playtest with other programs. "
-    + GAME_RULES_END
-)
-KIND_RULES = {"gbdk": C_GAME_RULES, "gbstudio": GAME_RULES}
+KIND_STAGE_WORK = {key: engine.review for key, engine in engines.ENGINES.items()}
+KIND_RULES = {key: engine.rules for key, engine in engines.ENGINES.items()}
+GAME_RULES = KIND_RULES["gbstudio"]
+C_GAME_RULES = KIND_RULES["gbdk"]
 
 BUILD_REPORT_GUIDANCE = (
     "When you create a game or change its controls, verify each action in your playtest and keep the complete "
@@ -100,33 +80,8 @@ PLAN_BOUND = (
     "approval, use hermretro:game-planning to finish or revise it and wait for the user's explicit approval. "
     "Record that approval in the brief before starting the build. " + BUILD_THE_BRIEF + " Then " + DELIVER
 )
-STAGE_WORK = {
-    "brief": "ask what is still open with chromatic_plan_ask, or show the brief",
-    "style": "build one real scene of the game with the engine's tools, capture it from the running game in three "
-    "styles (a palette and tile treatment each) and pass the captures as options",
-    "art": "draw and import the real player, enemies, objects and tiles in the approved style; the page lists them",
-    "title": "build the title scene three ways with the approved art, capture each from the running game "
-    "and pass the captures as options",
-    "cover": "make three covers (160x144 PNG files, unlike the title screen) and pass them as options; set "
-    "the one they approve with chromatic_game_info",
-    "level": "build the first level with its final art and controls, playtest it, show it with "
-    "chromatic_present_game (unfinished: the first level's review) and pass its tuning",
-    "levels": "render a layout of every other level with chromatic_graphics_preview_scene and pass them as options (none when the game has one level)",
-}
-C_STAGE_WORK = {
-    **STAGE_WORK,
-    "style": "build one real screen of the game, capture it from the running game in three styles (a palette and "
-    "tile treatment each) and pass the captures as options",
-    "art": "draw the real player, enemies, objects and tiles in the approved style as PNG files under "
-    "assets/sprites/ and assets/backgrounds/, where the page lists them, and make them into C with "
-    "chromatic_graphics_to_c",
-    "title": "build the title screen three ways with the approved art, capture each from the running game "
-    "and pass the captures as options",
-    "levels": "capture every other level from the running game, or draw its map as a PNG, and pass them as options "
-    "(none when the game has one level)",
-}
-KIND_STAGE_WORK = {"gbdk": C_STAGE_WORK, "gbstudio": STAGE_WORK}
-
+STAGE_WORK = engines.ENGINES["gbstudio"].review
+C_STAGE_WORK = engines.ENGINES["gbdk"].review
 
 PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan into it first. "
 PLAN_BUILD = (
@@ -173,9 +128,11 @@ SYSTEM_PROMPT_SECTION = (
     "Follow the project kind in chat context. Keep that kind even when blocked. If unknown, inspect the project "
     "or clarify before authoring. Use one project per chat. Omit destinationPath unless the user names a folder. "
     "Load only the task's hermretro skill with skill_view, and again after a context compaction if still needed. "
-    + GAME_STEPS
-    + " For edits, change only what was requested and use the same delivery steps. "
-    "Nothing opens for the user after a build. After delivery reply in one or two short sentences. "
+    "For a new game use hermretro:game-planning. Follow the current assignment, recover it with "
+    "chromatic_work_status and wait whenever a review is shown. Only an explicitly unattended run can "
+    "decide its own plan without a user. Keep edits within scope. Outside an active first build, "
+    + AUTHOR_AND_DELIVER
+    + " Nothing opens for the user after a build. After delivery reply in one or two short sentences. "
     "Hardware tools stay off until enabled in Settings > Plugins > hermretro. Never act on a device without "
     "a specific user request and approval."
 )

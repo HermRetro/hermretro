@@ -115,6 +115,18 @@ await runScenarios([
         assert.ok(!view.node.querySelector('.cs-b-pm-review'))
       })
 
+      const work = { version: 1, mode: 'build', all: ['brief'], approved: ['brief'], building: true,
+        steps: ['brief', 'style', 'build', 'verify', 'deliver'], completed: ['brief', 'style', 'build', 'verify'] }
+      await act(async () => emit({ type: 'message.start', session_id: 'rt-frog', payload: { turn_id: 'delivery' } }))
+      await reply(session({ ...work, stage: 'deliver', tasks: [{ name: 'Anything', state: 'done' }] }))
+      check('a completed task list cannot mark an undelivered workflow ready', () => {
+        assert.ok(!find('.cs-b-pm-ready'))
+        assert.match(find('.cs-b-pm-jobs .now').textContent, /Deliver/)
+      })
+      await act(async () => emit({ type: 'message.start', session_id: 'rt-frog', payload: { turn_id: 'done' } }))
+      await reply(session({ ...work, stage: 'done', completed: work.steps }))
+      check('two accepted delivery calls make a game ready', () => assert.ok(find('.cs-b-pm-ready')))
+
       const before = calls.length
       scenario.games = game({ stages: null })
       await view.close()
@@ -142,7 +154,7 @@ await runScenarios([
       const art = (name, kind) => ({ name, kind, path: `/home/u/games/FrogPost/assets/${kind}/${name}.png`, modifiedAt: 1 })
       buildScenario({ selected: 'fff666fff666' })
       const sent = []
-      let plan = session({ shown: 'brief', cards: { brief } })
+      let plan = session({ version: 1, mode: 'build', stage: 'brief', all: ['brief'], shown: 'brief', cards: { brief } })
       const publish = () => { scenario.games = answered({ games: [frogPost({ session: { storedId: 'st-frog' }, stages: plan })], device: { hardwareEnabled: false, skipped: true } }) }
       publish()
       scenario.byMethod['session.resume'] = () => ({ session_id: 'rt-frog', running: false, messages: [
@@ -157,6 +169,12 @@ await runScenarios([
       await settle(50)
       const find = selector => view.node.querySelector(selector)
 
+      check('Build it offers one approval, without questions, extra reviews or a planning sheet', () => {
+        assert.deepEqual([...find('.cs-b-pm-track').children].map(step => step.textContent), ['Brief', 'Build'])
+        assert.equal(find('.cs-b-pm-track [aria-current="step"]').textContent, 'Brief')
+        assert.equal(find('.cs-b-pm-review').querySelectorAll('button').length, 1)
+        assert.ok(!find('.cs-b-pm-sheet'))
+      })
       check('the brief says what will be built and how it plays', () => {
         const card = find('.cs-b-pm-brief')
         assert.match(card.textContent, /Frog PostA frog carries letters across a pond\.How it playsHop between lily padsDeliver every letter before dusk/)

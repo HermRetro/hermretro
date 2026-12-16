@@ -8,7 +8,8 @@ from ... import runs
 from ... import player as player_server
 from ...hermes import host
 from ...hermes.declare import Tool
-from ...build import pipeline
+from ...build import pipeline, plan_stages
+from .delivery import authorize
 from .. import games as library
 from ...game import freshness, game_card, layout, layout_check, licence, organization, play
 from ...game import direct_play
@@ -97,13 +98,23 @@ def present_game_handler(args: dict, **kwargs) -> str:
         held = pipeline.gate("chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources)
         if held and not unfinished:
             return json.dumps(held)
+        accept, refused = authorize(
+            "chromatic_present_game", root, [conversation_id, session_id], unfinished=unfinished
+        )
+        if refused:
+            return refused
         shown_unfinished = None
-        if unfinished and (held or not fresh):
+        if unfinished and (held or not fresh or accept):
             shown_unfinished = {
                 "request": unfinished,
                 "notVerified": held["reasons"] if held else [],
                 **({"notCurrent": stale} if not fresh else {}),
             }
+            active = plan_stages.own(entry, host.profile_identity())
+            if fresh and active and active.get("version") == 1 and plan_stages.open_stage(active) == "level":
+                rom = pipeline.rom_state(Path(root), entry.get("lastBuild"), sources)
+                if not rom["problem"]:
+                    shown_unfinished.update(reviewRom=rom["sha256"], revision=active["revision"])
         # Every game reaches the user in the game layout, with its card: cover art, title, tagline, description,
         # genres.
         try:
@@ -145,11 +156,13 @@ def present_game_handler(args: dict, **kwargs) -> str:
         if runs.session_of([conversation_id, session_id]) is not None:
             # A benchmark run's game passed the same checks, and stays with its run: no library, shelf or player.
             return json.dumps({"ok": True, "recorded": True, "note": "The game is kept with this run."})
+        url = player_server.get_server(host.game_root).play_url(game.game_id(root), Path(root), direct=direct)
         presented = registry.present(root, chat=chat, note=note, unfinished=shown_unfinished)
         if presented is None:
             return tool_error(f"{root} is not an existing project folder.", "PROJECT_NOT_FOUND")
         record = presented["presentation"]
-        url = player_server.get_server(host.game_root).play_url(record["gameId"], Path(root), direct=direct)
+        if accept and (refused := accept()):
+            return refused
         return json.dumps(
             {
                 "ok": True,

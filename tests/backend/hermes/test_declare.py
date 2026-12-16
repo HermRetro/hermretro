@@ -159,6 +159,8 @@ TOOLS = [
     "chromatic_game_info",
     "chromatic_playtest",
     "chromatic_build_report",
+    "chromatic_work_status",
+    "chromatic_work_submit",
     "chromatic_plan_ask",
     "chromatic_plan_review",
     "chromatic_plan_progress",

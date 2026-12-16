@@ -51,7 +51,7 @@ def observe_call(
         # A chat that belongs to no game becomes the conversation of the game it makes or brings into the
         # library, in the same step that registers it (the broker's guard_selection lets such a chat open only
         # projects the library did not have; one that lost the race to another chat is refused by the broker).
-        claim = (profile, conversation_id, tuple(sessions_seen)) if conversation_id else None
+        claim = (profile, conversation_id, tuple(sessions_seen), tool != "project_select") if conversation_id else None
         entry = registry.upsert(root, chat=chat if owns else None, claim=claim)
         if entry is not None and tool != "project_select":
             # Every game gets its card file when it is made; the agent fills it in before presenting.
@@ -60,11 +60,6 @@ def observe_call(
                 layout.ensure(Path(root))  # and the rest of the game layout
             except OSError:
                 pass
-        if entry is not None and conversation_id and tool != "project_select":
-            # A New Game conversation becomes its game's when it creates the project. Selecting an
-            # existing game (to look at it) does not make it this conversation's game.
-            claimed = registry.claim_pending(entry["id"], profile, [conversation_id, *sessions_seen])
-            return claimed or entry
         return entry
     if tool == "rom_build":
         root = lane_root or structured.get("projectRoot")

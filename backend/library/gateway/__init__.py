@@ -2,6 +2,7 @@
 
 from . import announce, delete_rpcs, deletion, game_workers, jobs
 from .deletion import DeleteError
+from .delivery import authorize
 from .hooks import game_context
 from .jobs import InstallError, JobError
 from .studio_rpcs import (
@@ -21,6 +22,7 @@ __all__ = [
     "InstallError",
     "JobError",
     "announce",
+    "authorize",
     "answered",
     "answered_with_ctx",
     "bad",

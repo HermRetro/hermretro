@@ -93,7 +93,15 @@ def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
     plan = plan_checks.read_plan(Path(root))
     if plan is None:
         return None
-    state = playtest.read(Path(root))
+    return assess(plan, playtest.read(Path(root)), rom_sha256, shown)[0]
+
+
+def assess(plan, state, rom_sha256, shown, *, since=0):
+    """Use the same playtest snapshot for the gate and the replay identity retained by first builds."""
+    # A replacement brief invalidates earlier evidence, even when the ROM is identical.
+    if since:
+        for group, stamp in (("results", "ranAt"), ("verified", "at")):
+            state[group] = {key: row for key, row in state[group].items() if (row.get(stamp) or 0) >= since}
     cover = playtest.coverage(plan, state)
     results = playtest.current(plan, state, rom_sha256)
     shown = {plan_checks.check_key(identifier) for identifier in shown} | playtest.verified(plan, state, rom_sha256)
@@ -109,7 +117,7 @@ def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
     checks.update(
         unbound=cover["unbound"], stale=cover["stale"], finish=finish, finishUnbound=waiting and FINISH_KEY not in shown
     )
-    return checks
+    return checks, results
 
 
 def state(root: Path, last_build: dict | None, shown=(), sources: str | None = None) -> dict:

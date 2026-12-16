@@ -108,7 +108,7 @@ class Registry:
         only_if_missing: bool = False,
         claim: tuple | None = None,
     ) -> dict | None:
-        """Add or refresh a game. ``claim`` is ``(profile, conversation id, sessions seen)``: in the same locked step,
+        """Add or refresh a game. ``claim`` is ``(profile, conversation id, sessions seen, created)``: in the same locked step,
         a chat that belongs to no game becomes this game's conversation if it has none (``bindings.claim_in``), so no
         reader ever sees the game registered without the chat that brought it in."""
         real = Path(os.path.realpath(root))

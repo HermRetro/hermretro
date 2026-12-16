@@ -1,4 +1,5 @@
 import { Codicon, jsx, jsxs } from '#sdk'
+import { STAGE_NAMES } from './plan-view.js'
 import { Slot } from '#core/slots.js'
 import { Cartridge } from '#areas/games/index.js'
 import { canPlayInBuild } from '#pages/build/player/play-card.js'
@@ -36,10 +37,17 @@ function Ready({ ctx, game, hardwareOn, onPlay }) {
 }
 
 export function BuildProgress({ plan, chat, busy, ctx, game, hardwareOn, onPlay }) {
-  const tasks = plan.tasks
+  const tasks = plan.version === 1
+    ? plan.steps.filter(id => !plan.approved.includes(id)).map(id => ({
+        name: STAGE_NAMES[id],
+        state: plan.completed.includes(id) ? 'done' : plan.stage === id ? 'now' : 'next'
+      }))
+    : plan.tasks
   const done = tasks.filter(task => task.state === 'done').length
 
-  if (!busy && game && tasks.length && done === tasks.length) {
+  const ready = plan.version === 1 ? plan.stage === 'done' : tasks.length && done === tasks.length
+
+  if (!busy && game && ready) {
     return jsx(Ready, { ctx, game, hardwareOn, onPlay })
   }
 

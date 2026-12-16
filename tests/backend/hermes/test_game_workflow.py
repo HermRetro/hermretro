@@ -36,9 +36,8 @@ def in_order(test, text):
 class OneWorkflow(unittest.TestCase):
     def test_the_steps_are_in_order_wherever_they_are_said(self):
         for step in ORDER:
-            self.assertIn(step, workflow.GAME_STEPS)
+            self.assertIn(step, workflow.SYSTEM_PROMPT_SECTION)
         for name in (
-            "GAME_STEPS",
             "SYSTEM_PROMPT_SECTION",
             "BUILD_START",
             "BUILD_CONTINUE",
@@ -53,7 +52,7 @@ class OneWorkflow(unittest.TestCase):
                 in_order(self, text)
 
     def test_delivery_scopes_edits_and_preserves_existing_finish_obligations(self):
-        for text in (workflow.EDIT_GAME, workflow.SYSTEM_PROMPT_SECTION, workflow.DELIVER):
+        for text in (workflow.EDIT_GAME, workflow.DELIVER, workflow.SYSTEM_PROMPT_SECTION):
             self.assertIn("For small edits, check the change and one nearby regression risk", text)
             self.assertIn("For new games or mechanic changes, test controls, visuals, mechanics and recovery", text)
             self.assertIn("Prove completion only on request or for an open F1", text)
@@ -68,7 +67,8 @@ class OneWorkflow(unittest.TestCase):
     def test_the_prompt_section_carries_the_steps_and_the_rules_within_its_limit(self):
         section = workflow.SYSTEM_PROMPT_SECTION
         self.assertLessEqual(len(section), 2000)
-        self.assertIn(workflow.GAME_STEPS, section)
+        self.assertIn("chromatic_work_status", section)
+        self.assertIn("Outside an active first build, " + workflow.AUTHOR_AND_DELIVER, section)
         self.assertIn("Keep that kind even when blocked", section)
         for rules in workflow.KIND_RULES.values():
             self.assertNotIn(rules, section)
@@ -138,7 +138,7 @@ class OneWorkflow(unittest.TestCase):
                 self.assertIn(workflow.PLAN_BUILD, self.context("pending", approved, first=first))
 
     def test_a_build_is_a_checkpoint_until_everything_agreed_is_in(self):
-        self.assertIn("a build is a checkpoint, not a hand-off", workflow.GAME_STEPS)
+        self.assertIn("a build is a checkpoint, not a hand-off", workflow.SYSTEM_PROMPT_SECTION)
         built = {
             "ok": True,
             "result": {"content": [], "structuredContent": {"success": True}},

@@ -34,6 +34,66 @@
         {
           "call": [
             {
+              "tool": "chromatic_emulator_run",
+              "args": {
+                "restart": true,
+                "romPath": "build/game.gbc",
+                "recording": {}
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_emulator_step",
+              "args": {
+                "inputs": [
+                  {
+                    "buttons": [
+                      "right"
+                    ],
+                    "frames": 32
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_emulator_recording",
+              "args": {
+                "action": "stop",
+                "outcome": "passed"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_playtest",
+              "args": {
+                "action": "bind",
+                "check": "T1",
+                "recording": "{RECORDING}"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_playtest",
+              "args": {}
+            }
+          ]
+        },
+        {
+          "call": [
+            {
               "tool": "chromatic_build_report",
               "args": {
                 "title": "A brighter robot",
@@ -51,6 +111,13 @@
                 "suggestions": [
                   "A bit darker",
                   "Blue instead"
+                ],
+                "checks": [
+                  {
+                    "id": "T1",
+                    "text": "Start and walk right.",
+                    "result": "passed"
+                  }
                 ]
               }
             },

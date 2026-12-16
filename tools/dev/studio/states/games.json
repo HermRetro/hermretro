@@ -6,12 +6,21 @@
     "go games",
     "click New game",
     "say Make a diver who lights lanterns on a reef. --timeout 900",
+    "wait Approve",
+    "click Approve",
+    "wait on the shelf --timeout 900",
     "go games",
     "click New game",
     "say Make a snail that delivers letters through a mossy garden. --timeout 900",
+    "wait Approve",
+    "click Approve",
+    "wait It has no build yet --timeout 900",
     "go games",
     "click New game",
     "say Make a comet that drifts between three moons. --timeout 900",
+    "wait Approve",
+    "click Approve",
+    "wait on the shelf --timeout 900",
     "go games",
     "wait Play Tinker Shop",
     "wait Play Lantern Reef",
@@ -21,6 +30,103 @@
   "scripts": [
     {
       "match": "a diver who lights lanterns on a reef",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "brief",
+                "brief": {
+                  "title": "Lantern Reef",
+                  "summary": "A diver swims a small reef and lights its lanterns one by one.",
+                  "plays": [
+                    "Start and walk right."
+                  ],
+                  "controls": [
+                    {
+                      "action": "Walk",
+                      "button": "D-pad"
+                    }
+                  ],
+                  "otherLevels": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "say": "Here is the brief."
+        }
+      ]
+    },
+    {
+      "match": "a snail that delivers letters through a mossy garden",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "brief",
+                "brief": {
+                  "title": "Moss Courier",
+                  "summary": "A snail carries letters across a garden of moss and puddles.",
+                  "plays": [
+                    "Start and walk right."
+                  ],
+                  "controls": [
+                    {
+                      "action": "Walk",
+                      "button": "D-pad"
+                    }
+                  ],
+                  "otherLevels": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "say": "Here is the brief."
+        }
+      ]
+    },
+    {
+      "match": "a comet that drifts between three moons",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "brief",
+                "brief": {
+                  "title": "Comet Drift",
+                  "summary": "A comet swings past three moons and picks up the dust each one leaves.",
+                  "plays": [
+                    "Start and walk right."
+                  ],
+                  "controls": [
+                    {
+                      "action": "Walk",
+                      "button": "D-pad"
+                    }
+                  ],
+                  "otherLevels": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "say": "Here is the brief."
+        }
+      ]
+    },
+    {
+      "match": "Approved: brief.",
+      "after": "a diver who lights lanterns on a reef",
       "steps": [
         {
           "say": "Starting Lantern Reef from the starter.",
@@ -70,7 +176,8 @@
       ]
     },
     {
-      "match": "a snail that delivers letters through a mossy garden",
+      "match": "Approved: brief.",
+      "after": "a snail that delivers letters through a mossy garden",
       "steps": [
         {
           "say": "Starting Moss Courier from the starter.",
@@ -112,7 +219,8 @@
       ]
     },
     {
-      "match": "a comet that drifts between three moons",
+      "match": "Approved: brief.",
+      "after": "a comet that drifts between three moons",
       "steps": [
         {
           "say": "Starting Comet Drift from the starter.",

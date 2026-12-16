@@ -6,7 +6,7 @@ from pathlib import Path
 from ...hermes import host
 from ...hermes.declare import Tool
 from ...library import bindings
-from .. import plan_stages
+from .. import plan_stages, work, workflow
 from . import plan_cards
 from ...hermes.tool_args import tool_error
 
@@ -75,7 +75,7 @@ _OPTION = {
 PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
-        "Hand the current review stage of a Plan first game to the user. The Build page shows the stage from this "
+        "Hand the brief for either mode or a Plan first review to the user. The Build page shows the stage from this "
         "call's arguments and asks them to approve it; the tools that change the game wait until they answer, so end "
         "your turn after this call. brief takes brief; style, title and cover take options (three for the user "
         "to pick from); levels takes options (one per other level, none when there is none); level takes tuning; art takes nothing (the page "
@@ -98,6 +98,7 @@ PLAN_REVIEW_TOOL = {
                         "maxLength": 600,
                         "description": "What will be built, in 2-3 sentences.",
                     },
+                    "otherLevels": {"type": "boolean", "description": "False for endless or single-level games."},
                     "plays": {
                         "type": "array",
                         "maxItems": 8,
@@ -162,7 +163,7 @@ PLAN_REVIEW_TOOL = {
 PLAN_PROGRESS_TOOL = {
     "name": "chromatic_plan_progress",
     "description": (
-        "List what is left to build in a Plan first game once every stage is approved, and how far each task is. "
+        "For legacy Plan first chats only. New builds use chromatic_work_submit. "
         "The Build page shows the list while you work. Call it when the build starts and again as each task is done."
     ),
     "parameters": {
@@ -189,10 +190,10 @@ PLAN_PROGRESS_TOOL = {
 }
 
 NEXT_STEPS = {
-    "NO_PLAN": "Carry on without it: this conversation is not a Plan first game being planned.",
-    "NO_STAGE": "Carry on: every stage is approved.",
+    "NO_PLAN": "Follow the current chat context. Only an active first build takes assignments.",
+    "NO_STAGE": "Wait for a pending answer or read chromatic_work_status for the current assignment.",
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
-    "NOT_BUILDING": "Show the current stage with chromatic_plan_review first.",
+    "NOT_BUILDING": "Use chromatic_work_status for new builds. Only older sessions take a task list.",
     "INVALID": "Send the call again with the arguments its schema describes.",
 }
 WAIT = "End your turn now and wait for the user."
@@ -214,7 +215,11 @@ def _handler(name: str, act):
             try:
                 return json.dumps({"ok": True, **act(registry, bindings.plan_in(profile, ids=ids), args, root)})
             except plan_stages.StageError as refused:
-                return tool_error(str(refused), refused.code, NEXT_STEPS[refused.code])
+                return tool_error(
+                    str(refused),
+                    refused.code,
+                    NEXT_STEPS.get(refused.code, "Read chromatic_work_status and follow nextStep."),
+                )
         except Exception as error:
             logger.exception("%s failed", name)
             return tool_error(f"hermretro adapter error: {type(error).__name__}: {error}", "ADAPTER_ERROR")
@@ -229,20 +234,76 @@ def _ask(registry, find, args, _root) -> dict:
 
 def _review(registry, find, args, root) -> dict:
     stage = args.get("stage")
-    plan_stages.expect(registry, find, stage)
+    expected = plan_stages.expect(registry, find, stage)
+    work.output(expected, stage, review=True)
     card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
-    return {"stage": plan_stages.show(registry, find, stage, card, args.get("plan"))["shown"], "nextStep": WAIT}
+    return {
+        "stage": plan_stages.show(registry, find, stage, card, args.get("plan"), expected)["shown"],
+        "nextStep": WAIT,
+    }
 
 
 def _progress(registry, find, args, _root) -> dict:
     return {"tasks": len(plan_stages.progress(registry, find, args.get("tasks"))["tasks"])}
 
 
+WORK_STATUS_TOOL = {
+    "name": "chromatic_work_status",
+    "description": "Recover the active first build, approved requirements, choices, receipts and next assignment. "
+    "Rechecks delivery evidence and reopens verification when it changed.",
+    "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+}
+
+WORK_SUBMIT_TOOL = {
+    "name": "chromatic_work_submit",
+    "description": "Submit the current automatic stage of a first build and continue with nextStep. "
+    "For verify, link each approved requirement to its passing checks. Only the user approves reviews.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "stage": {
+                "type": "string",
+                "enum": [name for name in workflow.BY_NAME if name not in ("brief", "deliver")],
+            },
+            "revision": {"type": "integer", "minimum": 1},
+            "summary": {"type": "string", "minLength": 1, "maxLength": 300},
+            "coverage": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "requirement": {"type": "string"},
+                        "checks": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"}},
+                    },
+                    "required": ["requirement", "checks"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["stage", "revision", "summary"],
+        "additionalProperties": False,
+    },
+}
+
+
+def _status(registry, find, _args, _root):
+    return work.status(registry, find)
+
+
+def _submit(registry, find, args, _root):
+    return work.submit(registry, find, args)
+
+
+work_status_handler = _handler("chromatic_work_status", _status)
+work_submit_handler = _handler("chromatic_work_submit", _submit)
 plan_ask_handler = _handler("chromatic_plan_ask", _ask)
 plan_review_handler = _handler("chromatic_plan_review", _review)
 plan_progress_handler = _handler("chromatic_plan_progress", _progress)
 
 TOOLS = (
+    Tool(WORK_STATUS_TOOL, work_status_handler, step_words=None),
+    Tool(WORK_SUBMIT_TOOL, work_submit_handler, step_words=None),
     Tool(PLAN_ASK_TOOL, plan_ask_handler, step_words=None),
     Tool(PLAN_REVIEW_TOOL, plan_review_handler, step_words=None),
     Tool(PLAN_PROGRESS_TOOL, plan_progress_handler, step_words=None),

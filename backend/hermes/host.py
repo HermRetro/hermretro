@@ -320,7 +320,11 @@ def _build_extra(response: dict, args: dict, conversation_id: str, session_id: s
         root = structured.get("projectRoot") or chat_project(conversation_id, session_id)
         built = game.project.built_rom_sha256(structured)
         left = build.pipeline.after_build(Path(root), args, built) if isinstance(root, str) and root else None
-        return {"testPlan": left} if left else None
+        extra = {"testPlan": left} if left else {}
+        plan = build.plan_stages.own(bound_game(conversation_id, session_id), profile_identity())
+        if plan and plan.get("version") == 1 and not plan["closed"]:
+            extra["nextStep"] = build.workflow.assignment(plan)
+        return extra or None
     except Exception:
         logger.debug("hermretro: could not read the test plan after a build", exc_info=True)
         return None

@@ -8,7 +8,7 @@ import stat
 from pathlib import Path
 
 from ... import game
-from .. import plan_stages
+from .. import plan_stages, workflow
 from ...system.safe_io import atomic_write_bytes, read_nofollow
 
 MAX_IMAGE_BYTES = 512 * 1024
@@ -122,6 +122,10 @@ def detail(bound) -> dict | None:
         return None
     plan = plan_stages.state(bound)
     cards = {stage: _shown_card(found) for stage, found in plan["cards"].items() if isinstance(found, dict)}
+    if "version" in plan:
+        shown["requirements"] = plan["requirements"]
+        shown["steps"] = workflow.sequence(plan)
+        shown["completed"] = list(plan["completed"])
     return {**shown, "sheet": plan["sheet"], "cards": cards, "picked": plan["picked"], "tasks": plan["tasks"]}
 
 

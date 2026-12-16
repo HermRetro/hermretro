@@ -11,7 +11,7 @@ from ...hermes.declare import Tool
 from ...game import game_id
 from .. import finish_run, pipeline, plan_checks, playtest, recordings
 from .report_plan import plan_problems, playtest_problems
-from ...library.gateway import announce
+from ...library.gateway import announce, authorize
 from ...hermes.tool_args import other_game_refusal, tool_error
 
 logger = host.logger
@@ -372,7 +372,7 @@ def _held(root: Path | None, shown: dict[str, str]) -> dict | None:
     return pipeline.gate("chromatic_build_report", root, (entry or {}).get("lastBuild"), list(shown))
 
 
-def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
+def _checked_report(args: dict, root: Path | None, problems: list[str], ids=()) -> str:
     """The report as ``chromatic_build_report`` answers it, checked against the game ``root`` (None: no game)."""
     report: dict = {}
     for key in ("title", "summary"):
@@ -475,6 +475,19 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
                 "nextStep": "Fix every listed problem and call chromatic_build_report again with the whole report.",
             }
         )
+    accept, refused = authorize(
+        "chromatic_build_report",
+        root,
+        ids,
+        unfinished=unfinished,
+        shown=shown,
+        checks=report["checks"],
+        finish=report["finishRun"],
+    )
+    if refused:
+        return refused
+    if accept and unfinished:
+        report[pipeline.OVERRIDE] = unfinished
     if root is not None:
         plan = plan_checks.read_plan(root) if shown else None
         rom_sha256 = finish_run.current_rom(root)[1] if plan is not None else None
@@ -485,6 +498,8 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
         game=game_id(root) if root else None,
         assets=[change["asset"] for change in report["changes"] if change.get("asset")],
     )
+    if accept and (refused := accept()):
+        return refused
     answer = {
         "ok": True,
         "report": report,
@@ -553,7 +568,7 @@ def build_report_handler(args: dict, **kwargs) -> str:
             if refused:
                 return refused
         with recordings.lock(root) if root is not None else nullcontext():
-            return _checked_report(args, root, problems)
+            return _checked_report(args, root, problems, ids)
     except Exception as error:  # a handler must never raise
         logger.exception("chromatic_build_report failed")
         return tool_error(f"hermretro adapter error: {type(error).__name__}: {error}", "ADAPTER_ERROR")

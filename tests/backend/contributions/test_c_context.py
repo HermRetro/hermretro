@@ -5,6 +5,7 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.hermes import workflow
+from backend.build import engines
 from backend.contributions import hooks as contributions_hooks
 from tests.support import make_c_game, make_project
 
@@ -46,7 +47,7 @@ class CGameContext(unittest.TestCase):
             "never write under build/",
             "other programs",
             "hermretro:c-game-development",
-            workflow.GAME_RULES_END,
+            engines.GAME_RULES_END,
         ):
             self.assertIn(rule, workflow.C_GAME_RULES)
         self.assertNotIn(workflow.C_GAME_RULES, workflow.SYSTEM_PROMPT_SECTION)
