@@ -476,7 +476,13 @@ def _checked_report(args: dict, root: Path | None, problems: list[str], ids=()) 
             }
         )
     accept, refused = authorize(
-        "chromatic_build_report", root, ids, unfinished=unfinished, shown=shown, checks=report["checks"]
+        "chromatic_build_report",
+        root,
+        ids,
+        unfinished=unfinished,
+        shown=shown,
+        checks=report["checks"],
+        finish=report["finishRun"],
     )
     if refused:
         return refused

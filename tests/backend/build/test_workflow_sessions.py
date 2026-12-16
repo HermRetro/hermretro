@@ -136,6 +136,16 @@ class Workflow(unittest.TestCase):
 
 
 class Start(Workflow):
+    def test_first_turn_and_recovered_brief_give_the_same_assignment(self):
+        for mode, engine in self.matrix():
+            with self.subTest(mode=mode, engine=engine):
+                chat = self.start(mode, engine)
+                first = self.turn(chat, first=True)
+                task = self.call(stage_tools.work_status_handler, chat, {})["nextStep"]
+                self.assertIn(task, first)
+                self.assertEqual("chromatic_plan_ask" in first, mode == "plan")
+                self.assertEqual("Decide open details" in first, mode == "build")
+
     def test_every_new_game_starts_a_version_1_session_at_the_brief(self):
         for mode, engine in self.matrix():
             with self.subTest(mode=mode, engine=engine):

@@ -410,6 +410,44 @@ class Deliver(Delivery):
         self.assertDelivered(self.present())
         self.assertEqual(self.stage(), "done")
 
+    def test_reverification_cannot_drop_the_new_requirements_check(self):
+        self.to_deliver()
+        self.revise_and_rebuild()
+        plan = self.root / "docs/game/TEST-PLAN.md"
+        plan.write_text(plan.read_text() + "| T2 | collect three stars | not run |\n")
+        _, problems = playtest.bind_many(
+            self.root, FakeEngine(), "artifacts/playtests/t1", [{"check": "T2"}], named=False
+        )
+        self.assertFalse(problems)
+        engine = FakeEngine(emulator_replay=[replayed(rom=self.sha), replayed(rom=self.sha)])
+        self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
+
+        def verify(key):
+            return self.submit(
+                "verify", revision=2, summary="Rechecked.", coverage=[*COVERAGE, {"requirement": "R3", "checks": [key]}]
+            )
+
+        result = verify("T2")
+        self.assertTrue(result["ok"], result)
+        playtest.unbind(self.root, "T2")
+        self.assertEqual(self.stage(), "verify")
+        self.assertEqual(verify("T1")["code"], "COVERAGE")
+
+    def test_revised_report_cannot_include_an_old_standalone_run(self):
+        self.to_deliver()
+        self.revise_and_rebuild(add=False)
+        self.replay()
+        self.assertTrue(self.submit("verify", revision=2, summary="Replayed.", coverage=COVERAGE)["ok"])
+        run = write_recording(
+            self.root / "artifacts/playtests/old",
+            outcome="passed",
+            rom=(self.root / "build/game.gbc").read_bytes(),
+            createdAt="2001-04-01T00:00:00+00:00",
+        )
+        self.assertEqual(self.report(finishRun=str(run))["code"], "STALE")
+        self.assertEqual(self.report(finishRun=str(run), unfinished=UNFINISHED)["code"], "STALE")
+        self.assertEqual(self.status()["receipts"], [])
+
     def test_controls_are_required_for_build_and_delivery(self):
         self.start()
         self.approve_brief()
@@ -487,7 +525,7 @@ class Deliver(Delivery):
         image.write_bytes(original)
         self.assertTrue(self.submit("art", summary="Original art.")["ok"])
 
-    def test_finish_recording_in_the_report_unlocks_presentation(self):
+    def report_finish_run(self):
         self.to_verify()
         plan = self.root / "docs/game/TEST-PLAN.md"
         plan.write_text(plan.read_text() + "| F1 | deliver the last package | not run |\n")
@@ -509,8 +547,29 @@ class Deliver(Delivery):
         ]
         self.assertDelivered(self.report(checks=checks, finishRun=str(run)))
         self.assertEqual(self.status()["receipts"], ["chromatic_build_report"])
+        return coverage
+
+    def test_finish_recording_in_the_report_unlocks_presentation(self):
+        self.report_finish_run()
         self.assertDelivered(self.present())
         self.assertEqual(self.stage(), "done")
+
+    def test_binding_after_a_deferred_report_reopens_verification(self):
+        coverage = self.report_finish_run()
+        write_recording(
+            self.root / "artifacts/playtests/second",
+            session="c" * 32,
+            outcome="passed",
+            rom=(self.root / "build/game.gbc").read_bytes(),
+        )
+        _, problems = playtest.bind_many(
+            self.root, FakeEngine(), "artifacts/playtests/second", [{"check": "F1"}], named=False
+        )
+        self.assertFalse(problems)
+        self.assertFalse(self.present()["ok"])
+        self.assertEqual(self.stage(), "verify")
+        self.assertEqual(self.status()["receipts"], [])
+        self.assertEqual(self.submit("verify", summary="Old evidence.", coverage=coverage)["code"], "PLAYTEST_FIRST")
 
     def test_level_review_requires_an_unfinished_preview_of_this_rom(self):
         self.start()

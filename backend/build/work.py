@@ -131,9 +131,13 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
     plan = _active(bound)
     if not tests or not tests.checks:
         raise StageError("COVERAGE", "Add the required checks to docs/game/TEST-PLAN.md.")
-    checks, results = pipeline.assess(
-        tests, playtest.read(root), stamp["rom"], shown, since=int(plan.get("revisedAt", 0) * 1000)
-    )
+    state = playtest.read(root)
+    checks, results = pipeline.assess(tests, state, stamp["rom"], shown, since=int(plan.get("revisedAt", 0) * 1000))
+    # An earlier report cannot stand in for a newly bound replay that has never run.
+    bound_checks = {plan_checks.check_key(key) for key in playtest.coverage(tests, state)["bound"]}
+    unplayed = bound_checks - results.keys()
+    if unplayed:
+        raise StageError("PLAYTEST_FIRST", "Replay the current bindings: " + ", ".join(sorted(unplayed)))
     passed = {plan_checks.check_key(key) for group in ("passed", "sampled", "verified") for key in checks[group]}
     # Only errors and F1 can be resolved by a report's own recording. Hold delivery until it arrives.
     deferred = {plan_checks.check_key(key) for key in checks["error"]}
@@ -145,15 +149,20 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
         names = sorted(missing | set(checks["failed"] + checks["notRun"]) | deferred)
         raise StageError("PLAYTEST_FIRST", "Bind and pass these checks on this ROM: " + ", ".join(names))
     definitions = {key: hashlib.sha256(words.encode()).hexdigest() for key, words in tests.definitions.items()}
-    previous = plan.get("verifiedScope")
-    if previous and previous["revision"] < plan["revision"]:
+    previous = plan.get("previousScope")
+    if previous:
         prior = set(previous["checks"])
         for name in coverage.keys() - set(previous["requirements"]):
             if all(definitions.get(key) in prior for key in coverage[name]):
                 raise StageError("COVERAGE", f"Add or revise a check for {name} and replay it on the current ROM.")
     # A report can supply evidence for an error or an unbound F1 without changing the underlying replay.
     replays = {
-        key: {field: result.get(field) for field in ("revision", "result", "ranAt")} for key, result in results.items()
+        key: {
+            "binding": (state["bindings"].get(key) or {}).get("revision"),
+            "result": results.get(key, {}).get("result"),
+            "ranAt": results.get(key, {}).get("ranAt"),
+        }
+        for key in definitions
     }
     return {**stamp, "definitions": definitions, "coverage": coverage, "replays": replays}, bool(deferred)
 
@@ -217,14 +226,17 @@ def submit(registry, find, args):
     return workflow.details(_save(registry, find, bound, advance))
 
 
-def delivery(bound, tool, *, unfinished=None, shown=(), checks=None):
+def delivery(bound, tool, *, unfinished=None, shown=(), checks=None, finish=None):
     """Authorize a first delivery. Return its immutable identity for the post-success receipt."""
     plan = _active(bound)
     if plan["held"] or workflow.current(plan) == "brief":
         raise StageError("WRONG_STAGE", "Wait for the user's approval first.")
-    if shown and plan.get("revisedAt"):
+    if (shown or finish) and plan.get("revisedAt"):
         # The report's own timestamp says nothing about when its evidence was recorded.
-        for key, path in shown.items():
+        recordings = dict(shown)
+        if finish:
+            recordings["finishRun"] = finish["recordingPath"]
+        for key, path in recordings.items():
             _, manifest, _ = finish_run.find_recording(Path(bound["projectRoot"]), path)
             try:
                 created = datetime.fromisoformat((manifest or {}).get("createdAt", ""))

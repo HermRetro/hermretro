@@ -115,6 +115,9 @@ def approve(plan: dict, stage: str, rest: bool) -> None:
             requirements[previous[line]] = line
         if plan["revision"]:
             plan["revisedAt"] = time.time()
+            # Verification retries replace the latest result, never the baseline for this revision.
+            if "verifiedScope" in plan:
+                plan["previousScope"] = plan["verifiedScope"]
         plan.update(brief=brief, revision=plan["revision"] + 1, requirements=requirements)
         plan["history"].append({"revision": plan["revision"], "brief": brief, "requirements": requirements})
         plan.update(approved=[], completed={}, picked={}, cards={"brief": brief}, receipts=[], tasks=[], skipped=[])
