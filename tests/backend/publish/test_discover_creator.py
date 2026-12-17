@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import os
 from unittest import mock
 
 from backend.game import file_sha256, release
@@ -17,7 +18,9 @@ class DiscoverPublish(PublishBase):
         super().setUp()
         self.github_repo()
         self.enterContext(mock.patch("backend.hermes.host.serves_studio", return_value=True))
-        self.rpc = share_rpcs.rpc_game_share(None)
+        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
+        self.settings = {"flag_discover": True}
+        self.rpc = share_rpcs.rpc_game_share(mock.Mock(get_config=self.settings.get))
         self.report = {
             "ok": True,
             "title": "Space Game",
@@ -62,6 +65,37 @@ class DiscoverPublish(PublishBase):
         self.assertEqual({item["path"]: item["sha256"] for item in checked["manifest"]}, record["files"])
         self.assertFalse(release.unpublished_changes(self.root))
         return record
+
+    def test_disabled_blocks_creator_actions_before_reading_a_game_or_contacting_github(self):
+        self.settings["flag_discover"] = False
+        with mock.patch.object(share_rpcs, "game_root") as read:
+            for action in ("Check", "Submit", "Status", "Withdraw"):
+                self.assertEqual(self.creator(action)["code"], "FLAG_OFF")
+            self.assertEqual(self.review()["code"], "FLAG_OFF")
+            read.assert_not_called()
+        self.assertFalse(self.api.writes)
+        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
+            self.assertEqual(self.creator("Check"), self.report)
+
+    def test_disabled_refuses_a_stale_listing_review_even_without_submit(self):
+        reviews = [self.review()["review"] for _ in range(2)]
+        self.settings["flag_discover"] = False
+        for index, key in enumerate(reviews):
+            result = self.rpc(
+                {
+                    **self.params,
+                    "action": "confirm",
+                    "review": key,
+                    "requestId": "review123" + str(index),
+                    "submit": bool(index),
+                }
+            )
+            self.assertEqual(result.get("code"), "FLAG_OFF", result)
+        self.assertFalse(self.api.writes)
+        self.assertEqual(self.refs(), {})
+        plain = self.rpc({**self.params, "action": "review", "changes": "First."})
+        self.assertTrue(plain["ok"], plain)
+        self.assertIn("review", plain)
 
     def test_only_reviewed_files_are_uploaded_and_listing_only_edits_can_ship(self):
         self.assertEqual(self.creator("Check"), self.report)
@@ -289,6 +323,41 @@ class DiscoverPublish(PublishBase):
         self.assertEqual(rejected["feedback"], "Rejected: Invalid assets.")
         self.assertFalse(self.creator("Withdraw", number=2)["ok"])
 
+    def test_first_contributor_waits_for_the_current_workflow_without_another_push(self):
+        self.upload()
+        self.creator("Submit", rights=True)
+        writes = self.api.writes.copy()
+        self.api.workflow = {"status": "completed", "conclusion": "action_required"}
+        self.assertEqual(self.creator("Status")["status"], "awaitingApproval")
+        self.assertEqual(self.creator("Submit", rights=True)["status"], "awaitingApproval")
+        self.assertEqual(self.api.writes, writes)
+        self.api.workflow = {"status": "in_progress", "conclusion": None}
+        self.assertEqual(self.creator("Status")["status"], "checking")
+        for foreign in (
+            {"created_at": "2025-01-01T00:00:00Z"},
+            {"head_sha": "f" * 40},
+            {"head_branch": "other"},
+            {"head_repository": {"id": 333}},
+            {"repository": {"full_name": "other/discover"}},
+            {"pull_requests": [{"number": 2}]},
+            {"event": "push"},
+            {"path": ".github/workflows/publish.yml"},
+        ):
+            with self.subTest(foreign=foreign):
+                self.api.workflow = {"status": "completed", "conclusion": "success", **foreign}
+                self.assertEqual(self.creator("Status")["status"], "checking")
+        self.api.workflow = {"status": "completed", "conclusion": "success"}
+        self.assertEqual(self.creator("Status")["status"], "inReview")
+
+    def test_pending_fork_is_read_again_without_a_duplicate_creation(self):
+        self.upload()
+        self.api.pending = True
+        self.assertEqual(self.creator("Submit", rights=True)["code"], "FORK_PENDING")
+        self.assertEqual(self.api.writes, ["/forks"])
+        self.api.pending = False
+        self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
+        self.assertEqual(self.api.writes.count("/forks"), 1)
+
     def test_status_tracks_checks_and_the_filtered_catalogue(self):
         self.assertEqual(self.creator("Status")["status"], "none")
         self.upload()
@@ -304,6 +373,7 @@ class DiscoverPublish(PublishBase):
         }
         self.api.checks = [check]
         self.assertEqual(self.creator("Status")["status"], "failed")
+        self.assertEqual(self.creator("Status")["feedback"], "Bad cartridge.")
         old = self.api.head
         self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
         self.assertNotEqual(self.api.head, old)
@@ -353,6 +423,8 @@ class FakeGitHub:
         self.writes = []
         self.reviews = []
         self.checks = []
+        self.workflow = None
+        self.pending = False
         self.pull = self.fork = self.head = None
         self.lose_pull = self.tampered = False
         self.filename = "games/77.json"
@@ -384,7 +456,7 @@ class FakeGitHub:
 
     def respond(self, repo, path, method, body):
         if path == "":
-            return self.fork
+            return None if self.pending else self.fork
         if path.startswith("/pulls?"):
             return [self.pull] if self.pull else []
         if path == "/forks":
@@ -434,6 +506,7 @@ class FakeGitHub:
             return {}
         if path == "/pulls":
             self.pull = {
+                "created_at": "2026-01-01T00:00:00Z",
                 "number": self.writes.count(path),
                 "state": "open",
                 "body": body["body"],
@@ -460,8 +533,35 @@ class FakeGitHub:
             ]
         if path.endswith("/reviews?per_page=100"):
             return self.reviews
-        if "check-runs?" in path:
-            return {"check_runs": self.checks}
+        if path == f"/actions/workflows/verify.yml/runs?event=pull_request&head_sha={self.head}&per_page=1":
+            run = self.workflow or next(iter(self.checks), None)
+            if not run:
+                return {"workflow_runs": []}
+            return {
+                "workflow_runs": [
+                    {
+                        "id": 456,
+                        "run_attempt": 2,
+                        "event": "pull_request",
+                        "path": ".github/workflows/verify.yml",
+                        "head_repository": self.fork,
+                        "head_branch": self.branch,
+                        "head_sha": self.head,
+                        "repository": {"full_name": discover.UPSTREAM},
+                        "created_at": self.pull["created_at"],
+                        "pull_requests": [],
+                        **run,
+                    }
+                ]
+            }
+        if path == "/actions/runs/456/attempts/2/jobs?per_page=100":
+            return {
+                "jobs": [
+                    {**self.checks[0], "check_run_url": "https://api.github.com/repos/HermRetro/discover/check-runs/41"}
+                ]
+            }
+        if path == "/check-runs/41/annotations?per_page=25":
+            return [{"annotation_level": "failure", "message": self.checks[0]["output"]["title"]}]
         if path.startswith("/contents/games/77.json?ref="):
             return {"sha": discover.publish_git.blob_id(discover._content(self.entry).encode())}
         if path.startswith("/pulls/") and method == "PATCH":

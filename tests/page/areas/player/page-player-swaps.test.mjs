@@ -3,6 +3,7 @@ import { runScenarios } from '../../harness.mjs'
 
 const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, dom, emit, frameAnswersWait, intervals, plugin, render, scenario, tab, until }) => {
   buildScenario()
+  scenario.status.data.flags = ['discover']
   frameAnswersWait()
   const doc = dom.window.document
   const id = 'aaa111aaa111'
@@ -95,6 +96,8 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
     assert.equal(count('flush'), 2)
     assert.deepEqual(opens, [id, id])
   })
+  scenario.status.data.flags = []
+  await render()
   await tab('Games')
   await menu('Go back to 0.9.0')
   await flushed(true)
@@ -121,6 +124,8 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
     assert.equal(count('flush'), 4)
     assert.deepEqual(opens, [id, id, id])
   })
+  scenario.status.data.flags = ['discover']
+  await render()
   await tab('Discover')
   await click(game.title)
   await click('Update', doc.querySelector('.cs-dis-game'))

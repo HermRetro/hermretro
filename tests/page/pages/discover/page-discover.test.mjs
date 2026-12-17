@@ -32,6 +32,22 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
     if (params.action === 'discoverPreview') return stale ? { ...preview, commit: second.commit } : preview
     return { ok: true, job: { id: params.requestId, game: params.identity, kind: 'install', state: 'succeeded', result: { id: 'abc123abc123' } } }
   }
+  scenario.storage.page = 'discover'
+  scenario.status.data.flag_discover = true
+  await render()
+  check('a remembered page and a saved switch alone cannot open Discover', () => {
+    assert.ok(doc.querySelector('[data-page="build"] .cs-b-head'))
+    assert.doesNotMatch(doc.querySelector('nav').textContent, /Discover/)
+    assert.ok(!scenario.queries.some(query => ['discoverList', 'discoverAsset'].includes(query.key)))
+  })
+  scenario.status.data.flags = ['discover']
+  scenario.status.isFetching = true
+  await render()
+  check('cached flags while refetching cannot open the catalogue', () => {
+    assert.doesNotMatch(doc.querySelector('nav').textContent, /Discover/)
+    assert.ok(!scenario.queries.some(query => query.key === 'discoverList'))
+  })
+  scenario.status.isFetching = false
   await render()
   await tab('Discover')
   const titles = () => [...doc.querySelectorAll('.cs-dis-cover strong')].map(node => node.textContent)
@@ -92,4 +108,19 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   scenario.games = answered({ ok: true, games: [{ ...installed, install: { ...installed.install, repair: true } }] })
   await render()
   assert.match(doc.querySelector('.cs-dis').textContent, /Restore ROM/)
+
+  const pending = Promise.withResolvers()
+  scenario.byMethod['plugin.hermretro.game_install'] = params => {
+    calls.push(params)
+    return pending.promise
+  }
+  await click('Restore ROM')
+  scenario.status.data.flags = []
+  await render()
+  await act(async () => pending.resolve(preview))
+  check('turning Discover off on a detail falls back to Build and retires the pending preview', () => {
+    assert.ok(doc.querySelector('[data-page="build"] .cs-b-head'))
+    assert.doesNotMatch(doc.querySelector('nav').textContent, /Discover/)
+    assert.equal(calls.at(-1).action, 'discoverPreview')
+  })
 })

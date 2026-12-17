@@ -2,13 +2,14 @@ import { canShare, ShareDialog } from './share/share-button.jsx'
 import { Codicon, jsx, jsxs, Tip, useEffect, useRef, useState } from '#sdk'
 import { chatless, openGameChat } from '#core/chat-insert.js'
 import { buildPrompt, CartridgeButton, fixPrompt, gameMeta, useVisibleGameImage } from '#areas/games/index.js'
+import { useFlag } from '#core/feature-flags.js'
 import { AGENT } from '#core/ids.js'
 import { Slot } from '#core/slots.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { installBlocked } from './device/flash.js'
 import { flashLabel, writing } from './device/use-device-ops.js'
 import { jobLabel, running } from './install/use-jobs.js'
-import { updateLabel } from './install/use-updates.js'
+import { fromDiscover, updateLabel } from './install/use-updates.js'
 
 export const COVER_PROMPT =
   'Make this game\u2019s card: draw a 160x144 pixel-art cover in the game\u2019s own palette and write its tagline, description and genres, with chromatic_game_info.'
@@ -49,7 +50,7 @@ function primaryAction(ctx, game, onPlay) {
   return { icon: 'play', label: 'Play', title: `Play ${game.displayTitle || game.title} on the Emulator page`, run: () => onPlay(game.id) }
 }
 
-function changeRows(ctx, game, changes, item) {
+function changeRows(ctx, game, changes, item, canUpdate) {
   const install = game.install
   const needsRom = !game.rom && ['unbuilt', 'failed'].includes(game.state)
 
@@ -68,13 +69,13 @@ function changeRows(ctx, game, changes, item) {
     repo || install.local ? item('cloud-download', install.local ? 'Import another version' : install.mode === 'game' ? 'Download source' : 'Review download', () => changes.preview(game, Boolean(repo && install.mode === 'game'))) : null,
     repo ? item('github', 'View on GitHub', () => ctx.os.openExternal(repo)) : null,
     repo ? item('history', 'Version history', () => ctx.os.openExternal(repo + '/commits/' + encodeURIComponent(install.branch || 'HEAD'))) : null,
-    install.update?.available ? item('cloud-download', 'Update', () => changes.update(game)) : null,
+    canUpdate && install.update?.available ? item('cloud-download', 'Update', () => changes.update(game)) : null,
     back ? item('history', backLabel ? `Go back to ${backLabel}` : 'Go back', () => changes.goBack(game)) : null,
-    install.repair ? item('refresh', 'Reinstall', () => repo || install.local ? changes.preview(game) : changes.reinstall(game)) : null
+    canUpdate && install.repair ? item('refresh', 'Reinstall', () => repo || install.local ? changes.preview(game) : changes.reinstall(game)) : null
   ]
 }
 
-function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
+function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -150,7 +151,7 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
     )
 
   const rows = [
-    ...changeRows(ctx, game, changes, item),
+    ...changeRows(ctx, game, changes, item, canUpdate),
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
     built ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
     deviceOp?.outcome === 'unknown' && onCheck ? item('question', 'Check', () => onCheck(game)) : null,
@@ -220,7 +221,7 @@ function DuplicateTag({ folders }) {
 
 const FLASH_TONE = { succeeded: 'good', failed: 'bad', refused: 'bad', unknown: 'bad' }
 
-function ChangeTag({ game, job, deviceOp }) {
+function ChangeTag({ game, job, deviceOp, canUpdate }) {
   if (running(job)) {
     return jsxs('span', { className: 'cs-gst change warn', children: [jsx('i', {}), jobLabel(job)] })
   }
@@ -236,7 +237,7 @@ function ChangeTag({ game, job, deviceOp }) {
     return tag('bad', flashed)
   }
 
-  if (game.install?.update?.available) {
+  if (canUpdate && game.install?.update?.available) {
     return tag('good', updateLabel(game.install.update))
   }
 
@@ -244,6 +245,7 @@ function ChangeTag({ game, job, deviceOp }) {
 }
 
 export function GameCard({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
+  const canUpdate = useFlag('discover') || !fromDiscover(game.install?.origin)
   const [imageRef, image, pending] = useVisibleGameImage(game)
   const title = game.displayTitle || game.title
   const card = game.card ?? null
@@ -284,14 +286,14 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
             children: [
               status ? jsxs('span', { className: `cs-gst ${tone}`, children: [jsx('i', {}), status] }) : null,
               jsx('span', { children: built }),
-              jsx(ChangeTag, { deviceOp, game, job }),
+              jsx(ChangeTag, { deviceOp, game, job, canUpdate }),
               jsx(LayoutTag, { layout: game.layout }),
               jsx(DuplicateTag, { folders: game.duplicateId })
             ]
           })
         ]
       }),
-      jsx(GameActions, { ctx, game, image, busy, changes, deviceOp, hardwareOn, onCheck, onDelete, onInstall, onMakeCover, onPlay })
+      jsx(GameActions, { ctx, game, image, busy, canUpdate, changes, deviceOp, hardwareOn, onCheck, onDelete, onInstall, onMakeCover, onPlay })
     ]
   })
 }

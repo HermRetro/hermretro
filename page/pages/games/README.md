@@ -20,6 +20,10 @@ When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageV
 **Edit** opens an editable My games cartridge on Build. Eligible games have Share in More, also available directly
 on Build. Share defaults to Game + Source in a ZIP for a playable project, a source folder without a current
 ROM and Game only for a game without a project. The GitHub tab keeps the chosen contents.
+When Discover is on in Labs, the GitHub tab also offers a listing preview and submission. Published games
+can read their submission status and withdraw a pending submission, including one awaiting check approval.
+Turning Discover off clears the listing draft, checks and confirmation. Share keeps the ordinary upload
+fields and follows an already confirmed job. The result hides submission controls while Discover is off.
 
 **Add game** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
 a local package from `install/import.jsx` (file picker or drop on the dialog or library, sent in chunks). Only the latest selection can update
@@ -51,6 +55,10 @@ downloaded game's card (`game-card.js`): the tag (`Installing…`, `Updating…`
 `Go back to <version>` or `Go back` (`install.previous`) and `Reinstall` (`install.repair`); while the game's job runs
 (`game.job`, or the page's fresher record of it) its action row, menu and cartridge are disabled. All of these RPCs
 go to the hermretro profile only (`callStudioOnly`); the shelf stays on `callStudio`.
+
+For games whose `install.origin` starts with `discover:`, turning Discover off hides remote update badges,
+Update and Reinstall, and dismisses pending remote update choices. Games still tracks running jobs.
+Play, saves and Go back, including its save confirmation, stay available offline.
 
 **Install on Chromatic** (`device/`): `device_install prepare` checks the game and reports the needed setup without USB.
 `#areas/setup/device-setup.jsx` collects terms acceptance for a missing CLI and explicit hardware opt-in if off.
@@ -95,7 +103,9 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 
 **Uses from other pages:** none.
 
-**Tests:** Downloaded in `tests/page/pages/games/page-games-install.test.mjs` (every state with its labels, late preview replies,
+**Tests:** `tests/page/pages/games/page-games-share-discover.test.mjs` covers submissions from Games and Build,
+including flag changes while checks, reviews and jobs are running. `tests/page/areas/player/page-player-swaps.test.mjs`
+covers the save handoff and offline rollback. Downloaded in `tests/page/pages/games/page-games-install.test.mjs` (every state with its labels, late preview replies,
 jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, More menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login);
 `tests/page/app/registry.test.mjs` (its events), `tests/page/core/slots.test.mjs` (the props `games.cardMenu` passes), and
 `tests/page/pages/emulator/page-emulator.test.mjs` with `tests/page/pages/emulator/page-emulator-panels.test.mjs` (Install in each emulator bar and chatless players).

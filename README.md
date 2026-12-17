@@ -35,6 +35,9 @@ hermretro needs Hermes 1.0 or later.
 - **Sign-in for the model.** Installing and playing games need no model. Build needs a provider available in the
   **hermretro** profile. Providers configured elsewhere may be unavailable. Use **Manage in Hermes**
   and check that **Applies to** is set to `hermretro`, or run `hermes -p hermretro model` in a terminal.
+- **Discover** is an experiment under **Options → Labs**, off by default. It adds catalogue browsing,
+  game-only installs and optional submissions when sharing on GitHub. Catalogue access depends on
+  service availability. Switching it off keeps installed games, saves and local rollback available.
 - **Hardware is optional.** Choose **Install on Chromatic** on a built game. If needed, accept
   [ModRetro’s terms](https://modretro.com/eula) and turn on **Chromatic hardware tools**. Desktop downloads
   ModRetro’s proprietary CLI from its official npm package, checks the pinned SHA-256 and stores it in

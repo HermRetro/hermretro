@@ -53,13 +53,33 @@ def _chunk(kind, body):
     return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
 
+def _rgb(data, compressed, error):
+    # Probe images have unfiltered RGBA rows. Validate and strip their alpha in bulk
+    # instead of constructing a tuple per pixel on every review and confirmation.
+    if data[24:26] == bytes((8, 6)):
+        stride = 1 + 160 * 4
+        size = 144 * stride
+        stream = zlib.decompressobj()
+        raw = bytearray(stream.decompress(compressed, size + 1))
+        require(len(raw) == size and stream.eof and not stream.unused_data, error)
+        if not any(raw[::stride]):
+            del raw[::stride]
+            require(raw[3::4] == b"\xff" * (160 * 144), error)
+            del raw[3::4]
+            return raw
+    width, height, pixels = game_cover.decode_png(data)
+    require((width, height) == (160, 144) and all(pixel[3] == 255 for pixel in pixels), error)
+    return bytes(channel for pixel in pixels for channel in pixel[:3])
+
+
 def _screenshot(encoded):
     """Re-encode only the visible pixels, dropping metadata and any trailing payload."""
     error = "Choose an opaque 160×144 PNG screenshot."
     try:
         data = thumbnails.decode_png(encoded, game_cover.MAX_COVER_BYTES)
         header = struct.pack(">II", 160, 144)
-        require(data[12:24] == b"IHDR" + header, error)
+        require(data[12:24] == b"IHDR" + header and data[26:29] == bytes(3), error)
+        compressed = bytearray()
         pos = 8
         while pos + 12 <= len(data):
             length, kind = struct.unpack_from(">I4s", data, pos)
@@ -69,16 +89,17 @@ def _screenshot(encoded):
                 error,
             )
             require(kind != b"IHDR" or (pos == 8 and length == 13 and data[24] in (1, 2, 4, 8)), error)
+            if kind == b"IDAT":
+                compressed.extend(data[pos + 8 : end])
             pos = end + 4
             if kind == b"IEND":
+                require(length == 0, error)
                 break
         else:
             raise ValueError
-        width, height, pixels = game_cover.decode_png(data)
-        require((width, height) == (160, 144) and all(pixel[3] == 255 for pixel in pixels), error)
-    except ValueError:
+        rgb = _rgb(data, compressed, error)
+    except (ValueError, zlib.error):
         raise JobError("DISCOVER", error)
-    rgb = bytes(channel for pixel in pixels for channel in pixel[:3])
     rows = b"".join(b"\0" + rgb[i : i + 480] for i in range(0, len(rgb), 480))
     return (
         PNG_MAGIC
@@ -94,17 +115,25 @@ def stage(root, copy, rom, draft, changes):
     metadata = _metadata(draft, changes)
     shots = draft.get("screenshots")
     require(isinstance(shots, list) and 1 <= len(shots) <= len(SHOTS), "Choose one to three screenshots.")
-    require(rom, "Build the game before sharing on Discover.")
+    require(rom in layout.GAME_ROMS, "Build the game before sharing on Discover.")
+    # Validate the whole selection before launching a probe or writing any listing files.
+    require(all(isinstance(shot, str) for shot in shots), "Choose an opaque 160×144 PNG screenshot.")
+    images = {shot: _screenshot(shot) for shot in dict.fromkeys(shots)}
     report = discover_local.inspect(root)
     require(report.get("ok"), report.get("error") or "Run the Discover checks again.")
     for check in report["checks"]:
         require(check["status"] != "failed", check["message"])
-    require(report["romSha256"] == file_sha256(copy / rom), "The game changed. Run the Discover checks again.")
+    staged = copy / rom
+    try:
+        digest = file_sha256(staged, regular=staged.lstat(), memo=False)
+    except OSError:
+        raise JobError("DISCOVER", "The game changed. Run the Discover checks again.")
+    require(report["romSha256"] == digest, "The game changed. Run the Discover checks again.")
     (copy / "discover").mkdir()
     (copy / LISTING).write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     paths = SHOTS[: len(shots)]
     for path, shot in zip(paths, shots, strict=True):
-        (copy / path).write_bytes(_screenshot(shot))
+        (copy / path).write_bytes(images[shot])
     return [LISTING, *paths]
 
 

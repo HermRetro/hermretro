@@ -127,38 +127,57 @@ def _status(account, pr, entry):
             return _answer(pr, "changesRequested", body)
     if pr["state"] == "closed":
         return _answer(pr, "rejected")
-    runs = _api(account, f"/commits/{head}/check-runs?check_name=Verify%20submission&per_page=100")
-    for run in runs["check_runs"]:
-        if (
-            run.get("name") != "Verify submission"
-            or run.get("head_sha") != head
-            or (run.get("app") or {}).get("slug") != "github-actions"
-        ):
+    # Fork runs can have no pull_requests association. Do not trust a namesake
+    # check or the previous attempt at submitting an unchanged branch.
+    runs = _api(account, f"/actions/workflows/verify.yml/runs?event=pull_request&head_sha={head}&per_page=1")
+    run = next(iter(runs["workflow_runs"]), None)
+    if not run or not (
+        run["event"] == "pull_request"
+        and run["path"] == ".github/workflows/verify.yml"
+        and run["repository"]["full_name"] == UPSTREAM
+        and run["head_sha"] == head
+        and run["head_branch"] == pr["head"]["ref"]
+        and run["head_repository"]["id"] == pr["head"]["repo"]["id"]
+        and run["created_at"] >= pr["created_at"]
+        and (
+            run["pull_requests"] == []
+            or any(item["number"] == pr["number"] and item["head"]["sha"] == head for item in run["pull_requests"])
+        )
+    ):
+        return _answer(pr, "checking")
+    if "action_required" in (run["status"], run.get("conclusion")):
+        return _answer(pr, "awaitingApproval")
+    if run["status"] != "completed":
+        return _answer(pr, "checking")
+    if run["conclusion"] == "success":
+        return _answer(pr, "inReview")
+    return _answer(pr, "failed", _feedback(account, run))
+
+
+def _feedback(account, run):
+    # Fetch details only on failure and only from the exact workflow attempt.
+    jobs = _api(account, f"/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")
+    for job in jobs["jobs"]:
+        if job["name"] != "Verify submission" or job["head_sha"] != run["head_sha"]:
             continue
-        if run["status"] != "completed":
-            break
-        if run["conclusion"] == "success":
-            return _answer(pr, "inReview")
-        output = run.get("output") or {}
-        feedback = output.get("summary") or output.get("title") or "Verify submission failed."
-        if output.get("annotations_count") and type(run.get("id")) is int:
-            annotations = _api(account, f"/check-runs/{run['id']}/annotations?per_page=25")
+        prefix = f"https://api.github.com/repos/{UPSTREAM}/check-runs/"
+        url = job.get("check_run_url") or ""
+        if url.startswith(prefix) and url[len(prefix) :].isdigit():
+            annotations = _api(account, f"/check-runs/{url[len(prefix) :]}/annotations?per_page=25")
             for item in annotations:
                 if item.get("annotation_level") == "failure" and item.get("message"):
-                    feedback = item["message"]
-                    break
-        return _answer(pr, "failed", feedback)
-    return _answer(pr, "checking")
+                    return item["message"]
+    return "Verify submission failed."
 
 
-def _fork(account):
+def _fork(account, *, create):
     name = _fork_name(account)
     fork = _api(account, "", repo=name, missing=True)
-    if not fork:
+    if not fork and create:
         _api(account, "/forks", method="POST", body={"default_branch_only": True})
         fork = _api(account, "", repo=name, missing=True)
-        if not fork:
-            raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
+    if not fork:
+        raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
     require(
         fork["full_name"].lower() == name.lower()
         and fork["owner"]["id"] == account.id
@@ -203,7 +222,7 @@ def _submission_head(account, target, identifier, previous, tip, pr):
     return current
 
 
-def _submit(account, entry, pr):
+def _submit(account, entry, pr, *, retry=False):
     identifier = entry["id"]
     branch = _branch(identifier)
     updating = pr and pr["state"] == "open"
@@ -213,7 +232,7 @@ def _submit(account, entry, pr):
             status = _status(account, pr, entry)
             if status["status"] != "failed":
                 return status
-    fork = _fork(account)
+    fork = _fork(account, create=not retry)
     target = fork["full_name"]
     previous = _reference(account, target, branch)
     if updating:
@@ -347,7 +366,7 @@ def _perform(account, record, params):
             ):
                 raise
             # A branch or pull might already exist after a lost response. Reconcile with the same release.
-            result = _submit(account, entry, _latest(account, identifier))
+            result = _submit(account, entry, _latest(account, identifier), retry=True)
     if entry:
         result["listing"] = {key: entry[key] for key in ("title", "description", "genre")}
         result["commit"] = entry["commit"]

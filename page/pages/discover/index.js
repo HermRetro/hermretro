@@ -5,5 +5,6 @@ export const DISCOVER_PAGE = {
   id: 'discover',
   label: 'Discover',
   Page: DiscoverPage,
+  flag: 'discover',
   css: [DISCOVER_CSS]
 }
