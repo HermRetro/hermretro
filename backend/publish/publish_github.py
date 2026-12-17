@@ -41,6 +41,7 @@ class GitHubError(Exception):
         self.message = message
         self.status = status
         self.retry_after = retry_after
+        self.write_possible = False
 
     def details(self) -> dict:
         found = {"status": self.status, "retryAfter": self.retry_after}
@@ -392,8 +393,24 @@ def _positive(value) -> bool:
 def request(account, endpoint, *, method="GET", body=None, missing=False, etag=None):
     """Authenticated REST for the reviewed repository. A missing optional object differs from a failed read."""
     gh = checked_cli(account)
-    status, headers, data = _api(gh, endpoint, account.managed, method=method, body=body, etag=etag)
-    checked_cli(account)
+    status = None
+    try:
+        status, headers, data = _api(gh, endpoint, account.managed, method=method, body=body, etag=etag)
+        checked_cli(account)
+        return _response(status, headers, data, missing, etag)
+    except GitHubError as error:
+        # The second identity check can fail after GitHub has accepted the write.
+        # Only the operation's own response can establish that it was refused.
+        if method != "GET":
+            error.write_possible = (
+                error.code not in ("GH_MISSING", "GH_SIGNED_OUT")
+                if status is None
+                else 200 <= status < 300 or status == 408 or status >= 500
+            )
+        raise
+
+
+def _response(status, headers, data, missing, etag):
     if status == 304 and etag:
         return None, etag
     if status == 404 and missing:

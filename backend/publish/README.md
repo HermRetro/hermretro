@@ -93,7 +93,9 @@ The same studio-only `game_share` RPC handles the following actions.
   commit and PR creation time. Failure annotations come from the matching run attempt.
   The gateway remembers pending fork requests for up to two minutes per
   account and catalogue. Retries check GitHub for the fork before making a new request.
-  A failed lookup alone never marks creation as pending.
+  Submissions for different games on one account serialize fork lookup and creation.
+  A failed lookup alone never marks creation as pending. An accepted or uncertain write
+  remains pending even if the subsequent account check fails.
 
 The public listing is keyed by the repository's numeric ID. The studio's local library ID is
 independent. An approved game is visible only after publication in the filtered catalogue.

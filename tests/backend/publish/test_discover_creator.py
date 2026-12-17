@@ -486,7 +486,9 @@ class FakeGitHub:
             return [self.pull] if self.pull else []
         if path == "/forks":
             if self.lose_fork:
-                raise publish_github.GitHubError("GITHUB_UNAVAILABLE", "Lost fork request.")
+                error = publish_github.GitHubError("GITHUB_UNAVAILABLE", "Lost fork request.")
+                error.write_possible = True
+                raise error
             self.fork = {
                 "id": 123,
                 "full_name": "pixel-maker/discover",

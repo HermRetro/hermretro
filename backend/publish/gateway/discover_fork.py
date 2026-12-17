@@ -16,34 +16,38 @@ def name(account):
     return account.login + "/discover"
 
 
-def _request(account, upstream, key):
-    with _LOCK:
-        now = time.monotonic()
-        if _PENDING.get(key, 0) > now:
-            return False
-        _PENDING[key] = now + _RECONCILE_SECONDS
-    try:
-        publish_github.request(account, f"repos/{upstream}/forks", method="POST", body={"default_branch_only": True})
-    except publish_github.GitHubError as error:
-        # A definite refusal can be retried after fixing access. An ambiguous
-        # transport failure needs the same read-back as an accepted request.
-        if error.status in (401, 403, 404, 429) or error.code in ("GH_MISSING", "GH_INACTIVE", "GH_SIGNED_OUT"):
-            with _LOCK:
-                _PENDING.pop(key, None)
-        raise
-    return True
+class _Fork:
+    """A single account can submit different games on separate job threads."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.pending_until = 0
+
+    def find(self, account, upstream, target):
+        with self.lock:
+            fork, _ = publish_github.request(account, "repos/" + target, missing=True)
+            if fork is None and time.monotonic() >= self.pending_until:
+                try:
+                    publish_github.request(
+                        account, f"repos/{upstream}/forks", method="POST", body={"default_branch_only": True}
+                    )
+                except publish_github.GitHubError as error:
+                    if error.write_possible:
+                        self.pending_until = time.monotonic() + _RECONCILE_SECONDS
+                    raise
+                self.pending_until = time.monotonic() + _RECONCILE_SECONDS
+                fork, _ = publish_github.request(account, "repos/" + target, missing=True)
+            if fork is None:
+                raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
+            self.pending_until = 0
+            return fork
 
 
 def ensure(account, upstream):
     target = name(account)
-    key = account.id, upstream
-    fork, _ = publish_github.request(account, "repos/" + target, missing=True)
-    if fork is None and _request(account, upstream, key):
-        fork, _ = publish_github.request(account, "repos/" + target, missing=True)
-    if fork is None:
-        raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
     with _LOCK:
-        _PENDING.pop(key, None)
+        state = _PENDING.setdefault((account.id, upstream), _Fork())
+    fork = state.find(account, upstream, target)
     require(
         fork["full_name"].lower() == target.lower()
         and fork["owner"]["id"] == account.id
