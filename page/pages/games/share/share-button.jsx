@@ -135,7 +135,7 @@ function SharePanel({ ctx, game, close, opener }) {
   const account = github && report?.github?.signedIn ? report.github.login : null
   const discoverOn = useFlag('discover')
   const submission = useSubmission(game.id, discoverOn && !result ? account : null, report?.published?.commit)
-  const editor = useListing(game, report?.card || game.card, submission.listing, invalidate, discoverOn)
+  const editor = useListing(game, report, submission, invalidate, discoverOn)
   const listing = account && editor.enabled ? editor.listing : null
 
   useEffect(() => {
@@ -265,6 +265,14 @@ function SharePanel({ ctx, game, close, opener }) {
     } else setRequest(reply.job?.id || reply.requestId)
   }
 
+  function editPublished() {
+    editor.toggle(true)
+    setRequest(null)
+    setReport(null)
+    setDraft({ account: result.account, mode: result.mode || draft.mode })
+    refresh()
+  }
+
   async function cancel() {
     try {
       const answer = await callStudioOnly(RPC_GAME_SHARE, { action: 'cancel', id: game.id, requestId: request })
@@ -327,7 +335,7 @@ function SharePanel({ ctx, game, close, opener }) {
         <span>{github ? 'Publish your files to a public repository using GitHub CLI.' : 'Save your game as a folder or ZIP file without uploading it.'}</span>
       </> : null}
     </DialogHeader>
-    {result ? <ShareResult ctx={ctx} result={result} close={close} game={game.id} /> : publishing ?
+    {result ? <ShareResult onEdit={editPublished} ctx={ctx} result={result} close={close} game={game.id} /> : publishing ?
       <div className="cs-share-result" role="status">
         {steps[job?.step] || 'Connecting…'}
         {job && !installing && ['starting','checking'].includes(job.step) ? <Button variant="outline" onClick={() => void cancel()}>Cancel</Button> : null}
@@ -361,7 +369,7 @@ function SharePanel({ ctx, game, close, opener }) {
               {report.published ? field('Version bump','bump','patch',['patch','minor','major']) : null}
               {field('Changelog','changes',report.changes || draft.changes)}
               {discoverOn && !confirmed && report.published ? <DiscoverStatus key={account} ctx={ctx} submission={submission}
-                version={report.published.version} commit={report.published.commit} editing={editor.enabled} /> : null}
+                version={report.published.version} commit={report.published.commit} editing={editor.enabled} onEdit={() => editor.toggle(true)} /> : null}
               {discoverOn && (confirmed ? reviewed && <DiscoverPreview game={game} listing={reviewed} report={report} /> :
                 <DiscoverListing editor={editor} />)}
               {report.published ? <details><summary>Publish history</summary>

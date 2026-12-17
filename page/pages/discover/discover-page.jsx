@@ -1,4 +1,4 @@
-import { Button, Codicon, useEffect, useRef, useState } from '#sdk'
+import { Button, Codicon, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { useOnScreen } from '#shared/ui/on-screen.js'
 import { PageHead } from '#shared/ui/page.js'
 import { Working } from '#shared/ui/working.js'
@@ -6,10 +6,12 @@ import { ChoiceDialog, useJobs } from '#pages/games/index.js'
 import { results, useCatalogue, useImage } from './catalogue.js'
 import { GameDetail } from './game-detail.jsx'
 
+const BATCH = 20
+
 function Cover({ game, viaProfile, open }) {
   const [ref, visible] = useOnScreen()
   const image = useImage(viaProfile, game.id, game.cover.sha256, visible)
-  return <button type="button" className="cs-dis-cover" ref={ref} onClick={event => open(game, event.currentTarget)}>
+  return <button type="button" className="cs-dis-cover" ref={ref} data-game={game.id} onClick={() => open(game)}>
     {image.data ? <img className="cs-screen" alt="" draggable={false} src={image.data}/> :
       <span className="cs-screen ph">{image.isError ? <Codicon name="file-media" size={24}/> : null}</span>}
     <strong>{game.title}</strong>
@@ -25,22 +27,37 @@ export function DiscoverPage({ shell }) {
   const [search, setSearch] = useState('')
   const [genre, setGenre] = useState('')
   const [sort, setSort] = useState('title')
+  const [limit, setLimit] = useState(BATCH)
   const [selected, select] = useState(null)
   const previous = useRef(null)
   const grid = useRef(null)
   const genres = [...new Set(games.map(game => game.genre))].sort()
-  const found = results(games, search, genre, sort)
+  const found = useMemo(() => results(games, search, genre, sort), [games, search, genre, sort])
   const chosen = games.find(game => game.id === selected)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (chosen || !previous.current) return
-    const button = grid.current?.querySelectorAll('button')[previous.current.index]
+    const buttons = [...(grid.current?.querySelectorAll('button') || [])]
+    const button = buttons.find(item => item.dataset.game === previous.current)
     button?.focus()
+    button?.scrollIntoView?.({ block: 'nearest' })
     previous.current = null
-  }, [chosen])
+  }, [chosen, limit])
 
-  function open(game, button) {
-    previous.current = { index: [...grid.current.querySelectorAll('button')].indexOf(button) }
+  function open(game) {
+    previous.current = game.id
     select(game.id)
+  }
+
+  function more() {
+    previous.current = found[limit].id
+    setLimit(limit + BATCH)
+  }
+
+  function filter(set) {
+    return event => {
+      set(event.target.value)
+      setLimit(BATCH)
+    }
   }
 
   return <section className="cs-dis">
@@ -53,13 +70,13 @@ export function DiscoverPage({ shell }) {
         </PageHead>
         <div className="cs-dis-tools">
           <label><Codicon name="search" size={16}/>
-            <input type="search" aria-label="Search games" placeholder="Search games" value={search} onChange={event => setSearch(event.target.value)}/>
+            <input type="search" aria-label="Search games" placeholder="Search games" value={search} onChange={filter(setSearch)}/>
           </label>
-          <select aria-label="Genre" value={genre} onChange={event => setGenre(event.target.value)}>
+          <select aria-label="Genre" value={genre} onChange={filter(setGenre)}>
             <option value="">All genres</option>
             {genres.map(name => <option key={name}>{name}</option>)}
           </select>
-          <select aria-label="Sort by" value={sort} onChange={event => setSort(event.target.value)}>
+          <select aria-label="Sort by" value={sort} onChange={filter(setSort)}>
             <option value="title">Title A–Z</option><option value="reverse">Title Z–A</option>
             <option value="creator">Creator</option><option value="genre">Genre</option>
           </select>
@@ -68,8 +85,10 @@ export function DiscoverPage({ shell }) {
           catalogue.isPending ? <Working quiet>Loading games…</Working> :
           !found.length ? <p role="status">{games.length ? 'No matching games' : 'No games yet'}</p> :
           <div ref={grid} className="cs-dis-grid">
-            {found.map(game => <Cover key={game.id} game={game} viaProfile={viaProfile} open={open}/>)}
+            {found.slice(0, limit).map(game => <Cover key={game.id} game={game} viaProfile={viaProfile} open={open}/>)}
           </div>}
+        {!catalogue.isError && limit < found.length ?
+          <Button size="sm" variant="outline" onClick={more}>Show more</Button> : null}
       </>}
     {shell.games.data ? <ChoiceDialog ctx={ctx} jobs={jobs} games={gameList}/> : null}
   </section>

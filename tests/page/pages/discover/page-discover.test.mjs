@@ -19,8 +19,6 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   }
   const calls = []
   let stale = true
-  let opened
-  ctx.os.openExternal = url => { opened = url }
   scenario.games = answered({ ok: true, games: [] })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
   scenario.discoverList = answered(games)
@@ -69,7 +67,43 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   await select('Genre', 'Puzzle')
   assert.deepEqual(titles(), ['Block Tower'])
   await select('Genre', '')
-  await typeInto(doc.querySelector('.cs-dis input'), 'Pilot')
+  const search = text => typeInto(doc.querySelector('.cs-dis input'), text)
+  const many = Array.from({ length: 998 }, (_, i) => ({
+    ...game, id: String(i + 1000), title: 'Race ' + String(i).padStart(3, '0'), repository: 'racer' + i + '/race'
+  }))
+  scenario.discoverList = answered([...games, ...many])
+  await render()
+  check('the first batch of a thousand games mounts just twenty covers', () => {
+    assert.equal(titles().length, 20)
+    assert.equal(doc.querySelectorAll('.cs-dis-cover img').length, 20)
+  })
+  await click('Show more')
+  assert.equal(titles().length, 40)
+  const button = () => doc.querySelectorAll('.cs-dis-cover')[20]
+  assert.ok(doc.activeElement === button(), 'focus stays with the first additional result')
+  const name = titles()[20]
+  await click(name)
+  await click('Discover', doc.querySelector('.cs-dis'))
+  check('returning from details keeps the expanded list and focus', () => {
+    assert.equal(titles().length, 40)
+    assert.ok(doc.activeElement === button(), 'focus stays with the first additional result')
+  })
+  await select('Sort by', 'reverse')
+  assert.equal(titles().length, 20)
+  await click('Show more')
+  await select('Genre', 'Arcade')
+  assert.equal(titles().length, 20)
+  await click('Show more')
+  await search('race')
+  assert.equal(titles().length, 20)
+  await search('  @RACER997 ')
+  check('handles find creators outside the mounted batch', () => {
+    assert.deepEqual(titles(), ['Race 997'])
+    assert.doesNotMatch(doc.querySelector('.cs-dis').textContent, /Show more/)
+  })
+  await search('@Pilot')
+  assert.deepEqual(titles(), ['Sky Rush'])
+  await search('Pilot')
   assert.deepEqual(titles(), ['Sky Rush'])
   await click('Sky Rush')
   check('detail includes a cartridge, the creator and screenshots', () => {
@@ -78,8 +112,10 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
     assert.ok(doc.querySelector('.cs-dis-game .cs-cart img'))
     assert.equal(doc.querySelector('.cs-dis-shots img').alt, 'Sky Rush screenshot 1')
   })
-  await click('Play', doc.querySelector('.cs-dis'))
-  assert.equal(opened, 'https://hermretro.com/discover/?game=123')
+  check('the private beta offers installation without the disabled web player', () => {
+    assert.doesNotMatch(doc.querySelector('.cs-dis-game').textContent, /Play/)
+    assert.match(doc.querySelector('.cs-dis-game').textContent, /Add to Games/)
+  })
   await click('Add to Games')
   assert.match(doc.querySelector('.cs-dis [role=alert]').textContent, /changed/)
   assert.equal(calls.at(-1).action, 'discoverPreview')

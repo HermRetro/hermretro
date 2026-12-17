@@ -195,3 +195,23 @@ def published(account, record):
         "cover": asset(game_cover.COVER_FILE),
         "screenshots": [asset(path) for path in shots],
     }
+
+
+def gallery(account, record):
+    """Read the published selection in order. Never mix captures with a partial gallery."""
+    entry = published(account, record)
+    screenshots = []
+    for shot in entry["screenshots"]:
+        path = f"repos/{entry['repository']}/contents/{shot['path']}?ref={entry['commit']}"
+        item, _ = publish_github.request(account, path)
+        require(isinstance(item, dict) and item.get("type") == "file" and item.get("encoding") == "base64")
+        encoded = item["content"].replace("\n", "")
+        raw = base64.b64decode(encoded, validate=True)
+        require(len(raw) <= game_cover.MAX_COVER_BYTES and hashlib.sha256(raw).hexdigest() == shot["sha256"])
+        screenshots.append(base64.b64encode(_screenshot(encoded)).decode("ascii"))
+    return {
+        "ok": True,
+        "commit": entry["commit"],
+        "listing": {key: entry[key] for key in ("title", "description", "genre")},
+        "screenshots": screenshots,
+    }

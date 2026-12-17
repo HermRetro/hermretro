@@ -7,8 +7,9 @@ page falls back to Build when the flag is off. Opening Discover loads the catalo
 With the flag on, due shelf update scans and merged submission status also read the catalogue.
 
 Search the public catalogue, filter by genre and sort the static covers by title, creator or genre.
-The detail shows the cartridge, creator, version, description, screenshots and changes. Play opens
-the game's page on hermretro.com. Add to Games uses the Games installation jobs and edit choices.
+Search accepts the displayed @creator handle. Show more adds 20 results at a time.
+The detail shows the cartridge, creator, version, description, screenshots and changes.
+Add to Games uses the Games installation jobs and edit choices. Web Play is hidden until the site launches.
 Only verified ROMs and covers are installed. Hardware remains a separate action on Games and Emulator.
 
 - **Tabs, events and slots** — none.

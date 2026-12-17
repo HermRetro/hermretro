@@ -82,6 +82,10 @@ The same studio-only `game_share` RPC handles the following actions.
   inconclusive. A fresh process has no saved data, network dependencies or hardware access.
   The result includes candidate screenshots, checks and the ROM digest. No game-specific
   recordings or test plans are required.
+- `discoverGallery` restores the ordered screenshots when editing a previously published
+  listing. The game record supplies the paths and hashes. The creator's account must own
+  the repository and the supplied commit must still be current. A failed read requires a
+  retry or an explicit new selection.
 - `discoverSubmit` requires explicit rights confirmation. The studio supplies the published
   commit. The creator's GitHub CLI account verifies the owned repository, reads back the pinned
   listing and proposes one JSON file on a dedicated fork branch. A retry reconciles the open

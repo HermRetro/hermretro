@@ -54,7 +54,12 @@ function Screenshots({ editor }) {
     edit({ screenshots: screenshots.includes(shot) ? screenshots.filter(item => item !== shot) : [...screenshots, shot] })
   }
 
+  if (editor.loading) return <strong role="status">Loading screenshots…</strong>
   return <div role="group" aria-label="Screenshots">
+    {editor.galleryError ? <div className="cs-share-bar">
+      <span role="alert">{editor.galleryError}</span>
+      <button type="button" disabled={reading} onClick={editor.retry}>Retry screenshots</button>
+    </div> : null}
     <div className="cs-share-bar">
       <strong>Screenshots · {screenshots.length}/3</strong>
       <input type="file" hidden multiple accept="image/png,.png" ref={input} onChange={add} />
@@ -74,7 +79,7 @@ function Screenshots({ editor }) {
       })}
     </div>
     {error ? <div role="alert">{error}</div> : null}
-    {!error && editor.local?.ok && !screenshots.length ? <div role="alert">Select a screenshot or add a 160×144 PNG.</div> : null}
+    {!error && !editor.galleryError && editor.local?.ok && !screenshots.length ? <div role="alert">Select a screenshot or add a 160×144 PNG.</div> : null}
   </div>
 }
 
@@ -103,7 +108,10 @@ export function DiscoverListing({ editor }) {
   const { enabled, toggle, listing, edit, local, recheck } = editor
   const section = useRef(null)
   useEffect(() => {
-    if (enabled) section.current?.scrollIntoView?.({ block: 'start' })
+    if (enabled) {
+      section.current?.scrollIntoView?.({ block: 'start' })
+      section.current?.querySelector('[aria-label=Title]')?.focus({ preventScroll: true })
+    }
   }, [enabled])
 
   return <section className="cs-share-listing" ref={section}>

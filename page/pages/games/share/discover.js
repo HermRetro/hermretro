@@ -13,15 +13,49 @@ async function discover(action, game, options) {
   }
 }
 
-export function useListing(game, card, previous, invalidate, available) {
+function useGallery(game, account, commit) {
+  const [gallery, setGallery] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!commit) return
+    let active = true
+    void discover('discoverGallery', game, { account, commit }).then(answer => {
+      if (!active) return
+      const ok = answer.commit === commit && answer.screenshots?.length
+      setGallery(ok ? answer : { error: 'Could not load published screenshots.' })
+    })
+    return () => { active = false }
+  }, [game, account, commit, attempt])
+
+  function retry() {
+    setGallery(null)
+    setAttempt(n => n + 1)
+  }
+
+  useLayoutEffect(() => { setGallery(null) }, [game, account, commit])
+  return { gallery, loading: !!commit && !gallery, retry }
+}
+
+export function useListing(game, report, submission, invalidate, available) {
   const [selected, setSelected] = useState(false)
-  const enabled = available && selected
+  const account = report?.github?.login
+  const commit = report?.published?.commit
+  const enabled = available && selected && !!account
+  const card = report?.card || game.card
+  const restore = enabled && report.hasGallery
+  const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null)
+  const previous = gallery?.listing || (submission.commit && submission.commit !== commit ? null : submission.listing)
   const [reading, setReading] = useState(false)
   const [fields, setFields] = useState({})
   const [check, setCheck] = useState(null)
   const build = game.rom?.sha256
   const local = check?.build === build ? check?.answer : null
   const [revision, setRevision] = useState(0)
+
+  useLayoutEffect(() => {
+    setFields({})
+    setReading(false)
+  }, [account, commit])
 
   // Revoking the flag also retires any pending review and the user's rights confirmation.
   useLayoutEffect(() => {
@@ -59,20 +93,23 @@ export function useListing(game, card, previous, invalidate, available) {
     setRevision(n => n + 1)
   }
 
-  const captured = [...new Set(local?.screenshots || [])]
+  const captured = [...new Set([...(gallery?.screenshots || []), ...(local?.screenshots || [])])]
   const listing = {
     title: fields.title ?? (previous?.title || card?.title || game.displayTitle || game.title || local?.title || ''),
     description: fields.description ?? (previous?.description || card?.description || local?.description || card?.tagline || ''),
     genre: fields.genre ?? (previous?.genre || card?.genres?.find(value => GENRES.includes(value)) || 'Other'),
-    screenshots: fields.screenshots ?? captured.slice(0, 1),
+    screenshots: fields.screenshots ?? (restore ? gallery?.screenshots || [] : captured.slice(0, 1)),
     rights: fields.rights || false
   }
-  const ready = !reading && local?.ok && !local.checks.some(item => item.status === 'failed') &&
+  const ready = !loading && !reading && local?.ok && !local.checks.some(item => item.status === 'failed') &&
     listing.title.trim() && listing.title.length <= 64 && listing.description.trim() &&
     listing.description.length <= 500 && GENRES.includes(listing.genre) &&
     listing.screenshots.length && listing.screenshots.length <= 3 && listing.rights
 
-  return { enabled, toggle, reading, setReading, edit, captured, local, recheck, listing, ready }
+  return {
+    enabled, toggle, reading, setReading, edit, captured, local, recheck, listing, ready,
+    loading, galleryError: !fields.screenshots && gallery?.error, retry
+  }
 }
 
 // Only read status for an existing release. A reviewed publication and an explicit retry

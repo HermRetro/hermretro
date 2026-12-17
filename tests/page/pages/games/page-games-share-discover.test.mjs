@@ -35,7 +35,7 @@ async function openShare(h, previous = null, { discover = true, build = false } 
     return {
       ok: true, github: { signedIn: true, login: 'ada' }, repo: { name: published.repo, state: previous ? 'occupied' : 'missing' },
       licenses: ['MIT'], licence: 'MIT', copyright: 'Ada', version: previous ? '1.1.0' : '1.0.0',
-      published: previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
+      hasGallery: !!previous?.gallery, published: previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
     }
   }
   const studio = await mount(page)
@@ -291,6 +291,103 @@ await runScenarios([
         assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
         assert.deepEqual(calls.at(-1), { action: 'discoverSubmit', game: game.id, account: 'ada', rights: true, commit: published.commit })
         assert.match(panel.textContent, /In review.*#42/)
+      })
+    }
+  },
+  {
+    name: 'page-discover-edit-request',
+    body: async h => {
+      const { act, check, typeInto } = h
+      const { find, panel, calls, press, responses, primary, rights, shot } = await openShare(h, { ...published, gallery: true })
+      const gallery = Promise.withResolvers()
+      responses.discoverGallery = gallery.promise
+      responses.discoverStatus = { ...submitted, status: 'changesRequested', feedback: 'Update the blurb.' }
+      await press('Refresh')
+      assert.doesNotMatch(panel.textContent, /Resubmit/)
+      assert.ok(!calls.some(item => item.action === 'discoverGallery'))
+      await press('Edit listing')
+      const read = calls.find(item => item.action === 'discoverGallery')
+      assert.equal(read.account, 'ada')
+      assert.equal(read.commit, published.commit)
+      await typeInto(find('textarea'), 'Edited during restore')
+      await typeInto(find('[aria-label=Changelog]'), 'Description')
+      await rights()
+      check('editing a change request waits for the original selection without submitting', () => {
+        assert.equal(primary().disabled, true)
+        assert.equal(find('.cs-share-shots'), null)
+        assert.ok(!calls.some(item => item.action === 'discoverSubmit'))
+      })
+      const screenshots = ['BQ==', 'Bg==', 'Bw==']
+      await act(async () => gallery.resolve({ ok: true, commit: published.commit, listing, screenshots }))
+      assert.equal(find('textarea').value, 'Edited during restore')
+      await press('Preview listing')
+      check('description edits preserve the three published PNGs in order', () => {
+        assert.deepEqual(calls.at(-1).discover.screenshots, screenshots)
+        assert.equal(calls.at(-1).discover.description, 'Edited during restore')
+      })
+      await press('Back')
+      await shot(2)
+      await shot(2)
+      await press('Recheck')
+      await press('Preview listing')
+      assert.deepEqual(calls.at(-1).discover.screenshots, ['BQ==', 'Bw==', 'Bg=='])
+    }
+  },
+  {
+    name: 'page-discover-gallery-failure',
+    body: async h => {
+      const { act, check, typeInto } = h
+      const { find, calls, press, responses, primary, enable, rights, shot, setDiscover } = await openShare(h, { ...published, gallery: true })
+      responses.discoverGallery = { ok: false, error: 'Missing' }
+      await enable()
+      await typeInto(find('[aria-label=Changelog]'), 'Description')
+      await rights()
+      check('missing images cannot silently default to the first capture', () => {
+        assert.equal(primary().disabled, true)
+        assert.equal(find('.cs-share-shots [aria-pressed=true]'), null)
+      })
+      responses.discoverGallery = { ok: true, commit: 'b'.repeat(40), screenshots: ['Bg=='] }
+      await press('Retry screenshots')
+      assert.equal(primary().disabled, true)
+      await shot(2)
+      await press('Preview listing')
+      assert.deepEqual(calls.at(-1).discover.screenshots, ['Ag=='])
+      await press('Back')
+      await setDiscover(false)
+      await setDiscover(true)
+      const stale = Promise.withResolvers()
+      responses.discoverGallery = stale.promise
+      await enable()
+      await enable()
+      responses.discoverGallery = { ok: false, error: 'Missing' }
+      await enable()
+      responses.discoverGallery = { ok: true, commit: published.commit, screenshots: ['Bg=='] }
+      await press('Retry screenshots')
+      await act(async () => stale.resolve({ ok: true, commit: published.commit, screenshots: ['CA=='] }))
+      assert.equal(find('.cs-share-shots [aria-pressed=true] img').src, 'data:image/png;base64,Bg==')
+      assert.equal(primary().disabled, true)
+    }
+  },
+  {
+    name: 'page-discover-result-edit',
+    body: async h => {
+      const { check } = h
+      const { find, calls, press, responses, enable, rights } = await openShare(h)
+      await enable()
+      await rights()
+      await press('Preview listing')
+      responses.submission = { ...submitted, status: 'changesRequested' }
+      await press('Publish & submit')
+      responses.review = { ok: true, github: { signedIn: true, login: 'ada' }, repo: { name: published.repo },
+        licenses: ['MIT'], published, hasGallery: true, version: '1.1.0' }
+      responses.discoverGallery = { ok: true, commit: published.commit, listing, screenshots: ['Bw=='] }
+      await press('Edit listing')
+      check('editing from a finished job reloads the publisher and asks for fresh rights', () => {
+        assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
+        assert.equal(calls.filter(item => item.action === 'review').at(-1).account, 'ada')
+        assert.equal(find('.cs-share-opt input').checked, true)
+        assert.equal(find('.cs-share-check:not(.cs-share-opt) input').checked, false)
+        assert.equal(find('.cs-share-shots [aria-pressed=true] img').src, 'data:image/png;base64,Bw==')
       })
     }
   },

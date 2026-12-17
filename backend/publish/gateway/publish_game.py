@@ -171,6 +171,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             "copyright": plan.holder,
             "licenceKept": publish_copy.own_licence(root),
             "published": {k: v for k, v in record.items() if k != "files"} if record else None,
+            "hasGallery": bool(record and discover_listing.LISTING in (record.get("files") or {})),
             "settled": None,
             "changes": plan.changes,
         }
