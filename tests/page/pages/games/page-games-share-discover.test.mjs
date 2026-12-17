@@ -41,8 +41,7 @@ async function openShare(h, previous = null, { discover = true, build = false } 
   const studio = await mount(page)
   await settle()
   const doc = dom.window.document
-  if (!build) await act(async () => doc.querySelector('.cs-gcard .caret').click())
-  await click('Share', doc.querySelector(build ? '.cs-b-head' : '.cs-gmenu'))
+  await click('Share', doc.querySelector(build ? '.cs-b-head' : '.cs-gcard'))
   await settle()
   const panel = doc.querySelector('.cs-share')
   const press = async label => {

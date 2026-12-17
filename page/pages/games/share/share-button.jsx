@@ -11,32 +11,27 @@ import { DiscoverListing, DiscoverPreview } from './discover-listing.jsx'
 import { DiscoverStatus } from './discover-status.jsx'
 import { GithubSetup } from './github-setup.jsx'
 
-export const canShare = game => Boolean(game && !game.install && !game.imported)
-
-export function ShareButton({ ctx, game, busy }) {
+export function ShareButton({ ctx, game, busy, shelf = false }) {
   const [open, setOpen] = useState(false)
   const opener = useRef(null)
-  if (!canShare(game)) return null
+  if (!game || game.install || game.imported) return null
 
   function show(event) {
     opener.current = event.currentTarget
     setOpen(true)
   }
 
+  const label = <><Codicon name="link-external" size={shelf ? 14 : 13} />Share</>
   return (
     <>
-      <Button variant="outline" size="sm" disabled={busy} onClick={show}>
-        <Codicon name="link-external" size={13} />Share
-      </Button>
-      <ShareDialog {...{ ctx, game, open, setOpen, opener }} />
+      {shelf
+        ? <button className="secondary" type="button" disabled={busy} onClick={show}>{label}</button>
+        : <Button variant="outline" size="sm" disabled={busy} onClick={show}>{label}</Button>}
+      {open && <Dialog open={open} onOpenChange={setOpen}>
+        <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} close={() => setOpen(false)} />
+      </Dialog>}
     </>
   )
-}
-
-export function ShareDialog({ ctx, game, open, setOpen, opener }) {
-  return <Dialog open={open} onOpenChange={setOpen}>
-    {open ? <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} close={() => setOpen(false)} /> : null}
-  </Dialog>
 }
 
 function size(bytes) {

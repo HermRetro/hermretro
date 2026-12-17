@@ -1,5 +1,5 @@
-import { canShare, ShareDialog } from './share/share-button.jsx'
-import { Codicon, jsx, jsxs, Tip, useEffect, useRef, useState } from '#sdk'
+import { ShareButton } from './share/share-button.jsx'
+import { Codicon, jsx, jsxs, Tip, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { chatless, openGameChat } from '#core/chat-insert.js'
 import { buildPrompt, CartridgeButton, fixPrompt, gameMeta, useVisibleGameImage } from '#areas/games/index.js'
 import { useFlag } from '#core/feature-flags.js'
@@ -75,10 +75,43 @@ function changeRows(ctx, game, changes, item, canUpdate) {
   ]
 }
 
+function GameMenu({ title, children }) {
+  const menu = useRef(null)
+
+  useLayoutEffect(() => {
+    const panel = menu.current
+    const actions = panel.closest('.cs-split')
+    const shelf = panel.closest('.cs-studio-scroll')
+    const header = shelf?.querySelector('.cs-top')
+    const place = () => {
+      const bounds = shelf?.getBoundingClientRect()
+      const row = actions.getBoundingClientRect()
+      const above = row.top - Math.max(0, bounds?.top ?? 0, header?.getBoundingClientRect().bottom ?? 0)
+      const below = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight) - row.bottom
+      panel.classList.toggle('above', above > below)
+      panel.style.maxHeight = Math.max(0, Math.max(above, below) - 12) + 'px'
+    }
+
+    place()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
+    if (shelf) observer?.observe(shelf)
+    if (header) observer?.observe(header)
+    observer?.observe(actions)
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [])
+
+  return jsx('div', { ref: menu, 'aria-label': `${title} actions`, className: 'cs-gmenu', role: 'menu', children })
+}
+
 function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
-  const [sharing, setSharing] = useState(false)
   const more = useRef(null)
   const wrap = useRef(null)
   const title = game.displayTitle || game.title
@@ -92,7 +125,9 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
   const blocked = installBlocked(game, { busy })
 
   useEffect(() => {
-    if (!open) {
+    if (!open) return undefined
+    if (busy) {
+      setOpen(false)
       return undefined
     }
 
@@ -123,7 +158,7 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, busy])
 
   const run = async fn => {
     setOpen(false)
@@ -136,10 +171,11 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
     }
   }
 
-  const item = (icon, label, fn, { disabled = false, why } = {}) =>
+  const item = (icon, label, fn, { disabled = false, why, danger } = {}) =>
     jsxs(
       'button',
       {
+        className: danger ? 'danger' : undefined,
         disabled,
         onClick: () => void run(fn),
         role: 'menuitem',
@@ -155,48 +191,56 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
     built ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
     deviceOp?.outcome === 'unknown' && onCheck ? item('question', 'Check', () => onCheck(game)) : null,
-    canShare(game) ? item('link-external', 'Share', () => setSharing(true)) : null,
     chat && !edit ? item('comment-discussion', 'Open its chat', () => openGameChat(ctx, game)) : null,
     chat && !complete && onMakeCover ? item('sparkle', cover ? 'Finish card' : 'Make cover art', () => onMakeCover(game)) : null,
     game.projectRoot ? item('folder-opened', 'Show in folder', () => revealOrCopy(ctx, game.projectRoot, 'The game is on the computer running Hermes. Its folder path is copied.')) : null,
-    onDelete ? item('trash', 'Delete', () => onDelete(game), { disabled: busy, why: busy ? 'Busy' : undefined }) : null,
+    onDelete ? item('trash', 'Delete', () => onDelete(game), { danger: true, disabled: busy, why: busy ? 'Busy' : undefined }) : null,
     jsx(Slot, { name: 'games.cardMenu', props: { ctx, game, hardwareOn, item } }, 'more')
   ].filter(Boolean)
 
+  const tone = action.tone ?? 'solid'
   return jsxs('div', {
     className: 'cs-split',
-    ref: wrap,
     children: [
-      jsx(Tip, {
-        label: action.title,
-        children: jsxs('button', {
-          className: `main ${action.tone ?? 'solid'}`,
-          disabled: busy || pending || action.disabled === true,
-          onClick: () => void run(action.run),
-          type: 'button',
-          children: [!edit || built ? jsx(Codicon, { name: action.icon, size: 13 }) : null, action.label]
-        })
+      jsxs('div', {
+        className: 'cs-gprimary',
+        ref: wrap,
+        onBlur: event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+        },
+        children: [
+          jsx(Tip, {
+            label: action.title,
+            children: jsxs('button', {
+              className: `main ${tone}`,
+              disabled: busy || pending || action.disabled === true,
+              onClick: () => void run(action.run),
+              type: 'button',
+              children: [!edit || built ? jsx(Codicon, { name: action.icon, size: 14 }) : null, action.label]
+            })
+          }),
+          jsx('button', {
+            ref: more,
+            'aria-expanded': open,
+            'aria-haspopup': 'menu',
+            'aria-label': `More for ${title}`,
+            className: `caret ${tone}`,
+            disabled: busy,
+            onClick: () => setOpen(!open),
+            type: 'button',
+            children: jsx(Codicon, { name: open ? 'chevron-up' : 'chevron-down', size: 16 })
+          }),
+          open && !busy && jsx(GameMenu, { title, children: rows })
+        ]
       }),
-      edit && !action.opensProject && jsx('button', {
+      edit && !action.opensProject && jsxs('button', {
         className: 'secondary',
         disabled: busy || pending,
         onClick: () => openGameChat(ctx, game),
         type: 'button',
-        children: 'Edit'
+        children: [jsx(Codicon, { name: 'edit', size: 14 }), 'Edit']
       }),
-      jsx('button', {
-        ref: more,
-        'aria-expanded': open,
-        'aria-haspopup': 'menu',
-        'aria-label': `More for ${title}`,
-        className: 'caret secondary',
-        disabled: busy,
-        onClick: () => setOpen(!open),
-        type: 'button',
-        children: jsx(Codicon, { name: 'ellipsis', size: 15 })
-      }),
-      sharing && jsx(ShareDialog, { ctx, game, open: sharing, setOpen: setSharing, opener: more }),
-      open && !busy ? jsx('div', { 'aria-label': `${title} actions`, className: 'cs-gmenu', role: 'menu', children: rows }) : null
+      jsx(ShareButton, { ctx, game, busy: busy || pending, shelf: true })
     ]
   })
 }
