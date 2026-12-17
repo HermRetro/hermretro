@@ -199,9 +199,8 @@ BUILD_REPORT_TOOL = {
                 "minLength": 1,
                 "maxLength": pipeline.MAX_OVERRIDE,
                 "description": "Only when this turn ends before the game's bound checks and any planned F1 pass on its "
-                "latest build (the user asked for it as it is, a failure you could not fix, or a turn that built "
-                "nothing): why, in a few words. The card shows the build unfinished, with this and what is not "
-                "verified.",
+                f"latest build ({pipeline.REPORT_OVERRIDE_REASONS}): why, in a few words. "
+                "The card shows the build unfinished, with this and what is not verified.",
             },
             "notes": _report_list("notes", REPORT_LIMITS["notes"], "One note.", "Things the user might notice."),
             "suggestions": _report_list(
