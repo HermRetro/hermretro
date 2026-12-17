@@ -7,15 +7,23 @@ from ...hermes import host
 from ...hermes.declare import rpc
 from .. import github_setup, publish_github
 from ...game import licence
-from ...library.gateway import jobs
-from ...library.gateway import answered, bad, game_param, game_root, request_id, started
+from ...system import flags
+from ...library.gateway import JobError, jobs
+from ...library.gateway import answered, answered_with_ctx, bad, game_param, game_root, request_id, started
 from . import discover, discover_listing, export_game, publish_game, publish_tools, reviews
 
 
+def _require_discover(ctx):
+    if "discover" not in flags.enabled(ctx.get_config):
+        raise JobError("FLAG_OFF", "Discover is not turned on.")
+
+
 @rpc("game_share")
-@answered
-def rpc_game_share(params: dict) -> dict:
+@answered_with_ctx
+def rpc_game_share(params: dict, ctx) -> dict:
     action = params.get("action")
+    if action in discover.ACTIONS or (action == "review" and params.get("discover") is not None):
+        _require_discover(ctx)
     if action in discover.ACTIONS:
         game = game_param(params, "id" if "id" in params else "game")
         return discover.handle(game_root(game), params)
@@ -45,6 +53,9 @@ def rpc_game_share(params: dict) -> dict:
     def admit():
         nonlocal review
         review = reviews.get(key, scope, consume=True)
+        # The confirmation can omit every listing field. The stored review decides what would be published.
+        if submit or review.options.get("discover") is not None:
+            _require_discover(ctx)
         if submit:
             discover_listing.check_rights(review.options.get("discover") if kind == "publish" else None)
 

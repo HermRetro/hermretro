@@ -8,6 +8,7 @@
 //            switch in Hermes's plugin settings (tests/repo/test_lockstep.py keeps the two in step)
 //   ship     delete its line here, its `flag:` lines and its plugin.yaml entry
 export const FLAGS = Object.freeze({
+  discover: { hides: 'the Discover page, submissions and catalogue updates', setting: true },
   benchmark: { hides: 'the Benchmark page', setting: true },
   custom_games: { hides: 'nothing: when on, a new game is written in C', setting: true }
 })

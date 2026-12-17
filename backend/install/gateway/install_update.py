@@ -97,21 +97,21 @@ def update(
     registry = steps.registry_of(registry)
     with steps.entered(install_locks.root_lock(project.game_id(root), shared=True)):
         record = steps.record_of(root)
+        steps.check_source(record["source"], source)
         base = baseline(root, registry, record)
         kept = steps.done(root, base["mode"], base["commit"], changed=False) if choice == "keep_mine" else None
-    selected = mode or base["mode"]
-    switching = selected != base["mode"]
-    if switching and not (reviewed_mode and commit and source is not None):
-        raise InstallError("MODE_DIFFERS", f"This game is installed as {base['mode']}; it updates as it was installed.")
-    removing = switching and selected == "game"
-    shelf = source is None and not repair
-    if expect is not None:
-        _bound(expect, base, choice)
-        if expect.get("mode", base["mode"]) != selected:
-            raise _changed()
-        source, commit = expect.get("source"), expect.get("commit")
-        steps.check_commit(commit)
-    source = steps.settled(source if source is not None else record["source"], allow_local)
+        selected = steps.update_mode(base["mode"], mode, reviewed=bool(reviewed_mode and commit and source is not None))
+        switching = selected != base["mode"]
+        removing = switching and selected == "game"
+        shelf = source is None and not repair
+        if expect is not None:
+            _bound(expect, base, choice)
+            if expect.get("mode", base["mode"]) != selected:
+                raise _changed()
+            source, commit = expect.get("source"), expect.get("commit")
+            steps.check_commit(commit)
+        source = steps.resolved(source if source is not None else record["source"], allow_local)
+    source = steps.settle_ref(source)
     if source.canonical != base["canonical"]:
         raise _changed()
     if fetched is not None and (fetched.source, fetched.commit) != (source, commit):

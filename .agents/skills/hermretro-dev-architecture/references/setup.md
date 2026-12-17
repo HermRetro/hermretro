@@ -79,6 +79,7 @@ fingerprint and engine identity are checked. Older gateways receive `sync: false
   "image_generation": true,
   "flag_benchmark": false,
   "flag_custom_games": false,
+  "flag_discover": false,
   "flags": [],
   "env_flags": []
 }
@@ -111,7 +112,7 @@ administrator manages). `key` is a bool in `plugin.yaml`'s `config_schema` (`bac
 settings are the ones its tools read. Called with `callStudioOnly`.
 
 ```
-{ ok: true, settings: { auto_update, hardware_enabled, live_player, image_generation, flag_benchmark, flag_custom_games } }
+{ ok: true, settings: { auto_update, hardware_enabled, live_player, image_generation, flag_benchmark, flag_custom_games, flag_discover } }
 { ok: false, code: "NOT_STUDIO" | "UNKNOWN_SETTING" | "BAD_VALUE", error }
 { ok: false, code: "MANAGED", error }     // Hermes refused it: a managed install or an administrator's key
 { ok: false, code: "DENIED", error }      // the system refused it: no write permission on the profile's files

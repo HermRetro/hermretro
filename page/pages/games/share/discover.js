@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from '#sdk'
+import { useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { RPC_GAME_SHARE } from '#core/rpc.js'
 
@@ -13,14 +13,25 @@ async function discover(action, game, options) {
   }
 }
 
-export function useListing(game, card, previous, invalidate) {
-  const [enabled, setEnabled] = useState(false)
+export function useListing(game, card, previous, invalidate, available) {
+  const [selected, setSelected] = useState(false)
+  const enabled = available && selected
   const [reading, setReading] = useState(false)
   const [fields, setFields] = useState({})
   const [check, setCheck] = useState(null)
   const build = game.rom?.sha256
   const local = check?.build === build ? check?.answer : null
   const [revision, setRevision] = useState(0)
+
+  // Revoking the flag also retires any pending review and the user's rights confirmation.
+  useLayoutEffect(() => {
+    if (available) return
+    if (selected) invalidate()
+    setSelected(false)
+    setFields({})
+    setCheck(null)
+    setReading(false)
+  }, [available])
 
   useEffect(() => {
     if (!enabled) return
@@ -37,7 +48,7 @@ export function useListing(game, card, previous, invalidate) {
   }
 
   function toggle(next) {
-    setEnabled(next)
+    setSelected(next)
     setCheck(null)
     edit({ rights: false })
   }

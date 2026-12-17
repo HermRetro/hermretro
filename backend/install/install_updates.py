@@ -14,7 +14,7 @@ from ..system.locks import file_lock
 from ..game import game_card, layout, release, shelf_reads
 from . import discover, install_check, install_git, install_github
 from .install_locks import changes_open
-from .install_source import Source, SourceError, resolve
+from .install_source import Source, resolve
 
 __all__ = ["FILES", "forget", "observe", "update_info"]
 
@@ -117,39 +117,54 @@ def remote_tip(record: dict, *, allow_local: bool = False) -> tuple[Source, str]
         raise ValueError("Local imports have no remote.")
     if source.discover_id:
         return source, discover.current(source.discover_id)["commit"]
-    return source, (install_github if source.url.startswith("https://github.com/") else install_git).remote_commit(
-        source
-    )
+    transport = install_github if source.url.startswith("https://github.com/") else install_git
+    return source, transport.remote_commit(source)
 
 
-def listed(source: Source, entry: dict) -> dict:
+def listed(source: Source, entry: dict, *, at: float | None = None) -> dict:
     return {
         "canonical": source.canonical,
         "ref": source.ref,
         "commit": entry["commit"],
         "version": entry["version"],
         "romSha256": entry["rom"]["sha256"],
-        "at": time.time(),
+        "at": time.time() if at is None else at,
     }
 
 
-def delisted(source: Source) -> dict:
-    return {"canonical": source.canonical, "ref": source.ref, "commit": None, "at": time.time()}
+def delisted(source: Source, *, at: float | None = None) -> dict:
+    return {"canonical": source.canonical, "ref": source.ref, "commit": None, "at": time.time() if at is None else at}
+
+
+class _Catalogue:
+    """One lazy snapshot per background batch, including a failed read. Never used to authorize a download."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.at = None
+        self.games = None
+
+    def observation(self, source: Source) -> dict:
+        discover.require_enabled()
+        with self.lock:
+            if self.at is None:
+                # A delisting observed while this request is in flight must win.
+                self.at = time.time()
+                self.games = {game["id"]: game for game in discover.catalogue()}
+            if self.games is None:
+                raise ValueError("Discover catalogue unavailable for this batch.")
+            entry = self.games.get(source.discover_id)
+            return listed(source, entry, at=self.at) if entry else delisted(source, at=self.at)
 
 
 def look(root: Path, *, allow_local: bool = False, known: dict | None = None) -> dict:
-    """The version is read only for a commit ``known`` (the cached observation) does not already name. Raises when the
-    remote cannot be read."""
-    record = release.installed(Path(root))
+    """The version is read only for a commit the cached observation does not already name."""
+    return _look(root, release.installed(Path(root)), allow_local, known, None)
+
+
+def _look(root, record, allow_local, known, catalogue):
     if record["source"].get("url", "").startswith("discover:"):
-        source = resolve(record["source"])
-        try:
-            entry = discover.current(source.discover_id)
-        except SourceError as error:
-            if error.code != "NOT_LISTED":
-                raise
-            return delisted(source)
-        return listed(source, entry)
+        return (catalogue or _Catalogue()).observation(resolve(record["source"]))
     source, commit = remote_tip(record, allow_local=allow_local)
     at = time.time()
     if known and _followed(known) == (source.canonical, source.ref) and known.get("commit") == commit:
@@ -192,6 +207,12 @@ def start(registry, *, broadcast=None, allow_local: bool = False) -> dict:
     return {"ok": True, "checking": True}
 
 
+def _eligible(record: dict | None) -> bool:
+    if not record or record["source"].get("url", "").startswith("import:"):
+        return False
+    return discover.enabled() or not discover.follows(record["source"])
+
+
 def _due(registry) -> list[Path]:
     try:
         cache = read()
@@ -202,7 +223,7 @@ def _due(registry) -> list[Path]:
         stored = entry.get("projectRoot") if isinstance(entry, dict) else None
         root = Path(stored) if isinstance(stored, str) else None
         record = release.installed(root) if root and root.is_dir() else None
-        if not record or record["source"].get("url", "").startswith("import:"):
+        if not _eligible(record):
             continue
         attempt = (cache.get(layout.game_identity(root) or "") or {}).get("attemptAt")
         if not isinstance(attempt, (int, float)) or now - attempt > FLOOR_SECONDS:
@@ -213,24 +234,27 @@ def _due(registry) -> list[Path]:
 def _batch(handle, roots: list[Path], broadcast, allow_local: bool) -> None:
     try:
         with changes_open(), ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
+            catalogue = _Catalogue()
             for root in roots:
-                pool.submit(contextvars.copy_context().run, _check, root, broadcast, allow_local)
+                pool.submit(contextvars.copy_context().run, _check, root, broadcast, allow_local, catalogue)
     except Exception:  # a reset running now: the next page visit checks again
         pass
     finally:
         handle.close()
 
 
-def _check(root: Path, broadcast, allow_local: bool) -> None:
+def _check(root: Path, broadcast, allow_local: bool, catalogue: _Catalogue | None = None) -> None:
+    # The root can change between scheduling and this worker. Fetch only from the record checked here.
     identity = layout.game_identity(root)
-    if identity is None:
+    record = release.installed(root)
+    if identity is None or not _eligible(record):
         return
     with _changing() as data:  # the floor counts from now, whatever the check's outcome
         entry = data.setdefault(identity, {"attemptAt": None, "seen": None})
         entry["attemptAt"] = time.time()
         known = entry.get("seen") if isinstance(entry.get("seen"), dict) else None
     try:
-        seen = look(root, allow_local=allow_local, known=known)
+        seen = _look(root, record, allow_local, known, catalogue)
     except Exception:  # an outage, a moved repository: nothing is kept but the attempt
         return
     observe(root, seen, broadcast=broadcast)

@@ -7,7 +7,7 @@ from ...game import release
 from ...install import discover as catalogue, install_git, install_source
 from ...library.gateway import JobError
 from .. import publish_github
-from . import discover_listing, discover_local, publish_game, publish_git
+from . import discover_fork, discover_listing, discover_local, publish_game, publish_git
 from .discover_listing import require
 
 ACTIONS = ("discoverCheck", "discoverStatus", "discoverSubmit", "discoverWithdraw")
@@ -21,10 +21,6 @@ def _api(account, path, *, repo=UPSTREAM, **options):
 
 def _branch(identifier):
     return "hermretro/discover-" + identifier
-
-
-def _fork_name(account):
-    return account.login + "/discover"
 
 
 def _verify(account, identifier, pr):
@@ -42,7 +38,7 @@ def _verify(account, identifier, pr):
             pr["state"] == "closed"
             and head.get("repo") is None
             or head["repo"]["owner"]["id"] == account.id
-            and head["repo"]["full_name"].lower() == _fork_name(account).lower()
+            and head["repo"]["full_name"].lower() == discover_fork.name(account).lower()
         ),
         "This submission does not belong to this game and account.",
     )
@@ -127,48 +123,47 @@ def _status(account, pr, entry):
             return _answer(pr, "changesRequested", body)
     if pr["state"] == "closed":
         return _answer(pr, "rejected")
-    runs = _api(account, f"/commits/{head}/check-runs?check_name=Verify%20submission&per_page=100")
-    for run in runs["check_runs"]:
-        if (
-            run.get("name") != "Verify submission"
-            or run.get("head_sha") != head
-            or (run.get("app") or {}).get("slug") != "github-actions"
-        ):
+    # Fork runs can have no pull_requests association. Do not trust a namesake
+    # check or the previous attempt at submitting an unchanged branch.
+    runs = _api(account, f"/actions/workflows/verify.yml/runs?event=pull_request&head_sha={head}&per_page=1")
+    run = next(iter(runs["workflow_runs"]), None)
+    if not run or not (
+        run["event"] == "pull_request"
+        and run["path"] == ".github/workflows/verify.yml"
+        and run["repository"]["full_name"] == UPSTREAM
+        and run["head_sha"] == head
+        and run["head_branch"] == pr["head"]["ref"]
+        and run["head_repository"]["id"] == pr["head"]["repo"]["id"]
+        and run["created_at"] >= pr["created_at"]
+        and (
+            run["pull_requests"] == []
+            or any(item["number"] == pr["number"] and item["head"]["sha"] == head for item in run["pull_requests"])
+        )
+    ):
+        return _answer(pr, "checking")
+    if "action_required" in (run["status"], run.get("conclusion")):
+        return _answer(pr, "awaitingApproval")
+    if run["status"] != "completed":
+        return _answer(pr, "checking")
+    if run["conclusion"] == "success":
+        return _answer(pr, "inReview")
+    return _answer(pr, "failed", _feedback(account, run))
+
+
+def _feedback(account, run):
+    # Fetch details only on failure and only from the exact workflow attempt.
+    jobs = _api(account, f"/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")
+    for job in jobs["jobs"]:
+        if job["name"] != "Verify submission" or job["head_sha"] != run["head_sha"]:
             continue
-        if run["status"] != "completed":
-            break
-        if run["conclusion"] == "success":
-            return _answer(pr, "inReview")
-        output = run.get("output") or {}
-        feedback = output.get("summary") or output.get("title") or "Verify submission failed."
-        if output.get("annotations_count") and type(run.get("id")) is int:
-            annotations = _api(account, f"/check-runs/{run['id']}/annotations?per_page=25")
+        prefix = f"https://api.github.com/repos/{UPSTREAM}/check-runs/"
+        url = job.get("check_run_url") or ""
+        if url.startswith(prefix) and url[len(prefix) :].isdigit():
+            annotations = _api(account, f"/check-runs/{url[len(prefix) :]}/annotations?per_page=25")
             for item in annotations:
                 if item.get("annotation_level") == "failure" and item.get("message"):
-                    feedback = item["message"]
-                    break
-        return _answer(pr, "failed", feedback)
-    return _answer(pr, "checking")
-
-
-def _fork(account):
-    name = _fork_name(account)
-    fork = _api(account, "", repo=name, missing=True)
-    if not fork:
-        _api(account, "/forks", method="POST", body={"default_branch_only": True})
-        fork = _api(account, "", repo=name, missing=True)
-        if not fork:
-            raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
-    require(
-        fork["full_name"].lower() == name.lower()
-        and fork["owner"]["id"] == account.id
-        and fork["private"] is False
-        and fork.get("fork") is True
-        and fork["permissions"]["push"] is True
-        and (fork.get("source") or fork.get("parent") or {}).get("full_name") == UPSTREAM,
-        f"{name} is not your public fork of {UPSTREAM}.",
-    )
-    return fork
+                    return item["message"]
+    return "Verify submission failed."
 
 
 def _content(entry):
@@ -213,7 +208,7 @@ def _submit(account, entry, pr):
             status = _status(account, pr, entry)
             if status["status"] != "failed":
                 return status
-    fork = _fork(account)
+    fork = discover_fork.ensure(account, UPSTREAM)
     target = fork["full_name"]
     previous = _reference(account, target, branch)
     if updating:
@@ -338,12 +333,7 @@ def _perform(account, record, params):
             if (
                 error.retry_after is not None
                 or error.status in (401, 403, 429)
-                or error.code
-                not in (
-                    "GITHUB_UNAVAILABLE",
-                    "REMOTE_CHANGED",
-                    "FORK_PENDING",
-                )
+                or error.code not in ("GITHUB_UNAVAILABLE", "REMOTE_CHANGED")
             ):
                 raise
             # A branch or pull might already exist after a lost response. Reconcile with the same release.

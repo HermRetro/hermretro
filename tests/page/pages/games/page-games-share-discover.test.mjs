@@ -11,11 +11,12 @@ const local = {
     { name: 'Emulator', status: 'warning', message: 'Check playability manually.' }]
 }
 
-async function openShare(h, previous = null) {
+async function openShare(h, previous = null, { discover = true, build = false } = {}) {
   const { act, answered, buildScenario, click, dom, mount, page, scenario, settle } = h
-  buildScenario()
-  scenario.storage.page = 'games'
   const game = libraryGames(1000)[0]
+  buildScenario({ selected: game.id })
+  scenario.status.data.flags = discover ? ['discover'] : []
+  scenario.storage.page = build ? 'build' : 'games'
   scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
   const calls = []
@@ -37,10 +38,10 @@ async function openShare(h, previous = null) {
       published: previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
     }
   }
-  await mount(page)
+  const studio = await mount(page)
   await settle()
   const doc = dom.window.document
-  await click('Share', doc.querySelector('.cs-gcard'))
+  await click('Share', doc.querySelector(build ? '.cs-b-head' : '.cs-gcard'))
   await settle()
   const panel = doc.querySelector('.cs-share')
   const press = async label => {
@@ -51,6 +52,10 @@ async function openShare(h, previous = null) {
   const toggle = async selector => act(async () => find(selector).click())
   await press('GitHub')
   return {
+    setDiscover: async on => {
+      scenario.status.data.flags = on ? ['discover'] : []
+      await studio.rerender()
+    },
     panel, find, press, game, calls, responses, primary: () => find('.cs-share-primary'),
     enable: () => toggle('.cs-share-opt input'), rights: () => toggle('.cs-share-check:not(.cs-share-opt) input'),
     shot: n => toggle('.cs-share-shots button:nth-child(' + n + ')')
@@ -59,10 +64,143 @@ async function openShare(h, previous = null) {
 
 await runScenarios([
   {
+    name: 'page-games-share-discover-off',
+    body: async h => {
+      const { check, typeInto } = h
+      const { panel, find, calls, press } = await openShare(h, published, { discover: false, build: true })
+      check('Build can share a published game with no Discover controls or status read', () => {
+        assert.doesNotMatch(panel.textContent, /Discover/)
+        assert.deepEqual(calls.map(item => item.action), ['review', 'review'])
+      })
+      await typeInto(find('[aria-label=Changelog]'), 'New level')
+      await press('Review upload')
+      await press('Publish update')
+      check('an ordinary upload and its result never ask for submission status', () => {
+        assert.deepEqual(calls.map(item => item.action), ['review', 'review', 'review', 'confirm'])
+        assert.ok(!calls.some(item => 'discover' in item || 'submit' in item))
+        assert.match(panel.textContent, /Published.*Open on GitHub/)
+        assert.doesNotMatch(panel.textContent, /Discover/)
+      })
+    }
+  },
+  {
+    name: 'page-games-share-discover-toggle',
+    body: async h => {
+      const { act, check, typeInto } = h
+      const { panel, find, calls, press, responses, setDiscover, enable, rights, primary } = await openShare(h, published)
+      const status = Promise.withResolvers()
+      responses.discoverStatus = status.promise
+      await press('Refresh')
+      await enable()
+      await typeInto(find('[aria-label=Title]'), 'My draft')
+      await rights()
+      await typeInto(find('[aria-label=Changelog]'), 'New level')
+      await press('Preview listing')
+      assert.match(panel.textContent, /Publish & submit/)
+      await setDiscover(false)
+      check('disabling Discover retires the listing review without losing the ordinary changelog', () => {
+        assert.doesNotMatch(panel.textContent, /Discover|My draft|Publish & submit/)
+        assert.equal(find('[aria-label=Changelog]').value, 'New level')
+        assert.match(primary().textContent, /Review upload/)
+      })
+      responses.discoverStatus = submitted
+      await setDiscover(true)
+      await act(async () => status.resolve({ ...submitted, status: 'withdrawn' }))
+      check('reopening asks for current status and requires a new opt-in', () => {
+        assert.match(panel.textContent, /In review/)
+        assert.equal(find('.cs-share-opt input').checked, false)
+        assert.equal(calls.at(-1).action, 'discoverStatus')
+      })
+      await enable()
+      assert.equal(find('[aria-label=Title]').value, listing.title)
+      assert.equal(find('.cs-share-form .cs-share-check input').checked, false)
+      await rights()
+      const review = Promise.withResolvers()
+      responses.review = review.promise
+      await press('Preview listing')
+      await setDiscover(false)
+      await act(async () => review.resolve({ ok: true, review: 'stale' }))
+      check('late listing review cannot become either kind of publish confirmation', () => {
+        assert.match(primary().textContent, /Review upload/)
+        assert.equal(primary().disabled, false)
+        assert.doesNotMatch(panel.textContent, /Discover|Publish & submit/)
+        assert.ok(!calls.some(item => item.action === 'confirm'))
+      })
+      delete responses.review
+      await press('Review upload')
+      assert.equal('discover' in calls.at(-1), false)
+      assert.match(primary().textContent, /Publish update/)
+    }
+  },
+  {
+    name: 'page-games-share-discover-job',
+    body: async h => {
+      const { act, check, emit } = h
+      const { panel, calls, responses, enable, rights, press, setDiscover, game } = await openShare(h)
+      await enable()
+      await rights()
+      await press('Preview listing')
+      const started = Promise.withResolvers()
+      responses.confirm = started.promise
+      await press('Publish & submit')
+      const job = { id: calls.at(-1).requestId, game: game.id, kind: 'publish' }
+      await setDiscover(false)
+      assert.match(panel.textContent, /Connecting…/)
+      await act(async () => started.resolve({ ok: true, job: { ...job, state: 'running', step: 'publishing' } }))
+      assert.match(panel.textContent, /Publishing…/)
+      const result = { ...published, url: 'https://github.com/ada/drift', account: 'ada', submission: submitted }
+      await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'succeeded', result } }))
+      check('a confirmed publication is still tracked while Discover is off', () => {
+        assert.match(panel.textContent, /Published.*Open on GitHub/)
+        assert.doesNotMatch(panel.textContent, /Discover|Withdraw/)
+        assert.equal(calls.at(-1).action, 'confirm')
+        assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
+      })
+      await setDiscover(true)
+      await press('Withdraw')
+      assert.match(panel.textContent, /Withdraw submission #42/)
+      await setDiscover(false)
+      assert.doesNotMatch(panel.textContent, /Discover|Withdraw/)
+      await setDiscover(true)
+      check('restoring the result does not restore the withdrawal confirmation', () => {
+        assert.match(panel.textContent, /In review.*Withdraw/)
+        assert.doesNotMatch(panel.textContent, /Confirm withdrawal/)
+        assert.equal(calls.at(-1).action, 'confirm')
+      })
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      await setDiscover(false)
+      await setDiscover(true)
+      check('a completed withdrawal stays closed across a toggle', () => {
+        assert.match(panel.textContent, /Withdrawn/)
+        assert.doesNotMatch(panel.textContent, /In review|Confirm withdrawal/)
+        assert.equal(calls.at(-1).action, 'discoverWithdraw')
+      })
+    }
+  },
+  {
+    name: 'page-games-share-discover-disabled-check',
+    body: async h => {
+      const { act, check } = h
+      const { panel, find, calls, responses, enable, setDiscover } = await openShare(h)
+      const gate = Promise.withResolvers()
+      responses.discoverCheck = gate.promise
+      await enable()
+      await setDiscover(false)
+      await act(async () => gate.resolve(local))
+      await setDiscover(true)
+      check('disabling during a check clears the opt-in without repeating the read', () => {
+        assert.equal(find('.cs-share-opt input').checked, false)
+        assert.doesNotMatch(panel.textContent, /Screenshots/)
+        assert.equal(calls.filter(item => item.action === 'discoverCheck').length, 1)
+      })
+    }
+  },
+  {
     name: 'page-games-share-discover',
     body: async h => {
       const { act, check, dom, typeInto } = h
-      const { panel, find, press, game, calls, responses, primary, enable, rights, shot } = await openShare(h)
+      const { panel, find, press, game, calls, responses, primary, enable, rights, shot, setDiscover } = await openShare(h)
       const gate = Promise.withResolvers()
       responses.discoverCheck = gate.promise
       check('opening GitHub does not opt a new game in', () => {
@@ -146,6 +284,9 @@ await runScenarios([
       })
       responses.discoverSubmit = submitted
       await press('Retry submission')
+      await setDiscover(false)
+      await setDiscover(true)
+      assert.doesNotMatch(panel.textContent, /Fork pending|Retry submission/)
       check('retry reuses the published release without another upload', () => {
         assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
         assert.deepEqual(calls.at(-1), { action: 'discoverSubmit', game: game.id, account: 'ada', rights: true, commit: published.commit })
@@ -162,6 +303,15 @@ await runScenarios([
         assert.deepEqual(calls.at(-1), { action: 'discoverStatus', game: game.id, account: 'ada' })
         assert.match(panel.textContent, /In review/)
       })
+      responses.discoverStatus = { ...submitted, status: 'awaitingApproval' }
+      await press('Refresh')
+      check('checks waiting for approval are pending and can be withdrawn', () => {
+        assert.match(panel.textContent, /Awaiting check approval.*Withdraw/)
+        assert.doesNotMatch(panel.textContent, /Resubmit/)
+      })
+      await press('Withdraw')
+      assert.match(panel.textContent, /Withdraw submission #42/)
+      await press('Keep submission')
       responses.discoverStatus = { ok: true, status: 'none', listing, commit: published.commit }
       await press('Refresh')
       check('an interrupted submission can use the published listing directly', () => {

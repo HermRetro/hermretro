@@ -7,11 +7,11 @@ from pathlib import Path
 
 from ...hermes import host
 from ...hermes.declare import on_studio_start, rpc
-from ...system import paths
+from ...system import flags, paths
 from ...library.gateway import delete_rpcs, deletion, game_workers, jobs
 from .. import discover, install_git, install_github, install_locks, install_source, install_stage, install_updates
 from ...publish import publish_github
-from ...game import game_card, layout, valid_id
+from ...game import game_card, layout, release, valid_id
 from . import (
     import_files,
     install_conflict,
@@ -22,7 +22,7 @@ from . import (
 )
 from .install_conflict import Conflict
 from .installs import InstallError
-from ...library.gateway import answered, bad, broadcast, game_param, game_root, request_id, started
+from ...library.gateway import answered, answered_with_ctx, bad, broadcast, game_param, game_root, request_id, started
 
 MAX_LINK_CHARS = 2048
 
@@ -58,9 +58,16 @@ def rpc_game_inspect(params: dict) -> dict:
 
 
 @rpc("game_install")
-@answered
-def rpc_game_install(params: dict) -> dict:
+@answered_with_ctx
+def rpc_game_install(params: dict, ctx) -> dict:
+    with discover.install_access("discover" in flags.enabled(ctx.get_config)):
+        return _install(params)
+
+
+def _install(params: dict) -> dict:
     action = params.get("action")
+    if action in ("discoverList", "discoverAsset", "discoverPreview"):
+        install_steps.guard(discover.require_enabled)
     if action == "discoverList":
         return {"ok": True, "games": install_steps.guard(discover.catalogue)}
     if action == "discoverAsset":
@@ -92,6 +99,7 @@ def rpc_game_install(params: dict) -> dict:
 
         return started(request, intent, change, lambda: game_root(game))
     source = params.get("reviewedSource", params.get("source"))
+    install_steps.check_source(source)
     commit, mode = params.get("commit"), params.get("mode")
     title, identity, holder = params.get("title"), params.get("identity"), params.get("holder")
     if not isinstance(source, dict) or not isinstance(title, str) or not title.strip():
@@ -104,7 +112,7 @@ def rpc_game_install(params: dict) -> dict:
         return bad("Install the game id the link was read as.")
     if holder is not None and not valid_id(holder):
         return bad("holder is the library id of the installed game.")
-    choice, expect = _choice(params)
+    choice, expect = _update_choice(params)
     conflict = _conflict(params)
     if conflict is not None and holder is not None:
         return bad("An update has no conflict to choose about.")
@@ -141,15 +149,20 @@ def rpc_game_install(params: dict) -> dict:
             **options,
         )
 
-    return started(request, intent, run, (lambda: _update_root(holder)) if holder is not None else None)
+    return started(request, intent, run, (lambda: _admit_update(holder)) if holder is not None else None)
 
 
 @rpc("game_update")
-@answered
-def rpc_game_update(params: dict) -> dict:
+@answered_with_ctx
+def rpc_game_update(params: dict, ctx) -> dict:
+    with discover.install_access("discover" in flags.enabled(ctx.get_config)):
+        return _update(params)
+
+
+def _update(params: dict) -> dict:
     request = request_id(params)
     game = game_param(params, "updateId" if "updateId" in params else "id")
-    choice, expect = _choice(params)
+    choice, expect = _update_choice(params)
     repair = params.get("repair") is True
     advertised = params.get("advertised")
     if advertised is not None and (
@@ -161,6 +174,8 @@ def rpc_game_update(params: dict) -> dict:
         or not discover.SHA256.fullmatch(advertised["romSha256"])
     ):
         return bad("Choose the update shown in Games.")
+    if advertised is not None:
+        install_steps.guard(discover.require_enabled)
     intent = {
         "kind": "update",
         "game": game,
@@ -182,7 +197,14 @@ def rpc_game_update(params: dict) -> dict:
             step=job.download_step,
         )
 
-    return started(request, intent, run, lambda: _update_root(game))
+    return started(request, intent, run, lambda: _admit_update(game))
+
+
+def _admit_update(game: str) -> None:
+    with install_steps.entered(install_locks.root_lock(game, shared=True, create=False)):
+        record = release.installed(game_root(game))
+        if record:
+            install_steps.check_source(record["source"])
 
 
 def _update_root(game: str) -> Path:
@@ -225,10 +247,11 @@ def rpc_game_go_back(params: dict) -> dict:
 
 
 @rpc("game_check_updates")
-@answered
-def rpc_game_check_updates(_params: dict) -> dict:
+@answered_with_ctx
+def rpc_game_check_updates(_params: dict, ctx) -> dict:
     """Only gateways that check GitHub anonymously handle this request."""
-    return install_updates.start(host.registry(), broadcast=broadcast)
+    with discover.install_access("discover" in flags.enabled(ctx.get_config)):
+        return install_updates.start(host.registry(), broadcast=broadcast)
 
 
 @rpc("game_updates")
@@ -249,6 +272,13 @@ def rpc_game_jobs(params: dict) -> dict:
 @on_studio_start
 def start_install_review_cleanup() -> None:
     install_stage.start_cleanup()
+
+
+def _update_choice(params: dict) -> tuple[str | None, dict | None]:
+    choice, expect = _choice(params)
+    if expect is not None:
+        install_steps.check_source(expect.get("source"), expect.get("baseline"))
+    return choice, expect
 
 
 def _choice(params: dict) -> tuple[str | None, dict | None]:

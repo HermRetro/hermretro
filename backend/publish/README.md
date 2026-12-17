@@ -59,7 +59,12 @@ account switch. Avoid switching during a request. A mismatch stops further work 
 
 ## Discover submissions
 
-The studio can include a Discover listing in the existing GitHub share review. The optional
+Discover starts off. Options → Labs → Discover sets `flag_discover`. The gateway checks
+the effective flag before local checks, status, submission, withdrawal and listing reviews.
+Confirming an older review also checks the stored listing before admitting a job. Turning
+the flag off leaves admitted jobs and recovery available and ordinary GitHub sharing intact.
+
+With Discover enabled the studio can include a listing in the existing GitHub share review. The optional
 `discover` field supplies title, genre, description, one to three 160×144 PNG screenshots and
 `rights: true`. The release notes supply the changelog. Selected images are decoded and encoded
 again. The reviewed manifest includes only those images and the generated listing alongside
@@ -83,6 +88,14 @@ The same studio-only `game_share` RPC handles the following actions.
   contribution. A failed submission leaves the game published.
 - `discoverStatus` returns the state and public moderator feedback. `discoverWithdraw` names
   the open PR number, checks its ownership and closes only that contribution.
+  `awaitingApproval` means GitHub has held the current fork workflow for a maintainer.
+  Missing runs stay in `checking`. The studio checks the repository, workflow, branch,
+  commit and PR creation time. Failure annotations come from the matching run attempt.
+  The gateway remembers pending fork requests for up to two minutes per
+  account and catalogue. Retries check GitHub for the fork before making a new request.
+  Submissions for different games on one account serialize fork lookup and creation.
+  A failed lookup alone never marks creation as pending. An accepted or uncertain write
+  remains pending even if the subsequent account check fails.
 
 The public listing is keyed by the repository's numeric ID. The studio's local library ID is
 independent. An approved game is visible only after publication in the filtered catalogue.

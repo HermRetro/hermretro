@@ -34,7 +34,8 @@ The transcript and empty conversation each place the player in their own layout.
 not sent) and `emulator.presented` (plays the presented game in its conversation). The Games cover action separately opens the game
 with `shell.go('build', game.id)`.
 
-**Slots:** declares none, contributes none.
+**Slots:** declares `build.gameActions` for the selected game's header. Games contributes Share there.
+Its GitHub tab follows the same Discover setting as Share on Games.
 
 **Exposes** (`index.js`): `isBuildSession(runtimeId)` and `buildShowing()`, for the Emulator page's tab beside the chat.
 (Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#core/tool-results.js`.)

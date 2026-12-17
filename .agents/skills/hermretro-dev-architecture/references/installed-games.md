@@ -48,7 +48,8 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   either requires cached bytes. A storage failure returns `PREVIEW_UNAVAILABLE` before confirmation.
   The new page uses `previewLink`, `reviewedSource` and `updateId` in place of the old `link`, `source` and `id`
   so a gateway still running the old account retry logic rejects these requests. Source can have no ROM. An explicit `reviewedMode` permits a change of contents.
-- **Discover** uses `game_install` with `action: discoverList` → `{ok, games}`, `discoverAsset` with `{id, sha256}`
+- **Discover** starts off. Remote actions and update checks require the effective `discover` flag.
+  Existing games keep local play, saves and Go back with it off. The page uses `game_install` with `action: discoverList` → `{ok, games}`, `discoverAsset` with `{id, sha256}`
   → `{ok, base64}` for images and `discoverPreview` with the repository id and ROM SHA-256 → a Game-only review.
   These reads need no request id. Confirmation uses the normal reviewed job. [Discover](../../../../backend/install/README.md#discover)
   describes source tracking and updates. A save confirmation uses the existing `needsChoice` job with

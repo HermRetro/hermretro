@@ -39,6 +39,7 @@ class PluginSetting(unittest.TestCase):
                 "live_player": True,
                 "image_generation": True,
                 "flag_benchmark": False,
+                "flag_discover": False,
                 "flag_custom_games": False,
             },
         )
@@ -67,6 +68,19 @@ class PluginSetting(unittest.TestCase):
                 status = setup_rpcs.rpc_status(self.ctx)({"sync": False})
                 self.assertEqual("custom_games" in status["flags"], value)
         self.assertEqual(self.ctx.written, [("flag_custom_games", True), ("flag_custom_games", False)])
+
+    def test_discover_opt_in_is_profile_local_and_environment_can_force_it_on(self):
+        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}):
+            status = setup_rpcs.rpc_status(self.ctx)
+            self.assertNotIn("discover", status({})["flags"])
+            for value in (True, False):
+                self.assertTrue(self.set({"key": "flag_discover", "value": value})["ok"])
+                self.assertEqual("discover" in status({})["flags"], value)
+            with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
+                forced = status({})
+                self.assertFalse(forced["flag_discover"])
+                self.assertEqual(forced["flags"], ["discover"])
+                self.assertEqual(forced["env_flags"], ["discover"])
 
     def test_another_key_is_refused(self):
         for key in ("claude_config_dir", "flags", "", None, ["live_player"], "plugins.entries.other.settings.x"):

@@ -1,5 +1,6 @@
 import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
+import { useFlag } from '#core/feature-flags.js'
 import { usePageArt } from '#core/art.js'
 import { CartridgeButton, useGameImage } from '#areas/games/index.js'
 import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
@@ -121,7 +122,8 @@ function SharePanel({ ctx, game, close, opener }) {
   const [setup, setSetup] = useState(null)
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState(null)
+  const busy = pending !== null
   const [revision, setRevision] = useState(0)
   const [reviewed, setReviewed] = useState(null)
   const seq = useRef(0)
@@ -131,8 +133,9 @@ function SharePanel({ ctx, game, close, opener }) {
   const result = job?.result && !installing ? job.result : report?.settled ? report : null
 
   const account = github && report?.github?.signedIn ? report.github.login : null
-  const submission = useSubmission(game.id, account, report?.published?.commit)
-  const editor = useListing(game, report?.card || game.card, submission.listing, invalidate)
+  const discoverOn = useFlag('discover')
+  const submission = useSubmission(game.id, discoverOn && !result ? account : null, report?.published?.commit)
+  const editor = useListing(game, report?.card || game.card, submission.listing, invalidate, discoverOn)
   const listing = account && editor.enabled ? editor.listing : null
 
   useEffect(() => {
@@ -156,7 +159,7 @@ function SharePanel({ ctx, game, close, opener }) {
 
   async function review(final) {
     const current = ++seq.current
-    setBusy(true)
+    setPending('review')
     setError('')
     try {
       if (github && !final) {
@@ -202,7 +205,7 @@ function SharePanel({ ctx, game, close, opener }) {
     } catch (reason) {
       if (current === seq.current) setError(studioError(reason, 'review the game'))
     } finally {
-      if (current === seq.current) setBusy(false)
+      if (current === seq.current) setPending(null)
     }
   }
 
@@ -214,7 +217,7 @@ function SharePanel({ ctx, game, close, opener }) {
   function invalidate() {
     seq.current += 1
     setReviewed(null)
-    setBusy(false)
+    setPending(current => current === 'review' ? null : current)
     setError('')
     setConfirmed(false)
     setReport(old => old && { ...old, review: null, blocking: [], warnings: [], manifest: null, removed: [] })
@@ -247,12 +250,13 @@ function SharePanel({ ctx, game, close, opener }) {
   }
 
   async function begin(action) {
-    setBusy(true)
+    if (reviewed && !discoverOn) return
+    setPending(action)
     setError('')
     const setupJob = action !== 'confirm'
     const reply = await startJob(ctx, setupJob ? RPC_GAME_SHARE_SETUP : RPC_GAME_SHARE,
       setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review, ...(reviewed ? { submit: true } : {}) })
-    setBusy(false)
+    setPending(null)
     if (reply.error) {
       setReviewed(null)
       setError(reply.error)
@@ -301,12 +305,12 @@ function SharePanel({ ctx, game, close, opener }) {
   const warnings = (report?.warnings || []).filter(item => item.code !== 'PUBLIC_HISTORY')
   const publishLabel = report?.repo?.state === 'missing' ? 'Create & publish' : report?.published ? 'Publish update' : 'Publish'
   const exportLabel = draft.format === 'zip' ? 'Export ZIP' : 'Export folder'
-  const canSend = report?.review && (!github || confirmed)
+  const canSend = report?.review && (!github || confirmed) && (!reviewed || discoverOn)
   const reviewing = github && account && !confirmed
   const needsChanges = !!reviewing && (!listing || !!report.published)
   const disabled = busy || (needsChanges && !draft.changes?.trim()) || (reviewing && listing && !editor.ready) ||
-    (github && ['discoverSubmit', 'discoverWithdraw'].includes(submission.busy))
-  const publishing = waiting || (busy && canSend)
+    (github && discoverOn && ['discoverSubmit', 'discoverWithdraw'].includes(submission.busy))
+  const publishing = waiting || pending === 'confirm'
 
   function restoreFocus(event) {
     if (opener.current?.isConnected) {
@@ -356,10 +360,10 @@ function SharePanel({ ctx, game, close, opener }) {
               {field('Copyright','copyright',report.copyright)}
               {report.published ? field('Version bump','bump','patch',['patch','minor','major']) : null}
               {field('Changelog','changes',report.changes || draft.changes)}
-              {!confirmed && report.published ? <DiscoverStatus key={account} ctx={ctx} submission={submission}
+              {discoverOn && !confirmed && report.published ? <DiscoverStatus key={account} ctx={ctx} submission={submission}
                 version={report.published.version} commit={report.published.commit} editing={editor.enabled} /> : null}
-              {confirmed ? reviewed && <DiscoverPreview game={game} listing={reviewed} report={report} /> :
-                <DiscoverListing editor={editor} />}
+              {discoverOn && (confirmed ? reviewed && <DiscoverPreview game={game} listing={reviewed} report={report} /> :
+                <DiscoverListing editor={editor} />)}
               {report.published ? <details><summary>Publish history</summary>
                 {[report.published,...(report.published.history || [])].map(item => <Row key={item.commit} name={'v' + item.version}><code>{item.commit.slice(0,8)} · {item.source ? 'Source' : 'Game only'}</code></Row>)}
               </details> : null}

@@ -335,15 +335,28 @@ await runScenarios([
       await tell(job({ id: sent('game_update').requestId, state: 'succeeded', step: null }))
       const advertised = { commit: 'b'.repeat(40), romSha256: 'e'.repeat(64) }
       const discoverGame = {
-        ...installed({ origin: 'discover:123', update: { available: true, version: '0.0.1', remoteVersion: '0.0.2', advertised } }),
+        ...installed({ origin: 'discover:123', repair: true, previous: { version: '0.0.1' }, update: { available: true, version: '0.0.1', remoteVersion: '0.0.2', advertised } }),
         displayTitle: 'Comet Drift (2)', card: { description: 'Steer through the stars.' }
       }
       scenario.games = answered({ ok: true, games: [discoverGame], unavailable: [], pending: [] })
       await shelf.rerender()
+      const discoverMenu = await menu()
+      check('cached Discover updates and repairs stay hidden with the flag off, leaving play and rollback', () => {
+        assert.doesNotMatch(comet().querySelector('.cs-gline').textContent, /Update available/)
+        assert.doesNotMatch(discoverMenu.textContent, /Update|Reinstall/)
+        assert.match(discoverMenu.textContent, /Go back to 0.0.1/)
+        assert.equal(comet().querySelector('.cs-cart').disabled, false)
+      })
+      scenario.status.data.flags = ['discover']
+      await shelf.rerender()
+      check('the open menu and cached badge follow the effective flag', () => {
+        assert.match(comet().querySelector('.cs-gline').textContent, /Update available/)
+        assert.match(discoverMenu.textContent, /Update.*Reinstall/)
+      })
       check('a Discover card without a tagline shows its listing description', () => {
         assert.equal(comet().querySelector('.cs-gtag').textContent, discoverGame.card.description)
       })
-      await click('Update', await menu())
+      await click('Update', discoverMenu)
       await settle()
       const reviewUpdate = sent('game_update')
       check('Discover Update sends the commit and ROM seen on the shelf', () => {
@@ -450,6 +463,68 @@ await runScenarios([
       check('a job the gateway does not know (it restarted) is dropped', () => {
         assert.equal(scenario.storage.gameJobs[unknown], undefined)
         assert.equal(jobsRead().refetchInterval, false)
+      })
+    }
+  },
+  {
+    name: 'page-games-install-discover-choices',
+    body: async ({ answered, buildScenario, check, click, dom, render, scenario }) => {
+      buildScenario()
+      const game = 'ddd444ddd444'
+      const baseline = { mode: 'game', commit: 'a'.repeat(40) }
+      const origin = 'discover:123'
+      const update = { method: 'plugin.hermretro.game_update', params: { updateId: game } }
+      const install = { method: 'plugin.hermretro.game_install', params: { holder: game, reviewedSource: { url: origin } } }
+      const back = { method: 'plugin.hermretro.game_go_back', params: { id: game } }
+      const prompt = id => ({ id, kind: 'update', game, state: 'needsChoice', expect: { baseline, saveWarning: 'layout' } })
+      const dialog = () => dom.window.document.querySelector('.cs-dl-choice')
+      scenario.storage.page = 'games'
+      scenario.status.data.flags = ['discover']
+      scenario.storage.gameJobs = { update, install, back }
+      scenario.games = answered({ ok: true, games: [
+        { id: game, section: 'downloaded', title: 'Drift', state: 'ready', install: { ...baseline, origin } }
+      ] })
+      scenario.gameJobs = answered({ ok: true, jobs: [prompt('update'), prompt('install'), {
+        ...prompt('back'), kind: 'go_back', expect: { baseline, previous: 'b'.repeat(40), saveWarning: 'restore' }
+      }] })
+      await render()
+      assert.match(dialog().textContent, /Update anyway/)
+      scenario.status.data.flags = []
+      await render()
+      check('disabling drops both Discover update prompts and keeps the local rollback choice', () => {
+        assert.deepEqual(Object.keys(scenario.storage.gameJobs), ['back'])
+        assert.match(dialog().textContent, /Go back and replace your current save/)
+        assert.doesNotMatch(dialog().textContent, /Update anyway/)
+      })
+      await click('Cancel', dialog())
+      scenario.status.data.flags = ['discover']
+      await render()
+      check('reenabling cannot replay a stale update confirmation', () => {
+        assert.ok(!dialog())
+        assert.equal(scenario.paramsByMethod['plugin.hermretro.game_update'], undefined)
+        assert.equal(scenario.paramsByMethod['plugin.hermretro.game_install'], undefined)
+      })
+    }
+  },
+  {
+    name: 'page-games-local-discover-label',
+    body: async ({ answered, buildScenario, check, dom, render, scenario }) => {
+      buildScenario()
+      const game = 'ddd444ddd444'
+      const baseline = { mode: 'game', commit: 'a'.repeat(40) }
+      scenario.storage.page = 'games'
+      scenario.status.data.flags = []
+      scenario.storage.gameJobs = { local: { method: 'plugin.hermretro.game_install', params: { holder: game } } }
+      scenario.games = answered({ ok: true, games: [
+        { id: game, section: 'downloaded', title: 'Drift', state: 'ready', install: { ...baseline, local: true, origin: 'discover:demo.zip' } }
+      ] })
+      scenario.gameJobs = answered({ ok: true, jobs: [
+        { id: 'local', kind: 'update', game, state: 'needsChoice', expect: { baseline, mode: 'game' } }
+      ] })
+      await render()
+      check('a local filename beginning with discover: keeps its import prompt', () => {
+        assert.ok(dom.window.document.querySelector('.cs-dl-choice'))
+        assert.ok(scenario.storage.gameJobs.local)
       })
     }
   },

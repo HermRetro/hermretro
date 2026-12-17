@@ -19,6 +19,7 @@ import { usePageArt } from '#core/art.js'
 import { callStudio, PlayerRouteConfirmed, useBackend } from '#core/backend.js'
 import { BackgroundLayer } from './background-layer.js'
 import { lendGo } from '#core/chat-insert.js'
+import { FeatureFlags } from '#core/feature-flags.js'
 import { flagsOn } from './flags.js'
 import { ID } from '#core/ids.js'
 import { StudioNav } from './nav.js'
@@ -359,7 +360,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
             children: [
               jsx(BackgroundLayer, { ctx }, 'background'),
               broken ? jsx(RepairBanner, { step: broken }, 'repair') : null,
-              body,
+              jsx(FeatureFlags.Provider, { value: fetchedFlags.current, children: body }),
               gated ? null : stage,
               !gated && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,
               !gated && retainingPage ? statusPanel : null,

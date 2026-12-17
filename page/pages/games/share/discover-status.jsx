@@ -2,6 +2,7 @@ import { Codicon, useState } from '#sdk'
 import { ExternalLink } from '#shared/ui/links.js'
 
 const LABELS = {
+  awaitingApproval: 'Awaiting check approval',
   checking: 'Checking', inReview: 'In review', changesRequested: 'Changes requested',
   failed: 'Checks failed', rejected: 'Rejected', withdrawn: 'Withdrawn',
   publishing: 'Publishing', live: 'Live', none: 'Not submitted'
@@ -18,7 +19,7 @@ export function DiscoverStatus({ ctx, submission, version, editing, justPublishe
   const [confirm, setConfirm] = useState(null)
   const [rights, setRights] = useState(false)
   const { status, error, busy, number, feedback, url, listing, failed } = submission
-  const pending = !!number && ['checking', 'inReview', 'changesRequested', 'failed', 'none'].includes(status)
+  const pending = !!number && ['awaitingApproval', 'checking', 'inReview', 'changesRequested', 'failed', 'none'].includes(status)
   const retry = failed === 'discoverSubmit'
   const canSubmit = !editing && (listing || justPublished) && ['none', 'withdrawn', 'changesRequested', 'failed', 'rejected'].includes(status)
   const label = status === 'none' ? 'Submit' : 'Resubmit'

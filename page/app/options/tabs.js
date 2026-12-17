@@ -107,7 +107,8 @@ function useLabsRows({ studio }) {
   return {
     rows: [
       useHermesSetting({ studio, setting: 'flag_benchmark', label: 'Benchmark page', forcedOn: forced('benchmark') }),
-      useHermesSetting({ studio, setting: 'flag_custom_games', label: 'Custom games', forcedOn: forced('custom_games') })
+      useHermesSetting({ studio, setting: 'flag_custom_games', label: 'Custom games', forcedOn: forced('custom_games') }),
+      useHermesSetting({ studio, setting: 'flag_discover', label: 'Discover', forcedOn: forced('discover') })
     ]
   }
 }

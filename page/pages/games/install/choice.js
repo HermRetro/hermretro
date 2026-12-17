@@ -1,5 +1,8 @@
 // The choice is sent with what it was asked about (`expect`), so the backend refuses it for a game that changed since.
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, jsx, jsxs, useEffect } from '#sdk'
+import { useFlag } from '#core/feature-flags.js'
+import { RPC_GAME_GO_BACK } from '#core/rpc.js'
+import { discoverSource, fromDiscover } from './use-updates.js'
 import { forget, jobFor, running, startJob, useStarted } from './use-jobs.js'
 
 const CHOICES = [
@@ -48,7 +51,12 @@ export function ChoiceDialog({ ctx, jobs, games }) {
   const ours = useStarted(ctx)
   const job = Object.values(jobs).find(record => record.state === 'needsChoice' && ours[record.id]) ?? null
   const game = job ? (games.find(item => item.id === job.game) ?? null) : null
-  const stale = job ? changedSince(game, job, jobs) : false
+  const discoverOn = useFlag('discover')
+  // A shelf update and an install from Discover can both ask about saves. Go back is local.
+  const asked = job && ours[job.id]
+  const hidden = !discoverOn && asked && asked.method !== RPC_GAME_GO_BACK &&
+    (fromDiscover(game?.install) || discoverSource(job.expect?.source?.url) || discoverSource(asked.params?.reviewedSource?.url))
+  const stale = job ? hidden || changedSince(game, job, jobs) : false
 
   useEffect(() => {
     if (job && stale) {
@@ -57,8 +65,7 @@ export function ChoiceDialog({ ctx, jobs, games }) {
   }, [job?.id, stale])
 
   const choose = async choice => {
-    const asked = ours[job.id]
-
+    if (stale) return
     forget(ctx, job.id)
 
     if (choice === 'keep_mine' || !asked) {

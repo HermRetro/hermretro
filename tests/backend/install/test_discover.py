@@ -4,11 +4,12 @@ import base64
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 from unittest import mock
 
 from backend.game import game_id, play, release, saves
-from backend.install import install_previous, install_source, install_stage, install_updates
+from backend.install import discover, install_previous, install_source, install_stage, install_updates
 from backend.install.gateway import install_rpcs, install_steps, install_swap, installs
 from backend.library import shelf
 from tests.support import COVER, make_rom
@@ -20,9 +21,11 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-class Discover(Base):
+class DiscoverFixture(Base):
     def setUp(self):
         super().setUp()
+        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
+        self.ctx = mock.Mock(profile_name="hermretro", get_config={"flag_discover": True}.get)
         self.entry = {
             "id": "123",
             "repository": "pilot/space",
@@ -53,13 +56,14 @@ class Discover(Base):
         url = request.full_url
         if url == "https://discover.hermretro.com/catalogue.json":
             return io.BytesIO(json.dumps({"format": 1, "games": self.listed}).encode())
-        if url == "https://discover.hermretro.com/assets/123/" + digest(COVER):
+        assets = "https://discover.hermretro.com/assets/" + self.entry["id"] + "/"
+        if url == assets + digest(COVER):
             return io.BytesIO(COVER)
-        self.assertEqual(url, "https://discover.hermretro.com/assets/123/" + self.entry["rom"]["sha256"])
+        self.assertEqual(url, assets + self.entry["rom"]["sha256"])
         return io.BytesIO(self.rom)
 
     def call(self, action, **params):
-        return install_rpcs.rpc_game_install(mock.Mock(profile_name="hermretro"))({"action": action, **params})
+        return install_rpcs.rpc_game_install(self.ctx)({"action": action, **params})
 
     def update(self, root, **options):
         if not options.get("repair") and "advertised" not in options:
@@ -71,7 +75,7 @@ class Discover(Base):
         return super().update(root, **options)
 
     def preview(self):
-        result = self.call("discoverPreview", id="123", sha256=self.entry["rom"]["sha256"])
+        result = self.call("discoverPreview", id=self.entry["id"], sha256=self.entry["rom"]["sha256"])
         self.assertTrue(result["ok"], result)
         self.assertTrue(result["modes"]["game"]["ok"], result)
         self.assertIsNone(result["modes"]["game+source"])
@@ -87,6 +91,12 @@ class Discover(Base):
             registry=self.registry,
         )
         return Path(answer["root"])
+
+
+class Discover(DiscoverFixture):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(discover.install_access(True))
 
     def test_list_images_and_reviewed_install(self):
         self.assertEqual(self.call("discoverList"), {"ok": True, "games": self.listed})
