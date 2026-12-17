@@ -48,7 +48,7 @@ def _probe(data):
         raise OSError("Node unavailable")
     version = tuple(int(number) for number in runtime["version"].split("."))
     permission = "--permission" if version >= (22, 13) else "--experimental-permission"
-    script = Path(__file__).with_name("discover_probe.cjs")
+    script = Path(__file__).resolve().with_name("discover_probe.cjs")
     result = subprocess.run(
         [
             runtime["path"],

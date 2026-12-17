@@ -234,6 +234,13 @@ class DiscoverLocal(PublishBase):
             self.assertEqual((check["name"], check["status"]), ("Emulator", "failed"))
             self.assertEqual(probe.call_count, 2)
 
+    def test_linked_plugin_uses_the_real_path_for_the_restricted_player(self):
+        self.require_node()
+        plugin = self.root.parent / "linked-plugin"
+        plugin.symlink_to(local.paths.PLUGIN_ROOT, target_is_directory=True)
+        with patch.object(local, "__file__", str(plugin / "backend/publish/gateway/discover_local.py")):
+            self.assertEqual(local._probe(program("3e 01 18 fe"))[0], "warning")
+
     def test_only_rom_bytes_reach_the_bundled_player_in_a_restricted_process(self):
         data = self.rom.read_bytes()
         runtime = {"ok": True, "path": "/bin/node", "version": "24.0.0"}
