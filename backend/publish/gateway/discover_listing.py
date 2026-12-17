@@ -58,13 +58,16 @@ def _chunk(kind, body):
 def _rgb(data, compressed, error, keyed):
     # Probe and published images have unfiltered RGBA and RGB rows respectively.
     # Validate and strip alpha in bulk instead of constructing a tuple per pixel.
-    if not keyed and data[24] == 8 and data[25] in (2, 6):
-        alpha = data[25] == 6
-        stride = 1 + 160 * (4 if alpha else 3)
-        size = 144 * stride
-        stream = zlib.decompressobj()
-        raw = bytearray(stream.decompress(compressed, size + 1))
-        require(len(raw) == size and stream.eof and not stream.unused_data, error)
+    depth, colour = data[24:26]
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(colour)
+    require(channels and (depth == 8 or colour in (0, 3) and depth in (1, 2, 4)), error)
+    stride = 1 + 160 * channels * depth // 8
+    size = 144 * stride
+    stream = zlib.decompressobj()
+    raw = bytearray(stream.decompress(compressed, size + 1))
+    require(len(raw) == size and stream.eof and not stream.unused_data, error)
+    if not keyed and colour in (2, 6):
+        alpha = colour == 6
         if not any(raw[::stride]):
             del raw[::stride]
             if alpha:
@@ -77,14 +80,26 @@ def _rgb(data, compressed, error, keyed):
 
 
 def _screenshot(encoded):
-    """Re-encode only the visible pixels, dropping metadata and any trailing payload."""
     error = "Choose an opaque 160×144 PNG screenshot."
     try:
         data = thumbnails.decode_png(encoded, game_cover.MAX_COVER_BYTES)
+    except ValueError:
+        raise JobError("DISCOVER", error)
+    return _normalize(data, error)
+
+
+def _normalize(data, error):
+    """Re-encode only the visible pixels, dropping metadata and any trailing payload."""
+    try:
+        require(data.startswith(PNG_MAGIC) and 33 <= len(data) <= game_cover.MAX_COVER_BYTES, error)
         header = struct.pack(">II", 160, 144)
         require(data[12:24] == b"IHDR" + header and data[26:29] == bytes(3), error)
         compressed = bytearray()
         keyed = False
+        palette = 0
+        started = False
+        ended = False
+        colour = data[25]
         pos = 8
         while pos + 12 <= len(data):
             length, kind = struct.unpack_from(">I4s", data, pos)
@@ -94,10 +109,21 @@ def _screenshot(encoded):
                 error,
             )
             require(kind != b"IHDR" or (pos == 8 and length == 13 and data[24] in (1, 2, 4, 8)), error)
+            if kind == b"PLTE":
+                require(not palette and not keyed and not started and colour in (2, 3, 6), error)
+                require(0 < length <= 3 << data[24] and length % 3 == 0, error)
+                palette = length // 3
             if kind == b"tRNS":
+                require(not keyed and not started, error)
+                require((colour == 3 and 0 < length <= palette) or length == {0: 2, 2: 6}.get(colour), error)
                 keyed = True  # The full decoder checks pixels against the transparency key.
             if kind == b"IDAT":
+                require(not ended and (colour != 3 or palette), error)
+                started = True
                 compressed.extend(data[pos + 8 : end])
+            elif started:
+                ended = True
+            require(kind in (b"IHDR", b"PLTE", b"IDAT", b"IEND") or kind[0] & 32, error)
             pos = end + 4
             if kind == b"IEND":
                 require(length == 0, error)
@@ -114,6 +140,14 @@ def _screenshot(encoded):
         + _chunk(b"IDAT", zlib.compress(rows))
         + _chunk(b"IEND", b"")
     )
+
+
+def stage_cover(copy):
+    """Normalize the publication snapshot only. The local baseline keeps the creator's original."""
+    path = copy / game_cover.COVER_FILE
+    clean = _normalize(path.read_bytes(), "Choose an opaque 160×144 PNG cover.")
+    path.write_bytes(clean)
+    return hashlib.sha256(clean).hexdigest()
 
 
 def picker_image(encoded):
@@ -149,10 +183,19 @@ def stage(root, copy, rom, draft, changes):
     return [LISTING, *paths]
 
 
+def preview(copy, files):
+    """Return the exact stills in the reviewed manifest, including for animated inputs."""
+
+    def encoded(path):
+        return base64.b64encode((copy / path).read_bytes()).decode("ascii")
+
+    return {"cover": encoded(game_cover.COVER_FILE), "screenshots": [encoded(path) for path in SHOTS if path in files]}
+
+
 def changed(record, manifest):
     previous = record.get("files") or {}
     current = {item["path"]: item["sha256"] for item in manifest}
-    return any(previous.get(path) != current.get(path) for path in (LISTING, *SHOTS))
+    return any(previous.get(path) != current.get(path) for path in (game_cover.COVER_FILE, LISTING, *SHOTS))
 
 
 def verify_owner(account, record):

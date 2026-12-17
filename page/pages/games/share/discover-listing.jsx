@@ -1,5 +1,4 @@
 import { Codicon, useEffect, useRef, useState } from '#sdk'
-import { useGameImage } from '#areas/games/index.js'
 import { GENRES } from './discover.js'
 import { Rights } from './discover-status.jsx'
 
@@ -142,8 +141,8 @@ export function DiscoverListing({ editor }) {
   </section>
 }
 
-export function DiscoverPreview({ game, listing, report }) {
-  const image = useGameImage(game, true)
+export function DiscoverPreview({ listing, report }) {
+  const { cover, screenshots } = report.discoverPreview
   const preview = useRef(null)
   useEffect(() => {
     preview.current?.scrollIntoView?.({ block: 'nearest' })
@@ -151,7 +150,7 @@ export function DiscoverPreview({ game, listing, report }) {
 
   return <section className="cs-share-preview" aria-label="Discover preview" ref={preview}>
     <div className="cs-share-bar">
-      {image?.thumb ? <img alt="" src={image.thumb} /> : null}
+      <img alt="" src={png(cover)} />
       <div>
         <h3>{listing.title}</h3>
         <code>@{report.github.login} · {listing.genre} · v{report.version}</code>
@@ -159,7 +158,7 @@ export function DiscoverPreview({ game, listing, report }) {
     </div>
     <div className="cs-share-feedback">{listing.description}</div>
     <div className="cs-share-shots">
-      {listing.screenshots.map((shot, i) => <img key={i} alt={'Screenshot ' + (i + 1)} src={png(shot)} />)}
+      {screenshots.map((shot, i) => <img key={i} alt={'Screenshot ' + (i + 1)} src={png(shot)} />)}
     </div>
   </section>
 }

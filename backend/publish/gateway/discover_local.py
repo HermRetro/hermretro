@@ -67,10 +67,14 @@ def _probe(data):
         env={},
     )
     frames = result.stdout
+    if result.returncode == 3:
+        return "failed", "The emulator encountered an invalid instruction. Check the build.", ()
     if result.returncode or len(frames) % _FRAME or len(frames) > 7 * _FRAME:
-        return "failed", "The emulator stopped unexpectedly. Rebuild and retry.", ()
-    images = tuple(_png(frames[i : i + _FRAME]) for i in range(0, len(frames), _FRAME))
-    if len(images) < 2:
+        return "unavailable", "Local emulator unavailable. Verify gameplay in review.", ()
+    # Consecutive changes are counted by the probe. Keep the picker free of repeated frames.
+    unique = dict.fromkeys(frames[i : i + _FRAME] for i in range(0, len(frames), _FRAME))
+    images = tuple(map(_png, unique))
+    if len(frames) < 3 * _FRAME:
         return "warning", "Limited screen changes. Check playability manually.", images
     return "passed", "Sampled ten seconds of video with controller input.", images
 
@@ -79,8 +83,11 @@ def _run(data, digest):
     try:
         with _PROBES:
             result = _probe(data)
-            if result[0] == "failed":
+            if result[0] in ("failed", "unavailable"):
+                first = result[0]
                 result = _probe(data)
+                if result[0] == "unavailable" or (result[0] == "failed" and first != "failed"):
+                    return "warning", "Local check inconclusive. Verify gameplay in review.", ()
                 if result[0] != "failed":
                     result = ("warning", "The emulator needed a retry. Check startup manually.", result[2])
     except (OSError, subprocess.TimeoutExpired):

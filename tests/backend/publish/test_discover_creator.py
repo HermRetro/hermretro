@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import subprocess
 from unittest import mock
 
 from backend.game import file_sha256, release
@@ -118,6 +119,42 @@ class DiscoverPublish(PublishBase):
         self.assertNotEqual(record["commit"], second["commit"])
         self.assertNotEqual(record["files"]["discover/listing.json"], second["files"]["discover/listing.json"])
 
+    def test_cover_is_sanitized_in_source_upload_without_dirtying_the_original(self):
+        path = self.root / "cover.png"
+        data = path.read_bytes()
+        private = discover_listing._chunk(b"tEXt", b"Author\0Test name")
+        original = data[:33] + private + data[33:] + b"hidden payload"
+        path.write_bytes(original)
+        self.rebuild()
+        expected = discover_listing._screenshot(base64.b64encode(data).decode())
+        digest = hashlib.sha256(expected).hexdigest()
+        self.params["mode"] = "source"
+        preview = self.review()["discoverPreview"]
+        record = self.upload()
+
+        def published(name):
+            return subprocess.check_output(["git", "show", record["commit"] + ":" + name], cwd=self.remote(REPO))
+
+        self.assertEqual(published("cover.png"), expected)
+        self.assertEqual(base64.b64decode(preview["cover"]), published("cover.png"))
+        self.assertEqual([base64.b64decode(shot) for shot in preview["screenshots"]], [published("discover/01.png")])
+        self.assertEqual(json.loads(published("game.json"))["coverSha256"], digest)
+        self.assertEqual(record["files"]["cover.png"], digest)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertFalse(release.unpublished_changes(self.root))
+        self.assertFalse(self.review()["ok"])
+        old = dict(record, files={**record["files"], "cover.png": hashlib.sha256(original).hexdigest()})
+        self.assertTrue(discover_listing.changed(old, [{"path": k, "sha256": v} for k, v in record["files"].items()]))
+
+    def test_ambiguous_or_damaged_cover_cannot_be_published(self):
+        path = self.root / "cover.png"
+        data = path.read_bytes()
+        for damaged in (data[:-1] + b"x", data[:-12], data[:33] + data[8:33] + data[33:]):
+            path.write_bytes(damaged)
+            self.rebuild()
+            self.assertNotIn("review", self.review())
+        self.assertFalse(self.api.writes)
+
     def test_editing_only_metadata_preserves_three_ordered_published_screenshots(self):
         def shot(red):
             return base64.b64encode(encode_png(160, 144, lambda x, y: (red, x, y, 255))).decode()
@@ -184,6 +221,9 @@ class DiscoverPublish(PublishBase):
             return base64.b64encode(rgb[:33] + key + rgb[33:]).decode()
 
         self.assertTrue(self.review(screenshots=[keyed(255)])["ok"])
+        keyed_rgb = base64.b64decode(keyed(255))
+        split = keyed_rgb[:33] + discover_listing._chunk(b"IDAT", b"") + keyed_rgb[33:]
+        self.assertNotIn("review", self.review(screenshots=[base64.b64encode(split).decode()]))
         answer = self.review(screenshots=[keyed(0)])
         self.assertFalse(answer["ok"])
         self.assertNotIn("review", answer)
@@ -456,6 +496,13 @@ class DiscoverPublish(PublishBase):
         self.api.checks = [check]
         self.assertEqual(self.creator("Status")["status"], "failed")
         self.assertEqual(self.creator("Status")["feedback"], "Bad cartridge.")
+        old = self.api.head
+        self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
+        self.assertNotEqual(self.api.head, old)
+        self.assertEqual(self.api.writes.count("/pulls"), 1)
+        check["head_sha"] = self.api.head
+        check["output"]["title"] = "Verification unavailable. Retry checks."
+        self.assertEqual(self.creator("Status")["status"], "unavailable")
         old = self.api.head
         self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
         self.assertNotEqual(self.api.head, old)

@@ -373,7 +373,7 @@ function SharePanel({ ctx, game, close, opener }) {
               {field('Changelog','changes',report.changes || draft.changes)}
               {discoverOn && !confirmed && report.published ? <DiscoverStatus key={account} ctx={ctx} submission={submission}
                 version={report.published.version} commit={report.published.commit} editing={editor.enabled} onEdit={() => editor.toggle(true)} /> : null}
-              {discoverOn && (confirmed ? reviewed && <DiscoverPreview game={game} listing={reviewed} report={report} /> :
+              {discoverOn && (confirmed ? reviewed && <DiscoverPreview listing={reviewed} report={report} /> :
                 <DiscoverListing editor={editor} />)}
               {report.published ? <details><summary>Publish history</summary>
                 {[report.published,...(report.published.history || [])].map(item => <Row key={item.commit} name={'v' + item.version}><code>{item.commit.slice(0,8)} · {item.source ? 'Source' : 'Game only'}</code></Row>)}

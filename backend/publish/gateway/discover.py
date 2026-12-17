@@ -147,7 +147,11 @@ def _status(account, pr, entry):
         return _answer(pr, "checking")
     if run["conclusion"] == "success":
         return _answer(pr, "inReview")
-    return _answer(pr, "failed", _feedback(account, run))
+    if run.get("conclusion") in ("cancelled", "timed_out", "startup_failure", "stale"):
+        return _answer(pr, "unavailable")
+    feedback = _feedback(account, run)
+    state = "unavailable" if feedback.startswith("Verification unavailable.") else "failed"
+    return _answer(pr, state, feedback)
 
 
 def _feedback(account, run):
@@ -206,7 +210,7 @@ def _submit(account, entry, pr):
         blob = _reviewed_file(account, identifier, pr)
         if blob == publish_git.blob_id(_content(entry).encode()):
             status = _status(account, pr, entry)
-            if status["status"] != "failed":
+            if status["status"] not in ("failed", "unavailable"):
                 return status
     fork = discover_fork.ensure(account, UPSTREAM)
     target = fork["full_name"]

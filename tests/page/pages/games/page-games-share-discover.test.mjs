@@ -36,6 +36,7 @@ async function openShare(h, previous = null, { discover = true, build = false, s
     return {
       ok: true, github: { signedIn: true, login: 'ada' }, repo: { name: published.repo, state: previous ? 'occupied' : 'missing' },
       licenses: ['MIT'], licence: 'MIT', copyright: 'Ada', version: previous ? '1.1.0' : '1.0.0',
+      discoverPreview: params.discover && { cover: 'BA==', screenshots: params.discover.screenshots.map((_, i) => btoa(String(i))) },
       hasGallery: !!previous && previous.gallery !== false, published: previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
     }
   }
@@ -263,7 +264,8 @@ await runScenarios([
         assert.equal(calls.at(-1).account, 'ada')
         assert.equal(calls.at(-1).action, 'review')
         assert.match(find('.cs-share-preview').textContent, /Comet X.*Arcade.*1.0.0/)
-        assert.equal(find('.cs-share-preview img').src, 'data:image/png;base64,Aw==')
+        assert.deepEqual([...panel.querySelectorAll('.cs-share-preview img')].map(img => img.src),
+          ['BA==', 'MA==', 'MQ==', 'Mg=='].map(encoded => 'data:image/png;base64,' + encoded))
         assert.equal(calls.some(item => item.action === 'discoverSubmit'), false)
       })
       await press('Back')
@@ -608,10 +610,14 @@ await runScenarios([
         assert.equal(calls.some(item => item.action === 'discoverSubmit'), false)
         assert.match(panel.textContent, /In review/)
       })
-      for (const [status, label] of [['checking', 'Checking'], ['failed', 'Checks failed'], ['rejected', 'Rejected'],
+      for (const [status, label] of [['checking', 'Checking'], ['failed', 'Checks failed'], ['unavailable', 'Checks unavailable'], ['rejected', 'Rejected'],
         ['publishing', 'Publishing'], ['live', 'Live']]) {
         responses.discoverStatus = { ...submitted, status }
         await press('Refresh')
+        if (status === 'unavailable') check('outages allow retry or withdrawal', () => {
+          assert.match(panel.textContent, /Retry checks/)
+          assert.match(panel.textContent, /Withdraw/)
+        })
         check('shows ' + label, () => assert.equal(find('.cs-share-status [role=status]').textContent, 'Discover · ' + label))
       }
     }

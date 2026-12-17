@@ -21,7 +21,7 @@ async function sample() {
   core._emulator_set_default_joypad_callback(game, pad)
   const video = core._get_frame_buffer_ptr(game)
   if (!video || core._get_frame_buffer_size() !== frameBytes) throw Error('Invalid frame buffer')
-  const keys = ['start', 'A', 'right', 'up', 'B', 'left', 'down', 'select']
+  const keys = ['start', 'A', 'right', 'up', 'start', 'A', 'left', 'B']
   const frames = []
   let target = core._emulator_get_ticks_f64(game)
   let next = 60
@@ -34,13 +34,18 @@ async function sample() {
     target += 70224
     for (let count = 0; ; count++) {
       const event = core._emulator_run_until_f64(game, target)
+      // Binjgb reports an invalid CPU instruction separately from runtime failures.
+      if (event & 16) {
+        process.exitCode = 3
+        return
+      }
       if (count >= 32 || !(event & 7) || event & ~7) throw Error('Execution interrupted')
       if (event & 1 && frame >= next) {
         next = frame + 90
         const pixels = new Uint32Array(core.HEAPU8.buffer, video, frameBytes / 4)
         if (pixels.some(pixel => pixel !== pixels[0])) {
           const view = Buffer.from(pixels.buffer, video, frameBytes)
-          if (!frames.some(previous => previous.equals(view))) frames.push(Buffer.from(view))
+          if (!frames.at(-1)?.equals(view)) frames.push(Buffer.from(view))
         }
       }
       if (event & 4) break

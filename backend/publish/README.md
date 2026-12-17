@@ -75,11 +75,17 @@ requires a reviewed listing with rights confirmed, then submits the exact commit
 the publishing account. Its result keeps the publication and the separate `submission`
 outcome even when the creator leaves Games. Ordinary Share confirmations only publish.
 
+Discover re-encodes the staged cover and screenshots as opaque RGB, dropping PNG metadata.
+The confirmation shows those exact still images. The reviewed card and manifest use the staged
+cover digest. The local cover is unchanged. Game + Source also publishes original project
+files under `art/`, including any metadata embedded in those files.
+
 The same studio-only `game_share` RPC handles the following actions.
 
 - `discoverCheck` reads a registered game, checks the current build, mapper and cartridge,
-  then runs a bounded sample of the bundled emulator with generic inputs. Static video is
-  inconclusive. A fresh process has no saved data, network dependencies or hardware access.
+  then runs a bounded sample of the bundled emulator with generic inputs. A second Start press gives
+  slow introductions time to finish. Fewer than two picture changes trigger a warning.
+  An unavailable local emulator warns without caching a result. Repeated invalid instructions block. A fresh process has no saved data, network dependencies or hardware access.
   The result includes candidate screenshots, checks and the ROM digest. No game-specific
   recordings or test plans are required.
 - `discoverGallery` restores the ordered screenshots when editing a previously published
@@ -93,6 +99,8 @@ The same studio-only `game_share` RPC handles the following actions.
 - `discoverStatus` returns the state and public moderator feedback. `discoverWithdraw` names
   the open PR number, checks its ownership and closes only that contribution.
   `awaitingApproval` means GitHub has held the current fork workflow for a maintainer.
+  An unavailable runner or transient service error keeps the PR open. Retry checks with the same
+  published release. Only a successful pinned workflow can proceed to approval.
   Missing runs stay in `checking`. The studio checks the repository, workflow, branch,
   commit and PR creation time. Failure annotations come from the matching run attempt.
   The gateway remembers pending fork requests for up to two minutes per

@@ -221,6 +221,21 @@ class DiscoverLocal(PublishBase):
             self.assertEqual(listing.stage(self.root, copy, relative, draft, ""), [listing.LISTING, *listing.SHOTS])
             decode.assert_called_once()
 
+    def test_inconclusive_runs_are_not_cached(self):
+        for status in ("failed", "unavailable"):
+            with patch.object(local, "_probe", side_effect=[("unavailable", "", ()), (status, "", ())]):
+                self.assertEqual(local.inspect(self.root)["checks"][-1]["status"], "warning")
+        self.assertFalse(local._SAMPLES)
+
+    def test_one_transition_then_idle_warns_and_keeps_both_screenshots(self):
+        self.require_node()
+        data = program(
+            "f3af e040 3ee4 e047 3eaa ea0080 3e91 e040 16 05 01 00 00 0b 78 b1 20 fb 15 20 f5 3e1b e047 18fe",
+            colour=False,
+        )
+        status, _, images = local._probe(data)
+        self.assertEqual((status, len(images)), ("warning", 2))
+
     def test_real_static_picture_is_retained_and_runtime_crash_is_retried(self):
         self.require_node()
         # Monochrome stripes, then idle. A single picture can still be selected.
@@ -248,7 +263,7 @@ class DiscoverLocal(PublishBase):
             patch.object(local.node_discovery, "find_node", return_value=runtime),
             patch.object(local.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"partial")) as run,
         ):
-            self.assertEqual(local._probe(data)[0], "failed")
+            self.assertEqual(local._probe(data)[0], "unavailable")
         (command,) = run.call_args.args
         options = run.call_args.kwargs
         self.assertEqual(options["input"], data)

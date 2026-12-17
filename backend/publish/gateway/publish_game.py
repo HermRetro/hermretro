@@ -189,6 +189,8 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
                     removed=len(removed),
                     create=destination.get("state") == "missing",
                 )
+                if options.discover:
+                    answer["discoverPreview"] = discover_listing.preview(copy, files)
                 answer["review"] = reviews.issue(scope, asdict(options), summary, value)
             return answer
         if blocking:
