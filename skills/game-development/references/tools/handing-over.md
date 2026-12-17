@@ -54,7 +54,7 @@ the returned `archivePath` (look it up with `chromatic_emulator_recording` actio
   disagrees with the playtest, a `finishRun` not of this ROM); fix them all and send the whole report again.
   `BUILD_FIRST`, `PLAYTEST_FIRST`: as for `chromatic_present_game`; follow `nextStep`, or pass `unfinished` when one
   of its cases applies.
-- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "T3", "text": "Gate locked at two, open at three", "result": "passed"}], "questions": [{"check":"T3","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
+- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "T3", "text": "Cellar opens at three seeds", "result": "passed"}], "questions": [{"check":"T3","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
 - **More:** [report against the plan](../../../game-planning/SKILL.md#workflow),
   [finishable](../../../rom-debugging/SKILL.md#finishable),
   [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed).
@@ -89,7 +89,7 @@ or unbound F1, supply the required recording in the report before presenting.
 
 - **Refusals** include `STALE` for a changed revision, `WRONG_STAGE` for work out of order,
   `BUILD_FIRST` for an old ROM, `COVERAGE` for missing links and `PLAYTEST_FIRST` for missing proof.
-- **Example:** `chromatic_work_submit {"stage":"verify","revision":1,"summary":"Dash and recovery passed.","coverage":[{"requirement":"R1","checks":["T1","T2"]}]}`
+- **Example:** `chromatic_work_submit {"stage":"verify","revision":1,"summary":"Gate stayed locked at two and opened at three.","coverage":[{"requirement":"R3","checks":["T5","T3"]}]}`
 
 ## `chromatic_plan_progress`
 

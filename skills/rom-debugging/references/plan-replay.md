@@ -6,7 +6,8 @@ Read `docs/game/TEST-PLAN.md`. Boot the current native ROM with `chromatic_emula
 `restart:true` and `recording:{"maxBytes":16777216}`. Follow the [quality checks](quality.md).
 Recreate each starting state, perform the action and verify the outcome before binding.
 Save that step's `recordingSpan.sessionId`, `branchId` and `toActionIndex`.
-Group passing checks by recording. Use the real span values in these examples.
+Bind checks along one route at their own `toActionIndex`. Branch only when inputs diverge.
+Substitute actual span values below.
 
 - **C state**. Use `expect.symbols` for a named, readable byte in the current build (0–255).
   Confirm its name and value with `chromatic_emulator_inspect`. For example, retry clears the counter.
@@ -19,7 +20,7 @@ chromatic_playtest {"action":"bind","check":"T4","recording":"<recordingSpan.ses
   the scene name and variable values at the end of the inputs.
 
 ```text
-chromatic_playtest {"action":"bind","recording":"<recordingSpan.sessionId>","bindings":[{"check":"T1","branchId":"branch-0001","toActionIndex":12,"expect":{"variables":{"Moving":0},"frames":"match"}},{"check":"T2","branchId":"branch-0001","toActionIndex":31,"expect":{"frames":"match"}},{"check":"T3","branchId":"branch-0002","toActionIndex":57,"expect":{"scene":"Cellar","variables":{"Seeds":3},"frames":"match"}}]}
+chromatic_playtest {"action":"bind","recording":"<recordingSpan.sessionId>","bindings":[{"check":"T1","branchId":"branch-0001","toActionIndex":12,"expect":{"variables":{"Moving":0},"frames":"match"}},{"check":"T2","branchId":"branch-0001","toActionIndex":31,"expect":{"frames":"match"}},{"check":"T5","branchId":"branch-0001","toActionIndex":42,"expect":{"scene":"Garden","variables":{"Seeds":2},"frames":"match"}},{"check":"T3","branchId":"branch-0001","toActionIndex":57,"expect":{"scene":"Cellar","variables":{"Seeds":3},"frames":"match"}}]}
 ```
 
 - **Visual evidence**. Inspect adjacent busy frames for overlap, contrast or flicker. Require
@@ -37,15 +38,17 @@ Record again for full comparison. Save observations and gaps, including earlier 
 
 These examples illustrate both engines. Use only your selected engine.
 At `verify` submit one coverage row per approved requirement with passing checks on this ROM.
-Include at least one state assertion wherever possible. For visual-only coverage add
-`visualReason` explaining what the frames establish and why no state can show it.
+Use the plan's mappings. Assert state wherever possible. For each requirement without a state
+check, give a `visualReason` naming the observation and why state cannot prove it. When sharing
+frames, identify a distinct observation for each requirement.
 
 ```json
 [
   {"requirement":"R1","checks":["T1"]},
   {"requirement":"R2","checks":["T2"],"visualReason":"Adjacent frames show readable digits over the pickup. No game variable measures contrast."},
-  {"requirement":"R3","checks":["T3"]},
-  {"requirement":"R4","checks":["T4"]}
+  {"requirement":"R3","checks":["T5","T3"]},
+  {"requirement":"R4","checks":["T4"]},
+  {"requirement":"R5","checks":["T2"],"visualReason":"The player outline stays visible through the overlap. Coordinates cannot show sprite dropout."}
 ]
 ```
 

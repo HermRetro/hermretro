@@ -257,7 +257,7 @@ WORK_STATUS_TOOL = {
 WORK_SUBMIT_TOOL = {
     "name": "chromatic_work_submit",
     "description": "Submit the current automatic stage of a first build and continue with nextStep. "
-    "For verify, link each approved requirement to its passing checks. Only the user approves reviews.",
+    "For verify, match each approved requirement to its passing checks in TEST-PLAN.md. Only the user approves reviews.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -277,7 +277,7 @@ WORK_SUBMIT_TOOL = {
                         "visualReason": {
                             "type": "string",
                             "maxLength": 200,
-                            "description": "Required for frame-only coverage. Say what the frames show and why no readable state applies.",
+                            "description": "Without state, describe the distinct observation for this requirement and why frames are needed.",
                         },
                         "checks": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"}},
                     },

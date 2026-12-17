@@ -95,7 +95,10 @@ class SkillsTest(unittest.TestCase):
 
     def test_replay_examples_cover_template_requirements_with_state_or_visual_reasons(self):
         template = (SKILLS / "game-planning/templates/TEST-PLAN.md").read_text()
-        pairs = re.findall(r"^\| (T\d+) \| (R\d+) \|", template, re.M)
+        self.assertIn("| ID | Requirement |", template)
+        self.assertIn("| Then |", template)
+        rows = re.findall(r"^\| (T\d+) \| ([^|]+) \|", template, re.M)
+        pairs = [(check, req.strip()) for check, reqs in rows for req in reqs.split(",")]
         guide = (SKILLS / "rom-debugging/references/plan-replay.md").read_text()
         calls = [json.loads(line) for line in re.findall(r"^chromatic_playtest (.+)$", guide, re.M)]
         schemas = {tool.name: tool.schema["parameters"] for tool in declare.collect("backend", FEATURES).tools}
@@ -107,6 +110,8 @@ class SkillsTest(unittest.TestCase):
         coverage = json.loads(guide.split("```json", 1)[1].split("```", 1)[0])
         self.assertIsNone(schema_problem(schemas["chromatic_work_submit"]["properties"]["coverage"], coverage, "rows"))
         self.assertCountEqual(pairs, [(t, row["requirement"]) for row in coverage for t in row["checks"]])
+        reasons = [row["visualReason"] for row in coverage if "visualReason" in row]
+        self.assertEqual(len(reasons), len(set(reasons)))
         for row in coverage:
             expectations = [checks[t] for t in row["checks"]]
             self.assertTrue(all(e["frames"] == "match" for e in expectations))
