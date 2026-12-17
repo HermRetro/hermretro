@@ -133,6 +133,8 @@ class DiscoverPublish(PublishBase):
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(answer["commit"], record["commit"])
         self.assertEqual(answer["listing"]["description"], self.draft["description"])
+        self.report["screenshots"] = shots
+        self.assertEqual(self.creator("Check")["screenshots"], answer["screenshots"])
         self.assertEqual([base64.b64decode(item) for item in answer["screenshots"]], list(self.api.images.values()))
         self.assertFalse(self.api.writes)
         revised = self.upload(description="Fly higher!", screenshots=answer["screenshots"])

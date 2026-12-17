@@ -52,9 +52,15 @@ export function useListing(game, report, submission, invalidate, available) {
   const local = check?.build === build ? check?.answer : null
   const [revision, setRevision] = useState(0)
 
+  // Export temporarily has no GitHub report. Keep edits only for the same publication.
+  const owner = useRef(null)
   useLayoutEffect(() => {
-    setFields({})
-    setReading(false)
+    if (!account) return
+    if (owner.current?.account !== account || owner.current.commit !== commit) {
+      setFields({})
+      setReading(false)
+      owner.current = { account, commit }
+    }
   }, [account, commit])
 
   // Revoking the flag also retires any pending review and the user's rights confirmation.
@@ -94,11 +100,15 @@ export function useListing(game, report, submission, invalidate, available) {
   }
 
   const captured = [...new Set([...(gallery?.screenshots || []), ...(local?.screenshots || [])])]
+  // An ordinary upload can supersede a pending listing without carrying its gallery.
+  const first = !commit || (submission.status === 'none' && !submission.number && !submission.listing &&
+    !submission.busy && !submission.error)
+  const defaults = restore ? gallery?.screenshots || [] : first ? captured.slice(0, 1) : []
   const listing = {
     title: fields.title ?? (previous?.title || card?.title || game.displayTitle || game.title || local?.title || ''),
     description: fields.description ?? (previous?.description || card?.description || local?.description || card?.tagline || ''),
     genre: fields.genre ?? (previous?.genre || card?.genres?.find(value => GENRES.includes(value)) || 'Other'),
-    screenshots: fields.screenshots ?? (restore ? gallery?.screenshots || [] : captured.slice(0, 1)),
+    screenshots: fields.screenshots ?? defaults,
     rights: fields.rights || false
   }
   const ready = !loading && !reading && local?.ok && !local.checks.some(item => item.status === 'failed') &&

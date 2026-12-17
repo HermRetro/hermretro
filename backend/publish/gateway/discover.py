@@ -347,7 +347,10 @@ def _perform(account, record, params):
 
 def handle(root, params):
     if params["action"] == "discoverCheck":
-        return discover_local.inspect(root)
+        report = discover_local.inspect(root)
+        if report.get("screenshots"):
+            return {**report, "screenshots": [discover_listing.picker_image(shot) for shot in report["screenshots"]]}
+        return report
     try:
         if params["action"] == "discoverGallery":
             # Only read immutable objects. Status may hold the game lock during GitHub checks.

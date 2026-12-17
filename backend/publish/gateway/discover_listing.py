@@ -56,18 +56,20 @@ def _chunk(kind, body):
 
 
 def _rgb(data, compressed, error):
-    # Probe images have unfiltered RGBA rows. Validate and strip their alpha in bulk
-    # instead of constructing a tuple per pixel on every review and confirmation.
-    if data[24:26] == bytes((8, 6)):
-        stride = 1 + 160 * 4
+    # Probe and published images have unfiltered RGBA and RGB rows respectively.
+    # Validate and strip alpha in bulk instead of constructing a tuple per pixel.
+    if data[24] == 8 and data[25] in (2, 6):
+        alpha = data[25] == 6
+        stride = 1 + 160 * (4 if alpha else 3)
         size = 144 * stride
         stream = zlib.decompressobj()
         raw = bytearray(stream.decompress(compressed, size + 1))
         require(len(raw) == size and stream.eof and not stream.unused_data, error)
         if not any(raw[::stride]):
             del raw[::stride]
-            require(raw[3::4] == b"\xff" * (160 * 144), error)
-            del raw[3::4]
+            if alpha:
+                require(raw[3::4] == b"\xff" * (160 * 144), error)
+                del raw[3::4]
             return raw
     width, height, pixels = game_cover.decode_png(data)
     require((width, height) == (160, 144) and all(pixel[3] == 255 for pixel in pixels), error)
@@ -109,6 +111,11 @@ def _screenshot(encoded):
         + _chunk(b"IDAT", zlib.compress(rows))
         + _chunk(b"IEND", b"")
     )
+
+
+def picker_image(encoded):
+    """Give identical published RGB and local RGBA frames one key in the picker."""
+    return base64.b64encode(_screenshot(encoded)).decode("ascii")
 
 
 def stage(root, copy, rom, draft, changes):
@@ -210,7 +217,7 @@ def gallery(account, record):
         encoded = item["content"].replace("\n", "")
         raw = base64.b64decode(encoded, validate=True)
         require(len(raw) <= game_cover.MAX_COVER_BYTES and hashlib.sha256(raw).hexdigest() == shot["sha256"])
-        return base64.b64encode(_screenshot(encoded)).decode("ascii")
+        return picker_image(encoded)
 
     # At most three independent files. Each read keeps its profile and CLI identity checks.
     with ThreadPoolExecutor(max_workers=len(SHOTS)) as pool:

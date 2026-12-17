@@ -269,7 +269,10 @@ function SharePanel({ ctx, game, close, opener }) {
     editor.toggle(true)
     setRequest(null)
     setReport(null)
-    setDraft({ account: result.account, mode: result.mode || draft.mode })
+    setDraft({
+      account: result.account, mode: result.mode || draft.mode,
+      format: draft.format, destination: draft.destination, name: draft.name
+    })
     refresh()
   }
 

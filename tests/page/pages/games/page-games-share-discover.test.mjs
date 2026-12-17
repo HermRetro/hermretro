@@ -21,6 +21,7 @@ async function openShare(h, previous = null, { discover = true, build = false } 
   scenario.gameJobs = answered({ ok: true, jobs: [] })
   const calls = []
   const responses = { discoverCheck: local, discoverStatus: submitted, discoverSubmit: submitted,
+    discoverGallery: { ok: true, commit: published.commit, listing, screenshots: ['AA=='] },
     discoverWithdraw: { ok: true, status: 'withdrawn', number: 42 } }
   scenario.byMethod['plugin.hermretro.game_share_setup'] = () => ({ ok: true, git: true, gh: true, accounts: ['ada'] })
   scenario.byMethod['plugin.hermretro.game_share'] = params => {
@@ -35,7 +36,7 @@ async function openShare(h, previous = null, { discover = true, build = false } 
     return {
       ok: true, github: { signedIn: true, login: 'ada' }, repo: { name: published.repo, state: previous ? 'occupied' : 'missing' },
       licenses: ['MIT'], licence: 'MIT', copyright: 'Ada', version: previous ? '1.1.0' : '1.0.0',
-      hasGallery: !!previous?.gallery, published: previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
+      hasGallery: !!previous && previous.gallery !== false, published: previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
     }
   }
   const studio = await mount(page)
@@ -295,10 +296,60 @@ await runScenarios([
     }
   },
   {
+    name: 'page-discover-replaced-release',
+    body: async h => {
+      const { check, typeInto } = h
+      const { find, calls, press, responses, primary, rights, shot } = await openShare(h, { ...published, gallery: false })
+      responses.discoverStatus = { ok: true, number: 42, status: 'changesRequested', feedback: 'Fix the title.' }
+      await press('Refresh')
+      await press('Edit listing')
+      await typeInto(find('textarea'), 'An update')
+      await typeInto(find('[aria-label=Changelog]'), 'New description')
+      await rights()
+      check('a change request after an ordinary release requires an explicit selection', () => {
+        assert.ok(!calls.some(call => call.action === 'discoverGallery'))
+        assert.equal(find('.cs-share-shots [aria-pressed=true]'), null)
+        assert.equal(primary().disabled, true)
+      })
+      await shot(3)
+      await press('Preview listing')
+      assert.deepEqual(calls.at(-1).discover.screenshots, ['Aw=='])
+    }
+  },
+  {
+    name: 'page-discover-draft-scope',
+    body: async h => {
+      const { check, typeInto } = h
+      const { find, enable, press, responses, rights, shot } = await openShare(h, published)
+      await enable()
+      await typeInto(find('textarea'), 'My own edit')
+      await shot(3)
+      await rights()
+      await press('Export')
+      await press('GitHub')
+      await enable()
+      check('a round trip through Export keeps edits and clears consent', () => {
+        assert.equal(find('textarea').value, 'My own edit')
+        assert.equal(find('.cs-share-shots button:nth-child(3)').getAttribute('aria-pressed'), 'true')
+        assert.equal(find('.cs-share-check:not(.cs-share-opt) input').checked, false)
+        assert.equal(find('.cs-share-shots').querySelectorAll('img').length, 4)
+      })
+      await press('Export')
+      responses.review = { ok: true, github: { signedIn: true, login: 'ada' }, repo: { name: published.repo },
+        licenses: ['MIT'], published: { ...published, commit: 'b'.repeat(40) }, version: '1.2.0' }
+      await press('GitHub')
+      await enable()
+      check('a newer publication discards the old draft', () => {
+        assert.notEqual(find('textarea').value, 'My own edit')
+        assert.equal(find('.cs-share-shots button:nth-child(3)').getAttribute('aria-pressed'), 'false')
+      })
+    }
+  },
+  {
     name: 'page-discover-edit-request',
     body: async h => {
       const { act, check, typeInto } = h
-      const { find, panel, calls, press, responses, primary, rights, shot } = await openShare(h, { ...published, gallery: true })
+      const { find, panel, calls, press, responses, primary, rights, shot } = await openShare(h, published)
       const gallery = Promise.withResolvers()
       responses.discoverGallery = gallery.promise
       responses.discoverStatus = { ...submitted, status: 'changesRequested', feedback: 'Update the blurb.' }
@@ -337,7 +388,7 @@ await runScenarios([
     name: 'page-discover-gallery-failure',
     body: async h => {
       const { act, check, typeInto } = h
-      const { find, calls, press, responses, primary, enable, rights, shot, setDiscover } = await openShare(h, { ...published, gallery: true })
+      const { find, calls, press, responses, primary, enable, rights, shot, setDiscover } = await openShare(h, published)
       responses.discoverGallery = { ok: false, error: 'Missing' }
       await enable()
       await typeInto(find('[aria-label=Changelog]'), 'Description')
@@ -389,6 +440,9 @@ await runScenarios([
         assert.equal(find('.cs-share-check:not(.cs-share-opt) input').checked, false)
         assert.equal(find('.cs-share-shots [aria-pressed=true] img').src, 'data:image/png;base64,Bw==')
       })
+      delete responses.review
+      await press('Export')
+      assert.match(find('[aria-label=Format] [aria-pressed=true]').textContent, /ZIP/)
     }
   },
   {
