@@ -385,10 +385,11 @@ def cmd_bench(args) -> int:
             raise bench.BenchError(f"needs {needed} on PATH")
     bench.current_gateway(root, hermes.STUDIO, TOP, lambda: reload_profiles(root, hermes.loading_profiles(root)))
     bench.no_other_copy_games(TOP)
+    kind = bench.prepare_studio(hermes.STUDIO)
     with bench.no_pictures(hermes.STUDIO) as plugin_home:
         if repair and plugin_home.resolve() != bench.paths.hermretro_home().resolve():
             raise bench.BenchError("The studio uses another HermRetro home. Use its home for the repair trial.")
-        folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, bench.prepare_studio(hermes.STUDIO))
+        folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, kind)
     if repair:
         return bench_repair.score(folder)
     try:

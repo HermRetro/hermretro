@@ -138,6 +138,11 @@ class Discovery(unittest.TestCase):
             self.assertIsNotNone(db.sessions.get(CHAT))
             db.sessions.reopen(CHAT)
             self.catalog()
+            # Only the handler for the saved Plan can reject a later stage this way.
+            self.exact(REVIEW)
+            call = {"name": REVIEW, "arguments": {"stage": "art"}}
+            answer = bridge("tool_call", {"calls": [call]})
+            self.assertEqual(answer.get("code"), "WRONG_STAGE", answer)
         plan = build("plan", stored=CHAT)["plan"]
         self.assertEqual(plan["shown"], "brief", plan)
         self.assertEqual(plan["review"], 1, plan)

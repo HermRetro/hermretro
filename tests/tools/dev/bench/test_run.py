@@ -209,7 +209,7 @@ class StudioKind(unittest.TestCase):
             mock.patch.object(cli.hermes, "hermes_root", return_value=top),
             mock.patch.object(bench, "current_gateway"),
             mock.patch.object(bench, "no_other_copy_games"),
-            mock.patch.object(bench, "no_pictures"),
+            mock.patch.object(bench, "no_pictures") as pictures,
             mock.patch.object(
                 bench.hermes, "plugin_rpc", side_effect=[{"ok": True, "waited": True}, answer] if ready else [answer]
             ) as asked,
@@ -224,6 +224,7 @@ class StudioKind(unittest.TestCase):
             calls.append(mock.call("hermretro", "status", {"sync": False}))
         self.assertEqual(asked.call_args_list, calls)
         if code:
+            pictures.assert_not_called()
             run.assert_not_called()
             return error.getvalue()
         (prompts, *_where, kind) = run.call_args.args

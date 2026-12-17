@@ -436,8 +436,9 @@ Run `"$HERMES_RUNTIME_PY" -I tools/ci/discovery_check.py` locally with the same 
 share a temporary Studio profile with lazy installs off. The first loads this checkout, checks exact search and
 description for every regular tool, and checks concurrent chats with different toolsets. It calls Plan review
 during a forced plugin reload, when Hermes may temporarily withdraw the tool. Only the explicit unknown-name
-error before any review permits one exact lookup and retry. A second process reopens the saved chat. The check
-requires one pending brief, no approval and the full catalog after reload and restart. It needs no model or device.
+error before any review permits one exact lookup and retry. A second process reopens the saved chat and asks
+for a later stage. The Plan handler must reject it with `WRONG_STAGE`. The check requires one pending brief,
+no approval and the full catalog after reload and restart. It needs no model or device.
 
 ## The clean install and update checks
 
