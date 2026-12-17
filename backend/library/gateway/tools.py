@@ -145,7 +145,7 @@ def present_game_handler(args: dict, **kwargs) -> str:
         if runs.session_of([conversation_id, session_id]) is not None:
             # A benchmark run's game passed the same checks, and stays with its run: no library, shelf or player.
             return json.dumps({"ok": True, "recorded": True, "note": "The game is kept with this run."})
-        presented = registry.present(root, chat=chat, note=note, unfinished=shown_unfinished)
+        presented = registry.present(root, chat=chat, note=note, unfinished=shown_unfinished, preview=bool(unfinished))
         if presented is None:
             return tool_error(f"{root} is not an existing project folder.", "PROJECT_NOT_FOUND")
         record = presented["presentation"]

@@ -121,17 +121,17 @@ def _game_guidance(game: dict, root: str | None, first: bool, stages: dict | Non
         return workflow.stage_guidance(stages["approved"], current, made_in)
     if stages and stages["finishedAt"] and not stages["closed"] and not plan_stages.delivered(game, stages):
         return workflow.PLAN_BUILD
+    plan = bindings.initial_plan(game)
+    if plan is False:
+        return workflow.EDIT_GAME if bindings.first_build_delivered(game) else workflow.BUILD_BOUND
     presented = game.get("presented")
     if isinstance(presented, dict) and isinstance(presented.get("t"), (int, float)):
         return workflow.EDIT_GAME
 
     session = game.get("session")
     session = session if isinstance(session, dict) else {}
-    plan = game.get("initialPlan", session.get("plan"))
     if plan is True:
         return workflow.PLAN_BOUND
-    if plan is False:
-        return workflow.BUILD_BOUND
     if session.get("edit") is True or first or not root:
         return workflow.EDIT_GAME
 

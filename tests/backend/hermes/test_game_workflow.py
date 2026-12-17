@@ -164,6 +164,13 @@ class OneWorkflow(unittest.TestCase):
         self.assertIn("Create no project until they approve the brief", context)
         self.assertNotIn("approve the brief", self.context("pending", {"name": "Robin"}, first=False))
 
+    def test_build_it_without_a_delivery_flag_uses_the_last_presentation(self):
+        for mode in ({"initialPlan": False}, {"session": {"plan": False}}):
+            game = {"projectRoot": "/g/robin", **mode, "presented": {"t": 2}}
+            self.assertIn(workflow.EDIT_GAME, self.context("game", game))
+            game["presented"]["unfinished"] = {"request": "Show me now"}
+            self.assertIn(workflow.BUILD_BOUND, self.context("game", game, first=False))
+
     def test_a_checkpoint_does_not_clear_plan_first_guidance_but_a_presentation_does(self):
         game = {"projectRoot": "/g/robin", "initialPlan": True, "lastBuild": {"ok": True}, "lastWebExport": {"t": 1}}
         self.assertIn(workflow.PLAN_BOUND, self.context("game", game))

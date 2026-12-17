@@ -9,7 +9,7 @@ from ..system import flags
 from ..game import ownership, project
 from ..build import plan_stages
 
-__all__ = ["NEW_PROJECT", "kind", "new_game_kind", "plan_in"]
+__all__ = ["NEW_PROJECT", "first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
 
 MAX_FORMER = 32
 CHAT_KINDS = "chatKinds"
@@ -43,6 +43,20 @@ def _session_matches(binding, profile: str | None, wanted: set) -> bool:
         return False
     known = {binding["storedId"], *session_aliases(binding)}
     return bool(known & wanted)
+
+
+def initial_plan(entry: dict) -> bool | None:
+    session = entry.get("session")
+    return entry.get("initialPlan", session.get("plan") if isinstance(session, dict) else None)
+
+
+def first_build_delivered(entry: dict) -> bool:
+    """Older Build It games only recorded the latest presentation."""
+    delivered = entry.get("firstBuildDelivered")
+    if isinstance(delivered, bool):
+        return delivered
+    shown = entry.get("presented")
+    return isinstance(shown, dict) and isinstance(shown.get("t"), (int, float)) and not shown.get("unfinished")
 
 
 def chats_allowed(entry) -> bool:

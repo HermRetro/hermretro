@@ -94,11 +94,18 @@ bound checks never replayed): run `chromatic_playtest {}` next. It names the
 checks no recording is bound to as `unbound`: play them recorded, note each
 one's `recordingSpan.sessionId`, `branchId` and `toActionIndex` where it
 passes, and bind each recording's checks in one call, so the next rebuild
-replays them. Only when the
-user asked for the game as it is now, or a failure you could not fix (or a turn
-that built nothing) ends the turn, call the tool again with `unfinished`: the
-request or the reason in a few words. The Build card then marks the build
-unfinished and lists what is not verified. Unbinding a check that failed on
+replays them.
+
+Use `unfinished` with `chromatic_present_game` only for a user-requested preview
+or the first-level review. Give the reason in a few words. The player may show
+an older playable copy.
+
+If a failure you cannot fix or a turn that built nothing blocks delivery,
+explain why in the report summary. If the gate refuses the report, use
+`unfinished` only on `chromatic_build_report`. A blocker alone never authorizes
+presentation. The Build card lists what remains unverified.
+
+Unbinding a check that failed on
 this ROM does not make it pass: its result goes with the binding, and the
 report still gives its true result.
 

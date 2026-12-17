@@ -239,7 +239,13 @@ class Registry:
                 self.save(data)
 
     def present(
-        self, root: str, *, chat: dict | None = None, note: str | None = None, unfinished: dict | None = None
+        self,
+        root: str,
+        *,
+        chat: dict | None = None,
+        note: str | None = None,
+        unfinished: dict | None = None,
+        preview: bool = False,
     ) -> dict | None:
         real = Path(os.path.realpath(root))
         if not real.is_dir() or self._holding(real) is not self:
@@ -252,6 +258,9 @@ class Registry:
             entry = self._entry_at(data["games"].get(identifier), real, now)
             self._update_project(entry, real, now)
             bindings.record_chat(entry, chat)
+            if bindings.initial_plan(entry) is False:
+                # A requested preview can pass the gate. Later previews must not undo delivery either.
+                entry["firstBuildDelivered"] = (not preview and not unfinished) or bindings.first_build_delivered(entry)
             entry["presented"] = {"t": now, "note": note, **({"unfinished": unfinished} if unfinished else {})}
             data["games"][identifier] = entry
             record = {
