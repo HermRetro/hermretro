@@ -430,6 +430,16 @@ sessions are distinct, empty, and on the requested model/provider. One pick is c
 parameters, so a gateway that reuses an untitled session for the same route fails on its runtime or stored ID. It
 needs no API key and submits no prompts.
 
+### Tool discovery
+
+Run `"$HERMES_RUNTIME_PY" -I tools/ci/discovery_check.py` locally with the same Hermes Python. Two processes
+share a temporary Studio profile with lazy installs off. The first loads this checkout, checks exact search and
+description for every regular tool, and checks concurrent chats with different toolsets. It calls Plan review
+during a forced plugin reload, when Hermes may temporarily withdraw the tool. Only the explicit unknown-name
+error before any review permits one exact lookup and retry. A second process reopens the saved chat and asks
+for a later stage. The Plan handler must reject it with `WRONG_STAGE`. The check requires one pending brief,
+no approval and the full catalog after reload and restart. It needs no model or device.
+
 ## The clean install and update checks
 
 `tools/ci/clean_install_check.py` installs the committed checkout into a throwaway Hermes home (the `hermretro`
@@ -459,6 +469,10 @@ must be outside the real Hermes home and short enough for the broker's socket pa
 is refused.
 
 ## The benchmark
+
+Before timing a new `run` or `repair`, the harness calls the Build page's `prepare` action to wait out an
+active Hermes plugin installation. If readiness fails, no timed run or chat starts. The discovery check above
+exercises startup separately.
 
 ### Controlled repair trial
 
