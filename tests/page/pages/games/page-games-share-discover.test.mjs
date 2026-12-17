@@ -40,8 +40,7 @@ async function openShare(h, previous = null) {
   await mount(page)
   await settle()
   const doc = dom.window.document
-  await act(async () => doc.querySelector('.cs-gcard .caret').click())
-  await click('Share', doc.querySelector('.cs-gmenu'))
+  await click('Share', doc.querySelector('.cs-gcard'))
   await settle()
   const panel = doc.querySelector('.cs-share')
   const press = async label => {

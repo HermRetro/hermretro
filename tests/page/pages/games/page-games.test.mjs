@@ -23,9 +23,10 @@ await runScenarios([
         assert.match(comet.querySelector('.cs-split .main').textContent, /^Play$/)
         assert.match(robo.textContent, /Build failed/); assert.match(robo.querySelector('.cs-split .main').textContent, /Fix in chat/)
         assert.match(robo.textContent, /212 tiles/)
-        assert.equal(comet.querySelectorAll('.cs-split > button, .cs-split > span > button').length, 3)
-        assert.equal(comet.querySelector('.cs-split > .secondary').textContent, 'Edit')
-        assert.doesNotMatch(comet.textContent, /Share/)
+        const actions = comet.querySelector('.cs-split')
+        assert.deepEqual([...actions.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent), ['Play', 'More for Comet Drift', 'Edit', 'Share'])
+        assert.ok(actions.querySelector('.main').nextElementSibling === actions.querySelector('.caret'), 'the arrow adjoins the primary action')
+        assert.equal(actions.querySelector('.caret').getAttribute('aria-expanded'), 'false')
         assert.ok(!dom.window.document.querySelector('.cs-dev'), 'no hardware strip above a full shelf')
         assert.match(cardFor('Ace Arena').textContent, /never built/)
         assert.ok(!comet.querySelector('.cs-gline').textContent.includes('Layout'), 'a game in the layout has no tag')
@@ -169,13 +170,38 @@ await runScenarios([
         check('without hardware tools Install can start setup in the menu and the header chip offers to set up the Chromatic', () => {
           const install = [...menu.querySelectorAll('button')].find(node => /Install on Chromatic/.test(node.textContent))
           assert.ok(!install.disabled)
-          assert.match(menu.textContent, /Share/)
+          assert.doesNotMatch(menu.textContent, /Share/)
+          assert.equal(cometCard().querySelector('.caret').getAttribute('aria-expanded'), 'true')
           assert.doesNotMatch(menu.textContent, /Open its chat/)
           assert.match(menu.textContent, /Show in folder/)
           assert.match(text(), /Emulator only · Set up my Chromatic/)
         })
+        check('a short shelf keeps the menu below the sticky header on either side of the row', () => {
+          const shelf = menu.closest('.cs-studio-scroll')
+          const header = shelf.querySelector('.cs-top')
+          const row = menu.closest('.cs-split')
+          shelf.getBoundingClientRect = () => ({ top: 10, bottom: 410 })
+          header.getBoundingClientRect = () => ({ bottom: 70 })
+          try {
+            row.getBoundingClientRect = () => ({ top: 210, bottom: 244 })
+            dom.window.dispatchEvent(new dom.window.Event('resize'))
+            assert.ok(!menu.classList.contains('above'))
+            assert.equal(menu.style.maxHeight, '154px')
+            row.getBoundingClientRect = () => ({ top: 300, bottom: 334 })
+            shelf.dispatchEvent(new dom.window.Event('scroll'))
+            assert.ok(menu.classList.contains('above'))
+            assert.equal(menu.style.maxHeight, '218px')
+          } finally {
+            delete row.getBoundingClientRect
+            delete header.getBoundingClientRect
+            delete shelf.getBoundingClientRect
+          }
+        })
         await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' })) })
-        check('Escape closes the game menu', () => { assert.ok(!cometCard().querySelector('.cs-gmenu')) })
+        check('Escape closes the game menu and returns focus to the arrow', () => {
+          assert.ok(!cometCard().querySelector('.cs-gmenu'))
+          assert.ok(dom.window.document.activeElement === cometCard().querySelector('.caret'), 'the arrow has focus')
+        })
       }
       {
         // A menu item's effect is checked here, in the host page's scenario: scenario.clipboard and scenario.notices
@@ -301,6 +327,7 @@ await runScenarios([
         const actions = cardOf('Remix').querySelector('.cs-split')
         assert.equal(actions.querySelector('.main').textContent, 'Play')
         assert.equal(actions.querySelector('.secondary').textContent, 'Edit')
+        assert.doesNotMatch(actions.textContent, /Share/)
         assert.ok(!remix.includes('Share') && !remix.includes('Open its chat'))
       })
 
@@ -309,6 +336,7 @@ await runScenarios([
       const both = await rows('Both')
       await closeMenu()
       check('a game without its source has no chat on its card: no Open its chat, no cover art', () => {
+        assert.doesNotMatch(cardOf('Alone').querySelector('.cs-split').textContent, /Edit|Share/)
         assert.ok(!alone.includes('Open its chat'), alone.join(', '))
         assert.ok(!alone.includes('Make cover art'))
         assert.ok(alone.includes('Install on Chromatic') && alone.includes('Delete'))

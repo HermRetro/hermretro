@@ -17,8 +17,11 @@ When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageV
 `games.css.js`) for an image that shows the title screen. Build's New Game shelf uses the same button through
 `Cartridge`.
 
-**Edit** opens an editable My games cartridge on Build. Eligible games have Share in More, also available directly
-on Build. Share defaults to Game + Source in a ZIP for a playable project, a source folder without a current
+The main action and its **More** arrow share a split button. **Edit** opens an editable My games cartridge on Build.
+**Share** sits beside Edit for original games and is also available on Build. Narrow cards drop the icons before
+moving the secondary actions together below the split button.
+
+Share defaults to Game + Source in a ZIP for a playable project, a source folder without a current
 ROM and Game only for a game without a project. The GitHub tab keeps the chosen contents.
 
 **Add game** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
