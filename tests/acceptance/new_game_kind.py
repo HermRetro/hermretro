@@ -147,7 +147,9 @@ def build_and_present(check, studio, root):
     (folder / "assets" / "sprites").mkdir(parents=True, exist_ok=True)
     (folder / "assets" / "sprites" / "frog.png").write_bytes(encode_png(8, 8, cover))
     (folder / "docs" / "game").mkdir(parents=True, exist_ok=True)
-    (folder / "docs" / "game" / "TEST-PLAN.md").write_text("T1: Start play.\n")
+    (folder / "docs" / "game" / "TEST-PLAN.md").write_text(
+        "| ID | Requirement | Then |\n|---|---|---|\n| T1 | R1 | Opening screen appears |\n"
+    )
     built = studio.engine("chromatic_rom_build")
     (Path(root) / "art").mkdir(exist_ok=True)
     (Path(root) / "art" / "cover.png").write_bytes(encode_png(160, 144, cover))

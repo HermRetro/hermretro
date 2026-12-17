@@ -202,7 +202,7 @@
           {
             "tool": "terminal",
             "args": {
-              "command": "mkdir -p \"{GAMES}/Frog Post/docs/game\" && printf 'T1: Start and walk right.\\n' > \"{GAMES}/Frog Post/docs/game/TEST-PLAN.md\""
+              "command": "mkdir -p \"{GAMES}/Frog Post/docs/game\" && printf '| ID | Requirement | Then |\\n|---|---|---|\\n| T1 | R1 | Player moves right |\\n' > \"{GAMES}/Frog Post/docs/game/TEST-PLAN.md\""
             }
           }
         ]
@@ -278,28 +278,7 @@
               "coverage": [
                 {
                   "requirement": "R1",
-                  "visualReason": "Only the rendered frames show the screen layout.",
-                  "checks": [
-                    "T1"
-                  ]
-                },
-                {
-                  "requirement": "R2",
-                  "visualReason": "Only the rendered frames show the screen layout.",
-                  "checks": [
-                    "T1"
-                  ]
-                },
-                {
-                  "requirement": "R3",
-                  "visualReason": "Only the rendered frames show the screen layout.",
-                  "checks": [
-                    "T1"
-                  ]
-                },
-                {
-                  "requirement": "R4",
-                  "visualReason": "Only the rendered frames show the screen layout.",
+                  "visualReason": "The player moves right relative to the scenery in the opening frames.",
                   "checks": [
                     "T1"
                   ]
@@ -315,17 +294,18 @@
             "tool": "chromatic_build_report",
             "args": {
               "title": "Frog Post",
-              "summary": "All three rounds are playable.",
+              "summary": "The opening movement preview is playable.",
               "changes": [
                 {
                   "kind": "added",
-                  "text": "Three rounds"
+                  "text": "Movement preview"
                 }
               ],
               "tested": [
-                "Every round can be finished"
+                "Walking right from the start"
               ],
               "untested": [
+                "Delivery rounds and hazards",
                 "A real Chromatic"
               ],
               "notes": [],
@@ -610,10 +590,7 @@
                   "title": "Frog Post",
                   "summary": "A small frog carries the pond's letters from pad to pad. Each level is one delivery round: reach every mailbox before the heron finds you.",
                   "plays": [
-                    "Hop one lily pad at a time across the pond",
-                    "Pick up a letter at the post office, drop it at a mailbox",
-                    "The heron patrols; stay out of its row",
-                    "Three rounds, each a little longer"
+                    "Move right across the starting screen."
                   ],
                   "controls": [
                     {
