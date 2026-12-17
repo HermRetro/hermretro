@@ -91,7 +91,9 @@ The same studio-only `game_share` RPC handles the following actions.
   `awaitingApproval` means GitHub has held the current fork workflow for a maintainer.
   Missing runs stay in `checking`. The studio checks the repository, workflow, branch,
   commit and PR creation time. Failure annotations come from the matching run attempt.
-  A pending fork gets a second lookup before offering a retry.
+  The gateway remembers pending fork requests for up to two minutes per
+  account and catalogue. Retries check GitHub for the fork before making a new request.
+  A failed lookup alone never marks creation as pending.
 
 The public listing is keyed by the repository's numeric ID. The studio's local library ID is
 independent. An approved game is visible only after publication in the filtered catalogue.

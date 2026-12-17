@@ -8,7 +8,7 @@ from unittest import mock
 
 from backend.game import file_sha256, release
 from backend.publish import publish_github
-from backend.publish.gateway import discover, discover_listing, share_rpcs
+from backend.publish.gateway import discover, discover_fork, discover_listing, share_rpcs
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
 from tests.support import git
 
@@ -38,6 +38,7 @@ class DiscoverPublish(PublishBase):
             "screenshots": [base64.b64encode(png).decode()],
         }
         self.params = {"id": self.game_id, "kind": "publish", "repo": REPO, "mode": "game", "account": ACCOUNT["login"]}
+        self.enterContext(mock.patch.object(discover_fork, "_PENDING", {}))
         self.api = FakeGitHub(self)
         self.enterContext(mock.patch.object(publish_github, "request", side_effect=self.api))
         self.catalogue = self.enterContext(mock.patch.object(discover.catalogue, "catalogue", return_value=[]))
@@ -349,9 +350,30 @@ class DiscoverPublish(PublishBase):
         self.api.workflow = {"status": "completed", "conclusion": "success"}
         self.assertEqual(self.creator("Status")["status"], "inReview")
 
+    def test_failed_first_fork_lookup_still_allows_creation(self):
+        self.upload()
+        self.api.lookup_error = True
+        result = self.creator("Submit", rights=True)
+        self.assertEqual(result.get("status"), "checking", result)
+        self.assertEqual(self.api.writes.count("/forks"), 1)
+
+    def test_lost_fork_response_is_reconciled_and_can_expire(self):
+        self.upload()
+        self.api.lose_fork = True
+        with mock.patch.object(discover_fork, "time") as clock:
+            clock.monotonic.return_value = 100
+            self.assertEqual(self.creator("Submit", rights=True)["code"], "FORK_PENDING")
+            self.api.lose_fork = False
+            self.assertEqual(self.creator("Submit", rights=True)["code"], "FORK_PENDING")
+            self.assertEqual(self.api.writes, ["/forks"])
+            clock.monotonic.return_value += discover_fork._RECONCILE_SECONDS + 1
+            self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
+            self.assertEqual(self.api.writes.count("/forks"), 2)
+
     def test_pending_fork_is_read_again_without_a_duplicate_creation(self):
         self.upload()
         self.api.pending = True
+        self.assertEqual(self.creator("Submit", rights=True)["code"], "FORK_PENDING")
         self.assertEqual(self.creator("Submit", rights=True)["code"], "FORK_PENDING")
         self.assertEqual(self.api.writes, ["/forks"])
         self.api.pending = False
@@ -424,7 +446,7 @@ class FakeGitHub:
         self.reviews = []
         self.checks = []
         self.workflow = None
-        self.pending = False
+        self.lose_fork = self.lookup_error = self.pending = False
         self.pull = self.fork = self.head = None
         self.lose_pull = self.tampered = False
         self.filename = "games/77.json"
@@ -456,10 +478,15 @@ class FakeGitHub:
 
     def respond(self, repo, path, method, body):
         if path == "":
+            if self.lookup_error:
+                self.lookup_error = False
+                raise publish_github.GitHubError("GITHUB_UNAVAILABLE", "Lost lookup.")
             return None if self.pending else self.fork
         if path.startswith("/pulls?"):
             return [self.pull] if self.pull else []
         if path == "/forks":
+            if self.lose_fork:
+                raise publish_github.GitHubError("GITHUB_UNAVAILABLE", "Lost fork request.")
             self.fork = {
                 "id": 123,
                 "full_name": "pixel-maker/discover",

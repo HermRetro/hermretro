@@ -289,7 +289,7 @@ function ChangeTag({ game, job, deviceOp, canUpdate }) {
 }
 
 export function GameCard({ ctx, game, job = null, changes = null, deviceOp = null, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
-  const canUpdate = useFlag('discover') || !fromDiscover(game.install?.origin)
+  const canUpdate = useFlag('discover') || !fromDiscover(game.install)
   const [imageRef, image, pending] = useVisibleGameImage(game)
   const title = game.displayTitle || game.title
   const card = game.card ?? null

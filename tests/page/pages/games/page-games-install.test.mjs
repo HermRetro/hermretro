@@ -507,6 +507,28 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-local-discover-label',
+    body: async ({ answered, buildScenario, check, dom, render, scenario }) => {
+      buildScenario()
+      const game = 'ddd444ddd444'
+      const baseline = { mode: 'game', commit: 'a'.repeat(40) }
+      scenario.storage.page = 'games'
+      scenario.status.data.flags = []
+      scenario.storage.gameJobs = { local: { method: 'plugin.hermretro.game_install', params: { holder: game } } }
+      scenario.games = answered({ ok: true, games: [
+        { id: game, section: 'downloaded', title: 'Drift', state: 'ready', install: { ...baseline, local: true, origin: 'discover:demo.zip' } }
+      ] })
+      scenario.gameJobs = answered({ ok: true, jobs: [
+        { id: 'local', kind: 'update', game, state: 'needsChoice', expect: { baseline, mode: 'game' } }
+      ] })
+      await render()
+      check('a local filename beginning with discover: keeps its import prompt', () => {
+        assert.ok(dom.window.document.querySelector('.cs-dl-choice'))
+        assert.ok(scenario.storage.gameJobs.local)
+      })
+    }
+  },
+  {
     name: 'page-games-install-reload',
     body: async ({ answered, buildScenario, check, mount, page, scenario, settle }) => {
       // A reload of the Games page while a downloaded game's install runs: the page knows the job only by the request id it

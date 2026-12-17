@@ -7,7 +7,7 @@ from ...game import release
 from ...install import discover as catalogue, install_git, install_source
 from ...library.gateway import JobError
 from .. import publish_github
-from . import discover_listing, discover_local, publish_game, publish_git
+from . import discover_fork, discover_listing, discover_local, publish_game, publish_git
 from .discover_listing import require
 
 ACTIONS = ("discoverCheck", "discoverStatus", "discoverSubmit", "discoverWithdraw")
@@ -21,10 +21,6 @@ def _api(account, path, *, repo=UPSTREAM, **options):
 
 def _branch(identifier):
     return "hermretro/discover-" + identifier
-
-
-def _fork_name(account):
-    return account.login + "/discover"
 
 
 def _verify(account, identifier, pr):
@@ -42,7 +38,7 @@ def _verify(account, identifier, pr):
             pr["state"] == "closed"
             and head.get("repo") is None
             or head["repo"]["owner"]["id"] == account.id
-            and head["repo"]["full_name"].lower() == _fork_name(account).lower()
+            and head["repo"]["full_name"].lower() == discover_fork.name(account).lower()
         ),
         "This submission does not belong to this game and account.",
     )
@@ -170,26 +166,6 @@ def _feedback(account, run):
     return "Verify submission failed."
 
 
-def _fork(account, *, create):
-    name = _fork_name(account)
-    fork = _api(account, "", repo=name, missing=True)
-    if not fork and create:
-        _api(account, "/forks", method="POST", body={"default_branch_only": True})
-        fork = _api(account, "", repo=name, missing=True)
-    if not fork:
-        raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
-    require(
-        fork["full_name"].lower() == name.lower()
-        and fork["owner"]["id"] == account.id
-        and fork["private"] is False
-        and fork.get("fork") is True
-        and fork["permissions"]["push"] is True
-        and (fork.get("source") or fork.get("parent") or {}).get("full_name") == UPSTREAM,
-        f"{name} is not your public fork of {UPSTREAM}.",
-    )
-    return fork
-
-
 def _content(entry):
     return json.dumps(entry, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
@@ -222,7 +198,7 @@ def _submission_head(account, target, identifier, previous, tip, pr):
     return current
 
 
-def _submit(account, entry, pr, *, retry=False):
+def _submit(account, entry, pr):
     identifier = entry["id"]
     branch = _branch(identifier)
     updating = pr and pr["state"] == "open"
@@ -232,7 +208,7 @@ def _submit(account, entry, pr, *, retry=False):
             status = _status(account, pr, entry)
             if status["status"] != "failed":
                 return status
-    fork = _fork(account, create=not retry)
+    fork = discover_fork.ensure(account, UPSTREAM)
     target = fork["full_name"]
     previous = _reference(account, target, branch)
     if updating:
@@ -357,16 +333,11 @@ def _perform(account, record, params):
             if (
                 error.retry_after is not None
                 or error.status in (401, 403, 429)
-                or error.code
-                not in (
-                    "GITHUB_UNAVAILABLE",
-                    "REMOTE_CHANGED",
-                    "FORK_PENDING",
-                )
+                or error.code not in ("GITHUB_UNAVAILABLE", "REMOTE_CHANGED")
             ):
                 raise
             # A branch or pull might already exist after a lost response. Reconcile with the same release.
-            result = _submit(account, entry, _latest(account, identifier), retry=True)
+            result = _submit(account, entry, _latest(account, identifier))
     if entry:
         result["listing"] = {key: entry[key] for key in ("title", "description", "genre")}
         result["commit"] = entry["commit"]

@@ -167,6 +167,15 @@ await runScenarios([
         assert.doesNotMatch(panel.textContent, /Confirm withdrawal/)
         assert.equal(calls.at(-1).action, 'confirm')
       })
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      await setDiscover(false)
+      await setDiscover(true)
+      check('a completed withdrawal stays closed across a toggle', () => {
+        assert.match(panel.textContent, /Withdrawn/)
+        assert.doesNotMatch(panel.textContent, /In review|Confirm withdrawal/)
+        assert.equal(calls.at(-1).action, 'discoverWithdraw')
+      })
     }
   },
   {
@@ -191,7 +200,7 @@ await runScenarios([
     name: 'page-games-share-discover',
     body: async h => {
       const { act, check, dom, typeInto } = h
-      const { panel, find, press, game, calls, responses, primary, enable, rights, shot } = await openShare(h)
+      const { panel, find, press, game, calls, responses, primary, enable, rights, shot, setDiscover } = await openShare(h)
       const gate = Promise.withResolvers()
       responses.discoverCheck = gate.promise
       check('opening GitHub does not opt a new game in', () => {
@@ -275,6 +284,9 @@ await runScenarios([
       })
       responses.discoverSubmit = submitted
       await press('Retry submission')
+      await setDiscover(false)
+      await setDiscover(true)
+      assert.doesNotMatch(panel.textContent, /Fork pending|Retry submission/)
       check('retry reuses the published release without another upload', () => {
         assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
         assert.deepEqual(calls.at(-1), { action: 'discoverSubmit', game: game.id, account: 'ada', rights: true, commit: published.commit })

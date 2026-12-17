@@ -7,7 +7,8 @@ import { RPC_GAME_CHECK_UPDATES } from '#core/rpc.js'
 
 const HOUR_MS = 3_600_000
 
-export const fromDiscover = origin => typeof origin === 'string' && origin.startsWith('discover:')
+export const discoverSource = origin => typeof origin === 'string' && origin.startsWith('discover:')
+export const fromDiscover = install => !install?.local && discoverSource(install?.origin)
 
 export function useUpdateCheck(viaProfile) {
   const discoverOn = useFlag('discover')

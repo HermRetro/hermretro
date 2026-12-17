@@ -2,7 +2,7 @@
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, jsx, jsxs, useEffect } from '#sdk'
 import { useFlag } from '#core/feature-flags.js'
 import { RPC_GAME_GO_BACK } from '#core/rpc.js'
-import { fromDiscover } from './use-updates.js'
+import { discoverSource, fromDiscover } from './use-updates.js'
 import { forget, jobFor, running, startJob, useStarted } from './use-jobs.js'
 
 const CHOICES = [
@@ -55,7 +55,7 @@ export function ChoiceDialog({ ctx, jobs, games }) {
   // A shelf update and an install from Discover can both ask about saves. Go back is local.
   const asked = job && ours[job.id]
   const hidden = !discoverOn && asked && asked.method !== RPC_GAME_GO_BACK &&
-    [game?.install?.origin, job.expect?.source?.url, asked.params?.reviewedSource?.url].some(fromDiscover)
+    (fromDiscover(game?.install) || discoverSource(job.expect?.source?.url) || discoverSource(asked.params?.reviewedSource?.url))
   const stale = job ? hidden || changedSince(game, job, jobs) : false
 
   useEffect(() => {
