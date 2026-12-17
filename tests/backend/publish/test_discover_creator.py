@@ -154,6 +154,11 @@ class DiscoverPublish(PublishBase):
                 answer = self.creator("Gallery", commit=commit)
                 self.assertFalse(answer["ok"])
                 self.assertNotIn("screenshots", answer)
+            with (
+                mock.patch.object(release, "published", side_effect=[record, None]),
+                mock.patch.object(discover_listing, "gallery", return_value={"ok": True}),
+            ):
+                self.assertFalse(self.creator("Gallery", commit=commit)["ok"])
             submit.assert_not_called()
         self.assertFalse(self.api.writes)
 

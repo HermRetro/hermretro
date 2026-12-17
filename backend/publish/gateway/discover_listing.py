@@ -1,11 +1,13 @@
 """Stage only selected screenshots. A submission reads its metadata back at the published commit."""
 
 import base64
+import contextvars
 import hashlib
 import json
 import re
 import struct
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 
 from ...game import PNG_MAGIC, file_sha256, game_cover, layout, thumbnails
 from ...library.gateway import JobError
@@ -200,15 +202,20 @@ def published(account, record):
 def gallery(account, record):
     """Read the published selection in order. Never mix captures with a partial gallery."""
     entry = published(account, record)
-    screenshots = []
-    for shot in entry["screenshots"]:
+
+    def read(shot):
         path = f"repos/{entry['repository']}/contents/{shot['path']}?ref={entry['commit']}"
         item, _ = publish_github.request(account, path)
         require(isinstance(item, dict) and item.get("type") == "file" and item.get("encoding") == "base64")
         encoded = item["content"].replace("\n", "")
         raw = base64.b64decode(encoded, validate=True)
         require(len(raw) <= game_cover.MAX_COVER_BYTES and hashlib.sha256(raw).hexdigest() == shot["sha256"])
-        screenshots.append(base64.b64encode(_screenshot(encoded)).decode("ascii"))
+        return base64.b64encode(_screenshot(encoded)).decode("ascii")
+
+    # At most three independent files. Each read keeps its profile and CLI identity checks.
+    with ThreadPoolExecutor(max_workers=len(SHOTS)) as pool:
+        pending = [pool.submit(contextvars.copy_context().run, read, shot) for shot in entry["screenshots"]]
+        screenshots = [item.result() for item in pending]
     return {
         "ok": True,
         "commit": entry["commit"],
