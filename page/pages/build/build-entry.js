@@ -59,6 +59,7 @@ function ConnectedBuild({ shell }) {
     localPending: shell.buildPending,
     changePending: shell.changeBuildPending,
     onLibraryChanged: shell.gamesChanged,
+    onToolsError: shell.refresh,
     onSelect: shell.selectBuild,
     pendingGames: shell.games.data?.pending ?? [],
     playerVisit: shell.buildPlayer,

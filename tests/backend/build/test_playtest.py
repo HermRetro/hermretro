@@ -1,6 +1,6 @@
 from backend.game import layout
 from backend.build import plan_checks, playtest
-from backend.build.gateway import playtest_run
+from backend.build.gateway import playtest_run, report_plan
 from tests.backend.build.playtest_fakes import (
     OTHER,
     SESSION,
@@ -139,7 +139,41 @@ class Binding(PlaytestCase):
         binding, _ = self.bind(expect={"scene": "Cellar", "frames": "match"})
         self.assertEqual(binding["expect"]["frames"], "match")
 
-    def test_a_c_games_check_binds_its_frames_alone(self):
+    def test_gb_variables_cannot_disappear_during_normalization(self):
+        self.recording()
+        for variables in ({"__proto__": 1, "Door": 0}, {"Seeds": 1, " Seeds ": 2}):
+            binding, problems = self.bind(expect={"variables": variables})
+            self.assertIsNone(binding)
+            self.assertTrue(problems)
+
+    def test_c_symbols_are_bounded_named_bytes_for_c_only(self):
+        self.recording()
+        self.assertIsNone(self.bind(expect={"symbols": {"seed": 1}})[0])
+        (self.root / "gbdk.json").write_text("{}")
+        for invalid in (
+            None,
+            [],
+            {},
+            {"__proto__": 1},
+            {"a" * 257: 1},
+            {"0xc000": 1},
+            {"a-b": 1},
+            {"hp": -1},
+            {"hp": 256},
+            {"hp": True},
+            {"hp": 1.0},
+            {"hp": "1"},
+            {f"a{i}": i for i in range(9)},
+        ):
+            with self.subTest(invalid=invalid):
+                binding, problems = self.bind(expect={"symbols": invalid})
+                self.assertIsNone(binding)
+                self.assertTrue(problems)
+        symbols = {"_s0": 0, "a" * 256: 255}
+        binding, problems = self.bind(expect={"symbols": symbols})
+        self.assertEqual((problems, binding["expect"]), ([], {"symbols": symbols, "frames": "match"}))
+
+    def test_c_checks_refuse_gb_studio_state_and_keep_frame_replay(self):
         (self.root / "gbdk.json").write_text("{}")
         self.recording()
         for expect in (
@@ -161,6 +195,21 @@ class Binding(PlaytestCase):
 class Results(PlaytestCase):
     def run_t1(self):
         self.play(FakeEngine(emulator_replay=[replayed()]), only=["T1"])
+
+    def test_c_symbols_must_be_observed_even_when_frames_pass(self):
+        (self.root / "gbdk.json").write_text("{}")
+        self.recording()
+        self.bind(expect={"symbols": {"seed": 1}, "frames": "ignore"})
+        for observed in (None, [], ["bad"], {"symbols": {}}, {"symbols": {"seed": True}}, {"symbols": {"seed": 0}}):
+            with self.subTest(observed=observed):
+                self.play(FakeEngine(emulator_replay=[replayed(observed=observed)]), only=["T1"])
+                self.assertEqual(self.kept(), {"T1": "error"})
+        problems, _ = report_plan.playtest_problems(
+            self.root, [{"id": "T1", "result": "passed", "evidence": "artifacts/playtests/session-1"}]
+        )
+        self.assertIn("readable C symbols", problems[0])
+        self.play(FakeEngine(emulator_replay=[replayed(observed={"symbols": {"seed": 1}})]), only=["T1"])
+        self.assertEqual(self.kept(), {"T1": "passed"})
 
     def test_a_result_stands_on_its_rom_for_the_binding_it_ran_for(self):
         self.recording()

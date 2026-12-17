@@ -78,6 +78,41 @@ class SkillsTest(unittest.TestCase):
                 for skill in related[1].split(","):
                     self.assertIn(skill.strip(), names)
 
+    def test_first_build_guidance_tracks_the_brief_and_document_owners(self):
+        planning = SKILLS / "game-planning"
+        guide = (planning / "SKILL.md").read_text()
+        review = (planning / "references/review.md").read_text()
+        schemas = {tool.name: tool.schema["parameters"] for tool in declare.collect("backend", FEATURES).tools}
+        brief = schemas["chromatic_plan_review"]["properties"]["brief"]["properties"]
+        limit = schemas["chromatic_work_submit"]["properties"]["coverage"]["maxItems"]
+        self.assertEqual(brief["plays"]["maxItems"], limit)
+        self.assertIn(f"up to {limit} distinct requirements", review)
+        self.assertIn("Omit the optional `plan` sheet after approval", review)
+        managed = guide.split("the backend records", 1)[1].split("Author only", 1)[0]
+        for name in ("GAME-BRIEF", "BACKLOG", "DECISIONS", "TEST-RESULTS"):
+            self.assertIn(f"`{name}.md`", managed)
+        self.assertIn("Author only the [test plan](templates/TEST-PLAN.md)", guide)
+
+    def test_replay_examples_cover_template_requirements_with_state_or_visual_reasons(self):
+        template = (SKILLS / "game-planning/templates/TEST-PLAN.md").read_text()
+        pairs = re.findall(r"^\| (T\d+) \| (R\d+) \|", template, re.M)
+        guide = (SKILLS / "rom-debugging/references/plan-replay.md").read_text()
+        calls = [json.loads(line) for line in re.findall(r"^chromatic_playtest (.+)$", guide, re.M)]
+        schemas = {tool.name: tool.schema["parameters"] for tool in declare.collect("backend", FEATURES).tools}
+        for call in calls:
+            self.assertIsNone(schema_problem(schemas["chromatic_playtest"], call, "bind"))
+        checks = {b["check"]: b["expect"] for call in calls for b in call.get("bindings", [call])}
+        self.assertIn({"symbols": {"seeds_planted": 0}, "frames": "match"}, checks.values())
+        self.assertTrue(any("scene" in e and "variables" in e for e in checks.values()))
+        coverage = json.loads(guide.split("```json", 1)[1].split("```", 1)[0])
+        self.assertIsNone(schema_problem(schemas["chromatic_work_submit"]["properties"]["coverage"], coverage, "rows"))
+        self.assertCountEqual(pairs, [(t, row["requirement"]) for row in coverage for t in row["checks"]])
+        for row in coverage:
+            expectations = [checks[t] for t in row["checks"]]
+            self.assertTrue(all(e["frames"] == "match" for e in expectations))
+            state = any({"symbols", "scene", "variables"}.intersection(e) for e in expectations)
+            self.assertEqual(bool(row.get("visualReason")), not state)
+
     def test_every_chromatic_tool_named_exists(self):
         tools = plugin_tools()
         self.assertTrue(tools)  # the full set is checked against registration by test_lockstep

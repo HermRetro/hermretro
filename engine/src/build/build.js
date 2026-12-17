@@ -9,6 +9,7 @@ import {
 } from "./build-provenance.js";
 import { runtimeExecutablePaths, sanitizeSubprocessEnvironment } from "../platform.js";
 import { samePlatformPath, resolveExistingWithinRoot, resolveOutputWithinRoot, exists } from "./build-paths.js";
+import { checkLccPath } from "./lcc-path.js";
 import { inspectRom } from "./rom-header.js";
 import {
   createIsolatedBuildDirectory,
@@ -47,6 +48,20 @@ export async function doctor(projectRoot, options = {}) {
   const root = await realpath(path.resolve(projectRoot));
   const report = Object.assign(await detectDependencies(options), { projectRoot: root });
   options.signal?.throwIfAborted();
+  // GB Studio shares GBDK metadata but does not invoke lcc directly.
+  const gbdk = report.components.find((item) => item.id === "gbdk");
+  if (gbdk.status === "ready") {
+    try {
+      checkLccPath(await realpath(gbdk.path));
+    } catch (error) {
+      if (error.code !== "TOOLCHAIN_PATH_TOO_LONG") throw error;
+      Object.assign(report.tasks.cBuild, { ready: false, code: error.code, error: error.message });
+      if (report.requestedTasks.includes("cBuild")) {
+        report.ready = false;
+        report.nextSteps.unshift(error.message);
+      }
+    }
+  }
   return options.probes?.length
     ? probeDependencies(report, { probes: options.probes, signal: options.signal })
     : report;
@@ -116,6 +131,7 @@ export async function buildRom(options) {
       );
     }
     command = await resolveExistingWithinRoot(toolchainRoot, compiler);
+    checkLccPath(command);
     const colorFlags = colorMode === "gbc-only" ? ["-Wm-yC"] : colorMode === "gbc" ? ["-Wm-yc"] : [];
     romArguments = (rom) => [...colorFlags, "-o", rom, source];
     builder = "gbdk";

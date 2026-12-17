@@ -113,7 +113,7 @@ def _run_one(root: Path, call: Call, save: Save, rom: Path, binding: dict, recor
     """Replay one bound check on ``rom``: ``(its entry, the engine's account: the ROM it replayed on and the session
     the replay ended)``. Raises Refused when the broker refused the call."""
     expect = binding["expect"]
-    semantic = "scene" in expect or "variables" in expect
+    semantic = playtest.state_check(expect)
     source = Path(root).resolve() / binding["recording"]
     entry = {
         "id": binding["id"],
@@ -184,6 +184,11 @@ def _run_one(root: Path, call: Call, save: Save, rom: Path, binding: dict, recor
     entry["observed"] = verdict.get("observed")
     entry["problems"] = [*verdict.get("problems", []), *([verdict["unreadable"]] if verdict.get("unreadable") else [])]
     entry["result"] = _outcome(verdict, expect, replay.get("coverage"))
+    if "symbols" in expect and entry["result"] in ("passed", "sampled"):
+        observed = entry["observed"].get("symbols") if isinstance(entry["observed"], dict) else None
+        if observed != expect["symbols"] or any(type(value) is not int for value in observed.values()):
+            entry["problems"].append("The replay did not confirm all expected C symbols.")
+            entry["result"] = "error"
     if not verdict:
         entry["problems"].append("The engine gave no verdict on this replay.")
     if (replay.get("source") or {}).get("sessionId") != binding["sessionId"]:
@@ -311,9 +316,8 @@ def next_step(answer: dict) -> str:
         )
     if answer["counts"]["error"]:
         steps.append(
-            "A check with an error could not be judged: its problems say why. Fix that and run again, or verify it "
-            "yourself on this ROM and give the recording that shows it as that check's evidence in "
-            "chromatic_build_report."
+            "Fix unreadable state checks and replay them. For a frame-only error, you can instead verify it "
+            "on this ROM and give the recording as evidence in chromatic_build_report."
         )
     if answer["unrecorded"]:
         steps.append(
@@ -330,7 +334,7 @@ def next_step(answer: dict) -> str:
         )
     if not answer["checks"] or answer["unrecorded"]:
         return " ".join(steps)
-    report = "Give these results in chromatic_build_report's checks (a bound check's result there must agree with them)"
+    report = "On a first build, submit verify before delivery. Give these results in chromatic_build_report's checks (a bound check's result there must agree with them)"
     if answer.get("finishRun"):
         report += f", and {answer['finishRun']} as finishRun"
     steps.append(report + ".")

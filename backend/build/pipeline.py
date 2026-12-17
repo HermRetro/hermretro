@@ -109,7 +109,9 @@ def assess(plan, state, rom_sha256, shown, *, since=0):
     for identifier in cover["bound"]:
         key = plan_checks.check_key(identifier)
         result = (results.get(key) or {}).get("result") or "notRun"
-        checks["verified" if result in ("error", "notRun") and key in shown else result].append(identifier)
+        # A separate recording cannot establish the value of an unreadable C symbol.
+        can_show = key in shown and "symbols" not in state["bindings"][key].get("expect", {})
+        checks["verified" if result in ("error", "notRun") and can_show else result].append(identifier)
     finish = next((check for check in plan.checks if plan_checks.check_key(check) == FINISH_KEY), None)
     gaps = cover["unbound"] + cover["stale"]
     waiting = finish in gaps

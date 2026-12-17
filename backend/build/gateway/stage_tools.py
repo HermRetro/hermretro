@@ -78,8 +78,8 @@ PLAN_REVIEW_TOOL = {
         "Hand the brief for either mode or a Plan first review to the user. The Build page shows the stage from this "
         "call's arguments and asks them to approve it; the tools that change the game wait until they answer, so end "
         "your turn after this call. brief takes brief; style, title and cover take options (three for the user "
-        "to pick from); levels takes options (one per other level, none when there is none); level takes tuning; art takes nothing (the page "
-        "lists the project's assets)."
+        "to pick from); levels takes options (one per other level, omit the stage for one level); level takes tuning; art takes nothing (the page "
+        "lists the project's assets). The plan sheet is optional. Later selections are saved automatically."
     ),
     "parameters": {
         "type": "object",
@@ -101,7 +101,7 @@ PLAN_REVIEW_TOOL = {
                     "otherLevels": {"type": "boolean", "description": "False for endless or single-level games."},
                     "plays": {
                         "type": "array",
-                        "maxItems": 8,
+                        "maxItems": workflow.MAX_REQUIREMENTS,
                         "items": {"type": "string", "maxLength": 200},
                         "description": "How the game plays, one line each.",
                     },
@@ -269,11 +269,16 @@ WORK_SUBMIT_TOOL = {
             "summary": {"type": "string", "minLength": 1, "maxLength": 300},
             "coverage": {
                 "type": "array",
-                "maxItems": 8,
+                "maxItems": workflow.MAX_REQUIREMENTS,
                 "items": {
                     "type": "object",
                     "properties": {
                         "requirement": {"type": "string"},
+                        "visualReason": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Required for frame-only coverage. Say what the frames show and why no readable state applies.",
+                        },
                         "checks": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"}},
                     },
                     "required": ["requirement", "checks"],

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
@@ -17,12 +18,11 @@ import { cartridgeProblems } from "./c-cartridge.js";
 import { combined, compileAndLink } from "./c-commands.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
+import { checkLccPath } from "./lcc-path.js";
 import { mapDiagnostics } from "./c-memory.js";
 
 const DEFAULT_OUTPUT = path.join("build", "game.gbc");
 const DEFAULT_TIMEOUT_MS = 120_000;
-// GBDK 4.5.0's lcc aborts with a buffer overflow when the folder it runs from is longer than this (measured).
-export const LCC_FOLDER_MAX_BYTES = 115;
 const STAGED_ROM = "build/game.gbc";
 const STAGED_MAP = "build/game.map";
 const DEBUG_FILES = ["game.map", "game.noi", "game.sym"];
@@ -52,12 +52,7 @@ async function findLcc(root, configuredRoot) {
     );
   }
   const lcc = await resolveExistingWithinRoot(toolchainRoot, compiler);
-  if (Buffer.byteLength(path.dirname(lcc)) > LCC_FOLDER_MAX_BYTES) {
-    throw new GameStudioProjectError(
-      "TOOLCHAIN_PATH_TOO_LONG",
-      `GBDK's lcc aborts when its folder's path is longer than ${LCC_FOLDER_MAX_BYTES} bytes, and this one is longer: ${path.dirname(lcc)}. Prepare the toolchain in a folder with a shorter path, then build again.`,
-    );
-  }
+  checkLccPath(lcc);
   return lcc;
 }
 
@@ -65,7 +60,10 @@ async function commitBuild(staging, output, sha256) {
   const debug = path.join(staging, "debug");
   await mkdir(debug);
   for (const file of DEBUG_FILES) await rename(path.join(staging, "build", file), path.join(debug, file));
-  await writeFile(path.join(debug, "build.json"), `${JSON.stringify({ romSha256: sha256 }, null, 2)}\n`);
+  const noiSha256 = createHash("sha256")
+    .update(await readFile(path.join(debug, "game.noi")))
+    .digest("hex");
+  await writeFile(path.join(debug, "build.json"), `${JSON.stringify({ romSha256: sha256, noiSha256 }, null, 2)}\n`);
   const destination = `${output}.debug`;
   const previous = path.join(staging, "previous-debug");
   let kept = true;

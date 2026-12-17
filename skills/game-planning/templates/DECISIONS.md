@@ -1,5 +1,7 @@
 # Decisions
 
+For manually maintained games only. The backend maintains this file during active first builds.
+
 Numbered, dated entries. Never delete or rewrite an approved entry; supersede it
 with a new one. A scope change takes effect only once its status is approved,
 and it bumps the brief revision.

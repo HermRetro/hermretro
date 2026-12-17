@@ -168,3 +168,38 @@ test("a C game asking for source debugging is told it does not apply, and what d
   says((await studio.call("emulator_step", { buttons: [], frames: 2, debug: {} })).debug, "SOURCE_DEBUG_DISABLED");
   await studio.call("emulator_close");
 });
+
+test("C replay compares unsigned bytes only against the replayed build's verified symbols", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t, "Replay");
+  await studio.write("src/main.c", cMain(["volatile uint8_t lives = 255;", "volatile uint8_t held;"], "", "if (joypad() & J_RIGHT) held = 1;"));
+  const { outputPath } = await studio.call("rom_build");
+  const { recording } = await studio.call("emulator_run", { romPath: outputPath, recording: {} });
+  await studio.call("emulator_step", { buttons: ["right"], frames: 30 });
+  await studio.call("emulator_recording", { action: "stop", outcome: "passed" });
+  const replay = async (symbols, romPath = outputPath) => {
+    const result = await studio.call("emulator_replay", {
+      romPath, recordingPath: recording.recordingPath, recording: false, includeImages: false,
+      onDivergence: "continue", expect: { frames: "ignore", symbols },
+    });
+    return result.verdict;
+  };
+  const symbols = { lives: 255, held: 1 };
+  assert.deepEqual(await replay(symbols), { outcome: "passed", problems: [], observed: { symbols } });
+  const wrong = await replay({ lives: 0 });
+  assert.equal(wrong.outcome, "failed");
+  assert.deepEqual(wrong.observed.symbols, { lives: 255 });
+  assert.match(wrong.problems[0], /lives is 255/);
+  const missing = await replay({ absent: 0 });
+  assert.equal(missing.outcome, "needs-review");
+  assert.match(missing.unreadable, /no variable named absent/);
+  await studio.write("scratch/other.c", "#include <gb/gb.h>\nvoid main(void) { for (;;) vsync(); }\n");
+  const other = await studio.call("rom_build", { sourcePath: "scratch/other.c" });
+  const stale = await replay(symbols, other.outputPath);
+  assert.equal(stale.outcome, "needs-review");
+  assert.match(stale.unreadable, /not the build/);
+  await studio.write("build/game.gbc.debug/game.noi", "DEF _lives 0xC001\n");
+  const replaced = await replay({ lives: 0 });
+  assert.equal(replaced.outcome, "needs-review");
+  assert.match(replaced.unreadable, /could not be verified/);
+  await studio.call("emulator_close");
+});

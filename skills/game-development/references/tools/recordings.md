@@ -63,10 +63,10 @@ that passed it, and replays every bound check on the game's ROM as it is now, ea
 - **Use it:** play each check's Given first, then end a step on its Then and note that step's
   `recordingSpan.sessionId`, `branchId` and `toActionIndex` (a check bound to another check's evidence proves
   nothing; each boot starts another recording, and a checkpoint restore another branch). Bind each recording's
-  checks in one call with `bindings`. A `scene` and `variables` are read only where the inputs
-  end, and with them the frames are not compared: a Then that is something seen (a locked message, a picture)
-  needs `"frames": "match"` in `expect`, alone or beside the scene and variables. A check the replay cannot judge,
-  such as how the music sounds, stays `needs review`. Run `chromatic_playtest {}` after every rebuild (the build's
+  checks in one call with `bindings`. Assert end state with `expect.symbols` for named C bytes or
+  `expect.scene` and `expect.variables` for GB Studio. Include `"frames":"match"` for visible
+  outcomes. Inspect those frames yourself. Leave sound quality to human listeners.
+  Run `chromatic_playtest {}` after every rebuild (the build's
   `testPlan` says when). For a played F1 give its `finishRun` to `chromatic_build_report`. `chromatic_present_game` and the report
   wait for it (`PLAYTEST_FIRST`).
 - **Refusals:** `INVALID_BINDING`: nothing was bound; fix every item in `problems` (an unknown check, a recording

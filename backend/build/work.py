@@ -11,7 +11,7 @@ from pathlib import Path
 from ..game import freshness, game_card, game_cover, project
 from ..system import paths
 from ..system.safe_io import read_nofollow
-from . import finish_run, pipeline, plan_checks, plan_stages, playtest, workflow
+from . import documents, finish_run, pipeline, plan_checks, plan_stages, playtest, workflow
 from .plan_stages import StageError
 
 
@@ -135,6 +135,16 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
     checks, results = pipeline.assess(tests, state, stamp["rom"], shown, since=int(plan.get("revisedAt", 0) * 1000))
     # An earlier report cannot stand in for a newly bound replay that has never run.
     bound_checks = {plan_checks.check_key(key) for key in playtest.coverage(tests, state)["bound"]}
+    evidence = {}
+    for key in tests.definitions:
+        if key not in bound_checks:
+            evidence[key] = "recording"
+        elif playtest.state_check(state["bindings"][key].get("expect", {})):
+            evidence[key] = "state"
+            if results.get(key, {}).get("result") not in ("passed", "sampled"):
+                raise StageError("PLAYTEST_FIRST", f"Pass the state assertion for {key} on this ROM first.")
+        else:
+            evidence[key] = "visual"
     unplayed = bound_checks - results.keys()
     if unplayed:
         raise StageError("PLAYTEST_FIRST", "Replay the current bindings: " + ", ".join(sorted(unplayed)))
@@ -164,7 +174,26 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
         }
         for key in definitions
     }
-    return {**stamp, "definitions": definitions, "coverage": coverage, "replays": replays}, bool(deferred)
+    proof = {**stamp, "definitions": definitions, "coverage": coverage, "replays": replays}
+    # Keep existing delivery receipts comparable across an upgrade.
+    if "proof" not in plan or "evidence" in plan["proof"]:
+        proof["evidence"] = evidence
+    return proof, bool(deferred)
+
+
+def _visual_reasons(rows, proof):
+    reasons = {}
+    for row in rows:
+        name = row["requirement"]
+        if all(proof["evidence"].get(key) == "visual" for key in proof["coverage"][name]):
+            reason = plan_stages.text(row.get("visualReason"), 200)
+            if not reason:
+                raise StageError(
+                    "COVERAGE",
+                    f"Explain what the frames prove for {name} and why state is unavailable in visualReason (1–200 characters).",
+                )
+            reasons[name] = reason
+    return reasons
 
 
 def _save(registry, find, before, change):
@@ -179,6 +208,7 @@ def _save(registry, find, before, change):
 def status(registry, find):
     bound = find(registry.load())
     plan = _active(bound)
+    documents.sync(registry, bound)
     if workflow.current(plan) != "deliver" or plan["held"]:
         return workflow.details(plan)
     try:
@@ -209,7 +239,11 @@ def submit(registry, find, args):
         raise StageError("INVALID", "Summarize this stage's outcome in 1 to 300 characters.")
     if stage == "verify":
         proof, deferred = _proof(bound, _coverage(plan, args.get("coverage")), preparing=True)
-        result = {"rom": proof["rom"], "sources": proof["sources"]}
+        result = {
+            "rom": proof["rom"],
+            "sources": proof["sources"],
+            "visualReasons": _visual_reasons(args["coverage"], proof),
+        }
     else:
         result = output(bound, stage)
 
@@ -223,7 +257,13 @@ def submit(registry, find, args):
                 "checks": list(proof["definitions"].values()),
             }
 
-    return workflow.details(_save(registry, find, bound, advance))
+    updated = _save(registry, find, bound, advance)
+    return {
+        "stage": workflow.current(updated),
+        "revision": updated["revision"],
+        "completed": stage,
+        "nextStep": workflow.assignment(updated),
+    }
 
 
 def delivery(bound, tool, *, unfinished=None, shown=(), checks=None, finish=None):

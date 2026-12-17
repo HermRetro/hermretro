@@ -11,6 +11,9 @@ from .engines import ENGINES
 __all__ = ["assignment", "details"]
 
 
+MAX_REQUIREMENTS = 32
+
+
 @dataclass(frozen=True)
 class Stage:
     name: str
@@ -23,7 +26,7 @@ STAGES = (
     Stage(
         "brief",
         "Propose the game with chromatic_plan_review (stage brief). Put each testable promise in plays, "
-        "including content counts, controls, recovery and win conditions. Include exclusions in details. "
+        "including counts, controls, recovery and win conditions. Use only as many lines as needed. Include exclusions in details. "
         "Set otherLevels false for a single level or endless game.",
         "always",
     ),
@@ -47,7 +50,8 @@ STAGES = (
     Stage(
         "verify",
         "Playtest controls, visuals, mechanics and recovery. Bind recordings and replay with chromatic_playtest. "
-        "Fix failures. Submit coverage linking every requirement to passing check IDs. Only prove completion for "
+        "Assert state when available. Give visualReason for each visual-only coverage row. "
+        "Fix failures. Map each requirement to passing checks. Only prove completion for "
         "an open F1 or on request.",
         "never",
         True,
@@ -103,6 +107,16 @@ def reviews(plan: dict) -> list[str]:
     ]
 
 
+def requirements(record: dict) -> dict:
+    """Restore approved play order after the registry serializes maps with sorted keys."""
+    ids = {line: key for key, line in record["requirements"].items()}
+    return {ids[line]: line for line in record.get("brief", {}).get("plays", []) if line in ids}
+
+
+def _choice_names(plan):
+    return {name: plan["cards"][name]["options"][index]["name"] for name, index in plan["picked"].items()}
+
+
 def approve(plan: dict, stage: str, rest: bool) -> None:
     if stage == "brief":
         brief = plan["cards"]["brief"]
@@ -114,6 +128,9 @@ def approve(plan: dict, stage: str, rest: bool) -> None:
                 previous[line] = f"R{plan['serial']}"
             requirements[previous[line]] = line
         if plan["revision"]:
+            # Older workflows did not retain selections when replacing the brief.
+            if plan["history"]:
+                plan["history"][-1]["choices"] = _choice_names(plan)
             plan["revisedAt"] = time.time()
             # Verification retries replace the latest result, never the baseline for this revision.
             if "verifiedScope" in plan:
@@ -124,6 +141,8 @@ def approve(plan: dict, stage: str, rest: bool) -> None:
         plan["history"] = plan["history"][-16:]
         plan.pop("proof", None)
         plan.pop("needsReport", None)
+    if stage in plan["picked"] and plan["history"]:
+        plan["history"][-1]["choices"] = _choice_names(plan)
     plan["approved"].append(stage)
     plan["completed"][stage] = {"review": plan["review"]}
     if rest and plan["mode"] == "plan":
@@ -143,8 +162,44 @@ def status(plan: dict) -> dict:
     }
 
 
+def _reference(stage, engine):
+    """One starting point per task. Keep detailed engine recipes out of the regular prompt."""
+    c = engine == "gbdk"
+    author = "c-game-development" if c else "game-development"
+    if stage in ("style", "title", "cover"):
+        return "pixel-art"
+    if stage == "art":
+        return f"{author}/references/" + ("art.md" if c else "tools/art.md")
+    if stage in ("level", "levels"):
+        return "game-planning/references/solvability.md"
+    if stage == "build":
+        return f"{author}/references/building.md"
+    if stage == "verify":
+        return "rom-debugging/references/plan-replay.md"
+    return None
+
+
 def assignment(plan: dict) -> str:
     stage = current(plan)
+    task = _assignment(plan, stage)
+    if stage == "unsupported" or plan["held"]:
+        return task
+    if stage == "style":
+        task += " Write docs/game/TEST-PLAN.md. The studio maintains the brief, backlog, decisions and results."
+    if stage in ("level", "verify"):
+        state = (
+            "expect.symbols (named unsigned bytes)" if plan["engine"] == "gbdk" else "expect.scene or expect.variables"
+        )
+        task += f" Use {state} for gameplay checks."
+    guide = _reference(stage, plan["engine"])
+    if guide:
+        skill, _, file = guide.partition("/")
+        reference = f', file_path="{file}"' if file else ""
+        task += f' If needed, use skill_view("hermretro:{skill}"{reference}).'
+    return task
+
+
+def _assignment(plan: dict, stage: str) -> str:
     if stage == "unsupported":
         return "This workflow version needs a compatible hermretro. Stop and tell the user."
     if plan["held"]:
@@ -186,14 +241,20 @@ def assignment(plan: dict) -> str:
 
 def details(plan: dict) -> dict:
     choices = {name: plan["cards"][name]["options"][index] for name, index in plan["picked"].items()}
+    progress = status(plan)
+    # The page uses building to keep its progress panel visible after delivery.
+    # A builder asking for its assignment has no further work at that point.
+    if progress["stage"] == "done":
+        progress["building"] = False
     return {
-        **status(plan),
+        **progress,
         "brief": plan.get("brief"),
-        "requirements": plan["requirements"],
+        "requirements": requirements(plan),
         "choices": choices,
         "completed": plan["completed"],
         "receipts": plan["receipts"],
         "nextStep": assignment(plan),
         "coverage": plan.get("proof", {}).get("coverage", {}),
+        "evidence": plan.get("proof", {}).get("evidence", {}),
         "tuning": plan["cards"].get("level", {}).get("tuning", []) if "level" in plan["approved"] else [],
     }

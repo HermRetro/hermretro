@@ -1,11 +1,8 @@
 # The game card and handing the game over
 
-These tools hand a built, tested game to the user: the game card the Games page shows, the hermretro emulator
-beside the chat, the build card that ends the turn on the Build page, and publishing it to GitHub. They are
-hermretro's own tools: they read the game's files and the library, never call the engine and never touch a device
-(publishing also reaches GitHub). The three `chromatic_plan_*` tools plan a Plan first game with the user and
-work before its project exists. Each runs only in the main conversation (`PARENT_ONLY` from a delegated subagent)
-and only on this chat's own game (`GAME_CHAT_ONLY`, `ONE_GAME_PER_CONVERSATION` for another one).
+Follow the current first-build assignment. Check `chromatic_work_status` after interruptions.
+Complete the card and replace the starter README with how to play. At delivery present then report
+once, reversing the order for required report evidence. Skip accepted calls on the same ROM.
 
 ## `chromatic_game_info`
 
@@ -57,45 +54,24 @@ the returned `archivePath` (look it up with `chromatic_emulator_recording` actio
   disagrees with the playtest, a `finishRun` not of this ROM); fix them all and send the whole report again.
   `BUILD_FIRST`, `PLAYTEST_FIRST`: as for `chromatic_present_game`; follow `nextStep`, or pass `unfinished` when one
   of its cases applies.
-- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "M1", "text": "Gate locked at two, open at three", "result": "passed"}], "questions": [{"check":"M1","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
-- **More:** [report against the plan](../../../game-planning/SKILL.md#workflow) (step 5),
+- **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "T3", "text": "Gate locked at two, open at three", "result": "passed"}], "questions": [{"check":"T3","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
+- **More:** [report against the plan](../../../game-planning/SKILL.md#workflow),
   [finishable](../../../rom-debugging/SKILL.md#finishable),
   [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed).
 
 ## `chromatic_plan_ask`
 
-Asks the user the questions their idea leaves open, in a Plan first game's planning session: the Build page shows
-them one at a time, each with a box to type into, and sends every answer back in one message.
+Ask unresolved Plan first questions in the main conversation and wait for answers.
+See [review fields](../../../game-planning/references/review.md).
 
-- **Use it:** from the main conversation, while a stage is still to approve, as the last call of the turn. One to
-  five questions (up to 300 characters each), open ones: no list of choices. `plan` is the whole plan so far for the
-  page's plan panel, replacing the last one sent: up to 30 lines `{section, text, by}`, `by` one of `user`, `agent`,
-  `open`. The tools that change the game refuse until the user answers.
-- **Refusals:** `NO_PLAN`: this conversation has no planning session; carry on without it. `NO_STAGE`: every stage
-  is approved, so nothing is left to ask about. `INVALID`: send the call again as its schema describes.
-  `PARENT_ONLY`: only the main conversation plans with the user.
-- **Example:** `chromatic_plan_ask {"questions": ["What does the player do most of the time?", "How does a run end?"], "plan": [{"section": "Concept", "text": "A fox delivers mail across a snowy town", "by": "user"}, {"section": "Play", "text": "How a run ends", "by": "open"}]}`
-- **More:** [planning session](../../../game-planning/SKILL.md#planning-session).
+- **Example:** `chromatic_plan_ask {"questions":["How does a run end?"]}`
 
 ## `chromatic_plan_review`
 
-Hands either mode's brief or a Plan first review to the user: the Build page draws it as a card from
-this call's arguments and asks them to approve it.
+Send the assigned [review card](../../../game-planning/references/review.md) and wait.
+The backend records approvals and choices. Omit the plan sheet after brief approval.
 
-- **Use it:** from the main conversation, once the current stage's work is done, as the last call of the turn.
-  `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
-  `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
-  takes `options` (one per other level, an empty list when the game has one level); `level` takes `tuning`; `art`
-  takes nothing. An option is
-  `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`
-  listed. `plan` as for `chromatic_plan_ask`. The tools that change the game refuse until the user answers.
-- **Refusals:** `WRONG_STAGE`: the error names the stage to show now. `NO_STAGE`: every stage is approved; carry
-  on. `NO_PLAN`: this conversation has no planning session; carry on without it. `INVALID`: the message says which
-  argument (a missing brief field, the wrong number of options, an image that is not a PNG in the project or one a
-  tool saved, or too large, or a cover that is not a 160x144 opaque PNG of 3 to 32 colours).
-  `PARENT_ONLY`.
-- **Example:** `chromatic_plan_review {"stage": "style", "options": [{"name": "Dusk", "note": "Purple sky, flat tiles", "image": "docs/game/style/dusk.png"}, {"name": "Noon", "note": "Bright, dithered ground", "image": "docs/game/style/noon.png"}, {"name": "Night", "note": "Deep blues, lit windows", "image": "docs/game/style/night.png"}]}`
-- **More:** [planning session](../../../game-planning/SKILL.md#planning-session).
+- **Example:** `chromatic_plan_review {"stage":"art"}`
 
 ## `chromatic_work_status`
 
@@ -108,7 +84,7 @@ accepted delivery calls. Follow `nextStep`. A changed build reopens verification
 ## `chromatic_work_submit`
 
 Submit the current automatic stage with its revision and an outcome. Continue with `nextStep`.
-At verification link every requirement to one or more passing checks on this ROM. For replay errors
+Use [verification coverage](../../../rom-debugging/references/plan-replay.md#verify) for each requirement. For replay errors
 or unbound F1, supply the required recording in the report before presenting.
 
 - **Refusals** include `STALE` for a changed revision, `WRONG_STAGE` for work out of order,
@@ -117,15 +93,9 @@ or unbound F1, supply the required recording in the report before presenting.
 
 ## `chromatic_plan_progress`
 
-For legacy Plan first sessions only. Lists remaining work once every stage is approved; the Build page shows the list while
-you work.
+Only for legacy Plan first sessions. Send the full task list when progress changes.
 
-- **Use it:** when the build starts, and again as each task is done, with the whole list each time: up to 12 tasks
-  `{name, state}`, `state` one of `done`, `now`, `next`.
-- **Refusals:** `NOT_BUILDING`: a stage is still to approve; show it with `chromatic_plan_review` first. `NO_PLAN`,
-  `INVALID`, `PARENT_ONLY`: as for `chromatic_plan_ask`.
-- **Example:** `chromatic_plan_progress {"tasks": [{"name": "Level 2", "state": "done"}, {"name": "Level 3", "state": "now"}, {"name": "Ending", "state": "next"}]}`
-- **More:** [planning session](../../../game-planning/SKILL.md#planning-session).
+- **Example:** `chromatic_plan_progress {"tasks":[{"name":"Ending","state":"now"}]}`
 
 ## `chromatic_game_publish`
 

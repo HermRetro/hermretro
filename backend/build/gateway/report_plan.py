@@ -101,7 +101,10 @@ def playtest_problems(root: Path, checks: list[dict]) -> tuple[list[str], list[s
         reported = check.get("result")
         if ran is None:
             if key in bound and reported == "passed":
-                unplayed.append(check["id"])
+                if "symbols" in state["bindings"][key].get("expect", {}):
+                    problems.append(f"Run chromatic_playtest to confirm the C symbols for {check['id']} first.")
+                else:
+                    unplayed.append(check["id"])
             continue
         check["playtest"] = {"result": ran["result"], "ranAt": ran.get("ranAt")}
         if reported == "passed" and ran["result"] == "failed":
@@ -110,6 +113,10 @@ def playtest_problems(root: Path, checks: list[dict]) -> tuple[list[str], list[s
                 "report it failed, or fix the game, rebuild and run chromatic_playtest again (for a change made on "
                 "purpose, bind a new recording of the check)."
             )
+        elif (
+            reported == "passed" and ran["result"] == "error" and "symbols" in state["bindings"][key].get("expect", {})
+        ):
+            problems.append(f"Replay {check['id']} with readable C symbols before reporting it passed.")
         elif reported == "passed" and ran["result"] == "error":
             verified_by, why = _verified(root, check, sha256)
             if why:

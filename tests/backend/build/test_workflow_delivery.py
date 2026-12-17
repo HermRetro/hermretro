@@ -26,7 +26,10 @@ BRIEF = {
     "controls": [{"action": "Steer", "button": "D-pad"}, {"action": "Throw", "button": "A"}],
 }
 AUTONOMOUS = ("style", "art", "title", "cover", "level", "levels", "build")
-COVERAGE = [{"requirement": "R1", "checks": ["T1"]}, {"requirement": "R2", "checks": ["T1"]}]
+COVERAGE = [
+    {"requirement": name, "checks": ["T1"], "visualReason": "The van and door are visible in the frames only."}
+    for name in ("R1", "R2")
+]
 SPRITE = "assets/sprites/image000.png"
 UNFINISHED = "The user asked to see it as it is."
 
@@ -243,13 +246,53 @@ class Verify(Delivery):
         self.assertFalse(answer["ok"], why)
         self.assertEqual(self.stage(), "verify", why)
 
+    def test_visual_only_coverage_needs_a_reason_and_status_recovers_the_details(self):
+        self.to_verify()
+        for reason in (None, "", "  ", 3, "x" * 201):
+            self.refused([COVERAGE[0], dict(COVERAGE[1], visualReason=reason)], reason)
+        result = self.submit("verify", summary="Checked the route.", coverage=COVERAGE)
+        self.assertEqual(result["stage"], "deliver")
+        self.assertEqual(result["completed"], "verify")
+        self.assertNotIn("brief", result)
+        self.assertNotIn("coverage", result)
+        status = self.status()
+        self.assertEqual(status["coverage"], {"R1": ["T1"], "R2": ["T1"]})
+        self.assertEqual(status["evidence"], {"T1": "visual"})
+        self.assertEqual(status["completed"]["verify"]["visualReasons"]["R1"], COVERAGE[0]["visualReason"])
+        results = self.root / "docs/game/TEST-RESULTS.md"
+        self.assertIn("passed (visual) — R1, R2", results.read_text())
+
+    def test_unreadable_state_cannot_be_deferred_or_downgraded_to_visual(self):
+        self.to_verify()
+        _, problems = playtest.bind_many(
+            self.root,
+            FakeEngine(),
+            "artifacts/playtests/t1",
+            [{"check": "T1", "expect": {"scene": "Door"}}],
+            named=False,
+        )
+        self.assertFalse(problems)
+        self.replay("needs-review", unreadable="No scene metadata.")
+        self.assertEqual(self.submit("verify", summary="Ignore scene.", coverage=COVERAGE)["code"], "PLAYTEST_FIRST")
+        self.replay(observed={"scene": "Door"})
+        mapped = [{"requirement": row["requirement"], "checks": ["T1"]} for row in COVERAGE]
+        self.assertTrue(self.submit("verify", summary="Checked door.", coverage=mapped)["ok"])
+        self.assertEqual(self.status()["evidence"], {"T1": "state"})
+        self.assertIn("passed (state)", (self.root / "docs/game/TEST-RESULTS.md").read_text())
+
     def test_coverage_names_every_requirement_with_a_planned_check(self):
         self.to_verify()
         for coverage, why in (
             (None, "no coverage"),
             ([], "empty coverage"),
             (COVERAGE[:1], "R2 is not covered"),
-            ([*COVERAGE, {"requirement": "R3", "checks": ["T1"]}], "R3 is not a requirement"),
+            (
+                [
+                    *COVERAGE,
+                    {"requirement": "R3", "checks": ["T1"], "visualReason": "The star sprite appears in the frames."},
+                ],
+                "R3 is not a requirement",
+            ),
             ([COVERAGE[0], {"requirement": "R2", "checks": []}], "R2 has no check"),
             ([COVERAGE[0], {"requirement": "R2", "checks": ["T9"]}], "T9 is not in the test plan"),
             ("R1:T1, R2:T1", "coverage is not a list"),
@@ -304,6 +347,13 @@ class Deliver(Delivery):
         self.assertDelivered(self.report())
         self.assertEqual(self.stage(), "done")
 
+    def test_only_the_page_keeps_the_build_progress_view_after_delivery(self):
+        self.to_deliver()
+        self.assertDelivered(self.report())
+        self.assertDelivered(self.present())
+        self.assertFalse(self.status()["building"])
+        self.assertTrue(self.build({"action": "plan", "stored": CHAT})["plan"]["building"])
+
     def test_report_then_present_is_done(self):
         self.to_deliver()
         self.assertDelivered(self.report())
@@ -351,7 +401,13 @@ class Deliver(Delivery):
         self.assertFalse(problems)
         self.replay()
         verify = self.submit(
-            "verify", revision=2, summary="Reuse.", coverage=[*COVERAGE, {"requirement": "R3", "checks": ["T1"]}]
+            "verify",
+            revision=2,
+            summary="Reuse.",
+            coverage=[
+                *COVERAGE,
+                {"requirement": "R3", "checks": ["T1"], "visualReason": "The star sprite appears in the frames."},
+            ],
         )
         self.assertEqual(verify["code"], "COVERAGE")
 
@@ -373,7 +429,10 @@ class Deliver(Delivery):
         plan.write_text(plan.read_text() + "| F1 | finish the new route | not run |\n")
         engine = FakeEngine(emulator_replay=[{"ok": False, "dispatched": True, "error": "worker gone"}])
         self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
-        coverage = [COVERAGE[0], {"requirement": "R2", "checks": ["F1"]}]
+        coverage = [
+            COVERAGE[0],
+            {"requirement": "R2", "checks": ["F1"], "visualReason": "Only the ending frames show the route."},
+        ]
         result = self.submit("verify", revision=2, summary="Record both.", coverage=coverage)
         self.assertTrue(result["ok"], result)
         self.assertLess(
@@ -424,7 +483,10 @@ class Deliver(Delivery):
         self.assertFalse(problems)
         engine = FakeEngine(emulator_replay=[{"ok": False, "dispatched": True, "error": "worker gone"}])
         self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [], only=["F1"])[1])
-        coverage = [COVERAGE[0], {"requirement": "R2", "checks": ["F1"]}]
+        coverage = [
+            COVERAGE[0],
+            {"requirement": "R2", "checks": ["F1"], "visualReason": "Only the ending frames show the route."},
+        ]
         self.assertTrue(self.submit("verify", revision=2, summary="New ending.", coverage=coverage)["ok"])
 
         def report(evidence):
@@ -457,7 +519,13 @@ class Deliver(Delivery):
 
         def verify(key):
             return self.submit(
-                "verify", revision=2, summary="Rechecked.", coverage=[*COVERAGE, {"requirement": "R3", "checks": [key]}]
+                "verify",
+                revision=2,
+                summary="Rechecked.",
+                coverage=[
+                    *COVERAGE,
+                    {"requirement": "R3", "checks": [key], "visualReason": "The route is visible only in the frames."},
+                ],
             )
 
         result = verify("T2")
@@ -527,7 +595,10 @@ class Deliver(Delivery):
                 "verify",
                 revision=2,
                 summary="New scope.",
-                coverage=[*COVERAGE, {"requirement": "R3", "checks": ["T1"]}],
+                coverage=[
+                    *COVERAGE,
+                    {"requirement": "R3", "checks": ["T1"], "visualReason": "The star sprite appears in the frames."},
+                ],
             )
 
         self.assertFalse(verify()["ok"])
@@ -562,7 +633,10 @@ class Deliver(Delivery):
         self.to_verify()
         plan = self.root / "docs/game/TEST-PLAN.md"
         plan.write_text(plan.read_text() + "| F1 | deliver the last package | not run |\n")
-        coverage = [COVERAGE[0], {"requirement": "R2", "checks": ["F1"]}]
+        coverage = [
+            COVERAGE[0],
+            {"requirement": "R2", "checks": ["F1"], "visualReason": "Only the ending frames show the route."},
+        ]
         result = self.submit("verify", summary="Replay and finish run.", coverage=coverage)
         self.assertTrue(result["ok"], result)
         self.assertLess(

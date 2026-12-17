@@ -1,3 +1,4 @@
+import { replayExpectSchema, replayVerdict, validateReplayExpect } from "./replay-verdict.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
@@ -39,31 +40,7 @@ const recordingOptionsSchema = z
       ),
   })
   .strict();
-const MAX_REPLAY_EXPECTED_VARIABLES = 8;
-const replayExpectSchema = z
-  .object({
-    frames: z
-      .enum(["match", "ignore"])
-      .optional()
-      .describe(
-        "match (default): a frame that differs from the recording fails; ignore: only the scene and variables decide (replay with onDivergence:'continue').",
-      ),
-    scene: utf16Max(z.string().trim().min(1), 256)
-      .optional()
-      .describe("The scene's name or symbol where the replay ends, read in source debug mode."),
-    variables: z
-      .record(utf16Max(z.string().trim().min(1), 256), z.number().int().min(-32_768).max(65_535))
-      .optional()
-      .describe(
-        `Up to ${MAX_REPLAY_EXPECTED_VARIABLES} variable names or symbols and their values where the replay ends, read in source debug mode.`,
-      ),
-  })
-  .strict();
 const initialFrameCount = z.number().int().min(0).max(3600);
-const SOURCE_EXPECT_UNREADABLE =
-  "The scene and variables are read only on a ROM rom_build built in this session: rebuild it and replay again.";
-const C_GAME_EXPECT_UNREADABLE =
-  "This game is written in C: a replay reads no GB Studio scene or variables, and no rebuild changes that. Replay the same recording, branch and toActionIndex again with expect {frames:'match'} so the frames decide, and read a variable by its C name with emulator_inspect {view:'memory', symbol, length}.";
 /** Said in a step's result when the emulator stopped during its debug read, so the step never reads as a plain success. */
 function lostSession(observation) {
   const recorded = observation.recordingSpan !== undefined;
@@ -140,7 +117,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Replay a recorded attempt on a ROM",
       description:
-        "Boot a ROM, usually one rom_build just rebuilt, the way a recorded attempt booted and play that attempt's inputs again in one call, comparing every frame with the attempt's (coverage:'retained-frames' when an older recording kept only its sampled images). Use it after each rebuild instead of replaying a route by hand. By default the replay stops at the first frame that differs and returns the recorded and replayed images; onDivergence:'continue' plays every input and reports the first difference; toActionIndex replays only up to that action (a recordingSpan's toActionIndex). A replay that starts ends the current session (a refused one leaves it running); the new session stays open where the replay ended, with the last recorded buttons still held, and is recorded as a new attempt (recording:false records nothing), so emulator_step, checkpoints and review continue from there. A cartridge with a real-time clock replays best effort (deterministic:false). Images are the source's retained frame (expected, when it kept one there), the replay's frame at the difference (actual) and the final frame (end). replay.endedSession names the session it ended (with its recording, which it finished when still recording). expect asks for a verdict in the same call (passed, failed, or needs-review when the scene or variables could not be read), and finishRecording stops the replay's recording with that verdict as its outcome, also in the same call, so no other call can come between.",
+        "Boot a ROM, usually one rom_build just rebuilt, the way a recorded attempt booted and play that attempt's inputs again in one call, comparing every frame with the attempt's (coverage:'retained-frames' when an older recording kept only its sampled images). Use it after each rebuild instead of replaying a route by hand. By default the replay stops at the first frame that differs and returns the recorded and replayed images; onDivergence:'continue' plays every input and reports the first difference; toActionIndex replays only up to that action (a recordingSpan's toActionIndex). A replay that starts ends the current session (a refused one leaves it running); the new session stays open where the replay ended, with the last recorded buttons still held, and is recorded as a new attempt (recording:false records nothing), so emulator_step, checkpoints and review continue from there. A cartridge with a real-time clock replays best effort (deterministic:false). Images are the source's retained frame (expected, when it kept one there), the replay's frame at the difference (actual) and the final frame (end). replay.endedSession names the session it ended (with its recording, which it finished when still recording). expect asks for a verdict in the same call (passed, failed, or needs-review when the expected state could not be read), and finishRecording stops the replay's recording with that verdict as its outcome, also in the same call, so no other call can come between.",
       inputSchema: z
         .object({
           romPath: boundedPath.describe(
@@ -218,21 +195,12 @@ export function registerEmulatorTools(server, context) {
       try {
         if (finishRecording && options.recording === false)
           throw new EmulatorError("finishRecording stops the replay's recording; leave recording on");
-        if (expect?.frames === "ignore" && expect.scene === undefined && expect.variables === undefined)
-          throw new EmulatorError("expect checks nothing: give a scene or variables, or leave frames as match");
-        if (
-          expect?.variables !== undefined &&
-          !(
-            Object.keys(expect.variables).length >= 1 &&
-            Object.keys(expect.variables).length <= MAX_REPLAY_EXPECTED_VARIABLES
-          )
-        )
-          throw new EmulatorError(`expect.variables names 1 to ${MAX_REPLAY_EXPECTED_VARIABLES} variables`);
+        validateReplayExpect(expect);
         return await emulator.perform(async (signal) => {
           const replayed = await emulator.replay(romPath, options, debugMode, signal);
           const colors = frameColors(replayed, colorCorrection);
           const verdict =
-            expect === undefined && !finishRecording ? undefined : await replayVerdict(replayed, expect ?? {});
+            expect === undefined && !finishRecording ? undefined : await replayVerdict(replayed, expect ?? {}, context);
           let recording =
             replayed.recording === undefined
               ? undefined
@@ -287,60 +255,6 @@ export function registerEmulatorTools(server, context) {
       }
     },
   );
-  async function replayVerdict(replayed, expect) {
-    const { replay } = replayed;
-    const problems = [];
-    if ((expect.frames ?? "match") === "match" && replay.status === "diverged") {
-      const at = replay.divergence;
-      problems.push(
-        `Frame ${at.frame} (action ${at.actionIndex}) differs from the recording; the last matching frame was ${at.lastMatchedFrame}.`,
-      );
-    } else if (replay.replayedActions !== replay.toActionIndex) {
-      problems.push(`The replay played ${replay.replayedActions} of ${replay.toActionIndex} actions.`);
-    }
-    const names = Object.keys(expect.variables ?? {});
-    const judged = (unreadable, observed) => ({
-      outcome: problems.length ? "failed" : unreadable === undefined ? "passed" : "needs-review",
-      problems,
-      ...(unreadable === undefined ? {} : { unreadable }),
-      ...(observed === undefined ? {} : { observed }),
-    });
-    if (expect.scene === undefined && names.length === 0) return judged();
-    if (replayed.debugMode !== "source") {
-      const project = await selectedProject().catch(() => undefined);
-      return judged(project?.format === "c" ? C_GAME_EXPECT_UNREADABLE : SOURCE_EXPECT_UNREADABLE);
-    }
-    let state;
-    try {
-      state = await emulator.inspectSource({
-        includeScene: expect.scene !== undefined,
-        referenceLimit: 0,
-        ...(names.length ? { variableNames: names } : { variableIds: [] }),
-      });
-    } catch (error) {
-      return judged(error instanceof Error ? error.message : String(error));
-    }
-    const observed = {};
-    if (expect.scene !== undefined) {
-      observed.scene = state.scene?.name ?? null;
-      if (expect.scene !== state.scene?.name && expect.scene !== state.scene?.symbol)
-        problems.push(
-          `The replay ended in scene ${JSON.stringify(observed.scene)}, not ${JSON.stringify(expect.scene)}.`,
-        );
-    }
-    if (names.length) {
-      if (state.variables.length !== names.length)
-        return judged("expect.variables names one variable twice: name it once.", observed);
-      observed.variables = {};
-      names.forEach((name, index) => {
-        const variable = state.variables[index];
-        observed.variables[name] = variable.value;
-        if (expect.variables[name] !== variable.value && expect.variables[name] !== variable.unsignedValue)
-          problems.push(`${name} is ${variable.value} where the replay ended, not ${expect.variables[name]}.`);
-      });
-    }
-    return judged(undefined, observed);
-  }
   function compactObservation(observation) {
     return {
       frame: observation.frame,

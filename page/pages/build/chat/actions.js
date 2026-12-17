@@ -111,9 +111,9 @@ export async function reopenBuildChat(stored) {
   await openBuildChat(stored)
 }
 
-export async function createBuildChat(title, pick, catalog) {
+export async function createBuildChat(title, pick, catalog, options) {
   await retainChatRoute()
-  const confirmed = await prepareBuildChat(catalog)
+  const confirmed = await prepareBuildChat(catalog, options)
   if (isUpdating()) throw new Error(UPDATING_MESSAGE)
   const choice = newChatChoice(pick, confirmed)
   // On the canonical gateway a title finds an existing session before creating one. This title is a Build label only.

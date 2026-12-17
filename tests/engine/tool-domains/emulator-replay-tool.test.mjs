@@ -67,3 +67,26 @@ test("a scene or variables unread in ROM debug mode name the rebuild for a GB St
     assert.match(result.structuredContent.verdict.unreadable, unreadable, format);
   }
 });
+
+test("C replay accepts one to eight byte comparisons and refuses malformed or mixed expectations", async () => {
+  const { replayExpectSchema, validateReplayExpect } = await import("../../../engine/src/tool-domains/replay-verdict.js");
+  const validate = (expect) => validateReplayExpect(replayExpectSchema.parse(expect));
+  const eight = Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`_x${index}`, index]));
+  validate({ frames: "ignore", symbols: eight });
+  validate({ symbols: { ["x".repeat(256)]: 255 } });
+  for (const symbols of [
+    {}, { ...eight, extra: 1 }, { "0xc000": 1 }, { "x.y": 2 }, { ["x".repeat(257)]: 1 },
+    { valid: 1, ["__proto__"]: 1 }, { x: -1 }, { x: 256 }, { x: 1.5 }, { x: "1" }, { x: true },
+  ]) assert.throws(() => validate({ symbols }));
+  assert.throws(() => validate({ symbols: eight, scene: "Title" }), /cannot be combined/);
+  assert.throws(() => validate({ symbols: eight, variables: { x: 1 } }), /cannot be combined/);
+});
+
+test("a replay with a stale ROM digest cannot pass or finish its recording as passed", async () => {
+  const { replay, stops } = replayTool(undefined, { debugMode: "rom", format: "c" });
+  const result = await replay({ romPath: "game.gbc", expect: { symbols: { lives: 3 } }, finishRecording: true, includeImages: false });
+  const { verdict } = result.structuredContent;
+  assert.equal(verdict.outcome, "needs-review");
+  assert.match(verdict.unreadable, /no longer runs/);
+  assert.deepEqual(stops, [{ outcome: "needs-review", reason: verdict.unreadable }]);
+});

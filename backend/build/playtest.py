@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -24,8 +25,14 @@ RESULTS = ("passed", "sampled", "failed", "error")
 REVISED = ("id", "check", "recording", "sessionId", "branchId", "toActionIndex", "expect", "boundAt")
 # What one check of a bind names: the check, and where in the recording it passed and how it is judged.
 ITEM_FIELDS = ("check", "branchId", "toActionIndex", "expect")
+
+
+def state_check(expect: dict) -> bool:
+    return any(field in expect for field in ("scene", "variables", "symbols"))
+
+
 C_EXPECT = (
-    'A replay reads a scene or variables only in a GB Studio game: bind a C game\'s check with expect {"frames":"match"}, '
+    'A replay reads a scene or variables only in a GB Studio game: bind a C game\'s state with expect.symbols (named unsigned bytes), or use expect {"frames":"match"}, '
     "so the recording's frames decide, and check a variable by hand with chromatic_emulator_inspect "
     '{"view":"memory","symbol":<its C name>,"length":<its bytes>}.'
 )
@@ -165,13 +172,32 @@ def _expectation(expect, problems: list[str], in_c: bool) -> dict:
     if expect is None:
         expect = {}
     if not isinstance(expect, dict):
-        problems.append("expect must be an object with frames, scene or variables.")
+        problems.append("expect must be an object with frames, scene, variables or symbols.")
         return {}
     if in_c and (expect.get("scene") is not None or expect.get("variables") is not None):
         problems.append(C_EXPECT)
         return {}
-    problems += [f"expect has unknown field {key!r}." for key in sorted(set(expect) - {"frames", "scene", "variables"})]
+    problems += [
+        f"expect has unknown field {key!r}."
+        for key in sorted(set(expect) - {"frames", "scene", "variables", "symbols"})
+    ]
     result: dict = {}
+    if "symbols" in expect:
+        symbols = expect["symbols"]
+        if not in_c:
+            problems.append("expect.symbols is only available for games written in C.")
+        elif (
+            isinstance(symbols, dict)
+            and 1 <= len(symbols) <= MAX_VARIABLES
+            and all(
+                isinstance(name, str) and name != "__proto__" and re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]{0,255}", name)
+                for name in symbols
+            )
+            and all(type(value) is int and 0 <= value <= 255 for value in symbols.values())
+        ):
+            result["symbols"] = symbols
+        else:
+            problems.append("expect.symbols must map 1 to 8 C identifiers to unsigned byte values (0–255).")
     scene = expect.get("scene")
     if scene is not None:
         if isinstance(scene, str) and 0 < len(scene.strip()) <= MAX_NAME:
@@ -183,7 +209,11 @@ def _expectation(expect, problems: list[str], in_c: bool) -> dict:
         if (
             isinstance(variables, dict)
             and 0 < len(variables) <= MAX_VARIABLES
-            and all(isinstance(name, str) and 0 < len(name.strip()) <= MAX_NAME for name in variables)
+            and all(
+                isinstance(name, str) and 0 < len(name.strip()) <= MAX_NAME and name.strip() != "__proto__"
+                for name in variables
+            )
+            and len({name.strip() for name in variables}) == len(variables)
             and all(type(value) is int and -32768 <= value <= 65535 for value in variables.values())
         ):
             result["variables"] = {name.strip(): value for name, value in variables.items()}
@@ -194,8 +224,8 @@ def _expectation(expect, problems: list[str], in_c: bool) -> dict:
     frames = expect.get("frames", "ignore" if scene is not None or variables is not None else "match")
     if frames not in FRAMES:
         problems.append(f"expect.frames must be one of {', '.join(FRAMES)}.")
-    elif frames == "ignore" and scene is None and variables is None:
-        problems.append("expect checks nothing: give a scene or variables, or leave frames as match.")
+    elif frames == "ignore" and not state_check(result):
+        problems.append("expect checks nothing: give a scene, variables or symbols, or leave frames as match.")
     result["frames"] = frames
     return result
 

@@ -254,6 +254,7 @@
                 "coverage": [
                   {
                     "requirement": "R1",
+                    "visualReason": "Only the rendered frames show the screen layout.",
                     "checks": [
                       "T1"
                     ]

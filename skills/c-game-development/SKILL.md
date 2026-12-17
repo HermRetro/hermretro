@@ -37,13 +37,8 @@ Use the returned root. Keep the source in this project even if a feature is diff
    or `assets/` need another build.
 5. Play `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`, step inputs and inspect frames.
    For a global use `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`.
-   Use frame evidence for bindings. Skip scene predicates, web exports and script debugging.
-6. Follow `chromatic_work_status` during a first build. Check small edits and nearby risks on the latest ROM.
-   For new games or mechanic changes test controls, visuals, mechanics and recovery. Leave balance to the player.
-   With a test plan run `chromatic_playtest {}` after rebuilds.
-   Follow `hermretro:rom-debugging` for proof and exceptions. At delivery fill `chromatic_game_info`, write the README,
-   present the cartridge with `chromatic_present_game` and submit one `chromatic_build_report`.
-   When evidence needs report approval first, present after acceptance.
+   Use `expect.symbols` for named byte checks. Skip scene predicates, web exports and script debugging.
+   See [replay](../rom-debugging/references/plan-replay.md) for bindings and verification.
 
 ## Pieces of C
 
@@ -71,19 +66,9 @@ Write the source and matching header into the game's `src/`. For the complete Gl
 
 ## Pages
 
-- [Building](references/building.md): what the build does with the folder, its result, what it refuses, the
-  cartridge's header and the map.
-- [The cartridge](references/cartridge.md): the screen, tiles, VRAM, palettes and attributes, sprites, the window,
-  coordinates.
-- [The game loop](references/game-loop.md): frames, input, states, fixed-point movement and collision, randomness,
-  the frame's budget.
-- [Banks and saves](references/banks-and-saves.md): banking with autobank, far calls, reading the map, battery
-  RAM.
-- [Sound](references/sound.md): the four channels, the sound piece, a tune and effects.
-- [Art](references/art.md): from a picture to the screen, and tiles written by hand.
-- [Playing and finding faults](references/playing-and-faults.md): the emulator on a C game, and each symptom's
-  causes.
-- [The pieces](references/pieces.md): each piece's tiles, palettes and calls, and the sample game.
+- [Building](references/building.md), [cartridge](references/cartridge.md), [banks and saves](references/banks-and-saves.md)
+- [Game loop](references/game-loop.md), [sound](references/sound.md), [art](references/art.md)
+- [Playing and finding faults](references/playing-and-faults.md), [pieces and sample game](references/pieces.md)
 
 Use [planning](../game-planning/SKILL.md) for scope and level design, [pixel art](../pixel-art/SKILL.md)
 for art quality, [deployment](../deployment/SKILL.md) for physical play and

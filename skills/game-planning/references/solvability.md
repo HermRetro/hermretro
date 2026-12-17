@@ -25,7 +25,7 @@ risky placements, especially overlaps and resets. Separate estimates from observ
   walking speed) are in the game-development skill's
   [platformer scenes](../../game-development/references/platformer.md); if the
   project changes the jump's engine fields, measure it once on a build and
-  write the numbers in the brief. Leave a human margin: a required jump
+  include the measurements in the test plan. Leave a human margin: a required jump
   should not need the longest jump at full speed. A landing higher than the
   take-off shortens the jump, since the player lands on it on the way down: a
   ledge near the top of the jump is reached only from close in. A landing
@@ -41,7 +41,7 @@ risky placements, especially overlaps and resets. Separate estimates from observ
   the shortest route with room to spare.
 - **Failure returns to a winnable state.** Losing restores the counts, items and
   positions the run needs to continue or restart.
-- **Difficulty is intentional.** Keep speeds, timings and counts in the brief.
+- **Difficulty is intentional.** Respect approved speeds, timings and counts.
   Investigate repeated deaths for a broken rule or impossible move. Leave a
   working challenge alone unless the player asks for tuning.
 

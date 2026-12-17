@@ -221,6 +221,16 @@ class Brief(Workflow):
                 game, _root = self.create(chat)
                 self.assertEqual(self.plan(game=game)["requirements"], before)
 
+    def test_both_modes_accept_32_independent_requirements(self):
+        plays = [f"Collect item {n}." for n in range(1, 33)]
+        for mode, engine in self.matrix():
+            with self.subTest(mode=mode, engine=engine):
+                chat = self.start(mode, engine)
+                shown = self.review(chat, "brief", brief={**BRIEF, "plays": plays})
+                self.assertTrue(shown["ok"], shown)
+                self.assertTrue(self.approve(chat, "brief")["ok"])
+                self.assertEqual(list(self.plan(chat)["requirements"].values()), plays)
+
     def test_both_modes_refuse_a_brief_the_schema_refuses(self):
         broken = (
             {"title": "Night Shift"},
@@ -231,7 +241,7 @@ class Brief(Workflow):
             {**BRIEF, "plays": ["Steer.", 7]},
             {**BRIEF, "plays": "Steer."},
             {**BRIEF, "controls": [{"action": "Jump", "button": "X"}]},
-            {**BRIEF, "plays": [f"Play {n}." for n in range(9)]},
+            {**BRIEF, "plays": [f"Play {n}." for n in range(33)]},
             "Night Shift",
         )
         for mode, engine in self.matrix():

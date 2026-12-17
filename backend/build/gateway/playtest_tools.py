@@ -6,7 +6,7 @@ from pathlib import Path
 from ...hermes import host, results
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error, tool_project
-from .. import finish_run, plan_checks, playtest, recordings
+from .. import documents, finish_run, plan_checks, playtest, recordings
 from . import playtest_run
 
 logger = host.logger
@@ -52,6 +52,13 @@ EXPECT = {
             "maxLength": playtest.MAX_NAME,
             "description": "A GB Studio game's scene name where the inputs end.",
         },
+        "symbols": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": playtest.MAX_VARIABLES,
+            "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 255},
+            "description": "C only. Map a named byte in the matching build to its expected value. Frames match by default.",
+        },
         "variables": {
             "type": "object",
             "maxProperties": playtest.MAX_VARIABLES,
@@ -68,7 +75,7 @@ PLAYTEST_TOOL = {
         "recorded attempt that shows it passing: action 'bind' with check, the recording (its recordingPath or "
         "session id, from a fresh boot with recording:{}), toActionIndex (the recordingSpan's toActionIndex of the "
         "step where the check passed; required while the recording is still being made) and expect: frames 'match' "
-        "(the default: every frame as recorded) or, in a GB Studio game, a scene and variable values where the inputs "
+        "or named C bytes (symbols), or a GB Studio scene and variable values where the inputs "
         "end (read in source debug mode, so frames may change). To bind several checks one recording passed, give "
         "bindings instead of check and its fields: one item per check with its own branchId and toActionIndex (the "
         "recordingSpan's of the step where it passed) and expect, all bound at once or none. F1 binds a whole run stopped with outcome "
@@ -240,10 +247,14 @@ def playtest_handler(args: dict, **kwargs) -> str:
         if refused or root is None:  # narrows root to str for pyright: tool_project gives one or the other
             return refused or tool_error("chromatic_playtest: no project folder.", "NO_PROJECT")
         if action == "unbind":
-            return _unbind(root, args)
-        engine = _Engine(kwargs)
-        with recordings.lock(Path(root)):
-            return _bind(root, args, engine) if action == "bind" else _run(root, args, engine)
+            result = _unbind(root, args)
+        else:
+            engine = _Engine(kwargs)
+            with recordings.lock(Path(root)):
+                result = _bind(root, args, engine) if action == "bind" else _run(root, args, engine)
+        registry = host.registry()
+        documents.sync(registry, registry.entry_for(root))
+        return result
     except host.OtherCopyBusy as error:
         return json.dumps(
             host.other_copy_busy(error, str(kwargs.get("conversation_id") or ""), str(kwargs.get("session_id") or ""))
