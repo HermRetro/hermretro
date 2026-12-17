@@ -127,7 +127,7 @@ def update(
         incoming = fetched or steps.fetch_update(source, staging, commit, expect, advertised)
         head, card, at = incoming.commit, incoming.card, incoming.at
         if source.discover_id and (fetched is not None or commit is None):
-            guard(lambda: discover.confirm(source, head, card))
+            steps.confirm_discover(source, head, card)
         elif fetched is not None and not source.url.startswith(install_source.GITHUB):
             at = steps.checked_tip(source, head)[1]
         seen = observation(source, head, card, at)
@@ -234,8 +234,10 @@ def update(
                 if switching and slot:
                     slot["successorMode"] = selected
                 swapped = guard(lambda: install_swap.replace(root, staged, registry, slot=slot, target=target))
-            install_updates.observe(root, seen)
-            done = {**steps.done(root, selected, head, changed=True), **swapped}
+            done = steps.completed(root, selected, head, swapped, seen)
+    except steps.MovedListing as error:
+        install_updates.observe(root, error.seen)
+        raise
     except InstallError as error:
         if source.discover_id and error.code == "NOT_LISTED":
             install_updates.observe(root, install_updates.delisted(source))
@@ -296,8 +298,7 @@ def go_back(
             swapped = guard(lambda: install_swap.keep_both(root, registry, build=build, target=restore))
         else:
             swapped = guard(lambda: install_swap.restore(root, registry, build=build, target=restore))
-        record = release.installed(root)
-        return {**steps.done(root, record["mode"], record.get("commit"), changed=True), **swapped}
+        return steps.completed(root, restore["previousMode"], restore["previous"], swapped)
 
 
 def _restore_target(root, base, kept, registry):

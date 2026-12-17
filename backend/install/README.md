@@ -36,11 +36,15 @@ no redirects or account access. Downloads are size-limited and checked against t
 Confirmation uses the usual reviewed install and job id. A `discover:<id>` source follows only approved releases.
 A cached preview or edit decision requires the same approved commit and card, including the ROM and cover digests.
 For an available Discover update, Games sends the shelf's `update.advertised` pair (`commit`, `romSha256`)
-as `advertised` on `game_update` and any confirmation. A changed pair requires a fresh selection. A successful
+as `advertised` on `game_update` and any confirmation. A changed pair refreshes the offer and requires a fresh selection. A successful
 check without the listing clears the offer. An unavailable or invalid catalogue leaves the last observation intact.
 Reinstall restores a missing ROM from the same release or directs the player to Update if it moved.
 A listing edit with the same version and ROM leaves the installed files and rollback slot alone. Go back works
 offline from the local verified copy.
+
+Studio flushes and holds the player while its game is changing. On restart it restores pending requests
+before opening the emulator and reconciles them through `game_jobs`. A completed swap retires the old
+save revision even if later bookkeeping fails. A failed update-cache write returns success with a warning.
 
 An existing battery save or a changed or unknown cartridge type or RAM size requires explicit confirmation.
 The choice covers the current save digest as well as the reviewed release. Under the capture lock, the swap

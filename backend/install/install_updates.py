@@ -122,6 +122,17 @@ def remote_tip(record: dict, *, allow_local: bool = False) -> tuple[Source, str]
     )
 
 
+def listed(source: Source, entry: dict) -> dict:
+    return {
+        "canonical": source.canonical,
+        "ref": source.ref,
+        "commit": entry["commit"],
+        "version": entry["version"],
+        "romSha256": entry["rom"]["sha256"],
+        "at": time.time(),
+    }
+
+
 def delisted(source: Source) -> dict:
     return {"canonical": source.canonical, "ref": source.ref, "commit": None, "at": time.time()}
 
@@ -138,14 +149,7 @@ def look(root: Path, *, allow_local: bool = False, known: dict | None = None) ->
             if error.code != "NOT_LISTED":
                 raise
             return delisted(source)
-        return {
-            "canonical": source.canonical,
-            "ref": source.ref,
-            "commit": entry["commit"],
-            "version": entry["version"],
-            "romSha256": entry["rom"]["sha256"],
-            "at": time.time(),
-        }
+        return listed(source, entry)
     source, commit = remote_tip(record, allow_local=allow_local)
     at = time.time()
     if known and _followed(known) == (source.canonical, source.ref) and known.get("commit") == commit:

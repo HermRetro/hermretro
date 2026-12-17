@@ -15,6 +15,7 @@ from ...system import paths
 from .. import (
     discover,
     install_github,
+    install_updates,
     install_locks,
     install_source,
     install_build,
@@ -194,10 +195,24 @@ def fetch_update(source: install_source.Source, workspace: Path, commit, expect,
     return fetch(source, workspace, commit)
 
 
+class MovedListing(InstallError):
+    """Keep the new observation for Games without granting permission to install it."""
+
+    def __init__(self, source, entry):
+        super().__init__("SOURCE_MOVED", "The game changed. Choose the new release and try again.")
+        self.seen = install_updates.listed(source, entry)
+
+
+def confirm_discover(source, commit, card):
+    entry = guard(lambda: discover.current(source.discover_id))
+    if entry["commit"] != commit or discover.card(entry) != card:
+        raise MovedListing(source, entry)
+
+
 def fetch_discover(source: install_source.Source, workspace: Path, *, digest=None, commit=None) -> Fetched:
     entry = guard(lambda: discover.current(source.discover_id))
     if (digest is not None and entry["rom"]["sha256"] != digest) or (commit is not None and entry["commit"] != commit):
-        raise InstallError("SOURCE_MOVED", "The game changed. Refresh Discover and try again.")
+        raise MovedListing(source, entry)
     at = time.time()
     folder = workspace / "discover"
     card = guard(lambda: discover.download(entry, folder))
@@ -213,7 +228,7 @@ def reviewed(source: install_source.Source, workspace: Path, commit: str, *, wai
     folder, at = kept
     card, problems = install_check.read_card(folder)
     if source.discover_id:
-        guard(lambda: discover.confirm(source, commit, card))
+        confirm_discover(source, commit, card)
         at = time.time()
     return None if problems else Fetched(folder, source, commit, card, at)
 
@@ -298,6 +313,20 @@ def built(done: dict, workers) -> dict:
 def clean(folder: Path) -> None:
     """Remove a staging folder: it holds only what was fetched (the change took the payload into its own folder)."""
     shutil.rmtree(folder, ignore_errors=True)
+
+
+def completed(root, mode, commit, swapped, seen=None):
+    """After a committed swap the retained player must retire its old save revision."""
+    try:
+        result = {**done(root, mode, commit, changed=True), **swapped}
+        if seen is not None:
+            try:
+                install_updates.observe(root, seen)
+            except (OSError, ValueError):
+                result["warning"] = "Game updated. Could not save the update check."
+        return result
+    except Exception as error:
+        raise InstallError("UPDATED", "The game changed. Refresh Games to see the result.", changed=True) from error
 
 
 def done(root: Path, mode: str, commit: str | None, *, changed: bool) -> dict:

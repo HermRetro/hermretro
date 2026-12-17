@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { runScenario } from '../../harness.mjs'
+import { runScenarios } from '../../harness.mjs'
 
-await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit, frameAnswersWait, intervals, render, scenario, tab, until }) => {
+const activePlayer = async ({ act, answered, buildScenario, check, click, dom, emit, frameAnswersWait, intervals, render, scenario, tab, until }) => {
   buildScenario()
   frameAnswersWait()
   const doc = dom.window.document
@@ -139,11 +139,45 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await click(game.title)
   await click('Update', doc.querySelector('.cs-dis-game'))
   await flushed(true)
-  await tell(success)
+  await tell({ state: 'failed', error: { code: 'UPDATED', changed: true } })
   await tab('Emulator')
   await until('the detail update replaces the retained frame', () => frame() && frame() !== restored)
-  check('Discover targets its reviewed holder and refreshes the save', () => {
+  check('a failure after replacing the reviewed holder still refreshes the save', () => {
     assert.equal(count('flush'), 7)
     assert.deepEqual(opens, [id, id, id, id])
   })
-}, { liveQueries: ['player'] })
+}
+
+const id = 'aaa111aaa111'
+const gameJobs = { savedrequest: { method: 'plugin.hermretro.game_update', params: { updateId: id }, sentAt: 1 } }
+await runScenarios([{ name: 'active player', liveQueries: ['player'], body: activePlayer }, {
+  name: 'reopen on Emulator during a pending update',
+  initialStorage: { gameJobs },
+  liveQueries: ['player'],
+  async body({ act, answered, buildScenario, check, dom, intervals, render, scenario, until }) {
+    buildScenario()
+    Object.assign(scenario.storage, { page: 'emulator', emulatorGame: id, gameJobs })
+    const rom = { sha256: 'a'.repeat(64), size: 32768 }
+    const game = { id, title: 'Comet Drift', state: 'ready', webExport: true, rom }
+    scenario.games = answered({ ok: true, games: [game], unavailable: [], pending: [] })
+    scenario.gameBuildStatus = answered({ ok: true, game })
+    let opens = 0
+    scenario.byMethod['plugin.hermretro.player'] = () => {
+      opens++
+      return { url: 'http://127.0.0.1:4567/tok/game/index.html', romSha256: rom.sha256 }
+    }
+    const job = { id: 'savedrequest', game: id, kind: 'update', state: 'running' }
+    scenario.byMethod['plugin.hermretro.game_jobs'] = () => ({ ok: true, jobs: [{ ...job }] })
+    await render()
+    const timer = intervals.find(item => item.ms === 2_000)
+    await act(async () => timer.fn())
+    check('restoring the Emulator tab does not open a game mid-swap', () => assert.equal(opens, 0))
+    job.state = 'succeeded'
+    await act(async () => timer.fn())
+    await until('reconciliation unblocks the cold open', () => dom.window.document.querySelector('.cs-rp-stage iframe'))
+    check('a restored update opens the new save revision exactly once', () => {
+      assert.equal(opens, 1)
+      assert.deepEqual(scenario.storage.gameJobs, {})
+    })
+  }
+}])

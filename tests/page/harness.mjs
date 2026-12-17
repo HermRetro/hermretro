@@ -358,12 +358,13 @@ export async function runScenarios(entries, defaults = {}) {
 
   try {
     for (let index = 0; index < list.length; index += 1) {
-      const { name, body, liveQueries = [], activate } = list[index]
+      const { name, body, liveQueries = [], activate, initialStorage } = list[index]
       const savedGlobals = snapshotGlobals()
       let env = null
       let caught = null
       try {
         const loaded = await loadScenario(workspace, index, liveQueries, activate)
+        if (initialStorage) Object.assign(loaded.scenario.storage, initialStorage)
         env = await environment(loaded, activate, workspace.work)
         await body(env)
       } catch (error) {

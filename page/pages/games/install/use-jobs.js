@@ -6,7 +6,7 @@ import { callStudioOnly, describeRequestError, studioError } from '#core/backend
 import { ID } from '#core/ids.js'
 import { routingVisit, StudioProfileMissing } from '#core/routing.js'
 import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_UPDATE } from '#core/rpc.js'
-import { finishSwap, holdForSwap } from '#areas/player/index.js'
+import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 
 // ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again
@@ -27,6 +27,13 @@ export const jobLabel = job => LABELS[job?.kind] ?? 'Working…'
 export const running = job => job?.state === 'running'
 
 export function watchJobs(ctx) {
+  // An update survives a Desktop restart. Block a cold open until the gateway reconciles it,
+  // including when no page observing the Games list is mounted.
+  for (const [requestId, job] of Object.entries(ctx.storage.get(STARTED, {}) ?? {})) {
+    const id = swapTarget(job?.method, job?.params ?? {})
+    if (id && restoreSwap(id, requestId)) followSwap(ctx, id, requestId)
+  }
+
   const listen = typeof ctx.onEvent === 'function' ? ctx.onEvent : typeof host.onEvent === 'function' ? host.onEvent : null
 
   if (!listen) {
@@ -50,7 +57,7 @@ function record(ctx, job) {
 
   if (!running(job) && before?.state !== job.state) {
     STALE.set(STALE.get() + 1)
-    endSwap(job.id, (job.state === 'succeeded' && job.result?.changed !== false) || job.error?.code === 'RECOVERY_NEEDED')
+    endSwap(job.id, (job.state === 'succeeded' && job.result?.changed !== false) || job.error?.changed === true || job.error?.code === 'RECOVERY_NEEDED')
     removed(job)
     settle(ctx, job)
   }

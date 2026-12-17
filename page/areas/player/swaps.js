@@ -24,6 +24,13 @@ function update(id, state) {
   installs.set(new Map(installs.get()).set(id, state))
 }
 
+// Registration precedes the first render. A new Desktop has no live frame to flush.
+export function restoreSwap(id, requestId) {
+  if (installs.get().get(id)?.pending) return false
+  update(id, { pending: requestId, held: null, saving: [] })
+  return true
+}
+
 export async function holdForSwap(id, requestId) {
   const previous = installs.get().get(id)
   if (previous?.pending) return 'This game is already changing.'

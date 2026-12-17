@@ -9,7 +9,7 @@ from unittest import mock
 
 from backend.game import game_id, play, release, saves
 from backend.install import install_previous, install_source, install_stage, install_updates
-from backend.install.gateway import install_rpcs, install_swap, installs
+from backend.install.gateway import install_rpcs, install_steps, install_swap, installs
 from backend.library import shelf
 from tests.support import COVER, make_rom
 
@@ -185,10 +185,36 @@ class Discover(Base):
             self.open.reset_mock()
             self.refused("SOURCE_MOVED", lambda: self.update(root, advertised=offer))
             self.assertEqual(self.open.call_count, 1, "a changed offer must stop before downloading assets")
+            self.assertEqual(
+                install_updates.update_info(root)["advertised"],
+                {"commit": self.entry["commit"], "romSha256": digest(self.rom)},
+            )
         self.assertEqual(release.installed(root)["commit"], "a" * 40)
         self.assertIsNone(install_previous.shown(root))
         self.version("b", 2)
         self.assertTrue(self.update(root, advertised=offer)["changed"])
+
+    def test_cache_failure_after_swap_keeps_success_and_the_rollback_slot(self):
+        root = self.accept(self.preview())
+        self.version("b", 2)
+        with mock.patch.object(install_updates, "observe", side_effect=OSError("disk full")):
+            result = self.update(root)
+        self.assertTrue(result["changed"])
+        self.assertIn("update check", result["warning"])
+        self.assertEqual(release.installed(root)["commit"], "b" * 40)
+        self.assertTrue(self.back(root)["changed"])
+        self.assertEqual(release.installed(root)["commit"], "a" * 40)
+
+    def test_post_swap_failure_must_retire_the_old_save_revision(self):
+        root = self.accept(self.preview())
+        self.version("b", 2)
+        with mock.patch.object(install_steps, "done", side_effect=OSError("cannot read card")):
+            error = self.refused("UPDATED", lambda: self.update(root))
+            self.assertTrue(error.to_dict()["changed"])
+            self.assertEqual(release.installed(root)["commit"], "b" * 40)
+            error = self.refused("UPDATED", lambda: self.back(root))
+            self.assertTrue(error.to_dict()["changed"])
+            self.assertEqual(release.installed(root)["commit"], "a" * 40)
 
     def test_save_choice_stays_bound_to_the_shelf_offer(self):
         root = self.accept(self.preview())
@@ -267,6 +293,7 @@ class Discover(Base):
         self.refused("CHANGED", lambda: self.update(root, **choose))
         self.version("c", 2)
         self.refused("SOURCE_MOVED", lambda: self.update(root, **choose))
+        self.assertEqual(install_updates.update_info(root)["advertised"]["commit"], "c" * 40)
         self.assertEqual(self.card(root)["title"], "Edited")
         self.version("b", 2)
         self.preview()

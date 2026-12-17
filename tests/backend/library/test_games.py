@@ -117,6 +117,7 @@ class Registry(unittest.TestCase):
         self.assertEqual(self.registry.get(project.game_id(owned))["session"]["storedId"], "c-1")  # never taken over
 
     def test_build_result_distinguishes_compile_from_compatibility(self):
+        isolated_home(self)
         root = make_project(self.base)
         rom = root / "build" / "game.gbc"
         for data, invalid in [(make_rom(kind=0x19, ram=0), False), (make_rom(kind=0, ram=3), True)]:

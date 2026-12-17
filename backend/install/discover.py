@@ -168,12 +168,6 @@ def download(entry: dict, folder: Path) -> dict:
     return game
 
 
-def confirm(source: Source, commit: str, reviewed_card: dict) -> None:
-    entry = current(source.discover_id)
-    if entry["commit"] != commit or card(entry) != reviewed_card:
-        raise SourceError("SOURCE_MOVED", "The game changed. Refresh Discover and try again.")
-
-
 def same_release(record: dict, version: str | None, seen: dict) -> bool:
     """An edit to the listing alone must not replace a ROM or consume the rollback slot."""
     return bool(
