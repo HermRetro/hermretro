@@ -15,13 +15,14 @@ export function Rights({ checked, onChange }) {
   </label>
 }
 
-export function DiscoverStatus({ ctx, submission, version, editing, justPublished, commit }) {
+export function DiscoverStatus({ ctx, submission, version, editing, justPublished, commit, onEdit }) {
   const [confirm, setConfirm] = useState(null)
   const [rights, setRights] = useState(false)
   const { status, error, busy, number, feedback, url, listing, failed } = submission
   const pending = !!number && ['awaitingApproval', 'checking', 'inReview', 'changesRequested', 'failed', 'none'].includes(status)
   const retry = failed === 'discoverSubmit'
-  const canSubmit = !editing && (listing || justPublished) && ['none', 'withdrawn', 'changesRequested', 'failed', 'rejected'].includes(status)
+  const canEdit = !editing && status === 'changesRequested'
+  const canSubmit = !editing && (listing || justPublished) && ['none', 'withdrawn', 'failed', 'rejected'].includes(status)
   const label = status === 'none' ? 'Submit' : 'Resubmit'
   const progress = { discoverSubmit: 'Submitting…', discoverWithdraw: 'Withdrawing…', discoverStatus: 'Refreshing…' }
 
@@ -53,8 +54,9 @@ export function DiscoverStatus({ ctx, submission, version, editing, justPublishe
         <button type="button" onClick={() => choose(null)}>Back</button>
         <button type="button" disabled={!rights} onClick={() => { choose(null); void submission.submit(commit) }}>Confirm submission</button>
       </div>
-    </> : !busy && (retry || canSubmit || pending) ? <div className="cs-share-bar">
-      {retry ? <button type="button" onClick={() => void submission.submit(commit)}>Retry submission</button> :
+    </> : !busy && (canEdit || retry || canSubmit || pending) ? <div className="cs-share-bar">
+      {canEdit ? <button type="button" onClick={onEdit}>Edit listing</button> :
+        retry ? <button type="button" onClick={() => void submission.submit(commit)}>Retry submission</button> :
         canSubmit ? <button type="button" onClick={() => choose('submit')}>{label} v{version}</button> : null}
       {pending ? <button type="button" onClick={() => choose('withdraw')}>Withdraw</button> : null}
     </div> : null}

@@ -10,7 +10,7 @@ from .. import publish_github
 from . import discover_fork, discover_listing, discover_local, publish_game, publish_git
 from .discover_listing import require
 
-ACTIONS = ("discoverCheck", "discoverStatus", "discoverSubmit", "discoverWithdraw")
+ACTIONS = ("discoverCheck", "discoverGallery", "discoverStatus", "discoverSubmit", "discoverWithdraw")
 UPSTREAM = "HermRetro/discover"
 WITHDRAWN = "<!-- withdrawn by creator -->"
 
@@ -327,6 +327,7 @@ def _perform(account, record, params):
         else:
             result = _status(account, pr, entry)
     else:
+        require(action == "discoverSubmit")
         try:
             result = _submit(account, entry, _latest(account, identifier))
         except publish_github.GitHubError as error:
@@ -346,8 +347,21 @@ def _perform(account, record, params):
 
 def handle(root, params):
     if params["action"] == "discoverCheck":
-        return discover_local.inspect(root)
+        report = discover_local.inspect(root)
+        if report.get("screenshots"):
+            return {**report, "screenshots": [discover_listing.picker_image(shot) for shot in report["screenshots"]]}
+        return report
     try:
+        if params["action"] == "discoverGallery":
+            # Only read immutable objects. Status may hold the game lock during GitHub checks.
+            record = release.published(root)
+            require(record and not release.installed(root) and params.get("account"))
+            require(record.get("commit") == params.get("commit"), "The published version changed. Refresh it.")
+            account = publish_github.identity(params["account"])
+            discover_listing.verify_owner(account, record)
+            result = discover_listing.gallery(account, record)
+            require(record == release.published(root), "The published version changed. Refresh it.")
+            return result
         with publish_game._game_lock(root):
             return _remote(root, params)
     except (publish_github.GitHubError, install_source.SourceError) as error:

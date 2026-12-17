@@ -25,6 +25,8 @@ Share defaults to Game + Source in a ZIP for a playable project, a source folder
 ROM and Game only for a game without a project. The GitHub tab keeps the chosen contents.
 When Discover is on in Labs, the GitHub tab also offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.
+Edit listing opens requested changes with the published screenshots in order. If restoration fails,
+the creator can retry or choose new images before previewing the update.
 Turning Discover off clears the listing draft, checks and confirmation. Share keeps the ordinary upload
 fields and follows an already confirmed job. The result hides submission controls while Discover is off.
 

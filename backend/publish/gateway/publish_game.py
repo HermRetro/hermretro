@@ -174,6 +174,8 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             "settled": None,
             "changes": plan.changes,
         }
+        if scope and scope[0] == "studio":
+            answer["hasGallery"] = discover_listing.LISTING in old_files
         if record and release.ever_shared_source(record) and options.mode == "game":
             answer["warnings"].append(_finding("PUBLIC_HISTORY", "", "Earlier source remains public in Git history."))
         value = [ready, asdict(plan), github, record, destination, blocking, removed]

@@ -1,11 +1,13 @@
 """Stage only selected screenshots. A submission reads its metadata back at the published commit."""
 
 import base64
+import contextvars
 import hashlib
 import json
 import re
 import struct
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 
 from ...game import PNG_MAGIC, file_sha256, game_cover, layout, thumbnails
 from ...library.gateway import JobError
@@ -53,19 +55,21 @@ def _chunk(kind, body):
     return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
 
-def _rgb(data, compressed, error):
-    # Probe images have unfiltered RGBA rows. Validate and strip their alpha in bulk
-    # instead of constructing a tuple per pixel on every review and confirmation.
-    if data[24:26] == bytes((8, 6)):
-        stride = 1 + 160 * 4
+def _rgb(data, compressed, error, keyed):
+    # Probe and published images have unfiltered RGBA and RGB rows respectively.
+    # Validate and strip alpha in bulk instead of constructing a tuple per pixel.
+    if not keyed and data[24] == 8 and data[25] in (2, 6):
+        alpha = data[25] == 6
+        stride = 1 + 160 * (4 if alpha else 3)
         size = 144 * stride
         stream = zlib.decompressobj()
         raw = bytearray(stream.decompress(compressed, size + 1))
         require(len(raw) == size and stream.eof and not stream.unused_data, error)
         if not any(raw[::stride]):
             del raw[::stride]
-            require(raw[3::4] == b"\xff" * (160 * 144), error)
-            del raw[3::4]
+            if alpha:
+                require(raw[3::4] == b"\xff" * (160 * 144), error)
+                del raw[3::4]
             return raw
     width, height, pixels = game_cover.decode_png(data)
     require((width, height) == (160, 144) and all(pixel[3] == 255 for pixel in pixels), error)
@@ -80,6 +84,7 @@ def _screenshot(encoded):
         header = struct.pack(">II", 160, 144)
         require(data[12:24] == b"IHDR" + header and data[26:29] == bytes(3), error)
         compressed = bytearray()
+        keyed = False
         pos = 8
         while pos + 12 <= len(data):
             length, kind = struct.unpack_from(">I4s", data, pos)
@@ -89,6 +94,8 @@ def _screenshot(encoded):
                 error,
             )
             require(kind != b"IHDR" or (pos == 8 and length == 13 and data[24] in (1, 2, 4, 8)), error)
+            if kind == b"tRNS":
+                keyed = True  # The full decoder checks pixels against the transparency key.
             if kind == b"IDAT":
                 compressed.extend(data[pos + 8 : end])
             pos = end + 4
@@ -97,7 +104,7 @@ def _screenshot(encoded):
                 break
         else:
             raise ValueError
-        rgb = _rgb(data, compressed, error)
+        rgb = _rgb(data, compressed, error, keyed)
     except (ValueError, zlib.error):
         raise JobError("DISCOVER", error)
     rows = b"".join(b"\0" + rgb[i : i + 480] for i in range(0, len(rgb), 480))
@@ -107,6 +114,11 @@ def _screenshot(encoded):
         + _chunk(b"IDAT", zlib.compress(rows))
         + _chunk(b"IEND", b"")
     )
+
+
+def picker_image(encoded):
+    """Give identical published RGB and local RGBA frames one key in the picker."""
+    return base64.b64encode(_screenshot(encoded)).decode("ascii")
 
 
 def stage(root, copy, rom, draft, changes):
@@ -194,4 +206,29 @@ def published(account, record):
         "rom": asset(roms[0]),
         "cover": asset(game_cover.COVER_FILE),
         "screenshots": [asset(path) for path in shots],
+    }
+
+
+def gallery(account, record):
+    """Read the published selection in order. Never mix captures with a partial gallery."""
+    entry = published(account, record)
+
+    def read(shot):
+        path = f"repos/{entry['repository']}/contents/{shot['path']}?ref={entry['commit']}"
+        item, _ = publish_github.request(account, path)
+        require(isinstance(item, dict) and item.get("type") == "file" and item.get("encoding") == "base64")
+        encoded = item["content"].replace("\n", "")
+        raw = base64.b64decode(encoded, validate=True)
+        require(len(raw) <= game_cover.MAX_COVER_BYTES and hashlib.sha256(raw).hexdigest() == shot["sha256"])
+        return picker_image(encoded)
+
+    # At most three independent files. Each read keeps its profile and CLI identity checks.
+    with ThreadPoolExecutor(max_workers=len(SHOTS)) as pool:
+        pending = [pool.submit(contextvars.copy_context().run, read, shot) for shot in entry["screenshots"]]
+        screenshots = [item.result() for item in pending]
+    return {
+        "ok": True,
+        "commit": entry["commit"],
+        "listing": {key: entry[key] for key in ("title", "description", "genre")},
+        "screenshots": screenshots,
     }

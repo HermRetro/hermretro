@@ -33,9 +33,11 @@ export function useImage(viaProfile, id, sha256, visible = true) {
 
 export function results(games, search, genre, sort) {
   const term = search.trim().toLowerCase()
+  const creator = term.replace(/^@/, '')
   const found = games.filter(game =>
     (!genre || game.genre === genre) &&
-    [game.title, game.repository.split('/')[0], game.genre, game.description].some(text => text.toLowerCase().includes(term))
+    (game.repository.split('/')[0].toLowerCase().includes(creator) ||
+      [game.title, game.genre, game.description].some(text => text.toLowerCase().includes(term)))
   )
   const byTitle = (a, b) => a.title.localeCompare(b.title)
   if (sort === 'creator') return found.sort((a, b) => a.repository.localeCompare(b.repository) || byTitle(a, b))

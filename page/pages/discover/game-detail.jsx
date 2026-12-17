@@ -76,7 +76,7 @@ function AddGame({ game, shell, jobs }) {
 }
 
 export function GameDetail({ game, shell, jobs, back }) {
-  const { ctx, viaProfile } = shell
+  const { viaProfile } = shell
   const cover = useImage(viaProfile, game.id, game.cover.sha256)
   const header = useRef(null)
 
@@ -97,9 +97,6 @@ export function GameDetail({ game, shell, jobs, back }) {
         <span className="cs-dis-author">@{game.repository.split('/')[0]}</span>
         <p className="cs-lede">{game.description}</p>
         <div className="cs-row">
-          <Button size="sm" onClick={() => void ctx.os.openExternal('https://hermretro.com/discover/?game=' + encodeURIComponent(game.id))}>
-            <Codicon name="play" size={15}/>Play<Codicon name="link-external" size={12}/>
-          </Button>
           <AddGame game={game} shell={shell} jobs={jobs}/>
         </div>
       </div>

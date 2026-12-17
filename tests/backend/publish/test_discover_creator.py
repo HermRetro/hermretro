@@ -10,7 +10,7 @@ from backend.game import file_sha256, release
 from backend.publish import publish_github
 from backend.publish.gateway import discover, discover_fork, discover_listing, share_rpcs
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
-from tests.support import git
+from tests.support import encode_png, git
 
 
 class DiscoverPublish(PublishBase):
@@ -70,7 +70,7 @@ class DiscoverPublish(PublishBase):
     def test_disabled_blocks_creator_actions_before_reading_a_game_or_contacting_github(self):
         self.settings["flag_discover"] = False
         with mock.patch.object(share_rpcs, "game_root") as read:
-            for action in ("Check", "Submit", "Status", "Withdraw"):
+            for action in ("Check", "Gallery", "Submit", "Status", "Withdraw"):
                 self.assertEqual(self.creator(action)["code"], "FLAG_OFF")
             self.assertEqual(self.review()["code"], "FLAG_OFF")
             read.assert_not_called()
@@ -118,6 +118,52 @@ class DiscoverPublish(PublishBase):
         self.assertNotEqual(record["commit"], second["commit"])
         self.assertNotEqual(record["files"]["discover/listing.json"], second["files"]["discover/listing.json"])
 
+    def test_editing_only_metadata_preserves_three_ordered_published_screenshots(self):
+        def shot(red):
+            return base64.b64encode(encode_png(160, 144, lambda x, y: (red, x, y, 255))).decode()
+
+        shots = [shot(90), shot(10), shot(50)]
+        self.assertFalse(self.review()["hasGallery"])
+        record = self.upload(screenshots=shots)
+        self.assertTrue(self.review()["hasGallery"])
+        self.api.images = {
+            name: discover_listing._screenshot(image) for name, image in zip(discover_listing.SHOTS, shots, strict=True)
+        }
+        answer = self.creator("Gallery", commit=record["commit"])
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["commit"], record["commit"])
+        self.assertEqual(answer["listing"]["description"], self.draft["description"])
+        self.report["screenshots"] = shots
+        self.assertEqual(self.creator("Check")["screenshots"], answer["screenshots"])
+        self.assertEqual([base64.b64decode(item) for item in answer["screenshots"]], list(self.api.images.values()))
+        self.assertFalse(self.api.writes)
+        revised = self.upload(description="Fly higher!", screenshots=answer["screenshots"])
+        for path in discover_listing.SHOTS:
+            self.assertEqual(record["files"][path], revised["files"][path])
+        self.assertFalse(self.creator("Gallery", commit=record["commit"])["ok"])
+
+    def test_gallery_never_returns_unverified_or_partial_images_or_submits(self):
+        record = self.upload(screenshots=self.draft["screenshots"] * 2)
+        commit = record["commit"]
+        with mock.patch.object(discover, "_submit") as submit:
+            for params in ({}, {"account": None, "commit": commit}, {"commit": "b" * 40}):
+                self.assertFalse(self.creator("Gallery", **params)["ok"])
+            with mock.patch.object(publish_github, "repository", return_value={"state": "missing"}):
+                self.assertFalse(self.creator("Gallery", commit=commit)["ok"])
+            self.api.images = {"discover/01.png": discover_listing._screenshot(self.draft["screenshots"][0])}
+            for image in (None, b"corrupt", self.api.images["discover/01.png"] + b"hidden"):
+                self.api.images["discover/02.png"] = image
+                answer = self.creator("Gallery", commit=commit)
+                self.assertFalse(answer["ok"])
+                self.assertNotIn("screenshots", answer)
+            with (
+                mock.patch.object(release, "published", side_effect=[record, None]),
+                mock.patch.object(discover_listing, "gallery", return_value={"ok": True}),
+            ):
+                self.assertFalse(self.creator("Gallery", commit=commit)["ok"])
+            submit.assert_not_called()
+        self.assertFalse(self.api.writes)
+
     def test_source_can_include_three_shots_and_drop_removed_frames_in_a_new_release(self):
         self.params["mode"] = "source"
         record = self.upload(screenshots=self.draft["screenshots"] * 3)
@@ -128,6 +174,20 @@ class DiscoverPublish(PublishBase):
         new = self.upload()
         self.assertTrue(new["source"])
         self.assertNotIn("discover/03.png", new["files"])
+
+    def test_rgb_screenshot_cannot_expose_transparent_pixels(self):
+        rgba = encode_png(160, 144, lambda x, y: (x, y, 42, 255))
+        rgb = discover_listing._screenshot(base64.b64encode(rgba).decode())
+
+        def keyed(red):
+            key = discover_listing._chunk(b"tRNS", bytes((0, red, 0, 0, 0, 42)))
+            return base64.b64encode(rgb[:33] + key + rgb[33:]).decode()
+
+        self.assertTrue(self.review(screenshots=[keyed(255)])["ok"])
+        answer = self.review(screenshots=[keyed(0)])
+        self.assertFalse(answer["ok"])
+        self.assertNotIn("review", answer)
+        self.assertFalse(self.api.writes)
 
     def test_overrides_and_failed_preflight_cannot_get_a_review(self):
         for invalid in (
@@ -470,6 +530,14 @@ class FakeGitHub:
                 "encoding": "base64",
                 "content": base64.b64encode(raw + (b" " if self.tampered else b"")).decode(),
             }, None
+        if endpoint.startswith("repos/" + REPO + "/contents/discover/"):
+            self.case.assertEqual(method, "GET")
+            path, commit = endpoint.split("/contents/")[1].split("?ref=")
+            self.case.assertEqual(commit, release.published(self.case.root)["commit"])
+            image = self.images[path]
+            if image is None:
+                return None, None
+            return {"type": "file", "encoding": "base64", "content": base64.encodebytes(image).decode()}, None
         repo = self.target if endpoint.startswith(self.target) else self.upstream
         path = endpoint.removeprefix(repo)
         if method != "GET":
