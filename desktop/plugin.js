@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 73b63cb8ec15052f6714f9cc22c0476a92d5cb601ecb174abf7d3fc4af3954c8
- * body: sha256 2d2ba33f2927862b7dc2423d9ba45df11c4f299711fe326fb0ca0c996628a048
+ * sources: sha256 5bfdb659009f6a7ea8982c800bc2b2f41b2c3b111b537ffb14839b90802efe6c
+ * body: sha256 42fdb3f3bf0083bce0b90913a853a4a7e1eceb3708a5e0a3fbd2b683a3e5bb99
  */
 var dk=Object.defineProperty;var s=(e,t)=>dk(e,"name",{value:t,configurable:!0});import{atom as he,Button as j,Codicon as G,CopyButton as za,Dialog as ft,DialogContent as mt,DialogFooter as Rt,DialogHeader as dt,DialogTitle as ut,host as L,Input as Ua,ListRow as jf,MessageTextContent as di,
 PALETTE_AREA as qf,randomUuid as Qn,ROUTES_AREA as Wf,SandboxedFrame as $f,ScrollArea as Hf,SegmentedControl as Yf,SIDEBAR_NAV_AREA as Vf,Tip as Mt,ToolsetConfigPanel as Qf,useQuery as ve,useQueryClient as Fe,
@@ -1522,30 +1522,30 @@ able"}s(jb,"updateLabel");var Wb="Make this game’s card: draw a 160x144 pixel-
 "warn","Changed"],failed:["bad","Build failed"],unbuilt:["quiet","Not built"],romChanged:["bad","ROM changed"]};function LS(e,t,n){return t.state==="romChanged"?{icon:"play",label:"Play",tone:"outline",
 disabled:!0,title:"ROM changed since it was installed",run:s(()=>null,"run")}:It(t)&&!["ready","unchecked"].includes(t.state)?{icon:"play",label:"Play",tone:"outline",disabled:!0,title:"No ROM to play",
 run:s(()=>null,"run")}:t.state==="failed"?{icon:"tools",label:"Fix in chat",tone:"outline",title:"Puts the build error in its chat, not sent",run:s(()=>Wt(e,t,nu(t)),"run")}:(t.install||t.imported)&&t.
-state==="unbuilt"?{icon:"folder-opened",label:"Open project",title:"Open project",run:s(()=>Wt(e,t),"run")}:t.state==="unbuilt"?{icon:"play",label:"Build",title:"Puts a build prompt in its chat, not s\
-ent",run:s(()=>Wt(e,t,ws(t)),"run")}:t.state==="changed"?{icon:"play",label:"Rebuild",title:`Edited since its last build: puts a build prompt in its chat, not sent. ${ke} shows it beside the chat when\
- it is built.`,run:s(()=>Wt(e,t,ws(t)),"run")}:{icon:"play",label:"Play",title:`Play ${t.displayTitle||t.title} on the Emulator page`,run:s(()=>n(t.id),"run")}}s(LS,"primaryAction");function zS(e,t,n,r){
-let o=t.install,i=!t.rom&&["unbuilt","failed"].includes(t.state);if(n&&t.imported&&!o&&t.source&&i)return[r("tools","Build ROM",()=>n.build(t))];if(!o||!n)return[];let l=o.previous,c=l?.mode&&l.mode!==
-o.mode?l.mode==="game"?"Game only":"Source":l?.playable===!1?"Source only":null,d=[l?.version,c].filter(Boolean).join(" · "),u=o.origin?.startsWith("https://github.com/")?o.origin.replace(/\.git$/,""):
-null;return[o.mode==="game+source"&&i?r("tools","Build ROM",()=>n.build(t)):null,o.mode==="game+source"?r("repo-forked","Create remix",()=>n.remix(t)):null,u||o.local?r("cloud-download",o.local?"Impor\
-t another version":o.mode==="game"?"Download source":"Review download",()=>n.preview(t,!!(u&&o.mode==="game"))):null,u?r("github","View on GitHub",()=>e.os.openExternal(u)):null,u?r("history","Version\
- history",()=>e.os.openExternal(u+"/commits/"+encodeURIComponent(o.branch||"HEAD"))):null,o.update?.available?r("cloud-download","Update",()=>n.update(t)):null,l?r("history",d?`Go back to ${d}`:"Go ba\
-ck",()=>n.goBack(t)):null,o.repair?r("refresh","Reinstall",()=>u||o.local?n.preview(t):n.reinstall(t)):null]}s(zS,"changeRows");function US({ctx:e,game:t,image:n,busy:r,changes:o,deviceOp:i,hardwareOn:l,
-onInstall:c,onCheck:d,onDelete:u,onPlay:p,onMakeCover:m}){let[h,g]=N(!1),[b,x]=N(!1),[y,A]=N(!1),v=O(null),C=O(null),k=t.displayTitle||t.title,w=LS(e,t,p),E=!["failed","unbuilt","romChanged"].includes(
-t.state),B=t.card??null,S=n?.cover??t.cover,K=B?.complete&&(t.imageVersion?S:!0),R=!It(t),z=R&&!t.install&&!t.imported,P=lc(t,{busy:r});I(()=>{if(!h)return;let F=s(()=>[...C.current?.querySelectorAll?.(
-".cs-gmenu button:not(:disabled)")??[]],"items"),D=s(H=>{C.current&&!C.current.contains(H.target)&&g(!1)},"onDown"),q=s(H=>{if(H.key==="Escape")g(!1),v.current?.focus();else if(H.key==="ArrowDown"||H.
-key==="ArrowUp"){let $=F(),ce=$.indexOf(document.activeElement);H.preventDefault(),$[(ce+(H.key==="ArrowDown"?1:$.length-1))%$.length]?.focus?.()}},"onKey");return F()[0]?.focus?.(),window.addEventListener(
-"mousedown",D),window.addEventListener("keydown",q),()=>{window.removeEventListener("mousedown",D),window.removeEventListener("keydown",q)}},[h]);let M=s(async F=>{g(!1),x(!0);try{await F()}finally{x(
-!1)}},"run"),_=s((F,D,q,{disabled:H=!1,why:$}={})=>f("button",{disabled:H,onClick:s(()=>{M(q)},"onClick"),role:"menuitem",title:$,type:"button",children:[a(G,{name:F,size:13}),a("span",{children:D}),$&&
-H?a("em",{children:$}):null]},D),"item"),U=[...zS(e,t,o,_),t.state==="changed"&&t.webExport?_("play","Play last build",()=>p(t.id)):null,E?_("desktop-download","Install on Chromatic",()=>c(t),{disabled:!!P,
+state==="unbuilt"?{icon:"folder-opened",opensProject:!0,label:t.install?"Open project":"Edit",title:"Open project",run:s(()=>Wt(e,t),"run")}:t.state==="unbuilt"?{icon:"play",label:"Build",title:"Puts \
+a build prompt in its chat, not sent",run:s(()=>Wt(e,t,ws(t)),"run")}:t.state==="changed"?{icon:"play",label:"Rebuild",title:`Edited since its last build: puts a build prompt in its chat, not sent. ${ke}\
+ shows it beside the chat when it is built.`,run:s(()=>Wt(e,t,ws(t)),"run")}:{icon:"play",label:"Play",title:`Play ${t.displayTitle||t.title} on the Emulator page`,run:s(()=>n(t.id),"run")}}s(LS,"prim\
+aryAction");function zS(e,t,n,r){let o=t.install,i=!t.rom&&["unbuilt","failed"].includes(t.state);if(n&&t.imported&&!o&&t.source&&i)return[r("tools","Build ROM",()=>n.build(t))];if(!o||!n)return[];let l=o.
+previous,c=l?.mode&&l.mode!==o.mode?l.mode==="game"?"Game only":"Source":l?.playable===!1?"Source only":null,d=[l?.version,c].filter(Boolean).join(" · "),u=o.origin?.startsWith("https://github.com/")?
+o.origin.replace(/\.git$/,""):null;return[o.mode==="game+source"&&i?r("tools","Build ROM",()=>n.build(t)):null,o.mode==="game+source"?r("repo-forked","Create remix",()=>n.remix(t)):null,u||o.local?r("\
+cloud-download",o.local?"Import another version":o.mode==="game"?"Download source":"Review download",()=>n.preview(t,!!(u&&o.mode==="game"))):null,u?r("github","View on GitHub",()=>e.os.openExternal(u)):
+null,u?r("history","Version history",()=>e.os.openExternal(u+"/commits/"+encodeURIComponent(o.branch||"HEAD"))):null,o.update?.available?r("cloud-download","Update",()=>n.update(t)):null,l?r("history",
+d?`Go back to ${d}`:"Go back",()=>n.goBack(t)):null,o.repair?r("refresh","Reinstall",()=>u||o.local?n.preview(t):n.reinstall(t)):null]}s(zS,"changeRows");function US({ctx:e,game:t,image:n,busy:r,changes:o,
+deviceOp:i,hardwareOn:l,onInstall:c,onCheck:d,onDelete:u,onPlay:p,onMakeCover:m}){let[h,g]=N(!1),[b,x]=N(!1),[y,A]=N(!1),v=O(null),C=O(null),k=t.displayTitle||t.title,w=LS(e,t,p),E=!["failed","unbuilt",
+"romChanged"].includes(t.state),B=t.card??null,S=n?.cover??t.cover,K=B?.complete&&(t.imageVersion?S:!0),R=!It(t),z=R&&t.section!=="downloaded",P=lc(t,{busy:r});I(()=>{if(!h)return;let F=s(()=>[...C.current?.
+querySelectorAll?.(".cs-gmenu button:not(:disabled)")??[]],"items"),D=s(H=>{C.current&&!C.current.contains(H.target)&&g(!1)},"onDown"),q=s(H=>{if(H.key==="Escape")g(!1),v.current?.focus();else if(H.key===
+"ArrowDown"||H.key==="ArrowUp"){let $=F(),ce=$.indexOf(document.activeElement);H.preventDefault(),$[(ce+(H.key==="ArrowDown"?1:$.length-1))%$.length]?.focus?.()}},"onKey");return F()[0]?.focus?.(),window.
+addEventListener("mousedown",D),window.addEventListener("keydown",q),()=>{window.removeEventListener("mousedown",D),window.removeEventListener("keydown",q)}},[h]);let M=s(async F=>{g(!1),x(!0);try{await F()}finally{
+x(!1)}},"run"),_=s((F,D,q,{disabled:H=!1,why:$}={})=>f("button",{disabled:H,onClick:s(()=>{M(q)},"onClick"),role:"menuitem",title:$,type:"button",children:[a(G,{name:F,size:13}),a("span",{children:D}),
+$&&H?a("em",{children:$}):null]},D),"item"),U=[...zS(e,t,o,_),t.state==="changed"&&t.webExport?_("play","Play last build",()=>p(t.id)):null,E?_("desktop-download","Install on Chromatic",()=>c(t),{disabled:!!P,
 why:P??void 0}):null,i?.outcome==="unknown"&&d?_("question","Check",()=>d(t)):null,xp(t)?_("link-external","Share",()=>A(!0)):null,R&&!z?_("comment-discussion","Open its chat",()=>Wt(e,t)):null,R&&!K&&
 m?_("sparkle",S?"Finish card":"Make cover art",()=>m(t)):null,t.projectRoot?_("folder-opened","Show in folder",()=>tn(e,t.projectRoot,"The game is on the computer running Hermes. Its folder path is co\
 pied.")):null,u?_("trash","Delete",()=>u(t),{disabled:r,why:r?"Busy":void 0}):null,a(Wr,{name:"games.cardMenu",props:{ctx:e,game:t,hardwareOn:l,item:_}},"more")].filter(Boolean);return f("div",{className:"\
 cs-split",ref:C,children:[a(Mt,{label:w.title,children:f("button",{className:`main ${w.tone??"solid"}`,disabled:r||b||w.disabled===!0,onClick:s(()=>{M(w.run)},"onClick"),type:"button",children:[!z||E?
-a(G,{name:w.icon,size:13}):null,w.label]})}),z&&a("button",{className:"secondary",disabled:r||b,onClick:s(()=>Wt(e,t),"onClick"),type:"button",children:"Edit"}),a("button",{ref:v,"aria-expanded":h,"ar\
-ia-haspopup":"menu","aria-label":`More for ${k}`,className:"caret secondary",disabled:r,onClick:s(()=>g(!h),"onClick"),type:"button",children:a(G,{name:"ellipsis",size:15})}),y&&a(yp,{ctx:e,game:t,open:y,
-setOpen:A,opener:v}),h&&!r?a("div",{"aria-label":`${k} actions`,className:"cs-gmenu",role:"menu",children:U}):null]})}s(US,"GameActions");function jS({layout:e}){let t=[...e?.problems??[],...e?.warnings??
-[]];return t.length?f("span",{className:`cs-gst ${e.problems?.length?"bad":"warn"}`,title:t.map(n=>n.message||n.path||n.code).join(`
+a(G,{name:w.icon,size:13}):null,w.label]})}),z&&!w.opensProject&&a("button",{className:"secondary",disabled:r||b,onClick:s(()=>Wt(e,t),"onClick"),type:"button",children:"Edit"}),a("button",{ref:v,"ari\
+a-expanded":h,"aria-haspopup":"menu","aria-label":`More for ${k}`,className:"caret secondary",disabled:r,onClick:s(()=>g(!h),"onClick"),type:"button",children:a(G,{name:"ellipsis",size:15})}),y&&a(yp,
+{ctx:e,game:t,open:y,setOpen:A,opener:v}),h&&!r?a("div",{"aria-label":`${k} actions`,className:"cs-gmenu",role:"menu",children:U}):null]})}s(US,"GameActions");function jS({layout:e}){let t=[...e?.problems??
+[],...e?.warnings??[]];return t.length?f("span",{className:`cs-gst ${e.problems?.length?"bad":"warn"}`,title:t.map(n=>n.message||n.path||n.code).join(`
 `),children:[a("i",{}),"Layout"]}):null}s(jS,"LayoutTag");function qS({folders:e}){return e?.length?f("span",{className:"cs-gst warn",title:e.join(`
 `),children:[a("i",{}),"Same id"]}):null}s(qS,"DuplicateTag");var WS={succeeded:"good",failed:"bad",refused:"bad",unknown:"bad"};function $S({game:e,job:t,deviceOp:n}){if(st(t))return f("span",{className:"\
 cs-gst change warn",children:[a("i",{}),ro(t)]});let r=ic(n),o=s((i,l)=>f("span",{className:`cs-gst change ${i}`,children:[a("i",{}),l]}),"tag");return Mn(n)?o("warn",r):n?.outcome==="unknown"?o("bad",
@@ -1646,21 +1646,21 @@ commit,mode:v,title:y.title,identity:y.id,...te?{holder:te.id,reviewedMode:!0}:{
 art");async function $e(){if(!pe||F)return n();if(st(Y))try{let ue=await Ke(mi,{action:"cancel",requestId:Y.id,game:Y.game});ue?.ok?n():K({message:dx(ue)})}catch(ue){K({message:Xe(ue,"cancel download")})}}
 s($e,"cancel");function Me(ue){se(),d(ue)}s(Me,"tab");function re(ue){se(),m(ue)}s(re,"change");function ye(){n(),Z?i(V.id):Wt(e,{id:V.id,source:!0})}s(ye,"finish");function Oe(){let ue=o.find(Pe=>Pe.
 id===V.id)??{...y,id:V.id};D(ue),Be({build:ue})}s(Oe,"build");let _e=S?.message||Y?.error?.error,Ge=/^(ssh:\/\/|[^/]+@)/.test(p.trim()),Ze=k&&E!==null&&E<100?"Importing "+E+"%":"Reading…";return a(ft,
-{open:!0,onOpenChange:ue=>{ue||n()},children:f(mt,{className:"cs-share cs-download",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",onCloseAutoFocus:ue=>{ue.preventDefault(),t.opener?.
-focus?.()},children:[a(dt,{children:a(ut,{children:ie})}),f("div",{className:"cs-share-body",children:[!fe&&!F&&f("div",{className:"dl-sources",children:[f("button",{disabled:pe,"aria-pressed":u,onClick:()=>Me(
-"local"),children:[a(G,{name:"folder-opened",size:16}),"Import from computer"]}),f("button",{disabled:pe,"aria-pressed":c==="github",onClick:()=>Me("github"),children:[a(G,{name:"github",size:16}),"Do\
-wnload from GitHub"]})]}),F?q?a(lx,{game:F,approval:q}):null:fe?a(ax,{answer:y,mode:v,result:V}):y?a(ix,{answer:y,mode:v,setMode:C,edit:se,account:h,busy:pe}):c!=="github"?k?null:a(Zb,{compact:!c,select:ue=>{
-d("local"),Be({selection:ue})}}):f("div",{className:"dl-link-entry",children:[a("h3",{children:"Game link"}),f("div",{className:"dl-origin",children:[a(G,{name:"link",size:15}),a("input",{"aria-label":"\
-Game link",placeholder:"https://github.com/owner/game",spellCheck:!1,value:p,onChange:ue=>re(ue.target.value),onKeyDown:ue=>{ue.key==="Enter"&&p.trim()&&!k&&Be()}}),p?a("button",{"aria-label":"Clear l\
-ink",onClick:()=>re(""),children:a(G,{name:"close",size:15})}):null]}),f("div",{className:"dl-yes dl-access",children:[a(G,{name:"shield",size:15}),Ge?"SSH":h?"@"+h:"No GitHub account access"]}),b?f("\
-div",{className:"cs-share-row",children:[a("span",{children:"GitHub account"}),a("div",{className:"dl-buttons",children:b.map(ue=>f("button",{className:"dl-browse",onClick:()=>Be({access:ue}),children:[
-"@",ue]},ue))})]}):null]}),k&&(u||F)?a("p",{role:"status",children:Ze}):null,oe&&!pe?a("p",{role:"status",children:ro(oe)}):null,_e?a("p",{role:"alert",children:_e}):null]}),f("div",{className:"cs-sha\
-re-actions",children:[a("button",{disabled:pe&&!st(Y),onClick:$e,children:fe?"Done":F?pe?"Close":"Not now":"Cancel"}),pe&&!F?a("button",{onClick:n,children:"Hide"}):null,F?a(ha,{icon:"tools",disabled:!q||
-pe,onClick:()=>De(),children:pe?"Building…":"Allow build"}):fe?f("div",{className:"dl-buttons",children:[Z?null:f("button",{onClick:Oe,children:[a(G,{name:"tools",size:15}),"Build ROM"]}),a(ha,{icon:Z?
-"play":"folder-opened",onClick:ye,children:Z?"Play":"Open project"})]}):T?a(ha,{icon:"refresh",onClick:()=>u?se():Be(),children:u?"Choose again":"Preview again"}):y?a(ha,{icon:"cloud-download",disabled:le||
-xe||!y.modes[v]?.ok,onClick:()=>De(),children:pe?ro(Y):Ue}):c==="github"?f("div",{className:"dl-buttons",children:[S?.code==="GITHUB_ACCESS"?a("button",{onClick:()=>Be({chooseAccount:!0}),children:"Us\
-e GitHub account"}):null,a(ha,{icon:"arrow-right",disabled:k||!p.trim(),onClick:()=>Be(),children:k?Ze:"Preview"})]}):null]}),y?.conflict?a(tx,{conflict:y.conflict,mode:R?v:null,onChoose:De,onClose:()=>z(
-!1)}):null]})})}s(ux,"DownloadDialog");var lE=[["keep_mine","Keep mine"],["take_theirs","Take theirs"],["keep_both","Keep both"]];function cE(e,t,n){let r=t.expect?.baseline??{},o=e?oo(n,e):null;return!e||st(o)&&o.id!==t.id||e.install?.commit!==
+{open:!0,onOpenChange:ue=>{ue||n()},children:f(mt,{className:"cs-share cs-download",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",onCloseAutoFocus:ue=>{t.opener?.isConnected&&(ue.
+preventDefault(),t.opener.focus())},children:[a(dt,{children:a(ut,{children:ie})}),f("div",{className:"cs-share-body",children:[!fe&&!F&&f("div",{className:"dl-sources",children:[f("button",{disabled:pe,
+"aria-pressed":u,onClick:()=>Me("local"),children:[a(G,{name:"folder-opened",size:16}),"Import from computer"]}),f("button",{disabled:pe,"aria-pressed":c==="github",onClick:()=>Me("github"),children:[
+a(G,{name:"github",size:16}),"Download from GitHub"]})]}),F?q?a(lx,{game:F,approval:q}):null:fe?a(ax,{answer:y,mode:v,result:V}):y?a(ix,{answer:y,mode:v,setMode:C,edit:se,account:h,busy:pe}):c!=="gith\
+ub"?k?null:a(Zb,{compact:!c,select:ue=>{d("local"),Be({selection:ue})}}):f("div",{className:"dl-link-entry",children:[a("h3",{children:"Game link"}),f("div",{className:"dl-origin",children:[a(G,{name:"\
+link",size:15}),a("input",{"aria-label":"Game link",placeholder:"https://github.com/owner/game",spellCheck:!1,value:p,onChange:ue=>re(ue.target.value),onKeyDown:ue=>{ue.key==="Enter"&&p.trim()&&!k&&Be()}}),
+p?a("button",{"aria-label":"Clear link",onClick:()=>re(""),children:a(G,{name:"close",size:15})}):null]}),f("div",{className:"dl-yes dl-access",children:[a(G,{name:"shield",size:15}),Ge?"SSH":h?"@"+h:
+"No GitHub account access"]}),b?f("div",{className:"cs-share-row",children:[a("span",{children:"GitHub account"}),a("div",{className:"dl-buttons",children:b.map(ue=>f("button",{className:"dl-browse",onClick:()=>Be(
+{access:ue}),children:["@",ue]},ue))})]}):null]}),k&&(u||F)?a("p",{role:"status",children:Ze}):null,oe&&!pe?a("p",{role:"status",children:ro(oe)}):null,_e?a("p",{role:"alert",children:_e}):null]}),f("\
+div",{className:"cs-share-actions",children:[a("button",{disabled:pe&&!st(Y),onClick:$e,children:fe?"Done":F?pe?"Close":"Not now":"Cancel"}),pe&&!F?a("button",{onClick:n,children:"Hide"}):null,F?a(ha,
+{icon:"tools",disabled:!q||pe,onClick:()=>De(),children:pe?"Building…":"Allow build"}):fe?f("div",{className:"dl-buttons",children:[Z?null:f("button",{onClick:Oe,children:[a(G,{name:"tools",size:15}),
+"Build ROM"]}),a(ha,{icon:Z?"play":"folder-opened",onClick:ye,children:Z?"Play":"Open project"})]}):T?a(ha,{icon:"refresh",onClick:()=>u?se():Be(),children:u?"Choose again":"Preview again"}):y?a(ha,{icon:"\
+cloud-download",disabled:le||xe||!y.modes[v]?.ok,onClick:()=>De(),children:pe?ro(Y):Ue}):c==="github"?f("div",{className:"dl-buttons",children:[S?.code==="GITHUB_ACCESS"?a("button",{onClick:()=>Be({chooseAccount:!0}),
+children:"Use GitHub account"}):null,a(ha,{icon:"arrow-right",disabled:k||!p.trim(),onClick:()=>Be(),children:k?Ze:"Preview"})]}):null]}),y?.conflict?a(tx,{conflict:y.conflict,mode:R?v:null,onChoose:De,
+onClose:()=>z(!1)}):null]})})}s(ux,"DownloadDialog");var lE=[["keep_mine","Keep mine"],["take_theirs","Take theirs"],["keep_both","Keep both"]];function cE(e,t,n){let r=t.expect?.baseline??{},o=e?oo(n,e):null;return!e||st(o)&&o.id!==t.id||e.install?.commit!==
 r.commit||e.install?.mode!==r.mode}s(cE,"changedSince");function dE(e){return e?.removeSource?"Go back to Game only and remove source?":e?.removeRom?"Go back to Source without a ROM?":e?.mode==="game"?
 "Replace your source with Game only?":"You edited this game"}s(dE,"choiceTitle");function px({ctx:e,jobs:t,games:n}){let r=qn(e),o=Object.values(t).find(d=>d.state==="needsChoice"&&r[d.id])??null,i=o?
 n.find(d=>d.id===o.game)??null:null,l=o?cE(i,o,t):!1;I(()=>{o&&l&&no(e,o.id)},[o?.id,l]);let c=s(async d=>{let u=r[o.id];if(no(e,o.id),d==="keep_mine"||!u)return;let p=await ln(e,u.method,{...u.params,
@@ -1752,8 +1752,8 @@ sk Hermes and notes): { game, prompt }. Emitted by openGameChat (core/chat-inser
 conversation when it has none. Never for a game without its source, which has no chat.","games.removed":"A delete removed a game, its ROM or its source, or an install overwrote a game: { id, part ('ev\
 erything', 'game' or 'source'), deleted (the chat ids it deleted), left (the game left the library: a whole delete that finished) }. The Studio reads the library again whichever page is shown, Build l\
 ets go of the deleted chats, and the emulator tab beside the chat reads the game again (gone: it closes; no ROM: its player unloads). A delete that failed part way tells what it moved too."},slots:{"g\
-ames.cardMenu":"Extra items at the end of a game's arrow menu on the shelf. Props: { ctx, game, hardwareOn, item(icon, label, run, { disabled, why }) }; return item(...) for a menu button. icon is a C\
-odicon name, e.g. 'folder-opened', 'copy'."},contributes:{"build.gameActions":[Bb],"emulator.barActions":[hx]}};var xE=s(e=>e.conflict||e.review==="changes"||e.checks==="failed","attention"),wx=s(e=>new Date(e).toLocaleString(),"date"),Rp=s((e,t)=>e+" "+t+(e===1?"":"s"),"count"),yE={pr:"Open pull request",patch:"\
+ames.cardMenu":"Extra items at the end of a game's More menu on the shelf. Props: { ctx, game, hardwareOn, item(icon, label, run, { disabled, why }) }; return item(...) for a menu button. icon is a Co\
+dicon name, e.g. 'folder-opened', 'copy'."},contributes:{"build.gameActions":[Bb],"emulator.barActions":[hx]}};var xE=s(e=>e.conflict||e.review==="changes"||e.checks==="failed","attention"),wx=s(e=>new Date(e).toLocaleString(),"date"),Rp=s((e,t)=>e+" "+t+(e===1?"":"s"),"count"),yE={pr:"Open pull request",patch:"\
 Export patch",build:"Allow build",recover:"Resume submission",retire:"Stop local recovery",adopt:"Use GitHub revision",sync:"Update game"};function vx({files:e=[],commits:t}){let n=s(r=>e.reduce((o,i)=>o+
 (i[r]||0),0),"total");return e.length?f("details",{className:"cs-pr-files",children:[f("summary",{children:[t?Rp(t,"commit")+" · ":"",Rp(e.length,"file"),e.some(r=>r.added||r.removed)?f(Je,{children:[
 "　",f("b",{children:["+",n("added")]})," ",f("i",{children:["−",n("removed")]})]}):null]}),e.map(r=>f("div",{children:[r.path," · ",r.change," ",r.added!=null?"+"+r.added+" −"+r.removed:""]},r.

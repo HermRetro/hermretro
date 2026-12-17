@@ -13,7 +13,7 @@ Build, or on the page the user last chose (a remembered page that no longer exis
 | Page | Design (details below) |
 |---|---|
 | Build | Game conversations and New Game |
-| Games | **Shelf**, layout "A1 · split Play" |
+| Games | **Shelf** with cartridge actions and a More menu |
 | Emulator | ModRetro's **real player**, always: the game picked on the Games page, else the demo cartridge |
 
 At its end, the header shows an update chip (`page/areas/update/`) only
@@ -61,7 +61,7 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 
 - **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` answer arrives; until then, or when it fails, only the label is drawn.
 - Under each (rows line up across the shelf): title (the card's); one line of tagline (failed: the build error in red; none: "No description yet"; description and genres in its tooltip); a status line (coloured dot + Ready / Changed / Build failed / Not built, then "built … ago"; size in its tooltip); a row of actions.
-- The main action is Play (→ Emulator page), Rebuild when changed since the last build (build prompt into its chat, not sent), Fix in chat when failed, Build when never built. Edit opens an editable My games cartridge on Build.
+- The main action is Play (→ Emulator page), Rebuild when changed since the last build (build prompt into its chat, not sent), Fix in chat when failed, Build when never built. Edit opens an editable My games cartridge on Build. On an unbuilt remix, Edit is the main action and Build ROM stays in More.
 - More opens a menu with Share for your own games (a game-only ZIP by default for playable builds), Play last build (changed only), Install on Chromatic ([Install](player.md#install); disabled with the reason), Check (an install whose outcome is unknown), Open its chat for downloaded source, Make cover art / Finish card (incomplete card only), Show in folder, Delete.
 - A game's chat is always its Build conversation: every action that opens one (Edit, Open its chat, Fix in chat, Build, Rebuild, the player's Ask Hermes, annotations and Build it in chat) calls `openGameChat` (`page/core/chat-insert.js`), which opens the game on Build with any prompt in its message box, not sent. A game without a Build conversation gets a blank one, bound by its first message; no Hermes chat is ever opened for a game. From the emulator tab beside the chat the hermretro page opens on Build.
 - A downloaded game without its source (`source` false) has no chat: none of those actions shows for it, on the card, in the players (Ask Hermes, annotate, the stage's Build it in chat) or on Build (it is left out of Build's games; a selection of it falls back to New game). Nor do they for a game whose `source` is not known yet (`chatless` in `page/core/chat-insert.js`: a tab beside the chat before its status). The demo cartridge keeps its Ask Hermes.

@@ -17,7 +17,7 @@ When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageV
 `games.css.js`) for an image that shows the title screen. Build's New Game shelf uses the same button through
 `Cartridge`.
 
-**Edit** opens an editable My games cartridge on Build. Its menu includes Share, also available directly
+**Edit** opens an editable My games cartridge on Build. Eligible games have Share in More, also available directly
 on Build. Share defaults to a game-only ZIP for a playable build and a source folder otherwise.
 
 **Add game** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
@@ -48,7 +48,7 @@ job or installed version changes. `install/use-updates.js` asks `game_check_upda
 downloaded game's card (`game-card.js`): the tag (`Installing…`, `Updating…`, `Going back…`, else `Update available:
 0.0.1 → 0.0.2`, plain when a version is unknown or the same) and the menu rows `Update` (`install.update.available`),
 `Go back to <version>` or `Go back` (`install.previous`) and `Reinstall` (`install.repair`); while the game's job runs
-(`game.job`, or the page's fresher record of it) its split control, menu and cartridge are disabled. All of these RPCs
+(`game.job`, or the page's fresher record of it) its action row, menu and cartridge are disabled. All of these RPCs
 go to the hermretro profile only (`callStudioOnly`); the shelf stays on `callStudio`.
 
 **Install on Chromatic** (`device/`): `device_install prepare` checks the game and reports the needed setup without USB.
@@ -86,7 +86,7 @@ reads the game again). The Games page navigates to the selected game or to the N
 `games.removed` for the plugin's whole life (`listens`): the Chromatic writes' status is read under a new key, so a game
 installed again into the deleted one's folder shows none of the deleted copy's install (`device/use-device-ops.js`).
 
-**Slots:** declares `games.cardMenu`: extra items at the end of a game's arrow menu, props
+**Slots:** declares `games.cardMenu`: extra items at the end of a game's More menu, props
 `{ ctx, game, hardwareOn, item(icon, label, run, { disabled, why }) }` (return `item(...)`; starts empty).
 Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in the Emulator page's bar).
 
@@ -95,7 +95,7 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 **Uses from other pages:** none.
 
 **Tests:** Downloaded in `tests/page/pages/games/page-games-install.test.mjs` (every state with its labels, late preview replies,
-jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, arrow menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login);
+jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, More menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login);
 `tests/page/app/registry.test.mjs` (its events), `tests/page/core/slots.test.mjs` (the props `games.cardMenu` passes), and
 `tests/page/pages/emulator/page-emulator.test.mjs` with `tests/page/pages/emulator/page-emulator-panels.test.mjs` (Install in each emulator bar and chatless players).
 

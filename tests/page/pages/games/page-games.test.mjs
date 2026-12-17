@@ -264,7 +264,7 @@ await runScenarios([
       const INSTALL = { source: 'https://github.com/someone/game', ref: 'main', commit: 'c'.repeat(40), edited: false, repair: false, previous: null,
         update: { available: false, version: '0.1.0', remoteVersion: null } }
       const MINE = game('aaa111aaa111', 'Mine', { session: { storedId: 'st-mine', thisProfile: true, exists: true } })
-      const REMIX = game('bbb222bbb222', 'Remix')
+      const REMIX = game('bbb222bbb222', 'Remix', { imported: true })
       const ALONE = game('ccc333ccc333', 'Alone', { section: 'downloaded', source: false, install: { ...INSTALL, mode: 'game' } })
       const BOTH = game('ddd444ddd444', 'Both', { section: 'downloaded', install: { ...INSTALL, mode: 'game+source' } })
       const flashing = (fields = {}) => ({ requestId: 'hermretro-page-1', game: ALONE.id, title: 'Alone', phase: 'admitted', outcome: null, stage: 'write', ...fields })
@@ -295,6 +295,15 @@ await runScenarios([
         assert.deepEqual(titles('Downloaded'), ['Alone', 'Both'])
       })
 
+      const remix = await rows('Remix')
+      await closeMenu()
+      check('a playable remix has Play and Edit without sharing imported source', () => {
+        const actions = cardOf('Remix').querySelector('.cs-split')
+        assert.equal(actions.querySelector('.main').textContent, 'Play')
+        assert.equal(actions.querySelector('.secondary').textContent, 'Edit')
+        assert.ok(!remix.includes('Share') && !remix.includes('Open its chat'))
+      })
+
       const alone = await rows('Alone')
       await closeMenu()
       const both = await rows('Both')
@@ -306,8 +315,17 @@ await runScenarios([
         assert.ok(both.includes('Open its chat') && both.includes('Make cover art'))
       })
 
-      scenario.games = library([MINE, REMIX, { ...ALONE, state: 'unbuilt', rom: null, webExport: false }, BOTH])
+      const unbuilt = { state: 'unbuilt', rom: null, webExport: false }
+      scenario.games = library([MINE, { ...REMIX, ...unbuilt }, { ...ALONE, ...unbuilt }, BOTH])
       await shelf.rerender()
+      const unbuiltMenu = await rows('Remix')
+      await closeMenu()
+      check('an unbuilt remix opens the project once and keeps the approved build flow', () => {
+        const actions = cardOf('Remix').querySelector('.cs-split')
+        assert.equal(actions.querySelector('.main').textContent, 'Edit')
+        assert.ok(!actions.querySelector('.secondary:not(.caret)'))
+        assert.ok(unbuiltMenu.includes('Build ROM') && !unbuiltMenu.includes('Open its chat'))
+      })
       check('with no ROM, a game without its source offers no Build in chat', () => {
         const main = cardOf('Alone').querySelector('.cs-split .main')
         assert.equal(main.textContent, 'Play')

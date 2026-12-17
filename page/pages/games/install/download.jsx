@@ -180,7 +180,11 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
   const waiting = reading && progress !== null && progress < 100 ? 'Importing ' + progress + '%' : 'Reading…'
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="cs-share cs-download" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay"
-      onCloseAutoFocus={event => { event.preventDefault(); initial.opener?.focus?.() }}>
+      onCloseAutoFocus={event => {
+        if (!initial.opener?.isConnected) return
+        event.preventDefault()
+        initial.opener.focus()
+      }}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>

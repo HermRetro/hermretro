@@ -16,7 +16,7 @@
     "wait Play Tinker Shop",
     "wait Play Lantern Reef",
     "wait Play Comet Drift",
-    "wait More for Moss Courier"
+    "wait Not built"
   ],
   "scripts": [
     {

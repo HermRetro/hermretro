@@ -35,7 +35,7 @@ function primaryAction(ctx, game, onPlay) {
   }
 
   if ((game.install || game.imported) && game.state === 'unbuilt') {
-    return { icon: 'folder-opened', label: 'Open project', title: 'Open project', run: () => openGameChat(ctx, game) }
+    return { icon: 'folder-opened', opensProject: true, label: game.install ? 'Open project' : 'Edit', title: 'Open project', run: () => openGameChat(ctx, game) }
   }
 
   if (game.state === 'unbuilt') {
@@ -87,7 +87,7 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
   const cover = image?.cover ?? game.cover
   const complete = card?.complete && (game.imageVersion ? cover : true)
   const chat = !chatless(game)
-  const edit = chat && !game.install && !game.imported
+  const edit = chat && game.section !== 'downloaded'
   const blocked = installBlocked(game, { busy })
 
   useEffect(() => {
@@ -176,7 +176,7 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
           children: [!edit || built ? jsx(Codicon, { name: action.icon, size: 13 }) : null, action.label]
         })
       }),
-      edit && jsx('button', {
+      edit && !action.opensProject && jsx('button', {
         className: 'secondary',
         disabled: busy || pending,
         onClick: () => openGameChat(ctx, game),
