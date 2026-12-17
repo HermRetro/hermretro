@@ -177,10 +177,6 @@ await runScenarios([
 
       const doc = dom.window.document
       const card = title => [...doc.querySelectorAll('.cs-gcard')].find(node => node.textContent.includes(title))
-      const menu = async title => {
-        await act(async () => { card(title).querySelector('.cs-split .caret').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
-        return card(title).querySelector('.cs-gmenu')
-      }
       const onBuild = title => {
         assert.equal(currentTab(), 'Build')
         assert.equal(doc.querySelector('.cs-b-sw h2')?.textContent, title)
@@ -189,9 +185,9 @@ await runScenarios([
       const composer = () => doc.querySelector('textarea[aria-label="Message Hermes"]')?.value ?? ''
 
       scenario.calls.length = 0
-      await click('Open its chat', await menu('Comet Drift'))
+      await click('Edit', card('Comet Drift'))
       await settle()
-      check("Open its chat opens the game's Build conversation on Build, not the chat that last touched it", () => {
+      check("Edit opens the game's Build conversation on Build, not the chat that last touched it", () => {
         onBuild('Comet Drift')
         assert.equal(scenario.storage.buildSelected, games[0].id)
       })
@@ -210,12 +206,7 @@ await runScenarios([
 
       await tab('Games')
       scenario.calls.length = 0
-      const aceMenu = await menu('Ace Arena')
-      check('Open its chat is offered for a game with no chat yet', () => {
-        const item = [...aceMenu.querySelectorAll('button')].find(node => /Open its chat/.test(node.textContent))
-        assert.equal(item.disabled, false)
-      })
-      await click('Open its chat', aceMenu)
+      await click('Edit', card('Ace Arena'))
       await settle()
       check('a game with no Build conversation opens a blank one on Build, bound by its first message', () => {
         onBuild('Ace Arena')
@@ -224,7 +215,7 @@ await runScenarios([
 
       await tab('Games')
       scenario.calls.length = 0
-      await click('Build in chat', card('Ace Arena'))
+      await click('Build', card('Ace Arena'))
       await settle()
       check('a prompt for a game with no Build conversation waits in the blank one, never a new Hermes chat', () => {
         onBuild('Ace Arena')

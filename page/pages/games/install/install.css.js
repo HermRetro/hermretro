@@ -32,6 +32,9 @@ export const INSTALL_CSS = `
 .cs-download .dl-fs{font:12px/1.3 ${MONO};padding:5px 0;gap:9px;}
 .cs-download .dl-fs span:first-of-type{flex:1;}
 .cs-download .dl-fs:last-of-type{margin-bottom:16px}
+.cs-download .dl-sources { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+.cs-download .dl-sources button { display:flex; align-items:center; justify-content:center; flex:1 1 185px; gap:7px; min-height:42px; border-radius:6px; border:1px solid var(--ui-stroke-secondary); background:var(--ui-bg-editor); color:var(--ui-text-primary); font-size:13px; cursor:pointer; }
+.cs-download .dl-sources button[aria-pressed=true], .cs-download .dl-sources button:hover { border-color:var(--ui-accent); }
 .cs-download .dl-drop{border:1px dashed color-mix(in srgb,var(--ui-accent) 75%,transparent);background:color-mix(in srgb,var(--ui-accent) 5%,transparent);display:grid;justify-items:center;gap:13px;padding:36px 16px;margin:24px 0;}
 .cs-download .dl-drop h3{margin:4px 0 0;font-size:24px;}
 .cs-download .dl-drop .dl-buttons{margin-top:10px;}

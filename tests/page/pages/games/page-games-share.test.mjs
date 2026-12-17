@@ -5,6 +5,39 @@ import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-games-share-unchecked',
+    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
+      buildScenario()
+      scenario.storage.page = 'games'
+      const game = { ...libraryGames(Math.round(Date.now()/1000))[0], state: 'unchecked' }
+      scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
+      scenario.gameJobs = answered({ ok: true, jobs: [] })
+      const reviews = []
+      scenario.byMethod['plugin.hermretro.game_share'] = ({ mode, format }) => {
+        reviews.push([mode, format])
+        const blocking = mode === 'game' ? [{ code: 'ROM_OLD', message: 'Build again.' }] : []
+        return { ok: !blocking.length, review: blocking.length ? null : 'pinned', blocking, rom: null, manifest: [], warnings: [] }
+      }
+      await mount(page)
+      await settle()
+      const doc = dom.window.document
+      await act(async () => doc.querySelector('.cs-gcard .caret').click())
+      await click('Share', doc.querySelector('.cs-gmenu'))
+      await settle()
+      const panel = doc.querySelector('.cs-share')
+      check('a stale ROM falls back to a source folder', () => {
+        assert.deepEqual(reviews, [['game', 'zip'], ['source', 'folder']])
+        assert.match(panel.textContent, /Export folder/)
+      })
+      await click('Game only', panel)
+      await settle()
+      check('an explicit choice stays selected and shows the build problem', () => {
+        assert.equal(reviews.length, 3)
+        assert.match(panel.textContent, /Build again/)
+      })
+    }
+  },
+  {
     name: 'page-games-share',
     body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle, typeInto }) => {
       buildScenario()
@@ -50,9 +83,19 @@ await runScenarios([
       await settle()
       const doc = dom.window.document
       const panel = () => doc.querySelector('.cs-share')
-      await click('Share',doc.querySelector('.cs-gcard'))
+      await act(async () => doc.querySelector('.cs-gcard .caret').click())
+      await click('Share', doc.querySelector('.cs-gmenu'))
       await settle()
-      check('Share opens offline in Source mode and makes no GitHub call',()=>{
+      check('a playable game opens with a game-only ZIP and makes no GitHub call', () => {
+        assert.deepEqual(calls, ['review'])
+        assert.equal(panel().querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Game only')
+        assert.match(panel().textContent, /Export ZIP/)
+      })
+      await click('Source', panel())
+      calls.length = 0
+      await click('Folder', panel())
+      await settle()
+      check('source folders are still available offline',()=>{
         assert.deepEqual(calls,['review'])
         assert.equal(panel().querySelector('h2').textContent, 'Share game')
         assert.match(panel().textContent, /No GitHub access/)
@@ -156,7 +199,8 @@ await runScenarios([
         assert.match(panel().textContent,/Open on GitHub/)
       })
       await click('Done', panel())
-      await click('Share', doc.querySelector('.cs-gcard'))
+      await act(async () => doc.querySelector('.cs-gcard .caret').click())
+      await click('Share', doc.querySelector('.cs-gmenu'))
       await settle()
       await click('GitHub', panel())
       await settle()
@@ -224,7 +268,8 @@ await runScenarios([
       await mount(page)
       await settle()
       const doc = dom.window.document
-      await click('Share', doc.querySelector('.cs-gcard'))
+      await act(async () => doc.querySelector('.cs-gcard .caret').click())
+      await click('Share', doc.querySelector('.cs-gmenu'))
       await settle()
       const panel = doc.querySelector('.cs-share')
       await click('GitHub', panel)

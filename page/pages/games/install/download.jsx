@@ -24,7 +24,11 @@ function Primary({ icon, children, ...props }) {
 }
 
 export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onReview }) {
-  const [local, setLocal] = useState(Boolean(initial.game?.install?.local && !initial.build))
+  const [originTab, setOriginTab] = useState(() => {
+    if (initial.drop || initial.game?.install?.local) return 'local'
+    return initial.game ? 'github' : null
+  })
+  const local = originTab === 'local'
   const [link, setLink] = useState(() => origin(initial.game))
   const [account, setAccount] = useState(null)
   const [accounts, setAccounts] = useState(null)
@@ -55,7 +59,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
   const label = repairing ? 'Restore ROM' : installed ? 'Installed' : same?.mode === mode ? 'Update' : action + (mode === SOURCE ? ' source' : ' game')
   const ready = result && !building
   const playable = result?.playable === true
-  const title = building ? 'Allow build?' : ready ? (playable ? 'Game' : 'Source') + (local ? ' imported' : ' downloaded') : 'Download game'
+  const title = building ? 'Allow build?' : ready ? (playable ? 'Game' : 'Source') + (local ? ' imported' : ' downloaded') : initial.game ? 'Download game' : 'Add game'
 
   function reset() {
     current.current++
@@ -108,6 +112,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
 
   useEffect(() => {
     if (initial.build) void preview({ build: initial.game })
+    else if (initial.drop) void preview({ selection: initial.drop() })
     else if (link) void preview()
     return () => { current.current++ }
   }, [])
@@ -150,7 +155,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
 
   function tab(next) {
     reset()
-    setLocal(next)
+    setOriginTab(next)
   }
 
   function change(value) {
@@ -175,19 +180,26 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
   const waiting = reading && progress !== null && progress < 100 ? 'Importing ' + progress + '%' : 'Reading…'
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="cs-share cs-download" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay"
-      onCloseAutoFocus={event => { event.preventDefault(); initial.opener?.focus?.() }}>
+      onCloseAutoFocus={event => {
+        if (!initial.opener?.isConnected) return
+        event.preventDefault()
+        initial.opener.focus()
+      }}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        {!ready && !building ? <div className="cs-share-options">
-          <button disabled={busy} aria-pressed={!local} onClick={() => tab(false)}><Codicon name="github" size={16}/>GitHub</button>
-          <button disabled={busy} aria-pressed={local} onClick={() => tab(true)}><Codicon name="folder-opened" size={16}/>Import</button>
-        </div> : null}
       </DialogHeader>
       <div className="cs-share-body">
+        {!ready && !building && <div className="dl-sources">
+          <button disabled={busy} aria-pressed={local} onClick={() => tab('local')}><Codicon name="folder-opened" size={16}/>Import from computer</button>
+          <button disabled={busy} aria-pressed={originTab === 'github'} onClick={() => tab('github')}><Codicon name="github" size={16}/>Download from GitHub</button>
+        </div>}
         {building ? approval ? <BuildDetails game={building} approval={approval}/> : null :
           ready ? <Ready answer={answer} mode={mode} result={result}/> :
           answer ? <PackageDetails answer={answer} mode={mode} setMode={setMode} edit={reset} account={account} busy={busy}/> :
-          local ? reading ? null : <Import select={selection => preview({ selection })}/> :
+          originTab !== 'github' ? reading ? null : <Import compact={!originTab} select={selection => {
+            setOriginTab('local')
+            void preview({ selection })
+          }}/> :
           <div className="dl-link-entry">
             <h3>Game link</h3>
             <div className="dl-origin">
@@ -218,7 +230,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
           answer ? <Primary icon="cloud-download" disabled={blocked || installed || !answer.modes[mode]?.ok} onClick={() => start()}>
             {busy ? jobLabel(job) : label}
           </Primary> :
-          !local ? <div className="dl-buttons">
+          originTab === 'github' ? <div className="dl-buttons">
             {error?.code === 'GITHUB_ACCESS' ? <button onClick={() => preview({ chooseAccount: true })}>Use GitHub account</button> : null}
             <Primary icon="arrow-right" disabled={reading || !link.trim()} onClick={() => preview()}>{reading ? waiting : 'Preview'}</Primary>
           </div> : null}
