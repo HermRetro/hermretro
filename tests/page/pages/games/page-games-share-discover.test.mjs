@@ -11,7 +11,7 @@ const local = {
     { name: 'Emulator', status: 'warning', message: 'Check playability manually.' }]
 }
 
-async function openShare(h, previous = null, { discover = true, build = false } = {}) {
+async function openShare(h, previous = null, { discover = true, build = false, status = submitted } = {}) {
   const { act, answered, buildScenario, click, dom, mount, page, scenario, settle } = h
   const game = libraryGames(1000)[0]
   buildScenario({ selected: game.id })
@@ -20,7 +20,7 @@ async function openShare(h, previous = null, { discover = true, build = false } 
   scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
   const calls = []
-  const responses = { discoverCheck: local, discoverStatus: submitted, discoverSubmit: submitted,
+  const responses = { discoverCheck: local, discoverStatus: status, discoverSubmit: submitted,
     discoverGallery: { ok: true, commit: published.commit, listing, screenshots: ['AA=='] },
     discoverWithdraw: { ok: true, status: 'withdrawn', number: 42 } }
   scenario.byMethod['plugin.hermretro.game_share_setup'] = () => ({ ok: true, git: true, gh: true, accounts: ['ada'] })
@@ -299,22 +299,21 @@ await runScenarios([
     name: 'page-discover-replaced-release',
     body: async h => {
       const { check, typeInto } = h
-      const { find, calls, press, responses, primary, rights, shot } = await openShare(h, { ...published, gallery: false })
-      responses.discoverStatus = { ok: true, number: 42, status: 'changesRequested', feedback: 'Fix the title.' }
-      await press('Refresh')
+      const status = { ok: true, number: 42, status: 'changesRequested', feedback: 'Fix the title.' }
+      const { find, calls, press, responses, primary, rights, shot } = await openShare(h, { ...published, gallery: false }, { status })
       await press('Edit listing')
       await typeInto(find('textarea'), 'An update')
       await typeInto(find('[aria-label=Changelog]'), 'New description')
       await rights()
       check('a change request after an ordinary release requires an explicit selection', () => {
         assert.ok(!calls.some(call => call.action === 'discoverGallery'))
-        assert.equal(find('.cs-share-shots [aria-pressed=true]'), null)
+        assert.ok(!find('.cs-share-shots [aria-pressed=true]'), 'no screenshot is preselected')
         assert.equal(primary().disabled, true)
       })
       responses.discoverStatus = { ok: true, status: 'none' }
       await press('Refresh')
       check('a merged submission without a current gallery also requires a selection', () => {
-        assert.equal(find('.cs-share-shots [aria-pressed=true]'), null)
+        assert.ok(!find('.cs-share-shots [aria-pressed=true]'), 'no screenshot is preselected')
         assert.equal(primary().disabled, true)
       })
       await shot(3)
@@ -401,7 +400,7 @@ await runScenarios([
       await rights()
       check('missing images cannot silently default to the first capture', () => {
         assert.equal(primary().disabled, true)
-        assert.equal(find('.cs-share-shots [aria-pressed=true]'), null)
+        assert.ok(!find('.cs-share-shots [aria-pressed=true]'), 'no screenshot is preselected')
       })
       responses.discoverGallery = { ok: true, commit: 'b'.repeat(40), screenshots: ['Bg=='] }
       await press('Retry screenshots')
