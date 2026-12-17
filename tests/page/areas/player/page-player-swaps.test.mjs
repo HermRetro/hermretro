@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { runScenarios } from '../../harness.mjs'
 
-const activePlayer = async ({ act, answered, buildScenario, check, click, dom, emit, frameAnswersWait, intervals, render, scenario, tab, until }) => {
+const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, dom, emit, frameAnswersWait, intervals, plugin, render, scenario, tab, until }) => {
   buildScenario()
   frameAnswersWait()
   const doc = dom.window.document
@@ -104,6 +104,11 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, dom, e
     assert.equal(starts.at(-1).job.kind, 'go_back')
     assert.equal(count('resume'), 2)
     assert.ok(frame() === updated)
+  })
+  await act(async () => plugin.register({ ...ctx, registerMany: () => {} }))
+  check('registering again during a choice leaves the player available', () => {
+    assert.ok(frame() === updated)
+    assert.equal(intervals.filter(timer => timer.ms === 2_000).length, 0)
   })
   await click('Keep both', doc.querySelector('.cs-dl-choice'))
   assert.equal(starts.length, 3)

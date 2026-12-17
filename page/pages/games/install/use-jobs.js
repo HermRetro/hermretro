@@ -30,6 +30,8 @@ export function watchJobs(ctx) {
   // An update survives a Desktop restart. Block a cold open until the gateway reconciles it,
   // including when no page observing the Games list is mounted.
   for (const [requestId, job] of Object.entries(ctx.storage.get(STARTED, {}) ?? {})) {
+    const known = JOBS.get()[requestId]
+    if (known && !running(known)) continue
     const id = swapTarget(job?.method, job?.params ?? {})
     if (id && restoreSwap(id, requestId)) followSwap(ctx, id, requestId)
   }
