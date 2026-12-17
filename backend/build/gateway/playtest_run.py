@@ -298,8 +298,19 @@ def _kept(entry: dict, bindings: dict, rom_sha256: str, ran_at: int) -> dict:
     }
     if "symbols" in binding["expect"] and isinstance(entry["observed"], dict):
         kept["noiSha256"] = entry["observed"].get("noiSha256")
-    if (entry["replay"] or {}).get("coverage"):
-        kept["coverage"] = entry["replay"]["coverage"]
+    replay = entry["replay"] or {}
+    # A frame or route failure stands independently of the C symbol table.
+    if (
+        "symbols" in binding["expect"]
+        and entry["result"] == "failed"
+        and (
+            (binding["expect"]["frames"] == "match" and replay.get("status") == "diverged")
+            or replay.get("replayedActions") != replay.get("toActionIndex")
+        )
+    ):
+        kept["replayFailed"] = True
+    if replay.get("coverage"):
+        kept["coverage"] = replay["coverage"]
     if entry["evidence"].get("recordingPath"):
         kept["recordingPath"] = entry["evidence"]["recordingPath"]
     return kept

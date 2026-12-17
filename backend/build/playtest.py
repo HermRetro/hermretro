@@ -143,6 +143,7 @@ def current(root: Path, plan: plan_checks.Plan, state: dict, rom_sha256: str | N
             and (
                 "symbols" not in binding.get("expect", {})
                 or result["result"] == "error"
+                or (result["result"] == "failed" and result.get("replayFailed") is True)
                 or (rom_sha256, result.get("noiSha256")) == symbols
             )
         ):

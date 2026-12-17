@@ -88,12 +88,14 @@ State (`.hermretro/playtest.json`, under the game folder's lock, read once per c
 ```
 { version: 1, bindings: { <CHECK KEY>: BINDING /* recording relative to the project */ },
   results: { <CHECK KEY>: { id, result, ranAt, romSha256, revision, check, problems[] (≤4), notes[] (≤4),
-                            coverage?, recordingPath? /* F1's recorded replay */ } } }
+                            coverage?, noiSha256?, replayFailed?, recordingPath? /* F1's recorded replay */ } } }
 ```
 
-Check keys are `plan_checks.check_key` (upper case). A result stands (`playtest.current(plan, state, rom)`) only while
+Check keys are `plan_checks.check_key` (upper case). A result stands (`playtest.current(root, plan, state, rom)`) only while
 its `romSha256` is the game's ROM, its `revision` its check's binding's and its `check` the binding's and the plan's
-digest of the check's words. C symbol passes also require the same verified symbol table digest.
+digest of the check's words. For C byte comparisons, a pass or failure requires the same verified symbol table
+digest (`noiSha256`). A required frame mismatch or incomplete replay (`replayFailed`) still counts as a failure
+when the symbols cannot be read or their table changes.
 A missing or unreadable C assertion blocks a passed report even with a recording. First builds
 require every bound check to run and all state assertions to pass. The following recording
 exceptions apply only to eligible errors. A run of some checks leaves the others' results. `chromatic_build_report` holds each

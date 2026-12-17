@@ -211,8 +211,8 @@ and the Build card shows both. In a report with other problems the gate's error 
 
 After a successful `chromatic_rom_build`, its result carries
 `testPlan: { staleResults[], notRun[], unbound[], nextStep }` (`build.pipeline.after_build`, added by the engine tool handler
-after `buildRef`) when bound checks have no result on the new ROM (those whose last result was on an earlier ROM, and
-those never replayed) or open checks other than F1 are bound to no recording (`unbound`: its `nextStep` then also says to
+after `buildRef`) when bound checks have no result on the new ROM (those last run on an earlier ROM or against a changed C symbol table
+even if the ROM is identical, and those never replayed) or open checks other than F1 are bound to no recording (`unbound`: its `nextStep` then also says to
 play recorded and bind the checks each recording passed in one call). Only a build of the game (`project.game_build`: not a C
 `sourcePath` inside a GB Studio project) whose ROM (`rom.sha256`) is the game's ROM now says so. A build that
 leaves all three lists empty, or a game without a plan, has none.

@@ -236,6 +236,42 @@ class Results(PlaytestCase):
                 self.assertEqual(self.kept(), {"T1": "passed"})
                 self.assertEqual(playtest.read(self.root)["results"]["F1"], previous)
 
+    def test_a_failed_replay_stands_even_when_c_symbols_are_unreadable_or_change(self):
+        (self.root / "gbdk.json").write_text("{}")
+        self.recording()
+        for frames, status, actions in (
+            ("match", "diverged", 6),
+            ("ignore", "matched", 3),
+        ):
+            with self.subTest(frames=frames):
+                self.bind(expect={"symbols": {"seed": 1}, "frames": frames})
+                self.install_symbols("renamed")
+                failed = replayed(
+                    "failed",
+                    status=status,
+                    replayed_actions=actions,
+                    unreadable="Unknown C symbol seed",
+                )
+                run = self.play(FakeEngine(emulator_replay=[failed]), only=["T1"])
+                self.assertEqual(run["counts"]["failed"], 1)
+                self.assertEqual(self.kept(), {"T1": "failed"})
+                self.install_symbols("seed")
+                self.assertEqual(self.kept(), {"T1": "failed"})
+                self.assertEqual(self.kept("0" * 64), {})
+                problems, _ = report_plan.playtest_problems(self.root, [{"id": "T1", "result": "not run"}])
+                self.assertIn("it failed", problems[0])
+
+    def test_an_ignored_frame_difference_does_not_keep_a_stale_byte_failure(self):
+        (self.root / "gbdk.json").write_text("{}")
+        self.recording()
+        self.bind(expect={"symbols": {"seed": 1}, "frames": "ignore"})
+        observed = {"symbols": {"seed": 0}, "noiSha256": self.install_symbols("seed")}
+        failed = replayed("failed", status="diverged", observed=observed)
+        self.play(FakeEngine(emulator_replay=[failed]), only=["T1"])
+        self.assertEqual(self.kept(), {"T1": "failed"})
+        self.install_symbols("renamed")
+        self.assertEqual(self.kept(), {})
+
     def test_c_symbols_must_be_observed_even_when_frames_pass(self):
         (self.root / "gbdk.json").write_text("{}")
         self.recording()
