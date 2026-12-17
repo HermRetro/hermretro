@@ -8,14 +8,14 @@ from ...hermes.declare import rpc
 from .. import github_setup, publish_github
 from ...game import licence
 from ...system import flags
-from ...library.gateway import jobs
+from ...library.gateway import JobError, jobs
 from ...library.gateway import answered, answered_with_ctx, bad, game_param, game_root, request_id, started
 from . import discover, discover_listing, export_game, publish_game, publish_tools, reviews
 
 
 def _require_discover(ctx):
     if "discover" not in flags.enabled(ctx.get_config):
-        raise jobs.JobError("FLAG_OFF", "Discover is not turned on.")
+        raise JobError("FLAG_OFF", "Discover is not turned on.")
 
 
 @rpc("game_share")
