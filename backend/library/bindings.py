@@ -9,7 +9,7 @@ from ..system import flags
 from ..game import ownership, project
 from ..build import plan_stages
 
-__all__ = ["NEW_PROJECT", "first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
+__all__ = ["NEW_PROJECT", "kind", "new_game_kind", "plan_in"]
 
 MAX_FORMER = 32
 CHAT_KINDS = "chatKinds"
