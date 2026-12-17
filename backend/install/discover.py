@@ -12,6 +12,8 @@ import re
 import struct
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from ..game import PNG_MAGIC, cartridge, game_card, layout
@@ -37,6 +39,38 @@ FIELDS = {
     "screenshots",
     "changelog",
 }
+
+
+# Jobs and update workers inherit the admitting RPC's context. A direct call has no opt-in.
+_install_access = ContextVar("discover_install_access", default=False)
+
+
+@contextmanager
+def install_access(enabled: bool):
+    token = _install_access.set(enabled)
+    try:
+        yield
+    finally:
+        _install_access.reset(token)
+
+
+def enabled() -> bool:
+    return _install_access.get()
+
+
+def follows(source) -> bool:
+    if isinstance(source, Source):
+        return source.discover_id is not None
+    if isinstance(source, dict):
+        return any(
+            isinstance(source.get(key), str) and source[key].startswith("discover:") for key in ("url", "canonical")
+        )
+    return False
+
+
+def require_enabled() -> None:
+    if not enabled():
+        raise SourceError("FLAG_OFF", "Discover is not turned on.")
 
 
 def _read(path: str, limit: int) -> bytes:
@@ -108,6 +142,7 @@ def catalogue() -> list[dict]:
 
 
 def current(identifier: str) -> dict:
+    require_enabled()
     if not isinstance(identifier, str) or not DISCOVER_ID.fullmatch(identifier):
         raise SourceError("BAD_PARAMS", "Choose a Discover game.")
     for entry in catalogue():
@@ -117,6 +152,7 @@ def current(identifier: str) -> dict:
 
 
 def _download(identifier: str, digest: str, limit: int) -> bytes:
+    require_enabled()
     if not (
         isinstance(identifier, str)
         and DISCOVER_ID.fullmatch(identifier)

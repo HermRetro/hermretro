@@ -27,6 +27,12 @@ its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`
 
 ## Discover
 
+Discover is off by default. The studio reads the effective `discover` flag from the plugin setting
+`flag_discover` and `HERMRETRO_FLAGS` on each request. When Discover is off, requests for its catalogue,
+assets, previews, reviewed installs, updates and repairs return `FLAG_OFF` before starting work. Jobs inherit the decision
+at admission. Under the library path lock the update checks both the installed source and the source selected
+by a reviewed choice. Local play, deletion and Go back (including save restoration) work with Discover off.
+
 `game_install` also handles three reads without a job id. `discoverList` returns the current public catalogue,
 `discoverAsset` looks up an image by repository `id` and `sha256`, and `discoverPreview` takes that id and the
 listed ROM's `sha256` and returns a Game-only review. The gateway fetches only from discover.hermretro.com, with
@@ -328,7 +334,11 @@ under `updates.lock`. Discover observations include `romSha256`. A delisting cle
 source and time in `delisted` until a newer observation replaces it. `start(registry)` (the `game_check_updates` RPC, when the Games page opens and hourly) takes
 `updates.batch.lock` without waiting (held: `checking: true`, nothing started) and checks, at most 4 at a time, each
 downloaded game whose `attemptAt` is more than 15 minutes old, writing `attemptAt` as it starts (so a failed check
-counts). A check that fails writes nothing else: an outage changes nothing. A result is kept only while its
+counts). Both `game_check_updates` and its older name `game_updates` skip disabled Discover games before
+scheduling. Workers check the installed source again before writing `attemptAt`. Due Discover games share one
+catalogue request per batch, timestamped when the request starts so a later delisting wins. A failed read
+keeps each game's last observation. Installs and updates always check approval again independently.
+A result is kept only while its
 `canonical` and `ref` are the install record's now, replacing a `seen` that is empty, for another branch, or older;
 an update and a Reinstall write what their own fetch saw by the same rule, its `at` when the fetch's remote answered
 (so installing 0.0.2 never hides a 0.0.3 seen since, even by a check while the update checked out, and a reviewed update on `beta` rebinds the entry at once). For HTTPS GitHub sources a commit not seen
@@ -356,7 +366,8 @@ jobs) make no network call and change nothing.
 
 Tests: in `tests/backend/install/`, `test_installs.py`, `test_install_modes.py`, `test_install_update.py`,
 `test_install_previous.py`, `test_install_swap.py`, `test_install_keep_both.py`, `test_install_swap_stops.py` (a child
-process killed after each step), `test_install_updates.py`, `test_install_git.py`, `test_install_source.py` and
+process killed after each step), `test_install_updates.py`, `test_discover.py`, `test_discover_access.py`,
+`test_install_git.py`, `test_install_source.py` and
 `test_install_rpcs.py`; in `tests/backend/library/`, `test_jobs.py`, `test_cartridge.py`, `test_game_workers.py`, `test_play.py` (real git
 repositories through `file://`), `tests/backend/broker/test_game_holds.py`, `tests/backend/broker/test_installed_chat.py`,
 `tests/backend/history/test_moved_game.py`, `tests/acceptance/installed.py`.

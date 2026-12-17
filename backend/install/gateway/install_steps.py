@@ -40,8 +40,23 @@ def quiet(_step: str) -> None:
     """A change's ``step`` callback when nobody follows it (``jobs.Job.step`` when the page does)."""
 
 
-def settled(link, allow_local: bool) -> install_source.Source:
+def check_source(*sources) -> None:
+    if any(map(discover.follows, sources)):
+        guard(discover.require_enabled)
+
+
+def resolved(link, allow_local: bool) -> install_source.Source:
     source = guard(lambda: install_source.resolve(link, allow_local=allow_local))
+    check_source(source)
+    return source
+
+
+def settled(link, allow_local: bool) -> install_source.Source:
+    return settle_ref(resolved(link, allow_local))
+
+
+def settle_ref(source: install_source.Source) -> install_source.Source:
+    """Resolve a missing branch outside the library lock. This can contact the remote."""
     if source.local or source.discover_id:
         return source
     if source.url.startswith(install_source.GITHUB):
@@ -81,6 +96,12 @@ def check_params(*, choice=None, commit=None, mode=None) -> None:
         check_commit(commit)
     if mode is not None and mode not in MODES:
         raise InstallError("BAD_MODE", f"Install as one of {', '.join(MODES)}.")
+
+
+def update_mode(installed: str, mode: str | None, *, reviewed: bool) -> str:
+    if mode and mode != installed and not reviewed:
+        raise InstallError("MODE_DIFFERS", f"This game is installed as {installed}; it updates as it was installed.")
+    return mode or installed
 
 
 def check_commit(commit) -> None:
@@ -136,6 +157,7 @@ def checked_tip(source: install_source.Source, commit: str | None) -> tuple[str,
 def fetch(source: install_source.Source, workspace: Path, commit: str | None = None) -> Fetched:
     """Restore the reviewed files for a GitHub or local confirmation. Fresh GitHub reads resolve
     the tip before fetching a pinned archive. Git clones must still match the observed tip."""
+    check_source(source)
     github = source.url.startswith(install_source.GITHUB)
     if source.discover_id and commit is None:
         return fetch_discover(source, workspace)

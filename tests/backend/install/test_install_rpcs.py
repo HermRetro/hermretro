@@ -8,6 +8,7 @@ from unittest import mock
 
 from backend.hermes import api as hermes_api
 from backend.hermes import host as hermes_host
+from backend.install import discover
 from backend.install.gateway import install_rpcs, install_swap, installs
 from backend.library.gateway import jobs
 from backend.game import release
@@ -32,6 +33,7 @@ def settle():
 class Rpcs(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
+        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
         self.enterContext(mock.patch.dict(jobs._jobs, clear=True))
         self.enterContext(mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)))
         self.told = []
@@ -118,6 +120,36 @@ class Rpcs(unittest.TestCase):
             self.assertEqual(self.call("game_inspect", {"link": " owner/repo "}), {"ok": True})
         self.assertEqual(inspected.call_args.args, ("owner/repo",))
 
+    def test_discover_reads_and_confirmations_are_off_by_default(self):
+        source = discover.source("123").record()
+        identifier, _ = make_installed_game(self.home)
+        with mock.patch.object(discover, "_read") as read:
+            for action in ("discoverList", "discoverAsset", "discoverPreview"):
+                with self.subTest(action):
+                    answer = self.call("game_install", {"action": action, "id": "123", "sha256": "a" * 64})
+                    self.assertEqual(answer["code"], "FLAG_OFF")
+            for key in ("source", "reviewedSource"):
+                with self.subTest(key):
+                    answer = self.call("game_install", {**INSTALL, key: {**source, "canonical": "other"}})
+                    self.assertEqual(answer["code"], "FLAG_OFF")
+            stale = {"choice": "take_theirs", "expect": {"source": source}}
+            for name, params in (
+                ("game_install", {**INSTALL, "holder": identifier}),
+                ("game_update", {"requestId": "request-0002", "updateId": identifier}),
+            ):
+                with self.subTest(name):
+                    self.assertEqual(self.call(name, {**params, **stale})["code"], "FLAG_OFF")
+            settle()
+            self.assertEqual(jobs.status(), [])
+            read.assert_not_called()
+
+    def test_environment_enables_discover_only_for_the_current_request(self):
+        with mock.patch.object(discover, "catalogue", return_value=[]) as catalogue:
+            with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
+                self.assertEqual(self.call("game_install", {"action": "discoverList"}), {"ok": True, "games": []})
+            self.assertEqual(self.call("game_install", {"action": "discoverList"})["code"], "FLAG_OFF")
+            catalogue.assert_called_once_with()
+
     def test_an_install_runs_as_a_job_the_page_follows(self):
         def install(source, commit, *, step, **options):
             step("fetching")
@@ -167,6 +199,8 @@ class Rpcs(unittest.TestCase):
         identifier, _ = make_installed_game(self.home)
         offer = {"commit": COMMIT, "romSha256": "d" * 64}
         params = {"requestId": "request-0005", "updateId": identifier, "advertised": offer}
+        self.assertEqual(self.call("game_update", params)["code"], "FLAG_OFF")
+        self.studio.get_config = {"flag_discover": True}.get
         for invalid in ({"commit": COMMIT}, {**offer, "commit": "main"}, {**offer, "romSha256": "bad"}):
             self.assertEqual(self.call("game_update", {**params, "advertised": invalid})["code"], "BAD_PARAMS")
         with mock.patch.object(installs, "update", return_value={"ok": True}) as updated:
