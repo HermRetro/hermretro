@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ... import game
 from ...system import paths
-from .. import install_archive, install_check, install_locks, install_source
+from .. import discover, install_archive, install_check, install_locks, install_source
 from ...library import Registry
 from ...game import game_card, layout, licence, release
 from . import install_conflict, install_update
@@ -31,6 +31,15 @@ def inspect(link, *, registry: Registry | None = None, allow_local: bool = False
             if error.code != "NOT_INSTALLABLE":
                 raise
             return {"ok": False, "source": source.record(), "commit": error.details.get("commit"), **error.details}
+        return _inspect(fetched, workspace, registry)
+
+
+def inspect_discover(identifier, digest, *, registry: Registry) -> dict:
+    if not isinstance(identifier, str) or not isinstance(digest, str) or not discover.SHA256.fullmatch(digest):
+        raise InstallError("BAD_PARAMS", "Choose a game from Discover.")
+    with tempfile.TemporaryDirectory(prefix="hermretro-discover-") as temp:
+        workspace = Path(temp)
+        fetched = steps.fetch_discover(discover.source(identifier), workspace, digest=digest)
         return _inspect(fetched, workspace, registry)
 
 

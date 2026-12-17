@@ -661,7 +661,12 @@ await runScenarios([
         scenario.storage.buildModel = { provider: 'west', model: 'retired' }
         await view.rerender()
         await send()
-        check('a retired model cannot silently fall back to a different provider', () => assert.equal(calls.length, 0))
+        check('a retired model offers recovery and keeps the idea unsent', () => {
+          assert.equal(calls.length, 0)
+          assert.equal(view.node.querySelector('.cs-b-model-warning').textContent, 'Model unavailable')
+          assert.equal(view.node.querySelector('.cs-b-mp-chip').textContent, 'Choose model')
+          assert.equal(idea().value, 'a racing game')
+        })
         scenario.models = answered({ ...other, providers: rows })
         delete scenario.storage.buildModel
         await view.rerender()
@@ -677,6 +682,7 @@ await runScenarios([
         await press('.cs-b-mp-row[title="script · SANDBOX"]')
         await send()
         check('the explicitly selected endpoint is sent to Hermes', () => {
+          assert.ok(!view.node.querySelector('.cs-b-model-warning'))
           assert.equal(calls.length, 1)
           assert.equal(calls[0].provider, 'sandbox')
           assert.equal(calls[0].model, 'script')

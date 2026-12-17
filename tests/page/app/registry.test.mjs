@@ -44,7 +44,7 @@ async function render(element) {
 test('the registry lists every page folder once, in nav order, each describing itself', () => {
   const folders = readdirSync(path.join(ROOT, 'page', 'pages')).filter(name => statSync(path.join(ROOT, 'page', 'pages', name)).isDirectory())
 
-  assert.deepEqual(PAGES.map(page => page.id), ['build', 'games', 'emulator', 'benchmark'])
+  assert.deepEqual(PAGES.map(page => page.id), ['build', 'games', 'discover', 'emulator', 'benchmark'])
   assert.deepEqual([...folders].sort(), PAGES.map(page => page.id).sort(), 'every folder under page/pages/ is a page in page/pages/index.js')
   assert.deepEqual(pageProblems(PAGES), [])
   assert.equal(NAV_PAGES, PAGES)
@@ -132,8 +132,9 @@ test('a listener that throws is logged and never stops the others', () => {
 test('pages listen for their whole life: a cover request, an install request, a presentation and a delete reach Build', () => {
   const first = []
   const second = []
-  startPages({ onDispose: stop => first.push(stop) })
-  startPages({ onDispose: stop => second.push(stop) })
+  const storage = { get: (_key, fallback) => fallback }
+  startPages({ storage, onDispose: stop => first.push(stop) })
+  startPages({ storage, onDispose: stop => second.push(stop) })
   first.forEach(stop => stop())
 
   emit('games.coverRequested', { game: { id: 'frog', source: true, session: { storedId: 'st-9', thisProfile: true, exists: true } }, prompt: 'Draw it' })

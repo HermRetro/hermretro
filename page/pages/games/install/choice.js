@@ -20,7 +20,25 @@ function changedSince(game, job, jobs) {
   )
 }
 
-function choiceTitle(expect) {
+const SAVE_WARNINGS = {
+  layout: 'The cartridge save layout may have changed. Saves may be incompatible.',
+  compatibility: 'Your save may not work with this update.',
+  restore: 'Go back and replace your current save with the previous save?',
+  clear: 'Go back to the version without a save?'
+}
+
+function choices(expect) {
+  if (!expect?.saveWarning) return CHOICES
+  const confirm = expect.previous ? 'Go back' : 'Update anyway'
+  return [
+    ['keep_mine', 'Cancel'],
+    ['take_theirs', expect.baseline.edited ? confirm + ' and replace edits' : confirm],
+    ...(expect.baseline.edited ? [['keep_both', 'Keep both']] : [])
+  ]
+}
+
+function choiceTitle(expect, game) {
+  if (expect?.saveWarning && game) return `${game.displayTitle || game.title} — ${SAVE_WARNINGS[expect.saveWarning]}`
   if (expect?.removeSource) return 'Go back to Game only and remove source?'
   if (expect?.removeRom) return 'Go back to Source without a ROM?'
   return expect?.mode === 'game' ? 'Replace your source with Game only?' : 'You edited this game'
@@ -64,9 +82,9 @@ export function ChoiceDialog({ ctx, jobs, games }) {
     children: jsxs(DialogContent, {
       className: 'cs-dl-choice',
       children: [
-        jsx(DialogHeader, { children: jsx(DialogTitle, { children: choiceTitle(job?.expect) }) }),
+        jsx(DialogHeader, { children: jsx(DialogTitle, { children: choiceTitle(job?.expect, game) }) }),
         jsx(DialogFooter, {
-          children: CHOICES.map(([choice, label]) =>
+          children: choices(job?.expect).map(([choice, label]) =>
             jsx(Button, { onClick: () => void choose(choice), size: 'sm', variant: choice === 'keep_mine' ? 'outline' : 'default', children: label }, choice)
           )
         })

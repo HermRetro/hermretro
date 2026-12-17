@@ -4,8 +4,9 @@ import { atom, host, randomUuid, useEffect, useQuery, useQueryClient, useValue }
 import { emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
-import { StudioProfileMissing } from '#core/routing.js'
-import { RPC_GAME_JOBS } from '#core/rpc.js'
+import { routingVisit, StudioProfileMissing } from '#core/routing.js'
+import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_UPDATE } from '#core/rpc.js'
+import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 
 // ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again
@@ -14,6 +15,8 @@ const STARTED = 'gameJobs'
 const OURS = atom(null)
 const SENDING = new Set()
 const JOBS = atom({})
+const swaps = new Map()
+let observers = 0
 // Bumped when a job ends or the update check saw something: the shelf reads the library again.
 const STALE = atom(0)
 
@@ -24,6 +27,15 @@ export const jobLabel = job => LABELS[job?.kind] ?? 'Working…'
 export const running = job => job?.state === 'running'
 
 export function watchJobs(ctx) {
+  // An update survives a Desktop restart. Block a cold open until the gateway reconciles it,
+  // including when no page observing the Games list is mounted.
+  for (const [requestId, job] of Object.entries(ctx.storage.get(STARTED, {}) ?? {})) {
+    const known = JOBS.get()[requestId]
+    if (known && !running(known)) continue
+    const id = swapTarget(job?.method, job?.params ?? {})
+    if (id && restoreSwap(id, requestId)) followSwap(ctx, id, requestId)
+  }
+
   const listen = typeof ctx.onEvent === 'function' ? ctx.onEvent : typeof host.onEvent === 'function' ? host.onEvent : null
 
   if (!listen) {
@@ -41,10 +53,13 @@ export function watchJobs(ctx) {
 function record(ctx, job) {
   const before = JOBS.get()[job.id]
 
+  // A start response or poll can arrive after the terminal event.
+  if (before && !running(before)) return
   JOBS.set({ ...JOBS.get(), [job.id]: job })
 
   if (!running(job) && before?.state !== job.state) {
     STALE.set(STALE.get() + 1)
+    endSwap(job.id, (job.state === 'succeeded' && job.result?.changed !== false) || job.error?.changed === true || job.error?.code === 'RECOVERY_NEEDED')
     removed(job)
     settle(ctx, job)
   }
@@ -100,6 +115,7 @@ function keep(ctx, next) {
 export function forget(ctx, requestId) {
   const { [requestId]: _gone, ...rest } = started(ctx)
 
+  endSwap(requestId, false)
   keep(ctx, rest)
 }
 
@@ -108,8 +124,60 @@ export function useStarted(ctx) {
   return useValue(OURS)
 }
 
+function swapTarget(method, params) {
+  if (method === RPC_GAME_UPDATE) return params.updateId
+  if (method === RPC_GAME_GO_BACK) return params.id
+  if (method === RPC_GAME_INSTALL) return params.holder
+}
+
+// Keep following a swap even if the player returns to Emulator and the job event is lost.
+function followSwap(ctx, id, requestId) {
+  let reading = false
+  const stop = ctx.setInterval(async () => {
+    if (observers || reading || SENDING.has(requestId)) return
+    reading = true
+    try {
+      const answer = await callStudioOnly(RPC_GAME_JOBS, { ids: [requestId] })
+      if (!swaps.has(requestId) || !answer?.ok || !Array.isArray(answer.jobs)) return
+      const job = answer.jobs.find(item => item.id === requestId)
+      if (job) record(ctx, job)
+      else lostSwap(ctx, requestId)
+    } catch {
+      // The gateway is unavailable. Wait for a definitive answer before releasing the player.
+    } finally {
+      reading = false
+    }
+  }, 2_000)
+  swaps.set(requestId, { id, stop })
+}
+
+function endSwap(requestId, changed) {
+  const swap = swaps.get(requestId)
+  if (!swap) return
+  swaps.delete(requestId)
+  swap.stop()
+  finishSwap(swap.id, requestId, changed)
+}
+
+// A gateway restart can lose the result after the folder was swapped. Reopen to be safe.
+function lostSwap(ctx, requestId) {
+  endSwap(requestId, true)
+  forget(ctx, requestId)
+}
+
 export async function startJob(ctx, method, params) {
   const requestId = randomUuid()
+  const id = swapTarget(method, params)
+  if (id) {
+    const visit = routingVisit()
+    const error = await holdForSwap(id, requestId)
+    if (error) return { error }
+    if (visit !== routingVisit()) {
+      finishSwap(id, requestId, false)
+      return { error: 'The connection changed. Try again.' }
+    }
+    followSwap(ctx, id, requestId)
+  }
 
   keep(ctx, { ...started(ctx), [requestId]: { method, params } })
   SENDING.add(requestId)
@@ -165,6 +233,10 @@ export function useJobs(ctx, viaProfile, games) {
   const ours = useStarted(ctx)
   const waiting = Object.keys(ours ?? {}).some(requestId => !jobs[requestId])
   const active = waiting || Object.values(jobs).some(running) || (games ?? []).some(game => running(game.job))
+  useEffect(() => {
+    observers++
+    return () => { observers-- }
+  }, [])
   const known = useQuery({
     queryKey: [ID, 'gameJobs', viaProfile],
     queryFn: async () => {
@@ -193,7 +265,7 @@ export function useJobs(ctx, viaProfile, games) {
 
     for (const requestId of Object.keys(started(ctx))) {
       if (gone(requestId)) {
-        forget(ctx, requestId)
+        lostSwap(ctx, requestId)
       }
     }
 

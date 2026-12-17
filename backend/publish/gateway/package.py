@@ -7,7 +7,8 @@ from pathlib import Path
 
 from ...install import install_check, install_git
 from ...game import descriptors, file_sha256, game_card, game_files, game_project_file, layout, layout_check, release
-from . import publish_copy, publish_ready, publish_scan
+from ...library.gateway import JobError
+from . import discover_listing, publish_copy, publish_ready, publish_scan
 
 
 def finding(code, path, message):
@@ -36,7 +37,7 @@ def manifest(copy, names):
     return [{"path": name, "size": (copy / name).stat().st_size, "sha256": file_sha256(copy / name)} for name in names]
 
 
-def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | None = None) -> dict:
+def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | None = None, *, discover=None) -> dict:
     problems, sources = publish_copy.snapshot(root, copy, source=source)
     result = {"problems": problems, "warnings": [], "manifest": [], "source": source, "rom": None}
     result["sources"] = sources
@@ -101,6 +102,12 @@ def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | N
                 card.pop(field, None)
         game_files.write_text(copy / "game.json", game_card.card_text(card))
     names = release.files(copy, source=source)
+    if discover is not None and written and not problems:
+        try:
+            names.extend(discover_listing.stage(root, copy, result["rom"], discover, written["notes"]))
+            names.sort()
+        except JobError as error:
+            problems.append(finding(error.code, "", error.message))
     for name in names:
         if not name.isprintable() or "\\" in name:
             problems.append(finding("BAD_NAME", name, "Rename this file before sharing it."))
@@ -119,5 +126,5 @@ def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | N
     )
     result["warnings"].extend(layout_check.check(root)["warnings"])
     if written and not problems and not why:
-        problems.extend(publish_ready.installable(copy, source=source))
+        problems.extend(publish_ready.installable(copy, source=source, names=names))
     return result

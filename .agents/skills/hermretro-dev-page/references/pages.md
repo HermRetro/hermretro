@@ -7,13 +7,13 @@ page (`page/`, bundled into `desktop/plugin.js`) and the backend (`backend/`). B
 
 The **HermRetro** entry in the Hermes Desktop sidebar opens `/hermretro`.
 
-`Build · Games · Emulator`, and `Benchmark` after them while its flag is on (`page/pages/benchmark/README.md`). Chromatic and Guide are not designed yet: do not add them. The page opens on
+`Build · Games · Discover · Emulator`, and `Benchmark` after them while its flag is on (`page/pages/benchmark/README.md`). Chromatic and Guide are not designed yet: do not add them. The page opens on
 Build, or on the page the user last chose (a remembered page that no longer exists opens Build).
 
 | Page | Design (details below) |
 |---|---|
 | Build | Game conversations and New Game |
-| Games | **Shelf**, layout "A1 · split Play" |
+| Games | **Shelf** with cartridge actions and a More menu |
 | Emulator | ModRetro's **real player**, always: the game picked on the Games page, else the demo cartridge |
 
 At its end, the header shows an update chip (`page/areas/update/`) only
@@ -60,10 +60,10 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 ### Games
 
 - **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` answer arrives; until then, or when it fails, only the label is drawn.
-- Under each (layout "A1 · split Play", rows line up across the shelf): title (the card's); one line of tagline (failed: the build error in red; none: "No description yet"; description and genres in its tooltip); a status line (coloured dot + Ready / Changed / Build failed / Not built, then "built … ago"; size in its tooltip); one split control.
-- Its main half is the next action: Play (→ Emulator page), Build & play when changed since the last build (build prompt into its chat, not sent), Fix in chat when failed, Build in chat when never built.
-- Its arrow opens a menu: Play last build (changed only), Install on Chromatic ([Install](player.md#install); disabled with the reason), Check (an install whose outcome is unknown), Open its chat, Make cover art / Finish card (incomplete card only), Show in folder, Delete.
-- A game's chat is always its Build conversation: every action that opens one (Open its chat, Fix / Build in chat, Build & play, the player's Ask Hermes, annotations and Build it in chat) calls `openGameChat` (`page/core/chat-insert.js`), which opens the game on Build with any prompt in its message box, not sent. A game without a Build conversation gets a blank one, bound by its first message; no Hermes chat is ever opened for a game. From the emulator tab beside the chat the hermretro page opens on Build.
+- Under each (rows line up across the shelf): title (the card's); one line of tagline (failed: the build error in red; none: "No description yet"; description and genres in its tooltip); a status line (coloured dot + Ready / Changed / Build failed / Not built, then "built … ago"; size in its tooltip); a row of actions.
+- The main action is Play (→ Emulator page), Rebuild when changed since the last build (build prompt into its chat, not sent), Fix in chat when failed, Build when never built. Edit opens an editable My games cartridge on Build. On an unbuilt remix, Edit is the main action and Build ROM stays in More.
+- More opens a menu with Share for your own games (a game-only ZIP by default for playable builds), Play last build (changed only), Install on Chromatic ([Install](player.md#install); disabled with the reason), Check (an install whose outcome is unknown), Open its chat for downloaded source, Make cover art / Finish card (incomplete card only), Show in folder, Delete.
+- A game's chat is always its Build conversation: every action that opens one (Edit, Open its chat, Fix in chat, Build, Rebuild, the player's Ask Hermes, annotations and Build it in chat) calls `openGameChat` (`page/core/chat-insert.js`), which opens the game on Build with any prompt in its message box, not sent. A game without a Build conversation gets a blank one, bound by its first message; no Hermes chat is ever opened for a game. From the emulator tab beside the chat the hermretro page opens on Build.
 - A downloaded game without its source (`source` false) has no chat: none of those actions shows for it, on the card, in the players (Ask Hermes, annotate, the stage's Build it in chat) or on Build (it is left out of Build's games; a selection of it falls back to New game). Nor do they for a game whose `source` is not known yet (`chatless` in `page/core/chat-insert.js`: a tab beside the chat before its status). The demo cartridge keeps its Ask Hermes.
 - **Delete** asks `Delete <title>?` with the game's choices (`Delete`; for a game downloaded with its source `Game`, `Source`, `Both`), each that cannot run disabled with its short reason (`No trash for this folder` when the trash cannot take it), and Cancel; it runs as a job (`Deleting…`), everything to the system trash (`page/pages/games/delete/`).
 - **My games** and **Downloaded**: two sections, each a plain heading over a shelf. My games holds the user's own games (a remix too) and the Blank cartridge; Downloaded the games installed from a link or imported locally.
@@ -74,8 +74,8 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 - **New game** (header and faded Blank cartridge, or the action in the empty or unreadable library) opens Build's
   New Game form with **Build it** and **Plan first**. Navigation alone does not start a chat.
 - The empty library keeps the Chromatic status strip.
-- **Download** opens a centered dialog on Games, including in the empty library. GitHub previews start anonymously.
-  After a refusal the user can choose a signed-in account. Import accepts a ZIP, folder or Game Boy ROM.
+- **Add game** opens a centered dialog on Games, including in the empty library. GitHub previews start anonymously.
+  After a refusal the user can choose a signed-in account. Import accepts a ZIP, folder or Game Boy ROM through the picker or a drop on the dialog or library.
   The review lists package files, size, version and ROM status. New playable games default to Game only.
   Source includes the available ROM and can also open an unbuilt project. Build ROM asks separately for approval.
 - **Downloaded** (`page/pages/games/install/`, `page/pages/games/README.md`) appears below My games when there
@@ -93,3 +93,10 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 - A loading frame stays unseen behind "Starting the player for <game>…" until its document reports its player (the bridge's `frame.ready`, for that `frameKey`; the frame shim reports once the handheld's picture is decoded), then fades in and stays shown. A document that never reports is shown after 8 s; a new document in the same frame starts unseen again.
 - Under the player: a one-line hint ("Hermes shows your game beside the chat when it is ready for you to try.") and the user's own **Open beside the chat** button ([The emulator beside the chat](player.md#the-emulator-beside-the-chat)).
 - Default device finish: the first skin in `player/skins/` (**Hermes Edition · Nous Black**).
+
+
+## Discover
+
+[Discover](../../../../page/pages/discover/README.md) lists approved creator-hosted games.
+Keep the grid static. The detail uses the cartridge. Share on Games and Build adds optional
+[Discover submission](../../../../backend/publish/README.md#discover-submissions) to the GitHub review.

@@ -1,6 +1,7 @@
 import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
 export const GAMES_CSS = `
+.cs-library { display: flex; flex-direction: column; gap: inherit; flex: 1; }
 .cs-dev { align-items: center; background: var(--ui-bg-quaternary); display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 11px 14px; }
 .cs-dev .dot { background: var(--ui-text-quaternary); flex: none; height: 8px; width: 8px; }
 .cs-dev.on .dot { background: var(--ui-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-green) 22%, transparent); }
@@ -31,16 +32,15 @@ export const GAMES_CSS = `
 .cs-gst i { background: currentColor; border-radius: 50%; height: 7px; width: 7px; }
 .cs-gst.good { color: var(--ui-green); } .cs-gst.warn { color: var(--ui-yellow); } .cs-gst.bad { color: var(--ui-red); } .cs-gst.quiet { color: var(--ui-text-tertiary); }
 .cs-cart .nocover { align-items: center; background: color-mix(in srgb, black 72%, transparent); border-radius: 1cqw; bottom: 17.5%; color: white; display: inline-flex; font: 700 3.4cqw/1 ${MONO}; gap: 1.4cqw; letter-spacing: .08em; padding: 1.4cqw 2.2cqw; position: absolute; right: 16%; text-transform: uppercase; }
-.cs-split { display: inline-flex; position: relative; }
-.cs-split > button, .cs-split > span > button { align-items: center; appearance: none; border: 1px solid transparent; cursor: pointer; display: inline-flex; font: 500 12.5px/1 inherit; gap: 6px; height: 30px; padding: 0 12px; white-space: nowrap; }
-.cs-split .main { border-radius: 6px 0 0 6px; }
-.cs-split .caret { border-radius: 0 6px 6px 0; padding: 0 8px; }
+.cs-split { display: flex; flex-wrap: wrap; align-self: end; gap: 6px; position: relative; }
+.cs-split > button, .cs-split > span > button { align-items: center; appearance: none; border: 1px solid transparent; cursor: pointer; display: inline-flex; font: 500 12.5px/1 inherit; gap: 6px; height: 30px; padding: 0 7px; justify-content: center; border-radius: 6px; white-space: nowrap; }
+.cs-split > :not(.caret, .cs-gmenu) { flex: 1 0 auto; }
+.cs-split > span > button { width: 100%; }
+.cs-split .caret { width: 30px; }
 .cs-split .solid { background: var(--ui-accent); color: var(--ui-bg-editor); }
-.cs-split .caret.solid { border-left-color: color-mix(in srgb, var(--ui-bg-editor) 35%, transparent); }
 .cs-split .solid:hover:not(:disabled) { filter: brightness(1.08); }
-.cs-split .outline { background: transparent; border-color: var(--ui-stroke-secondary); color: var(--ui-text-primary); }
-.cs-split .caret.outline { border-left-width: 0; }
-.cs-split .outline:hover:not(:disabled) { background: var(--ui-bg-quaternary); }
+.cs-split :is(.outline, .secondary) { background: transparent; border-color: var(--ui-stroke-secondary); color: var(--ui-text-primary); }
+.cs-split :is(.outline, .secondary):hover:not(:disabled) { background: var(--ui-bg-quaternary); }
 .cs-split button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .cs-split button:disabled { cursor: default; opacity: .6; }
 .cs-gmenu { animation: cs-b-in .1s ease-out; background: linear-gradient(var(--ui-bg-tertiary, var(--ui-bg-secondary)), var(--ui-bg-tertiary, var(--ui-bg-secondary))), var(--ui-bg-editor); border-radius: 8px; box-shadow: 0 0 0 1px var(--ui-stroke-secondary), 0 12px 30px color-mix(in srgb, black 45%, transparent); display: flex; flex-direction: column; gap: 1px; left: 0; min-width: 230px; padding: 4px; position: absolute; top: calc(100% + 6px); z-index: 40; }

@@ -1,6 +1,7 @@
 """Studio-only sharing. Job admission consumes the review once, including across retries."""
 
 import shlex
+from dataclasses import replace
 
 from ...hermes import host
 from ...hermes.declare import rpc
@@ -8,15 +9,18 @@ from .. import github_setup, publish_github
 from ...game import licence
 from ...library.gateway import jobs
 from ...library.gateway import answered, bad, game_param, game_root, request_id, started
-from . import export_game, publish_game, publish_tools, reviews
+from . import discover, discover_listing, export_game, publish_game, publish_tools, reviews
 
 
 @rpc("game_share")
 @answered
 def rpc_game_share(params: dict) -> dict:
+    action = params.get("action")
+    if action in discover.ACTIONS:
+        game = game_param(params, "id" if "id" in params else "game")
+        return discover.handle(game_root(game), params)
     game = game_param(params)
     root = game_root(game)
-    action = params.get("action")
     kind = params.get("kind", "export")
     if kind not in ("export", "publish"):
         return bad("Choose Export or GitHub.")
@@ -30,24 +34,36 @@ def rpc_game_share(params: dict) -> dict:
     if action == "review":
         if kind == "export":
             return export_game.export(root, entry, params, scope)
-        answer = publish_game.check(root, entry, publish_tools.options_for(params), scope)
+        options = replace(publish_tools.options_for(params), discover=params.get("discover"))
+        answer = publish_game.check(root, entry, options, scope)
         return {**answer, "licenses": list(licence.LICENSES)}
     if action != "confirm":
         return bad("Review the game before sharing.")
     key = params.get("review")
+    submit = params.get("submit") is True
 
     def admit():
         nonlocal review
         review = reviews.get(key, scope, consume=True)
+        if submit:
+            discover_listing.check_rights(review.options.get("discover") if kind == "publish" else None)
 
     def run(job):
         job.step("checking")
         if kind == "export":
             return export_game.export(root, entry, review.options, scope, review, job)
-        return publish_game.check(root, entry, publish_game.Options(**review.options), scope, review=review, job=job)
+        return publish_game.check(
+            root,
+            entry,
+            publish_game.Options(**review.options),
+            scope,
+            review=review,
+            job=job,
+            submit=discover.submit_published if submit else None,
+        )
 
     review = None
-    return started(request_id(params), {"kind": kind, "game": game, "review": key}, run, admit)
+    return started(request_id(params), {"kind": kind, "game": game, "review": key, "submit": submit}, run, admit)
 
 
 @rpc("game_share_setup")

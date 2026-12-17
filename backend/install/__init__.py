@@ -1,5 +1,6 @@
 """Installing a game from a link or a file, its updates, going back and Keep both. Its Hermes side is gateway/."""
 
+from . import discover
 from . import install_archive
 from . import install_build
 from . import install_check
@@ -14,6 +15,7 @@ from .install_locks import SwapError
 
 __all__ = [
     "SwapError",
+    "discover",
     "install_archive",
     "install_build",
     "install_check",

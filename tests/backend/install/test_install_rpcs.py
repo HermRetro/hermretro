@@ -163,6 +163,19 @@ class Rpcs(unittest.TestCase):
         self.assertEqual((job["state"], job["error"]["code"]), ("failed", "MODE_DIFFERS"))
         self.assertEqual(release.installed(root)["mode"], "game")
 
+    def test_shelf_offer_is_checked_and_part_of_the_update_job(self):
+        identifier, _ = make_installed_game(self.home)
+        offer = {"commit": COMMIT, "romSha256": "d" * 64}
+        params = {"requestId": "request-0005", "updateId": identifier, "advertised": offer}
+        for invalid in ({"commit": COMMIT}, {**offer, "commit": "main"}, {**offer, "romSha256": "bad"}):
+            self.assertEqual(self.call("game_update", {**params, "advertised": invalid})["code"], "BAD_PARAMS")
+        with mock.patch.object(installs, "update", return_value={"ok": True}) as updated:
+            self.assertTrue(self.call("game_update", params)["ok"])
+            settle()
+        self.assertEqual(updated.call_args.kwargs["advertised"], offer)
+        other = {**offer, "romSha256": "e" * 64}
+        self.assertEqual(self.call("game_update", {**params, "advertised": other})["code"], "REQUEST_REUSED")
+
     def test_update_admission_during_keep_both_uses_the_original_library_path(self):
         registry = hermes_host.registry()
         repo, link = make_game_repo(self.home.base / "repos")

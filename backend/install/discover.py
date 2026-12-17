@@ -1,0 +1,181 @@
+"""Discover supplies data only. A listing identifies a repository by number across renames.
+Neither a caller nor the catalogue supplies a download URL or a local destination.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import http.client
+import json
+import re
+import struct
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from ..game import PNG_MAGIC, cartridge, game_card, layout
+from . import install_git
+from .install_source import DISCOVER_ID, Source, SourceError
+
+__all__ = ["catalogue"]
+
+ORIGIN = "https://discover.hermretro.com"
+MAX_CATALOGUE = 8 * 1024 * 1024
+SHA256 = re.compile("[0-9a-f]{64}")
+GENRES = ("Action", "Adventure", "Arcade", "Platformer", "Puzzle", "Racing", "RPG", "Sports", "Strategy", "Other")
+FIELDS = {
+    "id",
+    "repository",
+    "commit",
+    "version",
+    "title",
+    "description",
+    "genre",
+    "rom",
+    "cover",
+    "screenshots",
+    "changelog",
+}
+
+
+def _read(path: str, limit: int) -> bytes:
+    opener = urllib.request.build_opener(install_git._NoRedirects)
+    request = urllib.request.Request(ORIGIN + path, headers={"User-Agent": "HermRetro", "Cache-Control": "no-cache"})
+    try:
+        with opener.open(request, timeout=20) as response:
+            data = response.read(limit + 1)
+    except urllib.error.HTTPError as error:
+        error.close()
+        raise SourceError(
+            "DISCOVER_UNAVAILABLE", "Discover could not load this item. Refresh and try again."
+        ) from error
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        raise SourceError("DISCOVER_UNAVAILABLE", "Could not reach Discover. Try again.") from error
+    if len(data) > limit:
+        raise SourceError("TOO_BIG", "This Discover download is too large.")
+    return data
+
+
+def _asset(value, paths) -> bool:
+    return (
+        isinstance(value, dict)
+        and value.keys() == {"sha256", "path"}
+        and value["path"] in paths
+        and isinstance(value["sha256"], str)
+        and SHA256.fullmatch(value["sha256"]) is not None
+    )
+
+
+def _valid(entry) -> bool:
+    if not isinstance(entry, dict) or entry.keys() != FIELDS:
+        return False
+    for key in FIELDS - {"rom", "cover", "screenshots"}:
+        value = entry[key]
+        if not isinstance(value, str) or (key != "changelog" and not value.strip()):
+            return False
+        if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", value):
+            return False
+    shots = entry["screenshots"]
+    return bool(
+        DISCOVER_ID.fullmatch(entry["id"])
+        and re.fullmatch(r"[a-zA-Z0-9-]{1,39}/[a-zA-Z0-9_.-]{1,100}", entry["repository"])
+        and install_git.is_commit(entry["commit"])
+        and layout.VERSION_PATTERN.fullmatch(entry["version"])
+        and entry["version"].isascii()
+        and len(entry["title"]) <= 64
+        and len(entry["description"]) <= 500
+        and len(entry["changelog"]) <= 1000
+        and entry["genre"] in GENRES
+        and _asset(entry["rom"], layout.GAME_ROMS)
+        and _asset(entry["cover"], (game_card.COVER_FILE,))
+        and isinstance(shots, list)
+        and 1 <= len(shots) <= 3
+        and all(_asset(shot, (f"discover/{i:02}.png",)) for i, shot in enumerate(shots, 1))
+    )
+
+
+def catalogue() -> list[dict]:
+    try:
+        data = json.loads(_read("/catalogue.json", MAX_CATALOGUE))
+    except (ValueError, RecursionError):
+        data = None
+    if isinstance(data, dict) and type(data.get("format")) is int and data["format"] == 1:
+        games = data.get("games")
+        if isinstance(games, list) and all(map(_valid, games)) and len({g["id"] for g in games}) == len(games):
+            return games
+    raise SourceError("DISCOVER_INVALID", "Discover returned an invalid catalogue.")
+
+
+def current(identifier: str) -> dict:
+    if not isinstance(identifier, str) or not DISCOVER_ID.fullmatch(identifier):
+        raise SourceError("BAD_PARAMS", "Choose a Discover game.")
+    for entry in catalogue():
+        if entry["id"] == identifier:
+            return entry
+    raise SourceError("NOT_LISTED", "This game is no longer on Discover.")
+
+
+def _download(identifier: str, digest: str, limit: int) -> bytes:
+    if not (
+        isinstance(identifier, str)
+        and DISCOVER_ID.fullmatch(identifier)
+        and isinstance(digest, str)
+        and SHA256.fullmatch(digest)
+    ):
+        raise SourceError("BAD_PARAMS", "Choose a Discover file.")
+    data = _read(f"/assets/{identifier}/{digest}", limit)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise SourceError("HASH_MISMATCH", "The download does not match its Discover listing.")
+    return data
+
+
+def image(identifier: str, digest: str) -> dict:
+    # The asset endpoint serves only files on the current listing. Never proxy a ROM to the page.
+    data = _download(identifier, digest, game_card.MAX_COVER_BYTES)
+    header = PNG_MAGIC + struct.pack(">I4sII", 13, b"IHDR", game_card.COVER_WIDTH, game_card.COVER_HEIGHT)
+    if not data.startswith(header):
+        raise SourceError("BAD_IMAGE", "Discover returned an invalid image.")
+    return {"ok": True, "base64": base64.b64encode(data).decode("ascii")}
+
+
+def card(entry: dict) -> dict:
+    return {
+        "id": hashlib.sha256(("discover:" + entry["id"]).encode()).hexdigest()[:32],
+        "title": entry["title"],
+        "gameVersion": entry["version"],
+        "author": entry["repository"].split("/")[0],
+        "description": entry["description"],
+        "genres": [entry["genre"]],
+        "rom": entry["rom"]["path"],
+        "romSha256": entry["rom"]["sha256"],
+        "romAvailable": True,
+        "sourceAvailable": False,
+        "discoverRepository": entry["repository"],
+        "cover": game_card.COVER_FILE,
+        "coverSha256": entry["cover"]["sha256"],
+    }
+
+
+def download(entry: dict, folder: Path) -> dict:
+    game = card(entry)
+    rom = _download(entry["id"], game["romSha256"], cartridge.MAX_ROM_BYTES)
+    cover = _download(entry["id"], game["coverSha256"], game_card.MAX_COVER_BYTES)
+    (folder / "build").mkdir(parents=True)
+    (folder / game["rom"]).write_bytes(rom)
+    (folder / game_card.COVER_FILE).write_bytes(cover)
+    (folder / game_card.CARD_FILE).write_text(game_card.card_text(game), encoding="utf-8")
+    return game
+
+
+def same_release(record: dict, version: str | None, seen: dict) -> bool:
+    """An edit to the listing alone must not replace a ROM or consume the rollback slot."""
+    return bool(
+        seen.get("romSha256")
+        and seen.get("version") == version
+        and seen["romSha256"] == (record.get("rom") or {}).get("sha256")
+    )
+
+
+def source(identifier: str) -> Source:
+    return Source("discover:" + identifier, "approved")

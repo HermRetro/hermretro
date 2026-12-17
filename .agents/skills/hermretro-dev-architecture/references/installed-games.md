@@ -48,6 +48,12 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   either requires cached bytes. A storage failure returns `PREVIEW_UNAVAILABLE` before confirmation.
   The new page uses `previewLink`, `reviewedSource` and `updateId` in place of the old `link`, `source` and `id`
   so a gateway still running the old account retry logic rejects these requests. Source can have no ROM. An explicit `reviewedMode` permits a change of contents.
+- **Discover** uses `game_install` with `action: discoverList` → `{ok, games}`, `discoverAsset` with `{id, sha256}`
+  → `{ok, base64}` for images and `discoverPreview` with the repository id and ROM SHA-256 → a Game-only review.
+  These reads need no request id. Confirmation uses the normal reviewed job. [Discover](../../../../backend/install/README.md#discover)
+  describes source tracking and updates. A save confirmation uses the existing `needsChoice` job with
+  `expect.saveRevision`, `saveWarning` (`layout`, `compatibility`, `restore` or `clear`) and, on rollback,
+  `previousSave`. The revision and previous save are digests, empty for an absent save.
 - **Project actions** use `game_install` with `action` set to `remix` and the installed commit or `build` and the approval
   from `game_inspect` with `action: buildPreview`. The broker verifies the approval under its hold. A `cancel` action
   names the running install or update by request id and game before it commits to disk changes.
@@ -73,7 +79,7 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   as it has no folder yet); `state` `running` (`step`: `fetching`, `checking`, `installing`), `needsChoice` (`choices`
   and `expect`: `{ baseline, source, commit }` for an update, `{ baseline, previous, previousMode, previousVersion, previousPlayable, removeSource, removeRom }` for a go back), `succeeded`
   (`result`: the install's `{ ok, id, root, title, mode, commit, playable, changed, testBuildDue, kept?, remix?, replaced?, warning? }`) or `failed`
-  (`error`: `{ ok: false, code, error, kept? }`). The same `requestId` with the same params is the same job (running or
+  (`error`: `{ ok: false, code, error, kept?, changed? }`). The same `requestId` with the same params is the same job (running or
   ended); with others it is `REQUEST_REUSED`. A build runs with step `build` and returns the game id and build result.
   A remix uses step `remix` and returns the new game's install result. Each step and end is the gateway event `plugin.hermretro.job` (the
   record as its payload). Jobs live in memory: after a gateway restart `game_jobs` knows none.
@@ -86,6 +92,7 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   asked; nothing changed), `GAME_BUSY` (another change has it, a conversation has it open, or a reset runs),
   `NO_GAME` (the game was removed before Go back started), `RESTARTING`, `NO_PREVIOUS`, `MOVED` (Reinstall of a branch that moved: update it instead), `SWAP_FAILED` (nothing
   was changed; Keep both too when the edited copy's build history or image versions could not move with it), `RECOVERY_NEEDED` (`kept`: the folder that holds what the user may need, named in `error`),
+  `UPDATED` (the folder changed before the job failed, so `error.changed: true` tells the player to reopen with a fresh save revision),
   `IO_ERROR`, `INTERNAL`.
 - **`game_check_updates`**: one batch at a time (`checking: true` while one runs), each game at most every 15 minutes,
   anonymous GitHub commit and version reads or `git ls-remote` for Git sources. Each observation

@@ -151,7 +151,7 @@ fills it with Install"); the "Events and slots today" line below; and, when the 
 place, its recipe in `HOSTS` in `tests/page/core/slots.test.mjs`.
 
 Test what the item does in the host page's scenario test, where the slot is drawn with the real page around it: for
-`games.cardMenu`, `tests/page/pages/games/page-games.test.mjs` (`openGameMenu(card)` opens a card's arrow menu, then
+`games.cardMenu`, `tests/page/pages/games/page-games.test.mjs` (`openGameMenu(card)` opens a card's More menu, then
 `click('<label>', menu)`). The harness records what the page does: `scenario.clipboard` the text given to
 `ctx.os.writeClipboard`, `scenario.notices` each `host.notify({ kind, message })`, `scenario.revealed` the last
 `ctx.os.revealPath`, `scenario.inserted` what went into a chat's composer (`tests/page/sdk-stub.mjs`,

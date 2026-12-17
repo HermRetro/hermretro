@@ -9,9 +9,15 @@ function selected(files) {
   return [...files].map(file => ({ file, path: file.webkitRelativePath || file.name }))
 }
 
-async function dropped(transfer) {
+// Capture the browser's transient file handles during drop, before the dialog mounts.
+export function gameDrop(transfer) {
   const entries = [...(transfer.items ?? [])].map(item => item.webkitGetAsEntry?.())
-  if (!entries.some(entry => entry?.isDirectory)) return selected(transfer.files)
+  if (entries.some(entry => entry?.isDirectory)) return () => folderFiles(entries)
+  const files = selected(transfer.files)
+  return () => files
+}
+
+async function folderFiles(entries) {
   if (entries.length !== 1) throw new Error('Choose one game folder.')
 
   const files = []
@@ -79,7 +85,7 @@ export async function transferFiles(selection, requestId, active, progress) {
   }
 }
 
-export function Import({ select }) {
+export function Import({ select, compact = false }) {
   const file = useRef(null)
   const folder = useRef(null)
   const change = event => {
@@ -88,16 +94,19 @@ export function Import({ select }) {
   }
   return <div className="dl-drop" onDragOver={event => event.preventDefault()} onDrop={event => {
     event.preventDefault()
-    select(dropped(event.dataTransfer))
+    event.stopPropagation()
+    select(gameDrop(event.dataTransfer)())
   }}>
-    <Codicon name="folder-opened" size={38}/>
+    {!compact && <Codicon name="folder-opened" size={38}/>}
     <h3>Drop a game here</h3>
     <code>HermRetro ZIP or folder · .gb · .gbc</code>
-    <input hidden type="file" ref={file} accept=".zip,.gb,.gbc" onChange={change}/>
-    <input hidden type="file" ref={folder} webkitdirectory="" multiple onChange={change}/>
-    <div className="dl-buttons">
-      <button className="dl-browse" onClick={() => file.current.click()}><Codicon name="file" size={15}/>Choose file</button>
-      <button className="dl-browse" onClick={() => folder.current.click()}><Codicon name="folder" size={15}/>Choose folder</button>
-    </div>
+    {!compact && <>
+      <input hidden type="file" ref={file} accept=".zip,.gb,.gbc" onChange={change}/>
+      <input hidden type="file" ref={folder} webkitdirectory="" multiple onChange={change}/>
+      <div className="dl-buttons">
+        <button className="dl-browse" onClick={() => file.current.click()}><Codicon name="file" size={15}/>Choose file</button>
+        <button className="dl-browse" onClick={() => folder.current.click()}><Codicon name="folder" size={15}/>Choose folder</button>
+      </div>
+    </>}
   </div>
 }
