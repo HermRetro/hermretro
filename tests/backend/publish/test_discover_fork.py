@@ -86,27 +86,46 @@ class DiscoverFork(unittest.TestCase):
         self.assertEqual(self.posts, 1)
 
     def test_two_games_cannot_act_on_the_same_stale_miss(self):
-        lookup, resume, second = threading.Event(), threading.Event(), threading.Event()
+        lookup, resume, contended = threading.Event(), threading.Event(), threading.Event()
+        reads = []
+        state = discover_fork._Fork()
+        lock = state.lock
+
+        class ObservedLock:
+            def __enter__(self):
+                if not lock.acquire(blocking=False):
+                    contended.set()
+                    lock.acquire()
+
+            def __exit__(self, *exc):
+                lock.release()
+
+        state.lock = ObservedLock()
+        discover_fork._PENDING[self.account.id, discover.UPSTREAM] = state
 
         def api(*args, **kwargs):
             reply = self.api(*args, **kwargs)
-            if args[1] == "repos/pixel-maker/discover" and not lookup.is_set():
-                lookup.set()
-                self.assertTrue(resume.wait(5))
+            if args[1] == "repos/pixel-maker/discover":
+                reads.append((threading.get_ident(), reply[0]))
+                if not lookup.is_set():
+                    lookup.set()
+                    self.assertTrue(resume.wait(10))
             if kwargs.get("method") == "POST":
                 self.visible = True
             return reply
 
-        def other_game():
-            second.set()
-            return self.attempt()
-
         with mock.patch.object(publish_github, "_api", side_effect=api), ThreadPoolExecutor(2) as pool:
             one = pool.submit(self.attempt)
-            self.assertTrue(lookup.wait(5))
-            two = pool.submit(other_game)
-            self.assertTrue(second.wait(5))
-            resume.set()
+            try:
+                self.assertTrue(lookup.wait(5))
+                two = pool.submit(self.attempt)
+                self.assertTrue(contended.wait(5), "The second game must wait before reading the fork")
+                self.assertEqual(len(reads), 1)
+            finally:
+                resume.set()
             self.assertEqual(one.result(), "pixel-maker/discover")
             self.assertEqual(two.result(), "pixel-maker/discover")
         self.assertEqual(self.posts, 1)
+        self.assertEqual([status for _, status in reads], [404, 200, 200])
+        self.assertEqual(reads[0][0], reads[1][0])
+        self.assertNotEqual(reads[0][0], reads[2][0])
