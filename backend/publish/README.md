@@ -76,7 +76,9 @@ the publishing account. Its result keeps the publication and the separate `submi
 outcome even when the creator leaves Games. Ordinary Share confirmations only publish.
 
 Discover re-encodes the staged cover and screenshots as opaque RGB, dropping PNG metadata.
-The reviewed card and manifest use the staged cover digest. The original artwork stays local.
+The confirmation shows those exact still images. The reviewed card and manifest use the staged
+cover digest. The local cover is unchanged. Game + Source also publishes original project
+files under `art/`, including any metadata embedded in those files.
 
 The same studio-only `game_share` RPC handles the following actions.
 

@@ -97,6 +97,7 @@ def _normalize(data, error):
         compressed = bytearray()
         keyed = False
         palette = 0
+        started = False
         ended = False
         colour = data[25]
         pos = 8
@@ -109,17 +110,18 @@ def _normalize(data, error):
             )
             require(kind != b"IHDR" or (pos == 8 and length == 13 and data[24] in (1, 2, 4, 8)), error)
             if kind == b"PLTE":
-                require(not palette and not keyed and not compressed and colour in (2, 3, 6), error)
+                require(not palette and not keyed and not started and colour in (2, 3, 6), error)
                 require(0 < length <= 3 << data[24] and length % 3 == 0, error)
                 palette = length // 3
             if kind == b"tRNS":
-                require(not keyed and not compressed, error)
+                require(not keyed and not started, error)
                 require((colour == 3 and 0 < length <= palette) or length == {0: 2, 2: 6}.get(colour), error)
                 keyed = True  # The full decoder checks pixels against the transparency key.
             if kind == b"IDAT":
                 require(not ended and (colour != 3 or palette), error)
+                started = True
                 compressed.extend(data[pos + 8 : end])
-            elif compressed:
+            elif started:
                 ended = True
             require(kind in (b"IHDR", b"PLTE", b"IDAT", b"IEND") or kind[0] & 32, error)
             pos = end + 4
@@ -179,6 +181,15 @@ def stage(root, copy, rom, draft, changes):
     for path, shot in zip(paths, shots, strict=True):
         (copy / path).write_bytes(images[shot])
     return [LISTING, *paths]
+
+
+def preview(copy, files):
+    """Return the exact stills in the reviewed manifest, including for animated inputs."""
+
+    def encoded(path):
+        return base64.b64encode((copy / path).read_bytes()).decode("ascii")
+
+    return {"cover": encoded(game_cover.COVER_FILE), "screenshots": [encoded(path) for path in SHOTS if path in files]}
 
 
 def changed(record, manifest):

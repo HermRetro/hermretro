@@ -129,12 +129,15 @@ class DiscoverPublish(PublishBase):
         expected = discover_listing._screenshot(base64.b64encode(data).decode())
         digest = hashlib.sha256(expected).hexdigest()
         self.params["mode"] = "source"
+        preview = self.review()["discoverPreview"]
         record = self.upload()
 
         def published(name):
             return subprocess.check_output(["git", "show", record["commit"] + ":" + name], cwd=self.remote(REPO))
 
         self.assertEqual(published("cover.png"), expected)
+        self.assertEqual(base64.b64decode(preview["cover"]), published("cover.png"))
+        self.assertEqual([base64.b64decode(shot) for shot in preview["screenshots"]], [published("discover/01.png")])
         self.assertEqual(json.loads(published("game.json"))["coverSha256"], digest)
         self.assertEqual(record["files"]["cover.png"], digest)
         self.assertEqual(path.read_bytes(), original)
@@ -218,6 +221,9 @@ class DiscoverPublish(PublishBase):
             return base64.b64encode(rgb[:33] + key + rgb[33:]).decode()
 
         self.assertTrue(self.review(screenshots=[keyed(255)])["ok"])
+        keyed_rgb = base64.b64decode(keyed(255))
+        split = keyed_rgb[:33] + discover_listing._chunk(b"IDAT", b"") + keyed_rgb[33:]
+        self.assertNotIn("review", self.review(screenshots=[base64.b64encode(split).decode()]))
         answer = self.review(screenshots=[keyed(0)])
         self.assertFalse(answer["ok"])
         self.assertNotIn("review", answer)
@@ -490,6 +496,11 @@ class DiscoverPublish(PublishBase):
         self.api.checks = [check]
         self.assertEqual(self.creator("Status")["status"], "failed")
         self.assertEqual(self.creator("Status")["feedback"], "Bad cartridge.")
+        old = self.api.head
+        self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
+        self.assertNotEqual(self.api.head, old)
+        self.assertEqual(self.api.writes.count("/pulls"), 1)
+        check["head_sha"] = self.api.head
         check["output"]["title"] = "Verification unavailable. Retry checks."
         self.assertEqual(self.creator("Status")["status"], "unavailable")
         old = self.api.head
