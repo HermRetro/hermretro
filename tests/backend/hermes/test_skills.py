@@ -72,7 +72,7 @@ class SkillsTest(unittest.TestCase):
                 head, end, _ = text.partition("\n---\n")
                 self.assertTrue(head.startswith("---\n") and end)
                 self.assertIn(f"\nname: {name}\n", head + "\n")
-                self.assertLessEqual(len(text.split()), 800)
+                self.assertLessEqual(len(text.split()), 300)
                 related = re.search(r"^ +related_skills: \[([^\]]+)\]$", head, re.M)
                 self.assertIsNotNone(related)
                 for skill in related[1].split(","):
@@ -179,7 +179,7 @@ class UploadingSkillTest(unittest.TestCase):
         self.assertIn('description: "Export locally or publish a game to GitHub."', head.splitlines())
 
     def test_its_steps_go_in_order_and_never_push_by_hand(self):
-        text = self.SKILL.read_text()
+        text = (self.SKILL.parent / "references" / "sharing.md").read_text()
         steps = re.findall(r"^(\d)\. \*\*(.+?)\*\*", text, re.M)
         self.assertEqual([number for number, _ in steps], [str(n) for n in range(1, 9)])
         order = ['{"action":"preview"', '{"action":"check"}', "Share → GitHub", "Draft a one-line changelog",
@@ -189,7 +189,7 @@ class UploadingSkillTest(unittest.TestCase):
         self.assertEqual(found, sorted(found))
         for command in ("git push", "gh repo create", "gh auth login"):
             self.assertNotIn(command, text)
-        self.assertIn("never run a repository command", text.lower().replace("\n", " "))
+        self.assertIn("never run a repository command", self.SKILL.read_text().lower().replace("\n", " "))
 
 
 class ToolGuideTest(unittest.TestCase):

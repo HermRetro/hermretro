@@ -110,8 +110,9 @@ class KindHints(unittest.TestCase):
         self.assertIn(workflow.C_GAME_RULES, c_game["context, first turn"])
         self.assertIn(workflow.GAME_RULES, gb_studio["context, first turn"])
         for stage in ("art", "levels"):
-            self.assertIn(workflow.KIND_STAGE_WORK["gbdk"][stage], c_game[f"context, {stage} review"])
-            self.assertIn(workflow.KIND_STAGE_WORK["gbstudio"][stage], gb_studio[f"context, {stage} review"])
+            for hints in (c_game, gb_studio):
+                self.assertIn(f"Stage: {stage}", hints[f"context, {stage} review"])
+                self.assertIn("references/review.md", hints[f"context, {stage} review"])
         self.assertIn("chromatic_rom_build", c_game["present, stale"])
         self.assertIn("chromatic_web_preview", gb_studio["present, stale"])
         self.assertIn("chromatic_game_info", c_game["present, card incomplete"])

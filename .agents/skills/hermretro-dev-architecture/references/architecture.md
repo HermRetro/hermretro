@@ -60,7 +60,9 @@ Every folder in the repository.
 | `skills/game-development/` | Building GB Studio games and finding tool cards |
 | `skills/c-game-development/` | Building games in C with GBDK |
 | `skills/deployment/` | Getting a game onto a Chromatic |
-| `skills/game-planning/` | Planning a game |
+| `skills/game-planning/` | Planning documents and interactive reviews |
+| `skills/game-design/` | Mechanics, difficulty, controls and progression |
+| `skills/game-delivery/` | Game card, presentation and report |
 | `skills/hermretro-game-uploading/` | Publishing a game to GitHub, step by step |
 | `skills/pixel-art/` | Drawing sprites and backgrounds |
 | `skills/rom-debugging/` | Finding faults in a built ROM |

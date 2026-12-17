@@ -210,23 +210,15 @@ class ResultTests(unittest.TestCase):
             self.assertNotIn(gone, payload)
         self.assertNotIn("127.0.0.1", json.dumps(payload))  # neither the engine's nor the Studio's address
         self.assertTrue(payload["player"]["ready"])
-        step = payload["nextStep"]
-        for needed in (
-            "chromatic_present_game",
-            "Do not use desktop_preview",
-            "cannot see the emulator",
-            "studio.playerUrl",
-            "Install on Chromatic",
-        ):
-            self.assertIn(needed, step)
-        self.assertNotIn("by itself", step)
-        self.assertNotIn("without being asked", step)
+        self.assertIn("chromatic_present_game", payload["player"]["showsThisBuild"])
+        self.assertNotIn("nextStep", payload)
         self.assertEqual(payload["structuredContent"]["outputPath"], "/g/build/game.gb")
 
-    def test_an_opened_web_preview_also_points_at_present_game(self):
+    def test_an_opened_web_preview_keeps_the_url_without_delivery_instructions(self):
         preview = {"ok": True, "result": {"content": [], "structuredContent": {"success": True, "url": "http://e/"}}}
         payload = json.loads(results.encode(preview, "chromatic_web_preview", None, False))
-        self.assertIn("show it with chromatic_present_game", payload["nextStep"])
+        self.assertNotIn("nextStep", payload)
+        self.assertEqual(payload["structuredContent"]["url"], "http://e/")
         self.assertNotIn("studioPlayerUrl", payload)
 
     def test_a_player_that_could_not_be_refreshed_is_reported_not_hidden(self):
@@ -237,7 +229,7 @@ class ResultTests(unittest.TestCase):
         }
         payload = json.loads(results.encode(response, "chromatic_rom_build", None, False))
         self.assertEqual(payload["player"], {"ready": False, "error": "export failed"})
-        self.assertIn("keep authoring until everything agreed", payload["nextStep"])  # still only a checkpoint
+        self.assertNotIn("nextStep", payload)
 
     def test_images_fall_back_to_files_when_the_route_takes_no_images(self):
         raw = {"content": [{"type": "image", "mimeType": "image/png", "data": PNG}]}

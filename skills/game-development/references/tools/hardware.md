@@ -47,8 +47,8 @@ Reads the platform's driver requirements, lists the connected Chromatics, or rea
   or flash until the original attempt settles. `status` gives this session's `sessionId`.
 - **Refusals:** `CHROMATIC_OPERATION_UNKNOWN`: no retained operation matches that ID; do not infer completion or retry.
 - **Example:** `chromatic_device {"command": "list_devices", "requestId": "discover-2026-11-28-1"}`
-- **More:** [choose the device and ROM](../../../deployment/SKILL.md#choose-the-device-and-rom),
-  [recover an interrupted action](../../../deployment/SKILL.md#recover-an-interrupted-action).
+- **More:** [choose the device and ROM](../../../deployment/references/operations.md#choose-the-device-and-rom),
+  [recover an interrupted action](../../../deployment/references/operations.md#recover-an-interrupted-action).
 
 ## `chromatic_setup`
 
@@ -90,6 +90,6 @@ lost, and no backup is made.
   ROM's. A failed write whose recovery is `CHROMATIC_DEVELOPER_MODE_REQUIRED` means the device needs activation in
   ModRetro Updater outside hermretro: never ask for or accept activation codes.
 - **Example:** `chromatic_flash {"deviceToken": "<token from list_devices>", "romPath": "build/game.gb", "expectedSizeBytes": 65536, "expectedSha256": "<sha256 from rom_inspect>", "requestId": "flash-1", "confirm": true}`
-- **More:** [ROM eligibility and first-flash consent](../../../deployment/SKILL.md#check-the-rom-and-get-first-flash-consent),
-  [use the reported recovery guidance](../../../deployment/SKILL.md#use-the-reported-recovery-guidance),
+- **More:** [ROM eligibility and first-flash consent](../../../deployment/references/operations.md#check-the-rom-and-get-first-flash-consent),
+  [use the reported recovery guidance](../../../deployment/references/operations.md#use-the-reported-recovery-guidance),
   [flash the exact inspected ROM](../../../deployment/references/chromatic-device-testing.md#flash-the-exact-inspected-rom).

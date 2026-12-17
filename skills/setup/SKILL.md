@@ -15,43 +15,13 @@ Use for a missing compiler, emulator or tool that cannot start. Hermes manages t
 Keep the selected game, configuration, plugin, receipts and existing installations intact.
 Hermretro supports Linux and macOS. Node.js 22 or newer normally comes with Hermes.
 
-## Diagnose the failed step
-
-1. Read the first failure. A missing project selection needs [selection](../game-development/references/project-selection.md).
-   A compiler diagnostic in game code needs a source fix. A disabled hardware setting needs the user's decision.
-   None of these calls for reinstalling anything.
-2. Use `chromatic_toolchain_doctor {}` for a passive check. Read the reported paths, versions, provenance
-   and task readiness. If tools cannot start, report the concrete startup error. Never create a replacement.
-3. If the required component is present, check it with the relevant probe below and retry the original
-   task once its cause is resolved. See [diagnostics](references/setup.md) for incompatible or interrupted installs.
-
 ## Install only missing dependencies
 
-| User's task | What to request if missing |
-| --- | --- |
-| Edit source or inspect a project | No compiler or emulator |
-| Build a ROM or supported web export | `["build"]` |
-| Play an existing ROM locally | `["emulator"]` |
-| Build and playtest | `["build","emulator"]` if both are missing |
-| Find a device or flash an existing ROM | Only the device CLI below |
-
-The plugin bundles the prebuilt GB Studio CLI. A first install of both groups on Linux x64 downloads
-about 62 MB and uses about 210 MB on disk when Hermes Python is compatible. With managed Python,
-estimate 135 MB of downloads and 360 MB on disk. Other systems vary.
-
-Use `chromatic_toolchain_prepare {"components":["build","emulator"]}` with just the missing components
-or an affected managed group whose probe failed. Preparation reuses healthy components and can repair
-its own installation. Never replace an unowned directory.
-In a source-free install chat, report a failed probe and use the Settings repair option when offered.
-A requested build or playtest includes its necessary dependencies. Give one progress update. Never start
-a second installer while the first is running. Respect refusal or a separately configured root. Never
-install through scripts, package managers or manual downloads.
-
-After a build install check `chromatic_toolchain_doctor {"tasks":["projectBuild"],"probes":["cli-version","gbdk-version"]}`.
-For C use `cBuild` with `gbdk-version`. For play use `play` with `emulator-import`.
-For an existing ROM check the emulator probe itself. The combined `play` readiness also requires the CLI
-and GBDK. If the probe passes, play the ROM without installing compilers just to change that flag.
-Continue the requested build or emulator run and verify its real result. For setup alone report the probes.
+Read the first failure. Check [project selection](../game-development/references/project-selection.md)
+and code diagnostics first. Run `chromatic_toolchain_doctor {}` for passive diagnostics.
+Before preparing or repairing anything follow [dependencies and probes](references/dependencies.md)
+and [setup troubleshooting](references/setup.md). Use only the requested task's missing components.
+Never start a second installer or manually replace an installation. Verify the result with the relevant probe.
 
 ## In hermretro
 

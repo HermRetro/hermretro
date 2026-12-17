@@ -15,7 +15,6 @@ from uuid import uuid4
 
 from ..system.locks import file_lock
 from ..toolchain import recorder
-from .workflow import CHECKPOINT, DELIVER
 
 
 # Where the chat stands after a context compaction (``chat_state``), carried by the next result.
@@ -202,13 +201,6 @@ def encode(
         payload["unrenderedContentTypes"] = other
     if response.get("notice"):
         payload["notice"] = response["notice"]
-    present = (
-        CHECKPOINT + DELIVER + " chromatic_present_game takes an optional short note on what to try and "
-        "shows the game in the hermretro emulator beside the chat. Do not use desktop_preview or drive_preview for the game. Only if the user says they cannot see "
-        "the emulator, open studio.playerUrl from chromatic_present_game with desktop_preview (action \"open\"); "
-        "without desktop tools, give the user that url. Never press \"Install on Chromatic\" in a player for the "
-        "user."
-    )
     player = response.get("player")
     if isinstance(player, dict) and player.get("ready"):
         payload["player"] = {
@@ -218,7 +210,6 @@ def encode(
         }
         if player.get("mode") == "direct":
             payload["player"]["mode"] = "direct"
-        payload["nextStep"] = "Continue with your work: the playable copy of this build is ready. " + present
     elif isinstance(player, dict):
         payload["player"] = {"ready": False, "error": player.get("error")}
         if player.get("stale"):
@@ -227,25 +218,8 @@ def encode(
                 "The build succeeded, but the engine's preview could NOT be updated and still belongs to an older "
                 "build, so \"Install on Chromatic\" from it would be refused. Do not claim the new build is in a "
                 "player. To recover, call chromatic_web_preview_close followed by chromatic_web_preview, then carry on. "
-                + CHECKPOINT
-                + DELIVER
-                + " If closing fails again, say so and stop; a new chat starts a fresh player."
+                "If closing fails again, say so and stop; a new chat starts a fresh player."
             )
-    elif (
-        tool == "chromatic_web_preview"
-        and isinstance(structured, dict)
-        and structured.get("success")
-        and isinstance(structured.get("url"), str)
-    ):
-        payload["nextStep"] = "The playable copy is ready. " + present
-    if (
-        tool == "chromatic_rom_build"
-        and "nextStep" not in payload
-        and not result.get("isError")
-        and (structured or {}).get("success") is not False
-    ):
-        # No playable copy was refreshed (the setting is off, or the export failed): still a checkpoint.
-        payload["nextStep"] = "Continue with your work. " + CHECKPOINT + DELIVER
 
     images = save_images(result, image_dir) if image_dir is not None else []
     if images:

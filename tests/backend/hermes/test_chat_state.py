@@ -42,19 +42,12 @@ class ChatState(unittest.TestCase):
             project=self.project,
         )
 
-    def viewed(self, args, session="s1", conversation="c1", status="ok"):
-        chat_state.observe(
-            tool_name="skill_view", args=args, status=status, session_id=session, conversation_id=conversation
-        )
-
     def note(self, tool="emulator_observe", structured=None, **options) -> str:
         text = self.engine(tool, structured, **options)
         self.assertIsNotNone(text, "the note is delivered")
         return text
 
     def played(self):
-        self.viewed({"name": "hermretro:game-development"})
-        self.viewed({"name": "hermretro:game-development", "file_path": "references/event-cookbook.md"})
         self.engine("project_inspect", {"projectRoot": "/games/Lantern"})
         self.engine("rom_build", {"success": True, "rom": {"path": ROM, "sha256": BUILD_SHA}})
         self.engine("emulator_run", {"romPath": ROM, "romSha256": BUILD_SHA, "frame": 180, "recording": recording()})
@@ -79,23 +72,34 @@ class ChatState(unittest.TestCase):
             f"Last build: {ROM} (sha256 {BUILD_SHA[:12]}…).",
             f"Emulator: frame 5620 of {ROM}",
             f"Recording: {RECORDING} (session {SESSION}, branch-0001, recording).",
-            "Use skill_view again only for the active rules and pages needed for the next step",
-            "hermretro:game-development references/event-cookbook.md",
-            "The tool schemas tool_describe returned are gone from the context too",
+            "Reload only needed skills with skill_view and tool schemas with tool_describe",
         ):
             self.assertIn(part, text)
         self.assertNotIn("not the last build", text)
         self.assertIsNone(self.engine("emulator_observe", {"frame": 5620}))
 
-    def test_a_skills_main_page_is_named_however_many_pages_followed_it(self):
-        self.viewed({"name": "hermretro:game-development"})
-        for number in range(chat_state.MAX_SKILL_PAGES + 3):
-            self.viewed({"name": "hermretro:game-development", "file_path": f"references/page-{number}.md"})
-        chat_state.compacted(session_id="s1", old_session_id="", kind="summarize")
-        text = self.note("project_inspect", {"projectRoot": "/games/Lantern"})
-        self.assertIn("Previously viewed: hermretro:game-development", text)
-        self.assertNotIn("references/page-2.md", text, "the oldest pages are still let go")
-        self.assertIn("references/page-3.md", text)
+    def test_compaction_recovers_the_current_stage_and_picked_name_without_consuming_a_review(self):
+        plan = {
+            "approved": ["brief", "style"],
+            "cards": {"style": {"options": [{"name": "Dusk", "image": "large"}]}},
+            "picked": {"style": 0},
+            "held": True,
+            "shown": "art",
+            "profile": "p",
+        }
+        entry = {"projectRoot": "/games/Lantern", "stages": plan}
+        with (
+            mock.patch.object(host, "_chat_binding", return_value=("game", entry)),
+            mock.patch.object(host, "profile_identity", return_value="p"),
+            mock.patch.object(host, "ensure_broker", lambda **_: FakeBrokerClient(answered({"frame": 1}))),
+        ):
+            chat_state.compacted(session_id="s1", kind="summarize")
+            _, note = host.engine_call("emulator_observe", {}, {"session_id": "s1", "conversation_id": "c1"})
+        self.assertIn("Stage: art", note)
+        self.assertIn('style="Dusk"', note)
+        self.assertNotIn("large", note)
+        self.assertTrue(plan["held"])
+        self.assertEqual(plan["shown"], "art")
 
     def test_the_note_describes_the_result_that_carries_it(self):
         self.played()
@@ -162,7 +166,6 @@ class ChatState(unittest.TestCase):
         self.played()
         chat_state.child_started(child_session_id="k1")
         # The child reports its parent's conversation id, as Hermes's delegate tool gives it.
-        self.viewed({"name": "hermretro:rom-debugging"}, session="k1")
         self.engine("project_inspect", {"projectRoot": "/games/Other"}, session="k1")
         chat_state.compacted(session_id="k1", kind="summarize")
         child = self.note(session="k1")
@@ -277,11 +280,10 @@ class ChatState(unittest.TestCase):
         self.engine(
             "rom_build", response=answered({"success": True, "rom": {"path": ROM, "sha256": BUILD_SHA}}, error=True)
         )
-        self.viewed({"name": "hermretro:game-development"}, status="error")
         chat_state.compacted(session_id="s1", kind="summarize")
         text = self.engine("emulator_observe", response=answered("not an object"))
-        self.assertTrue(text.startswith("The context was just compacted. The tool schemas tool_describe returned"))
-        self.assertNotIn("Where this chat stands", text, "nothing was taken from an error or a failed call")
+        self.assertTrue(text.startswith("Context restored. Reload only needed skills"))
+        self.assertNotIn("Last build:", text, "nothing was taken from an error or a failed call")
 
     def test_pruning_old_results_is_not_a_compaction_that_needs_the_note(self):
         self.played()
@@ -297,7 +299,7 @@ class ChatState(unittest.TestCase):
         self.assertIn("/games/Other", text)
         self.assertNotIn("Lantern", text)
         for number in range(chat_state.MAX_CHATS + 5):
-            self.viewed({"name": "x"}, session=f"n{number}", conversation=f"m{number}")
+            self.engine("project_inspect", session=f"n{number}", conversation=f"m{number}")
         self.assertLessEqual(len(chat_state._chats), chat_state.MAX_CHATS)
         self.assertLessEqual(len(chat_state._keys), chat_state.MAX_CHATS)
 
@@ -307,7 +309,6 @@ class ChatState(unittest.TestCase):
         chat_state.compacted(session_id="s1", kind="summarize")
         self.assertIn("Project: /games/Lantern.", self.note())
         self.assertIsNone(self.engine("rom_build", response={"ok": True, "result": object()}))
-        chat_state.observe(tool_name="skill_view", args=None, session_id="s1")
         chat_state.compacted(session_id=None)
         chat_state.child_started()
         chat_state.child_stopped()

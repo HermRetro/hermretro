@@ -89,7 +89,7 @@ class Binding(unittest.TestCase):
             )
             self.assertEqual(self.registry.pending(PROFILE), [])
             before_brief = contributions_hooks.build_context(session_id="st-plan")["context"]
-            self.assertIn("Now the brief review", before_brief)
+            self.assertIn("Stage: brief", before_brief)
             brief = self.root / "docs" / "game" / "GAME-BRIEF.md"
             brief.parent.mkdir(parents=True, exist_ok=True)
             brief.write_text("- Status: proposed\n")
@@ -321,7 +321,7 @@ class RpcAndContext(unittest.TestCase):
         context = contributions_hooks.build_context(session_id="st-new", is_first_turn=True)["context"]
         self.assertIn("chromatic_project_create", context)
         self.assertIn('called "Lamplight"', context)
-        self.assertIn("chromatic_present_game", context)
+        self.assertIn("Mode: Build It", context)
         self.assertNotIn("their message is the idea", contributions_hooks.build_context(session_id="st-new")["context"])
         self.rpc({"action": "start", "stored": "st-plan", "plan": True})
         self.assertIn(

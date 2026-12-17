@@ -1,9 +1,5 @@
 from __future__ import annotations
 
-import stat
-from pathlib import Path
-
-from ...game import project
 from ... import runs
 from ...hermes import host, workflow
 from .. import bindings
@@ -30,49 +26,12 @@ def game_context(source_guidance):
                 plan_stages.answered(host.registry(), bindings.plan_in(profile, ids=[session_id]))
         except Exception:
             return None
+        if kind not in ("game", "pending"):
+            return None
+        context = workflow.context(kind, bound, profile, is_first_turn)
         if kind == "game":
-            root = bound.get("projectRoot")
-            title = bound.get("title") or Path(root or "").name
-            made_in = "gbdk" if root and project.written_in_c(Path(root)) else "gbstudio"
-            stages = plan_stages.own(bound, profile)
-            guidance = _game_guidance(bound, root, is_first_turn, stages, made_in)
-            report = "" if plan_stages.open_stage(stages) else " " + workflow.BUILD_REPORT_GUIDANCE
-            return {
-                "context": (
-                    f"[hermretro] This is the Build conversation of the game \"{title}\" "
-                    f"({bound.get('projectRoot')}). The game is selected for you on the first chromatic "
-                    "call. This conversation works on this one game: do not create or open other "
-                    "projects here; for another game the user uses New Game or picks it on the "
-                    "hermretro Build page. "
-                    + workflow.KIND_RULES[made_in]
-                    + " "
-                    + workflow.SHOW_ART_CONTEXT
-                    + " "
-                    + guidance
-                    + report
-                    + source_guidance(root)
-                )
-            }
-        if kind == "pending":
-            name = bound.get("name")
-            called = f" called \"{name}\"" if name else ""
-            made_in = bindings.new_game_kind(bound)
-            if bound.get("plan") and plan_stages.state(bound):
-                start = ("Their message is the idea. " if is_first_turn else "") + _plan_guidance(bound, made_in)
-            elif is_first_turn:
-                start = "Their message is the idea. " + workflow.BUILD_START
-            else:
-                start = workflow.BUILD_CONTINUE
-            return {
-                "context": (
-                    f"[hermretro] The user started a new Game Boy Color game{called} with New Game on the "
-                    "hermretro Build page. "
-                    + workflow.KIND_RULES[made_in]
-                    + " When approved, create exactly one new project "
-                    f"({bindings.NEW_PROJECT[made_in]}). " + start
-                )
-            }
-        return None
+            context += source_guidance(bound.get("projectRoot"))
+        return {"context": context}
 
     return build_context
 
@@ -105,53 +64,6 @@ def follow_rotation(session_id=None, old_session_id=None, **_kwargs):
         host.registry().note_alias(host.profile_identity(), str(old_session_id or ""), str(session_id or ""))
     except Exception:
         return None
-
-
-def _plan_guidance(pending: dict, made_in: str) -> str:
-    stages = plan_stages.state(pending)
-    current = plan_stages.open_stage(stages)
-    if current in (None, "brief"):
-        return workflow.PLAN_START if current else workflow.PLAN_PROJECT + workflow.PLAN_BUILD
-    return workflow.PLAN_PROJECT + workflow.stage_guidance(stages["approved"], current, made_in)
-
-
-def _game_guidance(game: dict, root: str | None, first: bool, stages: dict | None, made_in: str) -> str:
-    current = plan_stages.open_stage(stages)
-    if current:
-        return workflow.stage_guidance(stages["approved"], current, made_in)
-    if stages and stages["finishedAt"] and not stages["closed"] and not plan_stages.delivered(game, stages):
-        return workflow.PLAN_BUILD
-    presented = game.get("presented")
-    if isinstance(presented, dict) and isinstance(presented.get("t"), (int, float)):
-        return workflow.EDIT_GAME
-
-    session = game.get("session")
-    session = session if isinstance(session, dict) else {}
-    plan = game.get("initialPlan", session.get("plan"))
-    if plan is True:
-        return workflow.PLAN_BOUND
-    if plan is False:
-        return workflow.BUILD_BOUND
-    if session.get("edit") is True or first or not root:
-        return workflow.EDIT_GAME
-
-    # A legacy New Game bound the chat before writing its plans or making its first build.
-    # Earlier plans or activity belong to an existing game, even if later turns updated its notes.
-    bound_at = session.get("createdAt")
-    activity = (game.get(key) for key in ("lastBuild", "lastWebExport"))
-    if isinstance(bound_at, (int, float)) and not any(
-        isinstance(record, dict) and isinstance(record.get("t"), (int, float)) and record["t"] < bound_at
-        for record in activity
-    ):
-        docs = Path(root, "docs", "game")
-        for name, guidance in (("GAME-BRIEF.md", workflow.PLAN_BOUND), ("FIRST-BUILD.md", workflow.BUILD_BOUND)):
-            try:
-                info = (docs / name).stat(follow_symlinks=False)
-            except OSError:
-                continue
-            if stat.S_ISREG(info.st_mode) and info.st_mtime >= bound_at:
-                return guidance
-    return workflow.EDIT_GAME
 
 
 HOOKS = (
