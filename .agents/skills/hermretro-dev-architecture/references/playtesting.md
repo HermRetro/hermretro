@@ -88,8 +88,13 @@ State (`.hermretro/playtest.json`, under the game folder's lock, read once per c
 ```
 { version: 1, bindings: { <CHECK KEY>: BINDING /* recording relative to the project */ },
   results: { <CHECK KEY>: { id, result, ranAt, romSha256, revision, check, problems[] (≤4), notes[] (≤4),
-                            coverage?, noiSha256?, replayFailed?, recordingPath? /* F1's recorded replay */ } } }
+                            coverage?, toActionIndex?, noiSha256?, replayFailed?, recordingPath? /* F1's recorded replay */ } } }
 ```
+
+Bindings also keep a `target` digest of the interpreted Requirement and Then (or When and then)
+cells. First builds with `plannedChecks` compare it at verification and delivery so a header change
+that reinterprets identical row text requires rebinding. Results keep the resolved `toActionIndex`
+so an implicit final action and an explicit stop there count as the same checkpoint.
 
 Check keys are `plan_checks.check_key` (upper case). A result stands (`playtest.current(root, plan, state, rom)`) only while
 its `romSha256` is the game's ROM, its `revision` its check's binding's and its `check` the binding's and the plan's

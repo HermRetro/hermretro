@@ -36,7 +36,7 @@ STAGES = (
     Stage("cover", "Set an original cover with chromatic_game_info."),
     Stage(
         "level",
-        "Finish the playable core with final controls, hazards, recovery and exit. Playtest the level.",
+        "Prove the core loop, recovery and objective before expanding. Try a blocked or losing move where applicable.",
         needs_rom=True,
     ),
     Stage("levels", "Lay out the remaining levels."),
@@ -51,7 +51,7 @@ STAGES = (
         "verify",
         "Playtest controls, visuals, mechanics and recovery. Bind recordings and replay with chromatic_playtest. "
         "Assert state when available. Give visualReason for each visual-only coverage row. "
-        "Fix failures. Map each requirement to passing checks. Only prove completion for "
+        "Fix failures. Match the test plan exactly. Use distinct observations when sharing a visual checkpoint. Only prove completion for "
         "an open F1 or on request.",
         "never",
         True,
@@ -66,6 +66,7 @@ def begin(record: dict, profile: str | None) -> None:
     # A separate key prevents a still-running old gateway normalising away new fields.
     record["workflow"] = {
         "version": 1,
+        "plannedChecks": True,
         "profile": profile,
         "engine": record["kind"],
         "mode": "plan" if record["plan"] else "build",
@@ -186,6 +187,8 @@ def assignment(plan: dict) -> str:
         return task
     if stage == "style":
         task += " Write docs/game/TEST-PLAN.md. The studio maintains the brief, backlog, decisions and results."
+    if stage in ("style", "build", "verify") and plan.get("plannedChecks"):
+        task += " Use a TEST-PLAN.md table with ID | Requirement | When | Then. List R IDs separated by commas and an observable outcome."
     if stage in ("level", "verify"):
         state = (
             "expect.symbols (named unsigned bytes)" if plan["engine"] == "gbdk" else "expect.scene or expect.variables"

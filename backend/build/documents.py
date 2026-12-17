@@ -160,6 +160,14 @@ def _results(root, entry, plan):
             proof.get("rom") == rom["sha256"]
             and proof.get("sources") == (last or {}).get("sources")
             and proof.get("definitions", {}).get(key) == hashlib.sha256(tests.definitions[key].encode()).hexdigest()
+            and (
+                not plan.get("plannedChecks")
+                or (
+                    not tests.duplicates
+                    and not tests.unreadable
+                    and proof.get("targets", {}).get(key) == tests.target_digest(key)
+                )
+            )
             and replay
             and replay["binding"] == (state["bindings"].get(key) or {}).get("revision")
             and replay["ranAt"] == (result or {}).get("ranAt")
@@ -171,6 +179,10 @@ def _results(root, entry, plan):
             covered = [name for name in workflow.requirements(plan) if key in proof["coverage"].get(name, ())]
             if covered and group in ("verified", "passed", "sampled"):
                 label += " — " + ", ".join(covered)
+                if plan.get("plannedChecks") and key in tests.targets:
+                    label += " — Expected: " + tests.targets[key][1]
+                    if any(set(covered).intersection(group) for group in proof.get("sharedState", [])):
+                        label += " (shared state, review coverage)"
         lines.append(f"- {identifier} — {label}")
     return lines
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,6 +30,15 @@ class Plan:
     # What each open check says, by check key: its row's cells but the status, or its line's text, spaces collapsed.
     # A check whose words change is another check to what was bound to or replayed for it (playtest.py).
     definitions: dict[str, str] = field(default_factory=dict)
+    # Extra metadata for new first builds. Existing plans retain their original check digests.
+    targets: dict[str, tuple[list[str], str]] = field(default_factory=dict)
+    duplicates: set[str] = field(default_factory=set)
+
+    def target_digest(self, key: str) -> str | None:
+        if key not in self.targets:
+            return None
+        names, outcome = self.targets[key]
+        return hashlib.sha256(("\n".join([*names, outcome])).encode()).hexdigest()[:16]
 
 
 def plan_path(root: Path) -> Path:
@@ -61,10 +71,13 @@ def read_plan(root: Path) -> Plan | None:
     checks: list[str] = []
     unreadable: list[str] = []
     definitions: dict[str, str] = {}
+    plan = Plan(checks, unreadable, definitions)
     seen: set[str] = set()
 
     def add(identifier: str, superseded: bool, words: list[str]) -> None:
-        if check_key(identifier) not in seen:
+        if check_key(identifier) in seen:
+            plan.duplicates.add(check_key(identifier))
+        else:
             seen.add(check_key(identifier))
             if not superseded:
                 checks.append(identifier)
@@ -94,4 +107,8 @@ def read_plan(root: Path) -> Plan | None:
         status = next((index for index, name in enumerate(header) if name in STATUS_COLUMNS), None)
         superseded = status is not None and status < len(cells) and "superseded" in cells[status].lower()
         add(identifier, superseded, [cell for index, cell in enumerate(cells[1:], 1) if index != status])
-    return Plan(checks, unreadable, definitions)
+        outcomes = [index for index, name in enumerate(header) if name in ("then", "when and then")]
+        if len(outcomes) == 1 and header.count("requirement") == 1 and len(cells) == len(header):
+            names = [_identifier(item.strip()).upper() for item in cells[header.index("requirement")].split(",")]
+            plan.targets[check_key(identifier)] = (names, " ".join(cells[outcomes[0]].split()))
+    return plan

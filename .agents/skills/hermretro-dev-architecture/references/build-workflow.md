@@ -38,6 +38,13 @@ versions cannot advance. The profile owns the session across compaction and rebi
   Manual edits stay intact. The builder authors `TEST-PLAN.md`. The selected engine, current source and ROM hashes, card,
   approved cover and control buttons, test definitions, replay bindings and current verdicts are checked
   before delivery. Recordings offered by a report after a revision must also postdate it.
+- New sessions set `plannedChecks` at creation. At verification and delivery every open check except
+  an unmapped F1 must declare its exact requirement IDs and an observable outcome in the test plan.
+  `pendingReplay` lists requirements still missing current passes at verify. It is a recovery hint.
+  For identical sets of replay checkpoints and assertions, require distinct visual explanations or
+  note shared state evidence in the results. These checks compare declarations and recordings.
+  A reviewer still has to judge whether the observation proves the promise. Earlier sessions keep
+  their original plan and proof formats.
 - `work.py` records two successful calls, presentation and report, for the same proof in either order.
   Report first for the existing evidence exceptions. An explicit unfinished preview or report never
   counts. Status reopens verification on changed proof. Only both receipts yield `done`, followed on

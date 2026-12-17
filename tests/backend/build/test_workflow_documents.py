@@ -131,13 +131,26 @@ class Documents(Workflow):
 
 
 class Results(unittest.TestCase):
+    def test_changed_header_suppresses_coverage_even_when_row_text_is_unchanged(self):
+        game = delivery.Delivery()
+        game.setUp()
+        self.addCleanup(game.doCleanups)
+        game.to_deliver()
+        folder = game.root / "docs/game"
+        (folder / "TEST-PLAN.md").write_text(delivery.PLAN.replace("Requirement", "Notes"))
+        documents.sync(game.registry, game.registry.get(game.game))
+        results = (folder / "TEST-RESULTS.md").read_text()
+        self.assertIn("T1", results)
+        self.assertNotIn("R1", results)
+        self.assertNotIn("R2", results)
+
     def test_current_replays_and_coverage(self):
         game = delivery.Delivery()
         game.setUp()
         self.addCleanup(game.doCleanups)
         game.to_deliver()
         results = game.root / "docs/game/TEST-RESULTS.md"
-        for text in ("T1", "passed", game.sha, "R1", "R2"):
+        for text in ("T1", "passed", game.sha, "R1", "R2", "the van reaches a doorway"):
             self.assertIn(text, results.read_text())
         entry = game.registry.get(game.game)
         proof = entry["workflow"]["proof"]
