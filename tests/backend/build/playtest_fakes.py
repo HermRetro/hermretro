@@ -173,4 +173,7 @@ class PlaytestCase(unittest.TestCase):
     def kept(self, rom=ROM_SHA):
         """The results that stand on ``rom``, by check key: their result words."""
         plan = plan_checks.read_plan(self.root)
-        return {key: value["result"] for key, value in playtest.current(plan, playtest.read(self.root), rom).items()}
+        return {
+            key: value["result"]
+            for key, value in playtest.current(self.root, plan, playtest.read(self.root), rom).items()
+        }

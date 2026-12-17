@@ -30,12 +30,10 @@ games: on a game written in C their refusal says so, and rebuilding does not cha
 `watch` are refused before anything runs, its `debug` after the step's inputs have run, so the game has moved on.
 Read variables with `symbol` between steps instead.
 
-When the game has a test plan, record the runs that prove its checks (`"recording": {}` on
-`chromatic_emulator_run`), bind each check to its recording and run `chromatic_playtest {}` after each rebuild
-([the test plan, replayed](../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed)); without
-a plan it answers `NOT_RUN`. Bind a C game's checks without `expect`, so the replay must match the recording's
-frames: a `scene` or `variables` there is refused, since a replay reads them only in a GB Studio game. Check a
-variable by hand with `chromatic_emulator_inspect` and `symbol`.
+For [planned checks](../../rom-debugging/references/plan-replay.md) bind named byte globals
+with `expect.symbols`, e.g. `{"symbols":{"seeds_planted":0},"frames":"match"}` after retry.
+Inspect frames for visible changes. Scene and variable predicates belong to GB Studio.
+Run `chromatic_playtest {}` after each rebuild.
 
 ## What to play
 

@@ -1,3 +1,5 @@
+import { authenticSymbols } from "../build/c-build.js";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { resolveProjectPath } from "../project/project-files.js";
@@ -28,7 +30,7 @@ async function debugFile(root, name) {
     }
     throw error;
   });
-  return readFile(file, "utf8");
+  return readFile(file);
 }
 
 /** The C variables game.noi names, by their C name, to their address (a banked one above 0xFFFF). */
@@ -62,37 +64,62 @@ function nearest(variables, symbol) {
     .slice(0, SUGGESTIONS);
 }
 
-/**
- * Where a C variable of the selected game lies, for a read of `length` bytes from the ROM the emulator runs: refused
- * unless that ROM is the build the game's symbols describe and the variable lies wholly in RAM the read can reach.
- */
-export async function cSymbolLocation(project, runningRomSha256, symbol, length) {
+async function symbolTable(project, runningRomSha256, requireDigest) {
   if (project.format !== "c") {
     throw refused(
       "NOT_C_GAME",
       "symbol reads a variable of a game written in C; a GB Studio game's variables are read with emulator_debug.",
     );
   }
-  if (length > C_SYMBOL_MAX_BYTES) {
-    throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
-  }
   if (runningRomSha256 === undefined) {
     throw refused("EMULATOR_NOT_RUNNING", "No ROM is running: emulator_run the game's build/game.gbc first.");
   }
-  let built;
+  let receipt;
   try {
-    built = JSON.parse(await debugFile(project.projectRoot, "build.json")).romSha256;
+    receipt = JSON.parse(await debugFile(project.projectRoot, "build.json"));
   } catch (error) {
-    if (error instanceof SyntaxError) built = undefined;
-    else throw error;
+    if (!(error instanceof SyntaxError)) throw error;
   }
+  const built = receipt?.romSha256;
   if (built !== runningRomSha256) {
     throw refused(
       "SYMBOLS_DO_NOT_MATCH",
       `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${String(built).slice(0, 12)}): build with rom_build, run build/game.gbc, then read again.`,
     );
   }
-  const variables = noiVariables(await debugFile(project.projectRoot, "game.noi"));
+  if (requireDigest && !authenticSymbols(project.projectRoot, built, receipt.noiSha256)) {
+    throw refused(
+      "SYMBOLS_DO_NOT_MATCH",
+      "Rebuild this game with rom_build in this session before replaying C symbols.",
+    );
+  }
+  const noi = await debugFile(project.projectRoot, "game.noi");
+  // Older builds still support inspection. A replay verdict always needs a verified table.
+  if (
+    (requireDigest || receipt.noiSha256 !== undefined) &&
+    createHash("sha256").update(noi).digest("hex") !== receipt.noiSha256
+  ) {
+    throw refused(
+      "SYMBOLS_DO_NOT_MATCH",
+      "The C symbol table could not be verified for this ROM. Rebuild with rom_build.",
+    );
+  }
+  return { variables: noiVariables(noi.toString("utf8")), noiSha256: receipt.noiSha256 };
+}
+
+/**
+ * Where a C variable of the selected game lies, for a read of `length` bytes from the ROM the emulator runs: refused
+ * unless that ROM is the build the game's symbols describe and the variable lies wholly in RAM the read can reach.
+ */
+export async function cSymbolLocation(project, runningRomSha256, symbol, length) {
+  if (length > C_SYMBOL_MAX_BYTES) {
+    throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
+  }
+  const { variables } = await symbolTable(project, runningRomSha256, false);
+  return locationFor(variables, symbol, length);
+}
+
+function locationFor(variables, symbol, length) {
   const address = variables.get(symbol);
   if (address === undefined) {
     const near = nearest(variables, symbol);
@@ -160,6 +187,24 @@ function checkWorkRamBank(symbol, address, bank) {
  * when it is 1 or 2 bytes. */
 export async function readCSymbol(emulator, project, symbol, length) {
   const location = await cSymbolLocation(project, emulator.romDigest, symbol, length);
+  return readLocation(emulator, symbol, length, location);
+}
+
+/** Resolve every replay byte against one verified table and the digest of the bytes PyBoy loaded. */
+export async function replayBytes(emulator, project, romSha256, names) {
+  if (!romSha256 || emulator.romDigest !== romSha256) {
+    throw refused("SYMBOLS_DO_NOT_MATCH", "The emulator no longer runs the replayed ROM.");
+  }
+  const { variables, noiSha256 } = await symbolTable(project, romSha256, true);
+  const values = new Map();
+  for (const name of names) {
+    const { value } = await readLocation(emulator, name, 1, locationFor(variables, name, 1));
+    values.set(name, value);
+  }
+  return { symbols: Object.fromEntries(values), noiSha256 };
+}
+
+async function readLocation(emulator, symbol, length, location) {
   const cartridge = location.region === "sram";
   const switched = location.region === "wram" && location.offset + length > WORK_RAM_BANK_OFFSET;
   const { cartridgeRam, workRamBank, ...read } = await emulator.inspect({

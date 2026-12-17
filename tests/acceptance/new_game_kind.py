@@ -165,13 +165,21 @@ def build_and_present(check, studio, root):
         "chromatic_playtest", {"action": "bind", "check": "T1", "recording": boot["recording"]["recordingPath"]}
     )
     studio.call("chromatic_playtest")
+    # No status read or transition should be needed to refresh the recorded result.
+    results = (folder / "docs/game/TEST-RESULTS.md").read_text()
     verified = studio.call(
         "chromatic_work_submit",
         {
             "stage": "verify",
             "revision": 1,
             "summary": "Startup replay.",
-            "coverage": [{"requirement": "R1", "checks": ["T1"]}],
+            "coverage": [
+                {
+                    "requirement": "R1",
+                    "checks": ["T1"],
+                    "visualReason": "Only the rendered opening screen shows the artwork.",
+                }
+            ],
         },
     )
     shown = studio.call("chromatic_present_game", {"note": "Hop with A."})
@@ -185,10 +193,15 @@ def build_and_present(check, studio, root):
         built.get("success") is True
         and built.get("outputPath") == str(Path(root) / "build" / "game.gbc")
         and card.get("ok") is True
+        and "T1 — passed" in results
+        and "requirements" not in verified
         and verified.get("stage") == "deliver"
         and shown.get("ok") is True
         and report.get("ok") is True
         and status.get("stage") == "done"
+        and status.get("building") is False
+        and status.get("evidence") == {"T1": "visual"}
+        and "passed (visual) — R1" in (folder / "docs/game/TEST-RESULTS.md").read_text()
         and (entry.get("presented") or {}).get("note") == "Hop with A.",
         built=built.get("error") or built.get("diagnostics"),
         card=card.get("problems") or card.get("missing") or card.get("error"),

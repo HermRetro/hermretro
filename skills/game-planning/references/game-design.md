@@ -1,5 +1,11 @@
 # Tuning a game
 
+Respect the requested difficulty. Relaxed gives generous timing, health and checkpoints.
+Normal introduces a move safely, varies it and combines familiar challenges. Challenging layers
+patterns with tighter windows. Expert requires precision with readable cues and feasible routes.
+Let the player judge balance and retune only on request. Keep collecting extras after a gate
+unlocks and show both the unlock cue and actual count.
+
 Use the relevant section for initial design, a defect or requested tuning. Change one number at a time,
 compare the same route on the new ROM and keep the version that makes the player's choice clearer.
 

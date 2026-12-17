@@ -475,7 +475,8 @@ await runScenarios([
         let catalog = offered
         let ready = Promise.withResolvers()
         scenario.byMethod['model.options'] = () => catalog
-        scenario.byMethod['plugin.hermretro.build'] = ({ action }) => {
+        scenario.byMethod['plugin.hermretro.build'] = ({ action, newGame }) => {
+          if (action === 'prepare') assert.equal(newGame, fresh)
           calls.push(action)
           return action === 'prepare' ? ready.promise : { ok: true }
         }
@@ -501,8 +502,18 @@ await runScenarios([
         await click()
         check(label + ' waits once before creating a conversation', () => {
           assert.deepEqual(calls, ['prepare'])
-          assert.equal(scenario.timeoutByMethod['plugin.hermretro.build'], 45_000)
+          assert.equal(scenario.timeoutByMethod['plugin.hermretro.build'], fresh ? 90_000 : 45_000)
         })
+        if (fresh) {
+          await release({ ok: false, code: 'TOOLS_UNAVAILABLE', error: 'Missing compiler' })
+          check('New Game keeps the draft through tool recovery without opening a session', () => {
+            assert.equal(box().value, 'A little workshop')
+            assert.match(scenario.notices.at(-1).message, /Missing compiler/)
+            assert.deepEqual(calls, ['prepare'])
+          })
+          calls.length = 0
+          await click()
+        }
         await release({ ok: false, code: 'INSTALLING', error: 'Still installing' })
         check(label + ' keeps the draft through installer timeout', () => {
           assert.equal(box().value, 'A little workshop')

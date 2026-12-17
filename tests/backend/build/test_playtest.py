@@ -1,8 +1,12 @@
+import hashlib
+import json
+
 from backend.game import layout
 from backend.build import plan_checks, playtest
-from backend.build.gateway import playtest_run
+from backend.build.gateway import playtest_run, report_plan
 from tests.backend.build.playtest_fakes import (
     OTHER,
+    ROM_SHA,
     SESSION,
     FakeEngine,
     PlaytestCase,
@@ -139,7 +143,41 @@ class Binding(PlaytestCase):
         binding, _ = self.bind(expect={"scene": "Cellar", "frames": "match"})
         self.assertEqual(binding["expect"]["frames"], "match")
 
-    def test_a_c_games_check_binds_its_frames_alone(self):
+    def test_gb_variables_cannot_disappear_during_normalization(self):
+        self.recording()
+        for variables in ({"__proto__": 1, "Door": 0}, {"Seeds": 1, " Seeds ": 2}):
+            binding, problems = self.bind(expect={"variables": variables})
+            self.assertIsNone(binding)
+            self.assertTrue(problems)
+
+    def test_c_symbols_are_bounded_named_bytes_for_c_only(self):
+        self.recording()
+        self.assertIsNone(self.bind(expect={"symbols": {"seed": 1}})[0])
+        (self.root / "gbdk.json").write_text("{}")
+        for invalid in (
+            None,
+            [],
+            {},
+            {"__proto__": 1},
+            {"a" * 257: 1},
+            {"0xc000": 1},
+            {"a-b": 1},
+            {"hp": -1},
+            {"hp": 256},
+            {"hp": True},
+            {"hp": 1.0},
+            {"hp": "1"},
+            {f"a{i}": i for i in range(9)},
+        ):
+            with self.subTest(invalid=invalid):
+                binding, problems = self.bind(expect={"symbols": invalid})
+                self.assertIsNone(binding)
+                self.assertTrue(problems)
+        symbols = {"_s0": 0, "a" * 256: 255}
+        binding, problems = self.bind(expect={"symbols": symbols})
+        self.assertEqual((problems, binding["expect"]), ([], {"symbols": symbols, "frames": "match"}))
+
+    def test_c_checks_refuse_gb_studio_state_and_keep_frame_replay(self):
         (self.root / "gbdk.json").write_text("{}")
         self.recording()
         for expect in (
@@ -161,6 +199,107 @@ class Binding(PlaytestCase):
 class Results(PlaytestCase):
     def run_t1(self):
         self.play(FakeEngine(emulator_replay=[replayed()]), only=["T1"])
+
+    def install_symbols(self, name):
+        debug = self.root / "build/game.gbc.debug"
+        debug.mkdir(exist_ok=True)
+
+        table = f"DEF _{name} 0xC010\n".encode()
+        digest = hashlib.sha256(table).hexdigest()
+        (debug / "game.noi").write_bytes(table)
+        (debug / "build.json").write_text(json.dumps({"romSha256": ROM_SHA, "noiSha256": digest}))
+        return digest
+
+    def test_stale_c_results_keep_their_recording_and_expire_for_both_outcomes(self):
+        (self.root / "gbdk.json").write_text("{}")
+        self.recording(outcome="passed")
+        self.bind("F1", expect={"symbols": {"seed": 1}, "frames": "ignore"})
+        self.bind("T1")
+        for outcome in ("passed", "failed"):
+            with self.subTest(outcome=outcome):
+                digest = self.install_symbols("seed")
+                binding = playtest.read(self.root)["bindings"]["F1"]
+                previous = {
+                    "id": "F1",
+                    "romSha256": ROM_SHA,
+                    "revision": binding["revision"],
+                    "check": binding["check"],
+                    "result": outcome,
+                    "noiSha256": digest,
+                    "recordingPath": "artifacts/playtest-runs/ending",
+                }
+                self.assertEqual(playtest.keep(self.root, {"F1": previous}), [])
+                self.assertEqual(self.kept()["F1"], outcome)
+                self.install_symbols("renamed")
+                self.assertNotIn("F1", self.kept())
+                self.run_t1()
+                self.assertEqual(self.kept(), {"T1": "passed"})
+                self.assertEqual(playtest.read(self.root)["results"]["F1"], previous)
+
+    def test_a_failed_replay_stands_even_when_c_symbols_are_unreadable_or_change(self):
+        (self.root / "gbdk.json").write_text("{}")
+        self.recording()
+        for frames, status, actions in (
+            ("match", "diverged", 6),
+            ("ignore", "matched", 3),
+        ):
+            with self.subTest(frames=frames):
+                self.bind(expect={"symbols": {"seed": 1}, "frames": frames})
+                self.install_symbols("renamed")
+                failed = replayed(
+                    "failed",
+                    status=status,
+                    replayed_actions=actions,
+                    unreadable="Unknown C symbol seed",
+                )
+                run = self.play(FakeEngine(emulator_replay=[failed]), only=["T1"])
+                self.assertEqual(run["counts"]["failed"], 1)
+                self.assertEqual(self.kept(), {"T1": "failed"})
+                self.install_symbols("seed")
+                self.assertEqual(self.kept(), {"T1": "failed"})
+                self.assertEqual(self.kept("0" * 64), {})
+                problems, _ = report_plan.playtest_problems(self.root, [{"id": "T1", "result": "not run"}])
+                self.assertIn("it failed", problems[0])
+
+    def test_an_ignored_frame_difference_does_not_keep_a_stale_byte_failure(self):
+        (self.root / "gbdk.json").write_text("{}")
+        self.recording()
+        self.bind(expect={"symbols": {"seed": 1}, "frames": "ignore"})
+        observed = {"symbols": {"seed": 0}, "noiSha256": self.install_symbols("seed")}
+        failed = replayed("failed", status="diverged", observed=observed)
+        self.play(FakeEngine(emulator_replay=[failed]), only=["T1"])
+        self.assertEqual(self.kept(), {"T1": "failed"})
+        self.install_symbols("renamed")
+        self.assertEqual(self.kept(), {})
+
+    def test_c_symbols_must_be_observed_even_when_frames_pass(self):
+        (self.root / "gbdk.json").write_text("{}")
+        self.recording()
+        self.bind(expect={"symbols": {"seed": 1}, "frames": "ignore"})
+        digest = self.install_symbols("seed")
+        for observed in (
+            None,
+            [],
+            ["bad"],
+            {"symbols": {"seed": 1}},
+            *({"symbols": value, "noiSha256": digest} for value in ({}, {"seed": True}, {"seed": 0})),
+        ):
+            with self.subTest(observed=observed):
+                self.play(FakeEngine(emulator_replay=[replayed(observed=observed)]), only=["T1"])
+                self.assertEqual(self.kept(), {"T1": "error"})
+        problems, _ = report_plan.playtest_problems(
+            self.root, [{"id": "T1", "result": "passed", "evidence": "artifacts/playtests/session-1"}]
+        )
+        self.assertIn("readable C symbols", problems[0])
+        observed = {"symbols": {"seed": 1}, "noiSha256": digest}
+        self.play(FakeEngine(emulator_replay=[replayed(observed=observed)]), only=["T1"])
+        self.assertEqual(self.kept(), {"T1": "passed"})
+        (self.root / "build/game.gbc.debug/game.noi").write_bytes(b"damaged")
+        self.assertEqual(self.kept(), {})
+        self.install_symbols("renamed")
+        self.assertEqual(self.kept(), {})
+        problems, _ = report_plan.playtest_problems(self.root, [{"id": "T1", "result": "passed"}])
+        self.assertIn("confirm the C symbols", problems[0])
 
     def test_a_result_stands_on_its_rom_for_the_binding_it_ran_for(self):
         self.recording()

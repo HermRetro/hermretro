@@ -20,16 +20,6 @@ scope, reviews and test plan. A game's Build chat selects it for you. Never open
 Use the [tool map](references/tool-map.md) only to find an unfamiliar tool. Jump directly to the relevant
 cards with `skill_view("hermretro:game-development", file_path="references/tools/scenes.md")`.
 
-- [Project](references/tools/project.md), [scenes and actors](references/tools/scenes.md),
-  [events and dialogue](references/tools/scripts.md), [settings and variables](references/tools/variables-and-settings.md)
-- [Collision and tilemaps](references/tools/collision-and-tilemaps.md), [sound and music](references/tools/sound.md),
-  [build](references/tools/build.md)
-- [Check PNGs, import and preview scenes](references/tools/art.md), [reduce and convert to C](references/tools/conversion.md),
-  [asset metadata](references/tools/assets.md), [sprites](references/tools/sprites.md), [palettes](references/tools/palettes.md)
-- [Emulator](references/tools/emulator.md), [recordings and tests](references/tools/recordings.md),
-  [planning, delivery and publishing](references/tools/handing-over.md),
-  [dependencies](references/tools/toolchain.md), [device](references/tools/hardware.md)
-
 For deferred tools, pass up to ten names to `tool_describe` and use one `tool_call` per tool. Parallelize
 independent reads. Wait for revisions and emulator results before dependent calls. After compaction,
 check `hermretroContext` for the project, build, frame and recording. Reload only the rules, pages and
@@ -78,13 +68,6 @@ A preview cannot prove a ROM works. Open a screenshot the user sent to inspect w
 
 ## In hermretro
 
-Build with `chromatic_rom_build {}` after meaningful changes. During staged review do only the current
-stage and end without a build report. Use `hermretro:rom-debugging` on the latest ROM. For small edits,
-check the change and a regression risk. For new games or mechanic changes, inspect visuals and test every control, mechanics
-and recovery. Replay bound checks after rebuilding. Leave balance to the player.
-
-Complete `chromatic_game_info` with title, tagline, description, cover, controls and one to three genres.
-Set `genresFromUser` only for categories the user named. Replace the starter README with how to play.
-At delivery only, use `chromatic_present_game` then one `chromatic_build_report`. If replay cannot judge a check and the report
-must verify evidence or an unbound F1, report first and present that same ROM once accepted.
-Use `hermretro:hermretro-game-uploading` only for an export or publication request.
+Build with `chromatic_rom_build {}` after meaningful changes. Follow the current assignment.
+Use [ROM checks](../rom-debugging/SKILL.md) for playtesting, [delivery](references/tools/handing-over.md)
+for the game card and report, and `hermretro:hermretro-game-uploading` only for requested sharing.

@@ -59,7 +59,7 @@ run from separate checks. See [Finishable](#finishable) only for requested proof
 - **C**. Play `build/game.gbc`. Use `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`
   for a readable global. See [C diagnostics](../c-game-development/references/playing-and-faults.md).
   Avoid source debugging, `until`, `watch` and step `debug`. A refused debug read can follow inputs already
-  applied. Observe before retrying. Bind by frames without scene or variable expectations.
+  applied. Observe before retrying. Bind named byte state with `expect.symbols` and add `frames:"match"` for visual checks.
 
 ## Finishable
 
@@ -79,10 +79,5 @@ C and installed games play their own cartridge. For authored GB Studio games ver
 using [player selection](references/player.md). Never infer audio quality, physical play or user observations
 from emulator frames. A missing browser does not block a headless check.
 
-During an open stage, submit only that review without a build report. For delivery, complete the game card.
-If a repair lacks a cover and screenshots are allowed, pass a clear recorded gameplay PNG as `cover`
-to `chromatic_game_info`. Then call `chromatic_present_game` and one `chromatic_build_report`.
-If a replay error needs passing evidence or an unbound F1 needs a passing `finishRun`, report first
-and then present the same ROM. Never report twice. When a player can answer, use the report's
-`questions` for focused feedback on challenge, controls, visibility or a possible bug.
-Use `unfinished` only for an authorized early view, the first-level review or a genuinely blocked report.
+During first builds follow `nextStep`. At delivery follow the
+[game card and report rules](../game-development/references/tools/handing-over.md).

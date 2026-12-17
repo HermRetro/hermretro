@@ -1713,7 +1713,7 @@
     {
       "name": "emulator_replay",
       "title": "Replay a recorded attempt on a ROM",
-      "description": "Boot a ROM, usually one rom_build just rebuilt, the way a recorded attempt booted and play that attempt's inputs again in one call, comparing every frame with the attempt's (coverage:'retained-frames' when an older recording kept only its sampled images). Use it after each rebuild instead of replaying a route by hand. By default the replay stops at the first frame that differs and returns the recorded and replayed images; onDivergence:'continue' plays every input and reports the first difference; toActionIndex replays only up to that action (a recordingSpan's toActionIndex). A replay that starts ends the current session (a refused one leaves it running); the new session stays open where the replay ended, with the last recorded buttons still held, and is recorded as a new attempt (recording:false records nothing), so emulator_step, checkpoints and review continue from there. A cartridge with a real-time clock replays best effort (deterministic:false). Images are the source's retained frame (expected, when it kept one there), the replay's frame at the difference (actual) and the final frame (end). replay.endedSession names the session it ended (with its recording, which it finished when still recording). expect asks for a verdict in the same call (passed, failed, or needs-review when the scene or variables could not be read), and finishRecording stops the replay's recording with that verdict as its outcome, also in the same call, so no other call can come between.",
+      "description": "Boot a ROM, usually one rom_build just rebuilt, the way a recorded attempt booted and play that attempt's inputs again in one call, comparing every frame with the attempt's (coverage:'retained-frames' when an older recording kept only its sampled images). Use it after each rebuild instead of replaying a route by hand. By default the replay stops at the first frame that differs and returns the recorded and replayed images; onDivergence:'continue' plays every input and reports the first difference; toActionIndex replays only up to that action (a recordingSpan's toActionIndex). A replay that starts ends the current session (a refused one leaves it running); the new session stays open where the replay ended, with the last recorded buttons still held, and is recorded as a new attempt (recording:false records nothing), so emulator_step, checkpoints and review continue from there. A cartridge with a real-time clock replays best effort (deterministic:false). Images are the source's retained frame (expected, when it kept one there), the replay's frame at the difference (actual) and the final frame (end). replay.endedSession names the session it ended (with its recording, which it finished when still recording). expect asks for a verdict in the same call (passed, failed, or needs-review when the expected state could not be read), and finishRecording stops the replay's recording with that verdict as its outcome, also in the same call, so no other call can come between.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1808,7 +1808,7 @@
             "type": "object",
             "properties": {
               "frames": {
-                "description": "match (default): a frame that differs from the recording fails; ignore: only the scene and variables decide (replay with onDivergence:'continue').",
+                "description": "match (default): a frame that differs from the recording fails; ignore: only the final state decides (replay with onDivergence:'continue').",
                 "type": "string",
                 "enum": [
                   "match",
@@ -1833,6 +1833,19 @@
                   "type": "integer",
                   "minimum": -32768,
                   "maximum": 65535
+                }
+              },
+              "symbols": {
+                "description": "C only: 1 to 8 C identifiers (up to 256 characters) mapped to expected unsigned byte values (0..255) at replay end. Reads one byte per name from the matching build. Use instead of scene or variables.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,255}$"
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
                 }
               }
             },

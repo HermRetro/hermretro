@@ -29,7 +29,7 @@ import { useBuildConversation } from './chat/use-build-conversation.js'
 import { AssetPopup } from './viewer/asset-popup.js'
 import { OpenAsset } from './viewer/stage.js'
 
-export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false }) {
+export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, onToolsError, playerVisit, hardwareOn = false, backendReady = true, updating = false }) {
   const helperPanel = useValue(BUILD_HELPER_PANEL)
   const [helperWidth, setHelperWidth] = useHelperWidth(ctx)
   // A turn to scroll to (the Builds menu's Show).
@@ -39,7 +39,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
 
   const conv = useBuildConversation({
     backendReady, changePending, ctx, games, loaded, localPending,
-    onLibraryChanged, onSelect, pendingGames, playerVisit, selection, unavailable
+    onLibraryChanged, onToolsError, onSelect, pendingGames, playerVisit, selection, unavailable
   })
   const {
     builds, composerKey, discard, draftOptions, draftPick, elsewhere, entries, fresh, game,

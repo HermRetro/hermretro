@@ -123,7 +123,7 @@ def detail(bound) -> dict | None:
     plan = plan_stages.state(bound)
     cards = {stage: _shown_card(found) for stage, found in plan["cards"].items() if isinstance(found, dict)}
     if "version" in plan:
-        shown["requirements"] = plan["requirements"]
+        shown["requirements"] = workflow.requirements(plan)
         shown["steps"] = workflow.sequence(plan)
         shown["completed"] = list(plan["completed"])
     return {**shown, "sheet": plan["sheet"], "cards": cards, "picked": plan["picked"], "tasks": plan["tasks"]}

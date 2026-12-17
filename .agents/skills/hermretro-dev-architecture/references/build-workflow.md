@@ -4,6 +4,8 @@
 
 ## Before a Build conversation
 
+For New Game the page sends `newGame:true` with preparation. Before creating a session, the backend
+checks storage, compiler and play tools, including the resolved GBDK compiler path for C games.
 The studio's `build` RPC accepts `{action: "prepare"}` before `session.create`. It returns `{ok: true, waited}`
 after any active Hermes default plugin installation finishes. `INSTALLING` means the 30-second wait expired.
 The page keeps the draft on failure and requests the catalog again after a wait. Preparation creates no binding.
@@ -30,7 +32,10 @@ versions cannot advance. The profile owns the session across compaction and rebi
 - Parent-only `chromatic_work_status {}` returns the active assignment, approved choices, coverage targets
   and missing delivery actions. `chromatic_work_submit {stage, revision, summary, coverage?}` validates
   an automatic outcome and returns the next assignment. At verify, `coverage` maps each requirement
-  once with `{requirement, checks: [id, ...]}`. The selected engine, current source and ROM hashes, card,
+  once with `{requirement, checks: [id, ...], visualReason?}`. Require a brief visual reason for each
+  mapping without a passing state check, including recording-only F1. Replay every bound check.
+  The studio maintains the approved brief, decisions, backlog and results under `docs/game/`.
+  Manual edits stay intact. The builder authors `TEST-PLAN.md`. The selected engine, current source and ROM hashes, card,
   approved cover and control buttons, test definitions, replay bindings and current verdicts are checked
   before delivery. Recordings offered by a report after a revision must also postdate it.
 - `work.py` records two successful calls, presentation and report, for the same proof in either order.
@@ -154,10 +159,10 @@ checkpoint. Add `F1` (`plan_checks.FINISH_CHECK`) for requested completion proof
 `passed` or `failed` needs `finishRun`, even without a plan. A pass requires a stopped recording with outcome
 `passed`. Reporting F1 unplayed without a recording adds a warning. Ordinary QA needs no finish run.
 
-`chromatic_build_report` also holds `checks` to `chromatic_playtest`'s last run on the game's ROM as it is now ([playtesting](playtesting.md), `report_plan.playtest_problems`): a check that run gave `failed` or `error` cannot be reported `passed`, and one it
+`chromatic_build_report` also holds `checks` to `chromatic_playtest`'s last run on the game's ROM as it is now ([playtesting](playtesting.md), `report_plan.playtest_problems`): a failed check or unreadable C assertion cannot be reported `passed`, and one it
 gave `passed` or `failed` cannot be reported `not run`; each reported check it ran gains `playtest: { result, ranAt }`
 in the answer's `report.checks` (the page keeps only `{ id, text, result }`). A bound check reported `passed` with no
-run on this ROM adds a warning.
+run on this ROM adds a warning for legacy frame and GB Studio checks. Missing C assertions block the report.
 
 ## The pipeline gate
 
@@ -206,8 +211,8 @@ and the Build card shows both. In a report with other problems the gate's error 
 
 After a successful `chromatic_rom_build`, its result carries
 `testPlan: { staleResults[], notRun[], unbound[], nextStep }` (`build.pipeline.after_build`, added by the engine tool handler
-after `buildRef`) when bound checks have no result on the new ROM (those whose last result was on an earlier ROM, and
-those never replayed) or open checks other than F1 are bound to no recording (`unbound`: its `nextStep` then also says to
+after `buildRef`) when bound checks have no result on the new ROM (those last run on an earlier ROM or against a changed C symbol table
+even if the ROM is identical, and those never replayed) or open checks other than F1 are bound to no recording (`unbound`: its `nextStep` then also says to
 play recorded and bind the checks each recording passed in one call). Only a build of the game (`project.game_build`: not a C
 `sourcePath` inside a GB Studio project) whose ROM (`rom.sha256`) is the game's ROM now says so. A build that
 leaves all three lists empty, or a game without a plan, has none.

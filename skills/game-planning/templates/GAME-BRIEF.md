@@ -1,5 +1,7 @@
 # Game brief
 
+For manually maintained games only. The backend maintains this file during active first builds.
+
 ## Identity and approval
 - Working title:
 - Brief revision: 1
@@ -20,6 +22,9 @@
 - A / B:
 - Start / Select:
 - Text/readability/accessibility needs:
+
+## Requirements
+Use stable IDs (R1, R2…) for up to 32 distinct promises. Keep existing IDs.
 
 ## Core loop
 - Loop (verb → reward → next goal):

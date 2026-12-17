@@ -5,7 +5,7 @@ from ...hermes.declare import rpc
 from ... import library
 from ...library import bindings
 from .. import plan_stages
-from . import plan_cards
+from . import plan_cards, readiness
 
 logger = host.logger
 
@@ -14,7 +14,7 @@ logger = host.logger
 def rpc_build(ctx):
     """The Build page's game ↔ conversation binding. Params use ``stored`` (a stored session id), never
     ``session_id``: the gateway would authorize that as a live session and refuse the whole call.
-      {action: "prepare"}                        wait out an active Hermes plugin install before session creation
+      {action: "prepare", newGame?}              wait for plugin installs and check New Game tools before session creation
       {action: "start", stored, name?, plan?}     a New Game conversation, before its project exists
       {action: "bind", game, stored, replace?}    give a game its conversation (replace: the removed one's id)
       {action: "cancel", stored}                  forget a New Game conversation that made nothing
@@ -35,6 +35,10 @@ def rpc_build(ctx):
                         "code": "INSTALLING",
                         "error": "Hermes is still installing plugins. Try again.",
                     }
+                if params.get("newGame") is True:
+                    failure = readiness.new_game(bindings.kind(ctx))
+                    if failure:
+                        return failure
                 return {"ok": True, "waited": waited}
             stored = params.get("stored")
             here = host.profile_identity()

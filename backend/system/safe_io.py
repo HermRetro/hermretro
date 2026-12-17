@@ -104,9 +104,9 @@ class FileTooLarge(OSError):
     """A bounded read would exceed its caller's limit."""
 
 
-def read_nofollow(path: Path, *, max_bytes: int) -> tuple[bytes, os.stat_result]:
+def read_nofollow(path: Path, *, max_bytes: int, dir_fd: int | None = None) -> tuple[bytes, os.stat_result]:
     """Read a regular file and its metadata from the same descriptor. Never wait on a pipe."""
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode):

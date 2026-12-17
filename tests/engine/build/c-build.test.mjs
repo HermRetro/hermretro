@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { LCC_FOLDER_MAX_BYTES, buildCGame } from "../../../engine/src/build/c-build.js";
+import { buildRom, doctor } from "../../../engine/src/build/build.js";
+import { LCC_FOLDER_MAX_BYTES } from "../../../engine/src/build/lcc-path.js";
+import { buildCGame } from "../../../engine/src/build/c-build.js";
 import { discoverProject } from "../../../engine/src/project/project.js";
 import {
   DESCRIPTOR,
@@ -143,7 +145,10 @@ test("a successful build commits the debug folder with build.json naming the ROM
   assert.equal(result.rom.sha256, sha256(rom));
   const debug = path.join(game.root, "build/game.gbc.debug");
   assert.deepEqual((await readdir(debug)).sort(), ["build.json", "game.map", "game.noi", "game.sym"]);
-  assert.deepEqual(JSON.parse(await readFile(path.join(debug, "build.json"), "utf8")), { romSha256: sha256(rom) });
+  assert.deepEqual(JSON.parse(await readFile(path.join(debug, "build.json"), "utf8")), {
+    romSha256: sha256(rom),
+    noiSha256: sha256(await readFile(path.join(debug, "game.noi"))),
+  });
   assert.match(await readFile(path.join(debug, "game.noi"), "utf8"), /^noi\n/);
   assert.deepEqual((await readdir(path.join(game.root, "build"))).sort(), ["game.gbc", "game.gbc.debug", "logs"]);
   assert.equal(result.logPath, path.join(game.root, "build/logs/game.gbc.log"));
@@ -309,6 +314,12 @@ test("a link that outlasts the time limit is a timeout too", async (t) => {
   await assertNoStaging(game.root);
 });
 
+async function versionHeader(toolchainRoot) {
+  const include = path.join(toolchainRoot, ".local", "gbdk", "include", "gbdk");
+  await mkdir(include, { recursive: true });
+  await writeFile(path.join(include, "version.h"), "#define __GBDK_VERSION 450\n");
+}
+
 test("a toolchain folder longer than lcc can run from is refused before lcc runs", async (t) => {
   const short = await standInToolchain(t);
   const length = Buffer.byteLength(path.dirname(short.lcc));
@@ -316,6 +327,17 @@ test("a toolchain folder longer than lcc can run from is refused before lcc runs
   const long = await longer(1);
   assert.equal(Buffer.byteLength(path.dirname(long.lcc)), LCC_FOLDER_MAX_BYTES + 1);
   const fits = await longer(0);
+  for (const { toolchainRoot } of [long, fits]) {
+    await versionHeader(toolchainRoot);
+    const report = await doctor(toolchainRoot, { toolchainRoot, tasks: ["cBuild"] });
+    assert.equal(report.components.find((row) => row.id === "gbdk").status, "ready");
+    assert.equal(report.tasks.cBuild.code, toolchainRoot === long.toolchainRoot ? "TOOLCHAIN_PATH_TOO_LONG" : undefined);
+    assert.equal(report.tasks.projectBuild.error, undefined);
+    if (toolchainRoot === long.toolchainRoot) {
+      assert.equal(report.ready, false);
+      assert.match(report.nextSteps[0], /longer than 115 bytes/);
+    }
+  }
   assert.equal(Buffer.byteLength(path.dirname(fits.lcc)), LCC_FOLDER_MAX_BYTES);
   const game = await cGame(t);
   const project = await discoverProject(game.root);
@@ -323,8 +345,28 @@ test("a toolchain folder longer than lcc can run from is refused before lcc runs
     code: "TOOLCHAIN_PATH_TOO_LONG",
     message: /longer than 115 bytes.*shorter path/,
   });
+  await assert.rejects(
+    buildRom({ projectRoot: game.root, sourcePath: "src/main.c", toolchainRoot: long.toolchainRoot }),
+    { code: "TOOLCHAIN_PATH_TOO_LONG" },
+  );
   assert.deepEqual(await long.calls(), []);
   assert.equal((await buildCGame(project, { toolchainRoot: fits.toolchainRoot })).result.success, true);
+});
+
+test("doctor measures the real lcc folder in UTF-8 bytes without failing the shared GBDK component", async (t) => {
+  const { toolchainRoot, lcc } = await standInToolchain(t);
+  const folder = path.join(toolchainRoot, "é".repeat(Math.ceil((116 - Buffer.byteLength(toolchainRoot)) / 2)));
+  assert.ok(folder.length <= 115 && Buffer.byteLength(folder) > 115);
+  await mkdir(folder);
+  const target = path.join(folder, "lcc");
+  await rename(lcc, target);
+  await symlink(target, lcc);
+  await versionHeader(toolchainRoot);
+  const report = await doctor(toolchainRoot, { toolchainRoot, tasks: ["projectBuild"] });
+  assert.equal(report.tasks.cBuild.code, "TOOLCHAIN_PATH_TOO_LONG");
+  assert.equal(report.components.find((row) => row.id === "gbdk").status, "ready");
+  assert.equal(report.ready, report.tasks.projectBuild.ready);
+  assert.ok(!report.nextSteps.some((step) => step.includes("115 bytes")));
 });
 
 test("a build folder that links out of the game is refused before anything is staged", async (t) => {

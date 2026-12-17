@@ -278,24 +278,28 @@
               "coverage": [
                 {
                   "requirement": "R1",
+                  "visualReason": "Only the rendered frames show the screen layout.",
                   "checks": [
                     "T1"
                   ]
                 },
                 {
                   "requirement": "R2",
+                  "visualReason": "Only the rendered frames show the screen layout.",
                   "checks": [
                     "T1"
                   ]
                 },
                 {
                   "requirement": "R3",
+                  "visualReason": "Only the rendered frames show the screen layout.",
                   "checks": [
                     "T1"
                   ]
                 },
                 {
                   "requirement": "R4",
+                  "visualReason": "Only the rendered frames show the screen layout.",
                   "checks": [
                     "T1"
                   ]

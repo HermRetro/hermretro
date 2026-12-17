@@ -212,7 +212,11 @@ def _change(registry, find, change, *, bound: bool = False) -> dict:
         change(plan, found) if bound else change(plan)
         found["workflow" if "version" in plan else "stages"] = plan
         registry.save(data)
-        return plan
+
+    from . import documents
+
+    documents.sync(registry, found)
+    return plan
 
 
 def ask(registry, find, questions, sheet) -> dict:
@@ -361,7 +365,7 @@ def _sheet(value) -> list[dict] | None:
 def brief_card(value) -> dict:
     value = value if isinstance(value, dict) else {}
     title, summary = text(value.get("title"), 60), text(value.get("summary"), 600)
-    plays = _strings(value.get("plays"), 8, 200)
+    plays = _strings(value.get("plays"), workflow.MAX_REQUIREMENTS, 200)
     controls = rows(value.get("controls") or [], 10, {"action": 40, "button": BUTTONS}, "brief.controls")
     if not title or not summary or not plays or not controls:
         raise StageError("INVALID", "brief needs a title, a summary, plays (line by line) and controls.")

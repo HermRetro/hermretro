@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from . import build_record
+from ..build import documents
 from ..game import direct_play, freshness, game_card, layout, licence, project
 from .shelf import ERROR_CHARS
 
@@ -60,6 +61,7 @@ def observe_call(
                 layout.ensure(Path(root))  # and the rest of the game layout
             except OSError:
                 pass
+        documents.sync(registry, entry)
         return entry
     if tool == "rom_build":
         root = lane_root or structured.get("projectRoot")
@@ -93,7 +95,9 @@ def observe_call(
                 build_record.record_build(Path(root), rom, sha, project.build_cli(structured))
             except OSError:
                 pass
-        return registry.upsert(root, chat=chat, build=build)
+        entry = registry.upsert(root, chat=chat, build=build)
+        documents.sync(registry, entry)
+        return entry
     if tool == "web_preview" and not failed and lane_root and arguments.get("action") in (None, "open"):
         # The engine reuses an export whose sources did not change without rewriting its files, so
         # a successful open is what proves the web copy matches the latest build, not file times. Only the

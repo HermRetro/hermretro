@@ -1,53 +1,35 @@
-# Planning session
+# Review cards
 
-A game started with Plan first on the Build page is planned with the user in
-a session the page draws: your questions, a plan panel, then seven review
-stages, one card each, that only the user approves. Your context says each
-turn where the session is. Three tools drive it, from the main conversation
-only ([their cards](../../game-development/references/tools/handing-over.md)).
+## Brief
 
-**Ask what is open.**
+In Plan first, ask only material open questions with `chromatic_plan_ask` (1–5 open sentences,
+no suggested answers). Stop for answers. If asked to decide, or in Build it, settle details yourself.
+Respect requested scope and difficulty. Default to Normal with a safe introduction and room to recover.
 
-1. Read the idea and work out what it already settles. Never ask about that.
-2. Ask only what is still open, with `chromatic_plan_ask`: one to five
-   questions a call, the most important first, each a single open sentence
-   about this game. The page shows them one at a time with a box the user
-   types into, so give no choices and no examples that read as options. End
-   your turn: every answer comes back in one message.
-3. Ask again about what the answers open up. Stop when nothing that matters
-   is open, or when the user says to decide: then decide the rest yourself.
-4. Send `plan` with each `chromatic_plan_ask` and `chromatic_plan_review`
-   call, so the plan panel fills in: the whole plan so far, replacing the
-   last one, as lines `{section, text, by}` under Concept, Play, World, Art
-   and sound, Left out. `by` is `user` for what they said, `agent` for what
-   you decided and `open` for what is still undecided.
+Call `chromatic_plan_review` with `stage:"brief"` and a `brief` object.
 
-**Show the brief.** Call `chromatic_plan_review` with stage `brief` and end
-your turn. No project exists yet, and project creation refuses until the
-user approves the brief. Once they do, create the project and write
-`GAME-BRIEF.md` (with the approval), `BACKLOG.md` and `TEST-PLAN.md` as in the [workflow](../SKILL.md#workflow).
+- `title`, short `summary` and `plays` with up to 32 distinct requirements, one testable promise
+  per line. Include counts, controls, recovery, loss and win conditions. Separate goals from totals.
+- `controls` entries use `{action, button}` with D-pad, Up, Down, Left, Right, A, B, Start or Select.
+- `details` entries use `{name, text}` for locations, art, sound and exclusions.
+  Set `otherLevels:false` for single-level or endless games.
 
-**Then one stage per review**, in this order. Do the stage's work, call
-`chromatic_plan_review` with the stage and what the table lists, and end
-your turn with no build report.
+Stop for approval. Create nothing until approved. The backend records requirement IDs and decisions.
+Omit the optional `plan` sheet after approval.
 
-| Stage | What you make | What the call passes |
-|---|---|---|
-| `brief` | The brief, from the idea and the answers | `brief`: `title`, `summary` (what will be built, 2-3 sentences), `plays` (how the game plays, a line each), `controls` (each `{action, button}`, the button one of D-pad, Up, Down, Left, Right, A, B, Start, Select; the page adds the keyboard keys), `details` (each `{name, text}`: every level, how it is won, what is left out) |
-| `style` | One real gameplay screen, built for the selected engine and captured from the running game in three styles (a palette and tile treatment each) | `options`: the captures |
-| `art` | The real player, enemies, objects and tiles in the approved style, imported with `chromatic_asset_import` for GB Studio. For C draw PNGs in `assets/sprites/` and `assets/backgrounds/` and convert with `chromatic_graphics_to_c` | Nothing: the page lists the project's assets, and the user can leave a note on any of them |
-| `title` | The title screen built three ways with the approved art, each captured from the running game | `options`: the captures |
-| `cover` | Three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours, distinct from the title and existing assets | `options`: the covers. Set the approved one with `chromatic_game_info` |
-| `level` | The first level, complete: final art, controls, hazards, its way out. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `tuning`: the numbers that set its feel (speed, clock, counts), each `{name, value}` |
-| `levels` | A layout of every other level, rendered with `chromatic_graphics_preview_scene` for GB Studio. For C capture the running level or draw its map as a PNG | `options`: one picture per level; an empty list when the game has one level |
+## Later reviews
 
-Each option is `{name, note, image}`: `note` one line on what sets it apart,
-`image` a PNG of up to 512 KB that is a file in the project or the frame file
-a tool result's `images` listed (a leading `MEDIA:` is accepted).
+Only when `reviewRequired`, submit the current stage with `chromatic_plan_review` and stop.
+Use approved choices from `chromatic_work_status`. Address feedback and resubmit withdrawn cards.
 
-Only the Build page can approve a review. A regular message withdraws the card. Address feedback
-and resubmit. Skip the rest removes the remaining pauses. Keep doing the work in the returned order.
-Use `chromatic_work_status` to recover the actual choices, tuning and current revision. Use the selected
-cover file with `chromatic_game_info`. A first-level demonstration is always an unfinished preview.
+| Stage | Card contents |
+|---|---|
+| style | Three `options` showing the same real gameplay screen captured with different palettes and tile treatments |
+| art | Project PNGs in the chosen style, imported for GB Studio or converted for C. No options |
+| title | Three `options` captured from running title screens with finished art |
+| cover | Three original opaque, non-interlaced 160×144 PNG `options` with 3–32 colours, distinct from title and assets. Set the chosen cover with `chromatic_game_info` |
+| level | Playtest the first level, show it with `chromatic_present_game` and `unfinished` for review, then send `tuning` entries `{name, value}` |
+| levels | One layout per remaining level in `options`. Preview GB Studio scenes or capture or draw C maps |
 
-For legacy planning sessions only, follow the conversation's instructions about `chromatic_plan_progress`.
+Each option uses `{name, note, image}` with a short distinction and a project PNG or returned
+frame path up to 512 KiB. Leave the build report for delivery.

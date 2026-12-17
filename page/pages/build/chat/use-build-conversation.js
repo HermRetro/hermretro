@@ -21,7 +21,7 @@ export function useBuildConversation({
   games,
   loaded,
   localPending,
-  onLibraryChanged,
+  onLibraryChanged, onToolsError,
   onSelect,
   pendingGames,
   playerVisit,
@@ -167,7 +167,7 @@ export function useBuildConversation({
     let id = null
 
     try {
-      id = await createBuildChat(name.trim() || 'New game', draftPick, draftOptions.data)
+      id = await createBuildChat(name.trim() || 'New game', draftPick, draftOptions.data, { newGame: true, onToolsError })
       // The backend tells the agent each turn that this is a New Game conversation (and how to start), so
       // the idea is sent as the user wrote it.
       const recorded = await buildRpc({ action: 'start', stored: id, name: name.trim() || null, plan })
