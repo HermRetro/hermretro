@@ -145,7 +145,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
     onDrop: event => {
       if (!event.dataTransfer.types.includes('Files')) return
       event.preventDefault()
-      if (!dialog && event.currentTarget.contains(event.target)) open({ drop: gameDrop(event.dataTransfer) })
+      if (!dialog && event.currentTarget.contains(event.target)) open({ drop: gameDrop(event.dataTransfer), opener: event.currentTarget.ownerDocument.activeElement })
     },
     children
   })

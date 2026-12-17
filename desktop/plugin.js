@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 5bfdb659009f6a7ea8982c800bc2b2f41b2c3b111b537ffb14839b90802efe6c
- * body: sha256 42fdb3f3bf0083bce0b90913a853a4a7e1eceb3708a5e0a3fbd2b683a3e5bb99
+ * sources: sha256 d3d8086387cb76812a726630aba1f405d535a6a30cfeb3678e06cafa2cb39766
+ * body: sha256 09b7e59e3aedf270184602b17d268eb42a700aa61bfcc399475f5a4ae224f93d
  */
 var dk=Object.defineProperty;var s=(e,t)=>dk(e,"name",{value:t,configurable:!0});import{atom as he,Button as j,Codicon as G,CopyButton as za,Dialog as ft,DialogContent as mt,DialogFooter as Rt,DialogHeader as dt,DialogTitle as ut,host as L,Input as Ua,ListRow as jf,MessageTextContent as di,
 PALETTE_AREA as qf,randomUuid as Qn,ROUTES_AREA as Wf,SandboxedFrame as $f,ScrollArea as Hf,SegmentedControl as Yf,SIDEBAR_NAV_AREA as Vf,Tip as Mt,ToolsetConfigPanel as Qf,useQuery as ve,useQueryClient as Fe,
@@ -1690,15 +1690,15 @@ announce")],w=s(K=>a($b,{ctx:e,game:K,job:oo(n,K),changes:A,deviceOp:r.ops[K.id]
 onPlay:l},K.id),"card"),E=a(mx,{ctx:e,reviewing:x,cards:(m??[]).filter(K=>K.section==="downloaded").map(w),games:m??[],jobs:n},"downloaded"),B=o?a(An,{children:o}):null;if(o&&!m?.length)return[a(yl,{title:"\
 Your games"},"head"),f("div",{className:"cs-col",style:{gap:12,maxWidth:"72ch"},children:[a("div",{role:"alert",children:B}),a("div",{children:C})]},"err")];if(!m)return[a(yl,{title:"Your games"},"hea\
 d"),a(ot,{quiet:!0,children:"Reading your games…"},"wait")];let S=s(K=>a("div",{className:"cs-library",onDragOver:s(R=>{R.dataTransfer.types.includes("Files")&&R.preventDefault()},"onDragOver"),onDrop:s(
-R=>{R.dataTransfer.types.includes("Files")&&(R.preventDefault(),!g&&R.currentTarget.contains(R.target)&&b({drop:Cp(R.dataTransfer)}))},"onDrop"),children:K}),"library");return m.length?S([a(yl,{title:"\
-Your games",children:[a(mE,{hardwareOn:i,onSetUpDevice:p},"hw"),v,a("span",{style:{display:"contents"},children:C},"new")]},"head"),B?a("div",{role:"alert",children:B},"err"):null,f("section",{"aria-l\
-abel":"My games",className:"cs-mine",children:[a("h3",{className:"cs-dl-title",children:"My games"}),f("div",{className:"cs-shelf",children:[...m.filter(K=>K.section!=="downloaded").map(w),a(gE,{onNewGame:c},
-"new")]})]},"mine"),E,h,...k]):S([a(fE,{hardwareOn:i,onSetUpDevice:p},"dev"),f("div",{className:"cs-empty",children:[f("div",{className:"cs-col",children:[a("h2",{className:"cs-word cs-title",children:"\
-No games yet"}),a(An,{children:"Games you make with Hermes land here, ready to play in the emulator or install on your Chromatic."}),a("div",{className:"cs-actions",children:[v,a(j,{onClick:c,size:"sm",
-variant:"default",children:"Create a new game"},"create")]}),a("p",{className:"cs-faint",children:"Already have a GB Studio project? Ask Hermes to select it and it shows up here."}),h]}),a(Gb,{})]},"e\
-mpty"),E,...k])}s(bE,"GamesPage");function gx({shell:e}){let t=e.games.data?.unavailable,n=Array.isArray(t)&&t.length?"Some games could not be read.":null,r=Ho(e.ctx,e.viaProfile,e.games.data?.games),
-o=kp(e.games.data?.games);return Ub(e.viaProfile),a(bE,{ctx:e.ctx,games:e.games,jobs:r,device:o,libraryError:e.libraryError||n,hardwareOn:e.hardwareOn,onMakeCover:s(i=>{Jn("games.coverRequested",{game:i,
-prompt:Wb}),e.go("build",i.id)},"onMakeCover"),onNewGame:s(()=>e.go("build","new"),"onNewGame"),onPlay:e.play})}s(gx,"Games");var bx=`.cs-dl{display:flex;flex-direction:column;gap:14px;margin-top:8px}.cs-dl-title{font:700 13px/1 ${ee};letter-spacing:.1em;margin:0;text-transform:uppercase}.cs-dl-findings{color:var(--ui-text-s\
+R=>{R.dataTransfer.types.includes("Files")&&(R.preventDefault(),!g&&R.currentTarget.contains(R.target)&&b({drop:Cp(R.dataTransfer),opener:R.currentTarget.ownerDocument.activeElement}))},"onDrop"),children:K}),
+"library");return m.length?S([a(yl,{title:"Your games",children:[a(mE,{hardwareOn:i,onSetUpDevice:p},"hw"),v,a("span",{style:{display:"contents"},children:C},"new")]},"head"),B?a("div",{role:"alert",children:B},
+"err"):null,f("section",{"aria-label":"My games",className:"cs-mine",children:[a("h3",{className:"cs-dl-title",children:"My games"}),f("div",{className:"cs-shelf",children:[...m.filter(K=>K.section!==
+"downloaded").map(w),a(gE,{onNewGame:c},"new")]})]},"mine"),E,h,...k]):S([a(fE,{hardwareOn:i,onSetUpDevice:p},"dev"),f("div",{className:"cs-empty",children:[f("div",{className:"cs-col",children:[a("h2",
+{className:"cs-word cs-title",children:"No games yet"}),a(An,{children:"Games you make with Hermes land here, ready to play in the emulator or install on your Chromatic."}),a("div",{className:"cs-acti\
+ons",children:[v,a(j,{onClick:c,size:"sm",variant:"default",children:"Create a new game"},"create")]}),a("p",{className:"cs-faint",children:"Already have a GB Studio project? Ask Hermes to select it a\
+nd it shows up here."}),h]}),a(Gb,{})]},"empty"),E,...k])}s(bE,"GamesPage");function gx({shell:e}){let t=e.games.data?.unavailable,n=Array.isArray(t)&&t.length?"Some games could not be read.":null,r=Ho(
+e.ctx,e.viaProfile,e.games.data?.games),o=kp(e.games.data?.games);return Ub(e.viaProfile),a(bE,{ctx:e.ctx,games:e.games,jobs:r,device:o,libraryError:e.libraryError||n,hardwareOn:e.hardwareOn,onMakeCover:s(
+i=>{Jn("games.coverRequested",{game:i,prompt:Wb}),e.go("build",i.id)},"onMakeCover"),onNewGame:s(()=>e.go("build","new"),"onNewGame"),onPlay:e.play})}s(gx,"Games");var bx=`.cs-dl{display:flex;flex-direction:column;gap:14px;margin-top:8px}.cs-dl-title{font:700 13px/1 ${ee};letter-spacing:.1em;margin:0;text-transform:uppercase}.cs-dl-findings{color:var(--ui-text-s\
 econdary);
 display:flex;flex-direction:column;font-size:12px;gap:4px;margin:0;padding-left:16px}.cs-dl-findings:empty{display:none}.cs-gline .cs-gst.change{line-height:1.3;white-space:normal}.cs-gline .cs-gst.ch\
 ange
