@@ -21,7 +21,7 @@ The plugin does not manage activation or collect codes. Do not infer an invalid
 code or a seat limit from a generic failure. After the updater workflow, use
 fresh device discovery and selection and the normal flash confirmation; preserve
 any previous write's uncertain outcome. See the
-[deployment skill](../../deployment/SKILL.md#prepare-a-first-write-on-a-new-computer).
+[deployment skill](../../deployment/references/operations.md#prepare-a-first-write-on-a-new-computer).
 
 After a targeted correction, check its result before proceeding. If the same
 failure persists without new evidence, retain the concrete blocker and choose

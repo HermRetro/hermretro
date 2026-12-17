@@ -38,13 +38,13 @@ Reuse the active preview URL or emulator session for the same task. When tempora
 - Each game is worked on only in its own conversation: writing another game's files is refused like opening it
   (`GAME_CHAT_ONLY`). Created, selected and built projects appear on the Studio's Games page.
 - With the plugin setting "Keep the playable copy current" on (the default), each successful
-  `chromatic_rom_build` of the project also prepares the Desktop player; its result's `player` and
-  `nextStep` say so. A game installed from a link has no web copy (its player plays its `build/game.gb[c]`), and a `sourcePath` build
+  `chromatic_rom_build` of the project also prepares the Desktop player. Check `player` when present.
+  A game installed from a link has no web copy (its player plays its `build/game.gb[c]`), and a `sourcePath` build
   refreshes nothing. C and installed games play the cartridge directly.
   If `player.ready` is false, say the playable copy could not be updated and why. `chromatic_present_game`
   returns `BUILD_FIRST` until the current build can be presented. Desktop uses the verified cartridge when
   `player.mode: "direct"`, the official web export for other authored builds, or the ROM for an installed game.
-  Follow the result's `nextStep`. An emulator the user already has
+  Follow hermretro:game-delivery. An emulator the user already has
   open offers a newer build with a banner. You never see that player: do not claim what it shows.
 - In the player the user can mark part of the screen or press **Ask Hermes**: the frame is saved under
   `<project>/captures/` and a message with `Screenshot: <path>` is put into this game's chat. Open that file.

@@ -180,18 +180,17 @@ HOOKS = [
     ),
     ("subagent_start", [("on_subagent_start", False), ("child_started", False)]),
     ("subagent_stop", [("on_subagent_stop", False), ("child_stopped", False)]),
+    ("post_compaction", [("compacted", False), ("follow_rotation", False)]),
+    ("pre_llm_call", [("make_chat_context", True), ("build_context", False)]),
+    ("post_llm_call", [("keep_delivered_images", False)]),
     (
         "post_tool_call",
         [
-            ("observe", False),
             ("keep_inspected_images", False),
             ("snapshot_after_build", False),
             ("record_tool_call", False),
         ],
     ),
-    ("post_compaction", [("compacted", False), ("follow_rotation", False)]),
-    ("pre_llm_call", [("make_chat_context", True), ("build_context", False)]),
-    ("post_llm_call", [("keep_delivered_images", False)]),
 ]
 
 STUDIO_START = [
@@ -207,6 +206,8 @@ SECTIONS = ["hermretro.guide"]
 SKILLS = [
     "c-game-development",
     "deployment",
+    "game-delivery",
+    "game-design",
     "game-development",
     "game-planning",
     "hermretro-game-uploading",

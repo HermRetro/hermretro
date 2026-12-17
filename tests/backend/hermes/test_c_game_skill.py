@@ -42,7 +42,7 @@ def section(path: Path, heading: str) -> str:
 
 class CGameSkillTest(unittest.TestCase):
     def test_every_piece_is_in_the_table_and_every_file_it_names_exists(self):
-        table = section(SKILL / "SKILL.md", "Pieces of C")
+        table = section(SKILL / "references" / "starting.md", "Pieces of C")
         named = set(re.findall(r"`(\w+\.[ch])`", table))
         files = {path.name for path in (TEMPLATES / "pieces").iterdir()}
         self.assertEqual(named, files)

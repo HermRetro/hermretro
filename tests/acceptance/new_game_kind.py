@@ -97,7 +97,7 @@ def make_in_c(check, studio):
     later = turn(studio, "Approved, build it.")
     check(
         template == "c"
-        and skills == ["hermretro:game-planning", "hermretro:c-game-development"]
+        and skills == ["hermretro:rom-debugging", "hermretro:game-delivery", "hermretro:c-game-development"]
         and all(skill_exists(skill) for skill in skills)
         and "GB Studio" not in context
         and "chromatic_project_create_blank" not in context

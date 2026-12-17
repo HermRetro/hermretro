@@ -140,7 +140,7 @@ class PlanSession(unittest.TestCase):
         self.assertIsNone(self.blocked("chromatic_project_create"))
         self.assertEqual(self.approve("brief")["code"], "STALE")
         self.assertIn("Create the project", self.turn())
-        self.assertIn("Now the style review", self.turn())
+        self.assertIn("Stage: style", self.turn())
 
     def test_the_session_follows_the_conversation_into_its_game(self):
         self.review("brief", brief=BRIEF)
@@ -166,6 +166,10 @@ class PlanSession(unittest.TestCase):
         self.assertEqual(self.approve("style")["code"], "NO_PICK")
         self.assertTrue(self.approve("style", pick=1)["ok"])
         self.assertEqual(self.plan()["picked"], {"style": 1})
+        context = self.turn()
+        self.assertIn('style="Sodium"', context)
+        self.assertNotIn("Neon", context)
+        self.assertNotIn("data:image", context)
 
     def test_a_picture_saved_from_a_tool_result_is_an_option(self):
         self.to_style()

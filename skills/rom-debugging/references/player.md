@@ -1,7 +1,7 @@
 # Which cartridge the player uses
 
 C games always play `build/game.gbc`. Installed games also play a cartridge directly.
-For authored GB Studio games read the build's `player` and `nextStep`. If automatic preparation
+For authored GB Studio games check the build's `player` when present. If automatic preparation
 is off and the player needs an export, use `chromatic_web_preview`. Report `player.ready:false`
 and its cause. Never claim a player holds a new build before it does.
 

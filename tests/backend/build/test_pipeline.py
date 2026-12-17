@@ -7,7 +7,6 @@ from unittest import mock
 
 from backend.hermes import host as hermes_host
 from backend.hermes import results
-from backend.contributions import hooks as contributions_hooks
 from backend.game import freshness, project
 from backend.build import finish_run, pipeline, plan_checks, playtest
 from backend.build.gateway import playtest_run, playtest_tools, report_tools
@@ -328,30 +327,6 @@ class Tools(unittest.TestCase):
         self.assertEqual(shown["unfinished"]["notVerified"], [pipeline.CHANGED])
         (self.root / "build" / "web" / "index.html").write_text("<html>edited</html>")  # no intact copy
         self.assertEqual(self.present(unfinished=UNFINISHED)["code"], "BUILD_FIRST")
-
-    def test_build_it_keeps_its_list_through_previews_until_the_first_handover(self):
-        registry = hermes_host.registry()
-        profile = hermes_host.profile_identity()
-        registry.unbind(self.game, "c1", profile)
-        registry.build_start("c1", profile, plan=False)
-        registry.bind(self.game, "c1", profile)
-
-        def context():
-            return contributions_hooks.build_context(session_id="c1")["context"]
-
-        self.assertIn("FIRST-BUILD.md", context())
-        self.assertIn("unfinished", self.present(unfinished=UNFINISHED))
-        self.assertIn("FIRST-BUILD.md", context())
-        self.passed()
-        preview = self.present(unfinished=UNFINISHED)
-        self.assertTrue(preview["ok"], preview)
-        self.assertNotIn("unfinished", preview, "the playable copy passed all automatic checks")
-        self.assertIn("FIRST-BUILD.md", context())
-        self.assertTrue(self.present()["ok"])
-        self.assertNotIn("FIRST-BUILD.md", context())
-        (self.root / "project" / "scene.gbsres").write_text('{"changed": true}')
-        self.assertIn("unfinished", self.present(unfinished=UNFINISHED))
-        self.assertNotIn("FIRST-BUILD.md", context(), "a later preview must not reopen the original checklist")
 
     def test_a_report_waits_for_the_checks_and_names_its_other_problems_with_them(self):
         held = self.report()
