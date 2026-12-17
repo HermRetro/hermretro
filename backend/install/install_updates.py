@@ -12,9 +12,9 @@ from pathlib import Path
 from ..system import paths
 from ..system.locks import file_lock
 from ..game import game_card, layout, release, shelf_reads
-from . import install_check, install_git, install_github
+from . import discover, install_check, install_git, install_github
 from .install_locks import changes_open
-from .install_source import Source, resolve
+from .install_source import Source, SourceError, resolve
 
 __all__ = ["FILES", "forget", "observe", "update_info"]
 
@@ -59,10 +59,16 @@ def observe(root: Path, seen: dict, *, broadcast=None) -> bool:
         if record is None or (seen["canonical"], seen["ref"]) != _followed(record):
             return False
         entry = data.setdefault(identity, {"attemptAt": None, "seen": None})
-        held = entry.get("seen") if isinstance(entry.get("seen"), dict) else None
-        newer = held is None or _followed(held) != _followed(seen) or (held.get("at") or 0) < seen["at"]
+        # A catalogue without this game supersedes older checks, including downloads still in flight.
+        held = entry.get("seen") or entry.get("delisted")
+        newer = not isinstance(held, dict) or _followed(held) != _followed(seen) or (held.get("at") or 0) < seen["at"]
         if newer:
-            entry["seen"] = dict(seen)
+            if seen.get("commit") is None:
+                entry["seen"] = None
+                entry["delisted"] = dict(seen)
+            else:
+                entry.pop("delisted", None)
+                entry["seen"] = dict(seen)
     if newer and broadcast is not None:
         broadcast("updates", {"game": identity})
     return newer
@@ -87,11 +93,17 @@ def update_info(root: Path) -> dict | None:
         return None
     seen = entry.get("seen") if isinstance(entry, dict) and isinstance(entry.get("seen"), dict) else None
     matches = seen is not None and record is not None and _followed(seen) == _followed(record)
-    return {
-        "available": matches and seen.get("commit") != record.get("commit"),
-        "version": _version(game_card.load(Path(root))),
+    version = _version(game_card.load(Path(root)))
+    info = {
+        "available": matches
+        and seen.get("commit") != record.get("commit")
+        and not discover.same_release(record, version, seen),
+        "version": version,
         "remoteVersion": seen.get("version") if matches else None,
     }
+    if info["available"] and record["source"]["url"].startswith("discover:"):
+        info["advertised"] = {"commit": seen["commit"], "romSha256": seen.get("romSha256")}
+    return info
 
 
 def _version(card: dict) -> str | None:
@@ -103,15 +115,41 @@ def remote_tip(record: dict, *, allow_local: bool = False) -> tuple[Source, str]
     source = resolve(record["source"], allow_local=allow_local)
     if source.local:
         raise ValueError("Local imports have no remote.")
+    if source.discover_id:
+        return source, discover.current(source.discover_id)["commit"]
     return source, (install_github if source.url.startswith("https://github.com/") else install_git).remote_commit(
         source
     )
+
+
+def listed(source: Source, entry: dict) -> dict:
+    return {
+        "canonical": source.canonical,
+        "ref": source.ref,
+        "commit": entry["commit"],
+        "version": entry["version"],
+        "romSha256": entry["rom"]["sha256"],
+        "at": time.time(),
+    }
+
+
+def delisted(source: Source) -> dict:
+    return {"canonical": source.canonical, "ref": source.ref, "commit": None, "at": time.time()}
 
 
 def look(root: Path, *, allow_local: bool = False, known: dict | None = None) -> dict:
     """The version is read only for a commit ``known`` (the cached observation) does not already name. Raises when the
     remote cannot be read."""
     record = release.installed(Path(root))
+    if record["source"].get("url", "").startswith("discover:"):
+        source = resolve(record["source"])
+        try:
+            entry = discover.current(source.discover_id)
+        except SourceError as error:
+            if error.code != "NOT_LISTED":
+                raise
+            return delisted(source)
+        return listed(source, entry)
     source, commit = remote_tip(record, allow_local=allow_local)
     at = time.time()
     if known and _followed(known) == (source.canonical, source.ref) and known.get("commit") == commit:

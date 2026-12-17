@@ -129,11 +129,12 @@ def licence_problems(root: Path, card: dict) -> list[dict]:
     return []
 
 
-def installable(root: Path, *, source: bool) -> list[dict]:
+def installable(root: Path, *, source: bool, names=None) -> list[dict]:
     """What an install of exactly the files a publish holds would refuse, each as ``INSTALL_<its code>``: the files go
     through the install's own tree, payload and folder checks, in a copy made for them."""
     root = Path(root)
-    names = release.files(root, source=source)
+    if names is None:
+        names = release.files(root, source=source)
     entries = [{"path": name, "mode": "100644", "kind": "blob", "size": (root / name).stat().st_size} for name in names]
     problems = install_git.tree_problems(
         entries, max_files=install_check.MAX_FILES, max_total=install_check.MAX_TOTAL_BYTES

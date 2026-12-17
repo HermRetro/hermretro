@@ -5,4 +5,5 @@ export { BUILD_PRESENTED, createBuildPlayerVisit, notePresented, playerSelection
 export { usePlayerPrefs } from './prefs.js'
 export { PlayerRequestsAllowed, recoverPlayerOpens, StudioPlayerTarget, usePlayerQuery } from './query.js'
 export { playableSha, playableUpdate, PlayerAway, PlayerNotice, PlayerStage } from './stage.js'
+export { finishSwap, holdForSwap, restoreSwap } from './swaps.js'
 export { useStudioEmulator } from './use-studio-emulator.js'

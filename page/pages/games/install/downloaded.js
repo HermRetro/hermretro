@@ -16,7 +16,10 @@ export const gameChanges = (ctx, open) => ({
   preview: (game, source = false) => open({ game, source }),
   build: game => open({ game, build: true }),
   remix: game => changeGame(ctx, RPC_GAME_INSTALL, { id: game.id, action: 'remix', commit: game.install.commit }),
-  update: game => changeGame(ctx, RPC_GAME_UPDATE, { updateId: game.id }),
+  update: game => {
+    const advertised = game.install.update.advertised
+    return changeGame(ctx, RPC_GAME_UPDATE, { updateId: game.id, ...(advertised ? { advertised } : {}) })
+  },
   goBack: game => changeGame(ctx, RPC_GAME_GO_BACK, { id: game.id }),
   reinstall: game => changeGame(ctx, RPC_GAME_UPDATE, { updateId: game.id, repair: true })
 })

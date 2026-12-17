@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 
 from ..system import paths
-from ..game import game_card, layout, project
+from ..game import cartridge, game_card, layout, project
 
 # The GB Studio file the toolchain's setup patches so a build's save signature is repeatable (its receipt names it).
 SAVE_SIGNATURE_SOURCE = "src/lib/compiler/compileData.ts"
@@ -69,3 +70,20 @@ def _inside(path: str, folder: str) -> bool:
         return os.path.commonpath([os.path.realpath(path), base]) == base
     except (OSError, ValueError):
         return False
+
+
+def cartridge_report(root: Path, digest: str) -> dict:
+    """Record a separate compatibility result. A successful compile can still produce an invalid ROM."""
+    name = project.canonical_rom(root)
+    path = root / name
+    if (root / "build").is_symlink() or path.is_symlink() or not path.is_file():
+        return {"problem": "The build has no regular ROM file."}
+    with path.open("rb") as stream:
+        data = stream.read(cartridge.MAX_ROM_BYTES + 1)
+    if len(data) > cartridge.MAX_ROM_BYTES or hashlib.sha256(data).hexdigest() != digest:
+        return {"problem": "Check the ROM size and rebuild the game."}
+    result = cartridge.check_bytes(data)
+    problems = result["problems"] + cartridge.check_name(result, name)
+    if problems:
+        return {"problem": problems[0]["message"]}
+    return {**cartridge.configuration(data), "sizeBytes": len(data), "colour": result["colour"]}

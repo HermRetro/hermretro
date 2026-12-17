@@ -56,7 +56,7 @@ export function useStudioEmulator({
     enabled: actionsReady,
     returning,
     showingGames: page === 'games',
-    usingShelf: page === 'games' || page === 'build' || optionsOpen,
+    usingShelf: page === 'games' || page === 'discover' || page === 'build' || optionsOpen,
     gamesProfile,
     metadataScope,
     readMetadata,

@@ -1,0 +1,168 @@
+"""Stage only selected screenshots. A submission reads its metadata back at the published commit."""
+
+import base64
+import hashlib
+import json
+import re
+import struct
+import zlib
+
+from ...game import PNG_MAGIC, file_sha256, game_cover, layout, thumbnails
+from ...library.gateway import JobError
+from .. import publish_github
+from . import discover_local, publish_scan
+
+LISTING = "discover/listing.json"
+GENRES = ("Action", "Adventure", "Arcade", "Platformer", "Puzzle", "Racing", "RPG", "Sports", "Strategy", "Other")
+SHOTS = ("discover/01.png", "discover/02.png", "discover/03.png")
+
+
+def require(condition, message="Check the published Discover listing and try again."):
+    if not condition:
+        raise JobError("DISCOVER", message)
+
+
+def _metadata(draft, changes):
+    result = {}
+    for field, limit in (("title", 64), ("description", 500)):
+        value = draft.get(field)
+        require(
+            isinstance(value, str)
+            and 1 <= len(value.strip()) <= limit
+            and (value if field == "title" else value.replace("\n", " ")).isprintable(),
+            f"Enter a {field} of 1–{limit} characters.",
+        )
+        result[field] = value.strip()
+    require(draft.get("genre") in GENRES, "Choose a Discover genre.")
+    require(isinstance(changes, str) and len(changes) <= 1000 and changes.isprintable())
+    metadata = {**result, "genre": draft["genre"], "changelog": changes}
+    # JSON escapes a newline as a backslash and "n", hiding a token's leading word boundary.
+    for field, text in metadata.items():
+        for number, line in enumerate(text.splitlines(), 1):
+            findings = publish_scan.line_findings(field, number, line)
+            if findings:
+                raise JobError(findings[0]["code"], findings[0]["message"])
+    return metadata
+
+
+def check_rights(draft):
+    require(isinstance(draft, dict) and draft.get("rights") is True, "Confirm your rights to share this game.")
+
+
+def _chunk(kind, body):
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+
+def _screenshot(encoded):
+    """Re-encode only the visible pixels, dropping metadata and any trailing payload."""
+    error = "Choose an opaque 160×144 PNG screenshot."
+    try:
+        data = thumbnails.decode_png(encoded, game_cover.MAX_COVER_BYTES)
+        header = struct.pack(">II", 160, 144)
+        require(data[12:24] == b"IHDR" + header, error)
+        pos = 8
+        while pos + 12 <= len(data):
+            length, kind = struct.unpack_from(">I4s", data, pos)
+            end = pos + 8 + length
+            require(
+                end + 4 <= len(data) and zlib.crc32(data[pos + 4 : end]) == struct.unpack_from(">I", data, end)[0],
+                error,
+            )
+            require(kind != b"IHDR" or (pos == 8 and length == 13 and data[24] in (1, 2, 4, 8)), error)
+            pos = end + 4
+            if kind == b"IEND":
+                break
+        else:
+            raise ValueError
+        width, height, pixels = game_cover.decode_png(data)
+        require((width, height) == (160, 144) and all(pixel[3] == 255 for pixel in pixels), error)
+    except ValueError:
+        raise JobError("DISCOVER", error)
+    rgb = bytes(channel for pixel in pixels for channel in pixel[:3])
+    rows = b"".join(b"\0" + rgb[i : i + 480] for i in range(0, len(rgb), 480))
+    return (
+        PNG_MAGIC
+        + _chunk(b"IHDR", header + bytes((8, 2, 0, 0, 0)))
+        + _chunk(b"IDAT", zlib.compress(rows))
+        + _chunk(b"IEND", b"")
+    )
+
+
+def stage(root, copy, rom, draft, changes):
+    check_rights(draft)
+    require(draft.keys() == {"title", "description", "genre", "screenshots", "rights"})
+    metadata = _metadata(draft, changes)
+    shots = draft.get("screenshots")
+    require(isinstance(shots, list) and 1 <= len(shots) <= len(SHOTS), "Choose one to three screenshots.")
+    require(rom, "Build the game before sharing on Discover.")
+    report = discover_local.inspect(root)
+    require(report.get("ok"), report.get("error") or "Run the Discover checks again.")
+    for check in report["checks"]:
+        require(check["status"] != "failed", check["message"])
+    require(report["romSha256"] == file_sha256(copy / rom), "The game changed. Run the Discover checks again.")
+    (copy / "discover").mkdir()
+    (copy / LISTING).write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    paths = SHOTS[: len(shots)]
+    for path, shot in zip(paths, shots, strict=True):
+        (copy / path).write_bytes(_screenshot(shot))
+    return [LISTING, *paths]
+
+
+def changed(record, manifest):
+    previous = record.get("files") or {}
+    current = {item["path"]: item["sha256"] for item in manifest}
+    return any(previous.get(path) != current.get(path) for path in (LISTING, *SHOTS))
+
+
+def verify_owner(account, record):
+    repo, number = record.get("repo"), record.get("repoId")
+    require(publish_github.valid_repo(repo) and type(number) is int and 0 < number < 10**20)
+    require(repo.split("/")[0].lower() == account.login.lower(), "Choose the account that owns this game.")
+    found = publish_github.repository(account, repo)
+    require(
+        found.get("state") == "found"
+        and found["public"]
+        and found["canPush"]
+        and found["id"] == number
+        and found["fullName"].lower() == repo.lower()
+        and found["ownerType"] == "User"
+        and found["owner"].lower() == account.login.lower(),
+        "Check that this account still owns the public game repository.",
+    )
+
+
+def published(account, record):
+    files = record.get("files")
+    require(isinstance(files, dict) and LISTING in files, "Publish the game with Discover selected first.")
+    commit, version = record.get("commit"), record.get("version")
+    require(isinstance(commit, str) and re.fullmatch("[a-f0-9]{40}", commit))
+    require(isinstance(version, str) and version.isascii() and layout.VERSION_PATTERN.fullmatch(version))
+    repo = record["repo"]
+    listing, _ = publish_github.request(account, f"repos/{repo}/contents/{LISTING}?ref={commit}")
+    require(isinstance(listing, dict) and listing.get("type") == "file" and listing.get("encoding") == "base64")
+    try:
+        raw = base64.b64decode(listing["content"].replace("\n", ""), validate=True)
+        require(len(raw) <= 16384 and hashlib.sha256(raw).hexdigest() == files[LISTING])
+        data = json.loads(raw)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        raise JobError("DISCOVER", "Check the published Discover listing.")
+    require(isinstance(data, dict) and data == _metadata(data, data.get("changelog")))
+
+    def asset(path):
+        digest = files.get(path)
+        require(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest))
+        return {"path": path, "sha256": digest}
+
+    roms = [name for name in layout.GAME_ROMS if name in files]
+    shots = [name for name in SHOTS if name in files]
+    require(len(roms) == 1 and shots and tuple(shots) == SHOTS[: len(shots)])
+    return {
+        "id": str(record["repoId"]),
+        "repository": repo,
+        "commit": commit,
+        "version": version,
+        **data,
+        "rom": asset(roms[0]),
+        "cover": asset(game_cover.COVER_FILE),
+        "screenshots": [asset(path) for path in shots],
+    }

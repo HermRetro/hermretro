@@ -14,6 +14,7 @@ from pathlib import Path
 __all__ = ["GITHUB", "SourceError", "from_record"]
 
 GITHUB = "https://github.com/"
+DISCOVER_ID = re.compile(r"[1-9][0-9]{0,19}")
 _NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 # user@host:path, git's "SCP-like" SSH syntax.
 _SCP = re.compile(r"^(?P<user>[A-Za-z0-9._-]+)@(?P<host>[A-Za-z0-9.-]+):(?P<path>[A-Za-z0-9._~/-]+)$")
@@ -44,6 +45,10 @@ class Source:
         return self.url.startswith("import:")
 
     @property
+    def discover_id(self) -> str | None:
+        return self.url.removeprefix("discover:") if self.url.startswith("discover:") else None
+
+    @property
     def canonical(self) -> str:
         """Which game this is, whatever link was pasted: the repository and the folder in it, without the branch,
         user names or ``.git`` (two installs with this the same are the same game from the same place)."""
@@ -69,7 +74,7 @@ class Source:
 
 def resolve(link, *, allow_local: bool = False) -> Source:
     if isinstance(link, Source):
-        if link.local:
+        if link.local or link.discover_id is not None:
             return from_record(link.record())
         check_transport(link.url, allow_local=allow_local)
         return link
@@ -102,6 +107,13 @@ def from_record(record: dict, *, allow_local: bool = False) -> Source:
     ):
         raise SourceError("BAD_LINK", "The game's recorded source is damaged; install it again from its link.")
     if re.fullmatch(r"import:[0-9a-f]{32}", url) and ref and len(ref) <= 255 and not subdir:
+        return Source(url, ref)
+    if (
+        url.startswith("discover:")
+        and DISCOVER_ID.fullmatch(url.removeprefix("discover:"))
+        and ref == "approved"
+        and subdir is None
+    ):
         return Source(url, ref)
     check_transport(url, allow_local=allow_local)
     if ref is not None:

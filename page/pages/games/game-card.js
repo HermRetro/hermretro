@@ -247,6 +247,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
   const [imageRef, image, pending] = useVisibleGameImage(game)
   const title = game.displayTitle || game.title
   const card = game.card ?? null
+  const summary = card?.tagline || card?.description
   const busy = running(job) || writing(deviceOp)
   const hasBuild = !['unbuilt', 'failed', 'romChanged'].includes(game.state)
   const playable = hasBuild && !busy
@@ -274,8 +275,8 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
           jsx('h3', { title, children: title }),
           game.state === 'failed' && game.error
             ? jsx('p', { className: 'cs-gtag bad', title: game.error, children: game.error })
-            : card?.tagline
-              ? jsx('p', { className: 'cs-gtag', title: [card.description || card.tagline, card.genres?.length ? card.genres.join(' · ') : null].filter(Boolean).join('\n'), children: card.tagline })
+            : summary
+              ? jsx('p', { className: 'cs-gtag', title: [card.description || card.tagline, card.genres?.length ? card.genres.join(' · ') : null].filter(Boolean).join('\n'), children: summary })
               : jsx('p', { className: 'cs-gtag none', children: 'No description yet' }),
           jsxs('div', {
             className: 'cs-gline',

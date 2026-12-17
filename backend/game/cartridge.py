@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-__all__ = ["MAX_ROM_BYTES", "check_bytes", "check_name", "inspect"]
+__all__ = ["MAX_ROM_BYTES", "configuration", "check_bytes", "check_name", "inspect"]
 
 MIN_ROM_BYTES = 336  # a whole cartridge header
 MAX_ROM_BYTES = 8 * 1024 * 1024
@@ -103,3 +103,17 @@ def _result(problems: list[dict], size: int | None = None) -> dict:
 
 def _problem(code: str, message: str) -> dict:
     return {"code": code, "message": message}
+
+
+def configuration(data: bytes) -> dict:
+    """Assess a structurally valid cartridge without claiming physical verification."""
+    kind, ram = data[0x147], data[0x149]
+    issue = None
+    warning = None
+    if (kind == 0 and len(data) != 32768) or (0x0F <= kind <= 0x13 and len(data) > 2 * 1024 * 1024):
+        issue = "Choose a mapper that supports this ROM size."
+    elif (ram == 0) != (kind in (0, 0x0F, 0x11, 0x19, 0x1C)):
+        issue = "The mapper and save RAM disagree. Check the cartridge settings."
+    elif ram in (4, 5) and (kind < 0x19 or kind >= 0x1C):
+        warning = "Extended RAM. Verify saves on the target cartridge."
+    return {"mapper": CARTRIDGE_TYPES[kind], "ramBytes": RAM_SIZES[ram], "problem": issue, "warning": warning}

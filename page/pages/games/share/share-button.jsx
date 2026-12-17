@@ -3,8 +3,11 @@ import { callStudioOnly, studioError } from '#core/backend.js'
 import { usePageArt } from '#core/art.js'
 import { CartridgeButton, useGameImage } from '#areas/games/index.js'
 import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
-import { ExternalLink, revealOrCopy } from '#shared/ui/links.js'
+import { ShareResult } from './share-result.jsx'
 import { running, startJob, useJobs, useStarted } from '#pages/games/install/use-jobs.js'
+import { useListing, useSubmission } from './discover.js'
+import { DiscoverListing, DiscoverPreview } from './discover-listing.jsx'
+import { DiscoverStatus } from './discover-status.jsx'
 import { GithubSetup } from './github-setup.jsx'
 
 export const canShare = game => Boolean(game && !game.install && !game.imported)
@@ -104,21 +107,7 @@ function ReviewDetails({ files, changed, warnings }) {
   </div>
 }
 
-function Result({ ctx, result, close }) {
-  const record = result.settled || result
-  return <div className="cs-share-result">
-    <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Published' : 'Exported'}</h3>
-    <code>{record.path || record.repo} · v{record.version}</code>
-    <div className="cs-share-actions">
-      {record.url ? <ExternalLink ctx={ctx} href={record.url}>Open on GitHub</ExternalLink> :
-        <Button variant="outline" onClick={() => void revealOrCopy(ctx, record.path, 'Export path copied.')}>Show in folder</Button>}
-      {record.url ? <Button variant="outline" onClick={() => void ctx.os.writeClipboard(record.url)}>Copy link</Button> : null}
-      <Button onClick={close}>Done</Button>
-    </div>
-  </div>
-}
-
-const steps = { starting: 'Starting…', checking: 'Checking files…', saving: 'Saving…', creating: 'Creating repository…', publishing: 'Publishing…', installing: 'Installing…' }
+const steps = { starting: 'Starting…', checking: 'Checking files…', saving: 'Saving…', creating: 'Creating repository…', publishing: 'Publishing…', submitting: 'Submitting…', installing: 'Installing…' }
 
 function SharePanel({ ctx, game, close, opener }) {
   const jobs = useJobs(ctx, 'share', [game])
@@ -137,23 +126,33 @@ function SharePanel({ ctx, game, close, opener }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [reviewed, setReviewed] = useState(null)
   const seq = useRef(0)
   const refresh = () => setRevision(n => n + 1)
   const waiting = Boolean(request && (!job || running(job)))
   const installing = ['installCli', 'installGit'].includes(job?.kind)
   const result = job?.result && !installing ? job.result : report?.settled ? report : null
 
+  const account = github && report?.github?.signedIn ? report.github.login : null
+  const submission = useSubmission(game.id, account, report?.published?.commit)
+  const editor = useListing(game, report?.card || game.card, submission.listing, invalidate)
+  const listing = account && editor.enabled ? editor.listing : null
+
   useEffect(() => {
     if (job?.state === 'failed') {
+      setReviewed(null)
       setError(job.error?.error || 'Try again.')
       setRequest(null)
       setConfirmed(false)
-      setReport(null)
+      setReport(old => reviewed && old ? { ...old, review: null } : null)
     } else if (installing && job?.state === 'succeeded') {
       setRequest(null)
       refresh()
     } else if (request && !job && !started?.[request]) {
+      setReviewed(null)
       setRequest(null)
+      setConfirmed(false)
+      setReport(null)
       setError('Connection lost. Check the destination before retrying.')
     }
   }, [request, job, started, installing])
@@ -173,7 +172,10 @@ function SharePanel({ ctx, game, close, opener }) {
           return
         }
       }
-      const answer = await callStudioOnly(RPC_GAME_SHARE, { ...draft, id: game.id, kind, action: 'review' })
+      const discover = final && listing ? { ...listing, title: listing.title.trim(), description: listing.description.trim() } : null
+      const answer = await callStudioOnly(RPC_GAME_SHARE, {
+        ...draft, id: game.id, kind, action: 'review', ...(discover ? { account, discover } : {})
+      }, discover ? 120_000 : undefined)
       if (current !== seq.current) return
       if (!answer || answer.error) {
         setError(answer?.error || 'Could not review the game.')
@@ -191,7 +193,8 @@ function SharePanel({ ctx, game, close, opener }) {
       if (github && answer.blocking?.some(setupProblem)) setNeedsSignIn(true)
       else if (github && answer.github?.signedIn) setNeedsSignIn(false)
       setReport(answer)
-      setConfirmed(Boolean(final && answer.review))
+      setReviewed(final && answer.review ? discover : null)
+      setConfirmed(Boolean(final && answer.review && (!editor.enabled || discover)))
     } catch (reason) {
       if (current === seq.current) setError(studioError(reason, 'review the game'))
     } finally {
@@ -204,12 +207,20 @@ function SharePanel({ ctx, game, close, opener }) {
     return () => { seq.current += 1 }
   }, [kind, revision])
 
-  function change(key, value) {
+  function invalidate() {
     seq.current += 1
+    setReviewed(null)
     setBusy(false)
     setError('')
     setConfirmed(false)
     setReport(old => old && { ...old, review: null, blocking: [], warnings: [], manifest: null, removed: [] })
+  }
+
+  function change(key, value) {
+    if (key === 'account') {
+      editor.toggle(false)
+      setReport(null)
+    } else invalidate()
     setDraft(old => ({ ...old, [key]: value, ...(key === 'account' ? { repo: undefined, copyright: undefined } : {}) }))
     if (['mode', 'format', 'account', 'bump'].includes(key)) refresh()
   }
@@ -222,6 +233,8 @@ function SharePanel({ ctx, game, close, opener }) {
 
   function tab(next) {
     if (next === kind) return
+    if (editor.enabled) editor.toggle(false)
+    setReviewed(null)
     setReport(null)
     setSetup(null)
     setNeedsSignIn(false)
@@ -234,12 +247,13 @@ function SharePanel({ ctx, game, close, opener }) {
     setError('')
     const setupJob = action !== 'confirm'
     const reply = await startJob(ctx, setupJob ? RPC_GAME_SHARE_SETUP : RPC_GAME_SHARE,
-      setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review })
+      setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review, ...(reviewed ? { submit: true } : {}) })
     setBusy(false)
     if (reply.error) {
+      setReviewed(null)
       setError(reply.error)
       setConfirmed(false)
-      setReport(null)
+      setReport(old => reviewed && old ? { ...old, review: null } : null)
     } else setRequest(reply.job?.id || reply.requestId)
   }
 
@@ -259,7 +273,7 @@ function SharePanel({ ctx, game, close, opener }) {
 
   function field(label, key, initial, options) {
     const value = (confirmed && key !== 'bump' ? initial : draft[key]) ?? initial ?? ''
-    const required = key === 'changes' && !confirmed
+    const required = key === 'changes' && needsChanges
     return <Row name={required ? label + ' *' : label}>
       {key === 'destination' && ctx.os?.pickOpenPath ?
         <div className="cs-share-path">
@@ -283,6 +297,11 @@ function SharePanel({ ctx, game, close, opener }) {
   const publishLabel = report?.repo?.state === 'missing' ? 'Create & publish' : report?.published ? 'Publish update' : 'Publish'
   const exportLabel = draft.format === 'zip' ? 'Export ZIP' : 'Export folder'
   const canSend = report?.review && (!github || confirmed)
+  const reviewing = github && account && !confirmed
+  const needsChanges = !!reviewing && (!listing || !!report.published)
+  const disabled = busy || (needsChanges && !draft.changes?.trim()) || (reviewing && listing && !editor.ready) ||
+    (github && ['discoverSubmit', 'discoverWithdraw'].includes(submission.busy))
+  const publishing = waiting || (busy && canSend)
 
   function restoreFocus(event) {
     if (opener.current?.isConnected) {
@@ -294,19 +313,19 @@ function SharePanel({ ctx, game, close, opener }) {
   return <DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay" onCloseAutoFocus={restoreFocus}>
     <DialogHeader>
       <DialogTitle>Share game</DialogTitle>
-      {!result && !waiting ? <>
+      {!result && !publishing ? <>
         <Choices label="Destination" value={kind} change={tab} choices={[[ 'export','Export','desktop-download'],['publish','GitHub','github']]} />
         <span>{github ? 'Publish your files to a public repository using GitHub CLI.' : 'Save your game as a folder or ZIP file without uploading it.'}</span>
       </> : null}
     </DialogHeader>
-    {result ? <Result ctx={ctx} result={result} close={close} /> : waiting ?
+    {result ? <ShareResult ctx={ctx} result={result} close={close} game={game.id} /> : publishing ?
       <div className="cs-share-result" role="status">
         {steps[job?.step] || 'Connecting…'}
         {job && !installing && ['starting','checking'].includes(job.step) ? <Button variant="outline" onClick={() => void cancel()}>Cancel</Button> : null}
         {error}
       </div> :
       <>
-        <div className="cs-share-body" key={kind}>
+        <div className="cs-share-body" key={kind + confirmed}>
           <GameSummary game={game} report={report} github={github} />
           <Row name="Contents">{confirmed ? <strong>{draft.mode === 'source' ? 'Source' : 'Game only'}</strong> :
             <Choices label="Contents" value={draft.mode} change={value => change('mode',value)} choices={[[ 'source','Source'],['game','Game only']]} />}</Row>
@@ -332,6 +351,10 @@ function SharePanel({ ctx, game, close, opener }) {
               {field('Copyright','copyright',report.copyright)}
               {report.published ? field('Version bump','bump','patch',['patch','minor','major']) : null}
               {field('Changelog','changes',report.changes || draft.changes)}
+              {!confirmed && report.published ? <DiscoverStatus key={account} ctx={ctx} submission={submission}
+                version={report.published.version} commit={report.published.commit} editing={editor.enabled} /> : null}
+              {confirmed ? reviewed && <DiscoverPreview game={game} listing={reviewed} report={report} /> :
+                <DiscoverListing editor={editor} />}
               {report.published ? <details><summary>Publish history</summary>
                 {[report.published,...(report.published.history || [])].map(item => <Row key={item.commit} name={'v' + item.version}><code>{item.commit.slice(0,8)} · {item.source ? 'Source' : 'Game only'}</code></Row>)}
               </details> : null}
@@ -345,9 +368,10 @@ function SharePanel({ ctx, game, close, opener }) {
         <div className="cs-share-actions">
           <button type="button" onClick={confirmed ? () => setConfirmed(false) : close}>{confirmed ? 'Back' : 'Cancel'}</button>
           {needsSetup ? <button type="button" disabled={busy} onClick={refresh}>Check again</button> :
-            <button type="button" className="cs-share-primary" disabled={busy || (github && report?.github?.signedIn && !draft.changes?.trim() && !error)} onClick={() => canSend ? void begin('confirm') : void review(true)}>
+            <button type="button" className="cs-share-primary" disabled={!!disabled} onClick={() => canSend ? void begin('confirm') : void review(true)}>
               <Codicon name={github ? 'cloud-upload' : 'desktop-download'} size={15} />
-              {busy ? 'Checking…' : canSend ? (github ? publishLabel : exportLabel) : github ? 'Review upload' : 'Review export'}
+              {busy ? 'Checking…' : canSend ? (reviewed ? 'Publish & submit' : github ? publishLabel : exportLabel) :
+                listing ? 'Preview listing' : github ? 'Review upload' : 'Review export'}
             </button>}
         </div>
       </>}
