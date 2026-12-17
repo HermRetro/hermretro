@@ -4,8 +4,8 @@
   "saved": true,
   "steps": [
     "say Make a cozy workshop where a little robot fixes toys. --timeout 900",
-    "wait Approve",
-    "click Approve",
+    "wait .cs-b-pm-btn.go",
+    "click .cs-b-pm-btn.go",
     "wait Tinker Shop is ready --timeout 150",
     "wait Build #1"
   ],

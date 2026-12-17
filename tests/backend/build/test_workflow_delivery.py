@@ -446,6 +446,46 @@ class Deliver(Delivery):
         for stage in AUTONOMOUS:
             self.assertTrue(self.submit(stage, revision=2, summary="Rebuilt.")["ok"])
 
+    def test_shared_state_and_deferred_recording_can_finish_together(self):
+        self.to_verify(run=None)
+        self.finish_plan("finish the route")
+        with (self.root / "docs/game/TEST-PLAN.md").open("a") as plan:
+            plan.write("| T2 | R1, R2 | the van enters the alley | not run |\n")
+        _, problems = playtest.bind_many(
+            self.root,
+            FakeEngine(),
+            "artifacts/playtests/t1",
+            [{"check": "T2", "expect": {"scene": "Alley"}}],
+            named=False,
+        )
+        self.assertFalse(problems)
+        engine = FakeEngine(
+            emulator_replay=[
+                {"ok": False, "dispatched": True, "error": "worker gone"},
+                replayed(rom=self.sha, observed={"scene": "Alley"}),
+            ]
+        )
+        self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
+        coverage = [{"requirement": "R1", "checks": ["T1", "T2"]}, {"requirement": "R2", "checks": ["F1", "T2"]}]
+        result = self.submit("verify", summary="Verify from the ending.", coverage=coverage)
+        self.assertTrue(result["ok"], result)
+        folder = write_recording(
+            self.root / "artifacts/playtests/end", outcome="passed", rom=(self.root / "build/game.gbc").read_bytes()
+        )
+        report = self.report(
+            checks=[
+                {"id": "T1", "text": "Reach a doorway", "result": "passed", "evidence": str(folder)},
+                {"id": "T2", "text": "Enter the alley", "result": "passed"},
+                {"id": "F1", "text": "Complete the route", "result": "passed"},
+            ],
+            finishRun=str(folder),
+        )
+        self.assertDelivered(report)
+        self.assertEqual(self.status()["stage"], "deliver")
+        self.assertDelivered(self.present())
+        self.assertEqual(self.stage(), "done")
+        self.assertIn("shared state", (self.root / "docs/game/TEST-RESULTS.md").read_text())
+
     def test_reused_report_recording_is_refused_before_saving_evidence(self):
         self.to_verify()
         self.finish_plan("finish the route")

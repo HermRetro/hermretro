@@ -190,9 +190,6 @@ def _proof(bound, coverage, *, preparing=False, shown=(), rows=None):
         groups = planned.shared(coverage, state, results, recordings)
         # A deferred report may supply one recording for several checks.
         planned.check_reasons(groups, reasons)
-        proof["sharedState"] = [
-            group for group in groups if any(evidence[key] == "state" for key in coverage[group[0]])
-        ]
     return proof, bool(deferred), reasons
 
 
