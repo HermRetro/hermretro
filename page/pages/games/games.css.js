@@ -7,7 +7,7 @@ export const GAMES_CSS = `
 .cs-dev.on .dot { background: var(--ui-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-green) 22%, transparent); }
 .cs-dev .nm { color: var(--ui-text-primary); font-weight: 600; }
 .cs-shelf { display: grid; gap: clamp(18px, 2.2cqi, 36px) clamp(16px, 2cqi, 30px); grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(200px, 15cqi, 300px)), 1fr)); }
-.cs-gcard { display: grid; gap: 10px; grid-template-rows: auto 1fr auto; min-width: 0; }
+.cs-gcard { container: game-card / inline-size; display: grid; gap: 10px; grid-template-rows: auto 1fr auto; min-width: 0; }
 .cs-cart { all: unset; aspect-ratio: 299 / 340; container-type: inline-size; cursor: pointer; display: block; position: relative; transition: transform .16s ease; width: 100%; }
 .cs-cart::before { background: var(--cs-cart) center / 100% 100% no-repeat; content: ''; inset: 0; position: absolute; }
 .cs-gcard:hover .cs-cart, .cs-cart:focus-visible { transform: translateY(-5px) rotate(-1deg); }
@@ -32,20 +32,41 @@ export const GAMES_CSS = `
 .cs-gst i { background: currentColor; border-radius: 50%; height: 7px; width: 7px; }
 .cs-gst.good { color: var(--ui-green); } .cs-gst.warn { color: var(--ui-yellow); } .cs-gst.bad { color: var(--ui-red); } .cs-gst.quiet { color: var(--ui-text-tertiary); }
 .cs-cart .nocover { align-items: center; background: color-mix(in srgb, black 72%, transparent); border-radius: 1cqw; bottom: 17.5%; color: white; display: inline-flex; font: 700 3.4cqw/1 ${MONO}; gap: 1.4cqw; letter-spacing: .08em; padding: 1.4cqw 2.2cqw; position: absolute; right: 16%; text-transform: uppercase; }
-.cs-split { display: flex; flex-wrap: wrap; align-self: end; gap: 6px; position: relative; }
-.cs-split > button, .cs-split > span > button { align-items: center; appearance: none; border: 1px solid transparent; cursor: pointer; display: inline-flex; font: 500 12.5px/1 inherit; gap: 6px; height: 30px; padding: 0 7px; justify-content: center; border-radius: 6px; white-space: nowrap; }
-.cs-split > :not(.caret, .cs-gmenu) { flex: 1 0 auto; }
-.cs-split > span > button { width: 100%; }
-.cs-split .caret { width: 30px; }
+.cs-split { display: flex; align-self: end; gap: 7px; position: relative; }
+.cs-gprimary { display: flex; flex: 1 0 auto; }
+.cs-gprimary > :first-child { flex: 1; }
+.cs-split :is(.main, .caret, .secondary) { align-items: center; appearance: none; border: 1px solid transparent; cursor: pointer; display: inline-flex; font-family: inherit; font-size: 13px; font-weight: 500; gap: 6px; height: 34px; padding: 0 12px; justify-content: center; border-radius: 6px; white-space: nowrap; }
+.cs-split .main { width: 100%; border-radius: 6px 0 0 6px; padding: 0 5px; }
+.cs-split .caret { width: 36px; flex: none; border-radius: 0 6px 6px 0; padding: 0; }
 .cs-split .solid { background: var(--ui-accent); color: var(--ui-bg-editor); }
-.cs-split .solid:hover:not(:disabled) { filter: brightness(1.08); }
+.cs-split .caret.solid { border-left-color: color-mix(in srgb, var(--ui-bg-editor) 35%, transparent); }
+.cs-split .solid:is(:hover, [aria-expanded=true]):not(:disabled) { filter: brightness(1.1); }
 .cs-split :is(.outline, .secondary) { background: transparent; border-color: var(--ui-stroke-secondary); color: var(--ui-text-primary); }
-.cs-split :is(.outline, .secondary):hover:not(:disabled) { background: var(--ui-bg-quaternary); }
-.cs-split button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.cs-split .caret.outline { border-left: 0; }
+.cs-split :is(.outline, .secondary):is(:hover, [aria-expanded=true]):not(:disabled) { background: var(--ui-bg-quaternary); }
+.cs-split button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; z-index: 1; }
 .cs-split button:disabled { cursor: default; opacity: .6; }
-.cs-gmenu { animation: cs-b-in .1s ease-out; background: linear-gradient(var(--ui-bg-tertiary, var(--ui-bg-secondary)), var(--ui-bg-tertiary, var(--ui-bg-secondary))), var(--ui-bg-editor); border-radius: 8px; box-shadow: 0 0 0 1px var(--ui-stroke-secondary), 0 12px 30px color-mix(in srgb, black 45%, transparent); display: flex; flex-direction: column; gap: 1px; left: 0; min-width: 230px; padding: 4px; position: absolute; top: calc(100% + 6px); z-index: 40; }
-.cs-gmenu button { align-items: center; appearance: none; background: transparent; border: 0; border-radius: 5px; color: var(--ui-text-secondary); cursor: pointer; display: flex; font: inherit; font-size: 12.5px; gap: 9px; outline: none; padding: 7px 9px; text-align: left; white-space: nowrap; }
+@container game-card (width < 292px) {
+  .cs-split { gap: 5px; }
+  .cs-split .secondary { padding: 0 9px; }
+  .cs-split .secondary .codicon { display: none; }
+  .cs-split .caret { width: 32px; }
+}
+@container game-card (width < 240px) {
+  .cs-split .main .codicon { display: none; }
+  .cs-split .secondary { padding: 0 6px; }
+}
+@container game-card (width < 200px) {
+  .cs-split { flex-wrap: wrap; }
+  .cs-gprimary { flex-basis: 100%; }
+  .cs-split .secondary { flex: 1; }
+}
+.cs-gmenu { animation: cs-b-in .1s ease-out; background: linear-gradient(var(--ui-bg-tertiary, var(--ui-bg-secondary)), var(--ui-bg-tertiary, var(--ui-bg-secondary))), var(--ui-bg-editor); border-radius: 8px; box-shadow: 0 0 0 1px var(--ui-stroke-secondary), 0 12px 30px color-mix(in srgb, black 45%, transparent); display: flex; flex-direction: column; gap: 1px; left: 0; width: min(100%, 280px); overflow-y: auto; overscroll-behavior: contain; padding: 4px; position: absolute; top: calc(100% + 6px); z-index: 40; }
+.cs-gmenu.above { bottom: calc(100% + 6px); top: auto; }
+.cs-gmenu button { align-items: center; appearance: none; background: transparent; border: 0; border-radius: 5px; color: var(--ui-text-secondary); cursor: pointer; display: flex; font: inherit; font-size: 12.5px; gap: 9px; outline: none; padding: 7px 9px; text-align: left; overflow-wrap: anywhere; flex: none; }
 .cs-gmenu button:hover:not(:disabled), .cs-gmenu button:focus-visible { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
+.cs-gmenu button.danger { color: var(--ui-red); }
+.cs-gmenu button.danger:not(:first-child) { border-top: 1px solid var(--ui-stroke-secondary); margin-top: 3px; }
 .cs-gmenu button:disabled { color: var(--ui-text-quaternary); cursor: default; }
 .cs-gmenu em { color: var(--ui-text-quaternary); font-size: 11px; font-style: normal; margin-left: auto; padding-left: 12px; }
 .cs-hwchip { align-items: center; appearance: none; background: transparent; border: 1px solid var(--ui-stroke-tertiary); border-radius: 999px; color: var(--ui-text-secondary); display: inline-flex; font: 700 10.5px/1 ${MONO}; gap: 8px; letter-spacing: .08em; padding: 7px 11px; text-transform: uppercase; white-space: nowrap; }

@@ -6,7 +6,7 @@ import { runScenarios } from '../../harness.mjs'
 await runScenarios([
   {
     name: 'page-games-share-unchecked',
-    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
+    body: async ({ answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
       buildScenario()
       scenario.storage.page = 'games'
       const game = { ...libraryGames(Math.round(Date.now()/1000))[0], state: 'unchecked' }
@@ -21,8 +21,7 @@ await runScenarios([
       await mount(page)
       await settle()
       const doc = dom.window.document
-      await act(async () => doc.querySelector('.cs-gcard .caret').click())
-      await click('Share', doc.querySelector('.cs-gmenu'))
+      await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       const panel = doc.querySelector('.cs-share')
       check('a stale ROM falls back to a source folder', () => {
@@ -83,8 +82,7 @@ await runScenarios([
       await settle()
       const doc = dom.window.document
       const panel = () => doc.querySelector('.cs-share')
-      await act(async () => doc.querySelector('.cs-gcard .caret').click())
-      await click('Share', doc.querySelector('.cs-gmenu'))
+      await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       check('a playable game opens with a game-only ZIP and makes no GitHub call', () => {
         assert.deepEqual(calls, ['review'])
@@ -199,8 +197,7 @@ await runScenarios([
         assert.match(panel().textContent,/Open on GitHub/)
       })
       await click('Done', panel())
-      await act(async () => doc.querySelector('.cs-gcard .caret').click())
-      await click('Share', doc.querySelector('.cs-gmenu'))
+      await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       await click('GitHub', panel())
       await settle()
@@ -268,8 +265,7 @@ await runScenarios([
       await mount(page)
       await settle()
       const doc = dom.window.document
-      await act(async () => doc.querySelector('.cs-gcard .caret').click())
-      await click('Share', doc.querySelector('.cs-gmenu'))
+      await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       const panel = doc.querySelector('.cs-share')
       await click('GitHub', panel)
