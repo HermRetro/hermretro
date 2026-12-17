@@ -73,6 +73,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
   const current = sessionProvider(providers, shown.provider)
   const slug = current?.slug ?? shown.provider
   const signedOut = Boolean(data && shown.provider && !current && Array.isArray(data.providers))
+  const unavailable = draft && !options?.isError && !options?.isPending && !shown.model && providers.length > 0
   const caps = current?.capabilities?.[shown.model] ?? null
   const browse = useModelBrowse(providers, stars, current?.slug)
   // Standard / Fast only on the tab of the model in use (not another provider's, Starred or a search), and only when
@@ -150,9 +151,13 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
   }
   const close = () => setOpen(false)
   return jsxs('div', {
-    className: 'cs-b-mp',
+    className: unavailable ? 'cs-b-mp recover' : 'cs-b-mp',
     ref: box,
     children: [
+      unavailable && jsxs('span', {
+        className: 'cs-b-model-warning',
+        children: [jsx(Codicon, { name: 'warning', size: 14 }), 'Model unavailable']
+      }),
       jsxs('button', {
         'aria-expanded': open,
         'aria-haspopup': 'dialog',
@@ -164,7 +169,7 @@ function ModelPicker({ ctx, value, pending = null, waiting = false, confirm = nu
         },
         title: shown.model ? `${shown.model} · ${current?.name ?? shown.provider ?? ''}` : 'Model and effort',
         type: 'button',
-        children: [
+        children: unavailable ? ['Choose model'] : [
           signedOut ? jsx(Codicon, { name: 'warning', size: 12 }) : jsx(ProviderMark, { className: 'cs-b-mp-mark', letters: marks.get(current?.slug) ?? providerMark(slug), slug }),
           jsx('span', { className: 'cs-b-mp-name', children: signedOut ? `${shown.provider} is signed out` : name }),
           !signedOut ? jsx('span', { className: 'cs-b-mp-dot', children: '\u00b7' }) : null,

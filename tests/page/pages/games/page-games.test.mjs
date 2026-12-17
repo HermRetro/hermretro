@@ -23,7 +23,9 @@ await runScenarios([
         assert.match(comet.querySelector('.cs-split .main').textContent, /^Play$/)
         assert.match(robo.textContent, /Build failed/); assert.match(robo.querySelector('.cs-split .main').textContent, /Fix in chat/)
         assert.match(robo.textContent, /212 tiles/)
-        assert.equal(comet.querySelectorAll('.cs-split > button, .cs-split > span > button').length, 2, 'one split control per card')
+        assert.equal(comet.querySelectorAll('.cs-split > button, .cs-split > span > button').length, 3)
+        assert.equal(comet.querySelector('.cs-split > .secondary').textContent, 'Edit')
+        assert.doesNotMatch(comet.textContent, /Share/)
         assert.ok(!dom.window.document.querySelector('.cs-dev'), 'no hardware strip above a full shelf')
         assert.match(cardFor('Ace Arena').textContent, /never built/)
         assert.ok(!comet.querySelector('.cs-gline').textContent.includes('Layout'), 'a game in the layout has no tag')
@@ -167,7 +169,9 @@ await runScenarios([
         check('without hardware tools Install can start setup in the menu and the header chip offers to set up the Chromatic', () => {
           const install = [...menu.querySelectorAll('button')].find(node => /Install on Chromatic/.test(node.textContent))
           assert.ok(!install.disabled)
-          assert.match(menu.textContent, /Open its chat/); assert.match(menu.textContent, /Show in folder/)
+          assert.match(menu.textContent, /Share/)
+          assert.doesNotMatch(menu.textContent, /Open its chat/)
+          assert.match(menu.textContent, /Show in folder/)
           assert.match(text(), /Emulator only · Set up my Chromatic/)
         })
         await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' })) })
@@ -250,7 +254,7 @@ await runScenarios([
   },
   {
     name: 'page-games-sections',
-    body: async ({ act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle }) => {
+    body: async ({ act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab }) => {
       const game = (id, title, fields = {}) => ({
         id, title, displayTitle: title, projectRoot: `/home/u/games/${title}`, kind: 'gbstudio', state: 'ready',
         rom: { sha256: `${id}-rom`, size: 131072, builtAt: 1 }, webExport: true, thumb: null, cover: false, chat: null, error: null,
@@ -260,7 +264,7 @@ await runScenarios([
       const INSTALL = { source: 'https://github.com/someone/game', ref: 'main', commit: 'c'.repeat(40), edited: false, repair: false, previous: null,
         update: { available: false, version: '0.1.0', remoteVersion: null } }
       const MINE = game('aaa111aaa111', 'Mine', { session: { storedId: 'st-mine', thisProfile: true, exists: true } })
-      const REMIX = game('bbb222bbb222', 'Remix')
+      const REMIX = game('bbb222bbb222', 'Remix', { imported: true })
       const ALONE = game('ccc333ccc333', 'Alone', { section: 'downloaded', source: false, install: { ...INSTALL, mode: 'game' } })
       const BOTH = game('ddd444ddd444', 'Both', { section: 'downloaded', install: { ...INSTALL, mode: 'game+source' } })
       const flashing = (fields = {}) => ({ requestId: 'hermretro-page-1', game: ALONE.id, title: 'Alone', phase: 'admitted', outcome: null, stage: 'write', ...fields })
@@ -291,6 +295,15 @@ await runScenarios([
         assert.deepEqual(titles('Downloaded'), ['Alone', 'Both'])
       })
 
+      const remix = await rows('Remix')
+      await closeMenu()
+      check('a playable remix has Play and Edit without sharing imported source', () => {
+        const actions = cardOf('Remix').querySelector('.cs-split')
+        assert.equal(actions.querySelector('.main').textContent, 'Play')
+        assert.equal(actions.querySelector('.secondary').textContent, 'Edit')
+        assert.ok(!remix.includes('Share') && !remix.includes('Open its chat'))
+      })
+
       const alone = await rows('Alone')
       await closeMenu()
       const both = await rows('Both')
@@ -302,13 +315,30 @@ await runScenarios([
         assert.ok(both.includes('Open its chat') && both.includes('Make cover art'))
       })
 
-      scenario.games = library([MINE, REMIX, { ...ALONE, state: 'unbuilt', rom: null, webExport: false }, BOTH])
+      const unbuilt = { state: 'unbuilt', rom: null, webExport: false }
+      scenario.games = library([MINE, { ...REMIX, ...unbuilt }, { ...ALONE, ...unbuilt }, BOTH])
       await shelf.rerender()
+      const unbuiltMenu = await rows('Remix')
+      await closeMenu()
+      check('an unbuilt remix offers one Edit action and keeps Build ROM in More', () => {
+        const actions = cardOf('Remix').querySelector('.cs-split')
+        assert.equal(actions.querySelector('.main').textContent, 'Edit')
+        assert.ok(!actions.querySelector('.secondary:not(.caret)'))
+        assert.ok(unbuiltMenu.includes('Build ROM') && !unbuiltMenu.includes('Open its chat'))
+      })
       check('with no ROM, a game without its source offers no Build in chat', () => {
         const main = cardOf('Alone').querySelector('.cs-split .main')
         assert.equal(main.textContent, 'Play')
         assert.ok(main.disabled)
       })
+
+      await click('Edit', cardOf('Remix'))
+      await settle()
+      check('Edit opens the unbuilt remix on Build', () => {
+        assert.equal(scenario.storage.buildSelected, REMIX.id)
+        assert.equal(doc.querySelector('.cs-b-sw h2')?.textContent, REMIX.title)
+      })
+      await tab('Games')
 
       const plans = {
         [ALONE.id]: { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-alone' },
