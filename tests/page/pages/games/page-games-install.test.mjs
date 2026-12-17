@@ -92,7 +92,7 @@ await runScenarios([
         assert.equal(review().querySelector('.cs-share-review code').textContent, '128 KB')
         assert.deepEqual([...review().querySelectorAll('.cs-dl-findings li')].map(item => item.textContent), ["The game's project/ folder is missing."])
         assert.ok(!button('Download game', review()).disabled)
-        assert.ok(button('Source', review()) === undefined, 'no source choice for a broken project')
+        assert.ok(button('Game + Source', review()) === undefined, 'no source choice for a broken project')
         assert.ok(button('Cancel', review()))
       })
 
@@ -129,7 +129,7 @@ await runScenarios([
       await settle()
       check('read again while it installs, the card shows the install and offers no second one', () => {
         assert.ok(button('Download game', review())?.disabled)
-        assert.ok(button('Source', review()) === undefined)
+        assert.ok(button('Game + Source', review()) === undefined)
         assert.match(review().textContent, /Installing…/)
         assert.ok(section().querySelector('.cs-gcard') === null, 'one card for it')
       })
@@ -284,18 +284,23 @@ await runScenarios([
         assert.ok(scenario.notices.some(note => note.kind === 'warning' && note.message === '1 of its chats could not be deleted.'))
       })
 
-      const withSource = { ...READ, modes: { ...READ.modes, 'game+source': { ok: true, problems: [], size: 140000 } } }
+      const withSource = { ...READ, rom: { path: 'build/game.gbc', sizeBytes: 131072 }, modes: { ...READ.modes, 'game+source': { ok: true, problems: [], size: 140000 } } }
       scenario.byMethod['plugin.hermretro.game_inspect'] = () => withSource
       await preview()
       await settle()
-      check('Game only is the default', () => {
-        assert.equal(button('Game only',review()).getAttribute('aria-pressed'),'true')
-        assert.equal(review().querySelector('.cs-share-review code').textContent,'128 KB')
-      })
-      await click('Source', review())
-      check('Source shows the size and code of this package', () => {
+      check('Game + Source is first and selected with its code warning and package size', () => {
+        const choices = [...review().querySelectorAll('[aria-label=Contents] button')]
+        assert.deepEqual(choices.map(button => button.textContent), ['Game + Source', 'Game only'])
+        assert.equal(choices[0].getAttribute('aria-pressed'), 'true')
+        assert.ok(!button('Download game + source', review()).disabled)
         assert.equal(review().querySelector('.cs-share-review code').textContent,'137 KB')
         assert.equal(review().querySelector('.dl-warn').title,'plugins/fx.c')
+      })
+      await click('Game only', review())
+      check('Game only excludes the source size and code warning', () => {
+        assert.equal(button('Game only',review()).getAttribute('aria-pressed'),'true')
+        assert.equal(review().querySelector('.cs-share-review code').textContent,'128 KB')
+        assert.ok(!review().querySelector('.dl-warn'), 'no code warning for Game only')
       })
       scenario.byMethod['plugin.hermretro.game_inspect'] = () => ({ ...withSource, alreadyInstalled: [{ id: 'ddd444ddd444', sameSource: true, mode: 'game+source', ref: 'main', commit: 'c'.repeat(40) }] })
       await preview()
@@ -536,19 +541,22 @@ await runScenarios([
       await act(async () => { doc.querySelector('[aria-label="More for Flight"]').click() })
       await click('Download source', shelf.node)
       await settle()
-      check('Download source selects Source for this installed game', () => assert.equal(selected(), 'Source'))
+      check('Download source selects Source for this installed game', () => assert.equal(selected(), 'Game + Source'))
       await click('Edit', modal())
       await typeInto(modal().querySelector('input'), 'example/other')
       await click('Preview', modal())
       await settle()
-      check('changing games restores Game only', () => assert.equal(selected(), 'Game only'))
+      check('a different new game defaults to Game + Source', () => assert.equal(selected(), 'Game + Source'))
       await click('Cancel', modal())
       original.repair = true
       await addFromGitHub(click, shelf)
       await typeInto(modal().querySelector('input'), 'example/game')
       await click('Preview', modal())
       await settle()
-      check('a matching preview can restore a missing ROM', () => assert.match(modal().textContent, /Restore ROM/))
+      check('a matching preview keeps Game only to restore a missing ROM', () => {
+        assert.equal(selected(), 'Game only')
+        assert.match(modal().textContent, /Restore ROM/)
+      })
       scenario.byMethod['plugin.hermretro.game_install'] = params => ({
         ok: true, job: { id: params.requestId, kind: 'update', game: id, state: 'succeeded', result: { id, playable: true, changed: true } }
       })
