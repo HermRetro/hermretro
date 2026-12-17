@@ -7,10 +7,12 @@ import { ExternalLink, revealOrCopy } from '#shared/ui/links.js'
 import { running, startJob, useJobs, useStarted } from '#pages/games/install/use-jobs.js'
 import { GithubSetup } from './github-setup.jsx'
 
+export const canShare = game => Boolean(game && !game.install && !game.imported)
+
 export function ShareButton({ ctx, game, busy }) {
   const [open, setOpen] = useState(false)
   const opener = useRef(null)
-  if (!game || game.install || game.imported) return null
+  if (!canShare(game)) return null
 
   function show(event) {
     opener.current = event.currentTarget
@@ -22,11 +24,15 @@ export function ShareButton({ ctx, game, busy }) {
       <Button variant="outline" size="sm" disabled={busy} onClick={show}>
         <Codicon name="link-external" size={13} />Share
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        {open ? <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} close={() => setOpen(false)} /> : null}
-      </Dialog>
+      <ShareDialog {...{ ctx, game, open, setOpen, opener }} />
     </>
   )
+}
+
+export function ShareDialog({ ctx, game, open, setOpen, opener }) {
+  return <Dialog open={open} onOpenChange={setOpen}>
+    {open ? <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} close={() => setOpen(false)} /> : null}
+  </Dialog>
 }
 
 function size(bytes) {
@@ -121,7 +127,9 @@ function SharePanel({ ctx, game, close, opener }) {
   const job = jobs[request]
   const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : 'export'))
   const github = kind === 'publish'
-  const [draft, setDraft] = useState({ mode: 'source', format: 'folder' })
+  const [draft, setDraft] = useState(() => ['ready', 'unchecked'].includes(game.state)
+    ? { mode: 'game', format: 'zip' }
+    : { mode: 'source', format: 'folder' })
   const [report, setReport] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [setup, setSetup] = useState(null)
@@ -170,6 +178,13 @@ function SharePanel({ ctx, game, close, opener }) {
       if (!answer || answer.error) {
         setError(answer?.error || 'Could not review the game.')
         setReport(old => old && { ...old, review: null })
+        return
+      }
+      // The shelf may have skipped the ROM check. Only adjust the initial export, never a user choice.
+      const noBuild = answer.blocking?.some(item => ['NO_ROM', 'ROM_OLD', 'ROM_UNFIT', 'ROM_SHA_STALE'].includes(item.code))
+      if (!github && !revision && !final && draft.mode === 'game' && noBuild) {
+        setDraft({ mode: 'source', format: 'folder' })
+        refresh()
         return
       }
       // Only a definite account result can replace the sign-in panel.

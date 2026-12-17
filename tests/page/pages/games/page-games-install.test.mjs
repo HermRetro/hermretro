@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 
 import { runScenarios } from '../../harness.mjs'
 
+async function addFromGitHub(click, shelf) {
+  await click('Add game', shelf.node)
+  await click('Download from GitHub', shelf.node.ownerDocument.querySelector('.cs-download'))
+}
+
 await runScenarios([
   {
     name: 'page-games-install',
@@ -45,9 +50,9 @@ await runScenarios([
       const tell = async payload => { await act(async () => { emit({ type: 'plugin.hermretro.job', payload }) }) }
       const sent = method => scenario.paramsByMethod[`plugin.hermretro.${method}`]
 
-      await click('Download', shelf.node)
+      await addFromGitHub(click, shelf)
       const preview = async () => {
-        if (!modal()) await click('Download', shelf.node)
+        if (!modal()) await addFromGitHub(click, shelf)
         if (!field()) await click('Edit', modal())
         if (!field().value) await typeInto(field(), 'someone/space-game')
         await click('Preview', modal())
@@ -57,8 +62,8 @@ await runScenarios([
         assert.deepEqual(sent('game_check_updates'), {})
         assert.equal(sent('game_updates'), undefined)
       })
-      check('Download opens a dialog and the check starts when the page opens', () => {
-        assert.ok(modal().querySelector('h2').textContent === 'Download game')
+      check('Add game opens a dialog and the check starts when the page opens', () => {
+        assert.ok(modal().querySelector('h2').textContent === 'Add game')
         assert.ok(section().querySelector('h3') === null)
         assert.equal(field().getAttribute('placeholder'), 'https://github.com/owner/game')
         assert.ok(button('Preview', modal()).disabled, 'nothing to read yet')
@@ -430,7 +435,7 @@ await runScenarios([
         const card = section.querySelector('.cs-gcard')
         assert.match(card.querySelector('h3').textContent, /Space Game/)
         assert.match(card.querySelector('.cs-gline').textContent, /Installing…/)
-        assert.ok([...shelf.node.querySelectorAll('button')].some(node => node.textContent === 'Download'), 'Download shows with no games')
+        assert.ok([...shelf.node.querySelectorAll('button')].some(node => node.textContent === 'Add game'), 'Add game shows with no games')
       })
       scenario.gameJobs = answered({ ok: true, jobs: [], askedAt: Date.now() })
       await shelf.rerender()
@@ -454,7 +459,7 @@ await runScenarios([
       scenario.games = answered({ ok: true, games: [{ id: 'ddd444ddd444', title: 'Comet Drift', source: true, projectRoot: '/g/Comet', kind: 'gbstudio', state: 'ready', rom: null, webExport: false, thumb: null, chat: null, error: null, session: null }], unavailable: [], pending: [] })
       const shelf = await mount(page)
       await settle()
-      await click('Download', shelf.node)
+      await addFromGitHub(click, shelf)
       const section = dom.window.document.querySelector('.cs-download')
       scenario.calls.length = 0
       await typeInto(section.querySelector('input[aria-label="Game link"]'), 'someone/space-game')
@@ -504,7 +509,7 @@ await runScenarios([
       check('changing games restores Game only', () => assert.equal(selected(), 'Game only'))
       await click('Cancel', modal())
       original.repair = true
-      await click('Download', shelf.node)
+      await addFromGitHub(click, shelf)
       await typeInto(modal().querySelector('input'), 'example/game')
       await click('Preview', modal())
       await settle()
@@ -558,7 +563,7 @@ await runScenarios([
         if (params.link) legacyReads++
         return { ok: false, code: 'BAD_PARAMS', error: "Give the game's link." }
       }
-      await click('Download', shelf.node)
+      await addFromGitHub(click, shelf)
       await typeInto(modal().querySelector('input'), 'a/b')
       await click('Preview', modal())
       await settle()
@@ -568,7 +573,7 @@ await runScenarios([
       })
       await click('Cancel', modal())
       scenario.byMethod['plugin.hermretro.game_inspect'] = modern
-      await click('Download', shelf.node)
+      await addFromGitHub(click, shelf)
       await typeInto(modal().querySelector('input'), 'a/b')
       await click('Preview', modal())
       await settle()
@@ -585,7 +590,7 @@ await runScenarios([
         assert.deepEqual(sent[2], { previewLink: 'a/b', account: 'player' })
         assert.match(modal().textContent, /@player/)
       })
-      await click('Import', modal())
+      await click('Import from computer', modal())
       const input = modal().querySelector('input[accept]')
       const file = new File([Uint8Array.of(1,2,3)], 'Space.zip')
       Object.defineProperty(input,'files',{ value: [file] })
@@ -619,6 +624,17 @@ await runScenarios([
       check('build sends only the reviewed approval and library id', () => {
         assert.deepEqual(jobs[1], { action: 'build', requestId: jobs[1].requestId, id: '123456789abc', approval })
         assert.ok(modal() === null)
+      })
+
+      const drop = new dom.window.Event('drop', { bubbles: true, cancelable: true })
+      Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], items: [], files: [file] } })
+      await act(async () => { shelf.node.querySelector('.cs-library').dispatchEvent(drop) })
+      await settle()
+      check('dropping a ZIP on Games opens local review without importing or building', () => {
+        assert.ok(drop.defaultPrevented)
+        assert.deepEqual(sent.at(-2).chunks, sent[3].chunks)
+        assert.match(modal().textContent, /Import source/)
+        assert.equal(jobs.length, 2)
       })
     }
   }

@@ -11,6 +11,7 @@ import { askDelete, DeleteDialog } from './delete/delete-dialog.js'
 import { FlashDialog } from './device/flash-dialog.js'
 import { installBlocked, startFlash } from './device/flash.js'
 import { flashLabel, useDeviceOps, writing } from './device/use-device-ops.js'
+import { gameDrop } from './install/import.jsx'
 import { DownloadDialog } from './install/download.jsx'
 import { Downloaded, gameChanges } from './install/downloaded.js'
 import { jobFor, running, useJobs } from './install/use-jobs.js'
@@ -91,7 +92,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
   const [dialog, open] = useState(null)
   const [reviewing, setReviewing] = useState(null)
   const changes = gameChanges(ctx, open)
-  const download = jsxs(Button, { onClick: event => open({ opener: event.currentTarget }), size: 'sm', variant: 'outline', children: [jsx(Codicon, { name: 'cloud-download', size: 14 }), 'Download'] }, 'download')
+  const addGame = jsxs(Button, { onClick: event => open({ opener: event.currentTarget }), size: 'sm', variant: 'outline', children: [jsx(Codicon, { name: 'cloud-download', size: 14 }), 'Add game'] }, 'add')
   const newGame = jsxs(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'add', size: 14 }), 'New game'] })
   const dialogs = [
     dialog ? jsx(DownloadDialog, { ctx, initial: dialog, games: list ?? [], jobs, onPlay, onReview: setReviewing, close: () => { open(null); setReviewing(null) } }, 'download') : null,
@@ -136,8 +137,21 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
     return [jsx(PageHead, { title: 'Your games' }, 'head'), jsx(Working, { quiet: true, children: 'Reading your games…' }, 'wait')]
   }
 
+  const library = children => jsx('div', {
+    className: 'cs-library',
+    onDragOver: event => {
+      if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+    },
+    onDrop: event => {
+      if (!event.dataTransfer.types.includes('Files')) return
+      event.preventDefault()
+      if (!dialog && event.currentTarget.contains(event.target)) open({ drop: gameDrop(event.dataTransfer) })
+    },
+    children
+  })
+
   if (!list.length) {
-    return [
+    return library([
       jsx(DeviceStrip, { hardwareOn, onSetUpDevice }, 'dev'),
       jsxs(
         'div',
@@ -153,7 +167,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
                 }),
                 jsx('div', {
                   className: 'cs-actions',
-                  children: [download, jsx(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: 'Create a new game' }, 'create')]
+                  children: [addGame, jsx(Button, { onClick: onNewGame, size: 'sm', variant: 'default', children: 'Create a new game' }, 'create')]
                 }),
                 jsx('p', { className: 'cs-faint', children: 'Already have a GB Studio project? Ask Hermes to select it and it shows up here.' }),
                 folder
@@ -166,11 +180,11 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
       ),
       downloaded,
       ...dialogs
-    ]
+    ])
   }
 
-  return [
-    jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), download, jsx('span', { style: { display: 'contents' }, children: newGame }, 'new')] }, 'head'),
+  return library([
+    jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), addGame, jsx('span', { style: { display: 'contents' }, children: newGame }, 'new')] }, 'head'),
     notice ? jsx('div', { role: 'alert', children: notice }, 'err') : null,
     jsxs('section', {
       'aria-label': 'My games',
@@ -183,7 +197,7 @@ export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: nu
     downloaded,
     folder,
     ...dialogs
-  ]
+  ])
 }
 
 export function Games({ shell }) {

@@ -1,4 +1,4 @@
-import { ShareButton } from './share/share-button.jsx'
+import { canShare, ShareDialog } from './share/share-button.jsx'
 import { Codicon, jsx, jsxs, Tip, useEffect, useRef, useState } from '#sdk'
 import { chatless, openGameChat } from '#core/chat-insert.js'
 import { buildPrompt, CartridgeButton, fixPrompt, gameMeta, useVisibleGameImage } from '#areas/games/index.js'
@@ -39,11 +39,11 @@ function primaryAction(ctx, game, onPlay) {
   }
 
   if (game.state === 'unbuilt') {
-    return { icon: 'play', label: 'Build in chat', title: 'Puts a build prompt in its chat, not sent', run: () => openGameChat(ctx, game, buildPrompt(game)) }
+    return { icon: 'play', label: 'Build', title: 'Puts a build prompt in its chat, not sent', run: () => openGameChat(ctx, game, buildPrompt(game)) }
   }
 
   if (game.state === 'changed') {
-    return { icon: 'play', label: 'Build & play', title: `Edited since its last build: puts a build prompt in its chat, not sent. ${AGENT} shows it beside the chat when it is built.`, run: () => openGameChat(ctx, game, buildPrompt(game)) }
+    return { icon: 'play', label: 'Rebuild', title: `Edited since its last build: puts a build prompt in its chat, not sent. ${AGENT} shows it beside the chat when it is built.`, run: () => openGameChat(ctx, game, buildPrompt(game)) }
   }
 
   return { icon: 'play', label: 'Play', title: `Play ${game.displayTitle || game.title} on the Emulator page`, run: () => onPlay(game.id) }
@@ -77,6 +77,8 @@ function changeRows(ctx, game, changes, item) {
 function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, onInstall, onCheck, onDelete, onPlay, onMakeCover }) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const more = useRef(null)
   const wrap = useRef(null)
   const title = game.displayTitle || game.title
   const action = primaryAction(ctx, game, onPlay)
@@ -85,6 +87,7 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
   const cover = image?.cover ?? game.cover
   const complete = card?.complete && (game.imageVersion ? cover : true)
   const chat = !chatless(game)
+  const edit = chat && !game.install && !game.imported
   const blocked = installBlocked(game, { busy })
 
   useEffect(() => {
@@ -101,7 +104,7 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
     const onKey = event => {
       if (event.key === 'Escape') {
         setOpen(false)
-        wrap.current?.querySelector('.cs-split .caret')?.focus?.()
+        more.current?.focus()
       } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const list = items()
         const at = list.indexOf(document.activeElement)
@@ -151,7 +154,8 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
     built ? item('desktop-download', 'Install on Chromatic', () => onInstall(game), { disabled: Boolean(blocked), why: blocked ?? undefined }) : null,
     deviceOp?.outcome === 'unknown' && onCheck ? item('question', 'Check', () => onCheck(game)) : null,
-    chat ? item('comment-discussion', 'Open its chat', () => openGameChat(ctx, game)) : null,
+    canShare(game) ? item('link-external', 'Share', () => setSharing(true)) : null,
+    chat && !edit ? item('comment-discussion', 'Open its chat', () => openGameChat(ctx, game)) : null,
     chat && !complete && onMakeCover ? item('sparkle', cover ? 'Finish card' : 'Make cover art', () => onMakeCover(game)) : null,
     game.projectRoot ? item('folder-opened', 'Show in folder', () => revealOrCopy(ctx, game.projectRoot, 'The game is on the computer running Hermes. Its folder path is copied.')) : null,
     onDelete ? item('trash', 'Delete', () => onDelete(game), { disabled: busy, why: busy ? 'Busy' : undefined }) : null,
@@ -169,19 +173,28 @@ function GameActions({ ctx, game, image, busy, changes, deviceOp, hardwareOn, on
           disabled: busy || pending || action.disabled === true,
           onClick: () => void run(action.run),
           type: 'button',
-          children: [jsx(Codicon, { name: action.icon, size: 13 }), action.label]
+          children: [!edit || built ? jsx(Codicon, { name: action.icon, size: 13 }) : null, action.label]
         })
       }),
+      edit && jsx('button', {
+        className: 'secondary',
+        disabled: busy || pending,
+        onClick: () => openGameChat(ctx, game),
+        type: 'button',
+        children: 'Edit'
+      }),
       jsx('button', {
+        ref: more,
         'aria-expanded': open,
         'aria-haspopup': 'menu',
         'aria-label': `More for ${title}`,
-        className: `caret ${action.tone ?? 'solid'}`,
+        className: 'caret secondary',
         disabled: busy,
         onClick: () => setOpen(!open),
         type: 'button',
-        children: jsx(Codicon, { name: 'chevron-down', size: 12 })
+        children: jsx(Codicon, { name: 'ellipsis', size: 15 })
       }),
+      sharing && jsx(ShareDialog, { ctx, game, open: sharing, setOpen: setSharing, opener: more }),
       open && !busy ? jsx('div', { 'aria-label': `${title} actions`, className: 'cs-gmenu', role: 'menu', children: rows }) : null
     ]
   })
@@ -277,10 +290,7 @@ export function GameCard({ ctx, game, job = null, changes = null, deviceOp = nul
           })
         ]
       }),
-      jsxs('div', {className: 'cs-game-actions',children: [
-        jsx(GameActions, { ctx, game, image, busy, changes, deviceOp, hardwareOn, onCheck, onDelete, onInstall, onMakeCover, onPlay }),
-        jsx(ShareButton, {ctx,game,busy})
-      ]})
+      jsx(GameActions, { ctx, game, image, busy, changes, deviceOp, hardwareOn, onCheck, onDelete, onInstall, onMakeCover, onPlay })
     ]
   })
 }

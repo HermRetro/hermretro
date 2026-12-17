@@ -2,13 +2,13 @@
 
 **Shows:** the games from the `games` RPC in two sections (`games-page.js`), each a plain heading over a shelf:
 **My games** (`section` `mine`: the user's own, a remix too, then the Blank cartridge) and **Downloaded** (`section`
-`downloaded`, below), one card each with its split action and menu (`game-card.js`), the games folder, and the hardware chip.
+`downloaded`, below), one card each with its actions and menu (`game-card.js`), the games folder, and the hardware chip.
 `page/areas/games/model.js` supplies the library labels.
 `games {summary: true, catalog: true}` reads the whole shelf in order. Direct builds later in each section may
 have state `unchecked`. They show Play and omit the build status. Their Play and Install actions check the
 selected build through the same backend calls as any other card.
 The cards read these fields from the shelf summary (every field: [the game object](../../../.agents/skills/hermretro-dev-architecture/references/game-data.md#the-game-object)):
-`id`, `title`, `displayTitle`, `state` (the status and the split action; `romChanged`: a game without its source whose checked ROM changed, Play disabled), `error`,
+`id`, `title`, `displayTitle`, `state` (the status and the primary action; `romChanged`: a game without its source whose checked ROM changed, Play disabled), `error`,
 `imageVersion`, `card` (`tagline`, `description`, `genres`, `complete`), `layout`
 (a problem or warning shows the Layout tag, titled with each finding's message), `rom`,
 `webExport`, `install` (`update`, `previous` and `repair` a downloaded game's menu rows), `job` (a change running on it), `section`, `source` (false: a game without its source, with no chat: no Open its chat, cover art, Build or Fix in chat; `chatless`, `#core/chat-insert.js`), `flash` (why Install on Chromatic is disabled), `deviceOp` (its newest write to a Chromatic), `chat` and `projectRoot`.
@@ -17,8 +17,11 @@ When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageV
 `games.css.js`) for an image that shows the title screen. Build's New Game shelf uses the same button through
 `Cartridge`.
 
-**Download** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
-a local package from `install/import.jsx` (file picker or drop, sent in chunks). Only the latest selection can update
+**Edit** opens an editable My games cartridge on Build. Its menu includes Share, also available directly
+on Build. Share defaults to a game-only ZIP for a playable build and a source folder otherwise.
+
+**Add game** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
+a local package from `install/import.jsx` (file picker or drop on the dialog or library, sent in chunks). Only the latest selection can update
 the dialog. The GitHub fallback lists accounts on request, then previews with the selected login.
 The new page sends `previewLink`, `reviewedSource`, `updateId` and a distinct background check RPC so a gateway
 pending reload cannot retry these requests with an account.
@@ -75,8 +78,8 @@ that moved something too.
 the page's `register`); a delete's end, heard there, emits `games.removed` with the Studio closed too.
 
 **Events:** emits `games.coverRequested` `{ game, prompt }` when Make cover art (or Finish card) is picked, and
-`games.chatPromptRequested` `{ game, prompt }` (through `openGameChat`, `#core/chat-insert.js`) for Fix in chat, Build in
-chat and Build & play, so Build can draft the message in the game's own Build conversation (never for a game without its
+`games.chatPromptRequested` `{ game, prompt }` (through `openGameChat`, `#core/chat-insert.js`) for Fix in chat, Build
+and Rebuild, so Build can draft the message in the game's own Build conversation (never for a game without its
 source), and `games.removed` `{ id, part, deleted }` when a delete removed something (the Studio reads the library
 again whichever page is shown, `#areas/games/removed-games.js`; Build lets go of the deleted chats; the tab beside the chat
 reads the game again). The Games page navigates to the selected game or to the New Game form. Listens to its own

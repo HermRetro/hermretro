@@ -20,6 +20,10 @@ export const COMPOSER_CSS = `
 @keyframes cs-b-pulse-y { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-yellow) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
 @media (prefers-reduced-motion: reduce) { .cs-b-pulse, .cs-b-status { animation: none; } }
 
+.cs-b-mp.recover { display: flex; align-items: center; flex-wrap: wrap; flex: 1; gap: 6px; }
+.cs-b-model-warning { display: inline-flex; align-items: center; gap: 6px; color: var(--ui-yellow); font-size: 12px; }
+.cs-b-mp.recover .cs-b-mp-chip { margin-left: auto; background: var(--ui-accent); color: var(--ui-bg-editor); padding: 7px 12px; font-weight: 600; border-radius: 6px; }
+.cs-b-mp.recover ~ .cs-grow, .cs-b-mp.recover ~ .cs-b-send:disabled { display: none; }
 .cs-b-mp { position: relative; min-width: 0; }
 .cs-b-mp-chip { align-items: center; appearance: none; background: transparent; border: 0; border-radius: 8px; color: var(--ui-text-secondary); cursor: pointer; display: inline-flex; font: inherit; font-size: 12px; gap: 6px; max-width: 100%; min-width: 0; padding: 4px 8px 4px 5px; transition: background .12s ease, color .12s ease; white-space: nowrap; }
 .cs-b-mp-chip:hover, .cs-b-mp-chip.open { background: var(--ui-bg-quaternary); color: var(--ui-text-primary); }
