@@ -12,7 +12,7 @@ export function registerWorldTools(server, context) {
     {
       title: "Inspect one scene",
       description:
-        "Read a scene and up to 25 actors and 25 triggers. Returns project revision for scene_apply/delete and exact sceneRevision for trigger_create or scene-owned script edits. Scripts are omitted by default; use script_inspect for one event or branch. Check truncated for omissions.",
+        "Inspect a scene, its revisions and up to 25 actors and 25 triggers. Returns project revision for scene_apply/delete and exact sceneRevision for trigger_create or scene-owned script edits. Scripts are omitted by default; use script_inspect for one event or branch. Check truncated for omissions.",
       inputSchema: worldSchemas.sceneInspect,
       annotations: readOnly,
     },
@@ -23,7 +23,7 @@ export function registerWorldTools(server, context) {
     {
       title: "Delete a scene",
       description:
-        "Delete an unreferenced scene, or use dryRun to preview. Guard with scene_inspect.revision (the whole-project revision).",
+        "Preview or delete an unreferenced scene. Use dryRun to preview. Guard with scene_inspect.revision (the whole-project revision).",
       inputSchema: worldSchemas.sceneDelete,
       annotations: updateExisting,
     },
@@ -34,7 +34,7 @@ export function registerWorldTools(server, context) {
     {
       title: "Apply a bounded scene transaction",
       description:
-        "Apply 1–100 ordered scene, actor, trigger, event, collision, or variable edits. Guard with scene_inspect.revision; dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
+        "Batch 1–100 scene, actor, trigger, event, collision or variable edits. Guard with scene_inspect.revision; dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
       inputSchema: worldSchemas.sceneApply,
       annotations: updateExisting,
     },
@@ -44,7 +44,7 @@ export function registerWorldTools(server, context) {
     "actor_inspect",
     {
       title: "Inspect actor",
-      description: "Read one scene actor and its current resource revision without modifying the project.",
+      description: "Read an actor and its resource revision.",
       inputSchema: worldSchemas.actorInspect,
       annotations: readOnly,
     },
@@ -54,7 +54,7 @@ export function registerWorldTools(server, context) {
     "actor_update",
     {
       title: "Update actor",
-      description: "Update one existing actor's position, sprite, facing direction, or editable metadata.",
+      description: "Change an actor's position, sprite, direction or metadata.",
       inputSchema: worldSchemas.actorUpdate,
       annotations: updateExisting,
     },
@@ -64,7 +64,7 @@ export function registerWorldTools(server, context) {
     "actor_delete",
     {
       title: "Delete actor",
-      description: "Delete one unreferenced actor without changing unrelated scene or script resources.",
+      description: "Delete an unreferenced actor.",
       inputSchema: worldSchemas.actorDelete,
       annotations: updateExisting,
     },
@@ -74,7 +74,7 @@ export function registerWorldTools(server, context) {
     "trigger_inspect",
     {
       title: "Inspect trigger",
-      description: "Read one scene trigger, its bounds, scripts, and stable resource revision.",
+      description: "Read a scene trigger's bounds, scripts and revision.",
       inputSchema: worldSchemas.triggerInspect,
       annotations: readOnly,
     },
@@ -84,8 +84,7 @@ export function registerWorldTools(server, context) {
     "trigger_create",
     {
       title: "Create trigger",
-      description:
-        "Create a bounded native scene trigger without replacing existing resources. Guard with scene_inspect.sceneRevision.",
+      description: "Add a trigger within a scene. Guard with scene_inspect.sceneRevision.",
       inputSchema: worldSchemas.triggerCreate,
       annotations: createOnly,
     },
@@ -95,7 +94,7 @@ export function registerWorldTools(server, context) {
     "trigger_update",
     {
       title: "Update trigger",
-      description: "Update an existing trigger's name, position, dimensions, or editable properties.",
+      description: "Change a trigger's name, position, size or properties.",
       inputSchema: worldSchemas.triggerUpdate,
       annotations: updateExisting,
     },
@@ -105,7 +104,7 @@ export function registerWorldTools(server, context) {
     "trigger_delete",
     {
       title: "Delete trigger",
-      description: "Delete one unreferenced trigger while preserving unrelated gameplay resources.",
+      description: "Delete an unreferenced trigger.",
       inputSchema: worldSchemas.triggerDelete,
       annotations: updateExisting,
     },

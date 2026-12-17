@@ -29,6 +29,15 @@ Choose coverage by task. Load references under their owning skill, e.g.
 At every depth honor open checks. Prove completion only on request or for an open F1. Tune difficulty
 only on request. Use short recordings for planned checks. See [direct play and engine diagnostics](references/play.md).
 
+## Play the ROM
+
+Start with `chromatic_emulator_run` and `chromatic_emulator_step`. Batch known inputs in one
+sequence. Use `sample:true` at meaningful points and inspect the final frame. For purely nonvisual
+checks use `includeImages:false` and verify state with C symbols via `chromatic_emulator_inspect`
+or GB Studio `debug`, `until` and `watch`. Inspect actual frames for visuals, unexpected results
+and delivery. Use `chromatic_emulator_observe` to recover a missing image without repeating input.
+See [stepped playtesting](references/stepped-playtesting.md) for longer routes and contact sheets.
+
 ## Finishable
 
 Only for requested completion proof or an open F1. Add F1 to the test plan if requested, creating

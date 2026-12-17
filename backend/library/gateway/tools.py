@@ -26,16 +26,14 @@ LAYOUT_PARTS = {True: "the game's gbdk.json, its src/ folder", False: "the game'
 PRESENT_TOOL = {
     "name": "chromatic_present_game",
     "description": (
-        "Show the game to the user in the hermretro emulator beside the chat (ModRetro's player, served "
-        "by the plugin). Call it once everything agreed with the user is built and you have tested it, and again after later "
-        "changes the user should test; each call loads the newest build there. Nothing opens by itself after a "
-        "build. Needs a fresh playable copy (run chromatic_rom_build first), for a game with a test plan its bound "
-        "checks and any planned F1 passed on this build (chromatic_playtest after every rebuild, or a chromatic_build_report "
-        "that showed one no replay can judge with its own evidence; unfinished for a first-level review or when the user asked to see it early), and a complete game card (cover art, title, tagline, description, genres; "
-        "set them with chromatic_game_info). Never touches a device. Do not open "
-        "the game with desktop_preview instead or reload it with drive_preview; only if the user says they cannot "
-        "see the emulator, open the returned studio.playerUrl with desktop_preview (action \"open\"), and without "
-        "desktop tools give the user that url."
+        "Show the playable build to the user beside the chat. Call after testing completed changes. Builds "
+        "never open automatically. Requires a fresh chromatic_rom_build, complete card "
+        "(chromatic_game_info), and all bound checks and planned F1 passed on this build. Run "
+        "chromatic_playtest after rebuilds. For replay error evidence or unbound F1 submit "
+        "chromatic_build_report first. Reserve unfinished for first-level review or explicitly requested "
+        "early previews. Never reload with drive_preview. Only if the player is missing for the user, open "
+        "the returned studio.playerUrl with desktop_preview (action open) or share that URL when desktop "
+        "tools are unavailable."
     ),
     "parameters": {
         "type": "object",
@@ -184,8 +182,7 @@ COVER_RULES = (
 GAME_INFO_TOOL = {
     "name": "chromatic_game_info",
     "description": (
-        "Read or fill in the game card that the hermretro Games page shows and chromatic_present_game requires: "
-        "game.json (title, tagline, description, about, genres, tags, controls) and cover.png at the project root. "
+        "Read or update the game card, cover, genres and controls. "
         "Call it with no fields to see what is missing. Required to present: title, tagline, description, 1 to "
         f"{game_card.MAX_GENRES} genres and a cover; no placeholder words (TODO, TBD, lorem ipsum, coming soon). "
         "The cover's rules are on the cover field; pass the path of its PNG and it is copied into the project. A call with any invalid field changes nothing "

@@ -35,7 +35,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Inspect gameplay script",
       description:
-        "Read one scene, actor, trigger, or nested event-branch script, named by sceneId with optional actorId, triggerId, scriptKey and branchPath (or the same fields as target). Returns its owner-resource revision for script_edit or script_transition; this differs from the project revision.",
+        "Read a scene, actor, trigger or nested branch script. Pass sceneId with optional actorId, triggerId, scriptKey and branchPath, or wrap these fields in target. Returns its owner-resource revision for script_edit or script_transition; this differs from the project revision.",
       inputSchema: scriptSchemas.scriptInspect,
       annotations: readOnly,
     },
@@ -53,7 +53,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Edit gameplay script event",
       description:
-        "Insert, update, delete, or reorder one native event. Guard with script_inspect.revision for the same target; the returned revision can guard the next edit.",
+        "Insert, update, delete or reorder a script event. Guard with script_inspect.revision for the same target; the returned revision can guard the next edit.",
       inputSchema: scriptSchemas.scriptEdit,
       annotations: updateExisting,
     },
@@ -64,7 +64,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Create a scene transition",
       description:
-        "Insert a typed scene-switch event after checking its destination and coordinate bounds. Inspect destination collisions separately for passability. Guard with script_inspect.revision for the same source target.",
+        "Insert a scene switch with destination and bounds checks. Inspect destination collisions separately for passability. Guard with script_inspect.revision for the same source target.",
       inputSchema: scriptSchemas.scriptTransition,
       annotations: updateExisting,
     },
@@ -75,7 +75,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Describe GB Studio events",
       description:
-        "Look up GB Studio's script events. With no arguments, list the categories; with query, category or includeDeprecated, list matching events (command, name, one-line summary; 40 at a time, nextCursor for more); with events, describe up to 5: every arg with its type, default, allowed values and the conditions under which it is used, child branches, warnings, deprecation with its replacement and how to convert, what the event needs first, and an example to adapt. Read from GB Studio's own event definitions; needs no project.",
+        "Look up GB Studio script events and arguments. With no arguments, list the categories; with query, category or includeDeprecated, list matching events (command, name, one-line summary; 40 at a time, nextCursor for more); with events, describe up to 5: every arg with its type, default, allowed values and the conditions under which it is used, child branches, warnings, deprecation with its replacement and how to convert, what the event needs first, and an example to adapt. Read from GB Studio's own event definitions; needs no project.",
       inputSchema: scriptSchemas.eventDescribe,
       annotations: readOnly,
     },
@@ -86,7 +86,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Inspect named game variables",
       description:
-        "Read authored global variable metadata and its resource revision. Use emulator_debug for live values; this tool does not read runtime memory.",
+        "Read a global variable's authored metadata and revision. Use emulator_debug for live values; this tool does not read runtime memory.",
       inputSchema: scriptSchemas.variableInspect,
       annotations: readOnly,
     },
@@ -97,7 +97,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Create or update a named variable",
       description:
-        "Create or update an authored global variable. Provide a name for a new variable; omit its ID or symbol for automatic defaults, or supply a decimal ID and var_<identifier> symbol. Guard with variable_inspect.revision; this does not change live emulator memory.",
+        "Create or edit a global variable definition. Provide a name for a new variable; omit its ID or symbol for automatic defaults, or supply a decimal ID and var_<identifier> symbol. Guard with variable_inspect.revision; this does not change live emulator memory.",
       inputSchema: scriptSchemas.variableSet,
       annotations: updateExisting,
     },
@@ -109,7 +109,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Delete a named variable",
       description:
-        "Delete an unreferenced authored global variable; guard with variable_inspect.revision. Use world_dependencies if deletion is blocked. This does not change live emulator memory.",
+        "Delete an unreferenced variable. Guard with variable_inspect.revision. Use world_dependencies if deletion is blocked. This does not change live emulator memory.",
       inputSchema: scriptSchemas.variableDelete,
       annotations: updateExisting,
     },
@@ -120,8 +120,7 @@ export function registerScriptTools(server, context) {
     "engine_field_inspect",
     {
       title: "Inspect native engine field overrides",
-      description:
-        "Read bounded native engine-field overrides, preserving numeric checkbox values and the resource's exact revision.",
+      description: "Read engine overrides, numeric checkbox values and resource revision.",
       inputSchema: scriptSchemas.engineFieldInspect,
       annotations: readOnly,
     },
@@ -131,8 +130,7 @@ export function registerScriptTools(server, context) {
     "engine_field_update",
     {
       title: "Update native engine field overrides",
-      description:
-        "Safely update or append bounded native engine-field overrides with numeric checkbox validation and optional optimistic resource revisions.",
+      description: "Set engine overrides with checkbox validation and optional revision checks.",
       inputSchema: scriptSchemas.engineFieldUpdate,
       annotations: updateExisting,
     },
@@ -142,7 +140,7 @@ export function registerScriptTools(server, context) {
     "collision_inspect",
     {
       title: "Inspect scene collision tiles",
-      description: "Decode a bounded rectangular sample of the selected scene's actual hexadecimal collision grid.",
+      description: "Inspect a rectangle of a scene's collision grid.",
       inputSchema: worldSchemas.collisionInspect,
       annotations: readOnly,
     },
@@ -153,7 +151,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Edit scene collision tiles",
       description:
-        "Change bounded collision tiles or rectangles in an unbound scene. For a bound tilemap use tilemap_edit to synchronize its recipe. Untouched bytes stay intact; resetInvalid explicitly replaces a malformed grid with zeros before editing.",
+        "Edit collision tiles or rectangles in an unbound scene. For a bound tilemap use tilemap_edit to synchronize its recipe. Untouched bytes stay intact; resetInvalid explicitly replaces a malformed grid with zeros before editing.",
       inputSchema: worldSchemas.collisionEdit,
       annotations: updateExisting,
     },
@@ -163,8 +161,7 @@ export function registerScriptTools(server, context) {
     "dialogue_analyze",
     {
       title: "Analyze authored dialogue fit",
-      description:
-        "Measure real selected-font glyph widths, explicit authored pages, dialogue-card layouts, overflow, and optional safe wrapping suggestions.",
+      description: "Check font widths, pages, layouts and overflow with optional wrapping tips.",
       inputSchema: scriptSchemas.dialogueAnalyze,
       annotations: readOnly,
     },
@@ -174,8 +171,7 @@ export function registerScriptTools(server, context) {
     "dialogue_preview",
     {
       title: "Preview authored dialogue",
-      description:
-        "Write a bounded native-size font-aware static dialogue preview explicitly labeled as not emulator or runtime verified.",
+      description: "Render a static dialogue preview at native size using the selected font.",
       inputSchema: scriptSchemas.dialoguePreview,
       annotations: updateExisting,
     },
@@ -186,7 +182,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Inspect indexed gameplay dependencies",
       description:
-        "Read gameplay relationships and semantic coverage without changing project files. Page references with cursor and coverage reasons with coverageCursor; both retain totals and generation-bound cursors within 32 KiB. Coverage can be incomplete because of unresolved native references or unsupported custom-event sources, authored contract, or invocation; compiling, retrying or adopting a tilemap cannot establish an unsupported custom-event contract.",
+        "Trace gameplay dependencies and coverage gaps. Page references with cursor and coverage reasons with coverageCursor; both retain totals and generation-bound cursors within 32 KiB. Coverage can be incomplete because of unresolved native references or unsupported custom-event sources, authored contract, or invocation; compiling, retrying or adopting a tilemap cannot establish an unsupported custom-event contract.",
       inputSchema: worldSchemas.worldDependencies,
       annotations: readOnly,
     },

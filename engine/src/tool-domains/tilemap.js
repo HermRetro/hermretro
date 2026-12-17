@@ -14,7 +14,7 @@ export function registerTilemapTools(server, context) {
     {
       title: "Register a reusable tile atlas",
       description:
-        "Register project-owned opaque indexed 8x8 source tiles and sparse named motifs. Source PNG and atlas paths stay under project/tilemaps; no native room is changed.",
+        "Register opaque 8×8 tiles and named motifs in a project atlas. Source PNG and atlas paths stay under project/tilemaps; no native room is changed.",
       inputSchema: tilemapSchemas.atlasCreate,
       annotations: createOnly,
     },
@@ -28,7 +28,7 @@ export function registerTilemapTools(server, context) {
     {
       title: "Create an additive native room recipe",
       description:
-        "Explicitly capture an existing room's exact named atlas patterns or fill a new fixed-size background, retain the predecessor, and rebind only the selected scene. No automatic resize or approximated capture.",
+        "Bind a scene to an exact room capture or new fixed-size background. Retains the predecessor. No resizing or approximate matches.",
       inputSchema: tilemapSchemas.create,
       annotations: updateExisting,
     },
@@ -42,7 +42,7 @@ export function registerTilemapTools(server, context) {
     {
       title: "Inspect tilemap source and native binding",
       description:
-        "Strongly verify a room recipe or atlas and return bounded tile identities, exact 8x8 row-major RGBA pixelsSha256 hashes, native hashes and current project revision. Supply both recipePath and atlasPath to inspect that verified room's bound atlas, including an explicitly adopted legacy atlas. Atlas-only inspection retains path-derived identity checks. This is authored-source evidence.",
+        "Verify a room recipe or atlas and read tile identities and hashes. Includes 8×8 row-major RGBA pixelsSha256, native hashes and project revision. Supply both recipePath and atlasPath to inspect that verified room's bound atlas, including an explicitly adopted legacy atlas. Atlas-only inspection retains path-derived identity checks. This is authored-source evidence.",
       inputSchema: tilemapSchemas.inspect,
       annotations: readOnly,
     },
@@ -54,7 +54,7 @@ export function registerTilemapTools(server, context) {
     {
       title: "Apply bounded native room edits",
       description:
-        "Edit a revision-bound recipe. Place/fill/stamp operates outside protected cells. Exclusive replace_cells changes selected pixels/palettes and preserves collisions; exclusive set_collision_cells changes only selected collision bytes and synchronizes the scene. Both require exact pixel/palette/collision preimages and preserve protection lists and unselected cells, including when selecting protected cells. Replacement atlases must preserve existing meanings. Exclusive adopt_binding validates six file preimages and registers retained identities without changing native files or cells. Dependency guards and best-effort rollback apply; no generic override.",
+        "Edit a room recipe at a known revision. Place/fill/stamp operates outside protected cells. Exclusive replace_cells changes selected pixels/palettes and preserves collisions; exclusive set_collision_cells changes only selected collision bytes and synchronizes the scene. Both require exact pixel/palette/collision preimages and preserve protection lists and unselected cells, including when selecting protected cells. Replacement atlases must preserve existing meanings. Exclusive adopt_binding validates six file preimages and registers retained identities without changing native files or cells. Dependency guards and best-effort rollback apply; no generic override.",
       inputSchema: tilemapSchemas.edit,
       annotations: updateExisting,
     },
@@ -68,7 +68,7 @@ export function registerTilemapTools(server, context) {
     {
       title: "Verify deterministic native room regeneration",
       description:
-        "Recompile an unchanged room recipe, retaining native IDs and identical bytes. Refuse drifted atlas/native outputs or shared background users; never overwrite a newer external edit.",
+        "Recompile an unchanged room recipe with identical IDs and bytes. Refuse drifted atlas/native outputs or shared background users; never overwrite a newer external edit.",
       inputSchema: tilemapSchemas.compile,
       annotations: updateExisting,
     },

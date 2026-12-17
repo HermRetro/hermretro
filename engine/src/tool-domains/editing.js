@@ -78,7 +78,7 @@ export function registerEditingTools(server, context) {
     "scene_create",
     {
       title: "Create native game scene",
-      description: "Create one native scene in the selected distributed or legacy native game project.",
+      description: "Create a scene in the selected GB Studio project.",
       inputSchema: z
         .object({
           name: utf16Max(z.string().trim().min(1), 200),
@@ -101,7 +101,7 @@ export function registerEditingTools(server, context) {
     "scene_update",
     {
       title: "Update native game scene",
-      description: "Update an existing scene by stable scene ID while preserving other project resources.",
+      description: "Update a scene by ID.",
       inputSchema: z
         .object({
           sceneId: identifier,
@@ -123,8 +123,7 @@ export function registerEditingTools(server, context) {
     "actor_create",
     {
       title: "Create native game actor",
-      description:
-        "Create an actor in an existing scene, optionally assigning a sprite, facing direction, tile position within the scene, and dialogue.",
+      description: "Add a scene actor with optional sprite, facing, tile position and dialogue.",
       inputSchema: z
         .object({
           sceneId: identifier,
@@ -197,7 +196,7 @@ export function registerEditingTools(server, context) {
     {
       title: "Update scene, actor, or trigger dialogue",
       description:
-        "Update scene, actor, or trigger dialogue; omit actorId and triggerId for the scene. Without eventId, updates the first recursive EVENT_TEXT or creates one. Use expectedRevision from script_inspect to guard the owner resource.",
+        "Edit dialogue on a scene, actor or trigger. Omit actorId and triggerId for the scene. Without eventId, updates the first recursive EVENT_TEXT or creates one. Use expectedRevision from script_inspect to guard the owner resource.",
       inputSchema: z
         .object({
           sceneId: identifier,
@@ -249,7 +248,7 @@ export function registerEditingTools(server, context) {
     {
       title: "Update game settings",
       description:
-        "Update project color, cartridge, music, player start position, direction and move speed, player sprite, palette, or compiler settings. Optional expectedRevision checks the current project before writing.",
+        "Change project, player start, palette or compiler settings. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
       inputSchema: z
         .object({
           settings: z

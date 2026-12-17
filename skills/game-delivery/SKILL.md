@@ -12,7 +12,7 @@ metadata:
 # Deliver the game
 
 Use this skill in the main conversation once the agreed work is complete. During Plan reviews follow
-hermretro:game-planning instead. A build alone opens nothing for the user.
+hermretro:game-planning instead. Look up delivery tools here, once testing is done. A build alone opens nothing for the user.
 
 1. Check the agreed scope against the game. Playtest the latest ROM with hermretro:rom-debugging.
    Fix defects and honor open checks. Describe any unfixable blocker in the report summary and stop without presenting.
