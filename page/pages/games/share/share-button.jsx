@@ -116,9 +116,10 @@ function SharePanel({ ctx, game, close, opener }) {
   const job = jobs[request]
   const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : 'export'))
   const github = kind === 'publish'
-  const [draft, setDraft] = useState(() => ['ready', 'unchecked'].includes(game.state)
-    ? { mode: 'game', format: 'zip' }
-    : { mode: 'source', format: 'folder' })
+  const [draft, setDraft] = useState(() => ({
+    mode: game.source === false ? 'game' : 'source',
+    format: ['ready', 'unchecked'].includes(game.state) ? 'zip' : 'folder'
+  }))
   const [report, setReport] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [setup, setSetup] = useState(null)
@@ -182,12 +183,14 @@ function SharePanel({ ctx, game, close, opener }) {
         setReport(old => old && { ...old, review: null })
         return
       }
-      // The shelf may have skipped the ROM check. Only adjust the initial export, never a user choice.
-      const noBuild = answer.blocking?.some(item => ['NO_ROM', 'ROM_OLD', 'ROM_UNFIT', 'ROM_SHA_STALE'].includes(item.code))
-      if (!github && !revision && !final && draft.mode === 'game' && noBuild) {
-        setDraft({ mode: 'source', format: 'folder' })
-        refresh()
-        return
+      // A fast shelf read may not know which files are current. Only adjust the initial export.
+      if (!github && !revision && !final && draft.mode === 'source') {
+        const noSource = answer.blocking?.some(item => item.code === 'NO_SOURCE')
+        if (noSource || (draft.format === 'zip' && answer.warnings?.some(item => item.code === 'ROM_OMITTED'))) {
+          setDraft(noSource ? { mode: 'game', format: 'zip' } : { mode: 'source', format: 'folder' })
+          refresh()
+          return
+        }
       }
       // Only a definite account result can replace the sign-in panel.
       if (github && answer.blocking?.some(setupProblem)) setNeedsSignIn(true)
@@ -288,6 +291,9 @@ function SharePanel({ ctx, game, close, opener }) {
   }
 
   const files = report?.manifest
+  const sourceOnly = report?.warnings?.some(item => item.code === 'ROM_OMITTED') ||
+    (draft.mode === 'source' && report?.review && !report.rom)
+  const sourceLabel = sourceOnly ? 'Source only' : 'Game + Source'
   const accounts = [...new Set([report?.github?.login, ...(setup?.accounts || [])].filter(Boolean))]
   const blocking = report?.blocking || []
   const needsSetup = github && setup && (!setup.gh || !setup.git || needsSignIn)
@@ -327,8 +333,8 @@ function SharePanel({ ctx, game, close, opener }) {
       <>
         <div className="cs-share-body" key={kind + confirmed}>
           <GameSummary game={game} report={report} github={github} />
-          <Row name="Contents">{confirmed ? <strong>{draft.mode === 'source' ? 'Source' : 'Game only'}</strong> :
-            <Choices label="Contents" value={draft.mode} change={value => change('mode',value)} choices={[[ 'source','Source'],['game','Game only']]} />}</Row>
+          <Row name="Contents">{confirmed ? <strong>{draft.mode === 'source' ? sourceLabel : 'Game only'}</strong> :
+            <Choices label="Contents" value={draft.mode} change={value => change('mode',value)} choices={[['source',sourceLabel],['game','Game only']]} />}</Row>
           {files ? <Row name="ROM"><code>{report.rom || 'Not included'}</code></Row> : null}
           {!github ? <>
             <Row name="Format"><Choices label="Format" value={draft.format} change={value => change('format',value)} choices={[[ 'folder','Folder'],['zip','ZIP']]} /></Row>

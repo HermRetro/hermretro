@@ -56,7 +56,8 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
   const repairing = matches && (same.repair ?? existing?.install?.repair)
   const installed = matches && !repairing
   const action = local ? 'Import' : 'Download'
-  const label = repairing ? 'Restore ROM' : installed ? 'Installed' : same?.mode === mode ? 'Update' : action + (mode === SOURCE ? ' source' : ' game')
+  const contents = mode === 'game' ? 'game' : answer?.rom ? 'game + source' : 'source'
+  const label = repairing ? 'Restore ROM' : installed ? 'Installed' : same?.mode === mode ? 'Update' : action + ' ' + contents
   const ready = result && !building
   const playable = result?.playable === true
   const title = building ? 'Allow build?' : ready ? (playable ? 'Game' : 'Source') + (local ? ' imported' : ' downloaded') : initial.game ? 'Download game' : 'Add game'
@@ -98,7 +99,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
       } else {
         const match = holder(found)
         const addSource = initial.source && match && match.id === initial.game.id && !found.local
-        const preferred = addSource ? SOURCE : match?.mode ?? 'game'
+        const preferred = addSource ? SOURCE : match?.mode ?? SOURCE
         setMode(found.modes[preferred]?.ok ? preferred : found.modes.game?.ok ? 'game' : SOURCE)
         setAnswer(found)
         onReview(found.id)

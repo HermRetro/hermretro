@@ -16,7 +16,7 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.game_share'] = ({ mode, format }) => {
         reviews.push([mode, format])
         const blocking = mode === 'game' ? [{ code: 'ROM_OLD', message: 'Build again.' }] : []
-        return { ok: !blocking.length, review: blocking.length ? null : 'pinned', blocking, rom: null, manifest: [], warnings: [] }
+        return { ok: !blocking.length, review: blocking.length ? null : 'pinned', blocking, rom: null, manifest: [], warnings: [{ code: 'ROM_OMITTED', message: 'ROM omitted.' }] }
       }
       await mount(page)
       await settle()
@@ -26,7 +26,8 @@ await runScenarios([
       await settle()
       const panel = doc.querySelector('.cs-share')
       check('a stale ROM falls back to a source folder', () => {
-        assert.deepEqual(reviews, [['game', 'zip'], ['source', 'folder']])
+        assert.deepEqual(reviews, [['source', 'zip'], ['source', 'folder']])
+        assert.equal(panel.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Source only')
         assert.match(panel.textContent, /Export folder/)
       })
       await click('Game only', panel)
@@ -34,6 +35,23 @@ await runScenarios([
       check('an explicit choice stays selected and shows the build problem', () => {
         assert.equal(reviews.length, 3)
         assert.match(panel.textContent, /Build again/)
+      })
+      await click('Cancel', panel)
+      scenario.byMethod['plugin.hermretro.game_share'] = ({ mode }) => ({
+        ok: mode === 'game', blocking: mode === 'source' ? [{ code: 'NO_SOURCE', message: 'Missing project.' }] : [],
+        rom: 'build/game.gbc', manifest: [{ path: 'build/game.gbc', size: 32768 }]
+      })
+      await act(async () => doc.querySelector('.cs-gcard .caret').click())
+      await click('Share', doc.querySelector('.cs-gmenu'))
+      await settle()
+      const reopened = doc.querySelector('.cs-share')
+      check('a missing project defaults to Game only', () => {
+        assert.equal(reopened.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Game only')
+      })
+      await click('Game + Source', reopened)
+      await settle()
+      check('explicit source selection reports a missing project', () => {
+        assert.match(reopened.textContent, /Missing project/)
       })
     }
   },
@@ -46,7 +64,8 @@ await runScenarios([
       scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
       scenario.gameJobs = answered({ ok: true, jobs: [] })
       const calls = []
-      const manifest = Array.from({ length: 99 }, (_, i) => ({ path: 'src/level' + i + '.c', size: 100 }))
+      const rom = 'build/game.gbc'
+      const manifest = [{ path: rom, size: 32768 }, ...Array.from({ length: 98 }, (_, i) => ({ path: 'src/level' + (i + 1) + '.c', size: 100 }))]
       const warnings = Array.from({ length: 8 }, (_, i) => ({ code: 'NOT_TEXT', message: 'Binary asset ' + i }))
       let published = null
       let status = {ok:true, git:true, gh:true, accounts:['ada']}
@@ -68,13 +87,12 @@ await runScenarios([
         if (signedOut && !published) blocking.push({code:'BAD_CARD', message:'Check the game title.'})
         const gameOnly = params.mode === 'game'
         const removingSource = upload && published?.source && gameOnly
-        const rom = gameOnly ? 'build/game.gbc' : null
         return {
           ok:!blocking.length, blocking, version:published ? '0.0.2' : '0.0.1', published, rom,
           manifest:gameOnly ? [{path:rom, size:32768}] : manifest,
           review:!signedOut && (!upload || params.changes) ? 'pinned' : null, name:'comet', destination:'/Downloads',
           warnings:removingSource ? [{code:'PUBLIC_HISTORY',message:'Earlier source remains public in Git history.'}] : warnings,
-          removed:removingSource ? manifest.map(file => file.path) : [],
+          removed:removingSource ? manifest.slice(1).map(file => file.path) : [],
           github:signedOut ? {signedIn:false} : {signedIn:true,login:'ada'}, repo:{name:'ada/comet',state:published ? 'occupied' : 'missing'},
           licenses:['MIT'], licence:'MIT', copyright:'Ada'
         }
@@ -86,12 +104,13 @@ await runScenarios([
       await act(async () => doc.querySelector('.cs-gcard .caret').click())
       await click('Share', doc.querySelector('.cs-gmenu'))
       await settle()
-      check('a playable game opens with a game-only ZIP and makes no GitHub call', () => {
+      check('a playable game opens with Game + Source first in a ZIP and makes no GitHub call', () => {
         assert.deepEqual(calls, ['review'])
-        assert.equal(panel().querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Game only')
+        const choices = [...panel().querySelectorAll('[aria-label=Contents] button')]
+        assert.deepEqual(choices.map(button => button.textContent), ['Game + Source', 'Game only'])
+        assert.equal(choices[0].getAttribute('aria-pressed'), 'true')
         assert.match(panel().textContent, /Export ZIP/)
       })
-      await click('Source', panel())
       calls.length = 0
       await click('Folder', panel())
       await settle()
@@ -102,8 +121,8 @@ await runScenarios([
         assert.match(panel().textContent, /99 files/)
         assert.match(panel().textContent, /8 warnings/)
         assert.doesNotMatch(panel().textContent, /Binary asset|level98/)
-        assert.equal(panel().querySelector('[aria-label=Contents] [aria-pressed=true]').textContent,'Source')
-        assert.match(panel().textContent,/Not included/)
+        assert.equal(panel().querySelector('[aria-label=Contents] [aria-pressed=true]').textContent,'Game + Source')
+        assert.match(panel().textContent,/build\/game.gbc/)
         assert.match(panel().textContent,/Export folder/)
         assert.doesNotMatch(panel().textContent,/Manual|Automatic/)
       })
@@ -187,6 +206,7 @@ await runScenarios([
       check('a ready account skips sign-in and requires confirmation for a new public repository',()=>{
         assert.doesNotMatch(panel().textContent, /Changelog \*/)
         assert.match(panel().textContent,/Create & publish/)
+        assert.match(panel().textContent,/ContentsGame \+ Source/)
         assert.match(panel().textContent,/Public repository/)
         assert.doesNotMatch(panel().textContent, /Earlier source|Removed from this version/)
         assert.match(panel().textContent,/@ada/)
@@ -275,6 +295,7 @@ await runScenarios([
       await click('GitHub', panel)
       await settle()
       check('an unavailable account check alone does not request sign-in', () => {
+        assert.equal(panel.querySelector('[aria-label=Contents] button').getAttribute('aria-pressed'), 'true')
         assert.match(panel.textContent, /GitHub did not say who is signed in/)
         assert.doesNotMatch(panel.textContent, /Check GitHub sign-in/)
       })
@@ -315,7 +336,7 @@ await runScenarios([
       await settle()
       await click('GitHub', panel)
       await settle()
-      await click('Source', panel)
+      await click('Game + Source', panel)
       await settle()
       refreshGate = Promise.withResolvers()
       signedIn = true

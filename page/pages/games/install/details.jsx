@@ -53,7 +53,7 @@ function Files({ report }) {
 export function PackageDetails({ answer, mode, setMode, edit, account, busy }) {
   const { source, modes, rom, local } = answer
   const report = modes[mode]
-  const options = ['game', SOURCE].filter(key => modes[key]?.ok)
+  const options = [SOURCE, 'game'].filter(key => modes[key]?.ok)
   const notices = [...(answer.warnings ?? []), ...Object.values(modes).flatMap(item => item?.problems ?? []).filter(item => !(item.code === 'NO_ROM' && modes[SOURCE]?.ok && !rom))]
   const messages = [...new Set(notices.map(item => item.message))]
   const github = source.url.startsWith('https://github.com/')
@@ -66,10 +66,10 @@ export function PackageDetails({ answer, mode, setMode, edit, account, busy }) {
     </div>
     <Hero game={answer}/>
     {options.length ? <Row name="Contents">
-      {options.length === 1 ? <div className="dl-label">{options[0] === 'game' ? 'Game only' : 'Source'}</div> :
+      {options.length === 1 ? <div className="dl-label">{options[0] === 'game' ? 'Game only' : rom ? 'Game + Source' : 'Source only'}</div> :
         <div className="cs-share-options" role="group" aria-label="Contents">
           {options.map(key => <button key={key} disabled={busy} aria-pressed={mode === key} onClick={() => setMode(key)}>
-            {key === 'game' ? 'Game only' : 'Source'}
+            {key === 'game' ? 'Game only' : 'Game + Source'}
           </button>)}
         </div>}
     </Row> : null}
