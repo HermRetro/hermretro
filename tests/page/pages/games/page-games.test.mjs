@@ -206,12 +206,33 @@ await runScenarios([
       {
         // A menu item's effect is checked here, in the host page's scenario: scenario.clipboard and scenario.notices
         // record what it copied and said (.agents/skills/hermretro-dev-page/references/adding.md#a-contribution-to-a-slot).
+        const showFolder = async () => {
+          const menu = await openGameMenu(cometCard())
+          const folder = [...menu.querySelectorAll('button')].find(node => node.textContent === 'Show in folder')
+          folder.focus()
+          await act(async () => folder.click())
+        }
+        await showFolder()
+        check('Show in folder closes the menu and returns focus to the same card’s arrow', () => {
+          assert.equal(scenario.revealed, games.find(game => game.title === 'Comet Drift').projectRoot)
+          assert.ok(!cometCard().querySelector('.cs-gmenu'))
+          assert.ok(dom.window.document.activeElement === cometCard().querySelector('.caret'), 'the arrow has focus')
+        })
         const reveal = ctx.os.revealPath
-        ctx.os.revealPath = async () => false
+        const remote = Promise.withResolvers()
+        ctx.os.revealPath = () => remote.promise
         scenario.clipboard.length = 0; scenario.notices.length = 0
-        await click('Show in folder', await openGameMenu(cometCard()))
-        await settle()
+        await showFolder()
+        check('focus returns before the folder request finishes', () => {
+          assert.ok(dom.window.document.activeElement === cometCard().querySelector('.caret'), 'the arrow has focus')
+        })
+        const next = cardFor('Robo Run').querySelector('.caret')
+        next.focus()
+        await act(async () => remote.resolve(false))
         ctx.os.revealPath = reveal
+        check('a late folder result leaves focus on the next card', () => {
+          assert.ok(dom.window.document.activeElement === next, 'the next card keeps focus')
+        })
         check('Show in folder on a remote Hermes copies the folder path and says so', () => {
           assert.deepEqual(scenario.clipboard, ['/home/u/ChromaticGames/CometDrift'])
           assert.ok(scenario.notices.some(notice => /Its folder path is copied/.test(notice.message)))

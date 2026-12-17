@@ -186,6 +186,11 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
       label
     )
 
+  const showInFolder = () => {
+    more.current?.focus({ preventScroll: true })
+    return revealOrCopy(ctx, game.projectRoot, 'The game is on the computer running Hermes. Its folder path is copied.')
+  }
+
   const rows = [
     ...changeRows(ctx, game, changes, item, canUpdate),
     game.state === 'changed' && game.webExport ? item('play', 'Play last build', () => onPlay(game.id)) : null,
@@ -193,7 +198,7 @@ function GameActions({ ctx, game, image, busy, canUpdate, changes, deviceOp, har
     deviceOp?.outcome === 'unknown' && onCheck ? item('question', 'Check', () => onCheck(game)) : null,
     chat && !edit ? item('comment-discussion', 'Open its chat', () => openGameChat(ctx, game)) : null,
     chat && !complete && onMakeCover ? item('sparkle', cover ? 'Finish card' : 'Make cover art', () => onMakeCover(game)) : null,
-    game.projectRoot ? item('folder-opened', 'Show in folder', () => revealOrCopy(ctx, game.projectRoot, 'The game is on the computer running Hermes. Its folder path is copied.')) : null,
+    game.projectRoot ? item('folder-opened', 'Show in folder', showInFolder) : null,
     onDelete ? item('trash', 'Delete', () => onDelete(game), { danger: true, disabled: busy, why: busy ? 'Busy' : undefined }) : null,
     jsx(Slot, { name: 'games.cardMenu', props: { ctx, game, hardwareOn, item } }, 'more')
   ].filter(Boolean)
