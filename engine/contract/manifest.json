@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32688050,
+ "total_bytes": 32688022,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "6e16023efda38e2a8abf43a956334b1baf5c1da06bc5b4baccfb11593e339067",
+ "aggregate_sha256": "9fd07728ab0c173862df78cf5a7f5c5b2f974d11878f713025689b058cf3a5fb",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1873455,
+   "size": 1873441,
    "mode": "0o644",
-   "sha256": "b3d965b704475f75780b946355274c41eb0c6cd8f8cf9774d09b87b922c4b681"
+   "sha256": "e91ccd3c43e40126b568351269b60c888f88c46afa0f01b6903b086aa6496629"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -2094,9 +2094,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27743,
+   "size": 27729,
    "mode": "0o644",
-   "sha256": "255d077ce88a0a505eee3f28f17432002ab9c9105370b1f0f72b79cb26babd13"
+   "sha256": "20475e9692d79d7cf2ccb6de3216f17c3cd38b62bac4e60a21b98361d05d43f3"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",
