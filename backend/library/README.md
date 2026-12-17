@@ -70,6 +70,9 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
     precedence over an older export. Unsupported settings use `web_preview`, which remains available explicitly.
   - `lastWebExport`: `{t, sources}` of the last successful `web_preview` open into the game's own `build/web` (the engine may reuse an export without rewriting it); `sources` is `freshness.source_digest` of the game's sources (`freshness.source_files`) at that moment, which `export_freshness` compares with the current one. When the exporter keeps the compiler's own batteryless-safe ROM, the record also binds that ROM's digest to the source snapshot.
   - `presented`: `{t, note, unfinished?}` of the last `chromatic_present_game` (`note` may be null; `unfinished`: `{request, notVerified[], notCurrent?}` when it was shown before it passed its checks).
+  - `firstBuildDelivered`: Build It keeps the approved list active through early previews, even ones that pass all
+    checks. The first normal presentation sets this to true permanently for that game. Older entries use the last
+    presentation. An unfinished one cannot establish whether there was an earlier delivery.
   - `initialPlan`: the mode recorded when New Game first bound the project. True for Plan first, false for Build it.
     Kept across conversation changes. An older entry can still carry the mode in its session. For an older
     conversation without a saved mode, Studio looks for planning files written after it was bound and checks

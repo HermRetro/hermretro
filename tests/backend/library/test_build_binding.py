@@ -5,6 +5,7 @@ import unittest
 from unittest import mock
 
 from backend.hermes import host as hermes_host
+from backend.hermes import workflow
 from backend.game import project
 from backend.library import bindings, games
 from backend.build import plan_stages
@@ -67,6 +68,26 @@ class Binding(unittest.TestCase):
         self.assertEqual(entry["session"]["storedId"], "st-new")
         self.assertEqual(self.registry.pending(PROFILE), [])
         self.assertEqual(self.registry.library()[0]["session"]["storedId"], "st-new")
+
+    def test_build_it_without_a_delivery_flag_uses_the_last_presentation(self):
+        for mode in ({"initialPlan": False}, {"session": {"plan": False}}):
+            game = {"projectRoot": "/g/robin", **mode, "presented": {"t": 2}}
+            self.assertIn(workflow.EDIT_GAME, workflow.context("game", game, PROFILE))
+            game["presented"]["unfinished"] = {"request": "Show me now"}
+            self.assertIn(workflow.BUILD_BOUND, workflow.context("game", game, PROFILE, resuming=True))
+
+    def test_preview_keeps_an_older_delivery_across_chat_replacement(self):
+        self.registry.build_start("st-new", PROFILE, plan=False)
+        self.registry.bind(self.game, "st-new", PROFILE)
+        with self.registry.locked():
+            data = self.registry.load()
+            data["games"][self.game]["presented"] = {"t": 1}
+            self.registry.save(data)
+        self.registry.present(str(self.root), unfinished={"request": "Show current progress"})
+        self.registry.bind(self.game, "st-next", PROFILE, replace="st-new")
+        _, entry = self.registry.binding_for(PROFILE, ["st-next"])
+        self.assertTrue(entry["firstBuildDelivered"])
+        self.assertIn("unfinished", entry["presented"])
 
     def test_plan_first_keeps_the_explicit_approval_gate_after_the_project_claims_the_chat(self):
         self.registry.build_start("st-plan", PROFILE, "Lamplight", plan=True)

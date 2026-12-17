@@ -168,6 +168,14 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual(sorted(path.relative_to(SKILLS) for path in links.keys() - seen), [])
 
 
+class ReplayGuideTest(unittest.TestCase):
+    def test_unfinished_reports_and_previews_have_distinct_reasons(self):
+        guide = (SKILLS / "rom-debugging/references/plan-replay.md").read_text().replace("\n", " ")
+        self.assertIn("`chromatic_present_game` only for a user-requested preview or the first-level review", guide)
+        self.assertIn("a failure you cannot fix or a turn that built nothing", guide)
+        self.assertIn("use `unfinished` only on `chromatic_build_report`", guide)
+
+
 class UploadingSkillTest(unittest.TestCase):
     """The publishing skill keeps its name and the owner's steps in their order."""
 

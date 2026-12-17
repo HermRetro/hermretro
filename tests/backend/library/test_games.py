@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from backend.contributions import hooks as contributions_hooks
 from backend.hermes import tools as hermes_tools
 from backend.game import freshness, project, thumbnails
 from backend.library import games
@@ -425,6 +426,33 @@ class GamesRpc(unittest.TestCase):
             (identifier, "Try the double jump", "run-1", "conv"),
         )
         self.assertEqual((shown["profile"], shown["thisProfile"], shown["title"]), ("studio", True, "Space Game"))
+
+    def test_build_it_keeps_its_list_through_previews_until_the_first_handover(self):
+        root = make_project(self.base)
+        hermes_host.registry().build_start("conv", self.identity, plan=False)
+        self.own(root)
+
+        def context():
+            return contributions_hooks.build_context(session_id="conv")["context"]
+
+        preview = {"unfinished": "The user asked to see it as it is."}
+        scene = root / "project" / "scene.gbsres"
+        original, modified = scene.read_text(), scene.stat().st_mtime_ns
+        self.assertIn("FIRST-BUILD.md", context())
+        scene.write_text('{"changed": true}')
+        self.assertIn("unfinished", self.present(preview))
+        self.assertIn("FIRST-BUILD.md", context())
+        scene.write_text(original)
+        os.utime(scene, ns=(modified, modified))
+        shown = self.present(preview)
+        self.assertTrue(shown["ok"], shown)
+        self.assertNotIn("unfinished", shown, "the playable copy passed all automatic checks")
+        self.assertIn("FIRST-BUILD.md", context())
+        self.assertTrue(self.present()["ok"])
+        self.assertNotIn("FIRST-BUILD.md", context())
+        scene.write_text('{"changed": "again"}')
+        self.assertIn("unfinished", self.present(preview))
+        self.assertNotIn("FIRST-BUILD.md", context(), "a later preview must not reopen the original checklist")
 
     def test_present_requires_a_fresh_web_export(self):
         root = make_project(self.base)

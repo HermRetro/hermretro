@@ -157,17 +157,17 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
 
 
 def _game_guidance(game: dict, root: str | None, first: bool) -> str:
+    plan = bindings.initial_plan(game)
+    if plan is False:
+        return EDIT_GAME if bindings.first_build_delivered(game) else BUILD_BOUND
     presented = game.get("presented")
     if isinstance(presented, dict) and isinstance(presented.get("t"), (int, float)):
         return EDIT_GAME
 
     session = game.get("session")
     session = session if isinstance(session, dict) else {}
-    plan = game.get("initialPlan", session.get("plan"))
     if plan is True:
         return PLAN_BOUND
-    if plan is False:
-        return BUILD_BOUND
     if session.get("edit") is True or first or not root:
         return EDIT_GAME
 
