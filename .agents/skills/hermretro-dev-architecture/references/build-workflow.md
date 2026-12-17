@@ -17,8 +17,9 @@ first game has all seven; Build it has none. The session is `stages = {profile, 
 questions, sheet, cards, picked, tasks}` in `games.json`: on the pending record (`pending[stored].stages`) until
 the conversation creates its project, then on the game (`games[id].stages`, `plan_stages.carry`).
 
-- The Build conversation's context names the current stage and its work each turn (`workflow.PLAN_START`,
-  `workflow.stage_guidance`); once every stage is approved, `workflow.PLAN_BUILD`.
+- The Build conversation's context names the current stage and approved choices each turn (`workflow.PLAN_START`,
+  `workflow.stage_guidance`); the planning skill’s `references/review.md` describes the work. Once every stage is approved,
+  `workflow.PLAN_BUILD` guides the remaining work.
 - The three tools run in the main conversation only (`PARENT_ONLY`), on the session this conversation is bound to
   (`NO_PLAN` when it has none or it has closed), and are not steps in the Build page's step list. Ask and review
   take an optional `plan`, the plan panel's lines `[{ section, text, by: "user" | "agent" | "open" }]` (up to 30),

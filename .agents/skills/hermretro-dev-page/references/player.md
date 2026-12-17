@@ -76,8 +76,8 @@ when the agent is ready to present the game after making it, never for the whole
   confirms it is gone.
 - **Agent side.** `rom_build` / `web_preview` results no longer carry any Studio address
   (`studio`/`studioPlayerUrl`/`studioGameId` are gone) and the engine's own preview address is not offered
-  after a build. Their `nextStep`, the system prompt section and the skills say: when the game is ready for
-  the user to try, call `chromatic_present_game` (do not use `desktop_preview`/`drive_preview` for the
+  after a build. The delivery skill tells the agent to wait until the game is ready for
+  the user to try, then call `chromatic_present_game` (do not use `desktop_preview`/`drive_preview` for the
   game); only if the user says they cannot see the emulator, open `studio.playerUrl` from
   `chromatic_present_game` with `desktop_preview`; without desktop tools, give the user that URL.
 - No openWorkspace (older desktops): a presentation opens nothing and nothing breaks; the page keeps its

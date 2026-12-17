@@ -111,7 +111,7 @@ class StudioProfile(StudioFixture):
         self.assertTrue((self.target / "workspace").is_dir())
         self.assertEqual(list((self.target / "workspace").iterdir()), [])
         self.assertEqual(result["workspace"], str((self.target / "workspace").resolve()))
-        self.assertIn("You are hermretro", (self.target / "SOUL.md").read_text())
+        self.assertEqual(sp.SOUL_FILE.read_text(), (self.target / "SOUL.md").read_text())
         marker = json.loads((self.target / sp.MARKER).read_text())
         self.assertEqual(marker["from_profile"], "work")
         self.assertEqual(

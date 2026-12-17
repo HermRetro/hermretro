@@ -75,6 +75,6 @@ class StalePlayer(unittest.TestCase):
             "Do not claim the new build is in a player",
             "Install on Chromatic",
             "chromatic_web_preview_close",
-            "chromatic_present_game",
+            "If closing fails again",
         ):
             self.assertIn(phrase, payload["nextStep"])

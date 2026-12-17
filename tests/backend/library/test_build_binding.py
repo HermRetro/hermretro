@@ -89,7 +89,7 @@ class Binding(unittest.TestCase):
             )
             self.assertEqual(self.registry.pending(PROFILE), [])
             before_brief = contributions_hooks.build_context(session_id="st-plan")["context"]
-            self.assertIn("Now the brief review", before_brief)
+            self.assertIn("Stage: brief", before_brief)
             brief = self.root / "docs" / "game" / "GAME-BRIEF.md"
             brief.parent.mkdir(parents=True, exist_ok=True)
             brief.write_text("- Status: proposed\n")
@@ -107,7 +107,7 @@ class Binding(unittest.TestCase):
             plan_stages.approve(self.registry, session, "brief", shown["review"], rest=True)
             self.registry.present(str(self.root))
             delivered = contributions_hooks.build_context(session_id="st-reopened")["context"]
-            self.assertIn("make the requested changes", delivered)
+            self.assertIn("Change only what was requested", delivered)
             self.assertNotIn("brief", delivered)
 
     def test_edit_does_not_treat_an_imported_games_notes_as_a_new_game_brief(self):
@@ -123,7 +123,7 @@ class Binding(unittest.TestCase):
             mock.patch.object(hermes_host, "profile_identity", return_value=PROFILE),
         ):
             context = contributions_hooks.build_context(session_id="st-edit")["context"]
-        self.assertIn("make the requested changes", context)
+        self.assertIn("Change only what was requested", context)
         self.assertNotIn("brief", context)
 
     def test_a_game_that_already_has_a_conversation_is_never_claimed(self):
@@ -321,7 +321,7 @@ class RpcAndContext(unittest.TestCase):
         context = contributions_hooks.build_context(session_id="st-new", is_first_turn=True)["context"]
         self.assertIn("chromatic_project_create", context)
         self.assertIn('called "Lamplight"', context)
-        self.assertIn("chromatic_present_game", context)
+        self.assertIn("Mode: Build It", context)
         self.assertNotIn("their message is the idea", contributions_hooks.build_context(session_id="st-new")["context"])
         self.rpc({"action": "start", "stored": "st-plan", "plan": True})
         self.assertIn(

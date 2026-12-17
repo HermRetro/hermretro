@@ -17,13 +17,11 @@ from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
-SKILL_VIEW = "skill_view"
 # A compaction that only shortened old tool results leaves the chat's own summary of where it stands intact.
 PRUNE_ONLY = "prune_tool_results"
 # Engine tools whose result is the whole live session (worker ``state``): its ROM, frame and recording, if any.
 SESSION_RESULTS = frozenset({"emulator_run", "emulator_status"})
 MAX_CHATS = 64
-MAX_SKILL_PAGES = 12
 SHA_SHOWN = 12
 
 _lock = threading.Lock()
@@ -45,7 +43,7 @@ def _key(session_id: str | None, conversation_id: str | None = None) -> str | No
 
 def _state(key: str) -> dict:
     """Caller holds the lock."""
-    state = _chats.pop(key, None) or {"skills": []}
+    state = _chats.pop(key, None) or {}
     _chats[key] = state
     while len(_chats) > MAX_CHATS:
         _forget(next(iter(_chats)))
@@ -69,41 +67,6 @@ def child_stopped(child_session_id=None, **_kwargs):
     if child_session_id:
         with _lock:
             _forget(_keys.get(str(child_session_id), str(child_session_id)))
-
-
-def observe(tool_name=None, args=None, status=None, session_id=None, conversation_id=None, **_kwargs):
-    """Never raises."""
-    try:
-        if tool_name != SKILL_VIEW or status not in (None, "", "ok"):
-            return
-        page = _skill_page(args if isinstance(args, dict) else {})
-        if page:
-            with _lock:
-                key = _key(session_id, conversation_id)
-                if key:
-                    _remember_page(_state(key), page)
-    except Exception:
-        logger.debug("hermretro chat_state.observe failed", exc_info=True)
-
-
-def _skill_page(args: dict) -> str | None:
-    name = args.get("name")
-    if not isinstance(name, str) or not name:
-        return None
-    page = args.get("file_path")
-    return f"{name} {page}" if isinstance(page, str) and page else name
-
-
-def _remember_page(state: dict, page: str) -> None:
-    """Every skill's main page, however old (its working rules are what a compaction loses), and the newest of
-    their other pages."""
-    pages = [seen for seen in state["skills"] if seen != page] + [page]
-    recent = set([seen for seen in pages if not _is_main(seen)][-MAX_SKILL_PAGES:])
-    state["skills"] = [seen for seen in pages if seen in recent or _is_main(seen)]
-
-
-def _is_main(page: str) -> bool:
-    return " " not in page
 
 
 def compacted(session_id=None, old_session_id=None, kind=None, **_kwargs):
@@ -267,19 +230,8 @@ def note_for(state: dict, project: str | None = None) -> str:
             recording[name] for name in ("branch", "status") if name in recording
         ]
         parts.append(f"Recording: {recording.get('path') or 'path unknown'} ({', '.join(details)}).")
-    if state.get("skills"):
-        parts.append(
-            "Previously viewed: " + ", ".join(state["skills"]) + ". Use skill_view again only for the active "
-            "rules and pages needed for the next step."
-        )
-    schemas = (
-        "The tool schemas tool_describe returned are gone from the context too: call it again for the tools your "
-        "next step needs."
-    )
-    if not parts:
-        return "The context was just compacted. " + schemas
-    parts.append(schemas)
-    return "The context was just compacted. Where this chat stands, from its last tool results: " + " ".join(parts)
+    parts.append("Reload only needed skills with skill_view and tool schemas with tool_describe.")
+    return "Context restored. " + " ".join(parts)
 
 
 def _sha(sha256) -> str:

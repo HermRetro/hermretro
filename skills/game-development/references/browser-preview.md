@@ -10,8 +10,8 @@ for setup and retained evidence; browser UI and annotations
 still require their own checks.
 
 For new or iterated projects, build with `chromatic_rom_build` early and after each
-meaningful change, and follow its `nextStep`; nothing opens for the user after a
-build. A build is a checkpoint, not a hand-off: present it with `chromatic_present_game` only once
+meaningful change. Check `player` when present. A build opens nothing for the user.
+Follow hermretro:game-delivery and call `chromatic_present_game` only once
 everything agreed with the user is in the game, at a safe point. Do not interrupt human play, saves or recordings;
 resolve unknown outcomes before updating. Do not arbitrarily reload or autoplay.
 

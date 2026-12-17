@@ -33,58 +33,42 @@ def new_context(name: str | None, start: str, kind: str) -> str:
         else "chromatic_project_create or chromatic_project_create_blank"
     )
     called = f' called "{name}"' if name else ""
-    return (
-        f"[hermretro] The user started a new Game Boy Color game{called} with New Game on the hermretro Build page. "
-        + workflow.KIND_RULES[kind]
-        + f" When approved, create exactly one new project ({creator}). "
-        + start
-    )
+    intro = f"[hermretro] New game{called}. Engine: {workflow.ENGINE[kind]}. "
+    if start == workflow.PLAN_START:
+        return intro + start
+    return intro + workflow.KIND_RULES[kind] + f" When approved, create exactly one new project ({creator}). " + start
 
 
 def game_context(title: str, root: Path, guidance: str, rules: str) -> str:
-    report = "" if "chromatic_plan_review" in guidance else " " + workflow.BUILD_REPORT_GUIDANCE
+    engine = "GBDK" if rules == workflow.C_GAME_RULES else "GB Studio"
     return (
-        f'[hermretro] This is the Build conversation of the game "{title}" ({root}). The game is selected for you on '
-        "the first chromatic call. This conversation works on this one game: do not create or open other projects "
-        "here; for another game the user uses New Game or picks it on the hermretro Build page. "
+        f'[hermretro] Selected game: "{title}" ({root}). Engine: {engine}. Do not create or open another project. '
         + rules
         + " "
-        + workflow.SHOW_ART_CONTEXT
-        + " "
         + guidance
-        + report
     )
 
 
-def review_context(approved: list[str], stage: str, kind: str) -> str:
-    work = workflow.C_STAGE_WORK if kind == "gbdk" else workflow.STAGE_WORK
-    art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title"} else ""
-    return (
-        f"The user reviews this game in stages and has approved {', '.join(approved) or 'none'} "
-        f"(hermretro:game-planning, Planning session). Now the {stage} review: {work[stage]}.{art} Then call "
-        "chromatic_plan_review and end your turn, with no build report. Only the user approves a stage, on the "
-        "Build page: a message from them without that approval withdraws the review, so make what they ask and show the "
-        "stage again. After the last stage you build the rest in one go."
-    )
+def review_context(approved: list[str], stage: str) -> str:
+    return workflow.stage_guidance(stage) + " Approved: " + ", ".join(approved) + "."
 
 
-def new_game_cases(kind: str) -> dict[str, tuple[dict, bool, str]]:
+def new_game_cases() -> dict[str, tuple[dict, bool, str]]:
     """Every New Game turn the context builder tells apart: ``(record, first turn, what it says to start)``."""
-    idea = "Their message is the idea. "
     cases = {
-        "build it, first turn": ({"plan": False}, True, idea + workflow.BUILD_START),
+        "build it, first turn": ({"plan": False}, True, workflow.BUILD_START),
         "build it, later turn": ({"plan": False}, False, workflow.BUILD_CONTINUE),
-        "plan first, first turn": ({"plan": True, "stages": {"approved": []}}, True, idea + workflow.PLAN_START),
+        "plan first, first turn": ({"plan": True, "stages": {"approved": []}}, True, workflow.PLAN_START),
         "plan first, later turn": ({"plan": True, "stages": {"approved": []}}, False, workflow.PLAN_START),
         "plan first, every stage approved": (
             {"plan": True, "stages": {"approved": list(STAGES)}},
             False,
-            workflow.PLAN_PROJECT + workflow.PLAN_BUILD,
+            workflow.PLAN_PROJECT + workflow.PLAN_BUILD + " Approved: " + ", ".join(STAGES) + ".",
         ),
     }
     for index, stage in enumerate(STAGES[1:], 1):
         approved = list(STAGES[:index])
-        guidance = workflow.PLAN_PROJECT + review_context(approved, stage, kind)
+        guidance = workflow.PLAN_PROJECT + review_context(approved, stage)
         cases[f"plan first, {stage} review"] = (
             {"plan": True, "stages": {"approved": approved}},
             False,
@@ -129,25 +113,24 @@ class SwitchOff(Context):
         for name in ("Lily Run", None):
             record = self.start(False, name)
             self.assertEqual(record["kind"], "gbstudio")
-            for case_name, case in new_game_cases("gbstudio").items():
+            for case_name, case in new_game_cases().items():
                 with self.subTest(name=name, case=case_name):
                     self.assertEqual(self.told(record, case), new_context(name, case[2], "gbstudio"))
 
     def test_no_turn_says_a_word_of_c(self):
         record = self.start(False)
-        for case_name, case in new_game_cases("gbstudio").items():
+        for case_name, case in new_game_cases().items():
             told = self.told(record, case)
             for word in C_WORDS:
                 self.assertNotIn(word, told, case_name)
             self.assertEqual(foreign("gbstudio", told), [], case_name)
 
     def test_the_review_stages_say_the_studio_rules(self):
-        self.assertIs(workflow.KIND_STAGE_WORK["gbstudio"], workflow.STAGE_WORK)
         self.assertIs(workflow.KIND_RULES["gbstudio"], workflow.GAME_RULES)
 
     def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
         record = {key: value for key, value in self.start(True).items() if key != "kind"}
-        for case_name, case in new_game_cases("gbstudio").items():
+        for case_name, case in new_game_cases().items():
             with self.subTest(case=case_name):
                 self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbstudio"))
 
@@ -157,37 +140,47 @@ class SwitchOn(Context):
         for name in ("Lily Run", None):
             record = self.start(True, name)
             self.assertEqual(record["kind"], "gbdk")
-            for case_name, case in new_game_cases("gbdk").items():
+            for case_name, case in new_game_cases().items():
                 with self.subTest(name=name, case=case_name):
                     told = self.told(record, case)
                     self.assertEqual(told, new_context(name, case[2], "gbdk"))
-                    self.assertIn("hermretro:c-game-development", told)
+                    if case[2] == workflow.PLAN_START:
+                        self.assertNotIn("hermretro:c-game-development", told)
+                        self.assertNotIn("chromatic_project_create", told)
+                        self.assertIn("Engine: GBDK", told)
+                    else:
+                        self.assertIn("hermretro:c-game-development", told)
                     for word in GB_STUDIO_CREATORS:
                         self.assertNotIn(word, told)
                     self.assertEqual(foreign("gbdk", told), [])
 
-    def test_the_review_stages_of_a_c_game_are_c_work(self):
-        for stage in ("style", "art", "title", "levels"):
-            self.assertNotEqual(workflow.C_STAGE_WORK[stage], workflow.STAGE_WORK[stage])
-        self.assertIn("chromatic_graphics_to_c", workflow.C_STAGE_WORK["art"])
-        self.assertNotIn("chromatic_graphics_preview_scene", workflow.C_STAGE_WORK["levels"])
+    def test_stage_procedures_live_in_the_review_reference(self):
+        review = (ROOT / "skills/game-planning/references/review.md").read_text()
+        for stage in STAGES:
+            self.assertIn(f"| `{stage}` |", review)
+            self.assertIn(f"Stage: {stage}.", workflow.stage_guidance(stage))
+        art = next(line for line in review.splitlines() if line.startswith("| `art` |"))
+        self.assertIn("`chromatic_asset_import` for GB Studio", art)
+        self.assertRegex(art, "For C .*chromatic_graphics_to_c")
+        levels = next(line for line in review.splitlines() if line.startswith("| `levels` |"))
+        self.assertIn("`chromatic_graphics_preview_scene` for GB Studio", levels)
+        self.assertIn("For C capture the running level or draw its map as a PNG", levels)
 
     def test_the_environment_turns_it_on(self):
         with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}):
             record = self.start(False)
         self.assertEqual(record["kind"], "gbdk")
-        case = new_game_cases("gbdk")["build it, first turn"]
+        case = new_game_cases()["build it, first turn"]
         self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbdk"))
 
     def test_flipping_it_after_the_start_changes_nothing_for_that_game(self):
         for on in (True, False):
             with self.subTest(on=on):
                 record = self.start(on)
-                kind = record["kind"]
-                before = {name: self.told(record, case) for name, case in new_game_cases(kind).items()}
+                before = {name: self.told(record, case) for name, case in new_game_cases().items()}
                 self.settings["flag_custom_games"] = not on
                 with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "" if on else "custom_games"}):
-                    after = {name: self.told(record, case) for name, case in new_game_cases(kind).items()}
+                    after = {name: self.told(record, case) for name, case in new_game_cases().items()}
                 self.assertEqual(after, before)
                 self.assertEqual(next(iter(before.values())).count("chromatic_project_create, template"), int(on))
 
@@ -232,7 +225,7 @@ class ExistingGame(Context):
         (root / "game.json").write_text(json.dumps({"title": "Dot Run", **card}))
         return root
 
-    def cases(self, kind: str) -> dict[str, tuple[dict, bool, str]]:
+    def cases(self) -> dict[str, tuple[dict, bool, str]]:
         cases = {
             "first turn": ({}, True, workflow.EDIT_GAME),
             "presented": ({"presented": {"t": 2}}, False, workflow.EDIT_GAME),
@@ -242,13 +235,13 @@ class ExistingGame(Context):
             cases[f"{stage} review"] = (
                 {"stages": {"approved": approved}},
                 False,
-                review_context(approved, stage, kind),
+                review_context(approved, stage),
             )
         return cases
 
     def test_a_gb_studio_game_hears_the_studio_rules(self):
         root = make_project(self.base)
-        for name, (entry, first, guidance) in self.cases("gbstudio").items():
+        for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
                 self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.GAME_RULES))
@@ -257,7 +250,7 @@ class ExistingGame(Context):
 
     def test_a_c_game_hears_the_rules_for_c(self):
         root = make_c_game(self.base)
-        for name, (entry, first, guidance) in self.cases("gbdk").items():
+        for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
                 self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.C_GAME_RULES))
@@ -271,7 +264,7 @@ class ExistingGame(Context):
 
     def test_the_c_rules_keep_a_game_in_its_kind(self):
         for word in ("src/", "gbdk.json", "chromatic_rom_build", "chromatic_graphics_to_c", "build/game.gbc"):
-            self.assertIn(word, workflow.C_GAME_RULES)
+            self.assertIn(word, workflow.C_GAME_RULES + C_SKILL)
         self.assertIn("Keep that kind even when blocked", workflow.SYSTEM_PROMPT_SECTION)
 
     def test_shared_guidance_needs_no_engine_override(self):
@@ -279,14 +272,17 @@ class ExistingGame(Context):
         for kind in workflow.KIND_RULES:
             self.assertEqual(foreign(kind, workflow.SYSTEM_PROMPT_SECTION), [])
             self.assertEqual(foreign(kind, planning.split("\n---\n", 1)[1]), [])
-            for entry, _first, guidance in self.cases(kind).values():
+            for entry, _first, guidance in self.cases().values():
                 if "stages" in entry:
                     self.assertIn("chromatic_plan_review", guidance)
                     self.assertIn("with no build report", guidance)
                     self.assertNotIn("chromatic_build_report", guidance)
                     self.assertEqual(foreign(kind, guidance), [])
             for stage in ("style", "art", "title", "cover"):
-                self.assertIn("hermretro:pixel-art", workflow.stage_guidance([], stage, kind))
+                self.assertIn("hermretro:pixel-art", workflow.stage_guidance(stage))
+
+
+C_SKILL = (ROOT / "skills/c-game-development/SKILL.md").read_text()
 
 
 class TrueNames(unittest.TestCase):
@@ -295,7 +291,7 @@ class TrueNames(unittest.TestCase):
 
     TEXTS = (
         workflow.C_GAME_RULES,
-        *workflow.C_STAGE_WORK.values(),
+        C_SKILL,
         *bindings.NEW_PROJECT.values(),
         *(message for _code, message in OTHER_KIND.values()),
     )
@@ -317,10 +313,10 @@ class TrueNames(unittest.TestCase):
         schemas = {tool.name: tool.schema for tool in declare.collect("backend", FEATURES).tools}
         converter = schemas["chromatic_graphics_to_c"]["description"]
         for function in ("load_<name>", "show_<name>"):
-            self.assertIn(function, workflow.C_GAME_RULES)
+            self.assertIn(function, C_SKILL)
             self.assertIn(function, converter)
         diagnostics = (ROOT / "engine" / "src" / "build" / "c-diagnostics.js").read_text(encoding="utf-8")
-        self.assertIn("(each a code and a suggestedAction)", workflow.C_GAME_RULES)
+        self.assertIn("code and suggestedAction", C_SKILL)
         for field in ("code", "suggestedAction"):
             self.assertIn(f"{field}:", diagnostics)
 

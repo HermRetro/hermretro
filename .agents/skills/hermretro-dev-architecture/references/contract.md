@@ -90,9 +90,10 @@ on Chromatic own their records in their features' root halves. `backend/runs/` o
   `tests/backend/hermes/test_registration.py`.
 - After a context compaction (any kind but `prune_tool_results`), the chat's next engine tool result that reached the
   engine leads with `hermretroContext`, images or not: the project, the last build and its SHA-256, the live
-  emulator session's ROM and frame, its recording (path, session id, branch, status) and the skill pages loaded with
-  `skill_view` (each skill's main page, which it says to load again first, and the newest 12 of the others), after
-  that result is taken in (`backend/hermes/chat_state.py`, per process; the engine tool handler
+  emulator session's ROM and frame, its recording (path, session id, branch, status). A bound main chat also gets
+  its engine, mode, current stage and approved choices from the library. This read does not answer a review.
+  The note asks for only the needed skills and schemas. It reflects the result that carries it
+  (`backend/hermes/chat_state.py`, per process; the engine tool handler
   adds it, `results.encode`). Emulator state follows the tool and action: `emulator_run`, `emulator_status` and a
   checkpoint restore describe the whole session (no recording in them clears it), `emulator_replay` the ROM it was
   given, `emulator_recording` only `stop` or the live attempt, and `emulator_close` ends the session and leaves its
@@ -136,7 +137,7 @@ event, so a renamed event goes unheard there. Another feature that announces one
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` ([planning](build-workflow.md)) and
   `chromatic_game_publish` and `chromatic_game_contribute` ([publishing and contributions](game-data.md)).
 - Skills are loaded as `skill_view("hermretro:<skill>")`:
-  `setup`, `game-planning`, `authoring`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
+  `setup`, `game-planning`, `game-design`, `game-development`, `c-game-development`, `game-delivery`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
 
 Every plugin tool's failure is `{ ok: false, error, code, nextStep? }` (`tool_error(message, code, next_step)`):
 `nextStep` says what the agent does about it, and `ADAPTER_ERROR` always has one. `chromatic_game_info`,

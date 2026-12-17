@@ -1,5 +1,4 @@
-"""One way to make a game, said the same everywhere the agent reads it: the prompt section, the Build page's
-context, the studio SOUL, a build's next step and the game card's schema."""
+"""Studio instructions, recovery and the skills that own delivery and testing."""
 
 import json
 import os
@@ -17,83 +16,54 @@ from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import tools as library_tools
 from backend.setup.profile import studio_profile
 
-# The steps in their order, as each source names them.
-ORDER = (
-    "hermretro:game-planning",
-    "chromatic_rom_build",
-    "chromatic_emulator_",
-    "chromatic_game_info",
-    "chromatic_present_game",
-    "chromatic_build_report",
-)
-
-
-def in_order(test, text):
-    places = [text.index(step) for step in ORDER if step in text]
-    test.assertEqual(places, sorted(places), f"the steps are out of order in: {text}")
+SKILLS = Path(__file__).resolve().parents[3] / "skills"
 
 
 class OneWorkflow(unittest.TestCase):
-    def test_the_steps_are_in_order_wherever_they_are_said(self):
-        for step in ORDER:
-            self.assertIn(step, workflow.GAME_STEPS)
-        for name in (
-            "GAME_STEPS",
-            "SYSTEM_PROMPT_SECTION",
-            "BUILD_START",
-            "BUILD_CONTINUE",
-            "BUILD_BOUND",
-            "PLAN_BUILD",
-            "PLAN_BOUND",
-        ):
-            with self.subTest(name):
-                text = getattr(workflow, name)
-                for step in ORDER[2:]:  # each hands the game over: playtest, card, present, report
-                    self.assertIn(step, text)
-                in_order(self, text)
-
-    def test_delivery_scopes_edits_and_preserves_existing_finish_obligations(self):
-        for text in (workflow.EDIT_GAME, workflow.SYSTEM_PROMPT_SECTION, workflow.DELIVER):
-            self.assertIn("For small edits, check the change and one nearby regression risk", text)
-            self.assertIn("For new games or mechanic changes, test controls, visuals, mechanics and recovery", text)
-            self.assertIn("Prove completion only on request or for an open F1", text)
-            self.assertIn("Tune difficulty only on request", text)
-
-    def test_build_it_hands_the_complete_game_to_the_users_emulator(self):
-        start = workflow.BUILD_START
-        self.assertLess(
-            start.index("check every item"), start.index("chromatic_present_game in the hermretro emulator")
-        )
-
-    def test_the_prompt_section_carries_the_steps_and_the_rules_within_its_limit(self):
-        section = workflow.SYSTEM_PROMPT_SECTION
-        self.assertLessEqual(len(section), 2000)
-        self.assertIn(workflow.GAME_STEPS, section)
-        self.assertIn("Keep that kind even when blocked", section)
-        for rules in workflow.KIND_RULES.values():
-            self.assertNotIn(rules, section)
-        self.assertIn("Only an explicitly unattended run", section)
-
-    def test_the_prompt_section_says_the_game_is_presented_not_opened_by_itself(self):
-        section = workflow.SYSTEM_PROMPT_SECTION
-        self.assertIn("chromatic_present_game", section)
-        self.assertIn("Nothing opens for the user after a build", section)
-        self.assertNotIn("by itself", section)
-
-    def test_the_rules_keep_the_game_in_the_tools(self):
+    def test_the_prompt_routes_checks_and_delivery_without_teaching_their_procedures(self):
+        text = workflow.SYSTEM_PROMPT_SECTION
+        self.assertLessEqual(len(text.split()), 150)
+        self.assertLessEqual(len(text), 2000)
         for rule in (
-            ".gbsres",
-            "build/",
-            "other programs",
-            "skills unless the user asks",
-            "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools",
-            "never open another game's project",
-            "script file, not python -c or a heredoc",
+            "Keep that kind even when blocked",
+            "Only an explicitly unattended run",
+            "after compaction",
+            "Answer questions without changing",
+            "Never publish or operate hardware",
+            "script files",
+            "Never edit build/",
+            "Never change skills unless asked",
+            "hermretro:rom-debugging",
+            "hermretro:game-delivery",
         ):
-            self.assertIn(rule, workflow.GAME_RULES)
+            self.assertIn(rule, text)
+        for rules in workflow.KIND_RULES.values():
+            self.assertNotIn(rules, text)
+        for context in (text, workflow.EDIT_GAME, workflow.BUILD_START, workflow.PLAN_START):
+            self.assertNotIn("chromatic_build_report", context)
+            self.assertNotIn("finishRun", context)
 
-    def test_the_prompt_section_says_to_load_skills_again_after_a_compaction(self):
-        self.assertIn("again after a context compaction", workflow.SYSTEM_PROMPT_SECTION)
+    def test_testing_depth_and_obligations_are_in_the_playtest_skill(self):
+        guide = (SKILLS / "rom-debugging/SKILL.md").read_text()
+        for rule in (
+            "one nearby regression risk",
+            "new games and mechanic changes",
+            "Prove completion only on request or for an open F1",
+            "Tune difficulty only on request",
+            "honor open checks",
+        ):
+            self.assertIn(rule, guide.replace("\n", " "))
+
+    def test_ordinary_builds_preserve_evidence_without_repeating_instructions(self):
+        for player in ({"ready": True}, {"ready": False, "error": "export failed"}, None):
+            data = {"success": True, "rom": {"sha256": "a" * 64}}
+            response = {"ok": True, "result": {"content": [], "structuredContent": data}, "player": player}
+            out = json.loads(
+                results.encode(response, "chromatic_rom_build", None, False, extra={"testPlan": {"pending": ["T1"]}})
+            )
+            self.assertNotIn("nextStep", out)
+            self.assertEqual(out["testPlan"]["pending"], ["T1"])
+            self.assertEqual(out["structuredContent"]["rom"], data["rom"])
 
     def context(self, kind, entry, first=True):
         registry = mock.Mock()
@@ -114,44 +84,62 @@ class OneWorkflow(unittest.TestCase):
         self.assertIn("Create no project until they approve the brief", context)
         self.assertNotIn(workflow.BUILD_THE_LIST, context)
 
-    def test_a_quick_new_game_still_playtests_before_presenting(self):
-        context = self.context("pending", {"name": "Robin", "plan": False})
-        self.assertIn(workflow.DELIVER, context)
-        self.assertIn(workflow.GAME_RULES, context)
+    def test_only_a_mid_turn_restore_waits_for_a_held_brief_or_questions(self):
+        for hold in ({"shown": "brief"}, {"questions": ["Which world?"]}):
+            bound = {"plan": True, "stages": {"approved": [], "held": True, **hold}}
+            note = workflow.context("pending", bound, "p", resuming=True)
+            self.assertIn("wait for the user", note)
+            self.assertNotIn("chromatic_plan_", note)
+            with mock.patch.object(plan_stages, "answered") as answered:
+                reply = self.context("pending", bound, first=False)
+            answered.assert_called_once()
+            self.assertIn(workflow.PLAN_START, reply)
 
-    def test_a_quick_new_game_agrees_a_list_and_builds_all_of_it(self):
+    def test_approved_brief_crosses_creation_until_the_document_exists(self):
+        card = {"summary": "Reach the moon.\n" + "x" * 800, "details": [{"text": "not included"}]}
+        bound = {"plan": True, "stages": {"approved": ["brief"], "cards": {"brief": card}}}
+        with tempfile.TemporaryDirectory() as folder:
+            for kind in ("pending", "game"):
+                if kind == "game":
+                    bound["projectRoot"] = folder
+                note = workflow.context(kind, bound, "p", resuming=True)
+                self.assertIn("Reach the moon.\\n", note)
+                self.assertNotIn("x" * 600, note)
+                self.assertNotIn("not included", note)
+            docs = Path(folder, "docs", "game")
+            docs.mkdir(parents=True)
+            (docs / "GAME-BRIEF.md").touch()
+            self.assertNotIn("Reach the moon", workflow.context("game", bound, "p"))
+
+    def test_tuning_is_restored_only_after_approval(self):
+        stages = {
+            "approved": list(plan_stages.STAGES[:5]),
+            "cards": {"level": {"tuning": [{"name": "speed", "value": "2 px"}, {"name": "timer", "value": "45s"}]}},
+        }
+        bound = {"stages": stages}
+        self.assertNotIn("2 px", workflow.context("game", bound, "p"))
+        stages["approved"].append("level")
+        note = workflow.context("game", bound, "p", resuming=True)
+        self.assertIn('["speed","2 px"]', note)
+        self.assertIn('["timer","45s"]', note)
+
+    def test_build_it_agrees_scope_in_chat_before_creating_anything(self):
         first = self.context("pending", {"name": "Robin", "plan": False})
-        self.assertIn("your own plan for the game, made from the user's idea", first)
-        self.assertIn("deciding yourself whatever the idea leaves open", first)
-        self.assertIn("keeping any question for the discussion that follows", first)
-        self.assertIn("create nothing until they approve it", first)
-        self.assertIn("docs/game/FIRST-BUILD.md and build all of it in one go", first)
-        later = self.context("pending", {"name": "Robin", "plan": False}, first=False)
-        self.assertIn("Until the user approves the list of what you will make, create nothing", later)
-        self.assertIn(workflow.BUILD_THE_LIST, later)
+        self.assertIn("short list", first)
+        self.assertIn("stop for approval", first)
+        later = self.context("pending", {"name": "Robin"}, first=False)
+        self.assertIn("Create nothing until the user approves", later)
+        for context in (first, later):
+            self.assertIn("docs/game/FIRST-BUILD.md", context)
+            self.assertIn("check every item", context)
+            self.assertNotIn("chromatic_plan_", context)
 
     def test_a_planned_game_builds_its_whole_brief(self):
-        self.assertIn("Build everything in its scope in one go", workflow.PLAN_BUILD)
+        self.assertIn("finish the whole brief", workflow.PLAN_BUILD)
         approved = {"plan": True, "stages": {"approved": list(plan_stages.STAGES), "finishedAt": 5}}
         with mock.patch.object(plan_stages, "answered"):
             for first in (True, False):
                 self.assertIn(workflow.PLAN_BUILD, self.context("pending", approved, first=first))
-
-    def test_a_build_is_a_checkpoint_until_everything_agreed_is_in(self):
-        self.assertIn("a build is a checkpoint, not a hand-off", workflow.GAME_STEPS)
-        built = {
-            "ok": True,
-            "result": {"content": [], "structuredContent": {"success": True}},
-            "player": {"ready": True},
-        }
-        for player in ({"ready": True}, {"ready": False, "error": "export failed"}, None):
-            response = {**built, "player": player} if player else {k: v for k, v in built.items() if k != "player"}
-            step = json.loads(results.encode(response, "chromatic_rom_build", None, False))["nextStep"]
-            self.assertLess(step.index("open review stage"), step.index("keep authoring until everything agreed"))
-            self.assertLess(step.index("keep authoring until everything agreed"), step.index("chromatic_emulator_"))
-            self.assertIn("report once first, then present the same ROM", step)
-        failed = {"ok": True, "result": {"content": [], "isError": True, "structuredContent": {"success": False}}}
-        self.assertNotIn("keep authoring", results.encode(failed, "chromatic_rom_build", None, False))
 
     def test_a_games_own_chat_hears_the_steps_and_the_rules(self):
         context = self.context("game", {"title": "Robin", "projectRoot": "/g/robin"})
@@ -190,20 +178,10 @@ class OneWorkflow(unittest.TestCase):
             os.utime(brief, (bound_at - 2, bound_at - 2))
             self.assertIn(workflow.EDIT_GAME, self.context("game", game, first=False))
 
-    def test_making_art_and_importing_it_and_audio_stays_allowed(self):
-        self.assertIn(
-            "Make art as PNG files and bring it and audio in with chromatic_asset_import", workflow.GAME_RULES
-        )
-
-    def test_a_build_says_to_playtest_and_fill_the_card_before_presenting(self):
-        built = {
-            "ok": True,
-            "result": {"content": [], "structuredContent": {"success": True}},
-            "player": {"ready": True},
-        }
-        step = json.loads(results.encode(built, "chromatic_rom_build", None, False))["nextStep"]
-        self.assertLess(step.index("chromatic_emulator_"), step.index("chromatic_game_info"))
-        self.assertLess(step.index("chromatic_game_info"), step.index("chromatic_present_game"))
+    def test_art_instructions_live_with_the_art(self):
+        self.assertIn("chromatic_asset_import", workflow.GAME_RULES)
+        self.assertIn("MEDIA:<absolute path>", (SKILLS / "pixel-art/SKILL.md").read_text())
+        self.assertNotIn("MEDIA:", self.context("game", {"projectRoot": "/game"}))
 
 
 class CardRulesUpFront(unittest.TestCase):
@@ -236,4 +214,4 @@ class CardRulesUpFront(unittest.TestCase):
 
 class StudioSoul(unittest.TestCase):
     def test_profiles_with_the_last_shipped_soul_get_this_one(self):
-        self.assertIn("4a5f6954d64a86470419d70d67340d0e0d551aaae10a21bfd24a8d6a241ad1c5", studio_profile.OLDER_SOULS)
+        self.assertIn("6d377ff6cab65ce8e963c86054fba870633afc4bf6f3e8464559741c6438adea", studio_profile.OLDER_SOULS)

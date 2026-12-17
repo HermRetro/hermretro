@@ -1,0 +1,52 @@
+# Making a game in C
+
+Follow the selected engine and the current approval stage. A bound chat already has its project.
+For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
+Use the returned root. Keep the source in this project even if a feature is difficult.
+
+## Build a playable loop
+
+1. Read `gbdk.json` and `src/main.c`. Write C and headers under `src/`, included data such as
+   `INCBIN` files under `assets/` (e.g. `assets/maps/level.bin`) and local helpers in `scratch/`.
+   Group art sources by purpose under `art/` (e.g. `art/title/`). Use lowercase names with dashes.
+   Keep regular files only. Never change generated
+   `build/` files, `.hermretro/`, licence or managed card fields. For `write_file` and `patch` use absolute paths
+   from `projectRoot`.
+2. Get input, movement, one mechanic, failure, retry and a win working early. Use the pieces below
+   selectively. Author controls and game state in C. Scene, event and asset-import tools are for other projects.
+   Prefix file-scope names by purpose, e.g. `uint8_t game_state;` and `static uint8_t music_wait;`.
+   `<gb/gb.h>` already declares `mode()` and `delay()`.
+3. For art, keep PNGs under `assets/`. Run `chromatic_graphics_analyze` without `colorMode`, then
+   `chromatic_graphics_to_c`. Follow the returned `use` instructions. Load a sprite sheet once, then show
+   its frames. Convert again after changing a PNG.
+   For [window HUD attributes](cartridge.md#palettes-and-attributes), call `set_win_tiles` with
+   `VBK_REG = VBK_BANK_1`. Restore `VBK_REG = VBK_BANK_0` before writing tile IDs.
+4. Use only `chromatic_rom_build {}`. Read the first diagnostic's `code` and `suggestedAction`, fix it
+   and rebuild. See `logPath` for truncated diagnostics or compiler details. Changes to `gbdk.json`, `src/`
+   or `assets/` need another build.
+5. Play `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`, step inputs and inspect frames.
+   For a global use `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`.
+   Use frame evidence for bindings. Skip scene predicates, web exports and script debugging.
+## Pieces of C
+
+Small, complete files in this skill's `templates/pieces/`, each doing one job and each built and played by
+hermretro's own tests. Every header says how to use it.
+
+| Piece | Files | What it does |
+| --- | --- | --- |
+| The frame loop and states | `main.c` | title, play, pause and over, a fresh run on every retry |
+| Input | `input.c`, `input.h` | held buttons and presses (edges), once a frame |
+| Movement and collision | `body.c`, `body.h` | fixed-point speed, two-axis collision against tiles |
+| Sprites | `sprites.c`, `sprites.h` | metasprites (multi-tile actors), flipped, unused sprites hidden |
+| Text and numbers | `hud.c`, `hud.h` | a font as tiles on the window layer |
+| Fades | `fade.c`, `fade.h` | every palette to black and back |
+| A map larger than the screen | `scroll.c`, `scroll.h` | a camera over a map up to 255 tiles a side |
+| Banked data and code | `levels.c`, `levels.h`, `far.c`, `far.h` | data and a function in a bank the linker picks, read from anywhere |
+| Saves | `save.c`, `save.h` | battery RAM with a version and a check sum |
+| Sound | `sound.c`, `sound.h`, `tune.c`, `tune.h` | a frame-driven player for the four channels, a tune, two effects |
+| Randomness | `random.c`, `random.h` | numbers seeded from when the player pressed |
+
+
+Read a piece with `skill_view("hermretro:c-game-development", file_path="templates/pieces/body.c")`.
+Write the source and matching header into the game's `src/`. For the complete Glimmer Hedge example see
+[the sample game](pieces.md#the-sample-game). Copy only into a new project.

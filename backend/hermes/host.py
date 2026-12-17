@@ -18,7 +18,7 @@ from pathlib import Path
 from .. import build, game, library, runs
 from ..system import paths, profiles
 from ..toolchain import recorder
-from . import api as hermes_api, chat_state, contracts, results
+from . import api as hermes_api, chat_state, contracts, results, workflow
 
 # try_connect is used by the feature modules as host.try_connect, so a test's patch here reaches them.
 from ..broker import (
@@ -265,6 +265,13 @@ def engine_call(tool: str, args: dict, kwargs: dict, policy: dict | None = None)
         conversation_id=conversation_id,
         project=lambda: chat_project(conversation_id, session_id),
     )
+    if context and not origin["delegated"]:
+        try:
+            kind, bound = _chat_binding(conversation_id, session_id)
+            if kind in ("game", "pending") and bound:
+                context += " " + workflow.context(kind, bound, profile_identity(), resuming=True)
+        except Exception:
+            logger.debug("hermretro: could not restore game guidance", exc_info=True)
     return response, context
 
 

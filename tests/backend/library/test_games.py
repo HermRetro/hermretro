@@ -354,7 +354,7 @@ class GamesRpc(unittest.TestCase):
         for gone in ("studio", "studioPlayerUrl", "studioGameId"):
             self.assertNotIn(gone, payload)
         self.assertNotIn(project.game_id(root), json.dumps(payload))
-        self.assertIn("chromatic_present_game", payload["nextStep"])
+        self.assertNotIn("nextStep", payload)
 
     def test_new_games_default_to_the_plugin_games_folder(self):
         client = FakeBrokerClient({"ok": True, "dispatched": True, "result": {"structuredContent": {"success": True}}})
