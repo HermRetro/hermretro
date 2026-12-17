@@ -189,6 +189,7 @@ class UploadingSkillTest(unittest.TestCase):
         self.assertEqual(found, sorted(found))
         for command in ("git push", "gh repo create", "gh auth login"):
             self.assertNotIn(command, text)
+            self.assertNotIn(command, self.SKILL.read_text())
         self.assertIn("never run a repository command", self.SKILL.read_text().lower().replace("\n", " "))
 
 

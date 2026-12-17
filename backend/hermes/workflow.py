@@ -47,7 +47,10 @@ BUILD_BOUND = (
     "Mode: Build It. Finish the approved scope in docs/game/FIRST-BUILD.md. If missing, recover the approved "
     "list from chat or ask for approval, then save it."
 )
-EDIT_GAME = "Mode: Build It. Discuss ideas freely. For edits make the requested changes only."
+EDIT_GAME = (
+    "Mode: Build It. Discuss ideas freely. Change only what was requested. "
+    "Leave the cover and original scope alone unless asked."
+)
 
 PLAN_START = (
     "Mode: Plan. Stage: brief. Use only hermretro:game-planning and its review guide until approval. Ask unresolved questions with chromatic_plan_ask "
@@ -79,34 +82,52 @@ def stage_guidance(stage: str) -> str:
     )
 
 
-def choices(stages: dict | None) -> str:
-    """Restore accepted creative choices, never an unapproved card or its inline images."""
+def choices(stages: dict | None, root: str | None = None) -> str:
+    """Restore approved decisions, without copying pictures or repeating a saved brief."""
     if not stages or stages["closed"]:
         return ""
     approved = []
     for stage in stages["approved"]:
         card = stages["cards"].get(stage)
-        options = card.get("options") if isinstance(card, dict) else None
-        pick = stages["picked"].get(stage)
-        if isinstance(options, list) and isinstance(pick, int) and 0 <= pick < len(options):
-            option = options[pick]
-            if isinstance(option, dict) and isinstance(option.get("name"), str):
-                approved.append(f"{stage}={json.dumps(option['name'], ensure_ascii=False)}")
-                continue
-        approved.append(stage)
+        card = card if isinstance(card, dict) else {}
+        decision = stage
+        if stage == "brief" and isinstance(card.get("summary"), str):
+            if not root or not Path(root, "docs", "game", "GAME-BRIEF.md").is_file():
+                decision += "=" + json.dumps(card["summary"][:600], ensure_ascii=False)
+        elif stage == "level" and isinstance(card.get("tuning"), list):
+            tuning = [
+                (row["name"][:30], row["value"][:30])
+                for row in card["tuning"][:8]
+                if isinstance(row, dict) and all(isinstance(row.get(k), str) for k in ("name", "value"))
+            ]
+            if tuning:
+                decision += "=" + json.dumps(tuning, ensure_ascii=False, separators=(",", ":"))
+        else:
+            options = card.get("options")
+            pick = stages["picked"].get(stage)
+            if isinstance(options, list) and type(pick) is int and 0 <= pick < len(options):
+                option = options[pick]
+                if isinstance(option, dict) and isinstance(option.get("name"), str):
+                    decision += f"={json.dumps(option['name'][:40], ensure_ascii=False)} (option {pick + 1})"
+        approved.append(decision)
     return " Approved: " + ", ".join(approved) + "." if approved else ""
 
 
-def context(kind: str, bound: dict, profile: str, first: bool = False) -> str:
-    """Render current state without consuming a reply. Also used on mid-turn compaction."""
+def context(kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False) -> str:
+    """A normal turn answers the previous hold. A mid-turn restore must preserve it."""
     stages = plan_stages.own(bound, profile)
     current = plan_stages.open_stage(stages)
+    wait = None
+    if resuming and stages and stages["held"] and current:
+        wait = f"Mode: Plan. Stage: {current}. End your turn and wait for the user to respond."
     if kind == "pending":
         engine = bindings.new_game_kind(bound)
         name = bound.get("name")
         called = f' called "{name}"' if name else ""
         intro = f"[hermretro] New game{called}. Engine: {ENGINE[engine]}. "
         if bound.get("plan") and stages:
+            if wait:
+                return intro + wait + choices(stages)
             if current == "brief":
                 return intro + PLAN_START
             start = PLAN_PROJECT + (stage_guidance(current) if current else PLAN_BUILD)
@@ -122,9 +143,9 @@ def context(kind: str, bound: dict, profile: str, first: bool = False) -> str:
     title = bound.get("title") or Path(root or "").name
     engine = "gbdk" if root and project.written_in_c(Path(root)) else "gbstudio"
     if current:
-        guidance = stage_guidance(current) + choices(stages)
+        guidance = (wait or stage_guidance(current)) + choices(stages, root)
     elif stages and stages["finishedAt"] and not stages["closed"] and not plan_stages.delivered(bound, stages):
-        guidance = PLAN_BUILD + choices(stages)
+        guidance = PLAN_BUILD + choices(stages, root)
     else:
         guidance = _game_guidance(bound, root, first)
     return (

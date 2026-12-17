@@ -269,7 +269,7 @@ def engine_call(tool: str, args: dict, kwargs: dict, policy: dict | None = None)
         try:
             kind, bound = _chat_binding(conversation_id, session_id)
             if kind in ("game", "pending") and bound:
-                context += " " + workflow.context(kind, bound, profile_identity())
+                context += " " + workflow.context(kind, bound, profile_identity(), resuming=True)
         except Exception:
             logger.debug("hermretro: could not restore game guidance", exc_info=True)
     return response, context

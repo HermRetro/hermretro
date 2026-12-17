@@ -107,7 +107,7 @@ class Binding(unittest.TestCase):
             plan_stages.approve(self.registry, session, "brief", shown["review"], rest=True)
             self.registry.present(str(self.root))
             delivered = contributions_hooks.build_context(session_id="st-reopened")["context"]
-            self.assertIn("make the requested changes", delivered)
+            self.assertIn("Change only what was requested", delivered)
             self.assertNotIn("brief", delivered)
 
     def test_edit_does_not_treat_an_imported_games_notes_as_a_new_game_brief(self):
@@ -123,7 +123,7 @@ class Binding(unittest.TestCase):
             mock.patch.object(hermes_host, "profile_identity", return_value=PROFILE),
         ):
             context = contributions_hooks.build_context(session_id="st-edit")["context"]
-        self.assertIn("make the requested changes", context)
+        self.assertIn("Change only what was requested", context)
         self.assertNotIn("brief", context)
 
     def test_a_game_that_already_has_a_conversation_is_never_claimed(self):

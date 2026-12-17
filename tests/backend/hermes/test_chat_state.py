@@ -81,8 +81,8 @@ class ChatState(unittest.TestCase):
     def test_compaction_recovers_the_current_stage_and_picked_name_without_consuming_a_review(self):
         plan = {
             "approved": ["brief", "style"],
-            "cards": {"style": {"options": [{"name": "Dusk", "image": "large"}]}},
-            "picked": {"style": 0},
+            "cards": {"style": {"options": [{"name": "Dusk"}, {"name": "Dusk", "image": "large"}]}},
+            "picked": {"style": 1},
             "held": True,
             "shown": "art",
             "profile": "p",
@@ -96,7 +96,9 @@ class ChatState(unittest.TestCase):
             chat_state.compacted(session_id="s1", kind="summarize")
             _, note = host.engine_call("emulator_observe", {}, {"session_id": "s1", "conversation_id": "c1"})
         self.assertIn("Stage: art", note)
-        self.assertIn('style="Dusk"', note)
+        self.assertIn('style="Dusk" (option 2)', note)
+        self.assertIn("wait for the user", note)
+        self.assertNotIn("chromatic_plan_review", note)
         self.assertNotIn("large", note)
         self.assertTrue(plan["held"])
         self.assertEqual(plan["shown"], "art")

@@ -385,9 +385,12 @@ class BuildReport(unittest.TestCase):
     def test_delivery_skill_names_the_report_and_evidence_exception(self):
         self.assertIn("hermretro:game-delivery", workflow.SYSTEM_PROMPT_SECTION)
         guide = (Path(__file__).resolve().parents[3] / "skills/game-delivery/SKILL.md").read_text()
-        steps = ["chromatic_game_info", "chromatic_present_game", "chromatic_build_report"]
+        steps = ["Playtest the latest ROM", "chromatic_game_info", "chromatic_present_game", "chromatic_build_report"]
         positions = [guide.index(name) for name in steps]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("report first", guide)
         self.assertIn("same ROM", guide)
         self.assertIn("starter README", guide)
+        self.assertIn("stop without presenting", guide)
+        self.assertIn("different exact `untested` line or check ID", guide)
+        self.assertIn("Keep existing cover art, approved scope", guide)

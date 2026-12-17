@@ -48,11 +48,11 @@ class OneWorkflow(unittest.TestCase):
         for rule in (
             "one nearby regression risk",
             "new games and mechanic changes",
-            "open F1",
-            "Tune difficulty",
+            "Prove completion only on request or for an open F1",
+            "Tune difficulty only on request",
             "honor open checks",
         ):
-            self.assertIn(rule, guide)
+            self.assertIn(rule, guide.replace("\n", " "))
 
     def test_ordinary_builds_preserve_evidence_without_repeating_instructions(self):
         for player in ({"ready": True}, {"ready": False, "error": "export failed"}, None):
@@ -83,6 +83,45 @@ class OneWorkflow(unittest.TestCase):
         self.assertLess(context.index("chromatic_plan_ask"), context.index("show the brief with chromatic_plan_review"))
         self.assertIn("Create no project until they approve the brief", context)
         self.assertNotIn(workflow.BUILD_THE_LIST, context)
+
+    def test_only_a_mid_turn_restore_waits_for_a_held_brief_or_questions(self):
+        for hold in ({"shown": "brief"}, {"questions": ["Which world?"]}):
+            bound = {"plan": True, "stages": {"approved": [], "held": True, **hold}}
+            note = workflow.context("pending", bound, "p", resuming=True)
+            self.assertIn("wait for the user", note)
+            self.assertNotIn("chromatic_plan_", note)
+            with mock.patch.object(plan_stages, "answered") as answered:
+                reply = self.context("pending", bound, first=False)
+            answered.assert_called_once()
+            self.assertIn(workflow.PLAN_START, reply)
+
+    def test_approved_brief_crosses_creation_until_the_document_exists(self):
+        card = {"summary": "Reach the moon.\n" + "x" * 800, "details": [{"text": "not included"}]}
+        bound = {"plan": True, "stages": {"approved": ["brief"], "cards": {"brief": card}}}
+        with tempfile.TemporaryDirectory() as folder:
+            for kind in ("pending", "game"):
+                if kind == "game":
+                    bound["projectRoot"] = folder
+                note = workflow.context(kind, bound, "p", resuming=True)
+                self.assertIn("Reach the moon.\\n", note)
+                self.assertNotIn("x" * 600, note)
+                self.assertNotIn("not included", note)
+            docs = Path(folder, "docs", "game")
+            docs.mkdir(parents=True)
+            (docs / "GAME-BRIEF.md").touch()
+            self.assertNotIn("Reach the moon", workflow.context("game", bound, "p"))
+
+    def test_tuning_is_restored_only_after_approval(self):
+        stages = {
+            "approved": list(plan_stages.STAGES[:5]),
+            "cards": {"level": {"tuning": [{"name": "speed", "value": "2 px"}, {"name": "timer", "value": "45s"}]}},
+        }
+        bound = {"stages": stages}
+        self.assertNotIn("2 px", workflow.context("game", bound, "p"))
+        stages["approved"].append("level")
+        note = workflow.context("game", bound, "p", resuming=True)
+        self.assertIn('["speed","2 px"]', note)
+        self.assertIn('["timer","45s"]', note)
 
     def test_build_it_agrees_scope_in_chat_before_creating_anything(self):
         first = self.context("pending", {"name": "Robin", "plan": False})
