@@ -1,10 +1,12 @@
 # Build, play, fix, and retest
 
 Batch known inputs in `chromatic_emulator_step`. Set `sample:true` at key points and inspect the final
-frame. The emulator pauses between calls. Recover a missing image with `chromatic_emulator_observe`
-without repeating input. For nonvisual checks use `includeImages:false` and verify the expected state.
+frame. The emulator pauses between calls. Never repeat input to recover images. Use
+`chromatic_emulator_observe` for the current frame and `chromatic_emulator_review` for earlier
+samples retained in a recording. For nonvisual checks use `includeImages:false` and verify the expected state.
 
-Web previews, scene predicates, source debug, `until` and `watch` are GB Studio only. For C use
+Web previews and scene predicates are GB Studio only. Check for GB Studio source mode before using
+`debug`, `until` or `watch`. For C use
 `chromatic_emulator_inspect` with [symbols](../../c-game-development/references/playing-and-faults.md).
 
 ## When browser play is unavailable

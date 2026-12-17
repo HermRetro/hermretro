@@ -462,7 +462,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Play exact frames and observe the result",
       description:
-        "Play one input or a sequence and sample emulator frames. Use buttons with frames or batch up to 64 inputs, 3,600 frames and 8 samples. Buttons persist between calls while time pauses. Use [] to release before pressing again. Samples the last frame by default. Use sample:true at key inputs or sampleCount for intervals. Skip images only for nonvisual checks. For GB Studio add debug for final state, until to stop on a condition or watch for changes. Never repeat confirmed input to recover an image. Use emulator_observe without advancing. After recording stop, boot again or continue with emulator_replay using recordingPath and branchId.",
+        "Play one input or a sequence and sample emulator frames. Use buttons with frames or batch up to 64 inputs, 3,600 frames and 8 samples. Buttons persist between calls while time pauses. Use [] to release before pressing again. Samples the last frame by default. Use sample:true at key inputs or sampleCount for intervals. Skip images only for nonvisual checks. In GB Studio source mode use debug for final state, until for stopping or watch for changes. Never repeat confirmed input to recover an image. Use emulator_observe for the current frame or emulator_review for earlier recorded samples. After recording stop, boot again or continue with emulator_replay using recordingPath and branchId.",
       inputSchema: emulatorSchemas.emulatorStep,
       annotations: changeSession,
     },
