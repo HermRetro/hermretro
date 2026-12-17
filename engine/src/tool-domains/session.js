@@ -25,8 +25,7 @@ export function registerSessionTools(server, context) {
     "session_status",
     {
       title: "Inspect native game session",
-      description:
-        "Report explicit project selection, authorized workspace identity, selection generation, and active emulator state without authorizing or modifying files.",
+      description: "Check project selection, workspace, generation and emulator activity.",
       inputSchema: z.object({ includeIndexStats: z.boolean().optional() }).strict(),
       annotations: readOnly,
     },
@@ -57,7 +56,7 @@ export function registerSessionTools(server, context) {
     {
       title: "Discover native game project",
       description:
-        "Inspect the explicitly selected native game project, or discover a supplied path inside the already authorized workspace without changing selection.",
+        "Inspect a project without selecting it. Use the current selection or a path inside the authorized workspace.",
       inputSchema: z.object({ projectPath: boundedPath.optional() }).strict(),
       annotations: readOnly,
     },
@@ -84,7 +83,7 @@ export function registerSessionTools(server, context) {
     {
       title: "Create an editable native game project",
       description:
-        "Create an editable project from a bundled template, which is never modified: starter, a GB Studio game, or c, a game written in C (gbdk.json and src/main.c) that rom_build compiles. With no workspace configured, use an absolute new destination under an existing canonical parent; otherwise stay within the workspace. Select only when requested.",
+        "Create a GB Studio starter or a GBDK C game from a template. Choose starter or c (gbdk.json and src/main.c). Use a new path within the workspace, or an absolute path under an existing canonical parent if unconfigured. Select only when requested.",
       inputSchema: z
         .object({
           name: utf16Max(z.string().trim().min(1), 200),
@@ -106,7 +105,7 @@ export function registerSessionTools(server, context) {
     {
       title: "Create a blank game project",
       description:
-        "Create a new editable project with one empty Start scene and original minimal resources, without sample quests, actors or triggers. Configure its native game type and color mode; defaults are TOPDOWN and color. The destination must be new: use an absolute path under an existing parent when no workspace is configured, otherwise stay within the authorized workspace. Select only when requested. No compiler or emulator is required.",
+        "Create a blank GB Studio project with one empty Start scene. Defaults to TOPDOWN and color. Use a new path within the workspace, or an absolute path under an existing parent if unconfigured. Select only when requested.",
       inputSchema: z
         .object({
           name: utf16Max(z.string().trim().min(1), 200),
@@ -131,8 +130,7 @@ export function registerSessionTools(server, context) {
     "project_inspect",
     {
       title: "Inspect native game project",
-      description:
-        "Read the selected native game project's metadata, settings, format, and project health without changing files.",
+      description: "Read project metadata, settings, format and health.",
       inputSchema: emptyInput,
       annotations: readOnly,
     },
@@ -148,7 +146,7 @@ export function registerSessionTools(server, context) {
     {
       title: "Find and inventory project resources",
       description:
-        "Find scenes, actors, assets and other resources by name or stable ID, or list them with standard detail (up to 50 per page by default). Narrow by resource type; use nextCursor with the same filters for another page.",
+        "Find scenes, actors and assets by name, ID or resource type. By default list up to 50 per page. Reuse filters with nextCursor.",
       inputSchema: z
         .object({
           sceneId: identifier.optional(),
@@ -196,7 +194,7 @@ export function registerSessionTools(server, context) {
     {
       title: "Strongly refresh indexed project state",
       description:
-        "Perform an explicitly requested authoritative authored-project verification and publish fresh indexed revision, semantic generation, and bounded telemetry without modifying project files.",
+        "Verify the project and refresh the index on explicit request. Returns revision, semantic generation and bounded telemetry without editing files.",
       inputSchema: z.object({ mode: z.literal("strong") }).strict(),
       annotations: readOnly,
     },

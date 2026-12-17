@@ -38,7 +38,7 @@ MAX_CHANGES_CHARS = 300
 PUBLISH_TOOL = {
     "name": NAME,
     "description": (
-        f"Share this chat's game. Load {SKILL} first. Use preview for offline folder/ZIP export or check for GitHub. "
+        f"Export a local copy or publish this game on GitHub. Load {SKILL} first. Use preview for offline folder/ZIP export or check for GitHub. "
         "Source includes the current ROM when available. Game only requires a current ROM. "
         "Show the reviewed files, warnings and destination. After confirmation call export or push with just the "
         "review returned by preview or check. Push creates a missing public repository only after approval."

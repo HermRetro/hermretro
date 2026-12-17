@@ -64,22 +64,15 @@ EXPECT = {
 PLAYTEST_TOOL = {
     "name": "chromatic_playtest",
     "description": (
-        "Run the game's test plan (docs/game/TEST-PLAN.md) on its ROM as it is now. Each check can be bound to a "
-        "recorded attempt that shows it passing: action 'bind' with check, the recording (its recordingPath or "
-        "session id, from a fresh boot with recording:{}), toActionIndex (the recordingSpan's toActionIndex of the "
-        "step where the check passed; required while the recording is still being made) and expect: frames 'match' "
-        "(the default: every frame as recorded) or, in a GB Studio game, a scene and variable values where the inputs "
-        "end (read in source debug mode, so frames may change). To bind several checks one recording passed, give "
-        "bindings instead of check and its fields: one item per check with its own branchId and toActionIndex (the "
-        "recordingSpan's of the step where it passed) and expect, all bound at once or none. F1 binds a whole run stopped with outcome "
-        "passed. Binding again replaces the check's binding and its result. Action 'run' (the default) replays every "
-        "bound check whose recording is in the game (unrecorded names the others, their results kept) with "
-        "chromatic_emulator_replay and answers passed, sampled (frames matched where the recording "
-        "kept them), failed or error (it could not be judged) for each, with the first differing frame, the state "
-        "it ended in and the saved images; F1's replay is recorded and finished in the same call, and finishRun "
-        "names it when it passed or failed. Run it after every rebuild instead of replaying by hand; "
-        "chromatic_build_report holds its checks to the last results on this ROM. A run ends the emulator session "
-        "(endedSession names it) and leaves the last replay's open; it never touches a device."
+        "Bind or replay recorded checks from docs/game/TEST-PLAN.md. Run after each rebuild. Default run "
+        "replays bound checks with local recordings, keeps other results (unrecorded), ends the emulator "
+        "session and leaves the last replay open. Results are passed, sampled (only retained frames "
+        "matched), failed or error (could not judge). Use these results in chromatic_build_report. F1 replay "
+        "returns finishRun on pass or failure. To bind, record from fresh boot with recording:{}. Supply "
+        "check and recording plus the passing step's recordingSpan.toActionIndex (required while recording). "
+        "Expect matching frames by default or GB Studio source scene and variables. Use bindings to bind "
+        "multiple checks atomically from one recording with individual branchId, toActionIndex and expect. "
+        "F1 needs a whole run stopped as passed. Rebinding replaces prior binding and result."
     ),
     "parameters": {
         "type": "object",

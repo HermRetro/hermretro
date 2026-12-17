@@ -60,21 +60,14 @@ def _report_list(key: str, limit: int, item_description: str, description: str) 
 BUILD_REPORT_TOOL = {
     "name": "chromatic_build_report",
     "description": (
-        "Report what this turn did to the game, for the hermretro Build page. Skip open planning and review stages. "
-        "On delivery call once after chromatic_rom_build, your own playtest and chromatic_present_game. "
-        "If presentation needs evidence for a replay error or a passing finishRun for unbound F1, report first "
-        "and present the same ROM afterwards. Never call it in a subagent. The page draws the title, summary, "
-        "changes (with the images they made or edited), tested and untested checks, notes and suggestions as a "
-        "build card, so the written reply after it should be one or two short sentences (for example a "
-        "question about a note, when someone will answer it), not a recap. When the game has a test plan "
-        "(docs/game/TEST-PLAN.md), report every open check on this ROM. Bound results must agree with "
-        "chromatic_playtest. A replay it could not judge needs evidence to pass. Include finishRun for a "
-        "passed or failed F1. Only add F1 to a plan for requested completion proof. Delivery requires the "
-        "latest build with all bound checks and any planned F1 passed (unfinished says why a turn "
-        "ends before that; the card then shows it unfinished). Reads the test plan and the recordings, keeps in the "
-        "game's playtest state the checks it took on their own evidence (for chromatic_present_game) and an accepted "
-        "report's finishRun (its recording is kept), and writes nothing else; the page reads the card from its "
-        "answer. Never touches a device."
+        "Report changes and test results on the Build page. Skip open planning and review stages. Never call "
+        "from a subagent. On delivery call once after chromatic_rom_build, playtesting and "
+        "chromatic_present_game. For replay error evidence or a passing finishRun for unbound F1, report "
+        "first and present the same ROM afterwards. Report every open check on this build. Match "
+        "chromatic_playtest results. Passing an unjudgeable replay needs recording evidence. Include "
+        "finishRun for passed or failed F1. Add F1 only for requested proof. All bound checks and planned F1 "
+        "must pass for delivery. If blocked, explain why in summary and use unfinished only when required. "
+        "Accepted evidence and finishRun persist. Reply in one or two short sentences."
     ),
     "parameters": {
         "type": "object",

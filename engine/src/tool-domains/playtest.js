@@ -206,7 +206,7 @@ export function registerPlaytestTools(server, context) {
     "emulator_review",
     {
       title: "Review committed recorded inputs and sampled frames",
-      description: `Review a recorded input interval (fromActionIndex,toActionIndex] using the recordingSpan returned by emulator_step. Returns verified retained samples, known physical input-delivery records, pins, missing endpoints and sampling gaps; never captures or advances play. Empty intervals and post-close reads are supported. Maximum 3,600 native frames, 4,096 actions, ${MAX_EMULATOR_REVIEW_IMAGES} images and 2 MiB metadata. Integrity does not establish a gameplay outcome.`,
+      description: `Review retained samples from a recorded input interval. Use emulator_step's recordingSpan (fromActionIndex,toActionIndex]. Returns verified retained samples, known physical input-delivery records, pins, missing endpoints and sampling gaps; never captures or advances play. Empty intervals and post-close reads are supported. Maximum 3,600 native frames, 4,096 actions, ${MAX_EMULATOR_REVIEW_IMAGES} images and 2 MiB metadata. Integrity does not establish a gameplay outcome.`,
       inputSchema: recordingReviewToolSchema,
       annotations: readOnly,
     },
@@ -275,7 +275,7 @@ export function registerPlaytestTools(server, context) {
     {
       title: "Save or branch from an opaque checkpoint",
       description:
-        "Save a paused, neutral, sampled state or restore it into the same ROM and runtime: the exact ROM, or a rebuild of the unchanged project. Saving needs an active recording (emulator_run with recording:{}, not yet stopped) and a sampled neutral frame: no held buttons, and the last emulator_step ended with buttons:[] for at least one frame, such as a final input {buttons:[],frames:1}. Restoring preserves the original attempt and starts a new recorded branch; incompatible or stale states fail before loading.",
+        "Save or restore a paused emulator checkpoint. Requires the same runtime and ROM or an unchanged project rebuild. Saving needs an active recording (emulator_run with recording:{}, not yet stopped) and a sampled neutral frame: no held buttons, and the last emulator_step ended with buttons:[] for at least one frame, such as a final input {buttons:[],frames:1}. Restoring preserves the original attempt and starts a new recorded branch; incompatible or stale states fail before loading.",
       inputSchema: z
         .object({
           action: z.enum(["save", "restore"]),
@@ -314,7 +314,7 @@ export function registerPlaytestTools(server, context) {
     {
       title: "Inspect, finish, archive or retrieve a recorded attempt",
       description:
-        "Inspect/export history, stop the active recording, or archive/retrieve/restore it. stop finalizes the recording and ends its session: steps, input and checkpoints are refused until emulator_run boots again (restart:true, or recording:{} to record), and emulator_replay with the recordingPath and branchId stop returns continues from where it ended (it reached the end when replay.replayedActions equals replay.source.actionCount). access_diagnostic takes only action; without a worker, lease, recording read or process probe, it cannot prove liveness or authorize recovery. Maintenance requires closed transports and exclusive client access. Archive moves unchanged bytes in the project, preserves original-path mapping and releases admission reservation, not disk space. Retrieval verifies provenance without an emulator; restore reinstates quota.",
+        "Manage emulator recordings, history, exports and archives. stop finalizes the recording and ends its session: steps, input and checkpoints are refused until emulator_run boots again (restart:true, or recording:{} to record), and emulator_replay with the recordingPath and branchId stop returns continues from where it ended (it reached the end when replay.replayedActions equals replay.source.actionCount). access_diagnostic takes only action; without a worker, lease, recording read or process probe, it cannot prove liveness or authorize recovery. Maintenance requires closed transports and exclusive client access. Archive moves unchanged bytes in the project, preserves original-path mapping and releases admission reservation, not disk space. Retrieval verifies provenance without an emulator; restore reinstates quota.",
       inputSchema: z
         .object({
           action: z.enum(["status", "export", "stop", "archive", "retrieve", "restore", "access_diagnostic"]),
@@ -408,7 +408,7 @@ export function registerPlaytestTools(server, context) {
     "emulator_clip",
     {
       title: "Extract a supporting playtest clip",
-      description: `Extract a GIF from genuine retained recorded frames without reopening or advancing a ROM. Restore maintenance-archived recordings first with emulator_recording. Both forms select at most maxFrames frame occurrences (${MAX_EMULATOR_CLIP_FRAMES} by default and at most). One interval (startFrame/endFrame; by default from the end of the recorded boot, or the last retained frame if earlier, to the last retained frame; pass an earlier startFrame for boot samples) is evenly downsampled to maxFrames when longer; montage cuts require exact retained endpoints, are never downsampled, and a montage over maxFrames occurrences or ${MAX_EMULATOR_MONTAGE_SECONDS} seconds of total native game time is refused. Sparse samples are held, never interpolated; output never overwrites files. Returns the GIF's source frame range, source and encoded frame counts, duration and digest; a montage also maps each cut's samples to output time, with the gaps where a sample is held.`,
+      description: `Make a GIF from retained frames without running the ROM. Restore maintenance-archived recordings first with emulator_recording. Both forms select at most maxFrames frame occurrences (${MAX_EMULATOR_CLIP_FRAMES} by default and at most). One interval (startFrame/endFrame; by default from the end of the recorded boot, or the last retained frame if earlier, to the last retained frame; pass an earlier startFrame for boot samples) is evenly downsampled to maxFrames when longer; montage cuts require exact retained endpoints, are never downsampled, and a montage over maxFrames occurrences or ${MAX_EMULATOR_MONTAGE_SECONDS} seconds of total native game time is refused. Sparse samples are held, never interpolated; output never overwrites files. Returns the GIF's source frame range, source and encoded frame counts, duration and digest; a montage also maps each cut's samples to output time, with the gaps where a sample is held.`,
       inputSchema: z
         .object({
           outputPath: boundedPath.describe(
@@ -461,7 +461,7 @@ export function registerPlaytestTools(server, context) {
     {
       title: "Inspect authenticated author state",
       description:
-        "Read the current scene, variable values, live state and authored collision tiles and references while paused. live reports the player (and named actors) tile and pixel position, direction, moving and moveSpeed (scripted moves and top-down walking; a platformer player reports platform state and velocities in pixels per frame instead), withheld while sceneLoading; ui: overlayOpen, dialogue (none, drawing, waiting, menu or unknown) and the buttons the script that owns input accepts next; scripts: running count and whether the VM is locked. To read it after playing, pass debug to emulator_step instead. Works on a ROM rom_build built in this session (it captures debug artifacts by default) once emulator_run starts it. Rejects stale source/artifacts or different ROM bytes; unavailable in ROM-only mode.",
+        "Inspect live GB Studio scene, actors, dialogue, variables and collisions. While paused, live reports tile/pixel positions, directions and movement (platform state and velocities for platformers) except during sceneLoading. ui shows overlay, dialogue and accepted buttons. scripts shows running count and VM lock. For state after input use emulator_step with debug. Requires emulator_run on this session's exact rom_build ROM and current source artifacts.",
       inputSchema: sourceDebugQuerySchema,
       annotations: readOnly,
     },

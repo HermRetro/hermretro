@@ -115,7 +115,7 @@ export function registerBuildTools(server, context) {
     {
       title: "Build an actual Game Boy ROM",
       description:
-        "Build the selected game: a GB Studio project with the official CLI, or a game written in C (gbdk.json) with GBDK, compiling every .c and .s under its src/ (its assets/ for any file a source includes) into build/game.gbc with its symbols beside it; or compile one standalone C file with sourcePath. Supply only one input path. A C build whose linker-placed code, data or variables overfill a ROM bank or work RAM, or that gives a variable an address in or reaching into the stack's 18 bytes below 0xE000, fails, replacing nothing, and its diagnostics name the cause, the compiler's warnings among them. A GB Studio build also captures the debug artifacts emulator_run uses for source debugging, so emulator_debug works on the ROM it returns; pass the returned outputPath to rom_inspect or emulator_run.",
+        "Compile a GB Studio or GBDK project into a ROM. For standalone C give only sourcePath. GBDK builds all .c and .s under src/ with assets/ includes and writes symbols beside the ROM. Bank, RAM or stack overlap fails without replacing outputs. Check diagnostics and warnings. GB Studio builds capture source debug artifacts. Pass outputPath to rom_inspect or emulator_run.",
       inputSchema: z
         .object({
           projectPath: boundedPath
@@ -168,7 +168,7 @@ export function registerBuildTools(server, context) {
     {
       title: "Inspect a real cartridge ROM",
       description:
-        "Inspect a .gb or .gbc file, including standalone ROMs inside an authorized workspace; no native game project is required when GB_STUDIO_WORKSPACE_ROOT is configured. Read its exact size and SHA-256, cartridge header, title, color support, mapper, ROM/RAM capacities, Nintendo logo, checksums, and validation status. Use the returned path, sizeBytes, and sha256 to bind Chromatic play or flash to this exact ROM.",
+        "Inspect a ROM's header, size and SHA-256 before testing or hardware use. Standalone .gb or .gbc files must be in an authorized workspace (GB_STUDIO_WORKSPACE_ROOT). Read its exact size and SHA-256, cartridge header, title, color support, mapper, ROM/RAM capacities, Nintendo logo, checksums, and validation status. Use the returned path, sizeBytes, and sha256 to bind Chromatic play or flash to this exact ROM.",
       inputSchema: z
         .object({
           romPath: boundedPath.describe(
@@ -185,7 +185,7 @@ export function registerBuildTools(server, context) {
     {
       title: "Prepare missing game tools",
       description:
-        "Prepare compiler or local emulator dependencies using the installed plugin's managed setup. Use for an authorized build/play request when toolchain_doctor reports missing dependencies. Does not install or register plugins, install device drivers, or activate hardware. Reuses setup-owned components and preserves configured roots and installer locks. Inspect an incomplete result; never blindly retry a refusal. After success continue the original build/preview in this session.",
+        "Prepare missing compiler or emulator dependencies for an authorized task. Use for an authorized build/play request when toolchain_doctor reports missing dependencies. Does not install or register plugins, install device drivers, or activate hardware. Reuses setup-owned components and preserves configured roots and installer locks. Inspect an incomplete result; never blindly retry a refusal. After success continue the original build/preview in this session.",
       inputSchema: z
         .object({
           components: z
@@ -207,7 +207,7 @@ export function registerBuildTools(server, context) {
     {
       title: "Check local game tooling",
       description:
-        "Passively inspect compatible dependency metadata and task readiness for the bound runtime/toolchain. Optional named probes explicitly execute CLI --version, GBDK -v, or isolated emulator imports; no ROM is loaded and metadata readiness is separate from probe health.",
+        "Check toolchain readiness without running probes by default. Optional named probes explicitly execute CLI --version, GBDK -v, or isolated emulator imports; no ROM is loaded and metadata readiness is separate from probe health.",
       inputSchema: z
         .object({
           tasks: z

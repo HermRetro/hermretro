@@ -35,10 +35,8 @@ _PLAN = {
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
     "description": (
-        "Ask the user the questions their idea leaves open, in a Plan first game. The Build page shows them one at a "
-        "time, each with a box the user types into, and sends every answer back in one message; the tools that change "
-        "the game wait until then, so end your turn after this call. Ask only what the idea and the earlier answers "
-        "do not settle, as open questions with no list of choices."
+        "Ask open questions about unresolved details in Plan. Skip choices and anything already settled. End "
+        "your turn after this call. The Build page returns all answers together before editing resumes."
     ),
     "parameters": {
         "type": "object",
@@ -75,11 +73,10 @@ _OPTION = {
 PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
-        "Hand the current review stage of a Plan first game to the user. The Build page shows the stage from this "
-        "call's arguments and asks them to approve it; the tools that change the game wait until they answer, so end "
-        "your turn after this call. brief takes brief; style, title and cover take options (three for the user "
-        "to pick from); levels takes options (one per other level, none when there is none); level takes tuning; art takes nothing (the page "
-        "lists the project's assets)."
+        "Show the current Plan stage for user approval. End your turn after this call. Use brief "
+        "for brief, three options for style, title or cover, one option per other level for levels (none if "
+        "no others), tuning for level and no payload for art. Wait for the user's decision on the Build "
+        "page."
     ),
     "parameters": {
         "type": "object",
@@ -161,10 +158,7 @@ PLAN_REVIEW_TOOL = {
 
 PLAN_PROGRESS_TOOL = {
     "name": "chromatic_plan_progress",
-    "description": (
-        "List what is left to build in a Plan first game once every stage is approved, and how far each task is. "
-        "The Build page shows the list while you work. Call it when the build starts and again as each task is done."
-    ),
+    "description": "Track tasks after all Plan stages are approved. Update at build start and as tasks finish.",
     "parameters": {
         "type": "object",
         "properties": {

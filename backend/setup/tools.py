@@ -14,7 +14,7 @@ logger = host.logger
 DEVICE_CLI_TOOL = {
     "name": "chromatic_studio_device_cli",
     "description": (
-        "Check or install ModRetro's official Chromatic CLI for this computer. hermretro does not ship it: "
+        "Check or install the official ModRetro Chromatic CLI. hermretro does not ship it: "
         "'install' downloads it from ModRetro's own npm package, verifies it against pinned SHA-256 digests and "
         "places it in hermretro's folder in the Hermes home. It is needed only for hardware features (device "
         "discovery, streaming, capture, cartridge flashing); creating, building and playtesting games never use it. "

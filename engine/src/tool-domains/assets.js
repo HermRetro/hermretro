@@ -13,7 +13,7 @@ export function registerAssetTools(server, context) {
     {
       title: "Import an image or audio asset",
       description:
-        "Register project-local PNGs, music and sound effects as native assets: one with assetPath and kind, or up to 32 in assets (all or none). Music is a hUGETracker .uge or a four-channel .mod; a sound is a .wav (up to about 3.6 s) or a Game Boy .vgm/.vgz. The tool checks an audio file, writes its sidecar with an ID that stays the same, and returns a playEvent (EVENT_MUSIC_PLAY or EVENT_SOUND_PLAY_EFFECT) to add to a script; to write music from notes, use music_compose. Sprite profiles: static 16x16, directional 48x16, directional_animated 96x16, metasprite (a row of frameWidth x frameHeight frames, e.g. 32x32, built from 8x16 tiles), template. sprite.paletteIndex picks the scene sprite palette slot (0-7) for every tile. Generated profiles need the project's 8x16 sprite mode. A metasprite's collision box covers its whole frame; TOPDOWN sprites (sprite.sceneType, default the project's default scene type) on a 16 px top-down grid get a 16x16 box from the 16-pixel profiles. Each result includes the graphics analysis (status, tile budget as GB Studio compiles it, violations). replace:true with sourcePath overwrites an imported background or sprite PNG with one of the same size and keeps its ID and record, so nothing is repointed; art of another size goes to a new assetPath. native_metadata imports a complete sprite PNG/JSON pair: requires sourcePath, sprite.metadataPath, sourceSha256, metadataSha256 and a fresh whole-project expectedRevision. It creates only new outputs, supports dryRun, and returns the complete deterministic ID map with detail:'full'. Source paths stay inside the selected project. Actor rebinding is a separate guarded operation; do not replay an uncertain import.",
+        "Import GB Studio PNGs, music or sounds from the project. Give assetPath and kind or up to 32 assets atomically. Audio (.uge, four-channel .mod, .wav up to ~3.6 s, Game Boy .vgm/.vgz) gets a stable ID, sidecar and playEvent. Use music_compose for notes. Generated sprites require 8x16 mode. Use static 16x16, directional 48x16, directional_animated 96x16, metasprite (row of frames using 8x16 tiles) or template. paletteIndex sets slot 0–7 for all tiles. Metasprite collision covers the frame. TOPDOWN on a 16 px grid gives 16-pixel profiles a 16x16 box. Check graphics analysis. replace:true with sourcePath overwrites a same-size image preserving ID and record. For other sizes use a new assetPath. native_metadata creates a new PNG/JSON pair only. Requires sourcePath, sprite.metadataPath, sourceSha256, metadataSha256 and fresh project expectedRevision. Supports dryRun and full detail ID map. Guard actor rebinding separately. Never replay an uncertain import.",
       inputSchema: assetSchemas.assetImport,
       annotations: updateExisting,
     },
@@ -30,7 +30,7 @@ export function registerAssetTools(server, context) {
     {
       title: "Inspect an asset",
       description:
-        "Read a native background, sprite, song or sound and its sidecar metadata. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
+        "Inspect a background, sprite, song or sound and its sidecar. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
       inputSchema: assetSchemas.assetInspect,
       annotations: readOnly,
     },
@@ -41,7 +41,7 @@ export function registerAssetTools(server, context) {
     {
       title: "Write a song",
       description:
-        "Write an original song from note lists as a hUGETracker .uge under assets/music and register it with an ID that stays the same; returns the ID, the loop length and a playEvent (EVENT_MUSIC_PLAY) to add to a script. Give sections and an order, or bundled for a ready track. Channels: pulse1 (melody), pulse2 (harmony), wave (bass) and noise (drums). Each channel is a list of rows; a note rings until the next note or rest. Example section: {name:'A', pulse1:'C5:2 E5:2 G5:4 . -:3', wave:'C3:4 G2:4', noise:'kick:2 hat:2 snare:2 hat:2'}. Songs loop.",
+        "Compose and register a hUGETracker .uge song from notes or a bundled track. Returns its stable ID, loop length and EVENT_MUSIC_PLAY playEvent. Give sections and an order, or bundled for a ready track. Channels: pulse1 (melody), pulse2 (harmony), wave (bass) and noise (drums). Each channel is a list of rows; a note rings until the next note or rest. Example section: {name:'A', pulse1:'C5:2 E5:2 G5:4 . -:3', wave:'C3:4 G2:4', noise:'kick:2 hat:2 snare:2 hat:2'}. Songs loop.",
       inputSchema: assetSchemas.musicCompose,
       annotations: updateExisting,
     },
@@ -56,7 +56,7 @@ export function registerAssetTools(server, context) {
     {
       title: "Update image asset",
       description:
-        "Update native sidecar properties, or initialize replacement background palette assignments with copyTileColorsFrom and expectedRevision. Palette transfer preserves existing UI cells, requires equal dimensions, and supports dryRun.",
+        "Edit asset metadata or copy background palette assignments. For transfers use copyTileColorsFrom and expectedRevision. Palette transfer preserves existing UI cells, requires equal dimensions, and supports dryRun.",
       inputSchema: assetSchemas.assetUpdate,
       annotations: updateExisting,
     },
@@ -73,7 +73,7 @@ export function registerAssetTools(server, context) {
     {
       title: "Delete image asset",
       description:
-        "Delete one unreferenced native image and its sidecar. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
+        "Delete an unreferenced image and its sidecar. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
       inputSchema: assetSchemas.assetDelete,
       annotations: updateExisting,
     },
@@ -87,8 +87,7 @@ export function registerAssetTools(server, context) {
     "sprite_inspect",
     {
       title: "Inspect sprite animation",
-      description:
-        "Inspect genuine sprite states, animation slots, frame counts, object bounds, and optional bounded frame metadata.",
+      description: "Inspect sprite states, animation slots, frames and object bounds.",
       inputSchema: assetSchemas.spriteInspect,
       annotations: readOnly,
     },
@@ -98,7 +97,7 @@ export function registerAssetTools(server, context) {
     "sprite_edit",
     {
       title: "Update sprite metadata",
-      description: "Update native sprite animation speed, collision bounds, state settings, or displayed name.",
+      description: "Edit animation speed, collision bounds, state settings or sprite name.",
       inputSchema: assetSchemas.spriteUpdate,
       annotations: updateExisting,
     },
@@ -113,7 +112,7 @@ export function registerAssetTools(server, context) {
     {
       title: "Preview authored sprite",
       description:
-        "Write one labeled authored sprite frame, enlarged by default and optionally in a palette's sprite colors; this is not an emulator framebuffer. Omit outputPath for a unique capture, or supply a new PNG path.",
+        "Render one labeled sprite frame, optionally in palette colors. Static preview only. Omit outputPath for a unique capture, or supply a new PNG path.",
       inputSchema: assetSchemas.spritePreview,
       annotations: updateExisting,
     },
@@ -123,8 +122,7 @@ export function registerAssetTools(server, context) {
     "sprite_contact_sheet",
     {
       title: "Preview sprite animation frames",
-      description:
-        "Write a labeled bounded sprite-source animation sheet, enlarged by default and optionally in a palette's sprite colors, without claiming genuine gameplay-frame provenance.",
+      description: "Render a labeled sprite animation sheet with optional palette colors. Static preview only.",
       inputSchema: assetSchemas.spriteContactSheet,
       annotations: updateExisting,
     },

@@ -12,7 +12,7 @@ const emulatorButton = z.enum(["a", "b", "up", "down", "left", "right", "start",
 /** A step's frame count; the engine refuses 0 with a pointer to emulator_observe instead of a bare range error. */
 const frameCount = z.number().int().min(0).max(MAX_EMULATOR_FRAMES);
 export const emulatorColorCorrection = colorCorrectionOption.describe(
-  "none (default) returns the emulator's colors; chromatic shows color-hardware frames with the hermretro player's color correction, an approximation of the Chromatic's screen. A monochrome session, including a dual-mode cartridge run as DMG, keeps the emulator's colors. Sample hashes stay those of the native frames.",
+  "Default none. chromatic approximates the device screen for color sessions only. Hashes always use native frames.",
 );
 const emulatorButtonSet = z
   .array(emulatorButton)
@@ -74,15 +74,13 @@ const emulatorImageOptions = {
     .min(1)
     .max(4)
     .optional()
-    .describe(
-      "Enlarge returned images 1–4× with square pixels (contact sheets default to 2×); the sample hashes detail:'full' returns stay those of the native frames.",
-    ),
+    .describe("Scale images with square pixels (contact sheets default to 2×)."),
   colorCorrection: emulatorColorCorrection.optional(),
   detail: z
     .enum(["compact", "full"])
     .optional()
     .describe(
-      "compact (default): frame, buttons, each sample's frame and, for a recorded step that succeeds, recordingSpan with its session, branch and action indices. full returns every field the engine reports, such as the ROM, runtime, clock, recording state, each sample's hash and retained path, the recording's path, the span's frames and pins, and a contact sheet's layout.",
+      "Default compact includes frame, buttons, sample frames and successful recordingSpan indices. Full adds ROM, clock, runtime, recording paths, hashes, pins and sheet layout.",
     ),
 };
 export const emulatorSchemas = {
@@ -120,9 +118,7 @@ export const emulatorSchemas = {
         )
         .max(MAX_EMULATOR_STEP_INPUTS)
         .optional()
-        .describe(
-          "Instead of buttons and frames: ordered inputs run in this one call, at most 3,600 frames and 8 samples in all. Press, wait, press again: [{buttons:['a'],frames:2},{buttons:[],frames:30},{buttons:['a'],frames:2}].",
-        ),
+        .describe("Ordered sequence instead of top-level buttons and frames. Use a neutral input between presses."),
       debug: z
         .object({
           ...liveStateSelectors,
@@ -133,7 +129,7 @@ export const emulatorSchemas = {
         .strict()
         .optional()
         .describe(
-          "Also return the live state on the last frame, as emulator_debug reads it: live (the player, ui with the dialogue or menu and the buttons input accepts, scripts), the scene unless includeScene:false, and the actors and variables named. {} asks for live and the scene. Needs source mode; a refusal comes back in debug, and the step still ran. If the emulator stopped during the read, session.status is lost.",
+          "GB Studio final frame. {} returns live player, UI, scripts and scene. Optionally select actors and variables or omit scene. A debug refusal does not undo the step. Check session.status for loss.",
         ),
       until: z
         .array(stepStop)
@@ -141,12 +137,12 @@ export const emulatorSchemas = {
         .max(MAX_EMULATOR_WATCH_STOPS)
         .optional()
         .describe(
-          "Stop on the first frame one of these becomes true, and sample that frame; the inputs after it are not played. One already true when the step starts must become true again. stopped names which, by its index, and the frame. Each is one of {scene:'changes' or the name or symbol of the scene that starts}, {dialogue:'shown'} (its window up with its text drawn), {variable:name or symbol, and one of equals, notEquals, below, above a value, or changes:true}, {player:'x' or 'y', and below or above a pixel from 0 to 2047}. Needs source mode.",
+          "GB Studio only. Stop and sample on the first newly true condition, skipping remaining inputs. stopped gives index and frame. Choose scene (changes, name or symbol), dialogue:'shown', variable (name or symbol with equals, notEquals, below, above or changes:true), or player (x or y with below or above, 0–2047 pixels).",
         ),
       watch: stepWatch
         .optional()
         .describe(
-          "Report what changed during the step in events, each with its frame: scene:true for each scene that starts, variableNames for each change of those variables, or both; the first 32 (eventsTruncated:true after). Needs source mode.",
+          "GB Studio only. Report scene starts and/or named variable changes with frame numbers. First 32 events, then eventsTruncated:true.",
         ),
       ...emulatorImageOptions,
     })

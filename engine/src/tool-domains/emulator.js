@@ -95,7 +95,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Run an actual GB/GBC ROM",
       description:
-        "Start or reuse an isolated headless PyBoy session for the intended genuine ROM. Use it for gameplay checks even when the browser is unavailable, locked or unreachable; no browser session is required. If PyBoy is missing, follow the setup skill's emulator component. Continue with emulator_step/emulator_observe and use emulator_review for retained evidence. Unchanged ROMs retain their live frame and controller state; recording starts a clean bounded recorded boot. Source debugging (emulator_debug) is on when rom_build captured debug artifacts for this exact ROM in this session. This does not verify browser UI or drive physical hardware.",
+        "Start or reuse a ROM in the headless PyBoy test emulator. No browser or device required. For missing PyBoy see setup. Unchanged ROMs keep frame and buttons unless restarted. recording starts a clean boot. Use emulator_step to play and emulator_observe to look. Source debug needs this session's matching rom_build artifacts.",
       inputSchema: z
         .object({
           romPath: boundedPath.describe("Use the exact cartridge path returned by rom_build or rom_inspect."),
@@ -140,7 +140,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Replay a recorded attempt on a ROM",
       description:
-        "Boot a ROM, usually one rom_build just rebuilt, the way a recorded attempt booted and play that attempt's inputs again in one call, comparing every frame with the attempt's (coverage:'retained-frames' when an older recording kept only its sampled images). Use it after each rebuild instead of replaying a route by hand. By default the replay stops at the first frame that differs and returns the recorded and replayed images; onDivergence:'continue' plays every input and reports the first difference; toActionIndex replays only up to that action (a recordingSpan's toActionIndex). A replay that starts ends the current session (a refused one leaves it running); the new session stays open where the replay ended, with the last recorded buttons still held, and is recorded as a new attempt (recording:false records nothing), so emulator_step, checkpoints and review continue from there. A cartridge with a real-time clock replays best effort (deterministic:false). Images are the source's retained frame (expected, when it kept one there), the replay's frame at the difference (actual) and the final frame (end). replay.endedSession names the session it ended (with its recording, which it finished when still recording). expect asks for a verdict in the same call (passed, failed, or needs-review when the scene or variables could not be read), and finishRecording stops the replay's recording with that verdict as its outcome, also in the same call, so no other call can come between.",
+        "Replay recorded inputs on a ROM and compare frames after a rebuild. Older recordings may cover retained frames only. Stops at first difference unless onDivergence is continue. Limit with toActionIndex. Starting finalizes any active recording and replaces the session (see replay.endedSession). Refusal leaves it intact. Continue with emulator_step at the final frame with last buttons held. Records a new attempt unless recording:false. RTC is best effort. Returns expected (if retained), actual divergence and end images. Use expect for a verdict (needs-review if unreadable) and finishRecording to save that outcome atomically.",
       inputSchema: z
         .object({
           romPath: boundedPath.describe(
@@ -462,7 +462,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Play exact frames and observe the result",
       description:
-        "Hold exact button sets for exact native frames and return genuine sampled PNGs. Give buttons and frames for one held set, or inputs for an ordered sequence run in this one call (at most 64 inputs, 3,600 frames and 8 samples in all): send a press, wait and press again as one inputs list, not as repeated identical calls. Each set is complete: buttons persist after the call, the same set does not release/repress them, and [] is neutral. Nothing advances between calls. By default the last frame is sampled and the result is compact; ask for more samples with sampleCount or sample:true, larger images with scale, or every field with detail:'full'. Optional imageLayout:'contact-sheet' lays out the SAME samples with frame/input labels, adding no steps or captures. To see the player, actors, dialogue or variables after the inputs, add debug (emulator_debug's selectors) instead of calling emulator_debug after the step. To play until something happens (a scene starts, a text box shows, a variable or the player's position crosses a value), give until with long inputs instead of stepping a few frames at a time; watch reports the scene and variable changes with their frames. Errors separate confirmed execution from image delivery: never repeat input merely to recover an image. To look without advancing, use emulator_observe. After emulator_recording stop, steps are refused until emulator_run boots again or emulator_replay, given the recordingPath and branchId stop returned, continues from the recording. colorCorrection:'chromatic' shows color-hardware frames as the Chromatic does.",
+        "Step the emulator through button inputs and sample frames. Use buttons with frames or batch up to 64 inputs, 3,600 frames and 8 samples. Buttons persist between calls while time pauses. Use [] to release before pressing again. Samples the last frame by default. Use sample:true at key inputs or sampleCount for intervals. Skip images only for nonvisual checks. In GB Studio source mode, debug reads final state, until stops the step early and watch tracks changes. Never repeat confirmed input to recover an image. Use emulator_observe for the current frame or emulator_review for earlier recorded samples. After recording stop, boot again or continue with emulator_replay using recordingPath and branchId.",
       inputSchema: emulatorSchemas.emulatorStep,
       annotations: changeSession,
     },
@@ -491,7 +491,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Observe the current genuine framebuffer",
       description:
-        "Return the current real 160×144 framebuffer and frame/input metadata without advancing frames, changing controller state, writing files, or appending recording events. Optional scale enlarges the image; imageLayout:'contact-sheet' labels that same image in memory; the individual PNG remains the default. The result is compact unless detail:'full'. It accepts no actions. Applied input and last-sampled input are reported separately. colorCorrection:'chromatic' shows color-hardware frames as the Chromatic does. Use emulator_step to play.",
+        "See the current 160×144 frame and inputs without advancing. Reports applied and last-sampled input separately.",
       inputSchema: emulatorSchemas.emulatorObserve,
       annotations: readOnly,
     },
@@ -511,7 +511,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Inspect bounded emulator state",
       description:
-        "Read hardware OAM or bounded memory (up to 2,048 bytes) without advancing frames. The memory and vram views require region, offset and length; vram accepts only region:'vram'. visibleOnly, limit and includeScanlineSummary apply only to the oam view. In a game written in C, the memory view reads a variable by its C name with symbol and length. For a GB Studio game's variables, scene names, actor positions or dialogue state, use emulator_debug.",
+        "Inspect sprite OAM, memory, VRAM or C symbols without advancing. Reads up to 2,048 bytes. The memory and vram views require region, offset and length; vram accepts only region:'vram'. visibleOnly, limit and includeScanlineSummary apply only to the oam view. In a game written in C, the memory view reads a variable by its C name with symbol and length. For a GB Studio game's variables, scene names, actor positions or dialogue state, use emulator_debug.",
       inputSchema: emulatorSchemas.emulatorInspect,
       annotations: readOnly,
     },
@@ -554,7 +554,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Check which sound channels the game drives",
       description:
-        "Read the Game Boy sound hardware's registers on the current frame without advancing. active is true when the sound hardware is on and a channel (pulse1, pulse2, wave, noise) is enabled, its DAC on and sent to a speaker; each channel reports active, enabled, dac, panned, and startVolume (pulse and noise envelope start, 0–15) or outputLevel (wave). Registers show what the game drives, not what comes out: a pulse or noise note whose envelope has faded stays active until the next note or cut. This is one frame: check a short sound effect on the frames just after it starts. A song keeps its channels active between notes.",
+        "Read sound registers and channel activity without advancing. active is true when the sound hardware is on and a channel (pulse1, pulse2, wave, noise) is enabled, its DAC on and sent to a speaker; each channel reports active, enabled, dac, panned, and startVolume (pulse and noise envelope start, 0–15) or outputLevel (wave). Registers show what the game drives, not what comes out: a pulse or noise note whose envelope has faded stays active until the next note or cut. This is one frame: check a short sound effect on the frames just after it starts. A song keeps its channels active between notes.",
       inputSchema: emptyInput,
       annotations: readOnly,
     },
@@ -565,7 +565,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Inspect active emulator state",
       description:
-        "With a ROM open, report its identity, native frame count, paused clock, execution time, recording limits, screen size, and held buttons without advancing. To check whether an emulator is active without starting a worker, use session_status and read emulatorActive.",
+        "Check the open ROM, frame, held buttons and recording limits. Includes paused clock, execution time and screen size. To check whether an emulator is active without starting a worker, use session_status and read emulatorActive.",
       inputSchema: emptyInput,
       annotations: readOnly,
     },
@@ -580,7 +580,7 @@ export function registerEmulatorTools(server, context) {
     {
       title: "Close active emulator session",
       description:
-        "Cancel queued or in-flight play/build work, retain recording evidence, stop the isolated worker, and wait for cleanup. Safe to repeat; never deletes prior attempts.",
+        "Cancel play or build work and close the isolated emulator worker. Waits for cleanup and retains recording evidence. Safe to repeat.",
       inputSchema: emptyInput,
       annotations: closeSession,
     },

@@ -218,6 +218,13 @@ SKILLS = [
 
 
 class Declarations(unittest.TestCase):
+    def test_tool_summaries_fit_the_hermes_search_catalog(self):
+        # Hermes lists the first sentence, clipping it after 80 characters.
+        for tool in declare.collect("backend", FEATURES).tools:
+            with self.subTest(tool=tool.name):
+                description = " ".join(tool.schema["description"].split())
+                self.assertRegex(description, r"^.{1,79}[.!?](?: |$)")
+
     def test_each_rpc_tool_and_hook_name_is_declared_once(self):
         found = declare.collect("backend", FEATURES)
         rpcs = [name for name, _factory in found.rpcs]
