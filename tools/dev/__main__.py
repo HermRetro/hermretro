@@ -17,7 +17,7 @@
                     FOLDER/gallery.html
   remote HOST       the unit tests of this checkout's HEAD on another machine over ssh, for a change that
                     must hold on a system this one is not
-  review VERB       a pull request's review (tools/review/README.md): prepare, take and record a pass's briefs,
+  review VERB       a pull request's review (tools/review/README.md): prepare, take and record a pass's brief,
                     findings and answers (--pass N), or say where it stands (status)
   bench VERB        the benchmark: every game in tools/dev/bench/games/ made at once by a one-shot chat in the
                     studio profile (run, which waits for them all), what each cost (report), and each game against
@@ -343,7 +343,7 @@ def cmd_review(args) -> int:
         if not args.model:
             print("review record needs --model (the model the pass's reviewer ran)", file=sys.stderr)
             return 2
-        print(branch.record(args.pass_, args.model, args.security_model))
+        print(branch.record(args.pass_, args.model))
     return 0
 
 
@@ -445,7 +445,6 @@ def parser() -> argparse.ArgumentParser:
     reviewing.add_argument("verb", choices=["prepare", "take", "record", "status"])
     reviewing.add_argument("--pass", dest="pass_", type=int, help="the pass (prepare, take, record)")
     reviewing.add_argument("--model", help="record: the model the pass's reviewer ran")
-    reviewing.add_argument("--security-model", help="record: the model its security reviewer ran")
     reviewing.add_argument("--over-cap", action="store_true", help="prepare: a pass past the third, the owner asked")
     reviewing.set_defaults(run=cmd_review)
     benchmark = commands.add_parser("bench")

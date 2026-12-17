@@ -63,13 +63,12 @@ def review_text(records: list[dict]) -> str:
         return "Tier light · not reviewed."
     passes = []
     for record in records:
-        models = record["model"] + (f" + {record['security_model']}" if record.get("security_model") else "")
         tally: dict[str, int] = {}
         for o in record["outcomes"]:
             key = f"{o['label']} {o['answer']}"
             tally[key] = tally.get(key, 0) + 1
         said = ", ".join(f"{count} {key}" for key, count in tally.items()) or "no findings"
-        passes.append(f"pass {record['pass']}, {record.get('tier') or 'standard'} ({models}): {said}")
+        passes.append(f"pass {record['pass']}, {record.get('tier') or 'standard'} ({record['model']}): {said}")
     line = " · ".join(passes)
     lines = [line[:1].upper() + line[1:] + "."]
     kept = [

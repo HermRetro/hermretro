@@ -12,15 +12,6 @@ from tools.review import pr as review_pr
 
 CAP = 3
 BASE = "origin/dev"
-KINDS = {  # a review: its template, its brief, findings and answers files
-    "code": ("brief.md", "brief.md", "findings.md", "answers.md"),
-    "security": (
-        "security.md",
-        "security-brief.md",
-        "security-findings.md",
-        "security-answers.md",
-    ),
-}
 READING = (
     (
         ("backend/", "__init__.py", "plugin.yaml"),
@@ -170,7 +161,7 @@ class Review:
         if any(o["label"] == "Important" and fixed(o) for o in last["outcomes"]):
             return last["pass"] + 1, needs
         # Only commits made after the author took the findings and before the record can answer them, and only when
-        # an answer changed the code: those made while the reviewers read, or after the record, answer nothing.
+        # an answer changed the code: those made while the reviewer read, or after the record, answer nothing.
         reviewed, taken, recorded = (
             last["head"],
             last.get("taken_head", last["head"]),
@@ -190,7 +181,7 @@ class Review:
         if n > CAP and not over_cap:
             raise ReviewError(f"a review stops after pass {CAP}\nFIX: --over-cap, only when the owner asked for it")
         if self.load(n, "pass.json") is not None:
-            raise ReviewError(f"pass {n} is prepared already, its reviewers may be reading it\nFIX: take it first")
+            raise ReviewError(f"pass {n} is prepared already, the reviewer may be reading it\nFIX: take it first")
         decisions = self.folder / "decisions.md"
         if not decisions.is_file():
             raise ReviewError(f"{decisions} is missing\nFIX: write what the owner approved there first")
@@ -205,14 +196,9 @@ class Review:
         if due[0] != n:
             raise ReviewError(f"the pass due is {due[0]}, not {n}\nFIX: prepare --pass {due[0]}")
         if n == 1:
-            scope, diff, kinds = (
-                "the whole change",
-                f"git diff {BASE}...{head}",
-                ["code"],
-            )
+            scope = "the whole change"
+            diff = f"git diff {BASE}...{head}"
             paths = [file.path for file in self.changed(f"{BASE}...{head}")]
-            if judged.tier == tier.SENSITIVE:
-                kinds.append("security")
         else:
             last = self.load(n - 1, "record.json")
             delta = self.since(last["head"], head)
@@ -224,13 +210,8 @@ class Review:
             else:
                 scope = f"what changed since pass {n - 1}, and how it fits the rest of the change"
                 diff = f"git diff {last['head']}..{head}"
-            security = any(tier.sensitive(path) for path in paths) or any(
-                o["security"] and fixed(o) for o in last["outcomes"]
-            )
-            kinds = ["code", "security"] if security else ["code"]
-        # Everything that can fail before the reviewers' checkout is made: the purpose and the templates.
         purpose = self.purpose()
-        templates = {kind: git(self.root, "show", f"{head}:tools/review/{KINDS[kind][0]}") for kind in kinds}
+        template = git(self.root, "show", f"{head}:tools/review/brief.md")
         checkout, folder = self.checkout(n), self.pass_folder(n)
         values = {
             "branch": self.branch,
@@ -239,22 +220,21 @@ class Review:
             "scope": scope,
             "diff": diff,
             "purpose": purpose,
+            "findings": str(folder / "findings.md"),
             "decisions": str(decisions),
             "rules": str(checkout / "tools" / "review" / "rules.md"),
             "reading": self.reading(checkout, head, paths),
             "earlier": self.earlier(n),
         }
-        briefs = {kind: fill(templates[kind], {**values, "findings": str(folder / KINDS[kind][2])}) for kind in kinds}
+        brief = fill(template, values)
         git(self.root, "worktree", "add", "--detach", str(checkout), head)
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            for kind, text in briefs.items():
-                (folder / KINDS[kind][1]).write_text(text, encoding="utf-8")
+            (folder / "brief.md").write_text(brief, encoding="utf-8")
             state = {
                 "pass": n,
                 "head": head,
                 "scope": scope,
-                "kinds": kinds,
                 "tier": judged.tier,
                 "reasons": list(judged.reasons),
             }
@@ -263,12 +243,11 @@ class Review:
             git(self.root, "worktree", "remove", "--force", str(checkout))
             raise
         why = f" ({'; '.join(judged.reasons)})" if judged.reasons else ""
-        lines = [f"Pass {n}, tier {judged.tier}{why}, pinned to {head[:10]} in {checkout}."]
-        lines += [f"  {folder / KINDS[kind][1]}" for kind in kinds]
-        lines.append(
-            "Start each brief's reviewer with delegate_task, its model as hermretro-dev-workflow's table says."
+        return (
+            f"Pass {n}, tier {judged.tier}{why}, pinned to {head[:10]} in {checkout}.\n"
+            f"  {folder / 'brief.md'}\n"
+            "Start the reviewer with delegate_task using the model in hermretro-dev-workflow."
         )
-        return "\n".join(lines)
 
     def purpose(self) -> str:
         view = json.loads(gh(self.root, "pr", "view", self.branch, "--json", "title,body"))
@@ -294,48 +273,50 @@ class Review:
         prepared = self.load(n, "pass.json")
         if prepared is None:
             raise ReviewError(f"pass {n} is not prepared\nFIX: python tools/dev review prepare --pass {n}")
-        folder, lines = self.pass_folder(n), []
-        for kind in prepared["kinds"]:
-            if not (folder / KINDS[kind][2]).is_file():
-                raise ReviewError(f"{folder / KINDS[kind][2]} is missing\nFIX: wait for that reviewer's answer")
-        for kind in prepared["kinds"]:
-            _template, _brief, found, answers = KINDS[kind]
-            parsed, dropped = findings.parse((folder / found).read_text(encoding="utf-8"))
-            if not (folder / answers).exists():
-                (folder / answers).write_text(findings.skeleton(parsed), encoding="utf-8")
-            counts = ", ".join(f"{sum(f.label == label for f in parsed)} {label}" for label in findings.ANSWERS)
-            lines.append(f"{kind}: {counts}" + (f" ({dropped} Nits past {findings.NITS} dropped)" if dropped else ""))
-            lines.append(f"  answer them in {folder / answers}")
+        folder = self.pass_folder(n)
+        found, answers = folder / "findings.md", folder / "answers.md"
+        if not found.is_file():
+            raise ReviewError(f"{found} is missing\nFIX: wait for the reviewer's answer")
+        parsed, dropped = findings.parse(found.read_text(encoding="utf-8"))
+        if not answers.exists():
+            answers.write_text(findings.skeleton(parsed), encoding="utf-8")
+        counts = ", ".join(f"{sum(f.label == label for f in parsed)} {label}" for label in findings.ANSWERS)
+        if dropped:
+            counts += f" ({dropped} Nits past {findings.NITS} dropped)"
         if self.checkout(n).exists():
             git(self.root, "worktree", "remove", "--force", str(self.checkout(n)))
         if not (folder / "taken.json").exists():
             (folder / "taken.json").write_text(json.dumps({"head": self.head()}) + "\n", encoding="utf-8")
-        return "\n".join(lines)
+        return f"code: {counts}\n  answer them in {answers}"
 
-    def record(self, n: int, model: str, security_model: str | None = None) -> str:
+    def record(self, n: int, model: str) -> str:
         prepared = self.load(n, "pass.json")
         if prepared is None:
             raise ReviewError(f"pass {n} is not prepared\nFIX: python tools/dev review prepare --pass {n}")
         if self.load(n, "record.json") is not None:
             raise ReviewError(f"pass {n} is recorded already")
-        if "security" in prepared["kinds"] and not security_model:
-            raise ReviewError("this pass had a security review\nFIX: --security-model <the model that ran it>")
-        folder, outcomes = self.pass_folder(n), []
-        for kind in prepared["kinds"]:
-            _template, _brief, found, answers = KINDS[kind]
-            if not (folder / answers).is_file():
-                raise ReviewError(f"{folder / answers} is missing\nFIX: python tools/dev review take --pass {n}")
-            parsed, _dropped = findings.parse((folder / found).read_text(encoding="utf-8"))
-            for done in findings.answers(parsed, (folder / answers).read_text(encoding="utf-8")):
-                outcomes.append({"label": done.finding.label, "what": done.finding.what, "answer": done.answer,
-                                 "reason": done.reason, "security": kind == "security"})  # fmt: skip
+        folder = self.pass_folder(n)
+        answers = folder / "answers.md"
+        if not answers.is_file():
+            raise ReviewError(f"{answers} is missing\nFIX: python tools/dev review take --pass {n}")
+        parsed, _dropped = findings.parse((folder / "findings.md").read_text(encoding="utf-8"))
+        outcomes = [
+            {"label": done.finding.label, "what": done.finding.what, "answer": done.answer, "reason": done.reason}
+            for done in findings.answers(parsed, answers.read_text(encoding="utf-8"))
+        ]
         # A first attempt whose publishing failed keeps the head it recorded: what came after it is still unanswered.
         pending = folder / "record.pending.json"
         recorded_head = json.loads(pending.read_text())["recorded_head"] if pending.is_file() else self.pushed_head()
         taken = (self.load(n, "taken.json") or {}).get("head", prepared["head"])
-        record = {"pass": n, "tier": prepared["tier"], "head": prepared["head"], "taken_head": taken,
-                  "recorded_head": recorded_head, "model": model, "security_model": security_model,
-                  "outcomes": outcomes}  # fmt: skip
+        record = {
+            "pass": n,
+            "tier": prepared["tier"],
+            "head": prepared["head"],
+            "taken_head": taken,
+            "recorded_head": recorded_head,
+            "model": model,
+            "outcomes": outcomes,
+        }
         pending.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         self.write_review_section([*self.recorded(), record])
         pending.replace(folder / "record.json")
@@ -373,7 +354,7 @@ class Review:
             p for n in range(1, CAP + 2) if (p := self.load(n, "pass.json")) and not self.load(n, "record.json")
         ]
         if prepared:
-            return f"Tier {tier_name}. Pass {prepared[0]['pass']} is prepared: take it once its reviewers answered."
+            return f"Tier {tier_name}. Pass {prepared[0]['pass']} is prepared: take it once the reviewer has answered."
         return f"Tier {tier_name}. {len(records)} pass(es) recorded. {self.next_step(self.due(head))}"
 
 

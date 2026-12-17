@@ -1,8 +1,7 @@
 # Reviewing a change
 
-How a pull request to hermretro is reviewed: by reviewer agents, read-only, each with a brief made from
-[brief.md](brief.md) (and [security.md](security.md) for a sensitive change), holding the change to
-[rules.md](rules.md). The author answers every finding; the maintainer decides what merges.
+Each review pass has one read-only reviewer. The reviewer follows [brief.md](brief.md) and checks the
+change against [rules.md](rules.md). The author answers every finding. The maintainer decides what merges.
 
 ## Tiers
 
@@ -12,9 +11,7 @@ A change's tier comes from the paths it changes, against `origin/dev` (a moved f
   `skills/` and `profile/`, the development skills in `.agents/`, `AGENTS.md`, and this folder.
 - **Sensitive**: a path where a missed bug costs a user most, or more than 1000 changed lines (lockfiles and
   generated files not counted, a file git finds moved by its edits alone). Sensitive comes first: a change with one
-  sensitive path is sensitive whatever else it holds. A security review runs beside pass 1, and beside a later
-  pass when it reads a sensitive path or follows the fix of a security finding. Size alone brings it to pass 1
-  only; a security finding's fix still brings it back.
+  sensitive path is sensitive whatever else it holds.
   - the broker and its handshake: `backend/broker/`, the protocol and the runtime folder in
     `backend/system/paths.py`, the code fingerprint in `backend/system/fingerprint.py`, the Node that starts the
     broker in `backend/system/node_discovery.py`;
@@ -25,7 +22,7 @@ A change's tier comes from the paths it changes, against `origin/dev` (a moved f
   - what runs on a user's machine from the engine: `engine/scripts/`;
   - the plugin's entry point and manifest: `__init__.py`, `plugin.yaml`;
   - CI and the update and install checks: `.github/workflows/`, `.github/actions/`, `tools/ci/`.
-- **Standard**: everything else. One review per pass.
+- **Standard**: everything else.
 
 ## Passes
 
@@ -41,13 +38,13 @@ A change's tier comes from the paths it changes, against `origin/dev` (a moved f
 
 Each pass's brief, findings and answers stay out of the repository, in `notes/reviews/<branch>/<pass>/`,
 with what was approved in `notes/reviews/<branch>/decisions.md`. The pull request's Review section says
-each pass's tier, models and outcome in a line.
+each pass's tier, model and outcome in a line.
 
 `python tools/dev review` does the bookkeeping, from the change's worktree once its pull request is open and
-pushed: `prepare --pass <n>` (the tier, the pinned checkout and the briefs), `take --pass <n>` (once the
-reviewers wrote their findings: the checkout goes and `answers.md` starts), `record --pass <n> --model <model>`
-(with `--security-model` beside a security review: refuses an unanswered finding, writes the Review section and
-says whether another pass runs) and `status`.
+pushed. `prepare --pass <n>` determines the tier, pins the checkout and writes the brief. Once the reviewer
+writes the findings, `take --pass <n>` removes the checkout and starts `answers.md`.
+`record --pass <n> --model <model>` refuses unanswered findings, writes the Review section and says whether
+another pass is due. Run `status` to see where the review stands.
 
 ## Findings and answers
 

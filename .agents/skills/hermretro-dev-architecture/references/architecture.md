@@ -80,7 +80,7 @@ Every folder in the repository.
 | `tools/engine/` | Engine helpers: manifest, schema reconciliation (`--write`), the event catalog, the bundle built from the engine's modules (`bundle.mjs`) |
 | `tools/debug/` | Debugging helpers for a running gateway |
 | `tools/dev/` | The development loop against the local Hermes: live checkout, plugin reload, page watch and live preview (python tools/dev); a folder per tool it runs: `bench/` (the benchmark), `studio/` (the sandbox: a private Hermes with a scripted model and a headless browser), `mockup/` (mockups shot in the sandbox) |
-| `tools/review/` | How a change is reviewed: the process, the rules, the reviewers' briefs, and the code of `python tools/dev review` |
+| `tools/review/` | How a change is reviewed: the process, the rules, the review brief, and the code of `python tools/dev review` |
 | `tools/npm/` | Unified pinned npm tools for page bundling, engine bundling, ESLint, acorn, and jsdom |
 | `tools/py/` | Pinned Python tools for development only (ruff) and their settings |
 | `.agents/skills/` | The development skills: how to work on hermretro (`.claude/skills` links here) |

@@ -25,7 +25,7 @@
 "player/web/LICENSES/*" = "Licences of the vendored player"
 "tools/py/requirements.txt" = "The pinned, hash-checked Python dev tools"
 "tools/dev/bench/games/*.txt" = "The benchmark's games, one prompt each (python tools/dev bench)"
-"tools/review/*.md" = "How a change is reviewed: the process, the rules and the reviewers' briefs"
+"tools/review/*.md" = "How a change is reviewed: the process, the rules and the review brief"
 "tests/engine/fixtures/*.md" = "Fixtures for the engine's tests"
 
 [size]

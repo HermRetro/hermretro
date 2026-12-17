@@ -123,7 +123,7 @@ class Pass(unittest.TestCase):
             "## Important: backend/thing.py:1 X is wrong\nhow\n## Nit: backend/thing.py:1 name\n"
         )
         self.review.take(1)
-        self.assertFalse(checkout.exists(), "the reviewers' checkout goes")
+        self.assertFalse(checkout.exists(), "the reviewer's checkout goes")
         with self.assertRaises(findings.FindingsError):
             self.review.record(1, "gpt-6.2-sol")
         self.fill_answers(1, ["fixed", "declined — the name matches its caller's"])
@@ -249,7 +249,7 @@ class Pass(unittest.TestCase):
             self.merge_dev()
             self.write("backend/broker/client.py", "Z = 1\n")
             self.push("broker")
-            self.assertIn("security-brief.md", self.review.prepare(2))
+            self.assertIn("tier sensitive", self.review.prepare(2))
 
     def test_reviewed_edits_dev_adopts_then_changes_over_two_merges_are_not_the_branchs(self):
         self.write("AGENTS.md", "# guide\nFLAG = 1\n")
@@ -295,19 +295,17 @@ class Pass(unittest.TestCase):
         self.on_dev("backend/thing.py", "X = 0\n")
         self.merge_dev({"backend/thing.py": "X = 3\n"})
         self.assertTrue(self.review.status().endswith("Pass 2 is due: prepare --pass 2."))
-        # It reads what the branch changed: dev's broker file brings no security review.
-        self.assertNotIn("security-brief.md", self.review.prepare(2))
+        self.assertIn("tier standard", self.review.prepare(2))
 
     def test_each_pass_keeps_its_own_tier_and_the_cap_is_told_apart(self):
         self.run_pass(1, "## Important: backend/thing.py:1 X\n", "## Important: backend/thing.py:1 X\nAnswer: fixed\n")
         self.write("backend/broker/client.py", "Z = 1\n")
         self.push("broker")
-        self.review.prepare(2)
-        for name in ("findings.md", "security-findings.md"):
-            (self.review.pass_folder(2) / name).write_text("No findings.\n")
-        self.review.take(2)
-        self.review.record(2, "gpt-6.2-sol", "gpt-daybreak-blue-latest")
-        self.assertIn("Pass 1, standard (gpt-6.2-sol): 1 Important fixed · pass 2, sensitive", self.body)
+        self.run_pass(2, "No findings.\n", "")
+        self.assertIn(
+            "Pass 1, standard (gpt-6.2-sol): 1 Important fixed · pass 2, sensitive (gpt-6.2-sol): no findings.",
+            self.body,
+        )
         self.assertEqual(
             review.Review.next_step((4, tier.PASS)).split(":")[1].strip(), "a pass 4 only when the owner asks."
         )
@@ -351,7 +349,7 @@ class Pass(unittest.TestCase):
             {"the broker and its handshake", "the prepared engine copy, setup, removal and the factory reset"},
         )
 
-    def test_a_file_moved_out_of_a_sensitive_path_after_a_pass_brings_a_security_review(self):
+    def test_moving_a_file_out_of_a_sensitive_path_keeps_the_next_pass_sensitive(self):
         self.on_dev("backend/broker/old.py", "X = 1\n")
         self.merge_dev()
         self.run_pass(1, "## Important: backend/thing.py:1 X\n", "## Important: backend/thing.py:1 X\nAnswer: fixed\n")
@@ -362,7 +360,7 @@ class Pass(unittest.TestCase):
             self.review.since(reviewed, self.review.head()),
             [tier.Changed("backend/broker/old.py", 0), tier.Changed("backend/library/old.py", 0)],
         )
-        self.assertIn("security-brief.md", self.review.prepare(2))
+        self.assertIn("tier sensitive", self.review.prepare(2))
 
     def test_a_tests_only_pass_reads_the_tests_alone(self):
         self.run_pass(1, "## Important: backend/thing.py:1 X\n", "## Important: backend/thing.py:1 X\nAnswer: fixed\n")
@@ -374,12 +372,21 @@ class Pass(unittest.TestCase):
         self.assertIn("the tests changed since pass 1, alone", brief)
         self.assertIn(" -- tests/`", brief)
 
-    def test_a_sensitive_path_added_later_brings_a_security_review(self):
-        self.run_pass(1, "## Important: backend/thing.py:1 X\n", "## Important: backend/thing.py:1 X\nAnswer: fixed\n")
+    def test_sensitive_changes_use_one_brief_and_one_reviewer_per_pass(self):
         self.write("backend/broker/client.py", "Z = 1\n")
         self.push("broker")
-        self.assertIn("security-brief.md", self.review.prepare(2))
-        self.assertEqual(json.loads((self.review.pass_folder(2) / "pass.json").read_text())["tier"], "sensitive")
+        for n in (1, 2):
+            with self.subTest(n=n):
+                self.assertIn("tier sensitive", self.review.prepare(n))
+                folder = self.review.pass_folder(n)
+                self.assertEqual(list(folder.glob("*.md")), [folder / "brief.md"])
+                (folder / "findings.md").write_text("No findings.\n")
+                self.review.take(n)
+                self.review.record(n, "reviewer")
+                self.assertIn(f"pass {n}, sensitive (reviewer): no findings", self.body.lower())
+            if n == 1:
+                self.write("backend/broker/client.py", "Z = 2\n")
+                self.push("update broker")
 
     def test_a_failed_publish_leaves_the_pass_unrecorded_and_its_retry_keeps_its_head(self):
         self.review.prepare(1)
