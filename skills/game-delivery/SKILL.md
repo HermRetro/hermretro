@@ -15,7 +15,8 @@ Use this skill in the main conversation once the agreed work is complete. During
 hermretro:game-planning instead. A build alone opens nothing for the user.
 
 1. Check the agreed scope against the game. Playtest the latest ROM with hermretro:rom-debugging.
-   Fix defects and honor open checks. For an unfixable blocker, report with `unfinished` and stop without presenting.
+   Fix defects and honor open checks. Describe any unfixable blocker in the report summary and stop without presenting.
+   Use `unfinished` on the report only if the gate requires it.
    Present with `unfinished` only for a user-requested preview or the first-level review.
 2. Use `chromatic_game_info` for missing or inaccurate card fields only. Check title, tagline, description, cover, verified
    button actions and one to three genres. Set `genresFromUser` only for genres the user named.

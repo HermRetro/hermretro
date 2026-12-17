@@ -391,6 +391,6 @@ class BuildReport(unittest.TestCase):
         self.assertIn("report first", guide)
         self.assertIn("same ROM", guide)
         self.assertIn("starter README", guide)
-        self.assertIn("stop without presenting", guide)
+        self.assertIn("blocker in the report summary and stop without presenting", guide)
         self.assertIn("different exact `untested` line or check ID", guide)
         self.assertIn("Keep existing cover art, approved scope", guide)
