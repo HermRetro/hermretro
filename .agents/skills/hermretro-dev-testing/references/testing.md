@@ -460,6 +460,21 @@ is refused.
 
 ## The benchmark
 
+### Interactive first builds
+
+Use a fresh sandbox chat for each pairing of Build it or Plan first with GB Studio or C. Keep the
+provider, model, effort and prompt fixed across revisions. For a small control use “Make a one-screen
+game where a beetle pushes three seeds into holes. Let me reset a blocked board with B. Show a win
+screen after the third seed. No timer or extra levels.” Approve each review on the page, pick the
+first option and answer questions with “You decide.” Record interruptions and extra instructions.
+Check the actual ROM for blocked moves, reset and win separately from the agent's report.
+
+For a longer trial, ask for three rooms with enemies, health, keys, checkpoints, a boss, victory,
+restart, music and effects. Replace a brief, skip outstanding reviews, try a failing assertion and
+resume between presentation and report. Keep scripted tool trials separate from model chats. Record
+tool calls, skill reads, builds, retries, coverage and final stage in local notes. Avoid timing
+comparisons across interrupted runs. Keep provider login with Hermes and use disposable test homes.
+
 ### Controlled repair trial
 
 `python tools/dev bench repair` starts **one real model chat** on a fresh copy of a small prototype.

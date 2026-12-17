@@ -309,6 +309,8 @@ def _kept(entry: dict, bindings: dict, rom_sha256: str, ran_at: int) -> dict:
         )
     ):
         kept["replayFailed"] = True
+    if replay.get("toActionIndex") is not None:
+        kept["toActionIndex"] = replay["toActionIndex"]
     if replay.get("coverage"):
         kept["coverage"] = replay["coverage"]
     if entry["evidence"].get("recordingPath"):

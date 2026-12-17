@@ -17,9 +17,11 @@ Load only the page for the assignment, e.g.
 
 ## Planning session
 
-**Build it** decides open details and proposes one brief. **Plan first** asks about unresolved
-choices first. Use the [review fields](references/review.md) and wait for Build page approval
-before creation. A chat message cannot approve a card.
+- **Build it**. Choose a distinctive mechanic and look where the user leaves room. Propose one brief.
+- **Plan first**. Ask about open decisions. Offer distinct designs at each visual review.
+
+Use the [review fields](references/review.md). Wait for Build page approval before creation.
+A chat message cannot approve a card.
 
 ## Workflow
 
@@ -30,12 +32,16 @@ For changed scope propose a replacement brief and wait. Preserve unchanged wordi
 
 During an active first build the backend records approvals and choices and maintains
 `GAME-BRIEF.md`, `BACKLOG.md`, `DECISIONS.md` and `TEST-RESULTS.md` under `docs/game/`.
-Author only the [test plan](templates/TEST-PLAN.md) there using the absolute path from
-`projectRoot`. Map approved requirements (R1, R2…) to new tests (T1, T2…). Preserve existing IDs.
-Use [level design](references/game-design.md) and [solvability](references/solvability.md) for layouts.
-After revisions update affected tests, rebuild and [replay](../rom-debugging/references/plan-replay.md).
-At verification link each requirement to passing checks. Include state where possible or give
-`visualReason` for frame-only coverage. Keep human feedback separate.
+Author only the [test plan](templates/TEST-PLAN.md) there. New first builds require
+`docs/game/TEST-PLAN.md` under `projectRoot`. Map every promise in a Markdown table with
+`ID` (prefer T1, T2…), `Requirement` (`R1` or `R1, R2`) and `Then` (observable outcome).
+
+Before expanding, play the core loop on the ROM. Use the controls, try a failure or blocked action
+where applicable, recover and reach the objective. Check [level design](references/game-design.md)
+and [solvability](references/solvability.md). Update affected tests after revisions.
+[Replay](../rom-debugging/references/plan-replay.md) passing checks on the latest build.
+Use state for mechanics, inspected frames for appearance and player feedback for feel.
+Each requirement without state needs its own `visualReason` at verification.
 At delivery follow the outstanding calls in order. Never repeat accepted calls.
 
 ## Other games

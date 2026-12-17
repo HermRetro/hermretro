@@ -397,6 +397,8 @@ def _draft(
         "toActionIndex": to_action_index,
         "expect": _expectation(item.get("expect"), problems, in_c),
     }
+    if identifier and (target := plan.target_digest(plan_checks.check_key(identifier))):
+        draft["target"] = target
     return draft, problems
 
 
@@ -413,6 +415,8 @@ def _binding(draft: dict, shared: dict) -> dict:
         "romSha256": shared["romSha256"],
         "boundAt": shared["boundAt"],
     }
+    if "target" in draft:
+        binding["target"] = draft["target"]
     binding["revision"] = revision(binding)
     return binding
 

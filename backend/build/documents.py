@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..game import game_card, layout, project
 from ..system import safe_io
-from . import pipeline, plan_checks, plan_stages, playtest, workflow
+from . import evidence as planned, pipeline, plan_checks, plan_stages, playtest, workflow
 
 __all__ = ["sync"]
 
@@ -146,6 +146,11 @@ def _results(root, entry, plan):
         root, tests, state, rom["sha256"], (), first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
     )
     proof = plan.get("proof", {})
+    # Shared state is a review note. Report recordings can complete a group after verification.
+    shared = set()
+    if plan.get("plannedChecks") and proof:
+        for names in planned.shared(proof["coverage"], state, results, {}):
+            shared.update(names)
     labels = {"notRun": "not run", "verified": "verified by report"}
     # Report evidence can also cover a stale or unbound check. Give it precedence.
     groups = ("unbound", "stale", "notRun", "error", "failed", "sampled", "passed", "verified")
@@ -160,6 +165,14 @@ def _results(root, entry, plan):
             proof.get("rom") == rom["sha256"]
             and proof.get("sources") == (last or {}).get("sources")
             and proof.get("definitions", {}).get(key) == hashlib.sha256(tests.definitions[key].encode()).hexdigest()
+            and (
+                not plan.get("plannedChecks")
+                or (
+                    not tests.duplicates
+                    and not tests.unreadable
+                    and proof.get("targets", {}).get(key) == tests.target_digest(key)
+                )
+            )
             and replay
             and replay["binding"] == (state["bindings"].get(key) or {}).get("revision")
             and replay["ranAt"] == (result or {}).get("ranAt")
@@ -171,6 +184,10 @@ def _results(root, entry, plan):
             covered = [name for name in workflow.requirements(plan) if key in proof["coverage"].get(name, ())]
             if covered and group in ("verified", "passed", "sampled"):
                 label += " — " + ", ".join(covered)
+                if plan.get("plannedChecks") and key in tests.targets:
+                    label += " — Expected: " + tests.targets[key][1]
+                    if evidence == "state" and shared.intersection(covered):
+                        label += " (shared state, review coverage)"
         lines.append(f"- {identifier} — {label}")
     return lines
 

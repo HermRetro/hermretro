@@ -36,26 +36,24 @@ C_GAME_RULES = (
 
 STAGE_WORK = {
     "brief": "ask what is still open with chromatic_plan_ask, or show the brief",
-    "style": "build one real scene of the game with the engine's tools, capture it from the running game in three "
-    "styles (a palette and tile treatment each) and pass the captures as options",
+    "style": "capture three treatments of one gameplay moment in the running game as options. Vary composition, "
+    "silhouettes, tiles and palette to give each a distinct atmosphere",
     "art": "draw and import the real player, enemies, objects and tiles in the approved style; the page lists them",
-    "title": "build the title scene three ways with the approved art, capture each from the running game "
-    "and pass the captures as options",
-    "cover": "make three covers (160x144 PNG files, unlike the title screen) and pass them as options; set "
+    "title": "capture three distinct title compositions in the running game as options. Use the approved art "
+    "and vary the focal point, silhouettes and atmosphere",
+    "cover": "make three distinct cover compositions (160x144 PNGs, separate from the title screen) and pass them as options; set "
     "the one they approve with chromatic_game_info",
-    "level": "build the first level with its final art and controls, playtest it, show it with "
-    "chromatic_present_game (unfinished: the first level's review) and pass its tuning",
+    "level": "play the first level with final art and controls. Test failure and recovery where applicable, then "
+    "reach the objective. Show it with chromatic_present_game (unfinished for review) and pass its tuning",
     "levels": "render a layout of every other level with chromatic_graphics_preview_scene and pass them as options (none when the game has one level)",
 }
 C_STAGE_WORK = {
     **STAGE_WORK,
-    "style": "build one real screen of the game, capture it from the running game in three styles (a palette and "
-    "tile treatment each) and pass the captures as options",
+    "style": "render the gameplay screen in C and " + STAGE_WORK["style"],
+    "title": "draw the title screen in C and " + STAGE_WORK["title"],
     "art": "draw the real player, enemies, objects and tiles in the approved style as PNG files under "
     "assets/sprites/ and assets/backgrounds/, where the page lists them, and make them into C with "
     "chromatic_graphics_to_c",
-    "title": "build the title screen three ways with the approved art, capture each from the running game "
-    "and pass the captures as options",
     "levels": "capture every other level from the running game, or draw its map as a PNG, and pass them as options "
     "(none when the game has one level)",
 }

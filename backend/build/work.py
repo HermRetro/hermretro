@@ -11,7 +11,7 @@ from pathlib import Path
 from ..game import freshness, game_card, game_cover, project
 from ..system import paths
 from ..system.safe_io import read_nofollow
-from . import documents, finish_run, pipeline, plan_checks, plan_stages, playtest, workflow
+from . import documents, evidence as planned, finish_run, pipeline, plan_checks, plan_stages, playtest, workflow
 from .plan_stages import StageError
 
 
@@ -118,13 +118,14 @@ def _coverage(plan, rows):
             or not isinstance(checks, list)
             or not 1 <= len(checks) <= plan_checks.MAX_CHECKS
             or not all(isinstance(item, str) and plan_checks.CHECK_ID.fullmatch(item) for item in checks)
+            or (plan.get("plannedChecks") and len({plan_checks.check_key(k) for k in checks}) != len(checks))
         ):
-            raise StageError("COVERAGE", "Use one entry per requirement, each with one or more check IDs.")
+            raise StageError("COVERAGE", "Use one entry per requirement, each with one or more distinct check IDs.")
         coverage[name] = [plan_checks.check_key(item) for item in checks]
     return coverage
 
 
-def _proof(bound, coverage, *, preparing=False, shown=()):
+def _proof(bound, coverage, *, preparing=False, shown=(), rows=None):
     stamp = output(bound, "verify")
     root = Path(bound["projectRoot"])
     tests = plan_checks.read_plan(root)
@@ -132,6 +133,8 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
     if not tests or not tests.checks:
         raise StageError("COVERAGE", "Add the required checks to docs/game/TEST-PLAN.md.")
     state = playtest.read(root)
+    if plan.get("plannedChecks"):
+        planned.validate(tests, coverage, state["bindings"])
     checks, results = pipeline.assess(
         root, tests, state, stamp["rom"], shown, first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
     )
@@ -180,7 +183,14 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
     # Keep existing delivery receipts comparable across an upgrade.
     if "proof" not in plan or "evidence" in plan["proof"]:
         proof["evidence"] = evidence
-    return proof, bool(deferred)
+    reasons = _visual_reasons(rows, proof) if rows is not None else plan["completed"]["verify"].get("visualReasons", {})
+    if plan.get("plannedChecks"):
+        proof["targets"] = {key: tests.target_digest(key) for key in definitions}
+        recordings = {plan_checks.check_key(key): finish_run.reference(root, path) for key, path in dict(shown).items()}
+        groups = planned.shared(coverage, state, results, recordings)
+        # A deferred report may supply one recording for several checks.
+        planned.check_reasons(groups, reasons)
+    return proof, bool(deferred), reasons
 
 
 def _visual_reasons(rows, proof):
@@ -207,16 +217,49 @@ def _save(registry, find, before, change):
     return plan_stages._change(registry, find, commit, bound=True)
 
 
+def _pending_replay(bound, plan):
+    """A recovery hint, never a substitute for verifying the submitted mapping."""
+    root = Path(bound["projectRoot"])
+    tests = plan_checks.read_plan(root)
+    last = bound.get("lastBuild") or {}
+    requirements = workflow.requirements(plan)
+    if not tests or last.get("t", 0) < plan.get("revisedAt", 0):
+        return list(requirements)
+    rom = pipeline.rom_state(root, last)
+    if rom["problem"]:
+        return list(requirements)
+    state = playtest.read(root)
+    checks, _ = pipeline.assess(
+        root, tests, state, rom["sha256"], (), first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
+    )
+    passed = {plan_checks.check_key(key) for group in ("passed", "sampled") for key in checks[group]}
+    pending = []
+    for name in requirements:
+        keys = [key for key, (names, _) in tests.targets.items() if name in names]
+        if not keys or any(
+            key not in passed or state["bindings"][key].get("target") != tests.target_digest(key) for key in keys
+        ):
+            pending.append(name)
+    return pending
+
+
 def status(registry, find):
     bound = find(registry.load())
     plan = _active(bound)
     documents.sync(registry, bound)
-    if workflow.current(plan) != "deliver" or plan["held"]:
-        return workflow.details(plan)
+    if workflow.current(plan) == "deliver" and not plan["held"]:
+        plan = _check_delivery(registry, find, bound, plan)
+    details = workflow.details(plan)
+    if workflow.current(plan) == "verify" and plan.get("plannedChecks") and not plan["held"]:
+        details["pendingReplay"] = _pending_replay(bound, plan)
+    return details
+
+
+def _check_delivery(registry, find, bound, plan):
     try:
-        proof, _ = _proof(bound, plan["proof"]["coverage"], preparing=plan.get("needsReport", False))
+        proof, _, _ = _proof(bound, plan["proof"]["coverage"], preparing=plan.get("needsReport", False))
         if proof == plan["proof"]:
-            return workflow.details(plan)
+            return plan
     except StageError:
         pass
 
@@ -225,7 +268,7 @@ def status(registry, find):
         work.pop("proof")
         work["receipts"] = []
 
-    return workflow.details(_save(registry, find, bound, reopen))
+    return _save(registry, find, bound, reopen)
 
 
 def submit(registry, find, args):
@@ -240,11 +283,13 @@ def submit(registry, find, args):
     if not summary:
         raise StageError("INVALID", "Summarize this stage's outcome in 1 to 300 characters.")
     if stage == "verify":
-        proof, deferred = _proof(bound, _coverage(plan, args.get("coverage")), preparing=True)
+        proof, deferred, reasons = _proof(
+            bound, _coverage(plan, args.get("coverage")), preparing=True, rows=args["coverage"]
+        )
         result = {
             "rom": proof["rom"],
             "sources": proof["sources"],
-            "visualReasons": _visual_reasons(args["coverage"], proof),
+            "visualReasons": reasons,
         }
     else:
         result = output(bound, stage)
@@ -296,7 +341,7 @@ def delivery(bound, tool, *, unfinished=None, shown=(), checks=None, finish=None
         return None
     if workflow.current(plan) != "deliver":
         raise StageError("WRONG_STAGE", "Finish the current assignment before final delivery.")
-    proof, _ = _proof(bound, plan["proof"]["coverage"], shown=shown)
+    proof, _, _ = _proof(bound, plan["proof"]["coverage"], shown=shown)
     if proof != plan["proof"]:
         raise StageError("STALE", "The verified build changed. Read chromatic_work_status and verify again.")
     if checks is not None:

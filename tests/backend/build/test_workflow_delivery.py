@@ -27,9 +27,13 @@ BRIEF = {
 }
 AUTONOMOUS = ("style", "art", "title", "cover", "level", "levels", "build")
 COVERAGE = [
-    {"requirement": name, "checks": ["T1"], "visualReason": "The van and door are visible in the frames only."}
-    for name in ("R1", "R2")
+    {"requirement": "R1", "checks": ["T1"], "visualReason": "Only the frames show the van changing lanes."},
+    {"requirement": "R2", "checks": ["T1"], "visualReason": "Only the frames show the parcel landing in the doorway."},
 ]
+PLAN = (
+    "# Test plan\n\n| ID | Requirement | Then | Status |\n|---|---|---|---|\n"
+    "| T1 | R1, R2 | the van reaches a doorway | not run |\n"
+)
 SPRITE = "assets/sprites/image000.png"
 UNFINISHED = "The user asked to see it as it is."
 
@@ -64,12 +68,17 @@ class Delivery(unittest.TestCase):
     def submit(self, stage, revision=1, **more):
         return self.call(stage_tools.work_submit_handler, {"stage": stage, "revision": revision, **more})
 
-    def start(self):
+    def start(self, *, legacy=False):
         started = self.build({"action": "start", "stored": CHAT, "plan": False})
         self.assertTrue(started["ok"], started)
+        if legacy:
+            with self.registry.locked():
+                data = self.registry.load()
+                data["pending"][CHAT]["workflow"].pop("plannedChecks")
+                self.registry.save(data)
 
-    def approve_brief(self):
-        shown = self.call(stage_tools.plan_review_handler, {"stage": "brief", "brief": BRIEF})
+    def approve_brief(self, brief=BRIEF):
+        shown = self.call(stage_tools.plan_review_handler, {"stage": "brief", "brief": brief})
         self.assertTrue(shown["ok"], shown)
         review = self.build({"action": "plan", "stored": CHAT})["plan"]["review"]
         approved = self.build({"action": "approve", "stored": CHAT, "stage": "brief", "review": review})
@@ -113,44 +122,53 @@ class Delivery(unittest.TestCase):
             "error": None,
         }
 
-    def prepare(self, *, bind=True, run="passed"):
+    def prepare(self, *, bind=True, run="passed", plan_text=PLAN):
         """The game's evidence: a sprite, a test plan with T1, a fresh ROM, T1 bound to a recording and replayed."""
         card = self.root / "game.json"
         card.write_text(json.dumps({**json.loads(card.read_text()), "controls": {"D-pad": "Steer", "A": "Throw"}}))
         add_images(self.root, 1)
         plan = self.root / "docs" / "game" / "TEST-PLAN.md"
         plan.parent.mkdir(parents=True, exist_ok=True)
-        plan.write_text(
-            "# Test plan\n\n| ID | Then | Status |\n|---|---|---|\n| T1 | the van reaches a doorway | not run |\n"
-        )
+        plan.write_text(plan_text)
         self.sha = self.rebuild()
         if bind:
             write_recording(self.root / "artifacts" / "playtests" / "t1")
-            bound = playtest.bind_many(
-                self.root, FakeEngine(), "artifacts/playtests/t1", [{"check": "T1"}], named=False
-            )
-            self.assertEqual(bound[1], [])
+            self.bind_t1()
         if run:
             self.replay(run)
+
+    def bind_t1(self):
+        _, problems = playtest.bind_many(
+            self.root, FakeEngine(), "artifacts/playtests/t1", [{"check": "T1"}], named=False
+        )
+        self.assertFalse(problems)
+
+    def finish_plan(self, outcome):
+        plan = self.root / "docs/game/TEST-PLAN.md"
+        plan.write_text(PLAN.replace("R1, R2", "R1") + f"| F1 | R2 | {outcome} | not run |\n")
+        self.bind_t1()
 
     def replay(self, outcome="passed", **options):
         diverged = {"status": "diverged"} if outcome == "failed" else {}
         engine = FakeEngine(emulator_replay=[replayed(outcome, rom=self.sha, **diverged, **options)])
         self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
 
-    def to_verify(self, **evidence):
-        self.start()
+    def to_verify(self, *, legacy=False, **evidence):
+        self.start(legacy=legacy)
         self.approve_brief()
         self.create_game()
         self.prepare(**evidence)
+        self.complete_build()
+
+    def complete_build(self):
         for stage in AUTONOMOUS:
             self.assertEqual(self.stage(), stage)
             answer = self.submit(stage, summary=f"The {stage} is done.")
             self.assertTrue(answer["ok"], (stage, answer))
         self.assertEqual(self.stage(), "verify")
 
-    def to_deliver(self):
-        self.to_verify()
+    def to_deliver(self, *, legacy=False):
+        self.to_verify(legacy=legacy)
         answer = self.submit("verify", summary="T1 covers both requirements.", coverage=COVERAGE)
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(self.stage(), "deliver")
@@ -276,9 +294,14 @@ class Verify(Delivery):
         self.assertEqual(self.submit("verify", summary="Ignore scene.", coverage=COVERAGE)["code"], "PLAYTEST_FIRST")
         self.replay(observed={"scene": "Door"})
         mapped = [{"requirement": row["requirement"], "checks": ["T1"]} for row in COVERAGE]
-        self.assertTrue(self.submit("verify", summary="Checked door.", coverage=mapped)["ok"])
+        self.assertTrue(self.submit("verify", summary="Checked door.", coverage=mapped[::-1])["ok"])
         self.assertEqual(self.status()["evidence"], {"T1": "state"})
-        self.assertIn("passed (state)", (self.root / "docs/game/TEST-RESULTS.md").read_text())
+        results = (self.root / "docs/game/TEST-RESULTS.md").read_text()
+        self.assertIn("passed (state)", results)
+        self.assertIn("shared state", results.lower())
+        self.assertDelivered(self.present())
+        self.assertDelivered(self.report())
+        self.assertEqual(self.stage(), "done")
 
     def test_coverage_names_every_requirement_with_a_planned_check(self):
         self.to_verify()
@@ -391,7 +414,8 @@ class Deliver(Delivery):
         self.finish()
 
     def test_reopening_keeps_the_last_verified_check_definitions(self):
-        self.to_deliver()
+        # Exercise the previous-scope guard independently of the new plan mapping check.
+        self.to_deliver(legacy=True)
         playtest.unbind(self.root, "T1")
         self.assertEqual(self.stage(), "verify")
         self.revise_and_rebuild()
@@ -422,11 +446,73 @@ class Deliver(Delivery):
         for stage in AUTONOMOUS:
             self.assertTrue(self.submit(stage, revision=2, summary="Rebuilt.")["ok"])
 
+    def test_shared_state_and_deferred_recording_can_finish_together(self):
+        self.to_verify(run=None)
+        self.finish_plan("finish the route")
+        with (self.root / "docs/game/TEST-PLAN.md").open("a") as plan:
+            plan.write("| T2 | R1, R2 | the van enters the alley | not run |\n")
+        _, problems = playtest.bind_many(
+            self.root,
+            FakeEngine(),
+            "artifacts/playtests/t1",
+            [{"check": "T2", "expect": {"scene": "Alley"}}],
+            named=False,
+        )
+        self.assertFalse(problems)
+        engine = FakeEngine(
+            emulator_replay=[
+                {"ok": False, "dispatched": True, "error": "worker gone"},
+                replayed(rom=self.sha, observed={"scene": "Alley"}),
+            ]
+        )
+        self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
+        coverage = [{"requirement": "R1", "checks": ["T1", "T2"]}, {"requirement": "R2", "checks": ["F1", "T2"]}]
+        result = self.submit("verify", summary="Verify from the ending.", coverage=coverage)
+        self.assertTrue(result["ok"], result)
+        folder = write_recording(
+            self.root / "artifacts/playtests/end", outcome="passed", rom=(self.root / "build/game.gbc").read_bytes()
+        )
+        report = self.report(
+            checks=[
+                {"id": "T1", "text": "Reach a doorway", "result": "passed", "evidence": str(folder)},
+                {"id": "T2", "text": "Enter the alley", "result": "passed"},
+                {"id": "F1", "text": "Complete the route", "result": "passed"},
+            ],
+            finishRun=str(folder),
+        )
+        self.assertDelivered(report)
+        self.assertEqual(self.status()["stage"], "deliver")
+        self.assertDelivered(self.present())
+        self.assertEqual(self.stage(), "done")
+        self.assertIn("shared state", (self.root / "docs/game/TEST-RESULTS.md").read_text())
+
+    def test_reused_report_recording_is_refused_before_saving_evidence(self):
+        self.to_verify()
+        self.finish_plan("finish the route")
+        engine = FakeEngine(emulator_replay=[{"ok": False, "dispatched": True, "error": "worker gone"}])
+        self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
+        coverage = [COVERAGE[0], dict(COVERAGE[0], requirement="R2", checks=["F1"])]
+        self.assertTrue(self.submit("verify", summary="Record both.", coverage=coverage)["ok"])
+        folder = write_recording(
+            self.root / "artifacts/playtests/end", outcome="passed", rom=(self.root / "build/game.gbc").read_bytes()
+        )
+        before = playtest.read(self.root)
+        for key in ("T1", "t1"):
+            reply = self.report(
+                checks=[
+                    {"id": key, "text": "Reach a doorway", "result": "passed", "evidence": str(folder)},
+                    {"id": "F1", "text": "Complete the route", "result": "passed"},
+                ],
+                finishRun=str(folder),
+            )
+            self.assertEqual(reply.get("code"), "COVERAGE", reply)
+            self.assertEqual(playtest.read(self.root), before)
+            self.assertEqual(self.status()["receipts"], [])
+
     def test_revised_finish_and_replay_error_require_new_recordings(self):
         self.to_deliver()
         self.revise_and_rebuild(add=False)
-        plan = self.root / "docs/game/TEST-PLAN.md"
-        plan.write_text(plan.read_text() + "| F1 | finish the new route | not run |\n")
+        self.finish_plan("finish the new route")
         engine = FakeEngine(emulator_replay=[{"ok": False, "dispatched": True, "error": "worker gone"}])
         self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
         coverage = [
@@ -472,9 +558,8 @@ class Deliver(Delivery):
     def test_new_finish_run_cannot_mask_old_replay_error_evidence_for_the_same_check(self):
         self.to_deliver()
         self.revise_and_rebuild(add=False)
+        self.finish_plan("finish the new route")
         self.replay()
-        plan = self.root / "docs/game/TEST-PLAN.md"
-        plan.write_text(plan.read_text() + "| F1 | finish the new route | not run |\n")
         rom = (self.root / "build/game.gbc").read_bytes()
         folder = self.root / "artifacts/playtests"
         old = write_recording(folder / "old", outcome="passed", rom=rom, createdAt="2001-04-01T00:00:00+00:00")
@@ -506,10 +591,11 @@ class Deliver(Delivery):
         self.assertEqual(self.stage(), "done")
 
     def test_reverification_cannot_drop_the_new_requirements_check(self):
-        self.to_deliver()
+        # Exercise the previous-scope guard independently of the new plan mapping check.
+        self.to_deliver(legacy=True)
         self.revise_and_rebuild()
         plan = self.root / "docs/game/TEST-PLAN.md"
-        plan.write_text(plan.read_text() + "| T2 | collect three stars | not run |\n")
+        plan.write_text(plan.read_text() + "| T2 | R3 | collect three stars | not run |\n")
         _, problems = playtest.bind_many(
             self.root, FakeEngine(), "artifacts/playtests/t1", [{"check": "T2"}], named=False
         )
@@ -605,7 +691,11 @@ class Deliver(Delivery):
         self.replay()
         self.assertEqual(verify()["code"], "COVERAGE")
         plan = self.root / "docs/game/TEST-PLAN.md"
-        plan.write_text(plan.read_text().replace("reaches a doorway", "collects three stars and reaches a doorway"))
+        plan.write_text(
+            PLAN.replace("R1, R2", "R1, R2, R3").replace(
+                "reaches a doorway", "collects three stars and reaches a doorway"
+            )
+        )
         self.assertFalse(verify()["ok"])
         bound = playtest.bind_many(self.root, FakeEngine(), "artifacts/playtests/t1", [{"check": "T1"}], named=False)
         self.assertEqual(bound[1], [])
@@ -630,9 +720,9 @@ class Deliver(Delivery):
         self.assertTrue(self.submit("art", summary="Original art.")["ok"])
 
     def report_finish_run(self):
-        self.to_verify()
-        plan = self.root / "docs/game/TEST-PLAN.md"
-        plan.write_text(plan.read_text() + "| F1 | deliver the last package | not run |\n")
+        self.to_verify(run=None)
+        self.finish_plan("deliver the last package")
+        self.replay()
         coverage = [
             COVERAGE[0],
             {"requirement": "R2", "checks": ["F1"], "visualReason": "Only the ending frames show the route."},

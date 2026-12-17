@@ -4,8 +4,8 @@
   "saved": true,
   "steps": [
     "say Make a cozy workshop where a little robot fixes toys. --timeout 900",
-    "wait Approve",
-    "click Approve",
+    "wait .cs-b-pm-btn.go",
+    "click .cs-b-pm-btn.go",
     "wait Tinker Shop is ready --timeout 150",
     "wait Build #1"
   ],
@@ -178,7 +178,7 @@
             {
               "tool": "terminal",
               "args": {
-                "command": "mkdir -p \"{GAMES}/Tinker Shop/docs/game\" && printf 'T1: Start and walk right.\\n' > \"{GAMES}/Tinker Shop/docs/game/TEST-PLAN.md\""
+                "command": "mkdir -p \"{GAMES}/Tinker Shop/docs/game\" && printf '| ID | Requirement | Then |\\n|---|---|---|\\n| T1 | R1 | Player walks right |\\n' > \"{GAMES}/Tinker Shop/docs/game/TEST-PLAN.md\""
               }
             }
           ]
