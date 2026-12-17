@@ -92,7 +92,7 @@ Updates are supported from the newest release only; after updating from an older
 | Real emulator frames reaching the model | Proven with a vision model |
 | One private engine worker per conversation | Proven across separate chats, resumed chats, delegation and compaction |
 | Skills (`hermretro:setup`, `game-design`, `game-planning`, `game-development`, `game-delivery`, `pixel-art`, `rom-debugging`, `deployment`, `c-game-development`, `hermretro-game-uploading`) | Adapted and extended for hermretro |
-| Share from Games or Build | Use the cartridge menu or the Share button on Build. A playable game defaults to Game only as a ZIP. Export a folder or ZIP offline, or review and publish publicly with GitHub CLI. Source includes a current ROM when available. Game only requires one. GitHub publishing is tested with local stand-ins. |
+| Share from Games or Build | Use the cartridge menu or the Share button on Build. A playable project defaults to Game + Source as a ZIP. Export a folder or ZIP offline, or review and publish publicly with GitHub CLI. Projects without a current ROM use Source only. Game only requires a current ROM. GitHub publishing is tested with local stand-ins. |
 | hermretro page: Build, Games, Emulator | Built; see below and `.agents/skills/hermretro-dev-page/SKILL.md` |
 | Playing inside Hermes | The Emulator page runs ModRetro's own player with the game you pick on the Games page (a demo cartridge until you pick one). When a game is ready to try, the agent calls `chromatic_present_game` and the emulator opens in a tab beside the chat |
 | Annotations from the player (Ask Hermes) | Built; not yet verified with a live agent |
@@ -118,7 +118,8 @@ Tested so far on Linux x64 (including the Desktop install above); macOS (Apple S
   The studio has three pages:
   - **Games**: your library as cartridges, in two sections: **My games** and **Downloaded**.
     **Add game** previews a GitHub project or imports a HermRetro ZIP, exported folder or standalone .gb or .gbc ROM.
-    You can also drop a game onto the library. Choose **Game only** to play or **Source** to include an editable project and its ROM when available.
+    You can also drop a game onto the library. New installs default to **Game + Source** when both are available.
+    Choose **Game only** to skip the project. A project without a ROM shows **Source only**.
     Use **Build ROM** only for a project you trust. Play, install on a Chromatic (a button and its own confirm dialog, no chat), open the game's chat (a
     downloaded game without its source has none), delete it to the system trash (a downloaded game's ROM, source or
     both), or start a new game on Build.

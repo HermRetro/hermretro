@@ -18,15 +18,16 @@ When a cartridge enters the viewport, `useVisibleGameImage` resolves its `imageV
 `Cartridge`.
 
 **Edit** opens an editable My games cartridge on Build. Eligible games have Share in More, also available directly
-on Build. Share defaults to a game-only ZIP for a playable build and a source folder otherwise.
+on Build. Share defaults to Game + Source in a ZIP for a playable project, a source folder without a current
+ROM and Game only for a game without a project. The GitHub tab keeps the chosen contents.
 
 **Add game** opens `install/download.jsx` above either shelf or the empty library. It previews a GitHub link or
 a local package from `install/import.jsx` (file picker or drop on the dialog or library, sent in chunks). Only the latest selection can update
 the dialog. The GitHub fallback lists accounts on request, then previews with the selected login.
 The new page sends `previewLink`, `reviewedSource`, `updateId` and a distinct background check RPC so a gateway
 pending reload cannot retry these requests with an account.
-`install/details.jsx` shows the cartridge and incoming package files and size for each mode. Game only is the default for a new
-playable game. Source includes a ROM when available. A project without a ROM opens on Build and needs a separate
+`install/details.jsx` shows the cartridge and incoming package files and size for each mode. Game + Source is first and selected
+for new installs when available. Updates and repairs prefer the installed mode. A project without a ROM opens on Build and needs a separate
 Build ROM approval to compile. Installed projects can be copied into My games as independent remixes.
 The Downloaded shelf in `install/downloaded.js` includes running jobs after reload or dismissal and announces changes.
 A matching package can restore a missing ROM while keeping edits. Go back asks before removing a project or
