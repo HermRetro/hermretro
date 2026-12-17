@@ -6,7 +6,7 @@ import { runScenarios } from '../../harness.mjs'
 await runScenarios([
   {
     name: 'page-games-share-unchecked',
-    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
+    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle, typeInto }) => {
       buildScenario()
       scenario.storage.page = 'games'
       const game = { ...libraryGames(Math.round(Date.now()/1000))[0], state: 'unchecked' }
@@ -16,7 +16,8 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.game_share'] = ({ mode, format }) => {
         reviews.push([mode, format])
         const blocking = mode === 'game' ? [{ code: 'ROM_OLD', message: 'Build again.' }] : []
-        return { ok: !blocking.length, review: blocking.length ? null : 'pinned', blocking, rom: null, manifest: [], warnings: [{ code: 'ROM_OMITTED', message: 'ROM omitted.' }] }
+        const warnings = mode === 'source' ? [{ code: 'ROM_OMITTED', message: 'ROM omitted.' }] : []
+        return { ok: !blocking.length, review: blocking.length ? null : 'pinned', blocking, rom: null, manifest: [], warnings, name: 'comet' }
       }
       await mount(page)
       await settle()
@@ -30,11 +31,19 @@ await runScenarios([
         assert.equal(panel.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Source only')
         assert.match(panel.textContent, /Export folder/)
       })
+      await typeInto(panel.querySelector('[aria-label=Name]'), 'comet-copy')
+      await settle()
+      check('renaming a source-only draft invalidates review without promising a ROM', () => {
+        assert.equal(panel.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Source only')
+        assert.match(panel.textContent, /Review export/)
+        assert.equal(reviews.length, 2)
+      })
       await click('Game only', panel)
       await settle()
       check('an explicit choice stays selected and shows the build problem', () => {
         assert.equal(reviews.length, 3)
         assert.match(panel.textContent, /Build again/)
+        assert.equal(panel.querySelector('[aria-label=Contents] button').textContent, 'Source only')
       })
       await click('Cancel', panel)
       scenario.byMethod['plugin.hermretro.game_share'] = ({ mode }) => ({

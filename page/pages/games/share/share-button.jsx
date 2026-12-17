@@ -116,9 +116,10 @@ function SharePanel({ ctx, game, close, opener }) {
   const job = jobs[request]
   const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : 'export'))
   const github = kind === 'publish'
+  const [hasRom, setHasRom] = useState(() => ['ready', 'unchecked'].includes(game.state))
   const [draft, setDraft] = useState(() => ({
     mode: game.source === false ? 'game' : 'source',
-    format: ['ready', 'unchecked'].includes(game.state) ? 'zip' : 'folder'
+    format: hasRom ? 'zip' : 'folder'
   }))
   const [report, setReport] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
@@ -183,6 +184,8 @@ function SharePanel({ ctx, game, close, opener }) {
         setReport(old => old && { ...old, review: null })
         return
       }
+      // Edits invalidate the review token but do not change which contents the build can supply.
+      if (answer.rom !== undefined) setHasRom(Boolean(answer.rom))
       // A fast shelf read may not know which files are current. Only adjust the initial export.
       if (!github && !revision && !final && draft.mode === 'source') {
         const noSource = answer.blocking?.some(item => item.code === 'NO_SOURCE')
@@ -291,9 +294,7 @@ function SharePanel({ ctx, game, close, opener }) {
   }
 
   const files = report?.manifest
-  const sourceOnly = report?.warnings?.some(item => item.code === 'ROM_OMITTED') ||
-    (draft.mode === 'source' && report?.review && !report.rom)
-  const sourceLabel = sourceOnly ? 'Source only' : 'Game + Source'
+  const sourceLabel = hasRom ? 'Game + Source' : 'Source only'
   const accounts = [...new Set([report?.github?.login, ...(setup?.accounts || [])].filter(Boolean))]
   const blocking = report?.blocking || []
   const needsSetup = github && setup && (!setup.gh || !setup.git || needsSignIn)
