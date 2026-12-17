@@ -7,7 +7,7 @@ page (`page/`, bundled into `desktop/plugin.js`) and the backend (`backend/`). B
 
 The **HermRetro** entry in the Hermes Desktop sidebar opens `/hermretro`.
 
-`Build · Games · Emulator`, and `Benchmark` after them while its flag is on (`page/pages/benchmark/README.md`). Chromatic and Guide are not designed yet: do not add them. The page opens on
+`Build · Games · Discover · Emulator`, and `Benchmark` after them while its flag is on (`page/pages/benchmark/README.md`). Chromatic and Guide are not designed yet: do not add them. The page opens on
 Build, or on the page the user last chose (a remembered page that no longer exists opens Build).
 
 | Page | Design (details below) |
@@ -93,3 +93,10 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 - A loading frame stays unseen behind "Starting the player for <game>…" until its document reports its player (the bridge's `frame.ready`, for that `frameKey`; the frame shim reports once the handheld's picture is decoded), then fades in and stays shown. A document that never reports is shown after 8 s; a new document in the same frame starts unseen again.
 - Under the player: a one-line hint ("Hermes shows your game beside the chat when it is ready for you to try.") and the user's own **Open beside the chat** button ([The emulator beside the chat](player.md#the-emulator-beside-the-chat)).
 - Default device finish: the first skin in `player/skins/` (**Hermes Edition · Nous Black**).
+
+
+## Discover
+
+[Discover](../../../../page/pages/discover/README.md) lists approved creator-hosted games.
+Keep the grid static. The detail uses the cartridge. Share on Games and Build adds optional
+[Discover submission](../../../../backend/publish/README.md#discover-submissions) to the GitHub review.

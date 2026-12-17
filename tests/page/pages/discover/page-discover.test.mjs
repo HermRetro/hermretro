@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import { runScenario } from '../../harness.mjs'
+
+await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom, heading, render, scenario, tab, typeInto }) => {
+  buildScenario()
+  const doc = dom.window.document
+  const game = {
+    id: '123', title: 'Sky Rush', repository: 'pilot/sky', version: '1.0.0', description: 'Fly to the moon.',
+    genre: 'Arcade', commit: 'a'.repeat(40), rom: { path: 'build/game.gbc', sha256: 'b'.repeat(64) },
+    cover: { path: 'cover.png', sha256: 'c'.repeat(64) },
+    screenshots: [{ path: 'discover/01.png', sha256: 'd'.repeat(64) }], changelog: 'A new level.'
+  }
+  const second = { ...game, id: '456', title: 'Block Tower', repository: 'dev/blocks', genre: 'Puzzle', commit: 'e'.repeat(40) }
+  const games = [game, second]
+  const source = { url: 'discover:123', canonical: 'discover:123', ref: 'approved', subdir: null }
+  const preview = {
+    ok: true, id: 'ab'.repeat(16), title: game.title, commit: game.commit, source, rom: game.rom,
+    modes: { game: { ok: true } }, alreadyInstalled: []
+  }
+  const calls = []
+  let stale = true
+  let opened
+  ctx.os.openExternal = url => { opened = url }
+  scenario.games = answered({ ok: true, games: [] })
+  scenario.gameJobs = answered({ ok: true, jobs: [] })
+  scenario.discoverList = answered(games)
+  scenario.discoverAsset = answered('data:image/png;base64,IMAGE')
+  scenario.byMethod['plugin.hermretro.game_install'] = params => {
+    calls.push(params)
+    if (params.action === 'discoverList') return { ok: true, games }
+    if (params.action === 'discoverAsset') return { ok: true, base64: 'IMAGE' }
+    if (params.action === 'discoverPreview') return stale ? { ...preview, commit: second.commit } : preview
+    return { ok: true, job: { id: params.requestId, game: params.identity, kind: 'install', state: 'succeeded', result: { id: 'abc123abc123' } } }
+  }
+  await render()
+  await tab('Discover')
+  const titles = () => [...doc.querySelectorAll('.cs-dis-cover strong')].map(node => node.textContent)
+  const select = async (name, value) => {
+    const field = doc.querySelector('select[aria-label="' + name + '"]')
+    field.value = value
+    await act(async () => field.dispatchEvent(new dom.window.Event('change', { bubbles: true })))
+  }
+  check('Discover lists static covers in title order without cartridges or players', () => {
+    assert.equal(heading(), 'Discover')
+    assert.deepEqual(titles(), ['Block Tower', 'Sky Rush'])
+    assert.equal(doc.querySelectorAll('.cs-dis-cover img').length, 2)
+    assert.ok(!doc.querySelector('.cs-dis :is(.cs-cart,video,iframe)'), 'covers only')
+  })
+  assert.deepEqual(await scenario.fns.discoverList(), games)
+  assert.equal(await scenario.fns.discoverAsset(), 'data:image/png;base64,IMAGE')
+  await select('Sort by', 'reverse')
+  assert.deepEqual(titles(), ['Sky Rush', 'Block Tower'])
+  await select('Genre', 'Puzzle')
+  assert.deepEqual(titles(), ['Block Tower'])
+  await select('Genre', '')
+  await typeInto(doc.querySelector('.cs-dis input'), 'Pilot')
+  assert.deepEqual(titles(), ['Sky Rush'])
+  await click('Sky Rush')
+  check('detail includes a cartridge, the creator and screenshots', () => {
+    assert.equal(heading(), 'Sky Rush')
+    assert.equal(doc.querySelector('.cs-dis-author').textContent, '@pilot')
+    assert.ok(doc.querySelector('.cs-dis-game .cs-cart img'))
+    assert.equal(doc.querySelector('.cs-dis-shots img').alt, 'Sky Rush screenshot 1')
+  })
+  await click('Play', doc.querySelector('.cs-dis'))
+  assert.equal(opened, 'https://hermretro.com/discover/?game=123')
+  await click('Add to Games')
+  assert.match(doc.querySelector('.cs-dis [role=alert]').textContent, /changed/)
+  assert.equal(calls.at(-1).action, 'discoverPreview')
+  stale = false
+  await click('Add to Games')
+  check('only the reviewed game is installed, through a tracked Games job', () => {
+    assert.deepEqual(calls.at(-2), { action: 'discoverPreview', id: game.id, sha256: game.rom.sha256 })
+    const install = calls.at(-1)
+    assert.ok(install.requestId)
+    assert.deepEqual(install.reviewedSource, source)
+    assert.equal(install.mode, 'game')
+    assert.equal(install.commit, game.commit)
+    assert.equal(install.identity, preview.id)
+    assert.match(doc.querySelector('.cs-dis').textContent, /View in Games/)
+  })
+  await click('Discover', doc.querySelector('.cs-dis'))
+  assert.deepEqual(titles(), ['Sky Rush'])
+  assert.ok(doc.activeElement === doc.querySelector('.cs-dis-cover'), 'focus returns to the game')
+  const installed = { id: 'abc123abc123', install: { origin: source.url, mode: 'game', commit: game.commit, version: game.version } }
+  scenario.games = answered({ ok: true, games: [installed] })
+  await render()
+  await click('Sky Rush')
+  check('a game already in Games does not offer a second install', () => {
+    assert.match(doc.querySelector('.cs-dis').textContent, /View in Games/)
+  })
+  scenario.games = answered({ ok: true, games: [{ ...installed, install: { ...installed.install, repair: true } }] })
+  await render()
+  assert.match(doc.querySelector('.cs-dis').textContent, /Restore ROM/)
+})

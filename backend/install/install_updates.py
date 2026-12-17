@@ -12,7 +12,7 @@ from pathlib import Path
 from ..system import paths
 from ..system.locks import file_lock
 from ..game import game_card, layout, release, shelf_reads
-from . import install_check, install_git, install_github
+from . import discover, install_check, install_git, install_github
 from .install_locks import changes_open
 from .install_source import Source, resolve
 
@@ -87,9 +87,12 @@ def update_info(root: Path) -> dict | None:
         return None
     seen = entry.get("seen") if isinstance(entry, dict) and isinstance(entry.get("seen"), dict) else None
     matches = seen is not None and record is not None and _followed(seen) == _followed(record)
+    version = _version(game_card.load(Path(root)))
     return {
-        "available": matches and seen.get("commit") != record.get("commit"),
-        "version": _version(game_card.load(Path(root))),
+        "available": matches
+        and seen.get("commit") != record.get("commit")
+        and not discover.same_release(record, version, seen),
+        "version": version,
         "remoteVersion": seen.get("version") if matches else None,
     }
 
@@ -103,6 +106,8 @@ def remote_tip(record: dict, *, allow_local: bool = False) -> tuple[Source, str]
     source = resolve(record["source"], allow_local=allow_local)
     if source.local:
         raise ValueError("Local imports have no remote.")
+    if source.discover_id:
+        return source, discover.current(source.discover_id)["commit"]
     return source, (install_github if source.url.startswith("https://github.com/") else install_git).remote_commit(
         source
     )
@@ -112,6 +117,17 @@ def look(root: Path, *, allow_local: bool = False, known: dict | None = None) ->
     """The version is read only for a commit ``known`` (the cached observation) does not already name. Raises when the
     remote cannot be read."""
     record = release.installed(Path(root))
+    if record["source"].get("url", "").startswith("discover:"):
+        source = resolve(record["source"])
+        entry = discover.current(source.discover_id)
+        return {
+            "canonical": source.canonical,
+            "ref": source.ref,
+            "commit": entry["commit"],
+            "version": entry["version"],
+            "romSha256": entry["rom"]["sha256"],
+            "at": time.time(),
+        }
     source, commit = remote_tip(record, allow_local=allow_local)
     at = time.time()
     if known and _followed(known) == (source.canonical, source.ref) and known.get("commit") == commit:

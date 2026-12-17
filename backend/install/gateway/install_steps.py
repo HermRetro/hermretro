@@ -13,6 +13,7 @@ from ...library.gateway import InstallError
 from . import baseline
 from ...system import paths
 from .. import (
+    discover,
     install_github,
     install_locks,
     install_source,
@@ -40,7 +41,7 @@ def quiet(_step: str) -> None:
 
 def settled(link, allow_local: bool) -> install_source.Source:
     source = guard(lambda: install_source.resolve(link, allow_local=allow_local))
-    if source.local:
+    if source.local or source.discover_id:
         return source
     if source.url.startswith(install_source.GITHUB):
         return guard(lambda: install_github.settle(source))
@@ -106,7 +107,7 @@ class Fetched:
 def remember(fetched: Fetched, at: float) -> None:
     """A GitHub or local confirmation can only consume the exact bytes kept here."""
     source = fetched.source
-    required = source.local or source.url.startswith(install_source.GITHUB)
+    required = source.local or source.discover_id is not None or source.url.startswith(install_source.GITHUB)
     saved = install_stage.remember(source, fetched.commit, fetched.folder, fetched.card, at, wait=install_stage.WAIT)
     if required and not saved:
         raise InstallError(
@@ -120,8 +121,11 @@ def checked_tip(source: install_source.Source, commit: str | None) -> tuple[str,
         if commit is None:
             raise InstallError("PREVIEW_EXPIRED", "Choose the local game again.")
         return commit, time.time()
-    transport = install_github if source.url.startswith(install_source.GITHUB) else install_git
-    seen = guard(lambda: transport.remote_commit(source))
+    if source.discover_id:
+        seen = guard(lambda: discover.current(source.discover_id))["commit"]
+    else:
+        transport = install_github if source.url.startswith(install_source.GITHUB) else install_git
+        seen = guard(lambda: transport.remote_commit(source))
     at = time.time()
     if commit is not None and seen != commit:
         raise InstallError("SOURCE_MOVED", "The game changed since it was read; read it again.", commit=seen)
@@ -132,7 +136,9 @@ def fetch(source: install_source.Source, workspace: Path, commit: str | None = N
     """Restore the reviewed files for a GitHub or local confirmation. Fresh GitHub reads resolve
     the tip before fetching a pinned archive. Git clones must still match the observed tip."""
     github = source.url.startswith(install_source.GITHUB)
-    if source.local or (github and commit is not None):
+    if source.discover_id and commit is None:
+        return fetch_discover(source, workspace)
+    if source.local or source.discover_id or (github and commit is not None):
         if commit and (kept := reviewed(source, workspace, commit, wait=install_stage.WAIT)) is not None:
             return kept
         raise InstallError("PREVIEW_EXPIRED", "The preview expired. Preview the game again.")
@@ -174,14 +180,27 @@ def fetch(source: install_source.Source, workspace: Path, commit: str | None = N
     return Fetched(folder, source, head, card, at)
 
 
+def fetch_discover(source: install_source.Source, workspace: Path, *, digest=None) -> Fetched:
+    entry = guard(lambda: discover.current(source.discover_id))
+    if digest is not None and entry["rom"]["sha256"] != digest:
+        raise InstallError("SOURCE_MOVED", "The game changed. Refresh Discover and try again.")
+    at = time.time()
+    folder = workspace / "discover"
+    card = guard(lambda: discover.download(entry, folder))
+    return Fetched(folder, source, entry["commit"], card, at)
+
+
 def reviewed(source: install_source.Source, workspace: Path, commit: str, *, wait: float = 0) -> Fetched | None:
     """The raw files an earlier fetch of ``commit`` kept (``install_stage``), verified and with their card checked
-    again, as that fetch saw them: no remote is read. ``wait``: seconds to wait for a busy cache."""
+    again. Discover also requires the reviewed game to still be listed. ``wait``: seconds to wait for a busy cache."""
     kept = install_stage.restore(source, commit, workspace, wait=wait)
     if kept is None:
         return None
     folder, at = kept
     card, problems = install_check.read_card(folder)
+    if source.discover_id:
+        guard(lambda: discover.confirm(source, commit, card))
+        at = time.time()
     return None if problems else Fetched(folder, source, commit, card, at)
 
 

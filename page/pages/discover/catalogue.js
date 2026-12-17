@@ -1,0 +1,44 @@
+import { useQuery } from '#sdk'
+import { callStudioOnly } from '#core/backend.js'
+import { ID } from '#core/ids.js'
+import { RPC_GAME_INSTALL } from '#core/rpc.js'
+
+export function useCatalogue(viaProfile) {
+  return useQuery({
+    queryKey: [ID, 'discoverList', viaProfile],
+    queryFn: async () => {
+      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverList' }, 30_000)
+      if (!answer?.ok || !Array.isArray(answer.games)) throw new Error(answer?.error || 'Could not load Discover.')
+      return answer.games
+    },
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    retry: false
+  })
+}
+
+export function useImage(viaProfile, id, sha256, visible = true) {
+  return useQuery({
+    queryKey: [ID, 'discoverAsset', viaProfile, id, sha256],
+    queryFn: async () => {
+      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverAsset', id, sha256 }, 30_000)
+      if (!answer?.ok || !answer.base64) throw new Error(answer?.error || 'Could not load image.')
+      return 'data:image/png;base64,' + answer.base64
+    },
+    enabled: visible,
+    staleTime: Infinity,
+    retry: false
+  })
+}
+
+export function results(games, search, genre, sort) {
+  const term = search.trim().toLowerCase()
+  const found = games.filter(game =>
+    (!genre || game.genre === genre) &&
+    [game.title, game.repository.split('/')[0], game.genre, game.description].some(text => text.toLowerCase().includes(term))
+  )
+  const byTitle = (a, b) => a.title.localeCompare(b.title)
+  if (sort === 'creator') return found.sort((a, b) => a.repository.localeCompare(b.repository) || byTitle(a, b))
+  if (sort === 'genre') return found.sort((a, b) => a.genre.localeCompare(b.genre) || byTitle(a, b))
+  return found.sort(sort === 'reverse' ? (a, b) => byTitle(b, a) : byTitle)
+}

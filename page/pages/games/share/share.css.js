@@ -1,6 +1,7 @@
 import { DISPLAY, MONO } from '#shared/styles/tokens.js'
+import { DISCOVER_CSS } from './discover.css.js'
 
-export const SHARE_CSS = `
+export const SHARE_CSS = DISCOVER_CSS + `
 .cs-game-actions, .cs-share-actions, .cs-share-game, .cs-share-setup, .cs-share-review { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cs-game-actions { align-self: end; }
 :root [data-slot=dialog-overlay].cs-share-overlay { backdrop-filter: blur(2px); background: color-mix(in srgb, black 58%, transparent); }

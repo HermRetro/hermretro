@@ -56,3 +56,29 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   A successful push records its commit and a bounded version history. Apply release writes only if the live
   project still matches the original snapshot. Compare local changes to the local baseline independently of
   the public card and any omitted ROM.
+
+## Discover submissions
+
+The studio can include a Discover listing in the existing GitHub share review. The optional
+`discover` field supplies title, genre, description, one to three 160×144 PNG screenshots and
+`rights: true`. The release notes supply the changelog. Selected images are decoded and encoded
+again. The reviewed manifest includes only those images and the generated listing alongside
+the normal public payload. A current playable ROM is required even for a source release.
+
+The same studio-only `game_share` RPC handles the following actions.
+
+- `discoverCheck` reads a registered game, checks the current build, mapper and cartridge,
+  then runs a bounded sample of the bundled emulator with generic inputs. Static video is
+  inconclusive. A fresh process has no saved data, network dependencies or hardware access.
+  The result includes candidate screenshots, checks and the ROM digest. No game-specific
+  recordings or test plans are required.
+- `discoverSubmit` requires explicit rights confirmation. The studio supplies the published
+  commit. The creator's GitHub CLI account verifies the owned repository, reads back the pinned
+  listing and proposes one JSON file on a dedicated fork branch. A retry reconciles the open
+  contribution. A failed submission leaves the game published.
+- `discoverStatus` returns the state and public moderator feedback. `discoverWithdraw` names
+  the open PR number, checks its ownership and closes only that contribution.
+
+The public listing is keyed by the repository's numeric ID. The studio's local library ID is
+independent. An approved game is visible only after publication in the filtered catalogue.
+The private moderation service, CI and public catalogue are maintained separately.

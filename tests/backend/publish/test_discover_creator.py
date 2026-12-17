@@ -1,0 +1,337 @@
+"""Real reviews and local Git pushes. Only the GitHub REST responses are simulated."""
+
+import base64
+import hashlib
+import json
+from unittest import mock
+
+from backend.game import file_sha256, release
+from backend.publish import publish_github
+from backend.publish.gateway import discover, discover_listing, share_rpcs
+from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
+from tests.support import git
+
+
+class DiscoverPublish(PublishBase):
+    def setUp(self):
+        super().setUp()
+        self.github_repo()
+        self.enterContext(mock.patch("backend.hermes.host.serves_studio", return_value=True))
+        self.rpc = share_rpcs.rpc_game_share(None)
+        self.report = {
+            "ok": True,
+            "title": "Space Game",
+            "checks": [],
+            "screenshots": [],
+            "romSha256": file_sha256(self.root / "build/game.gbc"),
+        }
+        self.enterContext(mock.patch.object(discover.discover_local, "inspect", return_value=self.report))
+        png = (self.root / "cover.png").read_bytes() + b"hidden metadata"
+        self.draft = {
+            "title": "Space Game",
+            "description": "Fly!",
+            "genre": "Arcade",
+            "rights": True,
+            "screenshots": [base64.b64encode(png).decode()],
+        }
+        self.params = {"id": self.game_id, "kind": "publish", "repo": REPO, "mode": "game", "account": ACCOUNT["login"]}
+        self.api = FakeGitHub(self)
+        self.enterContext(mock.patch.object(publish_github, "request", side_effect=self.api))
+        self.catalogue = self.enterContext(mock.patch.object(discover.catalogue, "catalogue", return_value=[]))
+
+    def creator(self, action, **fields):
+        return self.rpc({"action": "discover" + action, "game": self.game_id, "account": ACCOUNT["login"], **fields})
+
+    def review(self, **fields):
+        return self.rpc({**self.params, "action": "review", "discover": {**self.draft, **fields}, "changes": ""})
+
+    def upload(self, **fields):
+        checked = self.review(**fields)
+        self.assertTrue(checked["ok"], checked)
+
+        def start(_request, _intent, run, admit):
+            admit()
+            return run(mock.Mock())
+
+        with mock.patch.object(share_rpcs, "started", start):
+            result = self.rpc(
+                {**self.params, "action": "confirm", "requestId": "review123", "review": checked["review"]}
+            )
+        self.assertTrue(result["ok"], result)
+        record = release.published(self.root)
+        self.assertEqual({item["path"]: item["sha256"] for item in checked["manifest"]}, record["files"])
+        self.assertFalse(release.unpublished_changes(self.root))
+        return record
+
+    def test_only_reviewed_files_are_uploaded_and_listing_only_edits_can_ship(self):
+        self.assertEqual(self.creator("Check"), self.report)
+        (self.root / "discover").mkdir()
+        (self.root / "discover/private.txt").write_text("personal")
+        self.report["checks"] = [{"status": "warning", "message": "Limited motion."}]
+        record = self.upload()
+        names = {path for path in record["files"] if path.startswith("discover/")}
+        self.assertEqual(names, {"discover/listing.json", "discover/01.png"})
+        listing = self.api.listing(record["commit"])
+        self.assertEqual(
+            json.loads(listing), {"title": "Space Game", "description": "Fly!", "genre": "Arcade", "changelog": ""}
+        )
+        self.assertNotIn(b"hidden metadata", discover_listing._screenshot(self.draft["screenshots"][0]))
+        self.assertFalse((self.root / "discover/01.png").exists())
+        self.assertFalse(self.api.writes)
+        self.assertFalse(self.review()["ok"])
+        second = self.upload(title="Space Game II")
+        self.assertNotEqual(record["commit"], second["commit"])
+        self.assertNotEqual(record["files"]["discover/listing.json"], second["files"]["discover/listing.json"])
+
+    def test_source_can_include_three_shots_and_drop_removed_frames_in_a_new_release(self):
+        self.params["mode"] = "source"
+        record = self.upload(screenshots=self.draft["screenshots"] * 3)
+        self.assertTrue(record["source"])
+        self.assertTrue(all(path in record["files"] for path in discover_listing.SHOTS))
+        checked = self.review()
+        self.assertEqual(checked["removed"], ["discover/02.png", "discover/03.png"])
+        new = self.upload()
+        self.assertTrue(new["source"])
+        self.assertNotIn("discover/03.png", new["files"])
+
+    def test_overrides_and_failed_preflight_cannot_get_a_review(self):
+        for invalid in (
+            {"rights": 1},
+            {"title": "a\nb"},
+            {"genre": "Unknown"},
+            {"description": "x" * 501},
+            {"screenshots": []},
+            {"screenshots": ["not a png"]},
+            {"screenshots": self.draft["screenshots"] * 4},
+            {"description": TOKEN},
+        ):
+            with self.subTest(invalid=list(invalid)):
+                result = self.review(**invalid)
+                self.assertFalse(result["ok"], result)
+                self.assertNotIn("review", result)
+        self.report["romSha256"] = "a" * 64
+        self.assertFalse(self.review()["ok"])
+        self.report["checks"] = [{"status": "failed", "message": "Rebuild."}]
+        self.assertEqual(self.review()["blocking"][0]["message"], "Rebuild.")
+
+    def test_lost_pr_response_reconciles_and_submits_the_exact_published_game(self):
+        record = self.upload()
+        (self.root / "build/game.gbc").write_bytes(b"unpublished")
+        self.api.lose_pull = True
+        submitted = self.creator("Submit", rights=True, commit=record["commit"])
+        self.assertEqual(submitted.get("status"), "checking", submitted)
+        self.assertEqual(self.api.writes.count("/pulls"), 1)
+        listing = self.api.entry
+        self.assertEqual(listing["id"], "77")
+        self.assertEqual(listing["commit"], record["commit"])
+        self.assertEqual(listing["repository"], REPO)
+        self.assertEqual(listing["version"], record["version"])
+        for asset in (listing["cover"], listing["rom"], *listing["screenshots"]):
+            self.assertEqual(asset["sha256"], record["files"][asset["path"]])
+        self.assertEqual(self.creator("Submit", rights=True)["number"], 1)
+        self.assertEqual(self.api.writes.count("/git/commits"), 1)
+        self.assertEqual(self.api.writes.count("/forks"), 1)
+        self.assertEqual(self.api.writes.count("/pulls"), 1)
+
+    def test_withdrawal_resubmission_and_change_request_on_a_new_head(self):
+        self.upload()
+        self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
+        self.assertFalse(self.creator("Withdraw", number=2)["ok"])
+        self.assertFalse(self.creator("Withdraw", number=True)["ok"])
+        self.assertEqual(self.creator("Withdraw", number=1)["status"], "withdrawn")
+        self.assertEqual(self.creator("Status")["status"], "withdrawn")
+        self.assertEqual(self.creator("Submit", rights=True)["number"], 2)
+        self.api.reviews = [
+            {
+                "user": {"type": "Bot"},
+                "commit_id": self.api.head,
+                "state": "CHANGES_REQUESTED",
+                "body": "Improve description.",
+            }
+        ]
+        changes = self.creator("Status")
+        self.assertEqual(changes["status"], "changesRequested")
+        self.assertEqual(changes["feedback"], "Improve description.")
+        self.upload(description="Avoid the meteors!")
+        self.assertEqual(self.creator("Status")["status"], "none")
+        result = self.creator("Submit", rights=True)
+        self.assertEqual(result["number"], 2)
+        self.assertEqual(self.creator("Status")["status"], "checking")
+        self.assertEqual(self.api.entry["description"], "Avoid the meteors!")
+        self.api.pull["state"] = "closed"
+        self.api.reviews = [
+            {
+                "user": {"type": "Bot"},
+                "commit_id": self.api.head,
+                "state": "COMMENT",
+                "body": "Rejected: Invalid assets.",
+            }
+        ]
+        rejected = self.creator("Status")
+        self.assertEqual(rejected["status"], "rejected")
+        self.assertEqual(rejected["feedback"], "Rejected: Invalid assets.")
+        self.assertFalse(self.creator("Withdraw", number=2)["ok"])
+
+    def test_status_tracks_checks_and_the_filtered_catalogue(self):
+        self.assertEqual(self.creator("Status")["status"], "none")
+        self.upload()
+        self.assertEqual(self.creator("Status")["listing"]["title"], "Space Game")
+        self.creator("Submit", rights=True)
+        check = {
+            "name": "Verify submission",
+            "head_sha": self.api.head,
+            "app": {"slug": "github-actions"},
+            "status": "completed",
+            "conclusion": "failure",
+            "output": {"title": "Bad cartridge."},
+        }
+        self.api.checks = [check]
+        self.assertEqual(self.creator("Status")["status"], "failed")
+        old = self.api.head
+        self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
+        self.assertNotEqual(self.api.head, old)
+        self.assertEqual(self.api.writes.count("/pulls"), 1)
+        check["head_sha"] = self.api.head
+        check["conclusion"] = "success"
+        self.assertEqual(self.creator("Status")["status"], "inReview")
+        self.api.pull.update(state="closed", merged_at="now")
+        self.assertEqual(self.creator("Status")["status"], "publishing")
+        self.catalogue.return_value = [self.api.entry]
+        self.assertEqual(self.creator("Status")["status"], "live")
+
+    def test_another_pull_or_user_cannot_be_updated_or_withdrawn(self):
+        self.upload()
+        self.assertEqual(self.creator("Submit", rights=True)["number"], 1)
+        before = self.api.writes.copy()
+        self.api.filename = "games/999.json"
+        self.assertFalse(self.creator("Withdraw", number=1)["ok"])
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.api.filename = "games/77.json"
+        self.api.pull["user"]["id"] = 99
+        self.assertFalse(self.creator("Withdraw", number=1)["ok"])
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.assertEqual(before, self.api.writes)
+
+    def test_no_writes_without_rights_matching_release_fork_and_owner(self):
+        record = self.upload()
+        self.assertFalse(self.creator("Submit", rights=False)["ok"])
+        self.assertFalse(self.creator("Submit", rights=True, commit="b" * 40)["ok"])
+        self.github_repo(number=999)
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.github_repo(private=True)
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.github_repo()
+        self.api.tampered = True
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.api.tampered = False
+        self.api.fork = {"full_name": "pixel-maker/discover", "owner": {"id": 999}}
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.assertEqual(release.published(self.root)["commit"], record["commit"])
+        self.assertEqual(self.api.writes, [])
+
+
+class FakeGitHub:
+    def __init__(self, case):
+        self.case = case
+        self.writes = []
+        self.reviews = []
+        self.checks = []
+        self.pull = self.fork = self.head = None
+        self.lose_pull = self.tampered = False
+        self.filename = "games/77.json"
+        self.commits = {}
+        self.tip = "b" * 40
+        self.branch = "hermretro/discover-77"
+        self.upstream = "repos/HermRetro/discover"
+        self.target = "repos/pixel-maker/discover"
+
+    def listing(self, commit):
+        return git(self.case.remote(REPO), "show", commit + ":discover/listing.json", strip=False).encode()
+
+    def __call__(self, account, endpoint, *, method="GET", body=None, missing=False):
+        self.case.assertEqual(account.id, ACCOUNT["id"])
+        if endpoint.startswith("repos/" + REPO + "/contents/discover/listing.json?ref="):
+            raw = self.listing(endpoint.split("=")[1])
+            return {
+                "type": "file",
+                "encoding": "base64",
+                "content": base64.b64encode(raw + (b" " if self.tampered else b"")).decode(),
+            }, None
+        repo = self.target if endpoint.startswith(self.target) else self.upstream
+        path = endpoint.removeprefix(repo)
+        if method != "GET":
+            self.writes.append(path)
+        return self.respond(repo, path, method, body), None
+
+    def respond(self, repo, path, method, body):
+        if path == "":
+            return self.fork
+        if path.startswith("/pulls?"):
+            return [self.pull] if self.pull else []
+        if path == "/forks":
+            self.fork = {
+                "id": 123,
+                "full_name": "pixel-maker/discover",
+                "owner": {"id": ACCOUNT["id"]},
+                "private": False,
+                "fork": True,
+                "permissions": {"push": True},
+                "parent": {"full_name": discover.UPSTREAM},
+            }
+            return self.fork
+        if path == "/git/commits/" + self.tip:
+            return {"sha": self.tip, "tree": {"sha": "c" * 40}}
+        if path.startswith("/git/ref/heads/"):
+            sha = self.tip if repo == self.upstream else self.head
+            return {"ref": path.replace("/git/ref/", "refs/"), "object": {"sha": sha}} if sha else None
+        if path == "/git/trees":
+            self.case.assertEqual(repo, self.target)
+            self.case.assertEqual(body["base_tree"], "c" * 40)
+            (item,) = body["tree"]
+            self.case.assertEqual(item["path"], "games/77.json")
+            self.entry = json.loads(item["content"])
+            self.sha = hashlib.sha1(item["content"].encode()).hexdigest()
+            return {"sha": self.sha}
+        if path == "/git/commits":
+            sha = f"{len(self.commits) + 1:040x}"
+            self.commits[sha] = {"sha": sha, "tree": {"sha": self.sha}, "message": body["message"]}
+            return self.commits[sha]
+        if path.startswith("/git/commits/"):
+            return self.commits[path.split("/")[-1]]
+        if path.startswith("/git/refs"):
+            self.case.assertEqual(repo, self.target)
+            self.case.assertFalse(body.get("force"))
+            self.head = body["sha"]
+            if self.pull and self.pull["state"] == "open":
+                self.pull["head"]["sha"] = self.head
+            return {}
+        if path == "/pulls":
+            self.pull = {
+                "number": self.writes.count(path),
+                "state": "open",
+                "body": body["body"],
+                "user": {"id": ACCOUNT["id"]},
+                "head": {"ref": self.branch, "repo": self.fork, "sha": self.head},
+                "base": {"ref": "main", "repo": {"full_name": discover.UPSTREAM}},
+            }
+            if self.lose_pull:
+                raise publish_github.GitHubError("GITHUB_UNAVAILABLE", "Lost response.")
+            return self.pull
+        if path.endswith("/files?per_page=2"):
+            return [
+                {
+                    "filename": self.filename,
+                    "status": "added",
+                    "sha": discover.publish_git.blob_id(discover._content(self.entry).encode()),
+                }
+            ]
+        if path.endswith("/reviews?per_page=100"):
+            return self.reviews
+        if "check-runs?" in path:
+            return {"check_runs": self.checks}
+        if path.startswith("/contents/games/77.json?ref="):
+            return {"sha": discover.publish_git.blob_id(discover._content(self.entry).encode())}
+        if path.startswith("/pulls/") and method == "PATCH":
+            self.pull.update(body)
+            return self.pull
+        raise AssertionError(path)

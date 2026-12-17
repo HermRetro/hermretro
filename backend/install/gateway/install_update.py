@@ -13,11 +13,11 @@ from pathlib import Path
 
 from ... import game
 from ...system import safe_io
-from .. import install_build, install_locks, install_previous, install_source, install_stage, install_updates
+from .. import discover, install_build, install_locks, install_previous, install_source, install_stage, install_updates
 from ...game import game_card, layout, project, release
 from ...library.gateway import game_workers
 from ...library.gateway import registered_root
-from . import install_swap
+from . import install_saves, install_swap
 from .install_steps import CHOICES, InstallError, guard
 from . import install_steps as steps
 
@@ -90,19 +90,15 @@ def update(
     fetched: steps.Fetched | None = None,
 ) -> dict:
     """Consent to build (``allow_build``) is for the commit installed, so an update asks for it again. The run after a
-    choice installs the commit asked about from what the question's fetch kept, reading no remote; once that is no
-    longer kept, GitHub and local imports require a fresh preview."""
+    choice uses the commit and files the question kept. Discover rechecks approval before accepting that choice.
+    GitHub, Discover and local imports require a fresh preview once the files are no longer kept."""
     root = Path(root)
     steps.check_params(choice=choice, commit=commit, mode=mode)
     registry = steps.registry_of(registry)
     with steps.entered(install_locks.root_lock(project.game_id(root), shared=True)):
         record = steps.record_of(root)
         base = baseline(root, registry, record)
-        kept = (
-            steps.done(root, base["mode"], base["commit"], changed=False)
-            if base["edited"] and choice == "keep_mine"
-            else None
-        )
+        kept = steps.done(root, base["mode"], base["commit"], changed=False) if choice == "keep_mine" else None
     selected = mode or base["mode"]
     switching = selected != base["mode"]
     if switching and not (reviewed_mode and commit and source is not None):
@@ -119,9 +115,7 @@ def update(
         raise _changed()
     if fetched is not None and (fetched.source, fetched.commit) != (source, commit):
         fetched = None
-    if removing and choice == "keep_mine":
-        return steps.done(root, base["mode"], base["commit"], changed=False)
-    if kept is not None:
+    if kept is not None and (base["edited"] or removing or source.discover_id):
         return kept
     step("fetching")
     staging = steps.staging(root.parent)
@@ -134,12 +128,11 @@ def update(
             else None
         )
         incoming = fetched or reviewed or steps.fetch(source, staging, commit)
-        head, card = incoming.commit, incoming.card
-        at = (
-            steps.checked_tip(source, head)[1]
-            if fetched is not None and not source.url.startswith(install_source.GITHUB)
-            else incoming.at
-        )
+        head, card, at = incoming.commit, incoming.card, incoming.at
+        if source.discover_id and (fetched is not None or commit is None):
+            guard(lambda: discover.confirm(source, head, card))
+        elif fetched is not None and not source.url.startswith(install_source.GITHUB):
+            at = steps.checked_tip(source, head)[1]
         seen = observation(source, head, card, at)
         if card["id"] != base["identity"]:
             raise InstallError(
@@ -149,10 +142,24 @@ def update(
         target = {"source": source.record(), "commit": head}
         if switching:
             target["mode"] = selected
+        same_release = False
+        if source.discover_id:
+            if switching or (expect and expect.get("romSha256") != card["romSha256"]):
+                raise _changed()
+            target["romSha256"] = seen["romSha256"] = card["romSha256"]
+            same_release = discover.same_release(record, game_card.load(root).get("gameVersion"), seen)
+            if head == base["commit"] and card["romSha256"] != record["rom"]["sha256"]:
+                raise _changed()
+            if same_release and not release.missing_installed_rom(root, record):
+                with _current(root, base) as live:
+                    if live != record:
+                        raise _changed()
+                    install_updates.observe(root, seen)
+                    return steps.done(root, selected, base["commit"], changed=False)
         if (
             (reviewed_mode or repair)
             and not switching
-            and head == base["commit"]
+            and (head == base["commit"] or same_release)
             and (source.local or source.ref == base["ref"])
             and release.missing_installed_rom(root, record)
         ):
@@ -177,8 +184,12 @@ def update(
                     raise _changed()
                 if not source.local:
                     install_updates.observe(root, seen)
-                return steps.done(root, selected, head, changed=True)
-        if (base["edited"] or removing) and choice is None:
+                return steps.done(root, selected, base["commit"], changed=True)
+        if source.discover_id:
+            target.update(guard(lambda: install_saves.review(registry, root, incoming.folder, card)))
+            if expect is not None and expect != {"baseline": base, **target}:
+                raise _changed()
+        if ((base["edited"] or removing) and choice is None) or ("saveWarning" in target and expect is None):
             return _kept(_ask(root, {"baseline": base, **target}), incoming, at)
         if repair and head != base["commit"]:
             with _current(root, base) as current:
@@ -219,13 +230,15 @@ def update(
             if asked is not None:
                 taken.back()
                 return _kept(asked, incoming, at)
-            if (base["edited"] or removing) and choice == "keep_both":
-                swapped = guard(lambda: install_swap.keep_both(root, registry, staged=staged))
+            if (base["edited"] or removing or "saveWarning" in target) and choice == "keep_both":
+                swapped = guard(lambda: install_swap.keep_both(root, registry, staged=staged, target=target))
             else:
                 slot = None if repair else install_previous.slot_record(root, _last_build(registry, root))
+                if source.discover_id and slot:
+                    slot["batterySave"] = target["saveRevision"]
                 if switching and slot:
                     slot["successorMode"] = selected
-                swapped = guard(lambda: install_swap.replace(root, staged, registry, slot=slot))
+                swapped = guard(lambda: install_swap.replace(root, staged, registry, slot=slot, target=target))
             install_updates.observe(root, seen)
             done = {**steps.done(root, selected, head, changed=True), **swapped}
     finally:
@@ -258,14 +271,15 @@ def go_back(
         require_same_kind(
             installed_kind(release.installed(root)), installed_kind(release.installed(Path(kept["folder"])))
         )
-        restore = _restore_target(root, base, kept)
+        restore = _restore_target(root, base, kept, registry)
         if expect is not None:
             _bound(expect, base, choice)
             if expect != {"baseline": base, **restore}:
                 raise _changed()
         if choice == "keep_mine":
             return steps.done(root, base["mode"], base["commit"], changed=False)
-        if (base["edited"] or restore["removeSource"] or restore["removeRom"]) and expect is None:
+        risky = base["edited"] or restore["removeSource"] or restore["removeRom"] or "saveWarning" in restore
+        if risky and expect is None:
             return _ask(root, {"baseline": base, **restore})
     step("installing")
     with _current(root, base), steps.entered(game_workers.hold(root, workers)), game_card.folder_lock(root):
@@ -273,22 +287,23 @@ def go_back(
         if asked is not None:
             return asked
         again = install_previous.previous(root)
-        if again is None or _restore_target(root, base, again) != restore:
+        if again is None or _restore_target(root, base, again, registry) != restore:
             raise _changed()
 
         def build(restored):
             return install_previous.restored_build(restored, again["lastBuild"])
 
         if choice == "keep_both":
-            swapped = guard(lambda: install_swap.keep_both(root, registry, build=build))
+            swapped = guard(lambda: install_swap.keep_both(root, registry, build=build, target=restore))
         else:
-            swapped = guard(lambda: install_swap.restore(root, registry, build=build))
+            swapped = guard(lambda: install_swap.restore(root, registry, build=build, target=restore))
         record = release.installed(root)
         return {**steps.done(root, record["mode"], record.get("commit"), changed=True), **swapped}
 
 
-def _restore_target(root, base, kept):
+def _restore_target(root, base, kept, registry):
     return {
+        **guard(lambda: install_saves.rollback(registry, root, kept)),
         "previous": kept["commit"],
         "previousMode": kept["mode"],
         "previousVersion": kept["version"],

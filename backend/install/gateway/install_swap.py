@@ -20,6 +20,7 @@ from ...system.events import listeners_ready
 from ...library.gateway import announce
 from .. import SwapError, install_locks, install_previous
 from ...game import game_card, layout, licence, play
+from . import install_saves
 from .install_carry import RECORDS, carry, undo
 
 __all__ = ["replace"]
@@ -68,28 +69,30 @@ class Change:
         return failure
 
 
-def replace(root: Path, staged: Path, registry, *, slot: dict | None) -> dict:
+def replace(root: Path, staged: Path, registry, *, slot: dict | None, target=None) -> dict:
     """``slot``: the old version's ``slot.json`` record (``install_previous.slot_record``) for an update or Take
     theirs; Reinstall (None) keeps no previous version."""
     kept: list[str] = []
     with capture_changes():
+        install_saves.prepare(registry, root, target or {})
         change = Change(root, "update")
         change.take(staged)
         _swap_folders(change, slot, False, kept)
     return _finish_swap(change, registry, kept, slot=slot)
 
 
-def restore(root: Path, registry, *, build) -> dict:
+def restore(root: Path, registry, *, build, target=None) -> dict:
     """``build(root)``: the build record the restored version gets (``install_previous``)."""
     kept: list[str] = []
     with capture_changes():
+        restore_save = install_saves.prepare(registry, root, target or {})
         change = Change(root, "previous version")
         _take_slot(change)
-        _swap_folders(change, None, True, kept)
+        _swap_folders(change, None, True, kept, restore_save)
     return _finish_swap(change, registry, kept, build=build)
 
 
-def _swap_folders(change: Change, slot: dict | None, from_slot: bool, kept: list[str]) -> None:
+def _swap_folders(change: Change, slot: dict | None, from_slot: bool, kept: list[str], restore_save=None) -> None:
     root, moved, swapped = change.root, [], []
     try:
         if slot is not None:  # 0: what the old version holds of the library, before the library forgets it
@@ -102,6 +105,9 @@ def _swap_folders(change: Change, slot: dict | None, from_slot: bool, kept: list
             os.replace(_lock_file(change.previous), _lock_file(change.incoming))  # the lock follows the game
             swapped.append("lock")
             os.rename(change.incoming, root)
+            if restore_save is not None:
+                swapped.append("incoming")
+                restore_save()
     except Exception as error:
         raise _undo_swap(change, moved, swapped, slot is not None, from_slot, error) from error
     try:
@@ -134,6 +140,7 @@ def _undo_swap(change: Change, moved: list, swapped: list, wrote_slot: bool, fro
     when every move was undone; otherwise ``RECOVERY_NEEDED`` naming ``W``, which keeps what could not go back."""
     stuck = []
     for step, undo_step in (
+        ("incoming", lambda: os.rename(change.root, change.incoming)),
         ("lock", lambda: os.replace(_lock_file(change.incoming), _lock_file(change.previous))),
         ("aside", lambda: os.rename(change.previous, change.root)),
     ):
@@ -141,6 +148,8 @@ def _undo_swap(change: Change, moved: list, swapped: list, wrote_slot: bool, fro
             try:
                 undo_step()
             except OSError:
+                if step == "incoming":
+                    return change.kept("The previous version is in place but its save could not be restored.", error)
                 stuck.append(step)
     stuck += undo(moved)
     if wrote_slot and not stuck:
@@ -192,7 +201,7 @@ def _lock_file(folder: Path) -> Path:
     return folder / layout.STATE_DIR / game_card.LOCK_FILE
 
 
-def keep_both(root: Path, registry, *, staged: Path | None = None, build=None) -> dict:
+def keep_both(root: Path, registry, *, staged: Path | None = None, build=None, target=None) -> dict:
     """The records it rewrites are copied into ``W/records`` first, and put back from there if it fails before the
     remix is registered at its new name, or when a listener of ``library.game_moved`` fails: then everything moves back
     (``_undo_transfer``), so the other version takes the old place only once the remix's history and image versions are
@@ -202,12 +211,20 @@ def keep_both(root: Path, registry, *, staged: Path | None = None, build=None) -
     stored = game_card.load(root).get("title")  # read before anything moves: a card edited by hand may hold anything
     title = edited_title(stored if isinstance(stored, str) and stored.strip() else root.name)
     with history_lock(host.data_dir()), capture_changes():
+        restore_save = install_saves.prepare(registry, root, target or {}, remix=True)
         change = Change(root, "update" if staged is not None else "previous version")
         if staged is not None:
             change.take(staged)
         else:
             _take_slot(change)
         identity, remix = _move_remix(change, registry, from_slot=staged is None, title=title)
+        if restore_save is not None:
+            try:
+                restore_save()
+            except OSError as error:
+                raise change.kept(
+                    f"Both games are in place ({root} and {remix}), but the save could not be restored.", error
+                ) from error
     try:
         registry.upsert(str(root), build=build(root) if build is not None else None)  # 5
         if staged is not None and install_previous.slot_folder(change.games, identity).exists():

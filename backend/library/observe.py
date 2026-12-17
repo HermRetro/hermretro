@@ -95,6 +95,7 @@ def observe_call(
             build["directPlayer"] = direct
         if not failed and isinstance(rom, str) and sha:
             try:  # game.json's romSha256 and builtWith, for the file this build made
+                build["cartridge"] = build_record.cartridge_report(Path(root), sha)
                 build_record.record_build(Path(root), rom, sha, project.build_cli(structured))
             except OSError:
                 pass

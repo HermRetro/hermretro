@@ -25,6 +25,27 @@ its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`
 
 `tests/backend/install/`.
 
+## Discover
+
+`game_install` also handles three reads without a job id. `discoverList` returns the current public catalogue,
+`discoverAsset` looks up an image by repository `id` and `sha256`, and `discoverPreview` takes that id and the
+listed ROM's `sha256` and returns a Game-only review. The gateway fetches only from discover.hermretro.com, with
+no redirects or account access. Downloads are size-limited and checked against their SHA-256 before use.
+`discover.py` constructs the card from the listing. The stable game identity is derived from the numeric repository id.
+
+Confirmation uses the usual reviewed install and job id. A `discover:<id>` source follows only approved releases.
+A cached preview or edit decision requires the same approved commit and card, including the ROM and cover digests.
+Updates, including a missing ROM repair, use the catalogue. A listing edit with the same version and ROM leaves
+the installed files and rollback slot alone. Go back works offline from the local verified copy.
+
+An existing battery save or a changed or unknown cartridge type or RAM size requires explicit confirmation.
+The choice covers the current save digest as well as the reviewed release. Under the capture lock, the swap
+checks that digest again and backs up the live bytes in `<library>/saves/<library-id>.<sha256>.sav`.
+The rollback slot records only the digest (`batterySave`, empty if there was no save). Go back asks before
+replacing different progress, backs it up in the same place, then restores the previous save or its absence.
+A missing or damaged required backup stops the swap. A failed restore reverses the folder swap.
+Deleting the game removes its backups. Older slots without this field leave the live save alone.
+
 ## Installing a game from a link
 
 `gateway/installs.py` installs a reviewed game from a link or a local import. The Games page reaches it through `gateway/install_rpcs.py` (below), passing
@@ -177,7 +198,7 @@ its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`
    commit}`: for the shelf's Update the tip it fetched, for a reviewed update (the link pasted again) the source and
    commit the user read. Every question, including one an edit made during the fetch asks when comparing, keeps what
    it fetched in the review cache, and the choice's run installs exactly that commit (`BAD_COMMIT` when `expect` has
-   none), reading no remote, even when the branch has moved since; both wait up to ten seconds for a cache another
+   none), reading no Git remote, even when the branch has moved since; both wait up to ten seconds for a cache another
    inspection is using. A missing GitHub or local preview returns `PREVIEW_EXPIRED`. Only Git transports can
    fetch the commit again (`SOURCE_MOVED` when the branch moved). `keep_mine` changes nothing and fetches nothing.
    Checks use the reviewed mode when changing contents, otherwise the recorded mode (a `game+source` install whose repository dropped its source is `NO_SOURCE`, and stays

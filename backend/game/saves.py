@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import secrets
 import stat
 from contextlib import contextmanager
@@ -17,7 +18,18 @@ from pathlib import Path
 from ..system import capture_lock, capture_staging as staging
 from .project import valid_id
 
-__all__ = ["MAX_SAVE_BYTES", "SaveChanged", "battery_save", "keep_battery_save", "move", "remove", "save_epoch"]
+__all__ = [
+    "MAX_SAVE_BYTES",
+    "SaveChanged",
+    "battery_save",
+    "keep_battery_save",
+    "move",
+    "remove",
+    "save_epoch",
+    "snapshot",
+    "read_backup",
+    "restore_snapshot",
+]
 
 # The most cartridge RAM a header names: 16 banks of 8 KiB.
 MAX_SAVE_BYTES = 128 * 1024
@@ -43,16 +55,67 @@ def _folder(library: Path, *, create: bool = False):
             os.close(folder)
 
 
-def _read(folder: int, name: str) -> bytes:
-    """Empty for anything but a plain file of a save's size with one name."""
+def _read(folder: int, name: str, *, strict: bool = False) -> bytes:
+    """The player ignores invalid files. An update must distinguish them from an absent save."""
     try:
         fd = os.open(name, _FILE, dir_fd=folder)
     except OSError:
+        if strict:
+            raise
         return b""
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(fd)
         data = stream.read(MAX_SAVE_BYTES + 1) if stat.S_ISREG(info.st_mode) and info.st_nlink == 1 else b""
+    if strict and not (0 < len(data) == info.st_size <= MAX_SAVE_BYTES):
+        raise OSError("Invalid battery save.")
     return data if len(data) <= MAX_SAVE_BYTES else b""
+
+
+def snapshot(library: Path, identifier: str, *, backup: bool = False) -> str:
+    """Fingerprint the live save. Only actual absence means no save. Back up under capture_changes before a swap."""
+    if not valid_id(identifier):
+        raise OSError("Invalid game id.")
+    try:
+        with _folder(library) as folder:
+            data = _read(folder, _name(identifier), strict=True)
+    except FileNotFoundError:
+        return ""
+    digest = hashlib.sha256(data).hexdigest()
+    if backup:
+        with _folder(library) as folder:
+            name = f"{identifier}.{digest}.sav"
+            try:
+                saved = _read(folder, name, strict=True)
+            except FileNotFoundError:
+                _write(folder, name, data, durable=True)
+                saved = _read(folder, name, strict=True)
+            if saved != data:
+                raise OSError("Could not verify the battery save backup.")
+    return digest
+
+
+def read_backup(library: Path, identifier: str, digest: str) -> bytes:
+    """Read only this game's private, content-addressed backup. The empty marker records an absent save."""
+    if digest == "":
+        return b""
+    if not valid_id(identifier) or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise OSError("Invalid battery save backup.")
+    with _folder(library) as folder:
+        data = _read(folder, f"{identifier}.{digest}.sav", strict=True)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise OSError("Damaged battery save backup.")
+    return data
+
+
+def restore_snapshot(library: Path, identifier: str, data: bytes) -> None:
+    """Under capture_changes, after backing up the outgoing progress and swapping the game's folder."""
+    if not valid_id(identifier) or len(data) > MAX_SAVE_BYTES:
+        raise OSError("Invalid battery save.")
+    with _folder(library, create=True) as folder:
+        if data:
+            _write(folder, _name(identifier), data)
+        else:
+            staging.unlink(folder, _name(identifier))
 
 
 def _held(library: Path, identifier: str) -> bytes:
@@ -63,13 +126,16 @@ def _held(library: Path, identifier: str) -> bytes:
         return b""
 
 
-def _write(folder: int, name: str, data: bytes) -> None:
+def _write(folder: int, name: str, data: bytes, *, durable: bool = False) -> None:
     os.fchmod(folder, 0o700)
     temporary = f".{name}.{secrets.token_hex(8)}.tmp"
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
+            if durable:
+                stream.flush()
+                os.fsync(fd)
         os.replace(temporary, name, src_dir_fd=folder, dst_dir_fd=folder)
     finally:
         staging.unlink(folder, temporary)
@@ -136,5 +202,8 @@ def remove(library: Path, identifier: str) -> None:
     try:
         with _folder(library) as folder:
             staging.unlink(folder, _name(identifier))
+            for name in os.listdir(folder):
+                if re.fullmatch(r"[0-9a-f]{12}\.[0-9a-f]{64}\.sav", name) and name.startswith(identifier + "."):
+                    staging.unlink(folder, name)
     except FileNotFoundError:
         pass

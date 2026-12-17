@@ -9,7 +9,7 @@ from ...hermes import host
 from ...hermes.declare import on_studio_start, rpc
 from ...system import paths
 from ...library.gateway import delete_rpcs, deletion, game_workers, jobs
-from .. import install_git, install_github, install_locks, install_source, install_stage, install_updates
+from .. import discover, install_git, install_github, install_locks, install_source, install_stage, install_updates
 from ...publish import publish_github
 from ...game import game_card, layout, valid_id
 from . import (
@@ -60,8 +60,14 @@ def rpc_game_inspect(params: dict) -> dict:
 @rpc("game_install")
 @answered
 def rpc_game_install(params: dict) -> dict:
-    request = request_id(params)
     action = params.get("action")
+    if action == "discoverList":
+        return {"ok": True, "games": install_steps.guard(discover.catalogue)}
+    if action == "discoverAsset":
+        return install_steps.guard(lambda: discover.image(params.get("id"), params.get("sha256")))
+    if action == "discoverPreview":
+        return installs.inspect_discover(params.get("id"), params.get("sha256"), registry=host.registry())
+    request = request_id(params)
     if action == "cancel":
         return jobs.cancel(request, params.get("game"), ("install", "update"))
     if action in ("build", "remix"):

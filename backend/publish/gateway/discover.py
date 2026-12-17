@@ -1,0 +1,341 @@
+"""Discover creator actions. Only a confirmed submission may write to the creator's fork."""
+
+import json
+from urllib.parse import urlencode
+
+from ...game import release
+from ...install import discover as catalogue, install_git, install_source
+from ...library.gateway import JobError
+from .. import publish_github
+from . import discover_listing, discover_local, publish_game, publish_git
+from .discover_listing import require
+
+ACTIONS = ("discoverCheck", "discoverStatus", "discoverSubmit", "discoverWithdraw")
+UPSTREAM = "HermRetro/discover"
+WITHDRAWN = "<!-- withdrawn by creator -->"
+
+
+def _api(account, path, *, repo=UPSTREAM, **options):
+    return publish_github.request(account, f"repos/{repo}{path}", **options)[0]
+
+
+def _branch(identifier):
+    return "hermretro/discover-" + identifier
+
+
+def _fork_name(account):
+    return account.login + "/discover"
+
+
+def _verify(account, identifier, pr):
+    head, base = pr["head"], pr["base"]
+    require(
+        type(pr["number"]) is int
+        and pr["number"] > 0
+        and pr["state"] in ("open", "closed")
+        and pr["user"]["id"] == account.id
+        and base["ref"] == "main"
+        and base["repo"]["full_name"] == UPSTREAM
+        and head["ref"] == _branch(identifier)
+        and install_git.is_commit(head["sha"])
+        and (
+            pr["state"] == "closed"
+            and head.get("repo") is None
+            or head["repo"]["owner"]["id"] == account.id
+            and head["repo"]["full_name"].lower() == _fork_name(account).lower()
+        ),
+        "This submission does not belong to this game and account.",
+    )
+    return pr
+
+
+def _latest(account, identifier):
+    query = urlencode(
+        {
+            "head": account.login + ":" + _branch(identifier),
+            "state": "all",
+            "base": "main",
+            "sort": "created",
+            "direction": "desc",
+            "per_page": 1,
+        }
+    )
+    pulls = _api(account, "/pulls?" + query)
+    require(isinstance(pulls, list) and len(pulls) <= 1)
+    return _verify(account, identifier, pulls[0]) if pulls else None
+
+
+def _reviewed_file(account, identifier, pr):
+    files = _api(account, f"/pulls/{pr['number']}/files?per_page=2")
+    require(
+        isinstance(files, list)
+        and len(files) == 1
+        and files[0]["filename"] == f"games/{identifier}.json"
+        and files[0]["status"] in ("added", "modified"),
+        "This pull request is not a single Discover listing.",
+    )
+    return files[0]["sha"]
+
+
+def _answer(pr, status, feedback=""):
+    answer = {"ok": True, "status": status}
+    if pr:
+        number = pr["number"]
+        answer.update(number=number, url=f"https://github.com/{UPSTREAM}/pull/{number}")
+    if feedback:
+        answer["feedback"] = publish_github.scrub(feedback)
+    return answer
+
+
+def _status(account, pr, entry):
+    if not pr:
+        return _answer(None, "none")
+    if pr.get("merged_at"):
+        if not entry:
+            return _answer(None, "none")
+        live = any(item == entry for item in catalogue.catalogue())
+        if not live:
+            file = _api(account, f"/contents/games/{entry['id']}.json?ref={pr['head']['sha']}", missing=True)
+            if not file or file.get("sha") != publish_git.blob_id(_content(entry).encode()):
+                return _answer(None, "none")
+        return _answer(pr, "live" if live else "publishing")
+    if pr["state"] == "closed" and WITHDRAWN in (pr.get("body") or ""):
+        return _answer(pr, "withdrawn")
+    head = pr["head"]["sha"]
+    reviews = _api(account, f"/pulls/{pr['number']}/reviews?per_page=100")
+    for review in reversed(reviews):
+        if review.get("commit_id") != head:
+            continue
+        if (
+            review.get("author_association") not in ("MEMBER", "OWNER", "COLLABORATOR")
+            and (review.get("user") or {}).get("type") != "Bot"
+        ):
+            continue
+        body = review.get("body") or ""
+        if pr["state"] == "closed" and body.startswith("Rejected: "):
+            return _answer(pr, "rejected", body)
+        if review["state"] == "APPROVED":
+            break
+        if pr["state"] == "open" and review["state"] == "CHANGES_REQUESTED":
+            return _answer(pr, "changesRequested", body)
+    if pr["state"] == "closed":
+        return _answer(pr, "rejected")
+    runs = _api(account, f"/commits/{head}/check-runs?check_name=Verify%20submission&per_page=100")
+    for run in runs["check_runs"]:
+        if (
+            run.get("name") != "Verify submission"
+            or run.get("head_sha") != head
+            or (run.get("app") or {}).get("slug") != "github-actions"
+        ):
+            continue
+        if run["status"] != "completed":
+            break
+        if run["conclusion"] == "success":
+            return _answer(pr, "inReview")
+        output = run.get("output") or {}
+        feedback = output.get("summary") or output.get("title") or "Verify submission failed."
+        if output.get("annotations_count") and type(run.get("id")) is int:
+            annotations = _api(account, f"/check-runs/{run['id']}/annotations?per_page=25")
+            for item in annotations:
+                if item.get("annotation_level") == "failure" and item.get("message"):
+                    feedback = item["message"]
+                    break
+        return _answer(pr, "failed", feedback)
+    return _answer(pr, "checking")
+
+
+def _fork(account):
+    name = _fork_name(account)
+    fork = _api(account, "", repo=name, missing=True)
+    if not fork:
+        _api(account, "/forks", method="POST", body={"default_branch_only": True})
+        fork = _api(account, "", repo=name, missing=True)
+        if not fork:
+            raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
+    require(
+        fork["full_name"].lower() == name.lower()
+        and fork["owner"]["id"] == account.id
+        and fork["private"] is False
+        and fork.get("fork") is True
+        and fork["permissions"]["push"] is True
+        and (fork.get("source") or fork.get("parent") or {}).get("full_name") == UPSTREAM,
+        f"{name} is not your public fork of {UPSTREAM}.",
+    )
+    return fork
+
+
+def _content(entry):
+    return json.dumps(entry, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+def _reference(account, repo, branch):
+    ref = _api(account, "/git/ref/heads/" + branch, repo=repo, missing=True)
+    if ref is None:
+        return None
+    require(ref["ref"] == "refs/heads/" + branch and install_git.is_commit(ref["object"]["sha"]))
+    return ref["object"]["sha"]
+
+
+def _submit(account, entry, pr):
+    identifier = entry["id"]
+    branch = _branch(identifier)
+    updating = pr and pr["state"] == "open"
+    if updating:
+        blob = _reviewed_file(account, identifier, pr)
+        if blob == publish_git.blob_id(_content(entry).encode()):
+            status = _status(account, pr, entry)
+            if status["status"] != "failed":
+                return status
+    fork = _fork(account)
+    target = fork["full_name"]
+    previous = _reference(account, target, branch)
+    if updating:
+        require(
+            pr["head"]["repo"]["id"] == fork["id"] and previous == pr["head"]["sha"],
+            "The submission branch changed. Refresh its status.",
+        )
+    tip = _reference(account, UPSTREAM, "main")
+    require(tip, "Discover is unavailable. Retry the submission.")
+    tree = _api(account, "/git/commits/" + tip)["tree"]["sha"]
+    require(install_git.is_commit(tip) and install_git.is_commit(tree))
+    path = f"games/{identifier}.json"
+    item = {"path": path, "mode": "100644", "type": "blob", "content": _content(entry)}
+    result = _api(account, "/git/trees", repo=target, method="POST", body={"base_tree": tree, "tree": [item]})
+    proposed = result["sha"]
+    require(install_git.is_commit(proposed))
+    if proposed == tree:
+        return _status(account, pr, entry)
+    message = f"Submit {path} from {entry['commit']}"
+    head = None
+    if previous:
+        current = _api(account, "/git/commits/" + previous, repo=target)
+        if not updating and current["tree"]["sha"] == proposed and current["message"] == message:
+            head = previous
+        else:
+            require(
+                pr and previous == pr["head"]["sha"] and current["message"].startswith(f"Submit {path} from "),
+                "The submission branch has unrelated changes.",
+            )
+    if not head:
+        # Preserve history without force-pushing. Use the upstream tree plus just the reviewed listing.
+        parents = [previous, tip] if previous and previous != tip else [tip]
+        made = _api(
+            account,
+            "/git/commits",
+            repo=target,
+            method="POST",
+            body={"message": message, "parents": parents, "tree": proposed},
+        )
+        head = made["sha"]
+        require(install_git.is_commit(head) and made["tree"]["sha"] == proposed)
+        require(_reference(account, UPSTREAM, "main") == tip, "Discover changed. Retry the submission.")
+        if previous:
+            _api(account, "/git/refs/heads/" + branch, repo=target, method="PATCH", body={"sha": head, "force": False})
+        else:
+            _api(account, "/git/refs", repo=target, method="POST", body={"ref": "refs/heads/" + branch, "sha": head})
+    require(
+        _reference(account, target, branch) == head, "GitHub has not confirmed the branch yet. Retry the submission."
+    )
+    if not updating:
+        require(_reference(account, UPSTREAM, "main") == tip, "Discover changed. Retry the submission.")
+        pr = _api(
+            account,
+            "/pulls",
+            method="POST",
+            body={
+                "title": "Discover: " + entry["title"],
+                "body": "I have the rights to share this game and its artwork.",
+                "head": account.login + ":" + branch,
+                "base": "main",
+                "maintainer_can_modify": False,
+            },
+        )
+        _verify(account, identifier, pr)
+        require(pr["head"]["sha"] == head and pr["state"] == "open")
+    return _answer(pr, "checking")
+
+
+def _withdraw(account, identifier, pr, number):
+    require(type(number) is int and pr and pr["number"] == number, "Refresh this submission before withdrawing.")
+    if pr["state"] == "open":
+        _reviewed_file(account, identifier, pr)
+        body = (pr.get("body") or "") + "\n\n" + WITHDRAWN
+        pr = _api(account, f"/pulls/{number}", method="PATCH", body={"state": "closed", "body": body})
+        _verify(account, identifier, pr)
+    require(
+        pr["number"] == number
+        and pr["state"] == "closed"
+        and not pr.get("merged_at")
+        and WITHDRAWN in (pr.get("body") or ""),
+        "This submission is already closed.",
+    )
+    return _answer(pr, "withdrawn")
+
+
+def _remote(root, params):
+    action = params["action"]
+    record = release.published(root)
+    if not record and action == "discoverStatus":
+        return _answer(None, "none")
+    require(record and not release.installed(root), "Publish your own game to GitHub first.")
+    if action == "discoverSubmit":
+        discover_listing.check_rights(params)
+        require(
+            params.get("commit", record.get("commit")) == record.get("commit"),
+            "The published version changed. Refresh it.",
+        )
+        require(not release.pending(root), "Finish the previous publication first.")
+    account = publish_github.identity(params.get("account"))
+    discover_listing.verify_owner(account, record)
+    identifier = str(record["repoId"])
+    if action == "discoverWithdraw":
+        return _withdraw(account, identifier, _latest(account, identifier), params.get("number"))
+    entry = None
+    if action == "discoverSubmit" or discover_listing.LISTING in (record.get("files") or {}):
+        entry = discover_listing.published(account, record)
+    if action == "discoverStatus":
+        pr = _latest(account, identifier)
+        # A newer game can be published while the prior revision is still being reviewed.
+        # Offer to submit the published revision even after an interrupted update.
+        if (
+            entry
+            and pr
+            and pr["state"] == "open"
+            and _reviewed_file(account, identifier, pr) != publish_git.blob_id(_content(entry).encode())
+        ):
+            result = _answer(pr, "none")
+        else:
+            result = _status(account, pr, entry)
+    else:
+        try:
+            result = _submit(account, entry, _latest(account, identifier))
+        except publish_github.GitHubError as error:
+            if (
+                error.retry_after is not None
+                or error.status in (401, 403, 429)
+                or error.code
+                not in (
+                    "GITHUB_UNAVAILABLE",
+                    "REMOTE_CHANGED",
+                    "FORK_PENDING",
+                )
+            ):
+                raise
+            # A branch or pull might already exist after a lost response. Reconcile with the same release.
+            result = _submit(account, entry, _latest(account, identifier))
+    if entry:
+        result["listing"] = {key: entry[key] for key in ("title", "description", "genre")}
+        result["commit"] = entry["commit"]
+    return result
+
+
+def handle(root, params):
+    if params["action"] == "discoverCheck":
+        return discover_local.inspect(root)
+    try:
+        with publish_game._game_lock(root):
+            return _remote(root, params)
+    except (publish_github.GitHubError, install_source.SourceError) as error:
+        raise JobError(error.code, error.message) from error
+    except (TypeError, KeyError, AttributeError, ValueError) as error:
+        raise JobError("DISCOVER", "Check the game repository and submission on GitHub.") from error

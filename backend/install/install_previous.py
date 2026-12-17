@@ -67,6 +67,11 @@ def previous(root: Path) -> dict | None:
         "version": kept.get("version"),
         "commit": kept_install.get("commit"),
         "lastBuild": kept.get("lastBuild"),
+        **(
+            {"batterySave": kept["batterySave"]}
+            if "batterySave" in kept and str(kept.get("canonical")).startswith("discover:")
+            else {}
+        ),
     }
 
 

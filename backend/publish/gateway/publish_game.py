@@ -12,7 +12,7 @@ from ... import game
 from .. import github_setup, publish_github
 from ...install import install_locks
 from ...game import game_card, layout, licence, release
-from . import package, reviews, publish_copy, publish_git, publish_settle
+from . import discover_listing, package, reviews, publish_copy, publish_git, publish_settle
 
 LOCK_WAIT = 10
 FALLBACK_NAME = "chromatic-game"
@@ -44,6 +44,7 @@ class Options:
     copyright: str | None = None
     mode: str = "source"
     account: str | None = None
+    discover: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -110,7 +111,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             blocking.append(_finding("OTHER_REPO", "", f"This game belongs to {record.get('repo')}."))
         work = stack.enter_context(publish_copy.staging(root))
         copy = work / "game"
-        ready = package.prepare(root, copy, entry, options.mode == "source", plan.release())
+        ready = package.prepare(root, copy, entry, options.mode == "source", plan.release(), discover=options.discover)
         blocking.extend(ready["problems"])
         if record and not blocking and record.get("source") == (options.mode == "source"):
             card = game_card.load(root)
@@ -119,6 +120,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
                 and card.get("author") == plan.holder
                 and bool(ready["rom"])
                 == (not record.get("files") or any(name in record["files"] for name in layout.GAME_ROMS))
+                and not (options.discover and discover_listing.changed(record, ready["manifest"]))
                 and release.unpublished_changes(root) is False
             ):
                 blocking.append(
@@ -176,7 +178,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             answer["warnings"].append(_finding("PUBLIC_HISTORY", "", "Earlier source remains public in Git history."))
         value = [ready, asdict(plan), github, record, destination, blocking, removed]
         if review is None:
-            if not blocking and options.changes:
+            if not blocking and (options.changes or options.discover):
                 summary = {key: answer[key] for key in ("version", "licence", "copyright", "mode", "rom", "changes")}
                 summary.update(
                     repo=plan.repo,
