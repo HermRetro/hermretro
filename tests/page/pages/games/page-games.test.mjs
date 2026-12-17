@@ -254,7 +254,7 @@ await runScenarios([
   },
   {
     name: 'page-games-sections',
-    body: async ({ act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle }) => {
+    body: async ({ act, answered, buildScenario, check, click, complete, dom, emit, mount, page, scenario, settle, tab }) => {
       const game = (id, title, fields = {}) => ({
         id, title, displayTitle: title, projectRoot: `/home/u/games/${title}`, kind: 'gbstudio', state: 'ready',
         rom: { sha256: `${id}-rom`, size: 131072, builtAt: 1 }, webExport: true, thumb: null, cover: false, chat: null, error: null,
@@ -320,7 +320,7 @@ await runScenarios([
       await shelf.rerender()
       const unbuiltMenu = await rows('Remix')
       await closeMenu()
-      check('an unbuilt remix opens the project once and keeps the approved build flow', () => {
+      check('an unbuilt remix offers one Edit action and keeps Build ROM in More', () => {
         const actions = cardOf('Remix').querySelector('.cs-split')
         assert.equal(actions.querySelector('.main').textContent, 'Edit')
         assert.ok(!actions.querySelector('.secondary:not(.caret)'))
@@ -331,6 +331,14 @@ await runScenarios([
         assert.equal(main.textContent, 'Play')
         assert.ok(main.disabled)
       })
+
+      await click('Edit', cardOf('Remix'))
+      await settle()
+      check('Edit opens the unbuilt remix on Build', () => {
+        assert.equal(scenario.storage.buildSelected, REMIX.id)
+        assert.equal(doc.querySelector('.cs-b-sw h2')?.textContent, REMIX.title)
+      })
+      await tab('Games')
 
       const plans = {
         [ALONE.id]: { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-alone' },
