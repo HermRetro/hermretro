@@ -14,6 +14,7 @@ metadata:
 Use for `gbdk.json` games. Keep the selected project and respect its current review stage.
 For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
 
+- For edits read the relevant source and patch it directly. Skip GB Studio scene and actor tools.
 - Write C and headers in `src/`, data under `assets/`, helpers in `scratch/`. Use absolute paths from
   `projectRoot`. Leave generated files alone.
 - Start with [the playable loop and reusable pieces](references/starting.md), [sample game](references/pieces.md)

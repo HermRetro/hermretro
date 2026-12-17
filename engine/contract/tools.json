@@ -16,7 +16,7 @@
     {
       "name": "session_status",
       "title": "Inspect native game session",
-      "description": "Report explicit project selection, authorized workspace identity, selection generation, and active emulator state without authorizing or modifying files.",
+      "description": "Check project selection, workspace, generation and emulator activity.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -40,7 +40,7 @@
     {
       "name": "project_discover",
       "title": "Discover native game project",
-      "description": "Inspect the explicitly selected native game project, or discover a supplied path inside the already authorized workspace without changing selection.",
+      "description": "Inspect a project without selecting it. Use the current selection or a path inside the authorized workspace.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -98,7 +98,7 @@
     {
       "name": "project_create",
       "title": "Create an editable native game project",
-      "description": "Create an editable project from a bundled template, which is never modified: starter, a GB Studio game, or c, a game written in C (gbdk.json and src/main.c) that rom_build compiles. With no workspace configured, use an absolute new destination under an existing canonical parent; otherwise stay within the workspace. Select only when requested.",
+      "description": "Create a GB Studio starter or a GBDK C game from a template. Choose starter or c (gbdk.json and src/main.c). Use a new path within the workspace, or an absolute path under an existing canonical parent if unconfigured. Select only when requested.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -149,7 +149,7 @@
     {
       "name": "project_create_blank",
       "title": "Create a blank game project",
-      "description": "Create a new editable project with one empty Start scene and original minimal resources, without sample quests, actors or triggers. Configure its native game type and color mode; defaults are TOPDOWN and color. The destination must be new: use an absolute path under an existing parent when no workspace is configured, otherwise stay within the authorized workspace. Select only when requested. No compiler or emulator is required.",
+      "description": "Create a blank GB Studio project with one empty Start scene. Defaults to TOPDOWN and color. Use a new path within the workspace, or an absolute path under an existing parent if unconfigured. Select only when requested.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -211,7 +211,7 @@
     {
       "name": "project_inspect",
       "title": "Inspect native game project",
-      "description": "Read the selected native game project's metadata, settings, format, and project health without changing files.",
+      "description": "Read project metadata, settings, format and health.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -231,7 +231,7 @@
     {
       "name": "project_inventory",
       "title": "Find and inventory project resources",
-      "description": "Find scenes, actors, assets and other resources by name or stable ID, or list them with standard detail (up to 50 per page by default). Narrow by resource type; use nextCursor with the same filters for another page.",
+      "description": "Find scenes, actors and assets by name, ID or resource type. By default list up to 50 per page. Reuse filters with nextCursor.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -339,7 +339,7 @@
     {
       "name": "project_refresh",
       "title": "Strongly refresh indexed project state",
-      "description": "Perform an explicitly requested authoritative authored-project verification and publish fresh indexed revision, semantic generation, and bounded telemetry without modifying project files.",
+      "description": "Verify the project and refresh the index on explicit request. Returns revision, semantic generation and bounded telemetry without editing files.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -367,7 +367,7 @@
     {
       "name": "scene_create",
       "title": "Create native game scene",
-      "description": "Create one native scene in the selected distributed or legacy native game project.",
+      "description": "Create a scene in the selected GB Studio project.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -443,7 +443,7 @@
     {
       "name": "scene_update",
       "title": "Update native game scene",
-      "description": "Update an existing scene by stable scene ID while preserving other project resources.",
+      "description": "Update a scene by ID.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -514,7 +514,7 @@
     {
       "name": "actor_create",
       "title": "Create native game actor",
-      "description": "Create an actor in an existing scene, optionally assigning a sprite, facing direction, tile position within the scene, and dialogue.",
+      "description": "Add a scene actor with optional sprite, facing, tile position and dialogue.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -608,7 +608,7 @@
     {
       "name": "dialogue_update",
       "title": "Update scene, actor, or trigger dialogue",
-      "description": "Update scene, actor, or trigger dialogue; omit actorId and triggerId for the scene. Without eventId, updates the first recursive EVENT_TEXT or creates one. Use expectedRevision from script_inspect to guard the owner resource.",
+      "description": "Edit dialogue on a scene, actor or trigger. Omit actorId and triggerId for the scene. Without eventId, updates the first recursive EVENT_TEXT or creates one. Use expectedRevision from script_inspect to guard the owner resource.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -699,7 +699,7 @@
     {
       "name": "settings_update",
       "title": "Update game settings",
-      "description": "Update project color, cartridge, music, player start position, direction and move speed, player sprite, palette, or compiler settings. Optional expectedRevision checks the current project before writing.",
+      "description": "Change project, player start, palette or compiler settings. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -854,7 +854,7 @@
     {
       "name": "graphics_analyze",
       "title": "Analyze Game Boy pixel art",
-      "description": "Inspect a real project PNG for dimensions, distinct/flipped tiles, 15-bit GBC colors, palette families, quantization, viewport usage, hardware budgets, and precise violations. In a game written in C the budget is the hardware's: 256 tiles, what one tile map names (sprites counted as 8 x 8 tiles), flips allowed, colours raw 15-bit, and colorMode does not apply.",
+      "description": "Check a PNG against tile, color, palette and hardware budgets. Reports dimensions, distinct/flipped tiles, 15-bit GBC colors, quantization, viewport usage and violations. In a game written in C the budget is the hardware's: 256 tiles, what one tile map names (sprites counted as 8 x 8 tiles), flips allowed, colours raw 15-bit, and colorMode does not apply.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -912,7 +912,7 @@
     {
       "name": "graphics_reduce",
       "title": "Fit a picture to the Game Boy Color",
-      "description": "Redraw a picture (a painting, a photo, a large drawing) as a new PNG that imports as a background with automatic palettes: cropped to the target's shape and scaled, every 8 x 8 tile in at most four colors, palettes as GB Studio groups them, and the tile budget met by redrawing the tiles cheapest to lose as their nearest neighbors. Nothing is written over. Returns the import's analysis of the result. The same picture always gives the same result. Not for sprites, and not for a monochrome project. In a game written in C: raw 15-bit colors (no color correction), 8 palettes by default, at most 256 tiles (what one tile map names), the output outside src/ and build/; make its C with graphics_to_c.",
+      "description": "Fit a picture to a new color background PNG within tile and palette limits. Crops and scales, maps each 8x8 tile to four colors and merges similar tiles. Returns import analysis. No overwrite, sprites or monochrome. For C use graphics_to_c on the result outside src/ and build/ (raw 15-bit colors, default 8 palettes, 256 tiles max).",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -977,7 +977,7 @@
     {
       "name": "graphics_to_c",
       "title": "Make a picture into C for a game written in C",
-      "description": "Convert a PNG in a game written in C into C source under its src/ with GBDK's png2asset: a background becomes tiles, a tile map, its CGB color attributes and palettes; a sprite sheet becomes tiles, metasprites (one a frame) and palettes. Writes <name>.c and <name>.h, whose symbols are named after the file; it replaces only its own earlier output of that name and refuses any other file. Every tile in at most four colors (a sprite's three and transparency), at most eight palettes and 256 tiles, a background at most 255 tiles a side, a sprite frame at most the hardware's 40 objects: a picture past them is refused with the tiles that are, and graphics_reduce redraws a painting to fit; a sheet with nothing drawn is refused. A sprite's transparent pixels are fully transparent ones or GB Studio's transparent green, #65ff00. Returns the files, the tiles and palettes, the map's size in tiles or the frames and the most objects (OAM slots) a frame takes, the symbols and use, how to load them; a sprite sheet's use is two functions, load_<name>, which loads its tiles and palettes from a first tile and palette the caller chooses, and show_<name>, which draws a frame with them from a first OAM slot, hides the rest of the sheet's slots and draws nothing when they would pass the 40th, so several sheets share the screen at their own tiles, palettes and slots; a map wider or taller than the hardware's 32 by 32 has its first 32 by 32 drawn by use. Not for a GB Studio project.",
+      "description": "Convert a background or sprite PNG to GBDK C with png2asset. Writes src/<name>.c and .h, replacing only its own earlier output. Up to 8 palettes, 256 tiles and 4 colors per tile (sprites use three plus alpha zero or #65ff00). Rejects empty sheets, maps over 255 tiles per side and frames over 40 objects. Try graphics_reduce for oversize backgrounds. Returns symbols and use instructions for tiles, palettes and map attributes or metasprites. The map example draws up to 32×32 tiles. For sprites, load_<name> takes first tile and palette, show_<name> draws a frame from a first OAM slot, hides unused slots and skips overflow. Allocate separate ranges per sheet.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1047,7 +1047,7 @@
     {
       "name": "web_build",
       "title": "Build the official native game browser export",
-      "description": "Compile the selected native game project with the official make:web command, preserving its genuine Binjgb/WebAssembly browser emulator and reusing a verified export when authored project inputs have not changed.",
+      "description": "Compile or reuse a verified GB Studio web export with make:web. Keeps the official Binjgb/WebAssembly player.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1088,7 +1088,7 @@
     {
       "name": "web_preview",
       "title": "Preview a game and capture or reopen saved moments",
-      "description": "Open or refresh the selected project's official player (the engine's own preview). To show the game to the user in Hermes, call chromatic_present_game instead (it shows the game in the hermretro emulator); do not open this URL yourself. If the user says they cannot see that emulator, open studio.playerUrl from chromatic_present_game's result with desktop_preview (action \"open\"). If unavailable, locked or unreachable, keep the URL and state and report the browser limitation; do not launch an external browser. Continue gameplay with public PyBoy emulator_run on the intended exact ROM, then emulator_step/emulator_observe; browser UI and annotation checks remain unverified. Preview URLs are process-local and can expire after plugin restart or a fresh chat. On connection refused, inspect action status; if no live preview exists, select the original project and open again, using the newly returned URL without forcing a rebuild. Do not infer browser-policy failure from connection refused. Preserve unresolved old saves/recordings and explicit access refusals. Reuse only the current active URL for the same task; preserve user play and recording. outputPath, timeoutMs and force apply only to open. Other actions use the already-open player: status lists views, list_states returns saved IDs, and capture_state or restore_state pauses the selected view. Saved states require the exact build; native edits require a rebuild. Input holds ordinary game buttons in the running browser only, with exact status binding, at most 2 seconds. Human input cancels it. Timed video uses start_recording, recording_status, stop_recording and read_capture with the same visible UI recorder. Keep the player open until saved and acknowledged. For an expired URL use action recover on the same project: it only reopens a verified export, never rebuilds or restores unsaved state. No implicit resume or replay; inspect status after uncertainty.",
+      "description": "Manage the GB Studio browser preview, saves and recording. To show the user in Hermes, call chromatic_present_game instead. Never open this preview URL yourself. Only for a missing player, open studio.playerUrl from chromatic_present_game's result with desktop_preview (action \"open\"). If blocked, retain URL and state, report limits and use emulator_run for gameplay only. Never launch an external browser. Respect refusals and protect human play, saves and recordings. Reuse only this task's active URL. On uncertainty inspect status before acting. Connection refused can mean expiry after restart. Recover the same project's verified export with recover (no rebuild or unsaved state). If inactive, reselect and reopen without forcing a rebuild. Never implicitly resume or replay. Only open takes outputPath, timeoutMs and force. Other actions target the open player. Save and restore pause the view and require matching builds. Rebuild after edits. Bind input to exact status for up to 2 seconds, cancelled by human input. Keep the player open until recordings are saved and acknowledged.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1311,7 +1311,7 @@
     {
       "name": "device_capture",
       "title": "Capture the physical Chromatic USB video feed",
-      "description": "Open the selected project's physical Chromatic feed for the user to watch. In Hermes Desktop, open the returned URL beside the chat with the desktop_preview tool (action \"open\"); without that tool, give the user the URL. If unavailable, keep the URL and report the blocker without external-browser fallback. Supports macOS on Apple Silicon and Linux (x64/ARM64). Windows device capture is unavailable. The browser displays native frames and never requests camera or microphone access. On macOS, the user explicitly enables capture in Connection settings and grants normal OS access; tools cannot silently enable it. Optional macOS USB audio must match the same player. On Linux, connect with no Enable step or macOS permission prompt; capture is video-only. list_devices returns exact choices and diagnostic counts; Linux listing briefly opens matching nodes for capabilities without streaming, while macOS listing is passive. permission_status reports platform access state; open_settings opens Connection settings. connect requires inventoryId and exact selection from that list, valid for 60 seconds. start_recording returns a capture ID and deadline (3 minutes default, 10 minutes maximum, 128 MiB); poll status with captureId. Browser visibility does not stop recording. live_frame returns the latest native preview; screenshot saves PNG. read_capture returns the last two frame IDs, a saved screenshot or completed recording (latest by default). stop_recording finalizes 8x integer-upscaled video and keeps the live stream connected; disconnect releases the device. Reuse the active URL; close only owned temporary sessions after user play and saves finish. Do not replay uncertain commands. Native labels and samples do not authenticate the cartridge ROM or prove game FPS.",
+      "description": "Show the physical Chromatic USB video feed to the user. In Hermes Desktop, open the returned URL beside the chat with the desktop_preview tool (action \"open\"); without that tool, give the user the URL. If unavailable, keep the URL and report the blocker without external-browser fallback. Supports macOS on Apple Silicon and Linux (x64/ARM64). Windows device capture is unavailable. The browser displays native frames and never requests camera or microphone access. On macOS, the user explicitly enables capture in Connection settings and grants normal OS access; tools cannot silently enable it. Optional macOS USB audio must match the same player. On Linux, connect with no Enable step or macOS permission prompt; capture is video-only. list_devices returns exact choices and diagnostic counts; Linux listing briefly opens matching nodes for capabilities without streaming, while macOS listing is passive. permission_status reports platform access state; open_settings opens Connection settings. connect requires inventoryId and exact selection from that list, valid for 60 seconds. start_recording returns a capture ID and deadline (3 minutes default, 10 minutes maximum, 128 MiB); poll status with captureId. Browser visibility does not stop recording. live_frame returns the latest native preview; screenshot saves PNG. read_capture returns the last two frame IDs, a saved screenshot or completed recording (latest by default). stop_recording finalizes 8x integer-upscaled video and keeps the live stream connected; disconnect releases the device. Reuse the active URL; close only owned temporary sessions after user play and saves finish. Do not replay uncertain commands. Native labels and samples do not authenticate the cartridge ROM or prove game FPS.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1411,7 +1411,7 @@
     {
       "name": "web_preview_close",
       "title": "Close the active native game browser preview",
-      "description": "Stop this plugin instance's local authenticated browser-preview server and invalidate its capability URL without deleting the cached export. Close task-owned temporary previews when finished; preserve a user's ongoing or paused game and unresolved recording/save.",
+      "description": "Stop the local preview server and invalidate its URL. Keeps cached exports. Close only task-owned previews and preserve user play, paused games and unresolved recordings or saves.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1431,7 +1431,7 @@
     {
       "name": "rom_build",
       "title": "Build an actual Game Boy ROM",
-      "description": "Build the selected game: a GB Studio project with the official CLI, or a game written in C (gbdk.json) with GBDK, compiling every .c and .s under its src/ (its assets/ for any file a source includes) into build/game.gbc with its symbols beside it; or compile one standalone C file with sourcePath. Supply only one input path. A C build whose linker-placed code, data or variables overfill a ROM bank or work RAM, or that gives a variable an address in or reaching into the stack's 18 bytes below 0xE000, fails, replacing nothing, and its diagnostics name the cause, the compiler's warnings among them. A GB Studio build also captures the debug artifacts emulator_run uses for source debugging, so emulator_debug works on the ROM it returns; pass the returned outputPath to rom_inspect or emulator_run.",
+      "description": "Compile a GB Studio or GBDK project into a ROM. For standalone C give only sourcePath. GBDK builds all .c and .s under src/ with assets/ includes and writes symbols beside the ROM. Bank, RAM or stack overlap fails without replacing outputs. Check diagnostics and warnings. GB Studio builds capture source debug artifacts. Pass outputPath to rom_inspect or emulator_run.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1496,7 +1496,7 @@
     {
       "name": "rom_inspect",
       "title": "Inspect a real cartridge ROM",
-      "description": "Inspect a .gb or .gbc file, including standalone ROMs inside an authorized workspace; no native game project is required when GB_STUDIO_WORKSPACE_ROOT is configured. Read its exact size and SHA-256, cartridge header, title, color support, mapper, ROM/RAM capacities, Nintendo logo, checksums, and validation status. Use the returned path, sizeBytes, and sha256 to bind Chromatic play or flash to this exact ROM.",
+      "description": "Inspect a ROM's header, size and SHA-256 before testing or hardware use. Standalone .gb or .gbc files must be in an authorized workspace (GB_STUDIO_WORKSPACE_ROOT). Read its exact size and SHA-256, cartridge header, title, color support, mapper, ROM/RAM capacities, Nintendo logo, checksums, and validation status. Use the returned path, sizeBytes, and sha256 to bind Chromatic play or flash to this exact ROM.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1526,7 +1526,7 @@
     {
       "name": "toolchain_prepare",
       "title": "Prepare missing game tools",
-      "description": "Prepare compiler or local emulator dependencies using the installed plugin's managed setup. Use for an authorized build/play request when toolchain_doctor reports missing dependencies. Does not install or register plugins, install device drivers, or activate hardware. Reuses setup-owned components and preserves configured roots and installer locks. Inspect an incomplete result; never blindly retry a refusal. After success continue the original build/preview in this session.",
+      "description": "Prepare missing compiler or emulator dependencies for an authorized task. Use for an authorized build/play request when toolchain_doctor reports missing dependencies. Does not install or register plugins, install device drivers, or activate hardware. Reuses setup-owned components and preserves configured roots and installer locks. Inspect an incomplete result; never blindly retry a refusal. After success continue the original build/preview in this session.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1562,7 +1562,7 @@
     {
       "name": "toolchain_doctor",
       "title": "Check local game tooling",
-      "description": "Passively inspect compatible dependency metadata and task readiness for the bound runtime/toolchain. Optional named probes explicitly execute CLI --version, GBDK -v, or isolated emulator imports; no ROM is loaded and metadata readiness is separate from probe health.",
+      "description": "Check toolchain readiness without running probes by default. Optional named probes explicitly execute CLI --version, GBDK -v, or isolated emulator imports; no ROM is loaded and metadata readiness is separate from probe health.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1613,7 +1613,7 @@
     {
       "name": "emulator_run",
       "title": "Run an actual GB/GBC ROM",
-      "description": "Start or reuse an isolated headless PyBoy session for the intended genuine ROM. Use it for gameplay checks even when the browser is unavailable, locked or unreachable; no browser session is required. If PyBoy is missing, follow the setup skill's emulator component. Continue with emulator_step/emulator_observe and use emulator_review for retained evidence. Unchanged ROMs retain their live frame and controller state; recording starts a clean bounded recorded boot. Source debugging (emulator_debug) is on when rom_build captured debug artifacts for this exact ROM in this session. This does not verify browser UI or drive physical hardware.",
+      "description": "Start or reuse a ROM in the headless PyBoy test emulator. No browser or device required. For missing PyBoy see setup. Unchanged ROMs keep frame and buttons unless restarted. recording starts a clean boot. Use emulator_step to play and emulator_observe to look. Source debug needs this session's matching rom_build artifacts.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1713,7 +1713,7 @@
     {
       "name": "emulator_replay",
       "title": "Replay a recorded attempt on a ROM",
-      "description": "Boot a ROM, usually one rom_build just rebuilt, the way a recorded attempt booted and play that attempt's inputs again in one call, comparing every frame with the attempt's (coverage:'retained-frames' when an older recording kept only its sampled images). Use it after each rebuild instead of replaying a route by hand. By default the replay stops at the first frame that differs and returns the recorded and replayed images; onDivergence:'continue' plays every input and reports the first difference; toActionIndex replays only up to that action (a recordingSpan's toActionIndex). A replay that starts ends the current session (a refused one leaves it running); the new session stays open where the replay ended, with the last recorded buttons still held, and is recorded as a new attempt (recording:false records nothing), so emulator_step, checkpoints and review continue from there. A cartridge with a real-time clock replays best effort (deterministic:false). Images are the source's retained frame (expected, when it kept one there), the replay's frame at the difference (actual) and the final frame (end). replay.endedSession names the session it ended (with its recording, which it finished when still recording). expect asks for a verdict in the same call (passed, failed, or needs-review when the scene or variables could not be read), and finishRecording stops the replay's recording with that verdict as its outcome, also in the same call, so no other call can come between.",
+      "description": "Replay recorded inputs on a ROM and compare frames after a rebuild. Older recordings may cover retained frames only. Stops at first difference unless onDivergence is continue. Limit with toActionIndex. Starting finalizes any active recording and replaces the session (see replay.endedSession). Refusal leaves it intact. Continue with emulator_step at the final frame with last buttons held. Records a new attempt unless recording:false. RTC is best effort. Returns expected (if retained), actual divergence and end images. Use expect for a verdict (needs-review if unreadable) and finishRecording to save that outcome atomically.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1866,7 +1866,7 @@
               "none",
               "chromatic"
             ],
-            "description": "none (default) returns the emulator's colors; chromatic shows color-hardware frames with the hermretro player's color correction, an approximation of the Chromatic's screen. A monochrome session, including a dual-mode cartridge run as DMG, keeps the emulator's colors. Sample hashes stay those of the native frames."
+            "description": "Default none. chromatic approximates the device screen for color sessions only. Hashes always use native frames."
           }
         },
         "required": [
@@ -1887,7 +1887,7 @@
     {
       "name": "emulator_step",
       "title": "Play exact frames and observe the result",
-      "description": "Hold exact button sets for exact native frames and return genuine sampled PNGs. Give buttons and frames for one held set, or inputs for an ordered sequence run in this one call (at most 64 inputs, 3,600 frames and 8 samples in all): send a press, wait and press again as one inputs list, not as repeated identical calls. Each set is complete: buttons persist after the call, the same set does not release/repress them, and [] is neutral. Nothing advances between calls. By default the last frame is sampled and the result is compact; ask for more samples with sampleCount or sample:true, larger images with scale, or every field with detail:'full'. Optional imageLayout:'contact-sheet' lays out the SAME samples with frame/input labels, adding no steps or captures. To see the player, actors, dialogue or variables after the inputs, add debug (emulator_debug's selectors) instead of calling emulator_debug after the step. To play until something happens (a scene starts, a text box shows, a variable or the player's position crosses a value), give until with long inputs instead of stepping a few frames at a time; watch reports the scene and variable changes with their frames. Errors separate confirmed execution from image delivery: never repeat input merely to recover an image. To look without advancing, use emulator_observe. After emulator_recording stop, steps are refused until emulator_run boots again or emulator_replay, given the recordingPath and branchId stop returned, continues from the recording. colorCorrection:'chromatic' shows color-hardware frames as the Chromatic does.",
+      "description": "Step the emulator through button inputs and sample frames. Use buttons with frames or batch up to 64 inputs, 3,600 frames and 8 samples. Buttons persist between calls while time pauses. Use [] to release before pressing again. Samples the last frame by default. Use sample:true at key inputs or sampleCount for intervals. Skip images only for nonvisual checks. In GB Studio source mode, debug reads final state, until stops the step early and watch tracks changes. Never repeat confirmed input to recover an image. Use emulator_observe for the current frame or emulator_review for earlier recorded samples. After recording stop, boot again or continue with emulator_replay using recordingPath and branchId.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1923,7 +1923,7 @@
             "maximum": 8
           },
           "inputs": {
-            "description": "Instead of buttons and frames: ordered inputs run in this one call, at most 3,600 frames and 8 samples in all. Press, wait, press again: [{buttons:['a'],frames:2},{buttons:[],frames:30},{buttons:['a'],frames:2}].",
+            "description": "Ordered sequence instead of top-level buttons and frames. Use a neutral input between presses.",
             "maxItems": 64,
             "type": "array",
             "items": {
@@ -1966,7 +1966,7 @@
             }
           },
           "debug": {
-            "description": "Also return the live state on the last frame, as emulator_debug reads it: live (the player, ui with the dialogue or menu and the buttons input accepts, scripts), the scene unless includeScene:false, and the actors and variables named. {} asks for live and the scene. Needs source mode; a refusal comes back in debug, and the step still ran. If the emulator stopped during the read, session.status is lost.",
+            "description": "GB Studio final frame. {} returns live player, UI, scripts and scene. Optionally select actors and variables or omit scene. A debug refusal does not undo the step. Check session.status for loss.",
             "type": "object",
             "properties": {
               "variableIds": {
@@ -2014,7 +2014,7 @@
             "additionalProperties": false
           },
           "until": {
-            "description": "Stop on the first frame one of these becomes true, and sample that frame; the inputs after it are not played. One already true when the step starts must become true again. stopped names which, by its index, and the frame. Each is one of {scene:'changes' or the name or symbol of the scene that starts}, {dialogue:'shown'} (its window up with its text drawn), {variable:name or symbol, and one of equals, notEquals, below, above a value, or changes:true}, {player:'x' or 'y', and below or above a pixel from 0 to 2047}. Needs source mode.",
+            "description": "GB Studio only. Stop and sample on the first newly true condition, skipping remaining inputs. stopped gives index and frame. Choose scene (changes, name or symbol), dialogue:'shown', variable (name or symbol with equals, notEquals, below, above or changes:true), or player (x or y with below or above, 0–2047 pixels).",
             "minItems": 1,
             "maxItems": 8,
             "type": "array",
@@ -2071,7 +2071,7 @@
             }
           },
           "watch": {
-            "description": "Report what changed during the step in events, each with its frame: scene:true for each scene that starts, variableNames for each change of those variables, or both; the first 32 (eventsTruncated:true after). Needs source mode.",
+            "description": "GB Studio only. Report scene starts and/or named variable changes with frame numbers. First 32 events, then eventsTruncated:true.",
             "type": "object",
             "properties": {
               "scene": {
@@ -2102,7 +2102,7 @@
             ]
           },
           "scale": {
-            "description": "Enlarge returned images 1–4× with square pixels (contact sheets default to 2×); the sample hashes detail:'full' returns stay those of the native frames.",
+            "description": "Scale images with square pixels (contact sheets default to 2×).",
             "type": "integer",
             "minimum": 1,
             "maximum": 4
@@ -2113,10 +2113,10 @@
               "none",
               "chromatic"
             ],
-            "description": "none (default) returns the emulator's colors; chromatic shows color-hardware frames with the hermretro player's color correction, an approximation of the Chromatic's screen. A monochrome session, including a dual-mode cartridge run as DMG, keeps the emulator's colors. Sample hashes stay those of the native frames."
+            "description": "Default none. chromatic approximates the device screen for color sessions only. Hashes always use native frames."
           },
           "detail": {
-            "description": "compact (default): frame, buttons, each sample's frame and, for a recorded step that succeeds, recordingSpan with its session, branch and action indices. full returns every field the engine reports, such as the ROM, runtime, clock, recording state, each sample's hash and retained path, the recording's path, the span's frames and pins, and a contact sheet's layout.",
+            "description": "Default compact includes frame, buttons, sample frames and successful recordingSpan indices. Full adds ROM, clock, runtime, recording paths, hashes, pins and sheet layout.",
             "type": "string",
             "enum": [
               "compact",
@@ -2139,7 +2139,7 @@
     {
       "name": "emulator_observe",
       "title": "Observe the current genuine framebuffer",
-      "description": "Return the current real 160×144 framebuffer and frame/input metadata without advancing frames, changing controller state, writing files, or appending recording events. Optional scale enlarges the image; imageLayout:'contact-sheet' labels that same image in memory; the individual PNG remains the default. The result is compact unless detail:'full'. It accepts no actions. Applied input and last-sampled input are reported separately. colorCorrection:'chromatic' shows color-hardware frames as the Chromatic does. Use emulator_step to play.",
+      "description": "See the current 160×144 frame and inputs without advancing. Reports applied and last-sampled input separately.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2155,7 +2155,7 @@
             ]
           },
           "scale": {
-            "description": "Enlarge returned images 1–4× with square pixels (contact sheets default to 2×); the sample hashes detail:'full' returns stay those of the native frames.",
+            "description": "Scale images with square pixels (contact sheets default to 2×).",
             "type": "integer",
             "minimum": 1,
             "maximum": 4
@@ -2166,10 +2166,10 @@
               "none",
               "chromatic"
             ],
-            "description": "none (default) returns the emulator's colors; chromatic shows color-hardware frames with the hermretro player's color correction, an approximation of the Chromatic's screen. A monochrome session, including a dual-mode cartridge run as DMG, keeps the emulator's colors. Sample hashes stay those of the native frames."
+            "description": "Default none. chromatic approximates the device screen for color sessions only. Hashes always use native frames."
           },
           "detail": {
-            "description": "compact (default): frame, buttons, each sample's frame and, for a recorded step that succeeds, recordingSpan with its session, branch and action indices. full returns every field the engine reports, such as the ROM, runtime, clock, recording state, each sample's hash and retained path, the recording's path, the span's frames and pins, and a contact sheet's layout.",
+            "description": "Default compact includes frame, buttons, sample frames and successful recordingSpan indices. Full adds ROM, clock, runtime, recording paths, hashes, pins and sheet layout.",
             "type": "string",
             "enum": [
               "compact",
@@ -2192,7 +2192,7 @@
     {
       "name": "emulator_inspect",
       "title": "Inspect bounded emulator state",
-      "description": "Read hardware OAM or bounded memory (up to 2,048 bytes) without advancing frames. The memory and vram views require region, offset and length; vram accepts only region:'vram'. visibleOnly, limit and includeScanlineSummary apply only to the oam view. In a game written in C, the memory view reads a variable by its C name with symbol and length. For a GB Studio game's variables, scene names, actor positions or dialogue state, use emulator_debug.",
+      "description": "Inspect sprite OAM, memory, VRAM or C symbols without advancing. Reads up to 2,048 bytes. The memory and vram views require region, offset and length; vram accepts only region:'vram'. visibleOnly, limit and includeScanlineSummary apply only to the oam view. In a game written in C, the memory view reads a variable by its C name with symbol and length. For a GB Studio game's variables, scene names, actor positions or dialogue state, use emulator_debug.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2272,7 +2272,7 @@
     {
       "name": "emulator_audio",
       "title": "Check which sound channels the game drives",
-      "description": "Read the Game Boy sound hardware's registers on the current frame without advancing. active is true when the sound hardware is on and a channel (pulse1, pulse2, wave, noise) is enabled, its DAC on and sent to a speaker; each channel reports active, enabled, dac, panned, and startVolume (pulse and noise envelope start, 0–15) or outputLevel (wave). Registers show what the game drives, not what comes out: a pulse or noise note whose envelope has faded stays active until the next note or cut. This is one frame: check a short sound effect on the frames just after it starts. A song keeps its channels active between notes.",
+      "description": "Read sound registers and channel activity without advancing. active is true when the sound hardware is on and a channel (pulse1, pulse2, wave, noise) is enabled, its DAC on and sent to a speaker; each channel reports active, enabled, dac, panned, and startVolume (pulse and noise envelope start, 0–15) or outputLevel (wave). Registers show what the game drives, not what comes out: a pulse or noise note whose envelope has faded stays active until the next note or cut. This is one frame: check a short sound effect on the frames just after it starts. A song keeps its channels active between notes.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2292,7 +2292,7 @@
     {
       "name": "emulator_status",
       "title": "Inspect active emulator state",
-      "description": "With a ROM open, report its identity, native frame count, paused clock, execution time, recording limits, screen size, and held buttons without advancing. To check whether an emulator is active without starting a worker, use session_status and read emulatorActive.",
+      "description": "Check the open ROM, frame, held buttons and recording limits. Includes paused clock, execution time and screen size. To check whether an emulator is active without starting a worker, use session_status and read emulatorActive.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2312,7 +2312,7 @@
     {
       "name": "emulator_close",
       "title": "Close active emulator session",
-      "description": "Cancel queued or in-flight play/build work, retain recording evidence, stop the isolated worker, and wait for cleanup. Safe to repeat; never deletes prior attempts.",
+      "description": "Cancel play or build work and close the isolated emulator worker. Waits for cleanup and retains recording evidence. Safe to repeat.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2372,7 +2372,7 @@
     {
       "name": "emulator_review",
       "title": "Review committed recorded inputs and sampled frames",
-      "description": "Review a recorded input interval (fromActionIndex,toActionIndex] using the recordingSpan returned by emulator_step. Returns verified retained samples, known physical input-delivery records, pins, missing endpoints and sampling gaps; never captures or advances play. Empty intervals and post-close reads are supported. Maximum 3,600 native frames, 4,096 actions, 8 images and 2 MiB metadata. Integrity does not establish a gameplay outcome.",
+      "description": "Review retained samples from a recorded input interval. Use emulator_step's recordingSpan (fromActionIndex,toActionIndex]. Returns verified retained samples, known physical input-delivery records, pins, missing endpoints and sampling gaps; never captures or advances play. Empty intervals and post-close reads are supported. Maximum 3,600 native frames, 4,096 actions, 8 images and 2 MiB metadata. Integrity does not establish a gameplay outcome.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2489,7 +2489,7 @@
     {
       "name": "emulator_checkpoint",
       "title": "Save or branch from an opaque checkpoint",
-      "description": "Save a paused, neutral, sampled state or restore it into the same ROM and runtime: the exact ROM, or a rebuild of the unchanged project. Saving needs an active recording (emulator_run with recording:{}, not yet stopped) and a sampled neutral frame: no held buttons, and the last emulator_step ended with buttons:[] for at least one frame, such as a final input {buttons:[],frames:1}. Restoring preserves the original attempt and starts a new recorded branch; incompatible or stale states fail before loading.",
+      "description": "Save or restore a paused emulator checkpoint. Requires the same runtime and ROM or an unchanged project rebuild. Saving needs an active recording (emulator_run with recording:{}, not yet stopped) and a sampled neutral frame: no held buttons, and the last emulator_step ended with buttons:[] for at least one frame, such as a final input {buttons:[],frames:1}. Restoring preserves the original attempt and starts a new recorded branch; incompatible or stale states fail before loading.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2538,7 +2538,7 @@
     {
       "name": "emulator_recording",
       "title": "Inspect, finish, archive or retrieve a recorded attempt",
-      "description": "Inspect/export history, stop the active recording, or archive/retrieve/restore it. stop finalizes the recording and ends its session: steps, input and checkpoints are refused until emulator_run boots again (restart:true, or recording:{} to record), and emulator_replay with the recordingPath and branchId stop returns continues from where it ended (it reached the end when replay.replayedActions equals replay.source.actionCount). access_diagnostic takes only action; without a worker, lease, recording read or process probe, it cannot prove liveness or authorize recovery. Maintenance requires closed transports and exclusive client access. Archive moves unchanged bytes in the project, preserves original-path mapping and releases admission reservation, not disk space. Retrieval verifies provenance without an emulator; restore reinstates quota.",
+      "description": "Manage emulator recordings, history, exports and archives. stop finalizes the recording and ends its session: steps, input and checkpoints are refused until emulator_run boots again (restart:true, or recording:{} to record), and emulator_replay with the recordingPath and branchId stop returns continues from where it ended (it reached the end when replay.replayedActions equals replay.source.actionCount). access_diagnostic takes only action; without a worker, lease, recording read or process probe, it cannot prove liveness or authorize recovery. Maintenance requires closed transports and exclusive client access. Archive moves unchanged bytes in the project, preserves original-path mapping and releases admission reservation, not disk space. Retrieval verifies provenance without an emulator; restore reinstates quota.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2613,7 +2613,7 @@
     {
       "name": "emulator_clip",
       "title": "Extract a supporting playtest clip",
-      "description": "Extract a GIF from genuine retained recorded frames without reopening or advancing a ROM. Restore maintenance-archived recordings first with emulator_recording. Both forms select at most maxFrames frame occurrences (600 by default and at most). One interval (startFrame/endFrame; by default from the end of the recorded boot, or the last retained frame if earlier, to the last retained frame; pass an earlier startFrame for boot samples) is evenly downsampled to maxFrames when longer; montage cuts require exact retained endpoints, are never downsampled, and a montage over maxFrames occurrences or 60 seconds of total native game time is refused. Sparse samples are held, never interpolated; output never overwrites files. Returns the GIF's source frame range, source and encoded frame counts, duration and digest; a montage also maps each cut's samples to output time, with the gaps where a sample is held.",
+      "description": "Make a GIF from retained frames without running the ROM. Restore maintenance-archived recordings first with emulator_recording. Both forms select at most maxFrames frame occurrences (600 by default and at most). One interval (startFrame/endFrame; by default from the end of the recorded boot, or the last retained frame if earlier, to the last retained frame; pass an earlier startFrame for boot samples) is evenly downsampled to maxFrames when longer; montage cuts require exact retained endpoints, are never downsampled, and a montage over maxFrames occurrences or 60 seconds of total native game time is refused. Sparse samples are held, never interpolated; output never overwrites files. Returns the GIF's source frame range, source and encoded frame counts, duration and digest; a montage also maps each cut's samples to output time, with the gaps where a sample is held.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2698,7 +2698,7 @@
     {
       "name": "emulator_debug",
       "title": "Inspect authenticated author state",
-      "description": "Read the current scene, variable values, live state and authored collision tiles and references while paused. live reports the player (and named actors) tile and pixel position, direction, moving and moveSpeed (scripted moves and top-down walking; a platformer player reports platform state and velocities in pixels per frame instead), withheld while sceneLoading; ui: overlayOpen, dialogue (none, drawing, waiting, menu or unknown) and the buttons the script that owns input accepts next; scripts: running count and whether the VM is locked. To read it after playing, pass debug to emulator_step instead. Works on a ROM rom_build built in this session (it captures debug artifacts by default) once emulator_run starts it. Rejects stale source/artifacts or different ROM bytes; unavailable in ROM-only mode.",
+      "description": "Inspect live GB Studio scene, actors, dialogue, variables and collisions. While paused, live reports tile/pixel positions, directions and movement (platform state and velocities for platformers) except during sceneLoading. ui shows overlay, dialogue and accepted buttons. scripts shows running count and VM lock. For state after input use emulator_step with debug. Requires emulator_run on this session's exact rom_build ROM and current source artifacts.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2806,7 +2806,7 @@
     {
       "name": "tilemap_atlas_create",
       "title": "Register a reusable tile atlas",
-      "description": "Register project-owned opaque indexed 8x8 source tiles and sparse named motifs. Source PNG and atlas paths stay under project/tilemaps; no native room is changed.",
+      "description": "Register opaque 8×8 tiles and named motifs in a project atlas. Source PNG and atlas paths stay under project/tilemaps; no native room is changed.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3002,7 +3002,7 @@
     {
       "name": "tilemap_create",
       "title": "Create an additive native room recipe",
-      "description": "Explicitly capture an existing room's exact named atlas patterns or fill a new fixed-size background, retain the predecessor, and rebind only the selected scene. No automatic resize or approximated capture.",
+      "description": "Bind a scene to an exact room capture or new fixed-size background. Retains the predecessor. No resizing or approximate matches.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3155,7 +3155,7 @@
     {
       "name": "tilemap_inspect",
       "title": "Inspect tilemap source and native binding",
-      "description": "Strongly verify a room recipe or atlas and return bounded tile identities, exact 8x8 row-major RGBA pixelsSha256 hashes, native hashes and current project revision. Supply both recipePath and atlasPath to inspect that verified room's bound atlas, including an explicitly adopted legacy atlas. Atlas-only inspection retains path-derived identity checks. This is authored-source evidence.",
+      "description": "Verify a room recipe or atlas and read tile identities and hashes. Includes 8×8 row-major RGBA pixelsSha256, native hashes and project revision. Supply both recipePath and atlasPath to inspect that verified room's bound atlas, including an explicitly adopted legacy atlas. Atlas-only inspection retains path-derived identity checks. This is authored-source evidence.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3216,7 +3216,7 @@
     {
       "name": "tilemap_edit",
       "title": "Apply bounded native room edits",
-      "description": "Edit a revision-bound recipe. Place/fill/stamp operates outside protected cells. Exclusive replace_cells changes selected pixels/palettes and preserves collisions; exclusive set_collision_cells changes only selected collision bytes and synchronizes the scene. Both require exact pixel/palette/collision preimages and preserve protection lists and unselected cells, including when selecting protected cells. Replacement atlases must preserve existing meanings. Exclusive adopt_binding validates six file preimages and registers retained identities without changing native files or cells. Dependency guards and best-effort rollback apply; no generic override.",
+      "description": "Edit a room recipe at a known revision. Place/fill/stamp operates outside protected cells. Exclusive replace_cells changes selected pixels/palettes and preserves collisions; exclusive set_collision_cells changes only selected collision bytes and synchronizes the scene. Both require exact pixel/palette/collision preimages and preserve protection lists and unselected cells, including when selecting protected cells. Replacement atlases must preserve existing meanings. Exclusive adopt_binding validates six file preimages and registers retained identities without changing native files or cells. Dependency guards and best-effort rollback apply; no generic override.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3631,7 +3631,7 @@
     {
       "name": "tilemap_compile",
       "title": "Verify deterministic native room regeneration",
-      "description": "Recompile an unchanged room recipe, retaining native IDs and identical bytes. Refuse drifted atlas/native outputs or shared background users; never overwrite a newer external edit.",
+      "description": "Recompile an unchanged room recipe with identical IDs and bytes. Refuse drifted atlas/native outputs or shared background users; never overwrite a newer external edit.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3668,7 +3668,7 @@
     {
       "name": "scene_inspect",
       "title": "Inspect one scene",
-      "description": "Read a scene and up to 25 actors and 25 triggers. Returns project revision for scene_apply/delete and exact sceneRevision for trigger_create or scene-owned script edits. Scripts are omitted by default; use script_inspect for one event or branch. Check truncated for omissions.",
+      "description": "Inspect a scene, its revisions and up to 25 actors and 25 triggers. Returns project revision for scene_apply/delete and exact sceneRevision for trigger_create or scene-owned script edits. Scripts are omitted by default; use script_inspect for one event or branch. Check truncated for omissions.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3715,7 +3715,7 @@
     {
       "name": "scene_delete",
       "title": "Delete a scene",
-      "description": "Delete an unreferenced scene, or use dryRun to preview. Guard with scene_inspect.revision (the whole-project revision).",
+      "description": "Preview or delete an unreferenced scene. Use dryRun to preview. Guard with scene_inspect.revision (the whole-project revision).",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3753,7 +3753,7 @@
     {
       "name": "scene_apply",
       "title": "Apply a bounded scene transaction",
-      "description": "Apply 1–100 ordered scene, actor, trigger, event, collision, or variable edits. Guard with scene_inspect.revision; dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
+      "description": "Batch 1–100 scene, actor, trigger, event, collision or variable edits. Guard with scene_inspect.revision; dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4115,7 +4115,7 @@
     {
       "name": "actor_inspect",
       "title": "Inspect actor",
-      "description": "Read one scene actor and its current resource revision without modifying the project.",
+      "description": "Read an actor and its resource revision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4150,7 +4150,7 @@
     {
       "name": "actor_update",
       "title": "Update actor",
-      "description": "Update one existing actor's position, sprite, facing direction, or editable metadata.",
+      "description": "Change an actor's position, sprite, direction or metadata.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4226,7 +4226,7 @@
     {
       "name": "actor_delete",
       "title": "Delete actor",
-      "description": "Delete one unreferenced actor without changing unrelated scene or script resources.",
+      "description": "Delete an unreferenced actor.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4266,7 +4266,7 @@
     {
       "name": "trigger_inspect",
       "title": "Inspect trigger",
-      "description": "Read one scene trigger, its bounds, scripts, and stable resource revision.",
+      "description": "Read a scene trigger's bounds, scripts and revision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4301,7 +4301,7 @@
     {
       "name": "trigger_create",
       "title": "Create trigger",
-      "description": "Create a bounded native scene trigger without replacing existing resources. Guard with scene_inspect.sceneRevision.",
+      "description": "Add a trigger within a scene. Guard with scene_inspect.sceneRevision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4376,7 +4376,7 @@
     {
       "name": "trigger_update",
       "title": "Update trigger",
-      "description": "Update an existing trigger's name, position, dimensions, or editable properties.",
+      "description": "Change a trigger's name, position, size or properties.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4448,7 +4448,7 @@
     {
       "name": "trigger_delete",
       "title": "Delete trigger",
-      "description": "Delete one unreferenced trigger while preserving unrelated gameplay resources.",
+      "description": "Delete an unreferenced trigger.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4488,7 +4488,7 @@
     {
       "name": "asset_import",
       "title": "Import an image or audio asset",
-      "description": "Register project-local PNGs, music and sound effects as native assets: one with assetPath and kind, or up to 32 in assets (all or none). Music is a hUGETracker .uge or a four-channel .mod; a sound is a .wav (up to about 3.6 s) or a Game Boy .vgm/.vgz. The tool checks an audio file, writes its sidecar with an ID that stays the same, and returns a playEvent (EVENT_MUSIC_PLAY or EVENT_SOUND_PLAY_EFFECT) to add to a script; to write music from notes, use music_compose. Sprite profiles: static 16x16, directional 48x16, directional_animated 96x16, metasprite (a row of frameWidth x frameHeight frames, e.g. 32x32, built from 8x16 tiles), template. sprite.paletteIndex picks the scene sprite palette slot (0-7) for every tile. Generated profiles need the project's 8x16 sprite mode. A metasprite's collision box covers its whole frame; TOPDOWN sprites (sprite.sceneType, default the project's default scene type) on a 16 px top-down grid get a 16x16 box from the 16-pixel profiles. Each result includes the graphics analysis (status, tile budget as GB Studio compiles it, violations). replace:true with sourcePath overwrites an imported background or sprite PNG with one of the same size and keeps its ID and record, so nothing is repointed; art of another size goes to a new assetPath. native_metadata imports a complete sprite PNG/JSON pair: requires sourcePath, sprite.metadataPath, sourceSha256, metadataSha256 and a fresh whole-project expectedRevision. It creates only new outputs, supports dryRun, and returns the complete deterministic ID map with detail:'full'. Source paths stay inside the selected project. Actor rebinding is a separate guarded operation; do not replay an uncertain import.",
+      "description": "Import GB Studio PNGs, music or sounds from the project. Give assetPath and kind or up to 32 assets atomically. Audio (.uge, four-channel .mod, .wav up to ~3.6 s, Game Boy .vgm/.vgz) gets a stable ID, sidecar and playEvent. Use music_compose for notes. Generated sprites require 8x16 mode. Use static 16x16, directional 48x16, directional_animated 96x16, metasprite (row of frames using 8x16 tiles) or template. paletteIndex sets slot 0–7 for all tiles. Metasprite collision covers the frame. TOPDOWN on a 16 px grid gives 16-pixel profiles a 16x16 box. Check graphics analysis. replace:true with sourcePath overwrites a same-size image preserving ID and record. For other sizes use a new assetPath. native_metadata creates a new PNG/JSON pair only. Requires sourcePath, sprite.metadataPath, sourceSha256, metadataSha256 and fresh project expectedRevision. Supports dryRun and full detail ID map. Guard actor rebinding separately. Never replay an uncertain import.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4765,7 +4765,7 @@
     {
       "name": "asset_inspect",
       "title": "Inspect an asset",
-      "description": "Read a native background, sprite, song or sound and its sidecar metadata. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
+      "description": "Inspect a background, sprite, song or sound and its sidecar. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -4796,7 +4796,7 @@
     {
       "name": "music_compose",
       "title": "Write a song",
-      "description": "Write an original song from note lists as a hUGETracker .uge under assets/music and register it with an ID that stays the same; returns the ID, the loop length and a playEvent (EVENT_MUSIC_PLAY) to add to a script. Give sections and an order, or bundled for a ready track. Channels: pulse1 (melody), pulse2 (harmony), wave (bass) and noise (drums). Each channel is a list of rows; a note rings until the next note or rest. Example section: {name:'A', pulse1:'C5:2 E5:2 G5:4 . -:3', wave:'C3:4 G2:4', noise:'kick:2 hat:2 snare:2 hat:2'}. Songs loop.",
+      "description": "Compose and register a hUGETracker .uge song from notes or a bundled track. Returns its stable ID, loop length and EVENT_MUSIC_PLAY playEvent. Give sections and an order, or bundled for a ready track. Channels: pulse1 (melody), pulse2 (harmony), wave (bass) and noise (drums). Each channel is a list of rows; a note rings until the next note or rest. Example section: {name:'A', pulse1:'C5:2 E5:2 G5:4 . -:3', wave:'C3:4 G2:4', noise:'kick:2 hat:2 snare:2 hat:2'}. Songs loop.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5027,7 +5027,7 @@
     {
       "name": "asset_update",
       "title": "Update image asset",
-      "description": "Update native sidecar properties, or initialize replacement background palette assignments with copyTileColorsFrom and expectedRevision. Palette transfer preserves existing UI cells, requires equal dimensions, and supports dryRun.",
+      "description": "Edit asset metadata or copy background palette assignments. For transfers use copyTileColorsFrom and expectedRevision. Palette transfer preserves existing UI cells, requires equal dimensions, and supports dryRun.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5079,7 +5079,7 @@
     {
       "name": "asset_delete",
       "title": "Delete image asset",
-      "description": "Delete one unreferenced native image and its sidecar. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
+      "description": "Delete an unreferenced image and its sidecar. Provide assetId or assetPath; if both are supplied, they must identify the same asset.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5110,7 +5110,7 @@
     {
       "name": "sprite_inspect",
       "title": "Inspect sprite animation",
-      "description": "Inspect genuine sprite states, animation slots, frame counts, object bounds, and optional bounded frame metadata.",
+      "description": "Inspect sprite states, animation slots, frames and object bounds.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5149,7 +5149,7 @@
     {
       "name": "sprite_edit",
       "title": "Update sprite metadata",
-      "description": "Update native sprite animation speed, collision bounds, state settings, or displayed name.",
+      "description": "Edit animation speed, collision bounds, state settings or sprite name.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5235,7 +5235,7 @@
     {
       "name": "sprite_preview",
       "title": "Preview authored sprite",
-      "description": "Write one labeled authored sprite frame, enlarged by default and optionally in a palette's sprite colors; this is not an emulator framebuffer. Omit outputPath for a unique capture, or supply a new PNG path.",
+      "description": "Render one labeled sprite frame, optionally in palette colors. Static preview only. Omit outputPath for a unique capture, or supply a new PNG path.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5314,7 +5314,7 @@
     {
       "name": "sprite_contact_sheet",
       "title": "Preview sprite animation frames",
-      "description": "Write a labeled bounded sprite-source animation sheet, enlarged by default and optionally in a palette's sprite colors, without claiming genuine gameplay-frame provenance.",
+      "description": "Render a labeled sprite animation sheet with optional palette colors. Static preview only.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5391,7 +5391,7 @@
     {
       "name": "palette_inspect",
       "title": "Inspect project palettes",
-      "description": "Read one project-global four-color palette by paletteId, or list a bounded page. Returns the reserved UI palette and affected scene counts. Follow nextCursor to continue; if the project changes, restart without cursor.",
+      "description": "Inspect a palette by ID or list project palettes. Returns the reserved UI palette and affected scene counts. Follow nextCursor to continue; if the project changes, restart without cursor.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5430,7 +5430,7 @@
     {
       "name": "palette_create",
       "title": "Create a color palette",
-      "description": "Create one genuine project-global Game Boy Color palette: four RGB colors, or three for a sprite palette.",
+      "description": "Create a GBC palette with four RGB colors or three sprite colors.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5475,7 +5475,7 @@
     {
       "name": "palette_update",
       "title": "Update a color palette",
-      "description": "Update an existing shared palette while preserving authored default colors unless explicitly requested.",
+      "description": "Edit a shared palette, preserving default colors unless requested.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5522,7 +5522,7 @@
     {
       "name": "palette_assign",
       "title": "Assign scene palette",
-      "description": "Assign one actual background or object palette slot while protecting the reserved UI slot by default. A sprite slot returns the three colors sprites show and warns when entry 2 holds a color they never draw.",
+      "description": "Assign a background or sprite palette slot, protecting UI by default. A sprite slot returns the three colors sprites show and warns when entry 2 holds a color they never draw.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5574,7 +5574,7 @@
     {
       "name": "palette_paint",
       "title": "Paint background palette tiles",
-      "description": "Change native tile-color assignments on an unbound background without rewriting PNG pixels. For a background bound to a tilemap recipe, use tilemap_inspect then tilemap_edit replace_cells with unchanged pixel hashes; this direct tool does not update the recipe.",
+      "description": "Change tile colors on an unbound background without rewriting pixels. For a background bound to a tilemap recipe, use tilemap_inspect then tilemap_edit replace_cells with unchanged pixel hashes; this direct tool does not update the recipe.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5650,7 +5650,7 @@
     {
       "name": "graphics_analyze_scene",
       "title": "Analyze scene graphics budgets",
-      "description": "Analyze authored background tiles, palette slots, sprite metadata, and engine/hardware budgets. Sprite usage estimates do not establish compiled allocation. Static actor scanline estimates exclude the player and do not establish simultaneous visibility; use emulator frames for runtime evidence.",
+      "description": "Check scene tiles, palettes, sprites and hardware budgets. Sprite usage estimates do not establish compiled allocation. Static actor scanline estimates exclude the player and do not establish simultaneous visibility; use emulator frames for runtime evidence.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5699,7 +5699,7 @@
     {
       "name": "graphics_preview_scene",
       "title": "Preview authored scene colors",
-      "description": "Write a static background color projection for sceneId, or an ordered contact sheet for 1–16 distinct sceneIds. Supply one form and a new PNG path; neither mode overwrites files. Output is enlarged 2x by default (magnification 1–4); columns apply only to sheets. colorCorrection chromatic approximates the Chromatic's display. Actors, UI, camera motion, and runtime gameplay are not shown.",
+      "description": "Render a static scene background or a sheet of up to 16 scenes. Supply sceneId or ordered distinct sceneIds. Supply one form and a new PNG path; neither mode overwrites files. Output is enlarged 2x by default (magnification 1–4); columns apply only to sheets. colorCorrection chromatic approximates the Chromatic's display. Actors, UI, camera motion, and runtime gameplay are not shown.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5769,7 +5769,7 @@
     {
       "name": "script_inspect",
       "title": "Inspect gameplay script",
-      "description": "Read one scene, actor, trigger, or nested event-branch script, named by sceneId with optional actorId, triggerId, scriptKey and branchPath (or the same fields as target). Returns its owner-resource revision for script_edit or script_transition; this differs from the project revision.",
+      "description": "Read a scene, actor, trigger or nested branch script. Pass sceneId with optional actorId, triggerId, scriptKey and branchPath, or wrap these fields in target. Returns its owner-resource revision for script_edit or script_transition; this differs from the project revision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5899,7 +5899,7 @@
     {
       "name": "script_edit",
       "title": "Edit gameplay script event",
-      "description": "Insert, update, delete, or reorder one native event. Guard with script_inspect.revision for the same target; the returned revision can guard the next edit.",
+      "description": "Insert, update, delete or reorder a script event. Guard with script_inspect.revision for the same target; the returned revision can guard the next edit.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6032,7 +6032,7 @@
     {
       "name": "script_transition",
       "title": "Create a scene transition",
-      "description": "Insert a typed scene-switch event after checking its destination and coordinate bounds. Inspect destination collisions separately for passability. Guard with script_inspect.revision for the same source target.",
+      "description": "Insert a scene switch with destination and bounds checks. Inspect destination collisions separately for passability. Guard with script_inspect.revision for the same source target.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6160,7 +6160,7 @@
     {
       "name": "event_describe",
       "title": "Describe GB Studio events",
-      "description": "Look up GB Studio's script events. With no arguments, list the categories; with query, category or includeDeprecated, list matching events (command, name, one-line summary; 40 at a time, nextCursor for more); with events, describe up to 5: every arg with its type, default, allowed values and the conditions under which it is used, child branches, warnings, deprecation with its replacement and how to convert, what the event needs first, and an example to adapt. Read from GB Studio's own event definitions; needs no project.",
+      "description": "Look up GB Studio script events and arguments. With no arguments, list the categories; with query, category or includeDeprecated, list matching events (command, name, one-line summary; 40 at a time, nextCursor for more); with events, describe up to 5: every arg with its type, default, allowed values and the conditions under which it is used, child branches, warnings, deprecation with its replacement and how to convert, what the event needs first, and an example to adapt. Read from GB Studio's own event definitions; needs no project.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6221,7 +6221,7 @@
     {
       "name": "variable_inspect",
       "title": "Inspect named game variables",
-      "description": "Read authored global variable metadata and its resource revision. Use emulator_debug for live values; this tool does not read runtime memory.",
+      "description": "Read a global variable's authored metadata and revision. Use emulator_debug for live values; this tool does not read runtime memory.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6247,7 +6247,7 @@
     {
       "name": "variable_set",
       "title": "Create or update a named variable",
-      "description": "Create or update an authored global variable. Provide a name for a new variable; omit its ID or symbol for automatic defaults, or supply a decimal ID and var_<identifier> symbol. Guard with variable_inspect.revision; this does not change live emulator memory.",
+      "description": "Create or edit a global variable definition. Provide a name for a new variable; omit its ID or symbol for automatic defaults, or supply a decimal ID and var_<identifier> symbol. Guard with variable_inspect.revision; this does not change live emulator memory.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6291,7 +6291,7 @@
     {
       "name": "variable_delete",
       "title": "Delete a named variable",
-      "description": "Delete an unreferenced authored global variable; guard with variable_inspect.revision. Use world_dependencies if deletion is blocked. This does not change live emulator memory.",
+      "description": "Delete an unreferenced variable. Guard with variable_inspect.revision. Use world_dependencies if deletion is blocked. This does not change live emulator memory.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6326,7 +6326,7 @@
     {
       "name": "engine_field_inspect",
       "title": "Inspect native engine field overrides",
-      "description": "Read bounded native engine-field overrides, preserving numeric checkbox values and the resource's exact revision.",
+      "description": "Read engine overrides, numeric checkbox values and resource revision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6361,7 +6361,7 @@
     {
       "name": "engine_field_update",
       "title": "Update native engine field overrides",
-      "description": "Safely update or append bounded native engine-field overrides with numeric checkbox validation and optional optimistic resource revisions.",
+      "description": "Set engine overrides with checkbox validation and optional revision checks.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6423,7 +6423,7 @@
     {
       "name": "collision_inspect",
       "title": "Inspect scene collision tiles",
-      "description": "Decode a bounded rectangular sample of the selected scene's actual hexadecimal collision grid.",
+      "description": "Inspect a rectangle of a scene's collision grid.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6477,7 +6477,7 @@
     {
       "name": "collision_edit",
       "title": "Edit scene collision tiles",
-      "description": "Change bounded collision tiles or rectangles in an unbound scene. For a bound tilemap use tilemap_edit to synchronize its recipe. Untouched bytes stay intact; resetInvalid explicitly replaces a malformed grid with zeros before editing.",
+      "description": "Edit collision tiles or rectangles in an unbound scene. For a bound tilemap use tilemap_edit to synchronize its recipe. Untouched bytes stay intact; resetInvalid explicitly replaces a malformed grid with zeros before editing.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6572,7 +6572,7 @@
     {
       "name": "dialogue_analyze",
       "title": "Analyze authored dialogue fit",
-      "description": "Measure real selected-font glyph widths, explicit authored pages, dialogue-card layouts, overflow, and optional safe wrapping suggestions.",
+      "description": "Check font widths, pages, layouts and overflow with optional wrapping tips.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6692,7 +6692,7 @@
     {
       "name": "dialogue_preview",
       "title": "Preview authored dialogue",
-      "description": "Write a bounded native-size font-aware static dialogue preview explicitly labeled as not emulator or runtime verified.",
+      "description": "Render a static dialogue preview at native size using the selected font.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6822,7 +6822,7 @@
     {
       "name": "world_dependencies",
       "title": "Inspect indexed gameplay dependencies",
-      "description": "Read gameplay relationships and semantic coverage without changing project files. Page references with cursor and coverage reasons with coverageCursor; both retain totals and generation-bound cursors within 32 KiB. Coverage can be incomplete because of unresolved native references or unsupported custom-event sources, authored contract, or invocation; compiling, retrying or adopting a tilemap cannot establish an unsupported custom-event contract.",
+      "description": "Trace gameplay dependencies and coverage gaps. Page references with cursor and coverage reasons with coverageCursor; both retain totals and generation-bound cursors within 32 KiB. Coverage can be incomplete because of unresolved native references or unsupported custom-event sources, authored contract, or invocation; compiling, retrying or adopting a tilemap cannot establish an unsupported custom-event contract.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6929,7 +6929,7 @@
     {
       "name": "device",
       "title": "Inspect Chromatic devices and operations",
-      "description": "Read platform/driver requirements without touching USB, list connected Chromatics, or retrieve an original operation. Supply a caller-chosen requestId for discovery so a lost reply can be recovered without scanning again; reusing it returns the original result, never fresh tokens. Choose the intended device; there is no default player. Report discovery diagnostics even when another device is selectable. Duplicate player numbers need distinct on-device settings followed by reconnection; unmatched USB functions need the reported access checks. For a lost or unresolved action, read its original operation_status; do not start a replacement.",
+      "description": "Check driver requirements, discover Chromatics or look up an operation. Requirements do not touch USB. Supply a caller-chosen requestId for discovery so a lost reply can be recovered without scanning again; reusing it returns the original result, never fresh tokens. Choose the intended device; there is no default player. Report discovery diagnostics even when another device is selectable. Duplicate player numbers need distinct on-device settings followed by reconnection; unmatched USB functions need the reported access checks. For a lost or unresolved action, read its original operation_status; do not start a replacement.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -6974,7 +6974,7 @@
     {
       "name": "setup",
       "title": "Set up Chromatic device access",
-      "description": "Install drivers or detect a cartridge when the user requests that specific action. Driver setup changes Linux udev access or requests Windows administrator approval; macOS needs no vendor driver. Cartridge detection can reconfigure the FPGA and consumes the selected device token. Retain the requestId and poll device operation_status. Unreadable cartridges or unknown flash models return recovery guidance; do not automatically repeat detection.",
+      "description": "Install drivers or detect a cartridge only on specific user request. Driver setup changes Linux udev access or requests Windows administrator approval; macOS needs no vendor driver. Cartridge detection can reconfigure the FPGA and consumes the selected device token. Retain the requestId and poll device operation_status. Unreadable cartridges or unknown flash models return recovery guidance; do not automatically repeat detection.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -7030,7 +7030,7 @@
     {
       "name": "flash",
       "title": "Write a selected ROM to Chromatic",
-      "description": "Flash homebrew or the user's own game; refuse third-party commercial games, including known retail rebuilds. A ROM you compiled from game source otherwise qualifies; try the local emulator for unknown supplied ROMs and do not flash while origin remains unclear. Developer Mode activation is managed outside this plugin using ModRetro Updater: https://support.modretro.com/en_us/articles/chromatic-firmware-updater-ryhoYnzCx. Never request or accept activation codes. After external activation, use fresh device selection and normal flash confirmation; do not automatically retry an uncertain write. On the first flash per device, explain that existing cartridge game data will be erased, saves may be lost, and no backup is made; get explicit consent acknowledging this. Do not repeat consent for later writes the user requests on the same device. Requires a fresh selected deviceToken and the path, sizeBytes, and SHA-256 from rom_inspect. Poll device operation_status; use operationId for a copied preview error because its requestId is preview-scoped. device.program_failed alone does not identify the cause: inspect the original public error summary and recovery. Timeout, cancellation, or process closure never authorizes another flash. Vendor success does not establish manual boot, play, or audio.",
+      "description": "Flash a physical cartridge with approved homebrew or the user's own game. Refuse third-party commercial games, including known retail rebuilds. A ROM you compiled from game source otherwise qualifies; try the local emulator for unknown supplied ROMs and do not flash while origin remains unclear. Developer Mode activation is managed outside this plugin using ModRetro Updater: https://support.modretro.com/en_us/articles/chromatic-firmware-updater-ryhoYnzCx. Never request or accept activation codes. After external activation, use fresh device selection and normal flash confirmation; do not automatically retry an uncertain write. On the first flash per device, explain that existing cartridge game data will be erased, saves may be lost, and no backup is made; get explicit consent acknowledging this. Do not repeat consent for later writes the user requests on the same device. Requires a fresh selected deviceToken and the path, sizeBytes, and SHA-256 from rom_inspect. Poll device operation_status; use operationId for a copied preview error because its requestId is preview-scoped. device.program_failed alone does not identify the cause: inspect the original public error summary and recovery. Timeout, cancellation, or process closure never authorizes another flash. Vendor success does not establish manual boot, play, or audio.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -7089,7 +7089,7 @@
     {
       "name": "play",
       "title": "Stream host emulation to Chromatic",
-      "description": "Stream timed host-emulated video/audio to the selected Chromatic; this does not write or run the cartridge. Requires a user-requested live demo, a fresh selected deviceToken, and the path, sizeBytes, and SHA-256 from rom_inspect. Poll device operation_status until the original process closes; progress alone is not completion. Read returned HID diagnostics without treating them as a driver probe or retry instruction. No remote input, frame capture, stop command, or hardware performance counters are exposed.",
+      "description": "Stream host-emulated audio and video to a physical Chromatic. The cartridge is neither written nor run. Requires a user-requested live demo, a fresh selected deviceToken, and the path, sizeBytes, and SHA-256 from rom_inspect. Poll device operation_status until the original process closes; progress alone is not completion. Read returned HID diagnostics without treating them as a driver probe or retry instruction. No remote input, frame capture, stop command, or hardware performance counters are exposed.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",

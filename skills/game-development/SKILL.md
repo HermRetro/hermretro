@@ -16,6 +16,8 @@ Follow the active approval stage and keep the selected project.
 
 - For an approved new game use `chromatic_project_create {"name":"Lantern","template":"starter","select":true}`
   or `chromatic_project_create_blank`. Inspect the project with `chromatic_project_inspect {}`.
+- For edits, use `chromatic_project_inventory` to find unknown IDs. Inspect just the resource you
+  need, then use its editor. For instance, pair `chromatic_script_inspect` with `chromatic_script_edit`.
 - Read and edit project resources only with the chromatic tools. Use current revisions. Inspect again on conflict.
   Never write under `build/`. Keep PNG sources in `art/` and import art and audio with `chromatic_asset_import`.
 - See [authoring and common errors](references/authoring.md), the [tool map](references/tool-map.md),

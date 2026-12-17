@@ -40,7 +40,7 @@ export function registerGraphicsTools(server, context) {
     {
       title: "Analyze Game Boy pixel art",
       description:
-        "Inspect a real project PNG for dimensions, distinct/flipped tiles, 15-bit GBC colors, palette families, quantization, viewport usage, hardware budgets, and precise violations. In a game written in C the budget is the hardware's: 256 tiles, what one tile map names (sprites counted as 8 x 8 tiles), flips allowed, colours raw 15-bit, and colorMode does not apply.",
+        "Check a PNG against tile, color, palette and hardware budgets. Reports dimensions, distinct/flipped tiles, 15-bit GBC colors, quantization, viewport usage and violations. In a game written in C the budget is the hardware's: 256 tiles, what one tile map names (sprites counted as 8 x 8 tiles), flips allowed, colours raw 15-bit, and colorMode does not apply.",
       inputSchema: z
         .object({
           assetPath: boundedPath,
@@ -65,7 +65,7 @@ export function registerGraphicsTools(server, context) {
     {
       title: "Fit a picture to the Game Boy Color",
       description:
-        "Redraw a picture (a painting, a photo, a large drawing) as a new PNG that imports as a background with automatic palettes: cropped to the target's shape and scaled, every 8 x 8 tile in at most four colors, palettes as GB Studio groups them, and the tile budget met by redrawing the tiles cheapest to lose as their nearest neighbors. Nothing is written over. Returns the import's analysis of the result. The same picture always gives the same result. Not for sprites, and not for a monochrome project. In a game written in C: raw 15-bit colors (no color correction), 8 palettes by default, at most 256 tiles (what one tile map names), the output outside src/ and build/; make its C with graphics_to_c.",
+        "Fit a picture to a new color background PNG within tile and palette limits. Crops and scales, maps each 8x8 tile to four colors and merges similar tiles. Returns import analysis. No overwrite, sprites or monochrome. For C use graphics_to_c on the result outside src/ and build/ (raw 15-bit colors, default 8 palettes, 256 tiles max).",
       inputSchema: graphicsSchemas.graphicsReduce,
       annotations: updateExisting,
     },
@@ -81,7 +81,7 @@ export function registerGraphicsTools(server, context) {
     {
       title: "Make a picture into C for a game written in C",
       description:
-        "Convert a PNG in a game written in C into C source under its src/ with GBDK's png2asset: a background becomes tiles, a tile map, its CGB color attributes and palettes; a sprite sheet becomes tiles, metasprites (one a frame) and palettes. Writes <name>.c and <name>.h, whose symbols are named after the file; it replaces only its own earlier output of that name and refuses any other file. Every tile in at most four colors (a sprite's three and transparency), at most eight palettes and 256 tiles, a background at most 255 tiles a side, a sprite frame at most the hardware's 40 objects: a picture past them is refused with the tiles that are, and graphics_reduce redraws a painting to fit; a sheet with nothing drawn is refused. A sprite's transparent pixels are fully transparent ones or GB Studio's transparent green, #65ff00. Returns the files, the tiles and palettes, the map's size in tiles or the frames and the most objects (OAM slots) a frame takes, the symbols and use, how to load them; a sprite sheet's use is two functions, load_<name>, which loads its tiles and palettes from a first tile and palette the caller chooses, and show_<name>, which draws a frame with them from a first OAM slot, hides the rest of the sheet's slots and draws nothing when they would pass the 40th, so several sheets share the screen at their own tiles, palettes and slots; a map wider or taller than the hardware's 32 by 32 has its first 32 by 32 drawn by use. Not for a GB Studio project.",
+        "Convert a background or sprite PNG to GBDK C with png2asset. Writes src/<name>.c and .h, replacing only its own earlier output. Up to 8 palettes, 256 tiles and 4 colors per tile (sprites use three plus alpha zero or #65ff00). Rejects empty sheets, maps over 255 tiles per side and frames over 40 objects. Try graphics_reduce for oversize backgrounds. Returns symbols and use instructions for tiles, palettes and map attributes or metasprites. The map example draws up to 32×32 tiles. For sprites, load_<name> takes first tile and palette, show_<name> draws a frame from a first OAM slot, hides unused slots and skips overflow. Allocate separate ranges per sheet.",
       inputSchema: graphicsSchemas.graphicsToC,
       annotations: updateExisting,
     },

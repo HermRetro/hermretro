@@ -18,7 +18,8 @@ Use hermretro:game-design for mechanics and progression in either mode.
 
 In Plan first, open [review instructions](references/review.md) with
 `skill_view("hermretro:game-planning", file_path="references/review.md")`.
-Ask only unresolved questions with `chromatic_plan_ask`. Keep the plan panel current.
+Before brief approval, look up only the next Plan tool. Ask unresolved questions with
+`chromatic_plan_ask` or show the brief with `chromatic_plan_review`. Keep the plan panel current.
 End the turn after each question set or `chromatic_plan_review`. Only the user approves on the Build page.
 
 Create nothing until brief approval. Then create one project, record the approved scope and work on the
@@ -31,7 +32,7 @@ Only after brief approval or in an unattended run, follow [planning documents](r
 After approvals or Skip the rest, maintain `chromatic_plan_progress`, finish the entire brief and use
 hermretro:game-delivery.
 
-- **Build It**. Agree a short list in chat. Save it after approval to `docs/game/FIRST-BUILD.md`.
+- **Build It**. Agree a short list in chat without looking up build tools. Save it after approval to `docs/game/FIRST-BUILD.md`.
   Skip staged reviews and the full planning documents.
 - **Existing games**. Keep existing checks current. For a proposed change, wait for approval before implementing it.
 - **Unattended**. Only when explicitly instructed that nobody will answer, decide the design, mark the brief

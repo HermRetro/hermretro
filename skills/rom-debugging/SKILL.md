@@ -9,30 +9,33 @@ metadata:
     related_skills: [hermretro:game-development, hermretro:c-game-development, hermretro:deployment, hermretro:setup]
 ---
 
-# Test a game on the emulator
-
-Choose coverage by task. Load references under their owning skill, e.g.
-`skill_view("hermretro:rom-debugging", file_path="references/plan-replay.md")`.
+# Playtest the ROM
 
 ## Build and choose the right evidence
 
-- **Compilation**. Run `chromatic_rom_build {}` on the selected project. Fix the first error and rebuild.
-  Review warnings separately. For a missing toolchain see [setup](../setup/SKILL.md). Playtest successful builds.
-- **Quick** for small edits. On the actual ROM check the change and one nearby regression risk.
-  For bugs reproduce, fix and repeat the failing inputs. Inspect changed art in play. Skip routine recordings.
-- **Standard** for new games and mechanic changes. Use [quality checks](references/quality.md). Test
-  controls, inspect representative gameplay, check mechanics, progression, failure and recovery.
-  Fix defects and visual flaws. Skip duration targets unless requested.
-- **Extensive** on request. Add every level, edge cases, combinations and broader regression checks.
-  The player judges challenge and enjoyment.
+Run `chromatic_rom_build {}`. Fix the first error and rebuild. Review warnings. For missing tools
+see [setup](../setup/SKILL.md). Playtest successful builds.
 
-At every depth honor open checks. Prove completion only on request or for an open F1. Tune difficulty
-only on request. Use short recordings for planned checks. See [direct play and engine diagnostics](references/play.md).
+Start with `chromatic_emulator_run`. Batch known inputs in `chromatic_emulator_step` and sample key
+frames. Use `includeImages:false` only for nonvisual state checks. Inspect actual frames for visuals,
+failures and delivery. See [stepped playtesting](references/stepped-playtesting.md) for sequences and state.
+
+- **Quick** for small edits. Verify the change and one nearby regression risk. Reproduce bugs,
+  fix and repeat inputs. Inspect changed art in play. Skip routine recordings.
+- **Standard** for new games and mechanic changes. Follow [quality checks](references/quality.md).
+  Test controls, visuals, mechanics, progression, failure and recovery. Fix defects. Skip duration
+  targets unless requested.
+- **Extensive** on request. Cover every level, edge cases, combinations and broader regressions.
+  Players judge challenge and enjoyment.
+
+Always honor open checks. Use short recordings for planned checks. Tune difficulty only on request.
+See [direct play and diagnostics](references/play.md). For delivery follow hermretro:game-delivery
+to present and report.
 
 ## Finishable
 
-Only for requested completion proof or an open F1. Add F1 to the test plan if requested, creating
-a minimal plan if needed. Agree on a traversal for endless games. Follow [finish proof](references/finish.md)
+Prove completion only on request or for an open F1. If requested, add F1 to the test plan,
+creating one if needed. Agree on a traversal for endless games. Follow [finish proof](references/finish.md)
 for a continuous recorded run, binding and replay. Never claim a win from separate checks.
 
 ## In hermretro

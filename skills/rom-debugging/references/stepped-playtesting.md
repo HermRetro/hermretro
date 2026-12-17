@@ -1,12 +1,13 @@
 # Build, play, fix, and retest
 
-The model editing the game can play it through the
-hermretro plugin. Build the native
-project, choose a short controller input, inspect real frames, and decide what
-to do next. The emulator does not advance while the model is thinking.
+Batch known inputs in `chromatic_emulator_step`. Set `sample:true` at key points and inspect the final
+frame. The emulator pauses between calls. Never repeat input to recover images. Use
+`chromatic_emulator_observe` for the current frame and `chromatic_emulator_review` for earlier
+samples retained in a recording. For nonvisual checks use `includeImages:false` and verify the expected state.
 
-The common input loop works on both engines. Web previews, scene predicates, source debug,
-`until` and `watch` are GB Studio only. For C inspect [symbols](../../c-game-development/references/playing-and-faults.md).
+Web previews and scene predicates are GB Studio only. Check for GB Studio source mode before using
+`debug`, `until` or `watch`. For C use
+`chromatic_emulator_inspect` with [symbols](../../c-game-development/references/playing-and-faults.md).
 
 ## When browser play is unavailable
 
