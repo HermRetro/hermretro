@@ -147,6 +147,8 @@ class Gate(PlaytestCase):
         self.assertEqual(report["code"], "PLAYTEST_FIRST")
         self.assertNotIn("first-level review", report["nextStep"])
         self.assertTrue(held["nextStep"].endswith(pipeline.OVERRIDE_STEP))
+        self.assertNotIn("failure you could not fix", held["nextStep"])
+        self.assertNotIn("turn that built nothing", held["nextStep"])
         self.bind_all()
         held = self.gate()
         self.assertIn("T1, F1 have no result on this ROM.", held["error"])
@@ -328,13 +330,24 @@ class Tools(unittest.TestCase):
         (self.root / "build" / "web" / "index.html").write_text("<html>edited</html>")  # no intact copy
         self.assertEqual(self.present(unfinished=UNFINISHED)["code"], "BUILD_FIRST")
 
+    def assert_report_retry(self, text):
+        description = report_tools.BUILD_REPORT_TOOL["parameters"]["properties"]["unfinished"]["description"]
+        for reason in ("user request to see the game as it is", "failure you could not fix", "turn that built nothing"):
+            self.assertIn(reason, text)
+            self.assertIn(reason, description)
+        self.assertIn("retry chromatic_build_report with unfinished", text)
+        self.assertNotIn("Only when the user asked", text)
+        self.assertNotIn("first-level review", text)
+
     def test_a_report_waits_for_the_checks_and_names_its_other_problems_with_them(self):
         held = self.report()
         self.assertEqual(held["code"], "PLAYTEST_FIRST")
         self.assertIn("chromatic_build_report waits", held["error"])
+        self.assert_report_retry(held["nextStep"])
         both = self.report(suggestions=["x" * 41])
         self.assertEqual(both["code"], "INVALID_REPORT")
         self.assertIn("T1 has no result on this ROM.", " ".join(both["problems"]))
+        self.assert_report_retry(" ".join(both["problems"]))
         taken = self.report(unfinished=UNFINISHED)
         self.assertTrue(taken["ok"], taken)
         self.assertEqual(taken["report"]["unfinished"], UNFINISHED)
@@ -352,6 +365,7 @@ class Tools(unittest.TestCase):
         self.assertEqual(
             (held["code"], held["reasons"]), ("BUILD_FIRST", ["This game has no readable ROM in build/ yet."])
         )
+        self.assert_report_retry(held["nextStep"])
         taken = self.report(
             checks=[{"id": "T1", "text": "The lamp lights", "result": "not run"}], unfinished="Planned it only."
         )
