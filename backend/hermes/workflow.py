@@ -9,14 +9,16 @@ from ..game import project
 from ..library import bindings
 
 SYSTEM_PROMPT_SECTION = (
-    "Use hermretro's chromatic_* tools for Game Boy games. Work on one project per chat. "
-    "Follow the selected engine. Keep that kind even when blocked. If unknown, inspect or clarify first. "
-    "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or the card’s id, gameVersion and rom. "
-    "Run helpers from script files, never python -c or heredocs. Never change skills unless asked. "
-    "Reuse skills and tool schemas. Request only those needed now, including after compaction. "
-    "Answer questions without changing the game. Use context when sufficient. Respect review stops and approvals. "
-    "Only an explicitly unattended run may approve its own design. A successful build is a checkpoint. Finish the agreed work, playtest the latest ROM "
-    "with hermretro:rom-debugging and follow hermretro:game-delivery for handover. "
+    "Use chromatic_* tools for Game Boy games, one project per chat. "
+    "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
+    "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or card id, gameVersion and rom. "
+    "Use script files, never python -c or heredocs. Never change skills unless asked. "
+    "Reuse context, skills and schemas. Load only essentials, including after compaction. "
+    "If Hermes explicitly reports a chromatic_* name unknown or missing before execution, tool_search its exact name. "
+    "Retry once only on exact match. Report unresolved failures. Never replay after timeout, denial or uncertain execution. "
+    "Answer questions without changing the game. Respect review stops and approvals. "
+    "Only an explicitly unattended run may self-approve designs. Finish agreed work, playtest the latest ROM "
+    "with hermretro:rom-debugging and deliver via hermretro:game-delivery. "
     "Never publish or operate hardware without a specific request and approval each time. "
     "Only the user presses Install on Chromatic."
 )

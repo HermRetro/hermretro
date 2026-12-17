@@ -147,7 +147,7 @@ class NoPicturesTest(unittest.TestCase):
         os.environ.pop(bench.REMOTE_GATEWAY, None)
         self.root = home.base / "hermes"
         self.root.mkdir()
-        self.status = {"plugin": {"home": str(home.home)}}
+        self.status = {"ok": True, "plugin": {"home": str(home.home)}}
         self.enterContext(mock.patch.object(bench.hermes, "plugin_rpc", side_effect=lambda *_: self.status))
 
     def generates(self):
@@ -201,7 +201,7 @@ class StudioKind(unittest.TestCase):
     """`bench run` makes its games in the kind Custom games names in the gateway, which keeps it for each of its chats
     from their first turn."""
 
-    def run_gets(self, answer):
+    def run_gets(self, answer, *, ready=True):
         top = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, top, ignore_errors=True)
         with (
@@ -210,14 +210,19 @@ class StudioKind(unittest.TestCase):
             mock.patch.object(bench, "current_gateway"),
             mock.patch.object(bench, "no_other_copy_games"),
             mock.patch.object(bench, "no_pictures"),
-            mock.patch.object(bench.hermes, "plugin_rpc", side_effect=[answer]) as asked,
+            mock.patch.object(
+                bench.hermes, "plugin_rpc", side_effect=[{"ok": True, "waited": True}, answer] if ready else [answer]
+            ) as asked,
             mock.patch.object(bench, "run", return_value=top) as run,
             mock.patch.object(bench, "reports", return_value={}),
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()) as error,
         ):
             code = cli.main(["bench", "run", "bolt"])
-        asked.assert_called_once_with("hermretro", "status", {"sync": False})
+        calls = [mock.call("hermretro", "build", {"action": "prepare"})]
+        if ready:
+            calls.append(mock.call("hermretro", "status", {"sync": False}))
+        self.assertEqual(asked.call_args_list, calls)
         if code:
             run.assert_not_called()
             return error.getvalue()
@@ -232,6 +237,11 @@ class StudioKind(unittest.TestCase):
     def test_a_gateway_that_does_not_answer_starts_no_run(self):
         said = self.run_gets(bench.hermes.GatewayError("the gateway did not answer"))
         self.assertIn("the gateway did not answer: restart Hermes, then run again", said)
+
+    def test_an_install_timeout_or_missing_confirmation_starts_no_run(self):
+        failure = bench.hermes.GatewayError("Hermes is still installing plugins. Try again.")
+        self.assertIn("still installing plugins", self.run_gets(failure, ready=False))
+        self.assertIn("did not confirm", self.run_gets({}, ready=False))
 
     def test_no_option_asks_for_another_kind_than_the_switch(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

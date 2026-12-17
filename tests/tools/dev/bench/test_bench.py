@@ -609,7 +609,7 @@ class CommandTest(CliFixture):
             mock.patch.object(self.cli.shutil, "which", return_value="/bin/hermes"),
             mock.patch.object(bench, "current_gateway"),
             mock.patch.object(bench, "no_other_copy_games"),  # it would ask this machine's real broker
-            mock.patch.object(bench.hermes, "plugin_rpc", return_value={"plugin": {"home": str(folder)}}),
+            mock.patch.object(bench.hermes, "plugin_rpc", return_value={"ok": True, "plugin": {"home": str(folder)}}),
             mock.patch.object(bench, "run", return_value=folder),
             mock.patch.object(bench, "reports", side_effect=sqlite3.OperationalError("no such column")),
             redirect_stderr(error),

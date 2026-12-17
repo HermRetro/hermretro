@@ -60,7 +60,7 @@ class RepairTest(unittest.TestCase):
             mock.patch.object(bench.hermes, "plugin_home", return_value=repair.paths.hermretro_home()),
             mock.patch.object(bench, "current_gateway"),
             mock.patch.object(bench, "no_other_copy_games"),
-            mock.patch.object(bench, "studio_kind", return_value="gbdk"),
+            mock.patch.object(bench, "prepare_studio", return_value="gbdk"),
             mock.patch.object(cli.shutil, "which", return_value="available"),
             mock.patch.object(bench_chat, "workspace", return_value=(home, None)),
             mock.patch.object(

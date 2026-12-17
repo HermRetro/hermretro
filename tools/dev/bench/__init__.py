@@ -150,9 +150,14 @@ def no_other_copy_games(checkout: Path) -> None:
         )
 
 
-def studio_kind(profile: str) -> str:
-    """The kind of game Custom games names in the gateway: each chat of the run keeps it from its first turn, as every
-    studio chat with no game of its own does."""
+def prepare_studio(profile: str) -> str:
+    """Wait out active plugin installs like a new Build chat, then read the kind for the run."""
+    try:
+        ready = hermes.plugin_rpc(profile, "build", {"action": "prepare"})
+    except hermes.GatewayError as error:
+        raise BenchError(str(error)) from error
+    if ready.get("ok") is not True:
+        raise BenchError("Hermes did not confirm the studio is ready. Try again.")
     try:
         switched = hermes.plugin_rpc(profile, "status", {"sync": False}).get("flags")
     except hermes.GatewayError as error:
