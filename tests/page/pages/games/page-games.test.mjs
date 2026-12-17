@@ -176,6 +176,27 @@ await runScenarios([
           assert.match(menu.textContent, /Show in folder/)
           assert.match(text(), /Emulator only · Set up my Chromatic/)
         })
+        check('a short shelf keeps the menu below the sticky header on either side of the row', () => {
+          const shelf = menu.closest('.cs-studio-scroll')
+          const header = shelf.querySelector('.cs-top')
+          const row = menu.closest('.cs-split')
+          shelf.getBoundingClientRect = () => ({ top: 10, bottom: 410 })
+          header.getBoundingClientRect = () => ({ bottom: 70 })
+          try {
+            row.getBoundingClientRect = () => ({ top: 210, bottom: 244 })
+            dom.window.dispatchEvent(new dom.window.Event('resize'))
+            assert.ok(!menu.classList.contains('above'))
+            assert.equal(menu.style.maxHeight, '154px')
+            row.getBoundingClientRect = () => ({ top: 300, bottom: 334 })
+            shelf.dispatchEvent(new dom.window.Event('scroll'))
+            assert.ok(menu.classList.contains('above'))
+            assert.equal(menu.style.maxHeight, '218px')
+          } finally {
+            delete row.getBoundingClientRect
+            delete header.getBoundingClientRect
+            delete shelf.getBoundingClientRect
+          }
+        })
         await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' })) })
         check('Escape closes the game menu and returns focus to the arrow', () => {
           assert.ok(!cometCard().querySelector('.cs-gmenu'))

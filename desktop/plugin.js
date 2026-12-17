@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 9ff83411349a64d9a78ed6d448e4dd03134eb661297a8b3ba6022ad0d2106ae5
- * body: sha256 36301a9e3509321a79b6ed6e075e3245148ec71020ba06305932a70bc33800e6
+ * sources: sha256 9cf2f36552d1f7e4bd3441c186301658ce1b91fd4f30f857ae16feae264749ba
+ * body: sha256 ee9416c8e3967b0ed98218e4db4ac200ba8e3d316e5079afa204ccc070236d8b
  */
 var Fk=Object.defineProperty;var s=(e,t)=>Fk(e,"name",{value:t,configurable:!0});import{atom as ge,Button as j,Codicon as O,CopyButton as Va,Dialog as ht,DialogContent as gt,DialogFooter as Mt,DialogHeader as pt,DialogTitle as ft,host as F,Input as Qa,ListRow as am,MessageTextContent as bi,
 PALETTE_AREA as lm,randomUuid as Xn,ROUTES_AREA as cm,SandboxedFrame as dm,ScrollArea as um,SegmentedControl as pm,SIDEBAR_NAV_AREA as fm,Tip as Tt,ToolsetConfigPanel as mm,useQuery as ve,useQueryClient as De,
@@ -1636,26 +1636,26 @@ o.origin.replace(/\.git$/,""):null;return[o.mode==="game+source"&&i?r("tools","B
 cloud-download",o.local?"Import another version":o.mode==="game"?"Download source":"Review download",()=>n.preview(t,!!(u&&o.mode==="game"))):null,u?r("github","View on GitHub",()=>e.os.openExternal(u)):
 null,u?r("history","Version history",()=>e.os.openExternal(u+"/commits/"+encodeURIComponent(o.branch||"HEAD"))):null,o.update?.available?r("cloud-download","Update",()=>n.update(t)):null,l?r("history",
 d?`Go back to ${d}`:"Go back",()=>n.goBack(t)):null,o.repair?r("refresh","Reinstall",()=>u||o.local?n.preview(t):n.reinstall(t)):null]}s(wE,"changeRows");function vE({title:e,children:t}){let n=D(null);
-return pe(()=>{let r=n.current,o=r.closest(".cs-studio-scroll"),i=s(()=>{let c=o?.getBoundingClientRect(),d=r.offsetParent?.getBoundingClientRect()??r.getBoundingClientRect(),u=d.top-Math.max(0,c?.top??
-0),p=Math.min(window.innerHeight,c?.bottom??window.innerHeight)-d.bottom;r.classList.toggle("above",u>p),r.style.maxHeight=Math.max(0,Math.max(u,p)-12)+"px"},"place");i();let l=typeof ResizeObserver==
-"function"?new ResizeObserver(i):null;return o&&l?.observe(o),r.offsetParent&&l?.observe(r.offsetParent),window.addEventListener("resize",i),window.addEventListener("scroll",i,!0),()=>{l?.disconnect(),
-window.removeEventListener("resize",i),window.removeEventListener("scroll",i,!0)}},[]),a("div",{ref:n,"aria-label":`${e} actions`,className:"cs-gmenu",role:"menu",children:t})}s(vE,"GameMenu");function kE({
-ctx:e,game:t,image:n,busy:r,changes:o,deviceOp:i,hardwareOn:l,onInstall:c,onCheck:d,onDelete:u,onPlay:p,onMakeCover:m}){let[h,g]=K(!1),[b,y]=K(!1),x=D(null),S=D(null),v=t.displayTitle||t.title,A=yE(e,
-t,p),k=!["failed","unbuilt","romChanged"].includes(t.state),w=t.card??null,E=n?.cover??t.cover,R=w?.complete&&(t.imageVersion?E:!0),C=!Lt(t),N=C&&t.section!=="downloaded",B=kc(t,{busy:r});I(()=>{if(!h)
-return;if(r){g(!1);return}let z=s(()=>[...S.current?.querySelectorAll?.(".cs-gmenu button:not(:disabled)")??[]],"items"),L=s(q=>{S.current&&!S.current.contains(q.target)&&g(!1)},"onDown"),G=s(q=>{if(q.
-key==="Escape")g(!1),x.current?.focus();else if(q.key==="ArrowDown"||q.key==="ArrowUp"){let Y=z(),H=Y.indexOf(document.activeElement);q.preventDefault(),Y[(H+(q.key==="ArrowDown"?1:Y.length-1))%Y.length]?.
-focus?.()}},"onKey");return z()[0]?.focus?.(),window.addEventListener("mousedown",L),window.addEventListener("keydown",G),()=>{window.removeEventListener("mousedown",L),window.removeEventListener("key\
-down",G)}},[h,r]);let U=s(async z=>{g(!1),y(!0);try{await z()}finally{y(!1)}},"run"),M=s((z,L,G,{disabled:q=!1,why:Y,danger:H}={})=>f("button",{className:H?"danger":void 0,disabled:q,onClick:s(()=>{U(
-G)},"onClick"),role:"menuitem",title:Y,type:"button",children:[a(O,{name:z,size:13}),a("span",{children:L}),Y&&q?a("em",{children:Y}):null]},L),"item"),P=[...wE(e,t,o,M),t.state==="changed"&&t.webExport?
-M("play","Play last build",()=>p(t.id)):null,k?M("desktop-download","Install on Chromatic",()=>c(t),{disabled:!!B,why:B??void 0}):null,i?.outcome==="unknown"&&d?M("question","Check",()=>d(t)):null,C&&
-!N?M("comment-discussion","Open its chat",()=>Vt(e,t)):null,C&&!R&&m?M("sparkle",E?"Finish card":"Make cover art",()=>m(t)):null,t.projectRoot?M("folder-opened","Show in folder",()=>sn(e,t.projectRoot,
-"The game is on the computer running Hermes. Its folder path is copied.")):null,u?M("trash","Delete",()=>u(t),{danger:!0,disabled:r,why:r?"Busy":void 0}):null,a(Yr,{name:"games.cardMenu",props:{ctx:e,
-game:t,hardwareOn:l,item:M}},"more")].filter(Boolean),T=A.tone??"solid";return f("div",{className:"cs-split",children:[f("div",{className:"cs-gprimary",ref:S,onBlur:s(z=>{z.relatedTarget&&!z.currentTarget.
-contains(z.relatedTarget)&&g(!1)},"onBlur"),children:[a(Tt,{label:A.title,children:f("button",{className:`main ${T}`,disabled:r||b||A.disabled===!0,onClick:s(()=>{U(A.run)},"onClick"),type:"button",children:[
-!N||k?a(O,{name:A.icon,size:14}):null,A.label]})}),a("button",{ref:x,"aria-expanded":h,"aria-haspopup":"menu","aria-label":`More for ${v}`,className:`caret ${T}`,disabled:r,onClick:s(()=>g(!h),"onClic\
-k"),type:"button",children:a(O,{name:h?"chevron-up":"chevron-down",size:16})}),h&&!r&&a(vE,{title:v,children:P})]}),N&&!A.opensProject&&f("button",{className:"secondary",disabled:r||b,onClick:s(()=>Vt(
-e,t),"onClick"),type:"button",children:[a(O,{name:"edit",size:14}),"Edit"]}),a(yc,{ctx:e,game:t,busy:r||b,shelf:!0})]})}s(kE,"GameActions");function AE({layout:e}){let t=[...e?.problems??[],...e?.warnings??
-[]];return t.length?f("span",{className:`cs-gst ${e.problems?.length?"bad":"warn"}`,title:t.map(n=>n.message||n.path||n.code).join(`
+return pe(()=>{let r=n.current,o=r.closest(".cs-split"),i=r.closest(".cs-studio-scroll"),l=i?.querySelector(".cs-top"),c=s(()=>{let u=i?.getBoundingClientRect(),p=o.getBoundingClientRect(),m=p.top-Math.
+max(0,u?.top??0,l?.getBoundingClientRect().bottom??0),h=Math.min(window.innerHeight,u?.bottom??window.innerHeight)-p.bottom;r.classList.toggle("above",m>h),r.style.maxHeight=Math.max(0,Math.max(m,h)-12)+
+"px"},"place");c();let d=typeof ResizeObserver=="function"?new ResizeObserver(c):null;return i&&d?.observe(i),l&&d?.observe(l),d?.observe(o),window.addEventListener("resize",c),window.addEventListener(
+"scroll",c,!0),()=>{d?.disconnect(),window.removeEventListener("resize",c),window.removeEventListener("scroll",c,!0)}},[]),a("div",{ref:n,"aria-label":`${e} actions`,className:"cs-gmenu",role:"menu",children:t})}
+s(vE,"GameMenu");function kE({ctx:e,game:t,image:n,busy:r,changes:o,deviceOp:i,hardwareOn:l,onInstall:c,onCheck:d,onDelete:u,onPlay:p,onMakeCover:m}){let[h,g]=K(!1),[b,y]=K(!1),x=D(null),S=D(null),v=t.
+displayTitle||t.title,A=yE(e,t,p),k=!["failed","unbuilt","romChanged"].includes(t.state),w=t.card??null,E=n?.cover??t.cover,R=w?.complete&&(t.imageVersion?E:!0),C=!Lt(t),N=C&&t.section!=="downloaded",
+B=kc(t,{busy:r});I(()=>{if(!h)return;if(r){g(!1);return}let z=s(()=>[...S.current?.querySelectorAll?.(".cs-gmenu button:not(:disabled)")??[]],"items"),L=s(q=>{S.current&&!S.current.contains(q.target)&&
+g(!1)},"onDown"),G=s(q=>{if(q.key==="Escape")g(!1),x.current?.focus();else if(q.key==="ArrowDown"||q.key==="ArrowUp"){let Y=z(),H=Y.indexOf(document.activeElement);q.preventDefault(),Y[(H+(q.key==="Ar\
+rowDown"?1:Y.length-1))%Y.length]?.focus?.()}},"onKey");return z()[0]?.focus?.(),window.addEventListener("mousedown",L),window.addEventListener("keydown",G),()=>{window.removeEventListener("mousedown",
+L),window.removeEventListener("keydown",G)}},[h,r]);let U=s(async z=>{g(!1),y(!0);try{await z()}finally{y(!1)}},"run"),M=s((z,L,G,{disabled:q=!1,why:Y,danger:H}={})=>f("button",{className:H?"danger":void 0,
+disabled:q,onClick:s(()=>{U(G)},"onClick"),role:"menuitem",title:Y,type:"button",children:[a(O,{name:z,size:13}),a("span",{children:L}),Y&&q?a("em",{children:Y}):null]},L),"item"),P=[...wE(e,t,o,M),t.
+state==="changed"&&t.webExport?M("play","Play last build",()=>p(t.id)):null,k?M("desktop-download","Install on Chromatic",()=>c(t),{disabled:!!B,why:B??void 0}):null,i?.outcome==="unknown"&&d?M("quest\
+ion","Check",()=>d(t)):null,C&&!N?M("comment-discussion","Open its chat",()=>Vt(e,t)):null,C&&!R&&m?M("sparkle",E?"Finish card":"Make cover art",()=>m(t)):null,t.projectRoot?M("folder-opened","Show in\
+ folder",()=>sn(e,t.projectRoot,"The game is on the computer running Hermes. Its folder path is copied.")):null,u?M("trash","Delete",()=>u(t),{danger:!0,disabled:r,why:r?"Busy":void 0}):null,a(Yr,{name:"\
+games.cardMenu",props:{ctx:e,game:t,hardwareOn:l,item:M}},"more")].filter(Boolean),T=A.tone??"solid";return f("div",{className:"cs-split",children:[f("div",{className:"cs-gprimary",ref:S,onBlur:s(z=>{
+z.relatedTarget&&!z.currentTarget.contains(z.relatedTarget)&&g(!1)},"onBlur"),children:[a(Tt,{label:A.title,children:f("button",{className:`main ${T}`,disabled:r||b||A.disabled===!0,onClick:s(()=>{U(A.
+run)},"onClick"),type:"button",children:[!N||k?a(O,{name:A.icon,size:14}):null,A.label]})}),a("button",{ref:x,"aria-expanded":h,"aria-haspopup":"menu","aria-label":`More for ${v}`,className:`caret ${T}`,
+disabled:r,onClick:s(()=>g(!h),"onClick"),type:"button",children:a(O,{name:h?"chevron-up":"chevron-down",size:16})}),h&&!r&&a(vE,{title:v,children:P})]}),N&&!A.opensProject&&f("button",{className:"sec\
+ondary",disabled:r||b,onClick:s(()=>Vt(e,t),"onClick"),type:"button",children:[a(O,{name:"edit",size:14}),"Edit"]}),a(yc,{ctx:e,game:t,busy:r||b,shelf:!0})]})}s(kE,"GameActions");function AE({layout:e}){
+let t=[...e?.problems??[],...e?.warnings??[]];return t.length?f("span",{className:`cs-gst ${e.problems?.length?"bad":"warn"}`,title:t.map(n=>n.message||n.path||n.code).join(`
 `),children:[a("i",{}),"Layout"]}):null}s(AE,"LayoutTag");function SE({folders:e}){return e?.length?f("span",{className:"cs-gst warn",title:e.join(`
 `),children:[a("i",{}),"Same id"]}):null}s(SE,"DuplicateTag");var EE={succeeded:"good",failed:"bad",refused:"bad",unknown:"bad"};function CE({game:e,job:t,deviceOp:n}){if(tt(t))return f("span",{className:"\
 cs-gst change warn",children:[a("i",{}),ao(t)]});let r=wc(n),o=s((i,l)=>f("span",{className:`cs-gst change ${i}`,children:[a("i",{}),l]}),"tag");return _n(n)?o("warn",r):n?.outcome==="unknown"?o("bad",

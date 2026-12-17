@@ -79,11 +79,13 @@ function GameMenu({ title, children }) {
 
   useLayoutEffect(() => {
     const panel = menu.current
+    const actions = panel.closest('.cs-split')
     const shelf = panel.closest('.cs-studio-scroll')
+    const header = shelf?.querySelector('.cs-top')
     const place = () => {
       const bounds = shelf?.getBoundingClientRect()
-      const row = panel.offsetParent?.getBoundingClientRect() ?? panel.getBoundingClientRect()
-      const above = row.top - Math.max(0, bounds?.top ?? 0)
+      const row = actions.getBoundingClientRect()
+      const above = row.top - Math.max(0, bounds?.top ?? 0, header?.getBoundingClientRect().bottom ?? 0)
       const below = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight) - row.bottom
       panel.classList.toggle('above', above > below)
       panel.style.maxHeight = Math.max(0, Math.max(above, below) - 12) + 'px'
@@ -92,7 +94,8 @@ function GameMenu({ title, children }) {
     place()
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
     if (shelf) observer?.observe(shelf)
-    if (panel.offsetParent) observer?.observe(panel.offsetParent)
+    if (header) observer?.observe(header)
+    observer?.observe(actions)
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
     return () => {
