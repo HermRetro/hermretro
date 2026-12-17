@@ -62,6 +62,17 @@ await runScenarios([
       check('explicit source selection reports a missing project', () => {
         assert.match(reopened.textContent, /Missing project/)
       })
+      await click('Game only', reopened)
+      await settle()
+      scenario.byMethod['plugin.hermretro.game_share'] = () => ({
+        ok: false, rom: null, manifest: [], blocking: [{ code: 'FILE_TOO_LARGE', message: 'Artwork too large.' }]
+      })
+      await click('Game + Source', reopened)
+      await settle()
+      check('a snapshot failure cannot change the last verified ROM status', () => {
+        assert.match(reopened.textContent, /Artwork too large/)
+        assert.equal(reopened.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Game + Source')
+      })
     }
   },
   {

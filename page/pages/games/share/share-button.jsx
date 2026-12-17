@@ -184,12 +184,15 @@ function SharePanel({ ctx, game, close, opener }) {
         setReport(old => old && { ...old, review: null })
         return
       }
-      // Edits invalidate the review token but do not change which contents the build can supply.
-      if (answer.rom !== undefined) setHasRom(Boolean(answer.rom))
+      // A failed snapshot returns a null path before checking the ROM. Keep the last known result.
+      const omitted = answer.warnings?.some(item => item.code === 'ROM_OMITTED')
+      const unfit = answer.blocking?.some(item => ['NO_ROM', 'ROM_OLD', 'ROM_UNFIT', 'ROM_SHA_STALE'].includes(item.code))
+      if (answer.rom) setHasRom(true)
+      else if (omitted || unfit) setHasRom(false)
       // A fast shelf read may not know which files are current. Only adjust the initial export.
       if (!github && !revision && !final && draft.mode === 'source') {
         const noSource = answer.blocking?.some(item => item.code === 'NO_SOURCE')
-        if (noSource || (draft.format === 'zip' && answer.warnings?.some(item => item.code === 'ROM_OMITTED'))) {
+        if (noSource || (draft.format === 'zip' && omitted)) {
           setDraft(noSource ? { mode: 'game', format: 'zip' } : { mode: 'source', format: 'folder' })
           refresh()
           return
