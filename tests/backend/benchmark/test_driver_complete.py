@@ -72,7 +72,7 @@ class Complete(unittest.TestCase):
         template = Path(__file__).resolve().parents[3] / "skills/game-planning/templates/TEST-PLAN.md"
         path.write_text(template.read_text())
         plan = plan_checks.read_plan(project)
-        self.assertEqual(list(plan.checks), ["T1", "T2", "T3", "T4"])
+        self.assertEqual(list(plan.checks), ["T1", "T2", "T3", "T4", "T5"])
         self.assertFalse(driver._complete(self.batch, self.folder))
         rom = (project / "build" / "game.gbc").read_bytes()
         folder = write_recording(project / "artifacts" / "playtests" / "session-1", rom=rom)

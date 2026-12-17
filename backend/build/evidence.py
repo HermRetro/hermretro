@@ -44,8 +44,8 @@ def shared(coverage, state, results, shown):
         )
 
     groups = {}
-    for name, checks in coverage.items():
-        observations = frozenset(observation(key) for key in checks)
+    for name in sorted(coverage, key=lambda name: int(name[1:])):
+        observations = frozenset(observation(key) for key in coverage[name])
         groups.setdefault(observations, []).append(name)
     return [names for names in groups.values() if len(names) > 1]
 

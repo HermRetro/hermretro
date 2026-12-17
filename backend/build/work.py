@@ -186,7 +186,8 @@ def _proof(bound, coverage, *, preparing=False, shown=(), rows=None):
     reasons = _visual_reasons(rows, proof) if rows is not None else plan["completed"]["verify"].get("visualReasons", {})
     if plan.get("plannedChecks"):
         proof["targets"] = {key: tests.target_digest(key) for key in definitions}
-        groups = planned.shared(coverage, state, results, dict(shown))
+        recordings = {plan_checks.check_key(key): finish_run.reference(root, path) for key, path in dict(shown).items()}
+        groups = planned.shared(coverage, state, results, recordings)
         # A deferred report may supply one recording for several checks.
         planned.check_reasons(groups, reasons)
         proof["sharedState"] = [

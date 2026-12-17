@@ -107,6 +107,10 @@ def read_plan(root: Path) -> Plan | None:
         status = next((index for index, name in enumerate(header) if name in STATUS_COLUMNS), None)
         superseded = status is not None and status < len(cells) and "superseded" in cells[status].lower()
         add(identifier, superseded, [cell for index, cell in enumerate(cells[1:], 1) if index != status])
+        if superseded:
+            continue
+        # Keep empty trailing cells here without changing legacy definition digests.
+        cells = [cell.strip() for cell in line.strip()[1:].removesuffix("|").split("|")]
         outcomes = [index for index, name in enumerate(header) if name in ("then", "when and then")]
         if len(outcomes) == 1 and header.count("requirement") == 1 and len(cells) == len(header):
             names = [_identifier(item.strip()).upper() for item in cells[header.index("requirement")].split(",")]

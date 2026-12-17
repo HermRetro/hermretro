@@ -49,6 +49,8 @@ STAGE_WORK = {
 }
 C_STAGE_WORK = {
     **STAGE_WORK,
+    "style": "render the gameplay screen in C and " + STAGE_WORK["style"],
+    "title": "draw the title screen in C and " + STAGE_WORK["title"],
     "art": "draw the real player, enemies, objects and tiles in the approved style as PNG files under "
     "assets/sprites/ and assets/backgrounds/, where the page lists them, and make them into C with "
     "chromatic_graphics_to_c",

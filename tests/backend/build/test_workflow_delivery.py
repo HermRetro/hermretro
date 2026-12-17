@@ -294,11 +294,14 @@ class Verify(Delivery):
         self.assertEqual(self.submit("verify", summary="Ignore scene.", coverage=COVERAGE)["code"], "PLAYTEST_FIRST")
         self.replay(observed={"scene": "Door"})
         mapped = [{"requirement": row["requirement"], "checks": ["T1"]} for row in COVERAGE]
-        self.assertTrue(self.submit("verify", summary="Checked door.", coverage=mapped)["ok"])
+        self.assertTrue(self.submit("verify", summary="Checked door.", coverage=mapped[::-1])["ok"])
         self.assertEqual(self.status()["evidence"], {"T1": "state"})
         results = (self.root / "docs/game/TEST-RESULTS.md").read_text()
         self.assertIn("passed (state)", results)
         self.assertIn("shared state", results.lower())
+        self.assertDelivered(self.present())
+        self.assertDelivered(self.report())
+        self.assertEqual(self.stage(), "done")
 
     def test_coverage_names_every_requirement_with_a_planned_check(self):
         self.to_verify()
@@ -442,6 +445,29 @@ class Deliver(Delivery):
         self.rebuild()
         for stage in AUTONOMOUS:
             self.assertTrue(self.submit(stage, revision=2, summary="Rebuilt.")["ok"])
+
+    def test_reused_report_recording_is_refused_before_saving_evidence(self):
+        self.to_verify()
+        self.finish_plan("finish the route")
+        engine = FakeEngine(emulator_replay=[{"ok": False, "dispatched": True, "error": "worker gone"}])
+        self.assertIsNone(playtest_run.run(self.root, engine, lambda _result: [])[1])
+        coverage = [COVERAGE[0], dict(COVERAGE[0], requirement="R2", checks=["F1"])]
+        self.assertTrue(self.submit("verify", summary="Record both.", coverage=coverage)["ok"])
+        folder = write_recording(
+            self.root / "artifacts/playtests/end", outcome="passed", rom=(self.root / "build/game.gbc").read_bytes()
+        )
+        before = playtest.read(self.root)
+        for key in ("T1", "t1"):
+            reply = self.report(
+                checks=[
+                    {"id": key, "text": "Reach a doorway", "result": "passed", "evidence": str(folder)},
+                    {"id": "F1", "text": "Complete the route", "result": "passed"},
+                ],
+                finishRun=str(folder),
+            )
+            self.assertEqual(reply.get("code"), "COVERAGE", reply)
+            self.assertEqual(playtest.read(self.root), before)
+            self.assertEqual(self.status()["receipts"], [])
 
     def test_revised_finish_and_replay_error_require_new_recordings(self):
         self.to_deliver()

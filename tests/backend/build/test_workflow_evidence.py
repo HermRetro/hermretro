@@ -42,6 +42,11 @@ class Evidence(Delivery):
                 self.replay()
                 self.reject()
 
+    def test_superseded_targets_and_blank_optional_status_do_not_leave_pending_work(self):
+        self.to_verify(plan_text=PLAN.replace(" not run |", "|") + "| T2 | R1 | prior outcome | superseded |\n")
+        self.assertEqual(self.status()["pendingReplay"], [])
+        self.assertTrue(self.verify()["ok"])
+
     def test_normalized_duplicates_and_recovery_hint(self):
         self.to_verify(run=None)
         self.assertEqual(self.status()["pendingReplay"], ["R1", "R2"])
