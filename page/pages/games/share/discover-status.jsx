@@ -4,7 +4,7 @@ import { ExternalLink } from '#shared/ui/links.js'
 const LABELS = {
   awaitingApproval: 'Awaiting check approval',
   checking: 'Checking', inReview: 'In review', changesRequested: 'Changes requested',
-  failed: 'Checks failed', rejected: 'Rejected', withdrawn: 'Withdrawn',
+  failed: 'Checks failed', unavailable: 'Checks unavailable', rejected: 'Rejected', withdrawn: 'Withdrawn',
   publishing: 'Publishing', live: 'Live', none: 'Not submitted'
 }
 
@@ -19,11 +19,11 @@ export function DiscoverStatus({ ctx, submission, version, editing, justPublishe
   const [confirm, setConfirm] = useState(null)
   const [rights, setRights] = useState(false)
   const { status, error, busy, number, feedback, url, listing, failed } = submission
-  const pending = !!number && ['awaitingApproval', 'checking', 'inReview', 'changesRequested', 'failed', 'none'].includes(status)
+  const pending = !!number && ['awaitingApproval', 'checking', 'inReview', 'changesRequested', 'failed', 'unavailable', 'none'].includes(status)
   const retry = failed === 'discoverSubmit'
   const canEdit = !editing && status === 'changesRequested'
-  const canSubmit = !editing && (listing || justPublished) && ['none', 'withdrawn', 'failed', 'rejected'].includes(status)
-  const label = status === 'none' ? 'Submit' : 'Resubmit'
+  const canSubmit = !editing && (listing || justPublished) && ['none', 'withdrawn', 'failed', 'unavailable', 'rejected'].includes(status)
+  const label = status === 'unavailable' ? 'Retry checks' : status === 'none' ? 'Submit' : 'Resubmit'
   const progress = { discoverSubmit: 'Submitting…', discoverWithdraw: 'Withdrawing…', discoverStatus: 'Refreshing…' }
 
   function choose(action) {

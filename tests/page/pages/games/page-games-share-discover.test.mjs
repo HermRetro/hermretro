@@ -608,10 +608,14 @@ await runScenarios([
         assert.equal(calls.some(item => item.action === 'discoverSubmit'), false)
         assert.match(panel.textContent, /In review/)
       })
-      for (const [status, label] of [['checking', 'Checking'], ['failed', 'Checks failed'], ['rejected', 'Rejected'],
+      for (const [status, label] of [['checking', 'Checking'], ['failed', 'Checks failed'], ['unavailable', 'Checks unavailable'], ['rejected', 'Rejected'],
         ['publishing', 'Publishing'], ['live', 'Live']]) {
         responses.discoverStatus = { ...submitted, status }
         await press('Refresh')
+        if (status === 'unavailable') check('outages allow retry or withdrawal', () => {
+          assert.match(panel.textContent, /Retry checks/)
+          assert.match(panel.textContent, /Withdraw/)
+        })
         check('shows ' + label, () => assert.equal(find('.cs-share-status [role=status]').textContent, 'Discover · ' + label))
       }
     }

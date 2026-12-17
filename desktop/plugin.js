@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 eafcd28942a0cb7fb89ae37981e211da54882f9801cb19041a18b23f6653e536
- * body: sha256 b7381fc314c1731eaf17af50db109ddecc061350522abd3cef7b43301ee690d1
+ * sources: sha256 fd70882982e0c40b0a3dc01109fab0b1d5fee6d284b1872b68d802c75cd34b87
+ * body: sha256 ae5e4123c47c058de0b7cc3d9ff08e5ce42e4b9f99d9b0381aae330f4bd0952a
  */
 var Wk=Object.defineProperty;var o=(e,t)=>Wk(e,"name",{value:t,configurable:!0});import{atom as me,Button as j,Codicon as G,CopyButton as Ja,Dialog as xt,DialogContent as yt,DialogFooter as _t,DialogHeader as ht,DialogTitle as gt,host as F,Input as Xa,ListRow as fm,MessageTextContent as yi,
 PALETTE_AREA as mm,randomUuid as Zn,ROUTES_AREA as hm,SandboxedFrame as gm,ScrollArea as bm,SegmentedControl as xm,SIDEBAR_NAV_AREA as ym,Tip as It,ToolsetConfigPanel as wm,useQuery as ve,useQueryClient as Ge,
@@ -1321,20 +1321,20 @@ q))||"Other"),screenshots:w.screenshots??U,rights:w.rights||!1},D=!g&&!x&&R?.ok&
 screenshots&&h?.error,retry:b}}o(Jb,"useListing");function hc(e,t,n,r){let[s,i]=N(()=>r?.error?{...r,failed:"discoverSubmit"}:r||{}),l=!!r,c=O(0);async function d(p,m){let h=++c.current;i(b=>p==="disc\
 overSubmit"?{busy:p,listing:m.commit===n?b.listing:null}:{...b,busy:p,error:null});let g=await _p(p,e,{account:t,...m});h===c.current&&i(b=>g.error?{...b,busy:null,error:g.error,failed:p}:{...g,listing:g.
 listing||b.listing})}o(d,"run");let u=o(()=>d("discoverStatus"),"refresh");return I(()=>(l||(i({}),t&&n&&u()),()=>{c.current+=1}),[e,t,n,l]),{...s,refresh:u,submit:o(p=>d("discoverSubmit",{rights:!0,...p?
-{commit:p}:{}}),"submit"),withdraw:o(()=>d("discoverWithdraw",{number:s.number}),"withdraw")}}o(hc,"useSubmission");var sE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",rejected:"Rejected",withdrawn:"Withdrawn",publishing:"\
-Publishing",live:"Live",none:"Not submitted"};function Ip({checked:e,onChange:t}){return f("label",{className:"cs-share-check",children:[a("input",{type:"checkbox",checked:e,onChange:n=>t(n.target.checked)}),
-"I have the rights to share this game and its artwork."]})}o(Ip,"Rights");function gc({ctx:e,submission:t,version:n,editing:r,justPublished:s,commit:i,onEdit:l}){let[c,d]=N(null),[u,p]=N(!1),{status:m,
-error:h,busy:g,number:b,feedback:y,url:x,listing:A,failed:w}=t,S=!!b&&["awaitingApproval","checking","inReview","changesRequested","failed","none"].includes(m),k=w==="discoverSubmit",v=!r&&m==="change\
-sRequested",C=!r&&(A||s)&&["none","withdrawn","failed","rejected"].includes(m),R=m==="none"?"Submit":"Resubmit",E={discoverSubmit:"Submitting…",discoverWithdraw:"Withdrawing…",discoverStatus:"Refr\
-eshing…"};function K(B){p(!1),d(B)}return o(K,"choose"),!s&&!h&&!g&&(!m||m==="none"&&!A)?null:f("section",{className:"cs-share-status","aria-label":"Discover submission",children:[f("div",{className:"\
-cs-share-bar",children:[f("strong",{role:"status",children:["Discover · ",E[g]||sE[m]||(k?"Submission failed":"Status unavailable")]}),x&&/^https:\/\/github\.com\/HermRetro\/discover\/pull\/\d+$/i.test(
-x)?f(Lt,{ctx:e,href:x,children:["#",b]}):null,f("button",{type:"button",disabled:!!g,onClick:()=>{K(null),t.refresh()},children:[a(G,{name:"refresh",size:13}),"Refresh"]})]}),y?a("div",{className:"cs-\
-share-feedback",children:y}):null,h?a("div",{role:"alert",children:h}):null,!g&&c==="withdraw"?f("div",{className:"cs-share-bar",children:[f("strong",{children:["Withdraw submission #",b,"?"]}),a("but\
-ton",{type:"button",onClick:()=>K(null),children:"Keep submission"}),a("button",{type:"button",onClick:()=>{K(null),t.withdraw()},children:"Confirm withdrawal"})]}):!g&&C&&c==="submit"?f(je,{children:[
-f("strong",{children:[A?.title&&A.title+" · ","v",n]}),a(Ip,{checked:u,onChange:p}),f("div",{className:"cs-share-bar",children:[a("button",{type:"button",onClick:()=>K(null),children:"Back"}),a("butt\
-on",{type:"button",disabled:!u,onClick:()=>{K(null),t.submit(i)},children:"Confirm submission"})]})]}):!g&&(v||k||C||S)?f("div",{className:"cs-share-bar",children:[v?a("button",{type:"button",onClick:l,
-children:"Edit listing"}):k?a("button",{type:"button",onClick:()=>{t.submit(i)},children:"Retry submission"}):C?f("button",{type:"button",onClick:()=>K("submit"),children:[R," v",n]}):null,S?a("button",
-{type:"button",onClick:()=>K("withdraw"),children:"Withdraw"}):null]}):null]})}o(gc,"DiscoverStatus");function iE({ctx:e,game:t,result:n,record:r,onEdit:s}){let i=hc(t,n.account,n.commit,n.submission);return Hn("discover")?a(gc,{ctx:e,submission:i,version:r.version,commit:r.commit,onEdit:s,justPublished:!0}):
+{commit:p}:{}}),"submit"),withdraw:o(()=>d("discoverWithdraw",{number:s.number}),"withdraw")}}o(hc,"useSubmission");var sE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",unavailable:"Checks unavailable",rejected:"Rejec\
+ted",withdrawn:"Withdrawn",publishing:"Publishing",live:"Live",none:"Not submitted"};function Ip({checked:e,onChange:t}){return f("label",{className:"cs-share-check",children:[a("input",{type:"checkbo\
+x",checked:e,onChange:n=>t(n.target.checked)}),"I have the rights to share this game and its artwork."]})}o(Ip,"Rights");function gc({ctx:e,submission:t,version:n,editing:r,justPublished:s,commit:i,onEdit:l}){
+let[c,d]=N(null),[u,p]=N(!1),{status:m,error:h,busy:g,number:b,feedback:y,url:x,listing:A,failed:w}=t,S=!!b&&["awaitingApproval","checking","inReview","changesRequested","failed","unavailable","none"].
+includes(m),k=w==="discoverSubmit",v=!r&&m==="changesRequested",C=!r&&(A||s)&&["none","withdrawn","failed","unavailable","rejected"].includes(m),R=m==="unavailable"?"Retry checks":m==="none"?"Submit":
+"Resubmit",E={discoverSubmit:"Submitting…",discoverWithdraw:"Withdrawing…",discoverStatus:"Refreshing…"};function K(B){p(!1),d(B)}return o(K,"choose"),!s&&!h&&!g&&(!m||m==="none"&&!A)?null:f("se\
+ction",{className:"cs-share-status","aria-label":"Discover submission",children:[f("div",{className:"cs-share-bar",children:[f("strong",{role:"status",children:["Discover · ",E[g]||sE[m]||(k?"Submiss\
+ion failed":"Status unavailable")]}),x&&/^https:\/\/github\.com\/HermRetro\/discover\/pull\/\d+$/i.test(x)?f(Lt,{ctx:e,href:x,children:["#",b]}):null,f("button",{type:"button",disabled:!!g,onClick:()=>{
+K(null),t.refresh()},children:[a(G,{name:"refresh",size:13}),"Refresh"]})]}),y?a("div",{className:"cs-share-feedback",children:y}):null,h?a("div",{role:"alert",children:h}):null,!g&&c==="withdraw"?f("\
+div",{className:"cs-share-bar",children:[f("strong",{children:["Withdraw submission #",b,"?"]}),a("button",{type:"button",onClick:()=>K(null),children:"Keep submission"}),a("button",{type:"button",onClick:()=>{
+K(null),t.withdraw()},children:"Confirm withdrawal"})]}):!g&&C&&c==="submit"?f(je,{children:[f("strong",{children:[A?.title&&A.title+" · ","v",n]}),a(Ip,{checked:u,onChange:p}),f("div",{className:"cs\
+-share-bar",children:[a("button",{type:"button",onClick:()=>K(null),children:"Back"}),a("button",{type:"button",disabled:!u,onClick:()=>{K(null),t.submit(i)},children:"Confirm submission"})]})]}):!g&&
+(v||k||C||S)?f("div",{className:"cs-share-bar",children:[v?a("button",{type:"button",onClick:l,children:"Edit listing"}):k?a("button",{type:"button",onClick:()=>{t.submit(i)},children:"Retry submissio\
+n"}):C?f("button",{type:"button",onClick:()=>K("submit"),children:[R," v",n]}):null,S?a("button",{type:"button",onClick:()=>K("withdraw"),children:"Withdraw"}):null]}):null]})}o(gc,"DiscoverStatus");function iE({ctx:e,game:t,result:n,record:r,onEdit:s}){let i=hc(t,n.account,n.commit,n.submission);return Hn("discover")?a(gc,{ctx:e,submission:i,version:r.version,commit:r.commit,onEdit:s,justPublished:!0}):
 null}o(iE,"SubmissionResult");function Xb({ctx:e,result:t,close:n,game:r,onEdit:s}){let i=t.settled||t;return f("div",{className:"cs-share-result",children:[a("h3",{children:i.result==="dropped"?"Uplo\
 ad interrupted":i.url?"Published":"Exported"}),f("code",{children:[i.path||i.repo," · v",i.version]}),t.submission?a(iE,{ctx:e,game:r,result:t,record:i,onEdit:s}):null,f("div",{className:"cs-share-ac\
 tions",children:[i.url?a(Lt,{ctx:e,href:i.url,children:"Open on GitHub"}):a(j,{variant:"outline",onClick:()=>{an(e,i.path,"Export path copied.")},children:"Show in folder"}),i.url?a(j,{variant:"outlin\
