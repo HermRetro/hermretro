@@ -175,6 +175,20 @@ class DiscoverPublish(PublishBase):
         self.assertTrue(new["source"])
         self.assertNotIn("discover/03.png", new["files"])
 
+    def test_rgb_screenshot_cannot_expose_transparent_pixels(self):
+        rgba = encode_png(160, 144, lambda x, y: (x, y, 42, 255))
+        rgb = discover_listing._screenshot(base64.b64encode(rgba).decode())
+
+        def keyed(red):
+            key = discover_listing._chunk(b"tRNS", bytes((0, red, 0, 0, 0, 42)))
+            return base64.b64encode(rgb[:33] + key + rgb[33:]).decode()
+
+        self.assertTrue(self.review(screenshots=[keyed(255)])["ok"])
+        answer = self.review(screenshots=[keyed(0)])
+        self.assertFalse(answer["ok"])
+        self.assertNotIn("review", answer)
+        self.assertFalse(self.api.writes)
+
     def test_overrides_and_failed_preflight_cannot_get_a_review(self):
         for invalid in (
             {"rights": 1},

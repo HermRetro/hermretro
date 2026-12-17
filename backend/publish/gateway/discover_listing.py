@@ -55,10 +55,10 @@ def _chunk(kind, body):
     return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
 
-def _rgb(data, compressed, error):
+def _rgb(data, compressed, error, keyed):
     # Probe and published images have unfiltered RGBA and RGB rows respectively.
     # Validate and strip alpha in bulk instead of constructing a tuple per pixel.
-    if data[24] == 8 and data[25] in (2, 6):
+    if not keyed and data[24] == 8 and data[25] in (2, 6):
         alpha = data[25] == 6
         stride = 1 + 160 * (4 if alpha else 3)
         size = 144 * stride
@@ -84,6 +84,7 @@ def _screenshot(encoded):
         header = struct.pack(">II", 160, 144)
         require(data[12:24] == b"IHDR" + header and data[26:29] == bytes(3), error)
         compressed = bytearray()
+        keyed = False
         pos = 8
         while pos + 12 <= len(data):
             length, kind = struct.unpack_from(">I4s", data, pos)
@@ -93,6 +94,8 @@ def _screenshot(encoded):
                 error,
             )
             require(kind != b"IHDR" or (pos == 8 and length == 13 and data[24] in (1, 2, 4, 8)), error)
+            if kind == b"tRNS":
+                keyed = True  # The full decoder checks pixels against the transparency key.
             if kind == b"IDAT":
                 compressed.extend(data[pos + 8 : end])
             pos = end + 4
@@ -101,7 +104,7 @@ def _screenshot(encoded):
                 break
         else:
             raise ValueError
-        rgb = _rgb(data, compressed, error)
+        rgb = _rgb(data, compressed, error, keyed)
     except (ValueError, zlib.error):
         raise JobError("DISCOVER", error)
     rows = b"".join(b"\0" + rgb[i : i + 480] for i in range(0, len(rgb), 480))

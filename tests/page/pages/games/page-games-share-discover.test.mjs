@@ -311,6 +311,12 @@ await runScenarios([
         assert.equal(find('.cs-share-shots [aria-pressed=true]'), null)
         assert.equal(primary().disabled, true)
       })
+      responses.discoverStatus = { ok: true, status: 'none' }
+      await press('Refresh')
+      check('a merged submission without a current gallery also requires a selection', () => {
+        assert.equal(find('.cs-share-shots [aria-pressed=true]'), null)
+        assert.equal(primary().disabled, true)
+      })
       await shot(3)
       await press('Preview listing')
       assert.deepEqual(calls.at(-1).discover.screenshots, ['Aw=='])

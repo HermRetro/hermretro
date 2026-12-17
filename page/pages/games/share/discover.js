@@ -100,10 +100,8 @@ export function useListing(game, report, submission, invalidate, available) {
   }
 
   const captured = [...new Set([...(gallery?.screenshots || []), ...(local?.screenshots || [])])]
-  // An ordinary upload can supersede a pending listing without carrying its gallery.
-  const first = !commit || (submission.status === 'none' && !submission.number && !submission.listing &&
-    !submission.busy && !submission.error)
-  const defaults = restore ? gallery?.screenshots || [] : first ? captured.slice(0, 1) : []
+  // An ordinary release can omit a pending or live listing. Only preselect for a new game.
+  const defaults = commit ? gallery?.screenshots || [] : captured.slice(0, 1)
   const listing = {
     title: fields.title ?? (previous?.title || card?.title || game.displayTitle || game.title || local?.title || ''),
     description: fields.description ?? (previous?.description || card?.description || local?.description || card?.tagline || ''),
