@@ -56,6 +56,17 @@ async function findLcc(root, configuredRoot) {
   return lcc;
 }
 
+// A replay may only rely on a table this worker actually produced. Each game has its own worker.
+let lastGameBuild;
+
+export function authenticSymbols(projectRoot, romSha256, noiSha256) {
+  return (
+    lastGameBuild?.output === path.resolve(projectRoot, DEFAULT_OUTPUT) &&
+    lastGameBuild.romSha256 === romSha256 &&
+    lastGameBuild.noiSha256 === noiSha256
+  );
+}
+
 async function commitBuild(staging, output, sha256) {
   const debug = path.join(staging, "debug");
   await mkdir(debug);
@@ -81,7 +92,9 @@ async function commitBuild(staging, output, sha256) {
     if (kept) await rename(previous, destination);
     throw error;
   }
-  return realpath(output);
+  const installedPath = await realpath(output);
+  lastGameBuild = { output: installedPath, romSha256: sha256, noiSha256 };
+  return installedPath;
 }
 
 function refuseOtherArguments(project, { colorMode, captureDebugArtifacts, projectPath }) {

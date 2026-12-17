@@ -24,9 +24,8 @@ FIX = (
     "new recording."
 )
 JUDGE = (
-    "Fix what chromatic_playtest said about each check it could not judge and run it again, or verify it yourself "
-    "on this ROM and give the recording that shows it as that check's evidence in chromatic_build_report; its "
-    "binding stays for the next build."
+    "Fix unreadable state checks and run chromatic_playtest again. For a frame-only error, you can instead "
+    "verify it yourself on this ROM and give the recording as evidence in chromatic_build_report."
 )
 BIND_FINISH = (
     f"Play {plan_checks.FINISH_CHECK} as the test plan says from a fresh boot (chromatic_emulator_run restart:true, "
@@ -96,7 +95,7 @@ def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
     return assess(plan, playtest.read(Path(root)), rom_sha256, shown)[0]
 
 
-def assess(plan, state, rom_sha256, shown, *, since=0):
+def assess(plan, state, rom_sha256, shown, *, first_build=False, since=0):
     """Use the same playtest snapshot for the gate and the replay identity retained by first builds."""
     # A replacement brief invalidates earlier evidence, even when the ROM is identical.
     if since:
@@ -110,7 +109,10 @@ def assess(plan, state, rom_sha256, shown, *, since=0):
         key = plan_checks.check_key(identifier)
         result = (results.get(key) or {}).get("result") or "notRun"
         # A separate recording cannot establish the value of an unreadable C symbol.
-        can_show = key in shown and "symbols" not in state["bindings"][key].get("expect", {})
+        expect = state["bindings"][key].get("expect", {})
+        can_show = key in shown and "symbols" not in expect
+        if first_build and (result == "notRun" or playtest.state_check(expect)):
+            can_show = False
         checks["verified" if result in ("error", "notRun") and can_show else result].append(identifier)
     finish = next((check for check in plan.checks if plan_checks.check_key(check) == FINISH_KEY), None)
     gaps = cover["unbound"] + cover["stale"]

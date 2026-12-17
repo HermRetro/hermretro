@@ -29,7 +29,7 @@ in `gateway/`.
 ## Front door
 
 `backend.build` exports `pipeline` (`state` and `after_build` give presentation, Build and Benchmark the same verdict
-and outstanding checks), `plan_stages`, `engines`, `workflow`, `work` and `recordings`, each with its own `__all__`. `backend.build.gateway` exports
+and outstanding checks), `documents` (approved project notes), `plan_stages`, `engines`, `workflow`, `work` and `recordings`, each with its own `__all__`. `backend.build.gateway` exports
 nothing.
 
 ## Tests

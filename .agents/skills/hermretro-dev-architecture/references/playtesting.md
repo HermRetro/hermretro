@@ -15,7 +15,8 @@ notices (joined) as `notice`.
 bind   args   { action: "bind", recording (1–4096: a recordingPath or 32-hex session id), project?,
                 and either ITEM's fields or bindings: [ITEM] (1–100) /* all bound or none */ }
        ITEM   { check (1–9), branchId? ("branch-NNNN"), toActionIndex? (≥ 0), expect?: { frames?: match|ignore,
-                scene? (1–256), variables?: { name: integer -32768–65535 } (1–8) } }
+                scene? (1–256), variables?: { name: integer -32768–65535 } (1–8),
+                symbols?: { C identifier: unsigned byte } (1–8, C only) } }
        result { ok: true, binding: BINDING /* recording absolute */ | bindings: [BINDING] /* given bindings */,
                 bound[], stale[], unbound[], retired[], nextStep }
             | { ok: false, code: "INVALID_BINDING", problems[] /* with bindings, an item's led by the check it names; the recording's alone */, error,
@@ -36,10 +37,10 @@ CHECK  { id, result: passed|sampled|failed|error, recordingPath /* the bound rec
          replay: { status: matched|diverged, replayedActions, toActionIndex, actionCount, comparedFrames,
                    coverage, deterministic, frame } /* or null when the replay was refused */,
          divergence: { frame, actionIndex, lastMatchedFrame, differingFrames? } /* or null */,
-         observed: { scene?, variables? } /* or null */, problems[], notes[],
+         observed: { scene?, variables?, symbols?, noiSha256? } /* or null */, problems[], notes[],
          evidence: { expected?, actual?, end? /* saved image paths */, recordingPath? /* F1's recorded replay */ } }
 BINDING { id, check /* digest of the check's words */, recording, sessionId, branchId, toActionIndex /* or null */,
-          expect: { frames, scene?, variables? }, romSha256 /* the ROM the recording played */, boundAt /* ms */,
+          expect: { frames, scene?, variables?, symbols? }, romSha256 /* the ROM the recording played */, boundAt /* ms */,
           revision /* digest of the fields above but romSha256 */ }
 ```
 
@@ -54,8 +55,7 @@ the engine (`emulator_recording {action: "status"}`), since its `recording.json`
 with. F1 (`plan_checks.FINISH_CHECK`) binds only a whole run (no `toActionIndex`) that ended, restored no checkpoint
 and was stopped with outcome `passed`. `expect.frames` defaults to `match` without `scene` or `variables`, else
 `ignore`; `ignore` alone is refused, and so is a `scene` or `variables` in a game written in C
-(`project.written_in_c`), which no replay can read (`playtest.C_EXPECT` says to bind frames and read a variable by
-`symbol`). Binding again or unbinding drops the check's result; an unbind that drops a
+(`project.written_in_c`), where `expect.symbols` checks named bytes against a table authenticated by this worker. After a worker restart, rebuild for symbol replay. Binding again or unbinding drops the check's result; an unbind that drops a
 `failed` or `error` result on the current ROM names it (`cleared`) with a `nextStep` to report its true result.
 
 A check whose recording folder is no longer in the game (a kept game is copied without `artifacts/`) is not replayed
@@ -93,7 +93,10 @@ State (`.hermretro/playtest.json`, under the game folder's lock, read once per c
 
 Check keys are `plan_checks.check_key` (upper case). A result stands (`playtest.current(plan, state, rom)`) only while
 its `romSha256` is the game's ROM, its `revision` its check's binding's and its `check` the binding's and the plan's
-digest of the check's words. A run of some checks leaves the others' results. `chromatic_build_report` holds each
+digest of the check's words. C symbol passes also require the same verified symbol table digest.
+A missing or unreadable C assertion blocks a passed report even with a recording. First builds
+require every bound check to run and all state assertions to pass. The following recording
+exceptions apply only to eligible errors. A run of some checks leaves the others' results. `chromatic_build_report` holds each
 reported check to the result that stands: `passed` is refused for `failed`, and for `error` unless the check gives
 `evidence` (a recording in the project of this ROM, a path or session id; the check's `playtest` then has
 `verifiedBy`, its folder relative to the game); `not run` is refused for `passed`, `sampled` or `failed`; `passed` for `sampled` adds a warning, as

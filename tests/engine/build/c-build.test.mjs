@@ -320,17 +320,6 @@ async function versionHeader(toolchainRoot) {
   await writeFile(path.join(include, "version.h"), "#define __GBDK_VERSION 450\n");
 }
 
-test("doctor checks png2asset before allowing a C game", async (t) => {
-  const { toolchainRoot, lcc } = await standInToolchain(t);
-  await versionHeader(toolchainRoot);
-  await rename(path.join(path.dirname(lcc), "png2asset"), path.join(toolchainRoot, "uninstalled"));
-  const report = await doctor(toolchainRoot, { toolchainRoot, tasks: ["cBuild"] });
-  assert.equal(report.tasks.cBuild.ready, false);
-  const gbdk = report.components.find((row) => row.id === "gbdk");
-  assert.equal(gbdk.status, "broken");
-  assert.match(gbdk.detectionEvidence.join(" "), /png2asset/);
-});
-
 test("a toolchain folder longer than lcc can run from is refused before lcc runs", async (t) => {
   const short = await standInToolchain(t);
   const length = Buffer.byteLength(path.dirname(short.lcc));

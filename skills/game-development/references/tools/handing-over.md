@@ -29,7 +29,7 @@ user after a build: this is how the game reaches them.
   with `docs/game/TEST-PLAN.md`, its bound checks and any planned F1 passed on this build (`chromatic_playtest {}` after every
   rebuild); again after later changes the user should test.
   Present at a safe point: never during the user's play, saves or recordings. Normally report once afterwards.
-  For a replay error requiring evidence or an unbound F1 requiring a passing `finishRun`, report first,
+  For a frame-only replay error requiring evidence or an unbound F1 requiring a passing `finishRun`, report first,
   then present the same ROM. Never report during an open planning review. You never see that player: do not claim what it shows.
 - **Refusals:** `BUILD_FIRST`: the playable copy is not the current build (sources changed, the last build failed, or
   the copy was not refreshed); do what its `nextStep` says, usually `chromatic_rom_build`. `PLAYTEST_FIRST`: a bound
@@ -84,7 +84,7 @@ accepted delivery calls. Follow `nextStep`. A changed build reopens verification
 ## `chromatic_work_submit`
 
 Submit the current automatic stage with its revision and an outcome. Continue with `nextStep`.
-Use [verification coverage](../../../rom-debugging/references/plan-replay.md#verify) for each requirement. For replay errors
+Use [verification coverage](../../../rom-debugging/references/plan-replay.md#verify) for each requirement. Repair and replay unreadable state assertions. For frame-only errors
 or unbound F1, supply the required recording in the report before presenting.
 
 - **Refusals** include `STALE` for a changed revision, `WRONG_STAGE` for work out of order,

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 365,
  "symlink_count": 0,
- "total_bytes": 32713831,
+ "total_bytes": 32715139,
  "suffix_counts": {
   ".js": 266,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "a23349d607fc1d4a1eef15b3c4b9f10aff665b485d326392dba9315a72a60efa",
+ "aggregate_sha256": "f1ddd5658ab0e36e96548f8d8451846ac4a8e9d904fd81ac45fc4669af5d0032",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +78,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1885232,
+   "size": 1885632,
    "mode": "0o644",
-   "sha256": "c41dfa72bc992f641ff157ebcdca8f7c05889e9be6e014c11e353fa228ae0712"
+   "sha256": "df6538e4539aadf328553adcf32a710c00de42c17a561ebc9a38d54d799f9e05"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -904,9 +904,9 @@
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 9860,
+   "size": 10349,
    "mode": "0o644",
-   "sha256": "6a5b6ccc9235b325069cf4b768f23444a0d0c325753a923c855373d98b220dc3"
+   "sha256": "8e4c04262bad87f2ae8dcce20d7775bbe4dc907da39ab153f8343516defb1aeb"
   },
   {
    "path": "src/build/c-cartridge.js",
@@ -1051,9 +1051,9 @@
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 9273,
+   "size": 9685,
    "mode": "0o644",
-   "sha256": "8eee0ca80098ad3acc577c9114d4640b01900577ea3e56a7c9a00e72bc975938"
+   "sha256": "4d3326365663d214b2a0517ebda64df637533cd285f5d3469c665e7c15bfd181"
   },
   {
    "path": "src/debug/debug-symbols.js",
@@ -2136,9 +2136,9 @@
   {
    "path": "src/tool-domains/replay-verdict.js",
    "type": "file",
-   "size": 6037,
+   "size": 6044,
    "mode": "0o644",
-   "sha256": "c846cec02d2279c7cb2626ff4d08b4c3e52b278a50f8091349f8c1dded547892"
+   "sha256": "fc55c7d197a20bb1f370b4ce6baba523f74b4ce74cb74b9e4413e594aab39a8b"
   },
   {
    "path": "src/tool-domains/results.js",

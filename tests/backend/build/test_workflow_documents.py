@@ -1,10 +1,10 @@
 """First-build notes are disposable projections of approved work, unless their owner edits them."""
 
+import os
 import unittest
 from unittest import mock
 
 from backend.build import documents
-from backend.system import safe_io
 from tests.backend.build import test_workflow_delivery as delivery
 from tests.backend.build.test_workflow_sessions import BRIEF, Workflow
 from tests.support import make_project
@@ -29,7 +29,7 @@ class Documents(Workflow):
         brief = (self.folder / "GAME-BRIEF.md").read_text()
         for text in ("Night Shift", "R1", "Steer between lanes.", "8 packages in 60 s", "D-pad"):
             self.assertIn(text, brief)
-        with mock.patch.object(safe_io, "atomic_write_bytes") as write:
+        with mock.patch.object(documents, "_publish") as write:
             self.refresh()
             write.assert_not_called()
 
@@ -82,19 +82,38 @@ class Documents(Workflow):
     def test_create_and_replace_races(self):
         brief = self.folder / "GAME-BRIEF.md"
         backlog = self.folder / "BACKLOG.md"
-        write = safe_io.atomic_write_bytes
+        write = documents._publish
 
-        def race(path, *args, **kwargs):
+        def race(folder, name, *args, **kwargs):
+            path = self.folder / name
             if path in (brief, backlog):
                 path.write_text("concurrent edit")
-            write(path, *args, **kwargs)
+            write(folder, name, *args, **kwargs)
 
         self.shown_brief(self.chat, {**BRIEF, "title": "Day Shift"})
         backlog.rename(self.root / "restored")
-        with mock.patch.object(safe_io, "atomic_write_bytes", race):
+        with mock.patch.object(documents, "_publish", race):
             self.assertTrue(self.approve(self.chat)["ok"])
         for path in (brief, backlog):
             self.assertEqual(path.read_text(), "concurrent edit")
+
+    def test_directory_replacement_cannot_redirect_publication(self):
+        outside = self.root / "elsewhere"
+        outside.mkdir()
+        retained = self.root / "previous"
+        replace = os.replace
+
+        def moved(src, dst, **kwargs):
+            if dst == "GAME-BRIEF.md":
+                self.folder.rename(retained)
+                self.folder.symlink_to(outside, target_is_directory=True)
+            return replace(src, dst, **kwargs)
+
+        self.shown_brief(self.chat, {**BRIEF, "title": "Day Shift"})
+        with mock.patch.object(os, "replace", moved):
+            self.assertTrue(self.approve(self.chat)["ok"])
+        self.assertIn("Day Shift", (retained / "GAME-BRIEF.md").read_text())
+        self.assertEqual(list(outside.iterdir()), [])
 
     def test_disk_error_does_not_undo_approval_and_refresh_retries(self):
         self.shown_brief(self.chat, {**BRIEF, "title": "Day Shift"})

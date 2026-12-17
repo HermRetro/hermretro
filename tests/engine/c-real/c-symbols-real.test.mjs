@@ -3,6 +3,7 @@
 // acceptance check runs it with its toolchain (tests/acceptance/c_games.py). By hand:
 //   GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/engine/c-real/c-symbols-real.test.mjs
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -184,7 +185,9 @@ test("C replay compares unsigned bytes only against the replayed build's verifie
     return result.verdict;
   };
   const symbols = { lives: 255, held: 1 };
-  assert.deepEqual(await replay(symbols), { outcome: "passed", problems: [], observed: { symbols } });
+  const { noiSha256 } = JSON.parse(await readFile(path.join(outputPath + ".debug", "build.json"), "utf8"));
+  assert.match(noiSha256, /^[a-f0-9]{64}$/);
+  assert.deepEqual(await replay(symbols), { outcome: "passed", problems: [], observed: { symbols, noiSha256 } });
   const wrong = await replay({ lives: 0 });
   assert.equal(wrong.outcome, "failed");
   assert.deepEqual(wrong.observed.symbols, { lives: 255 });
@@ -201,5 +204,11 @@ test("C replay compares unsigned bytes only against the replayed build's verifie
   const replaced = await replay({ lives: 0 });
   assert.equal(replaced.outcome, "needs-review");
   assert.match(replaced.unreadable, /could not be verified/);
+  const receipt = JSON.parse(await readFile(outputPath + ".debug/build.json", "utf8"));
+  receipt.noiSha256 = createHash("sha256").update(await readFile(outputPath + ".debug/game.noi")).digest("hex");
+  await studio.write("build/game.gbc.debug/build.json", JSON.stringify(receipt));
+  const untrusted = await replay({ lives: 0 });
+  assert.equal(untrusted.outcome, "needs-review");
+  assert.match(untrusted.unreadable, /Rebuild this game/);
   await studio.call("emulator_close");
 });

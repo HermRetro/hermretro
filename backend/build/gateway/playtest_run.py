@@ -186,7 +186,11 @@ def _run_one(root: Path, call: Call, save: Save, rom: Path, binding: dict, recor
     entry["result"] = _outcome(verdict, expect, replay.get("coverage"))
     if "symbols" in expect and entry["result"] in ("passed", "sampled"):
         observed = entry["observed"].get("symbols") if isinstance(entry["observed"], dict) else None
-        if observed != expect["symbols"] or any(type(value) is not int for value in observed.values()):
+        if (
+            observed != expect["symbols"]
+            or any(type(value) is not int for value in observed.values())
+            or not entry["observed"].get("noiSha256")
+        ):
             entry["problems"].append("The replay did not confirm all expected C symbols.")
             entry["result"] = "error"
     if not verdict:
@@ -292,6 +296,8 @@ def _kept(entry: dict, bindings: dict, rom_sha256: str, ran_at: int) -> dict:
         "problems": [problem[:300] for problem in entry["problems"][:4]],
         "notes": [note[:300] for note in entry["notes"][:4]],
     }
+    if "symbols" in binding["expect"] and isinstance(entry["observed"], dict):
+        kept["noiSha256"] = entry["observed"].get("noiSha256")
     if (entry["replay"] or {}).get("coverage"):
         kept["coverage"] = entry["replay"]["coverage"]
     if entry["evidence"].get("recordingPath"):

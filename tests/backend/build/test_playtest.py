@@ -1,8 +1,12 @@
+import hashlib
+import json
+
 from backend.game import layout
 from backend.build import plan_checks, playtest
 from backend.build.gateway import playtest_run, report_plan
 from tests.backend.build.playtest_fakes import (
     OTHER,
+    ROM_SHA,
     SESSION,
     FakeEngine,
     PlaytestCase,
@@ -208,8 +212,25 @@ class Results(PlaytestCase):
             self.root, [{"id": "T1", "result": "passed", "evidence": "artifacts/playtests/session-1"}]
         )
         self.assertIn("readable C symbols", problems[0])
-        self.play(FakeEngine(emulator_replay=[replayed(observed={"symbols": {"seed": 1}})]), only=["T1"])
+        debug = self.root / "build/game.gbc.debug"
+        debug.mkdir()
+
+        def install(name):
+            table = f"DEF _{name} 0xC010\n".encode()
+            digest = hashlib.sha256(table).hexdigest()
+            (debug / "game.noi").write_bytes(table)
+            (debug / "build.json").write_text(json.dumps({"romSha256": ROM_SHA, "noiSha256": digest}))
+            return digest
+
+        observed = {"symbols": {"seed": 1}, "noiSha256": install("seed")}
+        self.play(FakeEngine(emulator_replay=[replayed(observed=observed)]), only=["T1"])
         self.assertEqual(self.kept(), {"T1": "passed"})
+        (debug / "game.noi").write_bytes(b"damaged")
+        self.assertEqual(self.kept(), {})
+        install("renamed")
+        self.assertEqual(self.kept(), {})
+        problems, _ = report_plan.playtest_problems(self.root, [{"id": "T1", "result": "passed"}])
+        self.assertIn("confirm the C symbols", problems[0])
 
     def test_a_result_stands_on_its_rom_for_the_binding_it_ran_for(self):
         self.recording()

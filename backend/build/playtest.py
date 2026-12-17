@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import finish_run, plan_checks
 from ..game import game_card, layout, project
+from ..system.safe_io import read_nofollow
 
 STATE_FILE = "playtest.json"
 FRAMES = ("match", "ignore")
@@ -52,6 +53,23 @@ def engine_answer(response: dict) -> tuple[dict | None, dict, str | None]:
     return result, structured, None
 
 
+def _symbol_build(root: Path) -> tuple[str, str] | None:
+    """The same ROM can be rebuilt with new symbol names or addresses."""
+    debug = Path(root) / "build/game.gbc.debug"
+    try:
+        if debug.resolve(strict=True) != debug:
+            return None
+        raw, _ = read_nofollow(debug / "build.json", max_bytes=4096)
+        receipt = json.loads(raw)
+        table, _ = read_nofollow(debug / "game.noi", max_bytes=16 * 1024 * 1024)
+        digest = hashlib.sha256(table).hexdigest()
+        if isinstance(receipt, dict) and receipt.get("noiSha256") == digest:
+            return receipt.get("romSha256"), digest
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
 def read(root: Path) -> dict:
     """The game's playtest state as one snapshot: ``{"bindings": {key: binding}, "results": {key: result},
     "verified": {key: verification}}``, by check key (``plan_checks.check_key``), and ``"reported": {"finishRun":
@@ -67,6 +85,18 @@ def read(root: Path) -> dict:
     read_state["bindings"] = {
         key: binding for key, binding in read_state["bindings"].items() if binding.get("kind") != "reach"
     }
+    symbol_passes = [
+        key
+        for key, result in read_state["results"].items()
+        if result.get("result") in ("passed", "sampled")
+        and "symbols" in (read_state["bindings"].get(key, {}).get("expect") or {})
+    ]
+    if symbol_passes:
+        build = _symbol_build(root)
+        for key in symbol_passes:
+            result = read_state["results"][key]
+            if (result.get("romSha256"), result.get("noiSha256")) != build:
+                del read_state["results"][key]
     return read_state
 
 

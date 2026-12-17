@@ -77,17 +77,17 @@ export async function replayVerdict(replayed, expect, { emulator, selectedProjec
   });
   if (expect.symbols !== undefined) {
     try {
-      const symbols = await replayBytes(
+      const observed = await replayBytes(
         emulator.service,
         await selectedProject(),
         replayed.romSha256,
         Object.keys(expect.symbols),
       );
-      for (const [name, value] of Object.entries(symbols)) {
+      for (const [name, value] of Object.entries(observed.symbols)) {
         if (value !== expect.symbols[name])
           problems.push(`${name} is ${value} where the replay ended, not ${expect.symbols[name]}.`);
       }
-      return judged(undefined, { symbols });
+      return judged(undefined, observed);
     } catch (error) {
       return judged(error instanceof Error ? error.message : String(error));
     }

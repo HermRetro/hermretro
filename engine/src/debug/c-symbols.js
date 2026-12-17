@@ -1,3 +1,4 @@
+import { authenticSymbols } from "../build/c-build.js";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { GameStudioProjectError } from "../project/project-error.js";
@@ -86,6 +87,12 @@ async function symbolTable(project, runningRomSha256, requireDigest) {
       `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${String(built).slice(0, 12)}): build with rom_build, run build/game.gbc, then read again.`,
     );
   }
+  if (requireDigest && !authenticSymbols(project.projectRoot, built, receipt.noiSha256)) {
+    throw refused(
+      "SYMBOLS_DO_NOT_MATCH",
+      "Rebuild this game with rom_build in this session before replaying C symbols.",
+    );
+  }
   const noi = await debugFile(project.projectRoot, "game.noi");
   // Older builds still support inspection. A replay verdict always needs a verified table.
   if (
@@ -97,7 +104,7 @@ async function symbolTable(project, runningRomSha256, requireDigest) {
       "The C symbol table could not be verified for this ROM. Rebuild with rom_build.",
     );
   }
-  return noiVariables(noi.toString("utf8"));
+  return { variables: noiVariables(noi.toString("utf8")), noiSha256: receipt.noiSha256 };
 }
 
 /**
@@ -108,7 +115,8 @@ export async function cSymbolLocation(project, runningRomSha256, symbol, length)
   if (length > C_SYMBOL_MAX_BYTES) {
     throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
   }
-  return locationFor(await symbolTable(project, runningRomSha256, false), symbol, length);
+  const { variables } = await symbolTable(project, runningRomSha256, false);
+  return locationFor(variables, symbol, length);
 }
 
 function locationFor(variables, symbol, length) {
@@ -187,13 +195,13 @@ export async function replayBytes(emulator, project, romSha256, names) {
   if (!romSha256 || emulator.romDigest !== romSha256) {
     throw refused("SYMBOLS_DO_NOT_MATCH", "The emulator no longer runs the replayed ROM.");
   }
-  const variables = await symbolTable(project, romSha256, true);
+  const { variables, noiSha256 } = await symbolTable(project, romSha256, true);
   const values = new Map();
   for (const name of names) {
     const { value } = await readLocation(emulator, name, 1, locationFor(variables, name, 1));
     values.set(name, value);
   }
-  return Object.fromEntries(values);
+  return { symbols: Object.fromEntries(values), noiSha256 };
 }
 
 async function readLocation(emulator, symbol, length, location) {

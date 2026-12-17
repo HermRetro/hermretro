@@ -42,9 +42,9 @@ class SafeIO(unittest.TestCase):
         os.mkfifo(self.path)
         real_open = os.open
 
-        def checked_open(path, flags):
+        def checked_open(path, flags, *, dir_fd=None):
             self.assertTrue(flags & os.O_NONBLOCK)
-            return real_open(path, flags)
+            return real_open(path, flags, dir_fd=dir_fd)
 
         with mock.patch.object(os, "open", side_effect=checked_open), self.assertRaises(OSError):
             safe_io.read_nofollow(self.path, max_bytes=3)

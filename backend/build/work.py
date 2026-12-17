@@ -132,8 +132,10 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
     if not tests or not tests.checks:
         raise StageError("COVERAGE", "Add the required checks to docs/game/TEST-PLAN.md.")
     state = playtest.read(root)
-    checks, results = pipeline.assess(tests, state, stamp["rom"], shown, since=int(plan.get("revisedAt", 0) * 1000))
-    # An earlier report cannot stand in for a newly bound replay that has never run.
+    checks, results = pipeline.assess(
+        tests, state, stamp["rom"], shown, first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
+    )
+    # A first build needs a current replay even if a prior report has evidence.
     bound_checks = {plan_checks.check_key(key) for key in playtest.coverage(tests, state)["bound"]}
     evidence = {}
     for key in tests.definitions:
@@ -185,12 +187,12 @@ def _visual_reasons(rows, proof):
     reasons = {}
     for row in rows:
         name = row["requirement"]
-        if all(proof["evidence"].get(key) == "visual" for key in proof["coverage"][name]):
+        if not any(proof["evidence"].get(key) == "state" for key in proof["coverage"][name]):
             reason = plan_stages.text(row.get("visualReason"), 200)
             if not reason:
                 raise StageError(
                     "COVERAGE",
-                    f"Explain what the frames prove for {name} and why state is unavailable in visualReason (1–200 characters).",
+                    f"Explain what the recording shows for {name} and why state is unavailable in visualReason (1–200 characters).",
                 )
             reasons[name] = reason
     return reasons

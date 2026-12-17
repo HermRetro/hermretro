@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
 import hashlib
+import os
+from uuid import uuid4
 from pathlib import Path
 
 from ..game import game_card, layout, project
@@ -18,29 +21,59 @@ def _header(name: str, body: bytes) -> bytes:
     return f"<!-- hermretro {name} sha256={hashlib.sha256(body).hexdigest()} -->\n".encode()
 
 
-def _write(path: Path, lines: list[str]) -> None:
+@contextmanager
+def _folder(root):
+    """Pin both parents so a concurrent rename cannot redirect publication."""
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    with ExitStack() as stack:
+        folder = os.open(root, flags)
+        stack.callback(os.close, folder)
+        for part in ("docs", "game"):
+            try:
+                os.mkdir(part, dir_fd=folder)
+            except FileExistsError:
+                pass
+            folder = os.open(part, flags, dir_fd=folder)
+            stack.callback(os.close, folder)
+        yield folder
+
+
+def _publish(folder, name, content, previous):
+    temporary = f".{name}.{uuid4().hex}.tmp"
+    fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=folder)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+        if previous is None:
+            os.link(temporary, name, src_dir_fd=folder, dst_dir_fd=folder, follow_symlinks=False)
+        else:
+            old, info = previous
+            current, now = safe_io.read_nofollow(Path(name), max_bytes=_MAX_BYTES, dir_fd=folder)
+            if current == old and os.path.samestat(info, now):
+                os.replace(temporary, name, src_dir_fd=folder, dst_dir_fd=folder)
+                return
+    finally:
+        try:
+            os.unlink(temporary, dir_fd=folder)
+        except FileNotFoundError:
+            pass
+
+
+def _write(folder: int, name: str, lines: list[str]) -> None:
     body = ("\n".join(lines) + "\n").encode()
-    content = _header(path.name, body) + body
-    if len(content) > _MAX_BYTES or path.parent.resolve(strict=True) != path.parent:
+    content = _header(name, body) + body
+    if len(content) > _MAX_BYTES:
         return
     try:
-        old, info = safe_io.read_nofollow(path, max_bytes=_MAX_BYTES)
+        previous = safe_io.read_nofollow(Path(name), max_bytes=_MAX_BYTES, dir_fd=folder)
     except FileNotFoundError:
-        old = None
+        previous = None
     else:
-        marker, _, previous = old.partition(b"\n")
-        if old == content or marker + b"\n" != _header(path.name, previous):
+        old, _ = previous
+        marker, _, prior = old.partition(b"\n")
+        if old == content or marker + b"\n" != _header(name, prior):
             return
-
-    def still_owned():
-        if path.parent.resolve(strict=True) != path.parent:
-            raise OSError("Project documentation moved")
-        if old is not None:
-            current, now = safe_io.read_nofollow(path, max_bytes=_MAX_BYTES)
-            if current != old or (info.st_dev, info.st_ino) != (now.st_dev, now.st_ino):
-                raise OSError("Project document changed")
-
-    safe_io.atomic_write_bytes(path, content, replace=old is not None, create_parent=False, before_replace=still_owned)
+    _publish(folder, name, content, previous)
 
 
 def _requirements(record):
@@ -109,7 +142,9 @@ def _results(root, entry, plan):
         return [*lines, "No current build for this revision.", "", *(f"- {key} — pending" for key in tests.checks)]
     lines.extend([f"ROM SHA-256 `{rom['sha256']}`", ""])
     state = playtest.read(root)
-    checks, results = pipeline.assess(tests, state, rom["sha256"], (), since=int(plan.get("revisedAt", 0) * 1000))
+    checks, results = pipeline.assess(
+        tests, state, rom["sha256"], (), first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
+    )
     proof = plan.get("proof", {})
     labels = {"notRun": "not run", "verified": "verified by report"}
     # Report evidence can also cover a stale or unbound check. Give it precedence.
@@ -158,22 +193,17 @@ def sync(registry, bound) -> None:
                 return
             if entry.get("identity") and layout.game_identity(root) != entry["identity"]:
                 return
-            folder = root
-            for part in ("docs", "game"):
-                folder /= part
-                folder.mkdir(exist_ok=True)
-                if folder.resolve(strict=True) != folder:
-                    return
-            for name, render in (
-                ("GAME-BRIEF.md", _brief),
-                ("BACKLOG.md", _backlog),
-                ("DECISIONS.md", _decisions),
-                ("TEST-RESULTS.md", lambda plan: _results(root, entry, plan)),
-            ):
-                try:
-                    _write(folder / name, render(plan))
-                except OSError:
-                    continue  # One inaccessible file does not hold up the others.
+            with _folder(root) as folder:
+                for name, render in (
+                    ("GAME-BRIEF.md", _brief),
+                    ("BACKLOG.md", _backlog),
+                    ("DECISIONS.md", _decisions),
+                    ("TEST-RESULTS.md", lambda plan: _results(root, entry, plan)),
+                ):
+                    try:
+                        _write(folder, name, render(plan))
+                    except OSError:
+                        continue  # One inaccessible file does not hold up the others.
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, OverflowError):
         # A failed refresh must never turn a committed approval into a failed call.
         return

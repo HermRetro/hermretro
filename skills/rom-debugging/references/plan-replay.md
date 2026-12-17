@@ -30,7 +30,7 @@ chromatic_playtest {"action":"bind","recording":"<recordingSpan.sessionId>","bin
 
 ## Verify
 
-After every rebuild run `chromatic_playtest {}`. Fix failures and repeat the inputs. Inspect
+After a worker restart, rebuild before replaying C symbols. After every rebuild run `chromatic_playtest {}`. Fix failures and repeat the inputs. Inspect
 divergence before replacing a recording. Rebind changed checks and missing recordings. Keep
 bound recordings in `artifacts/playtests/`. A sampled match covers only the retained frames.
 Record again for full comparison. Save observations and gaps, including earlier failures.
@@ -50,7 +50,7 @@ Include at least one state assertion wherever possible. For visual-only coverage
 ```
 
 For [F1](../SKILL.md#finishable) bind the whole stopped passing run without an action limit.
-Use the replay's `finishRun` in the report. For replay errors needing evidence or an unbound F1
+Use the replay's `finishRun` in the report. For frame-only errors needing evidence or an unbound F1
 follow the [delivery order](../../game-development/references/tools/handing-over.md).
 See [recording limits](recorded-playtesting.md#limits-archives-and-sharing) for storage and archives.
 

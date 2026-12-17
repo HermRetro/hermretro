@@ -637,8 +637,12 @@ class Deliver(Delivery):
             COVERAGE[0],
             {"requirement": "R2", "checks": ["F1"], "visualReason": "Only the ending frames show the route."},
         ]
+        for checks in (["F1"], ["T1", "F1"]):
+            missing = [coverage[0], {"requirement": "R2", "checks": checks}]
+            self.assertEqual(self.submit("verify", summary="No reason.", coverage=missing)["code"], "COVERAGE")
         result = self.submit("verify", summary="Replay and finish run.", coverage=coverage)
         self.assertTrue(result["ok"], result)
+        self.assertEqual(self.status()["completed"]["verify"]["visualReasons"]["R2"], coverage[1]["visualReason"])
         self.assertLess(
             result["nextStep"].index("chromatic_build_report"), result["nextStep"].index("chromatic_present_game")
         )
@@ -676,6 +680,9 @@ class Deliver(Delivery):
         self.assertFalse(self.present()["ok"])
         self.assertEqual(self.stage(), "verify")
         self.assertEqual(self.status()["receipts"], [])
+        results = (self.root / "docs/game/TEST-RESULTS.md").read_text()
+        self.assertIn("F1 — not run", results)
+        self.assertNotIn("verified by report", results)
         self.assertEqual(self.submit("verify", summary="Old evidence.", coverage=coverage)["code"], "PLAYTEST_FIRST")
 
     def test_level_review_requires_an_unfinished_preview_of_this_rom(self):
