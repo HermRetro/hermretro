@@ -151,7 +151,24 @@ def rpc_game_update(params: dict) -> dict:
     game = game_param(params, "updateId" if "updateId" in params else "id")
     choice, expect = _choice(params)
     repair = params.get("repair") is True
-    intent = {"kind": "update", "game": game, "choice": choice, "expect": expect, "repair": repair}
+    advertised = params.get("advertised")
+    if advertised is not None and (
+        repair
+        or not isinstance(advertised, dict)
+        or advertised.keys() != {"commit", "romSha256"}
+        or not install_git.is_commit(advertised.get("commit"))
+        or not isinstance(advertised.get("romSha256"), str)
+        or not discover.SHA256.fullmatch(advertised["romSha256"])
+    ):
+        return bad("Choose the update shown in Games.")
+    intent = {
+        "kind": "update",
+        "game": game,
+        "choice": choice,
+        "expect": expect,
+        "repair": repair,
+        "advertised": advertised,
+    }
 
     def run(job):
         return installs.update(
@@ -159,6 +176,7 @@ def rpc_game_update(params: dict) -> dict:
             choice=choice,
             expect=expect,
             repair=repair,
+            advertised=advertised,
             workers=game_workers.BrokerWorkers(),
             registry=host.registry(),
             step=job.download_step,

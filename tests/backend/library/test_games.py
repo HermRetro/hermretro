@@ -19,7 +19,7 @@ from backend.library.gateway import rpcs as library_rpcs
 from backend.library.gateway import tools as library_tools
 from backend.setup import tools as setup_tools
 from tests.support import FakeBrokerClient, isolated_home, make_library_game, make_project, registered_hook
-from tests.support import CTX, HomeCase, record_build, recorded_build
+from tests.support import CTX, HomeCase, make_rom, record_build, recorded_build
 
 
 PNG = base64.b64decode(
@@ -115,6 +115,23 @@ class Registry(unittest.TestCase):
             )
         self.assertEqual(self.registry.get(project.game_id(seeded))["session"]["storedId"], "c-2")
         self.assertEqual(self.registry.get(project.game_id(owned))["session"]["storedId"], "c-1")  # never taken over
+
+    def test_build_result_distinguishes_compile_from_compatibility(self):
+        root = make_project(self.base)
+        rom = root / "build" / "game.gbc"
+        for data, invalid in [(make_rom(kind=0x19, ram=0), False), (make_rom(kind=0, ram=3), True)]:
+            rom.write_bytes(data)
+            result = self.registry.observe(
+                "rom_build",
+                {},
+                {"outputPath": str(rom), "sha256": project.file_sha256(rom)},
+                False,
+                lane_root=str(root),
+                conversation_id=None,
+            )
+            build = result["lastBuild"]
+            self.assertTrue(build["ok"])
+            self.assertEqual(bool(build["cartridge"]["problem"]), invalid)
 
     def test_states_follow_builds_and_source_edits(self):
         root = make_project(self.base, web=False, built=False)

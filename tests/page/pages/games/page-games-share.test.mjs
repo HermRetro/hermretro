@@ -25,6 +25,7 @@ await runScenarios([
         calls.push(params.action)
         if (params.action === 'confirm') {
           assert.equal(params.review,'pinned')
+          assert.equal('submit' in params, false)
           published = {version:'0.0.1', source:true, commit:'0123456789abcdef'}
           return {ok:true, job:{ id:params.requestId, state:'succeeded', game:game.id, kind:'publish', result:{url:'https://github.com/ada/comet', repo:'ada/comet',version:'0.0.1'} }}
         }

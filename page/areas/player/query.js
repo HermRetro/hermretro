@@ -5,6 +5,7 @@ import { RPC_PLAYER } from '#core/rpc.js'
 import { requestRoute, routingVisit } from '#core/routing.js'
 import { afterSaves } from '#shared/player/live.js'
 import { playableUpdate } from './stage.js'
+import { useInstallation, usePlayingRequest } from './swaps.js'
 
 let nextRequest = 0
 
@@ -59,24 +60,27 @@ function unavailable(game, playing) {
  *  battery save. */
 export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, followBuild = false, target = null, canRequest = true }) {
   const studioReady = useContext(PlayerRequestsAllowed)
-  const requestAllowed = studioReady && canRequest
+  const { revision, pending, held } = useInstallation(id)
+  const requestAllowed = studioReady && canRequest && !pending
   const queryClient = useQueryClient()
   const recovery = useValue(playerRecovery)
   useValue(host.state.connectionId ?? absent)
   useValue(host.state.profile ?? absent)
   const visit = routingVisit()
   const [loaded, setLoaded] = useState(null)
-  const [last, setLast] = useState(() => ({ target, visit, id, reload, enabled, empty: unavailable(game, null), key: ++nextRequest }))
+  const [last, setLast] = useState(() => ({ target, visit, id, reload, revision, enabled, empty: unavailable(game, null), key: ++nextRequest }))
   const [saved, setSaved] = useState(null)
   const playing = loaded?.key === last.key ? loaded : null
   const empty = unavailable(game, playing)
   const build = followBuild && requestAllowed ? playableUpdate(game, playing) : null
   // A new visit retires a pending open. Once mounted, Studio's verified target governs its frame.
   const changedVisit = last.visit !== visit && (!playing || (target === null && last.visit.connectionId !== visit.connectionId))
-  const reopen = changedVisit || last.target !== target || last.id !== id || last.reload !== reload || last.enabled !== enabled || last.empty !== empty
+  // A swap flushed this frame before the change. It must never write against the new folder.
+  const swapped = last.id === id && last.revision !== revision
+  const reopen = swapped || changedVisit || last.target !== target || last.id !== id || last.reload !== reload || last.enabled !== enabled || last.empty !== empty
     || (build && build !== last.build)
-  const replacing = reopen && enabled && Boolean(playing) && saved !== last.key
-  const request = reopen && !replacing ? { target, visit, id, reload, enabled, empty, build, key: ++nextRequest } : last
+  const replacing = reopen && !swapped && enabled && Boolean(playing) && saved !== last.key
+  const request = reopen && !replacing ? { target, visit, id, reload, revision, enabled, empty, build, key: ++nextRequest } : last
 
   if (request !== last) {
     setLast(request)
@@ -89,7 +93,7 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, foll
   }, [replacing, last.key, target, id, reload, build])
 
   const queryKey = useMemo(() => [ID, 'player', ...(scope ? [scope] : []), request.id, request.reload, request.key], [scope, request])
-  const player = useQuery({
+  const queryResult = useQuery({
     queryKey,
     queryFn,
     enabled: enabled && requestAllowed,
@@ -98,7 +102,9 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, foll
     refetchOnReconnect: false,
     retry: false
   })
+  const player = pending && request !== held ? { isPending: true } : queryResult
   const { url, buildId, romSha256, builtAt } = player.data ?? {}
+  usePlayingRequest(request, enabled && Boolean(url))
 
   useEffect(() => {
     if (!enabled || !requestAllowed || !recovery) return
@@ -115,5 +121,5 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, foll
     }
   }, [request.key, enabled, url, buildId, romSha256, builtAt])
 
-  return { player, opened: `${request.target}:${request.id}:${request.reload}` }
+  return { player, opened: `${request.target}:${request.id}:${request.reload}:${request.revision ?? ''}` }
 }

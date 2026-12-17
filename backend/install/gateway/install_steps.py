@@ -180,9 +180,23 @@ def fetch(source: install_source.Source, workspace: Path, commit: str | None = N
     return Fetched(folder, source, head, card, at)
 
 
-def fetch_discover(source: install_source.Source, workspace: Path, *, digest=None) -> Fetched:
+def fetch_update(source: install_source.Source, workspace: Path, commit, expect, advertised) -> Fetched:
+    """A shelf release is pinned before its first download and through any subsequent choice."""
+    if advertised:
+        if not source.discover_id or (
+            expect is not None and advertised != {"commit": commit, "romSha256": expect.get("romSha256")}
+        ):
+            raise InstallError("CHANGED", "The game changed. Refresh Discover and try again.")
+        if expect is None:
+            return fetch_discover(source, workspace, commit=advertised["commit"], digest=advertised["romSha256"])
+    if expect is not None and (kept := reviewed(source, workspace, commit, wait=install_stage.WAIT)) is not None:
+        return kept
+    return fetch(source, workspace, commit)
+
+
+def fetch_discover(source: install_source.Source, workspace: Path, *, digest=None, commit=None) -> Fetched:
     entry = guard(lambda: discover.current(source.discover_id))
-    if digest is not None and entry["rom"]["sha256"] != digest:
+    if (digest is not None and entry["rom"]["sha256"] != digest) or (commit is not None and entry["commit"] != commit):
         raise InstallError("SOURCE_MOVED", "The game changed. Refresh Discover and try again.")
     at = time.time()
     folder = workspace / "discover"

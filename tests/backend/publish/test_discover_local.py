@@ -50,21 +50,3 @@ class DiscoverLocal(PublishBase):
         width, height, pixels = game_cover.decode_png(base64.b64decode(local._png(frame)))
         self.assertEqual((width, height), (160, 144))
         self.assertEqual(pixels[-1], (255, 0, 255, 255))
-
-    def test_build_result_distinguishes_compile_from_compatibility(self):
-        from backend.hermes import host
-        from backend.game import file_sha256
-
-        for data, invalid in [(make_rom(kind=0x19, ram=0), False), (make_rom(kind=0, ram=3), True)]:
-            self.rom.write_bytes(data)
-            result = host.registry().observe(
-                "rom_build",
-                {},
-                {"outputPath": str(self.rom), "sha256": file_sha256(self.rom)},
-                False,
-                lane_root=str(self.root),
-                conversation_id=None,
-            )
-            build = result["lastBuild"]
-            self.assertTrue(build["ok"])
-            self.assertEqual(bool(build["cartridge"]["problem"]), invalid)

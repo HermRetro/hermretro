@@ -67,6 +67,10 @@ def _latest(account, identifier):
 
 def _reviewed_file(account, identifier, pr):
     files = _api(account, f"/pulls/{pr['number']}/files?per_page=2")
+    return _listing_blob(identifier, files)
+
+
+def _listing_blob(identifier, files):
     require(
         isinstance(files, list)
         and len(files) == 1
@@ -99,8 +103,11 @@ def _status(account, pr, entry):
             if not file or file.get("sha") != publish_git.blob_id(_content(entry).encode()):
                 return _answer(None, "none")
         return _answer(pr, "live" if live else "publishing")
-    if pr["state"] == "closed" and WITHDRAWN in (pr.get("body") or ""):
-        return _answer(pr, "withdrawn")
+    if pr["state"] == "closed":
+        if not entry or _reviewed_file(account, entry["id"], pr) != publish_git.blob_id(_content(entry).encode()):
+            return _answer(None, "none")
+        if WITHDRAWN in (pr.get("body") or ""):
+            return _answer(pr, "withdrawn")
     head = pr["head"]["sha"]
     reviews = _api(account, f"/pulls/{pr['number']}/reviews?per_page=100")
     for review in reversed(reviews):
@@ -176,6 +183,26 @@ def _reference(account, repo, branch):
     return ref["object"]["sha"]
 
 
+def _submission_head(account, target, identifier, previous, tip, pr):
+    current = _api(account, "/git/commits/" + previous, repo=target)
+    prefix = f"Submit games/{identifier}.json from "
+    message = current["message"]
+    unrelated = "The submission branch has unrelated changes."
+    require(message.startswith(prefix) and install_git.is_commit(message[len(prefix) :]), unrelated)
+    if pr and previous == pr["head"]["sha"]:
+        if pr["state"] == "closed":
+            _reviewed_file(account, identifier, pr)
+    else:
+        # A ref write may have succeeded before the PR was opened. Compare against
+        # the original upstream parent, even if main has advanced since that write.
+        parents = current["parents"]
+        require(len(parents) in (1, 2), unrelated)
+        diff = _api(account, f"/compare/{tip}...{previous}?per_page=1", repo=target)
+        require(diff["merge_base_commit"]["sha"] == parents[-1]["sha"], unrelated)
+        _listing_blob(identifier, diff["files"])
+    return current
+
+
 def _submit(account, entry, pr):
     identifier = entry["id"]
     branch = _branch(identifier)
@@ -196,6 +223,7 @@ def _submit(account, entry, pr):
         )
     tip = _reference(account, UPSTREAM, "main")
     require(tip, "Discover is unavailable. Retry the submission.")
+    current = _submission_head(account, target, identifier, previous, tip, pr) if previous else None
     tree = _api(account, "/git/commits/" + tip)["tree"]["sha"]
     require(install_git.is_commit(tip) and install_git.is_commit(tree))
     path = f"games/{identifier}.json"
@@ -207,15 +235,8 @@ def _submit(account, entry, pr):
         return _status(account, pr, entry)
     message = f"Submit {path} from {entry['commit']}"
     head = None
-    if previous:
-        current = _api(account, "/git/commits/" + previous, repo=target)
-        if not updating and current["tree"]["sha"] == proposed and current["message"] == message:
-            head = previous
-        else:
-            require(
-                pr and previous == pr["head"]["sha"] and current["message"].startswith(f"Submit {path} from "),
-                "The submission branch has unrelated changes.",
-            )
+    if current and not updating and current["tree"]["sha"] == proposed and current["message"] == message:
+        head = previous
     if not head:
         # Preserve history without force-pushing. Use the upstream tree plus just the reviewed listing.
         parents = [previous, tip] if previous and previous != tip else [tip]
@@ -285,7 +306,11 @@ def _remote(root, params):
             "The published version changed. Refresh it.",
         )
         require(not release.pending(root), "Finish the previous publication first.")
-    account = publish_github.identity(params.get("account"))
+    return _perform(publish_github.identity(params.get("account")), record, params)
+
+
+def _perform(account, record, params):
+    action = params["action"]
     discover_listing.verify_owner(account, record)
     identifier = str(record["repoId"])
     if action == "discoverWithdraw":
@@ -339,3 +364,14 @@ def handle(root, params):
         raise JobError(error.code, error.message) from error
     except (TypeError, KeyError, AttributeError, ValueError) as error:
         raise JobError("DISCOVER", "Check the game repository and submission on GitHub.") from error
+
+
+def submit_published(account, record):
+    """The confirmed job still holds the game lock and the exact account and release it just pushed."""
+    try:
+        return _perform(account, record, {"action": "discoverSubmit"})
+    except (JobError, publish_github.GitHubError, install_source.SourceError) as error:
+        return {"ok": False, "code": error.code, "error": error.message}
+    except Exception:
+        # Publication already succeeded. Never turn a submission failure into another push.
+        return {"ok": False, "code": "DISCOVER", "error": "Check the submission on GitHub and retry."}

@@ -1,13 +1,15 @@
 import { Button } from '#sdk'
 import { ExternalLink, revealOrCopy } from '#shared/ui/links.js'
+import { useSubmission } from './discover.js'
 import { DiscoverStatus } from './discover-status.jsx'
 
-export function ShareResult({ ctx, result, close, submission }) {
+export function ShareResult({ ctx, result, close, game }) {
+  const submission = useSubmission(game, result.account, result.commit, result.submission)
   const record = result.settled || result
   return <div className="cs-share-result">
     <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Published' : 'Exported'}</h3>
     <code>{record.path || record.repo} · v{record.version}</code>
-    {submission ? <DiscoverStatus ctx={ctx} submission={submission} version={record.version} commit={record.commit} justPublished /> : null}
+    {result.submission ? <DiscoverStatus ctx={ctx} submission={submission} version={record.version} commit={record.commit} justPublished /> : null}
     <div className="cs-share-actions">
       {record.url ? <ExternalLink ctx={ctx} href={record.url}>Open on GitHub</ExternalLink> :
         <Button variant="outline" onClick={() => void revealOrCopy(ctx, record.path, 'Export path copied.')}>Show in folder</Button>}

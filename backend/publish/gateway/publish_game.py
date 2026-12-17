@@ -68,7 +68,7 @@ class Plan:
         return {"version": self.version, "notes": self.changes, "fields": fields, "date": self.date}
 
 
-def check(root: Path, read_entry, options: Options, scope=(), *, review=None, job=None) -> dict:
+def check(root: Path, read_entry, options: Options, scope=(), *, review=None, job=None, submit=None) -> dict:
     """Review the staged bytes, or revalidate and consume an already authorized review."""
     blocking, account = [], None
     if not github_setup.git():
@@ -204,7 +204,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         if job:
             job.step("publishing")
         pending, count = _upload(root, work, copy, account, destination, plan, ready, files)
-        return {
+        result = {
             "ok": True,
             "repo": pending["repo"],
             "url": destination["url"],
@@ -216,6 +216,13 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             "mode": options.mode,
             "rom": ready["rom"],
         }
+        if submit:
+            job.step("submitting")
+            result["account"] = account.login
+            result["submission"] = submit(account, pending)
+            if not result["submission"]["ok"]:
+                result["warning"] = result["submission"]["error"]
+        return result
 
 
 def suggested_repo(login: str, title: str, root: Path) -> str:

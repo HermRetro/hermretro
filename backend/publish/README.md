@@ -65,6 +65,11 @@ The studio can include a Discover listing in the existing GitHub share review. T
 again. The reviewed manifest includes only those images and the generated listing alongside
 the normal public payload. A current playable ROM is required even for a source release.
 
+The studio confirms Publish & submit with `submit: true` and the review key. The job
+requires a reviewed listing with rights confirmed, then submits the exact commit using
+the publishing account. Its result keeps the publication and the separate `submission`
+outcome even when the creator leaves Games. Ordinary Share confirmations only publish.
+
 The same studio-only `game_share` RPC handles the following actions.
 
 - `discoverCheck` reads a registered game, checks the current build, mapper and cartridge,

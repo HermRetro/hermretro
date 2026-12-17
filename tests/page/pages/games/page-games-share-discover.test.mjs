@@ -28,7 +28,7 @@ async function openShare(h, previous = null) {
     if (params.action in responses) return responses[params.action]
     if (params.action === 'confirm') {
       return { ok: true, job: { id: params.requestId, state: 'succeeded', game: game.id, kind: 'publish',
-        result: { ...published, url: 'https://github.com/ada/drift' } } }
+        result: { ...published, url: 'https://github.com/ada/drift', account: 'ada', submission: responses.submission } } }
     }
     if (params.kind === 'export') return { ok: true, name: 'drift', manifest: [] }
     return {
@@ -135,18 +135,20 @@ await runScenarios([
       })
       await rights()
       await press('Preview listing')
-      responses.discoverSubmit = { ok: false, error: 'Fork pending.' }
+      responses.submission = { ok: false, error: 'Fork pending.' }
       await press('Publish & submit')
-      check('only confirmed GitHub success triggers submission of the published commit', () => {
-        assert.equal(calls.at(-2).review, 'pinned')
-        assert.deepEqual(calls.at(-1), { action: 'discoverSubmit', game: game.id, account: 'ada', rights: true, commit: published.commit })
+      check('confirmation sends the reviewed intent and shows submission failure separately', () => {
+        assert.equal(calls.at(-1).action, 'confirm')
+        assert.equal(calls.at(-1).review, 'pinned')
+        assert.equal(calls.at(-1).submit, true)
+        assert.equal(calls.some(item => item.action === 'discoverSubmit'), false)
         assert.match(panel.textContent, /Published.*Fork pending/)
       })
       responses.discoverSubmit = submitted
       await press('Retry submission')
       check('retry reuses the published release without another upload', () => {
         assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
-        assert.deepEqual(calls.at(-1), calls.at(-2))
+        assert.deepEqual(calls.at(-1), { action: 'discoverSubmit', game: game.id, account: 'ada', rights: true, commit: published.commit })
         assert.match(panel.textContent, /In review.*#42/)
       })
     }
@@ -224,6 +226,38 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-share-discover-navigation',
+    body: async h => {
+      const { act, answered, check, emit, scenario, tab } = h
+      const { responses, game, calls, enable, rights, press, panel } = await openShare(h)
+      await enable()
+      await rights()
+      await press('Preview listing')
+      responses.confirm = ({ requestId }) => ({
+        ok: true, job: { id: requestId, kind: 'publish', game: game.id, state: 'running', step: 'publishing' }
+      })
+      await press('Publish & submit')
+      const confirm = calls.at(-1)
+      scenario.discoverList = answered([])
+      await tab('Discover')
+      check('the confirmed job owns submission after leaving Games', () => {
+        assert.equal(panel.isConnected, false)
+        assert.equal(confirm.action, 'confirm')
+        assert.equal(confirm.submit, true)
+        assert.equal(confirm.review, 'pinned')
+      })
+      await act(async () => emit({ type: 'plugin.hermretro.job', payload: {
+        id: confirm.requestId, kind: 'publish', game: game.id, state: 'succeeded',
+        result: { ...published, account: 'ada', submission: submitted, url: 'https://github.com/ada/drift' }
+      } }))
+      await tab('Games')
+      check('returning to Games does not repeat the submission', () => {
+        assert.equal(calls.some(item => item.action === 'discoverSubmit'), false)
+        assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
+      })
+    }
+  },
+  {
     name: 'page-games-share-discover-jobs',
     body: async h => {
       const { act, check, emit } = h
@@ -260,11 +294,12 @@ await runScenarios([
       await press('Preview listing')
       await press('Publish & submit')
       const request = calls.at(-1).requestId
-      const success = { state: 'succeeded', result: { ...published, url: 'https://github.com/ada/drift' } }
+      const success = { state: 'succeeded', result: { ...published, url: 'https://github.com/ada/drift',
+        account: 'ada', submission: submitted } }
       await finish(request, success)
       await finish(request, success)
-      check('repeated job notifications submit a confirmed release only once', () => {
-        assert.equal(calls.filter(item => item.action === 'discoverSubmit').length, 1)
+      check('repeated job notifications display the outcome without resubmitting', () => {
+        assert.equal(calls.some(item => item.action === 'discoverSubmit'), false)
         assert.match(panel.textContent, /In review/)
       })
       for (const [status, label] of [['checking', 'Checking'], ['failed', 'Checks failed'], ['rejected', 'Rejected'],

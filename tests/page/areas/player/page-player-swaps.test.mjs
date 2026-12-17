@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict'
+import { runScenario } from '../../harness.mjs'
+
+await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit, frameAnswersWait, intervals, render, scenario, tab, until }) => {
+  buildScenario()
+  frameAnswersWait()
+  const doc = dom.window.document
+  const id = 'aaa111aaa111'
+  const rom = { sha256: 'a'.repeat(64), size: 32768 }
+  const source = { url: 'discover:123', canonical: 'discover:123', ref: 'approved' }
+  const install = {
+    origin: source.url, mode: 'game', commit: 'b'.repeat(40), version: '1.0.0',
+    update: { available: true, version: '1.0.0', remoteVersion: '2.0.0' }, previous: { version: '0.9.0' }
+  }
+  const game = { id, title: 'Comet Drift', state: 'ready', webExport: true, rom, install }
+  const other = { ...game, id: 'ccc333ccc333', title: 'Old Orbit', install: { ...install, origin: 'discover:456' } }
+  const listing = { id: '123', title: game.title, repository: 'pilot/drift', genre: 'Arcade', version: '2.0.0', commit: 'c'.repeat(40), rom, cover: {}, screenshots: [] }
+  scenario.storage.page = 'games'
+  scenario.games = answered({ ok: true, games: [game, other], unavailable: [], pending: [] })
+  scenario.gameBuildStatus = answered({ ok: true, game })
+  scenario.gameJobs = answered({ ok: true, jobs: [] })
+  scenario.discoverList = answered([listing])
+
+  const starts = []
+  const opens = []
+  scenario.byMethod['plugin.hermretro.player'] = params => {
+    opens.push(params.id)
+    return { url: 'http://127.0.0.1:4567/tok/game/index.html', romSha256: rom.sha256 }
+  }
+  const start = (params, kind, target) => {
+    const job = { id: params.requestId, game: target, kind, state: 'running' }
+    starts.push({ params, job })
+    return { ok: true, job }
+  }
+  scenario.byMethod['plugin.hermretro.game_update'] = params => start(params, 'update', params.updateId)
+  scenario.byMethod['plugin.hermretro.game_go_back'] = params => start(params, 'go_back', params.id)
+  scenario.byMethod['plugin.hermretro.game_install'] = params => params.action === 'discoverPreview'
+    ? { ok: true, source, commit: listing.commit, id: 'd'.repeat(32), title: game.title, rom, modes: { game: { ok: true } }, alreadyInstalled: [{ id, sameSource: true }] }
+    : start(params, 'update', params.holder)
+
+  const frame = () => doc.querySelector('.cs-rp-stage iframe')
+  const menu = async (action, target = game) => {
+    await act(async () => doc.querySelector(`button[aria-label="More for ${target.title}"]`).click())
+    await click(action, doc.querySelector('.cs-gmenu'))
+  }
+  const tell = fields => act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...starts.at(-1).job, ...fields } }))
+  const success = { state: 'succeeded', result: { id, changed: true } }
+  const messages = []
+  const count = type => messages.filter(command => command.type === type).length
+  const says = data => act(async () => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame().contentWindow, data })))
+  const flushed = kept => says({ cs: 'flushed', id: messages.findLast(message => message.type === 'flush').id, kept })
+  const listen = async () => {
+    frame().contentWindow.postMessage = command => messages.push(command)
+    await says({ cs: 'listening', saves: true })
+    return frame()
+  }
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+  await render()
+  await click('Play', doc.querySelector('[aria-label="More for Comet Drift"]').closest('.cs-gcard'))
+  await until('the selected game opened', frame)
+  const original = await listen()
+  await tab('Games')
+  await menu('Update', other)
+  await tell({ ...success, result: { id: other.id, changed: true } })
+  check('an unrelated update neither saves nor restarts the retained emulator', () => {
+    assert.equal(count('flush'), 0)
+    assert.ok(frame() === original)
+    assert.deepEqual(opens, [id])
+  })
+  await menu('Update')
+  check('the shelf waits for the current save before admitting the update', () => {
+    assert.equal(count('flush'), 1)
+    assert.equal(starts.length, 1)
+  })
+  await flushed(false)
+  check('a failed save resumes the same frame without starting the update', () => {
+    assert.equal(starts.length, 1)
+    assert.equal(count('resume'), 1)
+    assert.ok(frame() === original)
+  })
+  await menu('Update')
+  await flushed(true)
+  await tab('Emulator')
+  check('the original frame stays held across navigation until the job ends', () => {
+    assert.equal(starts.length, 2)
+    assert.equal(count('resume'), 1)
+    assert.ok(frame() === original)
+  })
+  // No gateway event. The background status check must find the successful update.
+  scenario.byMethod['plugin.hermretro.game_jobs'] = () => ({ ok: true, jobs: [{ ...starts.at(-1).job, ...success }] })
+  await act(async () => intervals.find(timer => timer.ms === 2_000).fn())
+  await until('the new save revision loads even for identical ROM bytes and URL', () => frame() && frame() !== original)
+  const updated = await listen()
+  check('the old frame is retired without a second save against the new folder', () => {
+    assert.equal(count('flush'), 2)
+    assert.deepEqual(opens, [id, id])
+  })
+  await tab('Games')
+  await menu('Go back to 0.9.0')
+  await flushed(true)
+  const expect = { baseline: { commit: install.commit, mode: 'game', edited: true }, previous: 'e'.repeat(40), saveWarning: 'restore' }
+  await tell({ state: 'needsChoice', expect })
+  check('a pending rollback choice releases the original game', () => {
+    assert.equal(starts.at(-1).job.kind, 'go_back')
+    assert.equal(count('resume'), 2)
+    assert.ok(frame() === updated)
+  })
+  await click('Keep both', doc.querySelector('.cs-dl-choice'))
+  assert.equal(starts.length, 3)
+  await flushed(true)
+  assert.equal(starts.at(-1).params.choice, 'keep_both')
+  await tell({ ...success, result: { ...success.result, remix: '/games/Edited' } })
+  await until('Go back with Keep both reopens the original library id', () => frame() && frame() !== updated)
+  const restored = await listen()
+  check('the choice rechecks the save and opens the restored version', () => {
+    assert.equal(count('flush'), 4)
+    assert.deepEqual(opens, [id, id, id])
+  })
+  await tab('Discover')
+  await click(game.title)
+  await click('Update', doc.querySelector('.cs-dis-game'))
+  assert.equal(starts.length, 4)
+  await flushed(true)
+  assert.equal(starts.at(-1).params.holder, id)
+  await tell({ state: 'succeeded', result: { id, changed: false } })
+  check('an unchanged release resumes the held game without restarting', () => {
+    assert.equal(count('resume'), 3)
+    assert.ok(frame() === restored)
+  })
+  await tab('Games')
+  await menu('Go back to 0.9.0')
+  await flushed(true)
+  await tell({ state: 'failed', error: { code: 'CHANGED', error: 'The game changed.' } })
+  check('a rejected rollback releases the original frame', () => {
+    assert.equal(count('resume'), 4)
+    assert.ok(frame() === restored)
+  })
+  await tab('Discover')
+  await click(game.title)
+  await click('Update', doc.querySelector('.cs-dis-game'))
+  await flushed(true)
+  await tell(success)
+  await tab('Emulator')
+  await until('the detail update replaces the retained frame', () => frame() && frame() !== restored)
+  check('Discover targets its reviewed holder and refreshes the save', () => {
+    assert.equal(count('flush'), 7)
+    assert.deepEqual(opens, [id, id, id, id])
+  })
+}, { liveQueries: ['player'] })

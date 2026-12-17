@@ -13,10 +13,9 @@ from pathlib import Path
 
 from ... import game
 from ...system import safe_io
-from .. import discover, install_build, install_locks, install_previous, install_source, install_stage, install_updates
+from .. import discover, install_build, install_locks, install_previous, install_source, install_updates
 from ...game import game_card, layout, project, release
-from ...library.gateway import game_workers
-from ...library.gateway import registered_root
+from ...library.gateway import game_workers, registered_root
 from . import install_saves, install_swap
 from .install_steps import CHOICES, InstallError, guard
 from . import install_steps as steps
@@ -81,6 +80,7 @@ def update(
     source=None,
     expect: dict | None = None,
     repair: bool = False,
+    advertised: dict | None = None,
     reviewed_mode: bool = False,
     mode: str | None = None,
     registry=None,
@@ -104,6 +104,7 @@ def update(
     if switching and not (reviewed_mode and commit and source is not None):
         raise InstallError("MODE_DIFFERS", f"This game is installed as {base['mode']}; it updates as it was installed.")
     removing = switching and selected == "game"
+    shelf = source is None and not repair
     if expect is not None:
         _bound(expect, base, choice)
         if expect.get("mode", base["mode"]) != selected:
@@ -117,17 +118,13 @@ def update(
         fetched = None
     if kept is not None and (base["edited"] or removing or source.discover_id):
         return kept
+    if shelf and source.discover_id and not advertised:
+        raise InstallError("SOURCE_MOVED", "Refresh Discover and choose the update again.")
     step("fetching")
     staging = steps.staging(root.parent)
     try:
-        # The same-source install already prepared these bytes before taking the game id lock.
-        # Check the tip again after any wait for that lock, as a standalone update would.
-        reviewed = (
-            steps.reviewed(source, staging, commit, wait=install_stage.WAIT)
-            if fetched is None and expect is not None
-            else None
-        )
-        incoming = fetched or reviewed or steps.fetch(source, staging, commit)
+        # Recheck a same-source install's prepared bytes after waiting for the game id lock.
+        incoming = fetched or steps.fetch_update(source, staging, commit, expect, advertised)
         head, card, at = incoming.commit, incoming.card, incoming.at
         if source.discover_id and (fetched is not None or commit is None):
             guard(lambda: discover.confirm(source, head, card))
@@ -185,19 +182,20 @@ def update(
                 if not source.local:
                     install_updates.observe(root, seen)
                 return steps.done(root, selected, base["commit"], changed=True)
-        if source.discover_id:
-            target.update(guard(lambda: install_saves.review(registry, root, incoming.folder, card)))
-            if expect is not None and expect != {"baseline": base, **target}:
-                raise _changed()
-        if ((base["edited"] or removing) and choice is None) or ("saveWarning" in target and expect is None):
-            return _kept(_ask(root, {"baseline": base, **target}), incoming, at)
-        if repair and head != base["commit"]:
+        ask_edits = (base["edited"] or removing) and choice is None
+        if repair and head != base["commit"] and (source.discover_id or not ask_edits):
             with _current(root, base) as current:
                 selected = _selection(root, registry, current)
                 if selected != {field: base[field] for field in selected}:
                     raise _changed()
                 install_updates.observe(root, seen)
             raise InstallError("MOVED", "This version is no longer at its link. Update it instead.", commit=head)
+        if source.discover_id:
+            target.update(guard(lambda: install_saves.review(registry, root, incoming.folder, card)))
+            if expect is not None and expect != {"baseline": base, **target}:
+                raise _changed()
+        if ask_edits or ("saveWarning" in target and expect is None):
+            return _kept(_ask(root, {"baseline": base, **target}), incoming, at)
         if (
             not repair
             and not switching
@@ -219,10 +217,7 @@ def update(
         taken = steps.Taken(shutil.move if fetched is not None else os.rename)
         report = steps.payload(incoming.folder, staged, selected, move=taken, local=source.local)
         if not report["rom"] and game.play.verified(root) and not reviewed_mode:
-            raise InstallError(
-                "REVIEW_REQUIRED",
-                "The new version has no ROM. Preview it before updating.",
-            )
+            raise InstallError("REVIEW_REQUIRED", "The new version has no ROM. Preview it before updating.")
         steps.finish(staged, source, head, report, selected, allow_build)
         step("installing")
         with _current(root, base), steps.entered(game_workers.hold(root, workers)), game_card.folder_lock(root):
@@ -241,6 +236,10 @@ def update(
                 swapped = guard(lambda: install_swap.replace(root, staged, registry, slot=slot, target=target))
             install_updates.observe(root, seen)
             done = {**steps.done(root, selected, head, changed=True), **swapped}
+    except InstallError as error:
+        if source.discover_id and error.code == "NOT_LISTED":
+            install_updates.observe(root, install_updates.delisted(source))
+        raise
     finally:
         steps.clean(staging)
     return steps.built(done, workers) if allow_build else done

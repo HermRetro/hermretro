@@ -66,8 +66,9 @@ export function useListing(game, card, previous, invalidate) {
 
 // Only read status for an existing release. A reviewed publication and an explicit retry
 // are the only paths that can submit. Ignore replies from a previous account.
-export function useSubmission(game, account, published) {
-  const [state, setState] = useState({})
+export function useSubmission(game, account, published, initial) {
+  const [state, setState] = useState(() => initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {})
+  const fromJob = !!initial
   const sequence = useRef(0)
 
   async function run(action, params) {
@@ -85,10 +86,12 @@ export function useSubmission(game, account, published) {
 
   const refresh = () => run('discoverStatus')
   useEffect(() => {
-    setState({})
-    if (account && published) void refresh()
+    if (!fromJob) {
+      setState({})
+      if (account && published) void refresh()
+    }
     return () => { sequence.current += 1 }
-  }, [game, account, published])
+  }, [game, account, published, fromJob])
 
   return {
     ...state, refresh,

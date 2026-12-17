@@ -37,8 +37,8 @@ function choices(expect) {
   ]
 }
 
-function choiceTitle(expect) {
-  if (expect?.saveWarning) return SAVE_WARNINGS[expect.saveWarning]
+function choiceTitle(expect, game) {
+  if (expect?.saveWarning && game) return `${game.displayTitle || game.title} — ${SAVE_WARNINGS[expect.saveWarning]}`
   if (expect?.removeSource) return 'Go back to Game only and remove source?'
   if (expect?.removeRom) return 'Go back to Source without a ROM?'
   return expect?.mode === 'game' ? 'Replace your source with Game only?' : 'You edited this game'
@@ -82,7 +82,7 @@ export function ChoiceDialog({ ctx, jobs, games }) {
     children: jsxs(DialogContent, {
       className: 'cs-dl-choice',
       children: [
-        jsx(DialogHeader, { children: jsx(DialogTitle, { children: choiceTitle(job?.expect) }) }),
+        jsx(DialogHeader, { children: jsx(DialogTitle, { children: choiceTitle(job?.expect, game) }) }),
         jsx(DialogFooter, {
           children: choices(job?.expect).map(([choice, label]) =>
             jsx(Button, { onClick: () => void choose(choice), size: 'sm', variant: choice === 'keep_mine' ? 'outline' : 'default', children: label }, choice)

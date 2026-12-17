@@ -35,8 +35,12 @@ no redirects or account access. Downloads are size-limited and checked against t
 
 Confirmation uses the usual reviewed install and job id. A `discover:<id>` source follows only approved releases.
 A cached preview or edit decision requires the same approved commit and card, including the ROM and cover digests.
-Updates, including a missing ROM repair, use the catalogue. A listing edit with the same version and ROM leaves
-the installed files and rollback slot alone. Go back works offline from the local verified copy.
+For an available Discover update, Games sends the shelf's `update.advertised` pair (`commit`, `romSha256`)
+as `advertised` on `game_update` and any confirmation. A changed pair requires a fresh selection. A successful
+check without the listing clears the offer. An unavailable or invalid catalogue leaves the last observation intact.
+Reinstall restores a missing ROM from the same release or directs the player to Update if it moved.
+A listing edit with the same version and ROM leaves the installed files and rollback slot alone. Go back works
+offline from the local verified copy.
 
 An existing battery save or a changed or unknown cartridge type or RAM size requires explicit confirmation.
 The choice covers the current save digest as well as the reviewed release. Under the capture lock, the swap
@@ -316,7 +320,8 @@ at most one more copy of the game per game. `shelf.installed_from` shows it as `
 ### The update check (`backend/install/install_updates.py`)
 
 `<library dir>/updates.json`, by game id: `{attemptAt, seen: {canonical, ref, commit, version, at} | null}`, changed
-under `updates.lock`. `start(registry)` (the `game_check_updates` RPC, when the Games page opens and hourly) takes
+under `updates.lock`. Discover observations include `romSha256`. A delisting clears `seen` and retains the
+source and time in `delisted` until a newer observation replaces it. `start(registry)` (the `game_check_updates` RPC, when the Games page opens and hourly) takes
 `updates.batch.lock` without waiting (held: `checking: true`, nothing started) and checks, at most 4 at a time, each
 downloaded game whose `attemptAt` is more than 15 minutes old, writing `attemptAt` as it starts (so a failed check
 counts). A check that fails writes nothing else: an outage changes nothing. A result is kept only while its

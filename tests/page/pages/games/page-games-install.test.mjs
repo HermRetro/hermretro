@@ -322,19 +322,39 @@ await runScenarios([
         assert.ok(comet().querySelector('.cs-split .main').disabled && comet().querySelector('.cs-split .caret').disabled)
         assert.ok(comet().querySelector('.cs-cart').disabled, 'the cartridge does not play')
       })
+      await tell(job({ id: sent('game_update').requestId, state: 'succeeded', step: null }))
+      const advertised = { commit: 'b'.repeat(40), romSha256: 'e'.repeat(64) }
+      const discoverGame = {
+        ...installed({ origin: 'discover:123', update: { available: true, version: '0.0.1', remoteVersion: '0.0.2', advertised } }),
+        displayTitle: 'Comet Drift (2)', card: { description: 'Steer through the stars.' }
+      }
+      scenario.games = answered({ ok: true, games: [discoverGame], unavailable: [], pending: [] })
+      await shelf.rerender()
+      check('a Discover card without a tagline shows its listing description', () => {
+        assert.equal(comet().querySelector('.cs-gtag').textContent, discoverGame.card.description)
+      })
+      await click('Update', await menu())
+      await settle()
       const reviewUpdate = sent('game_update')
-      const saveReview = { baseline: { commit: 'c'.repeat(40), mode: 'game' }, saveWarning: 'compatibility', saveRevision: 'd'.repeat(64) }
+      check('Discover Update sends the commit and ROM seen on the shelf', () => {
+        assert.equal(reviewUpdate.updateId, discoverGame.id)
+        assert.deepEqual(reviewUpdate.advertised, advertised)
+      })
+      const saveReview = { ...advertised, baseline: { commit: 'c'.repeat(40), mode: 'game' }, saveWarning: 'compatibility', saveRevision: 'd'.repeat(64) }
       await tell(job({ id: reviewUpdate.requestId, state: 'needsChoice', step: null, expect: saveReview }))
       await settle()
       check('a save warning requires explicit confirmation even without local edits', () => {
-        assert.match(dialog().textContent, /save may not work/)
+        assert.match(dialog().querySelector('h2').textContent, /Comet Drift \(2\).*save may not work/)
         assert.deepEqual([...dialog().querySelectorAll('button')].map(node => node.textContent), ['Cancel', 'Update anyway'])
       })
+      scenario.games = answered({ ok: true, games: [installed({ update: { available: true, advertised: { commit: 'f'.repeat(40), romSha256: '1'.repeat(64) } } })], unavailable: [], pending: [] })
+      await shelf.rerender()
       await click('Update anyway', dialog())
       await settle()
       const updateJob = sent('game_update')
       assert.equal(updateJob.choice, 'take_theirs')
       assert.deepEqual(updateJob.expect, saveReview)
+      assert.deepEqual(updateJob.advertised, advertised)
       scenario.notices.length = 0
       await tell(job({ id: updateJob.requestId, state: 'failed', step: null, error: { ok: false, code: 'RECOVERY_NEEDED', error: 'The update is in place, but the change could not finish. What it left is kept at /games/.hermretro-installs/recovered/Comet-1.' } }))
       await tell(job({ id: updateJob.requestId, state: 'failed', step: null, error: { ok: false, code: 'RECOVERY_NEEDED', error: 'again' } }))
@@ -357,7 +377,7 @@ await runScenarios([
       await tell(job({ id: goBack.requestId, kind: 'go_back', state: 'needsChoice', step: null, expect: { baseline: { commit: 'c'.repeat(40), mode: 'game' }, previous: 'b'.repeat(40), saveWarning: 'restore' } }))
       await settle()
       check('Go back warns before replacing current progress', () => {
-        assert.match(dialog().textContent, /replace your current save/)
+        assert.match(dialog().querySelector('h2').textContent, /Comet Drift.*replace your current save/)
         assert.ok(button('Go back', dialog()))
       })
       scenario.games = answered({ ok: true, games: [installed({ commit: 'e'.repeat(40) })], unavailable: [], pending: [] })

@@ -9,7 +9,7 @@ from .. import github_setup, publish_github
 from ...game import licence
 from ...library.gateway import jobs
 from ...library.gateway import answered, bad, game_param, game_root, request_id, started
-from . import discover, export_game, publish_game, publish_tools, reviews
+from . import discover, discover_listing, export_game, publish_game, publish_tools, reviews
 
 
 @rpc("game_share")
@@ -40,19 +40,30 @@ def rpc_game_share(params: dict) -> dict:
     if action != "confirm":
         return bad("Review the game before sharing.")
     key = params.get("review")
+    submit = params.get("submit") is True
 
     def admit():
         nonlocal review
         review = reviews.get(key, scope, consume=True)
+        if submit:
+            discover_listing.check_rights(review.options.get("discover") if kind == "publish" else None)
 
     def run(job):
         job.step("checking")
         if kind == "export":
             return export_game.export(root, entry, review.options, scope, review, job)
-        return publish_game.check(root, entry, publish_game.Options(**review.options), scope, review=review, job=job)
+        return publish_game.check(
+            root,
+            entry,
+            publish_game.Options(**review.options),
+            scope,
+            review=review,
+            job=job,
+            submit=discover.submit_published if submit else None,
+        )
 
     review = None
-    return started(request_id(params), {"kind": kind, "game": game, "review": key}, run, admit)
+    return started(request_id(params), {"kind": kind, "game": game, "review": key, "submit": submit}, run, admit)
 
 
 @rpc("game_share_setup")

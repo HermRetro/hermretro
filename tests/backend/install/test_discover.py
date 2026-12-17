@@ -61,6 +61,15 @@ class Discover(Base):
     def call(self, action, **params):
         return install_rpcs.rpc_game_install(mock.Mock(profile_name="hermretro"))({"action": action, **params})
 
+    def update(self, root, **options):
+        if not options.get("repair") and "advertised" not in options:
+            target = options.get("expect") or self.entry
+            options["advertised"] = {
+                "commit": target["commit"],
+                "romSha256": target.get("romSha256", self.entry["rom"]["sha256"]),
+            }
+        return super().update(root, **options)
+
     def preview(self):
         result = self.call("discoverPreview", id="123", sha256=self.entry["rom"]["sha256"])
         self.assertTrue(result["ok"], result)
@@ -164,9 +173,74 @@ class Discover(Base):
         self.assertEqual(rom.read_bytes(), old)
         self.assertEqual(save.read_bytes(), b"saved")
 
+    def test_shelf_update_requires_the_advertised_commit_and_rom(self):
+        root = self.accept(self.preview())
+        self.version("b", 2)
+        install_updates.observe(root, install_updates.look(root))
+        offer = shelf.installed_from(root, summary=True)["update"]["advertised"]
+        self.assertEqual(offer, {"commit": "b" * 40, "romSha256": digest(self.rom)})
+        self.refused("SOURCE_MOVED", lambda: self.update(root, advertised=None))
+        for commit, version in (("c", 2), ("b", 3)):
+            self.version(commit, version)
+            self.open.reset_mock()
+            self.refused("SOURCE_MOVED", lambda: self.update(root, advertised=offer))
+            self.assertEqual(self.open.call_count, 1, "a changed offer must stop before downloading assets")
+        self.assertEqual(release.installed(root)["commit"], "a" * 40)
+        self.assertIsNone(install_previous.shown(root))
+        self.version("b", 2)
+        self.assertTrue(self.update(root, advertised=offer)["changed"])
+
+    def test_save_choice_stays_bound_to_the_shelf_offer(self):
+        root = self.accept(self.preview())
+        self.save(root, b"old")
+        self.version("b", 2)
+        install_updates.observe(root, install_updates.look(root))
+        offer = install_updates.update_info(root)["advertised"]
+        confirm = self.confirm(self.update(root, advertised=offer))
+        for change in ({"commit": "c" * 40}, {"romSha256": "f" * 64}):
+            self.refused("CHANGED", lambda change=change: self.update(root, advertised={**offer, **change}, **confirm))
+        self.refused("SOURCE_MOVED", lambda: self.update(root, advertised=None, **confirm))
+        self.assertTrue(self.update(root, advertised=offer, **confirm)["changed"])
+
+    def test_delisting_clears_the_offer_but_an_outage_preserves_it(self):
+        root = self.accept(self.preview())
+        self.version("b", 2)
+        seen = install_updates.look(root)
+        install_updates.observe(root, seen)
+        broadcast = mock.Mock()
+        self.open.side_effect = OSError("offline")
+        install_updates._check(root, broadcast, False)
+        self.assertTrue(install_updates.update_info(root)["available"])
+        broadcast.assert_not_called()
+        self.open.side_effect = self.read
+        self.listed = []
+        install_updates._check(root, broadcast, False)
+        identity = self.card(root)["id"]
+        broadcast.assert_called_once_with("updates", {"game": identity})
+        self.assertIsNone(install_updates.read()[identity]["seen"])
+        self.assertFalse(install_updates.observe(root, seen))
+        self.assertEqual(
+            install_updates.update_info(root), {"available": False, "version": "1.0.0", "remoteVersion": None}
+        )
+        self.listed = [self.entry]
+        install_updates._check(root, broadcast, False)
+        self.assertTrue(install_updates.update_info(root)["available"])
+
+    def test_repair_of_a_moved_release_offers_update_without_a_save_choice(self):
+        root = self.accept(self.preview())
+        self.save(root, b"old")
+        (root / "build/game.gbc").unlink()
+        self.version("b", 2)
+        self.refused("MOVED", lambda: self.update(root, repair=True))
+        offer = install_updates.update_info(root)["advertised"]
+        self.assertEqual(offer["commit"], "b" * 40)
+        self.assertEqual(self.update(root, advertised=offer)["expect"]["saveWarning"], "layout")
+        self.assertEqual(saves.battery_save(self.registry, game_id(root))[0], b"old")
+
     def test_withdrawn_during_download(self):
         root = self.accept(self.preview())
         self.version("b", 2)
+        install_updates.observe(root, install_updates.look(root))
 
         def withdraw(request, timeout):
             result = self.read(request, timeout)
@@ -176,6 +250,7 @@ class Discover(Base):
 
         self.open.side_effect = withdraw
         self.refused("NOT_LISTED", lambda: self.update(root))
+        self.assertFalse(install_updates.update_info(root)["available"])
         self.assertEqual(release.installed(root)["commit"], "a" * 40)
         self.assertIsNone(install_previous.shown(root))
 

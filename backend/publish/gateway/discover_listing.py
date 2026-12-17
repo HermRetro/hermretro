@@ -35,7 +35,14 @@ def _metadata(draft, changes):
         result[field] = value.strip()
     require(draft.get("genre") in GENRES, "Choose a Discover genre.")
     require(isinstance(changes, str) and len(changes) <= 1000 and changes.isprintable())
-    return {**result, "genre": draft["genre"], "changelog": changes}
+    metadata = {**result, "genre": draft["genre"], "changelog": changes}
+    # JSON escapes a newline as a backslash and "n", hiding a token's leading word boundary.
+    for field, text in metadata.items():
+        for number, line in enumerate(text.splitlines(), 1):
+            findings = publish_scan.line_findings(field, number, line)
+            if findings:
+                raise JobError(findings[0]["code"], findings[0]["message"])
+    return metadata
 
 
 def check_rights(draft):
@@ -140,7 +147,6 @@ def published(account, record):
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise JobError("DISCOVER", "Check the published Discover listing.")
     require(isinstance(data, dict) and data == _metadata(data, data.get("changelog")))
-    require(not any(publish_scan.line_findings(LISTING, 1, text) for text in data.values()))
 
     def asset(path):
         digest = files.get(path)

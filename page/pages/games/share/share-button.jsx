@@ -12,7 +12,6 @@ import { GithubSetup } from './github-setup.jsx'
 
 export function ShareButton({ ctx, game, busy }) {
   const [open, setOpen] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   const opener = useRef(null)
   if (!game || game.install || game.imported) return null
 
@@ -26,8 +25,7 @@ export function ShareButton({ ctx, game, busy }) {
       <Button variant="outline" size="sm" disabled={busy} onClick={show}>
         <Codicon name="link-external" size={13} />Share
       </Button>
-      {open || submitting ? <SharePanel opener={opener} key={game.id} ctx={ctx} game={game}
-        open={open} setOpen={setOpen} setSubmitting={setSubmitting} /> : null}
+      {open ? <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} setOpen={setOpen} /> : null}
     </>
   )
 }
@@ -101,9 +99,9 @@ function ReviewDetails({ files, changed, warnings }) {
   </div>
 }
 
-const steps = { starting: 'Starting…', checking: 'Checking files…', saving: 'Saving…', creating: 'Creating repository…', publishing: 'Publishing…', installing: 'Installing…' }
+const steps = { starting: 'Starting…', checking: 'Checking files…', saving: 'Saving…', creating: 'Creating repository…', publishing: 'Publishing…', submitting: 'Submitting…', installing: 'Installing…' }
 
-function SharePanel({ ctx, game, open, setOpen, opener, setSubmitting }) {
+function SharePanel({ ctx, game, setOpen, opener }) {
   const close = () => setOpen(false)
   const jobs = useJobs(ctx, 'share', [game])
   const started = useStarted(ctx)
@@ -121,7 +119,6 @@ function SharePanel({ ctx, game, open, setOpen, opener, setSubmitting }) {
   const [revision, setRevision] = useState(0)
   const [reviewed, setReviewed] = useState(null)
   const seq = useRef(0)
-  const sent = useRef(null)
   const refresh = () => setRevision(n => n + 1)
   const waiting = Boolean(request && (!job || running(job)))
   const installing = ['installCli', 'installGit'].includes(job?.kind)
@@ -132,19 +129,8 @@ function SharePanel({ ctx, game, open, setOpen, opener, setSubmitting }) {
   const editor = useListing(game, report?.card || game.card, submission.listing, invalidate)
   const listing = account && editor.enabled ? editor.listing : null
 
-  // Keep this panel mounted while a confirmed upload finishes, even if its dialog closes.
-  // Never submit a recovered job, an export, or an unconfirmed review.
-  useEffect(() => {
-    if (!reviewed || !request || job?.state !== 'succeeded' || sent.current === request) return
-    sent.current = request
-    if (job.kind === 'publish' && job.result?.url && !job.result.settled && job.result.ok !== false) {
-      void submission.submit(job.result.commit).finally(() => setSubmitting(false))
-    } else setSubmitting(false)
-  }, [request, job, reviewed])
-
   useEffect(() => {
     if (job?.state === 'failed') {
-      setSubmitting(false)
       setReviewed(null)
       setError(job.error?.error || 'Try again.')
       setRequest(null)
@@ -154,7 +140,6 @@ function SharePanel({ ctx, game, open, setOpen, opener, setSubmitting }) {
       setRequest(null)
       refresh()
     } else if (request && !job && !started?.[request]) {
-      setSubmitting(false)
       setReviewed(null)
       setRequest(null)
       setConfirmed(false)
@@ -245,12 +230,10 @@ function SharePanel({ ctx, game, open, setOpen, opener, setSubmitting }) {
     setBusy(true)
     setError('')
     const setupJob = action !== 'confirm'
-    if (!setupJob && reviewed) setSubmitting(true)
     const reply = await startJob(ctx, setupJob ? RPC_GAME_SHARE_SETUP : RPC_GAME_SHARE,
-      setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review })
+      setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review, ...(reviewed ? { submit: true } : {}) })
     setBusy(false)
     if (reply.error) {
-      setSubmitting(false)
       setReviewed(null)
       setError(reply.error)
       setConfirmed(false)
@@ -311,7 +294,7 @@ function SharePanel({ ctx, game, open, setOpen, opener, setSubmitting }) {
     }
   }
 
-  return <Dialog open={open} onOpenChange={setOpen}><DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay" onCloseAutoFocus={restoreFocus}>
+  return <Dialog open onOpenChange={setOpen}><DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay" onCloseAutoFocus={restoreFocus}>
     <DialogHeader>
       <DialogTitle>Share game</DialogTitle>
       {!result && !publishing ? <>
@@ -319,7 +302,7 @@ function SharePanel({ ctx, game, open, setOpen, opener, setSubmitting }) {
         <span>{github ? 'Publish your files to a public repository using GitHub CLI.' : 'Save your game as a folder or ZIP file without uploading it.'}</span>
       </> : null}
     </DialogHeader>
-    {result ? <ShareResult ctx={ctx} result={result} close={close} submission={reviewed && job?.state === 'succeeded' && result.url ? submission : null} /> : publishing ?
+    {result ? <ShareResult ctx={ctx} result={result} close={close} game={game.id} /> : publishing ?
       <div className="cs-share-result" role="status">
         {steps[job?.step] || 'Connecting…'}
         {job && !installing && ['starting','checking'].includes(job.step) ? <Button variant="outline" onClick={() => void cancel()}>Cancel</Button> : null}

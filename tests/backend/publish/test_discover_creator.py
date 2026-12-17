@@ -114,6 +114,123 @@ class DiscoverPublish(PublishBase):
         self.report["checks"] = [{"status": "failed", "message": "Rebuild."}]
         self.assertEqual(self.review()["blocking"][0]["message"], "Rebuild.")
 
+    def test_multiline_metadata_is_scanned_before_issuing_a_review(self):
+        self.assertTrue(self.review(description="Fly!\nAvoid the meteors.")["ok"])
+        for value, code in [(TOKEN, "SECRET"), ("/home/u/private", "HOME_PATH")]:
+            with self.subTest(code=code):
+                result = self.review(description="Fly!\n" + value)
+                self.assertFalse(result["ok"])
+                self.assertNotIn("review", result)
+                self.assertEqual(result["blocking"][0]["code"], code)
+                self.assertNotIn(value, str(result))
+        self.assertEqual(self.refs(), {})
+
+    def queue(self, checked):
+        queued = []
+
+        def start(_request, intent, run, admit):
+            self.assertTrue(intent["submit"])
+            admit()
+            queued.append(run)
+            return {"ok": True}
+
+        with mock.patch.object(share_rpcs, "started", start):
+            reply = self.rpc(
+                {
+                    **self.params,
+                    "action": "confirm",
+                    "requestId": "review123",
+                    "review": checked["review"],
+                    "submit": True,
+                    "account": "other",
+                    "commit": "f" * 40,
+                    "discover": self.draft,
+                }
+            )
+        self.assertEqual(reply["ok"], bool(queued), reply)
+        return queued
+
+    def test_submission_runs_in_the_confirmed_job_without_a_page_or_second_request(self):
+        plain = self.rpc({**self.params, "action": "review", "changes": "First."})
+        self.assertFalse(self.queue(plain))
+        self.assertEqual(self.refs(), {})
+        checked = self.review()
+        (run,) = self.queue(checked)
+        self.assertFalse(self.queue(checked))
+        self.assertFalse(self.api.writes)
+        result = run(mock.Mock())
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["account"], ACCOUNT["login"])
+        self.assertEqual(result["submission"]["status"], "checking")
+        self.assertEqual(result["commit"], self.api.entry["commit"])
+        self.assertEqual(result["commit"], release.published(self.root)["commit"])
+        self.assertEqual(self.api.writes.count("/pulls"), 1)
+
+    def test_submission_failure_keeps_publication_and_allows_retry_without_another_push(self):
+        (run,) = self.queue(self.review())
+        self.api.tampered = True
+        result = run(mock.Mock())
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["submission"]["ok"])
+        self.assertEqual(result["warning"], result["submission"]["error"])
+        self.assertFalse(self.api.writes)
+        self.api.tampered = False
+        before = self.refs()
+        self.assertEqual(self.creator("Submit", rights=True, commit=result["commit"])["status"], "checking")
+        self.assertEqual(self.refs(), before)
+
+    def interrupted(self):
+        self.upload()
+        self.api.advance = True
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.assertIsNone(self.api.pull)
+        self.assertIsNotNone(self.api.head)
+        return self.api.head
+
+    def test_interrupted_branch_can_advance_from_its_original_upstream_parent(self):
+        previous = self.interrupted()
+        result = self.creator("Submit", rights=True)
+        self.assertEqual(result["status"], "checking", result)
+        self.assertNotEqual(previous, self.api.head)
+        parents = self.api.commits[self.api.head]["parents"]
+        self.assertEqual([p["sha"] for p in parents], [previous, self.api.tip])
+        self.assertEqual(self.api.writes.count("/pulls"), 1)
+
+    def test_interrupted_branch_needs_a_verified_single_listing_before_a_correction(self):
+        previous = self.interrupted()
+        record = self.upload(description="Avoid the meteors!")
+        writes = self.api.writes.copy()
+        self.api.filename = "games/88.json"
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.api.filename = "games/77.json"
+        parent = self.api.commits[previous]["parents"][0]
+        original = parent["sha"]
+        parent["sha"] = "a" * 40
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.assertEqual(self.api.writes, writes)
+        self.assertEqual(self.api.head, previous)
+        parent["sha"] = original
+        self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
+        self.assertEqual(self.api.entry["commit"], record["commit"])
+
+    def test_closed_verdict_and_feedback_apply_only_to_the_reviewed_release(self):
+        self.upload()
+        self.creator("Submit", rights=True)
+        self.api.pull["state"] = "closed"
+        self.api.reviews = [
+            {"user": {"type": "Bot"}, "commit_id": self.api.head, "state": "COMMENT", "body": "Rejected: Old game."}
+        ]
+        self.assertEqual(self.creator("Status")["feedback"], "Rejected: Old game.")
+        new = self.upload(title="New game")
+        for body in ("", discover.WITHDRAWN):
+            self.api.pull["body"] = body
+            answer = self.creator("Status")
+            self.assertEqual(answer["commit"], new["commit"])
+            self.assertEqual(answer["listing"]["title"], "New game")
+            self.assertEqual(answer["status"], "none")
+            self.assertNotIn("number", answer)
+            self.assertNotIn("feedback", answer)
+
     def test_lost_pr_response_reconciles_and_submits_the_exact_published_game(self):
         record = self.upload()
         (self.root / "build/game.gbc").write_bytes(b"unpublished")
@@ -240,7 +357,9 @@ class FakeGitHub:
         self.lose_pull = self.tampered = False
         self.filename = "games/77.json"
         self.commits = {}
-        self.tip = "b" * 40
+        self.advance = False
+        self.base = self.tip = "b" * 40
+        self.tree = "c" * 40
         self.branch = "hermretro/discover-77"
         self.upstream = "repos/HermRetro/discover"
         self.target = "repos/pixel-maker/discover"
@@ -280,21 +399,26 @@ class FakeGitHub:
             }
             return self.fork
         if path == "/git/commits/" + self.tip:
-            return {"sha": self.tip, "tree": {"sha": "c" * 40}}
+            return {"sha": self.tip, "tree": {"sha": self.tree}}
         if path.startswith("/git/ref/heads/"):
             sha = self.tip if repo == self.upstream else self.head
             return {"ref": path.replace("/git/ref/", "refs/"), "object": {"sha": sha}} if sha else None
         if path == "/git/trees":
             self.case.assertEqual(repo, self.target)
-            self.case.assertEqual(body["base_tree"], "c" * 40)
+            self.case.assertEqual(body["base_tree"], self.tree)
             (item,) = body["tree"]
             self.case.assertEqual(item["path"], "games/77.json")
             self.entry = json.loads(item["content"])
-            self.sha = hashlib.sha1(item["content"].encode()).hexdigest()
+            self.sha = hashlib.sha1((self.tree + item["content"]).encode()).hexdigest()
             return {"sha": self.sha}
         if path == "/git/commits":
             sha = f"{len(self.commits) + 1:040x}"
-            self.commits[sha] = {"sha": sha, "tree": {"sha": self.sha}, "message": body["message"]}
+            self.commits[sha] = {
+                "sha": sha,
+                "tree": {"sha": self.sha},
+                "message": body["message"],
+                "parents": [{"sha": parent} for parent in body["parents"]],
+            }
             return self.commits[sha]
         if path.startswith("/git/commits/"):
             return self.commits[path.split("/")[-1]]
@@ -302,6 +426,9 @@ class FakeGitHub:
             self.case.assertEqual(repo, self.target)
             self.case.assertFalse(body.get("force"))
             self.head = body["sha"]
+            if self.advance:
+                self.advance = False
+                self.tip, self.tree = "d" * 40, "e" * 40
             if self.pull and self.pull["state"] == "open":
                 self.pull["head"]["sha"] = self.head
             return {}
@@ -317,6 +444,12 @@ class FakeGitHub:
             if self.lose_pull:
                 raise publish_github.GitHubError("GITHUB_UNAVAILABLE", "Lost response.")
             return self.pull
+        if path.startswith("/compare/"):
+            self.case.assertEqual(path, f"/compare/{self.tip}...{self.head}?per_page=1")
+            return {
+                "merge_base_commit": {"sha": self.base},
+                "files": self.respond(repo, "/files?per_page=2", method, body),
+            }
         if path.endswith("/files?per_page=2"):
             return [
                 {
