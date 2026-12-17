@@ -143,7 +143,7 @@ def _results(root, entry, plan):
     lines.extend([f"ROM SHA-256 `{rom['sha256']}`", ""])
     state = playtest.read(root)
     checks, results = pipeline.assess(
-        tests, state, rom["sha256"], (), first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
+        root, tests, state, rom["sha256"], (), first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
     )
     proof = plan.get("proof", {})
     labels = {"notRun": "not run", "verified": "verified by report"}

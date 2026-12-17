@@ -92,17 +92,17 @@ def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
     plan = plan_checks.read_plan(Path(root))
     if plan is None:
         return None
-    return assess(plan, playtest.read(Path(root)), rom_sha256, shown)[0]
+    return assess(root, plan, playtest.read(Path(root)), rom_sha256, shown)[0]
 
 
-def assess(plan, state, rom_sha256, shown, *, first_build=False, since=0):
+def assess(root, plan, state, rom_sha256, shown, *, first_build=False, since=0):
     """Use the same playtest snapshot for the gate and the replay identity retained by first builds."""
     # A replacement brief invalidates earlier evidence, even when the ROM is identical.
     if since:
         for group, stamp in (("results", "ranAt"), ("verified", "at")):
             state[group] = {key: row for key, row in state[group].items() if (row.get(stamp) or 0) >= since}
     cover = playtest.coverage(plan, state)
-    results = playtest.current(plan, state, rom_sha256)
+    results = playtest.current(root, plan, state, rom_sha256)
     shown = {plan_checks.check_key(identifier) for identifier in shown} | playtest.verified(plan, state, rom_sha256)
     checks: dict = {name: [] for name in ("passed", "sampled", "verified", "failed", "error", "notRun")}
     for identifier in cover["bound"]:
@@ -222,7 +222,7 @@ def after_build(root: Path, arguments: dict, rom_sha256: str | None) -> dict | N
     if why or plan is None or not rom_sha256 or sha256 != rom_sha256:
         return None
     saved = playtest.read(root)
-    results = playtest.current(plan, saved, sha256)
+    results = playtest.current(root, plan, saved, sha256)
     covered = playtest.coverage(plan, saved)
     # The finishable run is bound once, to the whole run that reached the ending: no build asks for it.
     unbound = [

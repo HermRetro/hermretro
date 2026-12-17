@@ -85,18 +85,6 @@ def read(root: Path) -> dict:
     read_state["bindings"] = {
         key: binding for key, binding in read_state["bindings"].items() if binding.get("kind") != "reach"
     }
-    symbol_passes = [
-        key
-        for key, result in read_state["results"].items()
-        if result.get("result") in ("passed", "sampled")
-        and "symbols" in (read_state["bindings"].get(key, {}).get("expect") or {})
-    ]
-    if symbol_passes:
-        build = _symbol_build(root)
-        for key in symbol_passes:
-            result = read_state["results"][key]
-            if (result.get("romSha256"), result.get("noiSha256")) != build:
-                del read_state["results"][key]
     return read_state
 
 
@@ -137,9 +125,11 @@ def coverage(plan: plan_checks.Plan, state: dict) -> dict:
     return {"bound": bound, "stale": stale, "unbound": unbound, "retired": retired}
 
 
-def current(plan: plan_checks.Plan, state: dict, rom_sha256: str | None) -> dict[str, dict]:
+def current(root: Path, plan: plan_checks.Plan, state: dict, rom_sha256: str | None) -> dict[str, dict]:
     """The results that still stand on the ROM ``rom_sha256``, by check key: run on that ROM, for the check's binding
     as it is now and the check's words as they are now."""
+    # Keep obsolete results for replay history and recording retention. Only their verdict expires.
+    symbols = _symbol_build(root) if any(row.get("noiSha256") for row in state["results"].values()) else None
     results = {}
     for key, result in state["results"].items():
         binding = state["bindings"].get(key)
@@ -150,6 +140,11 @@ def current(plan: plan_checks.Plan, state: dict, rom_sha256: str | None) -> dict
             and result.get("revision") == binding.get("revision")
             and result.get("check") == binding.get("check") == definition(plan, key)
             and result.get("result") in RESULTS
+            and (
+                "symbols" not in binding.get("expect", {})
+                or result["result"] == "error"
+                or (rom_sha256, result.get("noiSha256")) == symbols
+            )
         ):
             results[key] = result
     return results

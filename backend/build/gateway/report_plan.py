@@ -92,7 +92,7 @@ def playtest_problems(root: Path, checks: list[dict]) -> tuple[list[str], list[s
         return [], []
     _rom, sha256, _why = finish_run.current_rom(Path(root))
     state = playtest.read(root)
-    results = playtest.current(plan, state, sha256)
+    results = playtest.current(root, plan, state, sha256)
     bound = {plan_checks.check_key(identifier) for identifier in playtest.coverage(plan, state)["bound"]}
     problems, warnings, unplayed, sampled = [], [], [], []
     for check in checks:

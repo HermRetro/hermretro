@@ -216,7 +216,11 @@ def _unbind(root: str, args: dict) -> str:
     plan = plan_checks.read_plan(Path(root))
     check = args.get("check")
     key = plan_checks.check_key(check.strip()) if isinstance(check, str) else None
-    known = playtest.current(plan, playtest.read(Path(root)), finish_run.current_rom(Path(root))[1]) if plan else {}
+    known = (
+        playtest.current(Path(root), plan, playtest.read(Path(root)), finish_run.current_rom(Path(root))[1])
+        if plan
+        else {}
+    )
     lost = (known.get(key) or {}).get("result")
     removed = playtest.unbind(Path(root), check)
     cover = playtest.coverage(plan, playtest.read(Path(root))) if plan else {}

@@ -133,7 +133,7 @@ def _proof(bound, coverage, *, preparing=False, shown=()):
         raise StageError("COVERAGE", "Add the required checks to docs/game/TEST-PLAN.md.")
     state = playtest.read(root)
     checks, results = pipeline.assess(
-        tests, state, stamp["rom"], shown, first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
+        root, tests, state, stamp["rom"], shown, first_build=True, since=int(plan.get("revisedAt", 0) * 1000)
     )
     # A first build needs a current replay even if a prior report has evidence.
     bound_checks = {plan_checks.check_key(key) for key in playtest.coverage(tests, state)["bound"]}
