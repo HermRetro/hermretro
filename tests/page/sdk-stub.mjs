@@ -204,8 +204,8 @@ export const SIDEBAR_NAV_AREA = 'sidebar.nav'
 export const ListRow = props => jsxs('div', { 'data-row': '', children: [jsx('span', { children: props.title }), props.action ?? null] })
 export const Dialog = props => (props.open ? jsx('div', { role: 'dialog', children: props.children }) : null)
 export const DialogContent = props => jsx('div', { className: props.className, children: props.children })
-export const DialogHeader = el('div')
-export const DialogTitle = el('h2')
+export const DialogHeader = props => jsx('div', props)
+export const DialogTitle = props => jsx('h2', props)
 export const DialogFooter = props => jsx('div', { className: props.className, children: props.children })
 export const Input = ({ key: _key, ...props }) => jsx('input', props)
 export const SegmentedControl = props =>
