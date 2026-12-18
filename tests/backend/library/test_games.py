@@ -420,12 +420,22 @@ class GamesRpc(unittest.TestCase):
         self.assertEqual(entry["chat"], {"conversationId": "conv", "sessionId": "run-1", "profile": self.identity})
         self.assertEqual(entry["presented"]["note"], "Try the double jump")
         self.assertAlmostEqual(entry["presented"]["t"], studio["presentedAt"], places=3)
+        [summary] = library_rpcs.rpc_games(self.ctx)({"summary": True})["games"]
+        self.assertEqual(summary["presentedAt"], studio["presentedAt"])
         [shown] = library_rpcs.rpc_presentations(self.ctx)({"since": time.time() - 60})["presentations"]
         self.assertEqual(
             (shown["gameId"], shown["note"], shown["sessionId"], shown["conversationId"]),
             (identifier, "Try the double jump", "run-1", "conv"),
         )
         self.assertEqual((shown["profile"], shown["thisProfile"], shown["title"]), ("studio", True, "Space Game"))
+
+    def test_a_rebuild_retires_the_shelf_presentation_even_with_identical_bytes(self):
+        root = make_project(self.base)
+        self.own(root)
+        delivered = self.present()["studio"]
+        record_build(root, t=delivered["presentedAt"] + 1)
+        [summary] = library_rpcs.rpc_games(self.ctx)({"summary": True})["games"]
+        self.assertNotIn("presentedAt", summary)
 
     def test_build_it_keeps_its_list_through_previews_until_the_first_handover(self):
         root = make_project(self.base)
@@ -447,8 +457,11 @@ class GamesRpc(unittest.TestCase):
         shown = self.present(preview)
         self.assertTrue(shown["ok"], shown)
         self.assertNotIn("unfinished", shown, "the playable copy passed all automatic checks")
+        self.assertTrue(shown["studio"]["preview"])
         self.assertIn("FIRST-BUILD.md", context())
-        self.assertTrue(self.present()["ok"])
+        delivered = self.present()
+        self.assertTrue(delivered["ok"])
+        self.assertNotIn("preview", delivered["studio"])
         self.assertNotIn("FIRST-BUILD.md", context())
         scene.write_text('{"changed": "again"}')
         self.assertIn("unfinished", self.present(preview))

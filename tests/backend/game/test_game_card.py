@@ -274,7 +274,7 @@ class ToolsAndPresent(unittest.TestCase):
         for patch in self.patches:
             patch.start()
         self.root = make_project(self.base, card=False)
-        # This chat's game, built as it stands: present then waits only for the card.
+        # This chat's game, built as it stands, with no card yet.
         entry = record_build(self.root)
         hermes_host.registry().bind(entry["id"], "conv", hermes_host.profile_identity())
 
@@ -295,22 +295,39 @@ class ToolsAndPresent(unittest.TestCase):
             library_tools.present_game_handler({"project": str(self.root)}, conversation_id="conv", session_id="run-1")
         )
 
-    def test_present_refuses_until_the_card_is_finished_then_shows_the_game(self):
-        refused = self.present()
-        self.assertEqual(refused["code"], "GAME_INFO_INCOMPLETE")
-        self.assertEqual(refused["missing"], ["tagline", "description", "genres", "cover"])
-        self.assertIn("chromatic_game_info", refused["nextStep"])
+    def test_failed_rebuild_cannot_present_an_incomplete_card_game(self):
+        record_build(self.root, ok=False, error="compile failed")
+        self.assertEqual(self.present()["code"], "BUILD_FIRST")
+        self.assertNotIn("presented", hermes_host.registry().entry_for(str(self.root)))
+
+    def test_benchmark_still_requires_the_complete_card(self):
+        with mock.patch.object(library_tools.runs, "session_of", return_value="run"):
+            self.assertEqual(self.present()["code"], "GAME_INFO_INCOMPLETE")
+
+    def test_local_delivery_with_a_starter_card_then_a_revision_with_art(self):
+        first = self.present()
+        self.assertTrue(first["ok"], first)
+        self.assertTrue(first["studio"]["buildConversation"])
+        self.assertNotIn("unfinished", first)
+        self.assertEqual(first["missing"], ["tagline", "description", "genres", "cover"])
+        self.assertIn("chromatic_game_info", first["nextStep"])
+        self.assertFalse((self.root / "cover.png").exists())
         self.assertTrue((self.root / "game.json").is_file(), "the starter card exists for the agent to fill")
         status = self.info({})
         self.assertFalse(status["complete"])
-        self.assertIn("pixel-art cover", status["nextStep"])
+        self.assertIn("chromatic_present_game", status["nextStep"])
         cover = self.base / "drawn.png"
         cover.write_bytes(COVER)
         filled = self.info({**GOOD, "cover": str(cover)})
         self.assertTrue(filled["complete"], filled)
         self.assertIn("chromatic_present_game", filled["nextStep"])
+        record_build(self.root)
         shown = self.present()
         self.assertTrue(shown["ok"], shown)
+        self.assertNotIn("missing", shown)
+        self.assertEqual(shown["studio"]["gameId"], first["studio"]["gameId"])
+        self.assertGreater(shown["studio"]["presentedAt"], first["studio"]["presentedAt"])
+        self.assertEqual((self.root / "cover.png").read_bytes(), COVER)
         self.assertNotIn("organization", shown)
         (self.root / "art" / "imports").mkdir(parents=True)
         (self.root / "art" / "imports" / "hero.png").write_bytes(COVER)
@@ -327,8 +344,9 @@ class ToolsAndPresent(unittest.TestCase):
         self.assertIn("unchanged copy of assets/backgrounds/field.png", answer["error"])
         (self.root / "cover.png").write_bytes(COVER)  # copied by hand instead
         self.info(GOOD)
-        refused = self.present()
-        self.assertEqual((refused["code"], refused["missing"]), ("GAME_INFO_INCOMPLETE", ["cover"]))
+        shown = self.present()
+        self.assertTrue(shown["ok"], shown)
+        self.assertEqual(shown["missing"], ["cover"])
 
     def test_an_invalid_field_changes_nothing_and_says_why(self):
         self.info({})  # writes the starter card, so the next call has bytes to leave alone
@@ -344,9 +362,10 @@ class ToolsAndPresent(unittest.TestCase):
         cover.write_bytes(COVER)
         self.assertTrue(self.info({**GOOD, "cover": str(cover)})["complete"])
         (self.root / "cover.png").write_bytes(encode_png(160, 144, lambda x, y: (x, y, 0, 255)))
-        refused = self.present()
-        self.assertEqual((refused["code"], refused["missing"]), ("GAME_INFO_INCOMPLETE", ["cover"]))
-        self.assertIn("colours", refused["problems"][0])
+        shown = self.present()
+        self.assertTrue(shown["ok"], shown)
+        self.assertEqual(shown["missing"], ["cover"])
+        self.assertIn("colours", shown["problems"][0])
 
     def test_the_users_categories_reach_the_card_through_the_tool(self):
         self.assertEqual(self.info({"genresFromUser": True})["code"], "INVALID_ARGUMENTS")

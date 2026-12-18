@@ -31,7 +31,7 @@ function engineError(parsed, content) {
 
 // Argument keys worth keeping on a step (labels, details, image paths). Bulky ones (file bodies, code,
 // patches) are dropped: a long conversation holds hundreds of steps.
-const STEP_ARG_KEYS = ['name', 'file_path', 'path', 'command', 'image_url', 'assetPath', 'outputPath', 'sourcePath', 'kind', 'query', 'url', 'question', 'questions', 'goal', 'sceneId', 'note', 'action']
+const STEP_ARG_KEYS = ['name', 'file_path', 'path', 'command', 'image_url', 'assetPath', 'outputPath', 'sourcePath', 'kind', 'query', 'url', 'question', 'questions', 'goal', 'sceneId', 'note', 'action', 'unfinished']
 const MAX_TASKS = 16
 
 export function stepArgs(args) {
@@ -87,6 +87,9 @@ export function stepInfo(name, result, exactCall = true) {
     buildRef,
     images: /(?:^|_)emulator_/.test(String(name)) ? images : images.slice(0, 8),
     note: presented ? text(parsed.studio?.note) : null,
+    ...(presented && !parsed.studio?.preview && Number.isFinite(parsed.studio?.presentedAt)
+      ? { delivery: { gameId: parsed.studio.gameId, at: parsed.studio.presentedAt } }
+      : {}),
     unfinished: presented ? normalizeUnfinished(parsed.unfinished?.request, parsed.unfinished?.notVerified, parsed.unfinished?.notCurrent) : null,
     report,
     reportedAt: report && Number.isFinite(parsed.reportedAt) && parsed.reportedAt > 0 ? parsed.reportedAt : null,

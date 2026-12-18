@@ -23,7 +23,7 @@ For another skill, use its own name and relative path.
   Use the [recoverable grid](references/prompting-recoverable-grids.md) only after [checking capabilities](references/workflow.md#check-for-image-generation).
 - **Animation**. Keep the approved still. Author frames natively with [animation guidance](references/prompting-grid-animation.md).
 - **Colour title, ending, still or cover**. Use [paint and reduce](references/painted-art.md) if generation is
-  available, otherwise native pixels. Compose original cover art for new games.
+  available, otherwise native pixels. Compose original cover art for new games when artwork is in scope.
 - **Existing file**. Preserve layers and exact pixels where required. See [interchange](references/authoring-and-interchange.md).
 
 ## Check for image generation

@@ -9,6 +9,7 @@ from datetime import datetime, UTC
 from unittest import mock
 
 from backend.game import file_sha256, release
+from backend.hermes import host as hermes_host
 from backend.publish import publish_github
 from backend.publish.gateway import discover, discover_fork, discover_listing, share_rpcs
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
@@ -180,6 +181,16 @@ class DiscoverPublish(PublishBase):
         self.assertFalse(self.review()["ok"])
         old = dict(record, files={**record["files"], "cover.png": hashlib.sha256(original).hexdigest()})
         self.assertTrue(discover_listing.changed(old, [{"path": k, "sha256": v} for k, v in record["files"].items()]))
+
+    def test_local_thumbnail_cannot_replace_a_discover_cover(self):
+        cover = self.root / "cover.png"
+        hermes_host.registry().save_thumb(self.game_id, cover.read_bytes())
+        cover.unlink()
+        self.rebuild()
+        answer = self.review()
+        self.assertNotIn("review", answer)
+        self.assertIn("CARD", [item["code"] for item in answer["blocking"]])
+        self.assertFalse(self.api.writes)
 
     def test_ambiguous_or_damaged_cover_cannot_be_published(self):
         path = self.root / "cover.png"

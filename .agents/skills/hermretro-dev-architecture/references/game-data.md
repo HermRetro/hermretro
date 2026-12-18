@@ -163,7 +163,7 @@ built game as changed. Unknown keys are kept (later fields need no migration).
   for a GB Studio game with the source, `UNUSED_ASSET` (an asset whose `.gbsres` ID no file under `project/`,
   `plugins/` or the `.gbsproj` names).
 
-- **Required to present:** title (1–60), tagline (8–90), description (40–400), 1–3 genres from `Action, Adventure,
+- **Required for a complete card and publication:** title (1–60), tagline (8–90), description (40–400), 1–3 genres from `Action, Adventure,
   Arcade, Beat 'em up, Board game, Card game, Educational, Endless runner, Exploration, Farming, Fighting, Fishing,
   Horror, Maze, Metroidvania, Mystery, Party, Pinball, Platformer, Puzzle, Quiz, Racing, Rhythm, Roguelike,
   Role-playing, Sandbox, Shoot 'em up, Shooter, Simulation, Sports, Stealth, Story, Strategy, Survival, Tactics, Tower
@@ -210,7 +210,7 @@ One entry of the `games` RPC's `games[]` (`describe` in `backend/library/shelf.p
 | install | `shelf.installed_from()`: for a game installed from a link, `source` (its canonical repository and folder), `url`, `ref` (its branch), `commit` (installed), `mode` (`game` or `game+source`), `rom` (the ROM the install checked, relative; a game alone's `rom` above is that file), `installedAt` (seconds), `edited` (its files changed since), `update` (`{ available, version, remoteVersion }` from the update check's cache, null when it cannot be read), `previous` (`{ version, commit, mode, playable }` of the version Go back restores, or null) and `repair` (its checked ROM is missing: Reinstall); null for a game made here. On disk, `.hermretro/install.json`: [Installing a game from a link](../../../../backend/install/README.md#installing-a-game-from-a-link) |
 | version | The card's `gameVersion` (`1.2.3`), or null |
 | job | The game's running change (else its newest) this gateway knows: a `JOB` ([Downloaded games](installed-games.md#downloaded-games)), or null |
-| card | `game_card.public()` (`backend/game/game_card.py`), or null without `game.json`: `title`, `tagline`, `description`, `about` (text or null), `genres`, `tags` (lists of text), `controls` (`{ button: what it does }`, `{}` when none), `license` (one of `licence.LICENSES`, or null when the card names none or not one of those), `complete`, `missing` (the fields still needed to present), `hasCover`, `coverForBuild` (the ROM sha the cover was set for, or null) |
+| card | `game_card.public()` (`backend/game/game_card.py`), or null without `game.json`: `title`, `tagline`, `description`, `about` (text or null), `genres`, `tags` (lists of text), `controls` (`{ button: what it does }`, `{}` when none), `license` (one of `licence.LICENSES`, or null when the card names none or not one of those), `complete`, `missing` (the fields still needed for publication), `hasCover`, `coverForBuild` (the ROM sha the cover was set for, or null) |
 | chat | `{ sessionId, title, conversationId, profile, thisProfile }` of the chat working on it (the last to select it), or null |
 | session | The Build conversation bound to it: `{ storedId, createdAt, thisProfile, profileName, exists }`, or null |
 | stages | A Plan first game's planning session (`plan_stages.public`): `{ all, approved, shown, questions, building }`, `all` the seven stage names in order (`brief`, `style`, `art`, `title`, `cover`, `level`, `levels`), `shown` the stage the agent last handed over or null, `questions` the ones the agent asked and the user has not answered, `building` true once every stage is approved; null for a game without a session and once the session has closed |

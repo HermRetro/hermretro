@@ -175,6 +175,11 @@ def describe(
         artwork = image_version(root, thumb_path, has_card=bool(game_card.load(root)))
         card = game_card.public(root, cover_candidate=artwork.cover)
         image = {"imageVersion": artwork.version, "cover": artwork.cover}
+        # Build can match a saved presentation to its own tool result even after a restart.
+        shown = entry.get("presented")
+        presented_at = project.timestamp(shown.get("t"), None) if isinstance(shown, dict) else None
+        if presented_at is not None and presented_at >= project.timestamp(last.get("t")):
+            image["presentedAt"] = presented_at
         if card:
             card = {
                 key: card[key]

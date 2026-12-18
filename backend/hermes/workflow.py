@@ -51,7 +51,7 @@ BUILD_BOUND = (
 )
 EDIT_GAME = (
     "Mode: Build It. Discuss ideas freely. Change only what was requested. "
-    "Leave the cover and original scope alone unless asked."
+    "Preserve existing cover art and the original scope unless asked."
 )
 
 PLAN_START = (

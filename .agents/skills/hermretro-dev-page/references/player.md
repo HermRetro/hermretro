@@ -9,7 +9,7 @@ when the agent is ready to present the game after making it, never for the whole
 
 - **Agent tool `chromatic_present_game`** (plugin-owned, toolset `chromatic`, registered next to
   `chromatic_studio_device_cli`; not an engine tool, not in the pinned manifest). Params
-  `{note?: string ≤300, project?: absolute folder}`. The project is `project` when given (in a game's Build
+  `{note?: string ≤300, unfinished?: string, project?: absolute folder}`. The project is `project` when given (in a game's Build
   conversation only that game: else `ONE_GAME_PER_CONVERSATION`; a library game from any chat but its own
   conversation: `GAME_CHAT_ONLY`), else the game whose Build conversation this
   is, else the chat's lane selection (broker `activity` op, memory only, never starts the broker), else the
@@ -28,7 +28,7 @@ when the agent is ready to present the game after making it, never for the whole
   files, unless a newer build of those sources made another ROM, which the export then plays; a failed build after it also counts as stale); otherwise `{ok:false, code:"BUILD_FIRST", error,
   nextStep}`, the next step saying whether to build again or only to remake the copy with `chromatic_web_preview`. On success it records the presentation in the games registry
   (`games[id].chat`, `games[id].presented = {t, note}`, and the bounded `presentations` list) and returns
-  `{ok:true, studio:{gameId, playerUrl, title, note, presentedAt}, message:"Shown to the user beside the chat."}`.
+  `{ok:true, studio:{gameId, playerUrl, title, note, presentedAt, preview?}, message:"Shown to the user beside the chat."}`.
   It never calls an engine tool or a device; the approval hook lets it through; a delegated subagent is
   refused (`PARENT_ONLY`).
 - **Trigger.** `register()` subscribes with `ctx.onEvent` (fallback `host.onEvent`) to the gateway event
@@ -138,12 +138,17 @@ Desktop sends `summary: true` to `games` and `game_build_status`. Games adds `ca
 Later native catalog rows can have `state: unchecked` with null `rom`, `web` and `flash`, and `webExport: false`.
 Play and Install check the selected build. Build requests the regular summary. A visible cartridge or Build Play
 card that needs artwork resolves its `imageVersion` through `game_image`.
-The Emulator uses the picked game's image version to decide whether to save a title screen. The full install
+Build and the Emulator resolve the selected game's image version before saving a title screen. The full install
 details remain available on request.
 
 ### `game_thumb` → store a title screen
 Params `{ "id": "…", "png": "data:image/png;base64,…" }` (≤ 64 KB). Saves `state_dir/thumbs/<id>.png`; `games` returns it from then on. Result `{ "ok": true }`.
-The Studio captures from the current Emulator frame after it loads and reports that it is playing. A hidden or paused frame waits until it is visible and playing again, and a new frame gets its own capture attempts.
+Studio captures from the current player frame after it loads and reports that it is playing.
+Build requires a ready game matching the live ROM and build identity. Its turn must have a successful
+presentation matching the shelf's game ID and `presentedAt` and the most recent event when available.
+The summary omits that time after a newer build. A status read, missing tool history, unfinished report
+or requested preview cannot supply a frame. A rejected cover with no fallback can use a frame once the image read succeeds.
+This local thumbnail never supplies a publishing cover. A hidden or paused frame waits until it is visible and playing again, and a new frame gets its own capture attempts.
 
 ### `player` → open the real player for a game
 Params `{ "id": "…" }`. Result `{ "url": "http://127.0.0.1:<port>/<token>/<id>/index.html", "romSha256": "…", "title": "…", "skins": [{ "id", "name", "swatch" }], "skin": "…" }` (`skins`: bundled and personal skins for the inline player's finish menu; `<hermretro home>/skins/<id>/` takes precedence over the same bundled ID; `skin`: the one a player starts in) or `{ "error": "…" }` (no web export → message telling the user to build it from chat).

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { buildView, playable, playerUrl, presentation } from './build-player-fixture.mjs'
-import { frogJumpMessages, frogPost, lamplight, resumeConversation } from '../../../frog-post-fixture.mjs'
+import { frogJumpMessages, frogPost, lamplight, resumeConversation, toolCall } from '../../../frog-post-fixture.mjs'
 import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
@@ -83,9 +83,23 @@ await runScenarios([
           build.assertClosed()
         })
 
+        // A real shelf read can bind the project before its first build is playable.
+        const unbuilt = { ...newGame, state: 'unbuilt', webExport: false, web: null }
+        scenario.games = answered({ games: [unbuilt, otherGame], pending: [], device })
+        await view.rerender()
+        const refreshes = () => scenario.invalidated.filter(key => key?.[1] === 'games').length
+        const before = refreshes()
         cursorAvailable = true
         await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { turn_id: 'first-turn', text: 'Lamplight is ready.' } }) })
         await settle()
+        check(named('a presentation requests the finished build once without waiting for a poll'), () => {
+          build.assertClosed()
+          assert.equal(refreshes(), before + 1)
+        })
+        scenario.games = answered({ games: [newGame, otherGame], pending: [], device })
+        await view.rerender()
+        await settle()
+        assert.equal(refreshes(), before + 1)
         check(historyOnly ? 'New Game recovers its own first presentation after the cursor fails' : 'the pending presentation opens exactly Lamplight once its turn completes', () => {
           build.assertSelected(newGame.id, newGame.title)
           build.assertBusy(false)
@@ -106,7 +120,9 @@ await runScenarios([
         scenario.byMethod['session.create'] = info => ({ info, session_id: runtime, stored_session_id: stored, messages: [] })
         scenario.byMethod['plugin.hermretro.build'] = { ok: true }
         scenario.byMethod['prompt.submit'] = () => {
-          emit(presentation(game, runtime, 102))
+          const event = presentation(game, runtime, 102)
+          event.payload.result.missing = ['cover']
+          emit(event)
           return { ok: true }
         }
         const view = await mount(page)
@@ -798,6 +814,125 @@ await runScenarios([
       await api.close()
     }
   },
+  ...['thumbnail', 'preview-built', 'preview-existing', 'preview-passed', 'preview-result', 'preview-status', 'recovered-preview', 'no-history', 'no-build'].map(mode => ({
+    name: `page-build-player-${mode}`,
+    body: async ({ act, answered, buildScenario, check, ctx, dom, emit, mount, page, scenario, settle }) => {
+      const game = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1' }, session: { storedId: 'st-old' }, presentedAt: 101 })
+      const shelf = fields => answered({ games: [{ ...game, imageVersion: null, ...fields }] })
+      buildScenario({ selected: game.id })
+      const compile = !['preview-existing', 'preview-result'].includes(mode)
+      const unfinished = { request: 'Show me now', notVerified: ['T1 has no result on this ROM.'] }
+      const shown = { ok: true, studio: { gameId: game.id, note: null, presentedAt: 101 } }
+      const args = mode.startsWith('preview-') && mode !== 'preview-result' ? { unfinished: unfinished.request } : {}
+      if (mode === 'preview-result') shown.studio.preview = true
+      if (mode === 'preview-built' || mode === 'preview-existing') shown.unfinished = unfinished
+      const delivery = () => [
+        { role: 'user', content: args.unfinished ?? 'Show the game', timestamp: 1000 },
+        { role: 'assistant', content: '', timestamp: 1001, tool_calls: [
+          ...(compile ? [toolCall('b', 'chromatic_rom_build')] : []), toolCall('p', 'chromatic_present_game', args)
+        ] },
+        ...(compile ? [{ role: 'tool', tool_call_id: 'b', content: JSON.stringify({ ok: true }), timestamp: 1010 }] : []),
+        { role: 'tool', tool_call_id: 'p', content: JSON.stringify(shown), timestamp: 1011 },
+        { role: 'assistant', content: 'Here it is.', timestamp: 1012 }
+      ]
+      const histories = {
+        'preview-status': () => [
+          ...delivery(),
+          { role: 'user', content: 'Check browser status', timestamp: 1020 },
+          { role: 'assistant', content: '', timestamp: 1021, tool_calls: [toolCall('s', 'chromatic_web_preview', { action: 'status' })] },
+          { role: 'tool', tool_call_id: 's', content: JSON.stringify({ ok: true }), timestamp: 1022 },
+          { role: 'assistant', content: 'Ready.', timestamp: 1023 }
+        ],
+        'no-history': () => [],
+        'no-build': () => [{ role: 'user', content: 'What are the controls?' }, { role: 'assistant', content: 'D-pad.' }]
+      }
+      scenario.byMethod['session.resume'] = resumeConversation(histories[mode] ?? delivery)
+      if (mode === 'recovered-preview') {
+        scenario.byMethod['plugin.hermretro.presentations'] = params => params.cursorOnly
+          ? { ok: true, now: 101, presentations: [] }
+          : { ok: true, now: 103, presentations: [{ gameId: game.id, t: 102, buildConversation: true }] }
+      }
+      scenario.games = shelf(mode === 'thumbnail' ? { imageVersion: 'existing-cover' } : {})
+      scenario.player = answered({ url: playerUrl(game.id), romSha256: 'w1' })
+      const writes = []
+      scenario.byMethod['plugin.hermretro.game_thumb'] = params => { writes.push(params); return { ok: true } }
+      const captures = new Set()
+      Object.defineProperty(dom.window.document, 'hidden', { configurable: true, value: false })
+      const schedule = ctx.setTimeout
+      ctx.setTimeout = (fn, ms) => {
+        if (ms !== 3_000) return schedule(fn, ms)
+        captures.add(fn)
+        return () => captures.delete(fn)
+      }
+      const view = await mount(page)
+      await settle(100)
+      if (mode === 'recovered-preview') {
+        // No progress events. The shelf and the last recorded step still describe an earlier delivery.
+        await act(async () => { emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Preview.' } }) })
+        await settle(800)
+        buildView(view.node, act, scenario).assertPlaying(game)
+      } else {
+        await buildView(view.node, act, scenario).play()
+      }
+      await settle()
+      const frame = view.node.querySelector('.cs-ip iframe')
+      globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+      const message = data => act(async () => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame.contentWindow, data })))
+      await act(async () => frame.dispatchEvent(new dom.window.Event('load')))
+      await message({ cs: 'state', ready: true, paused: false })
+      if (mode !== 'thumbnail') {
+        check(`${mode} cannot supply the permanent thumbnail`, () => assert.equal(captures.size, 0))
+        if (mode === 'preview-passed') {
+          check('passing automatic checks leaves the preview free of warnings', () => {
+            assert.ok(view.node.querySelector('.cs-b-bc'))
+            assert.ok(!view.node.querySelector('.cs-b-bc-unfinished'))
+          })
+        }
+        await view.close()
+        return
+      }
+      check('inline capture waits for the existing artwork lookup', () => assert.equal(captures.size, 0))
+      scenario.gameImage = { isError: true, error: new Error('Read failed') }
+      await view.rerender()
+      check('a failed lookup does not count as missing artwork', () => assert.equal(captures.size, 0))
+      scenario.gameImage = answered({ ok: true, thumb: 'saved', cover: true })
+      await view.rerender()
+      check('an existing shelf image prevents inline capture', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({ imageVersion: 'rejected-cover' })
+      scenario.gameImage = answered({ ok: true, thumb: null, cover: false })
+      await view.rerender()
+      check('a rejected cover with no fallback permits capture', () => assert.equal(captures.size, 1))
+      scenario.games = shelf({ imageVersion: undefined })
+      await view.rerender()
+      check('an unknown artwork version cannot claim a frame', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({})
+      await view.rerender()
+      check('a playing build without artwork schedules one frame', () => assert.equal(captures.size, 1))
+      scenario.games = shelf({ presentedAt: 102 })
+      await view.rerender()
+      check('a newer presentation on the shelf cancels a capture for the same ROM', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({})
+      await view.rerender()
+      assert.equal(captures.size, 1)
+      scenario.games = shelf({ state: 'changed' })
+      await view.rerender()
+      check('a stale build cancels the pending capture', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({})
+      await view.rerender()
+      const png = 'data:image/png;base64,AAAA'
+      globalThis.Image = class {
+        set src(value) { queueMicrotask(() => value ? this.onload() : this.onerror()) }
+      }
+      dom.window.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {}, getImageData: () => ({ data: [0, 0, 0, 255, 1, 0, 0, 255] }) })
+      dom.window.HTMLCanvasElement.prototype.toDataURL = () => png
+      let snap
+      frame.contentWindow.postMessage = command => { if (command.type === 'snap') snap = command.id }
+      await act(async () => { [...captures][0]() })
+      await message({ cs: 'snap', id: snap, url: png })
+      check('inline play saves a local thumbnail for this game', () => assert.deepEqual(writes, [{ id: game.id, png }]))
+      await view.close()
+    }
+  })),
   {
     name: 'page-build-player-saves',
     body: async ({ act, answered, buildScenario, check, currentTab, dom, frameAnswersWait, mount, page, scenario, settle, tab }) => {
