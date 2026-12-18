@@ -92,6 +92,18 @@ class StudioProfile(StudioFixture):
         with self.assertRaises(ValueError):
             sp.studio_dir()
 
+    def test_linked_studio_is_a_conflict_through_the_real_lookup_and_both_rpcs(self):
+        self.profile_api()
+        self.target.symlink_to(self.home)
+        ctx = SimpleNamespace(profile_name="work")
+        with unittest.mock.patch.object(rpcs.host, "profile_home", return_value=self.home):
+            self.assertTrue(sp.describe(self.home)["studio"]["conflict"])
+            self.assertEqual(rpcs.rpc_first_run(ctx)({})["profile_state"], "conflict")
+            for create in (False, True):
+                self.assertEqual(rpcs.rpc_studio_profile(ctx)({"create": create})["code"], "NAME_TAKEN")
+        self.assertFalse((self.home / "plugins/hermretro").exists())
+        self.assertEqual(self.commands, [])
+
     def test_the_page_is_told_which_profile_installed_the_copy_it_runs(self):
         self.profile_api()
         root = self.base

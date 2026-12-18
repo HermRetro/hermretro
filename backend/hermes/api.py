@@ -123,7 +123,7 @@ def scratch_dir() -> Path | None:
         return None
 
 
-def profile_dir(name: str) -> Path:
+def profile_dir(name: str, *, inspect_leaf: bool = False) -> Path:
     """Resolve only canonical disk IDs. Keep the lexical profiles/ parent for Hermes commands."""
     from hermes_constants import PROFILE_ID_RE, get_default_hermes_root, named_profile_home
 
@@ -133,7 +133,8 @@ def profile_dir(name: str) -> Path:
     if name == "default":
         return root
     home = root / "profiles" / name
-    if named_profile_home(home) != home or home.is_symlink():
+    # Setup inspects the directory entry itself to distinguish an occupied name from a missing studio.
+    if named_profile_home(home) != home or (not inspect_leaf and home.is_symlink()):
         raise ValueError("Cannot verify the Hermes profile directory.")
     return home
 

@@ -51,6 +51,21 @@ class BenchmarkRpcs(unittest.TestCase):
                     gateway.receipt("session", "original")
             receipt.assert_not_called()
 
+    def test_a_lost_studio_leaves_usage_unknown_and_deletion_retryable(self):
+        gateway = rpcs._Gateway()
+        with (
+            mock.patch.object(rpcs.hermes_api, "profile_dir", side_effect=ValueError("linked studio")),
+            mock.patch.object(rpcs.hermes_api, "chat_usage") as usage,
+            mock.patch.object(rpcs.hermes_api, "chat_footprints") as footprints,
+            mock.patch.object(rpcs.hermes_api, "delete_chat") as delete,
+        ):
+            self.assertIsNone(gateway.usage("session"))
+            self.assertIsNone(gateway.footprints(["session"]))
+            self.assertFalse(gateway.delete_chat("session"))
+            usage.assert_not_called()
+            footprints.assert_not_called()
+            delete.assert_not_called()
+
     def test_missing_routing_support_refuses_launch_but_preserves_receipt_lookup(self):
         gateway = rpcs._Gateway()
         with (

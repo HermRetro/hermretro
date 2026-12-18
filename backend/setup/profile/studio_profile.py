@@ -127,8 +127,8 @@ def installed_in(root: Path | None = None) -> dict:
     return {"profile": home.name, "linked": False}
 
 
-def studio_dir() -> Path:
-    return hermes_api.profile_dir(STUDIO_PROFILE)
+def studio_dir(*, inspect_leaf: bool = False) -> Path:
+    return hermes_api.profile_dir(STUDIO_PROFILE, inspect_leaf=inspect_leaf)
 
 
 def _exists(target: Path) -> bool:
@@ -188,7 +188,7 @@ def describe(home: Path, target: Path | None = None) -> dict:
                 "ours": True,
             },
         }
-    target = target or studio_dir()
+    target = target or studio_dir(inspect_leaf=True)
     exists = _exists(target)
     deleted = exists and hermes_api.profile_is_deleted(target)
     resumable = deleted and _can_resume(target)
@@ -203,7 +203,8 @@ def describe(home: Path, target: Path | None = None) -> dict:
             "ours": ours,
             # Someone else's profile has the name: finishing it would be refused (NAME_TAKEN), so the page says so
             # before it downloads anything.
-            "conflict": exists and not resumable and (deleted or (not ours and not _has_plugin(target))),
+            "conflict": target.is_symlink()
+            or (exists and not resumable and (deleted or (not ours and not _has_plugin(target)))),
         },
     }
 
@@ -289,7 +290,9 @@ def finish(home: Path, **options) -> dict:
 def _finish(home: Path, *, target: Path | None = None, run=run_hermes, create: bool = False) -> dict:
     if profile_name(home) == STUDIO_PROFILE:
         return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
-    target = target or studio_dir()
+    target = target or studio_dir(inspect_leaf=True)
+    if target.is_symlink():
+        raise _name_taken()
     if create:
         target.parent.mkdir(parents=True, exist_ok=True)
     elif not target.parent.is_dir():
