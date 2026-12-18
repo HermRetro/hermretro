@@ -205,7 +205,7 @@ export const ListRow = props => jsxs('div', { 'data-row': '', children: [jsx('sp
 export const Dialog = props => (props.open ? jsx('div', { role: 'dialog', children: props.children }) : null)
 export const DialogContent = props => jsx('div', { className: props.className, children: props.children })
 export const DialogHeader = el('div')
-export const DialogTitle = props => jsx('h2', { children: props.children })
+export const DialogTitle = el('h2')
 export const DialogFooter = props => jsx('div', { className: props.className, children: props.children })
 export const Input = ({ key: _key, ...props }) => jsx('input', props)
 export const SegmentedControl = props =>

@@ -3,9 +3,9 @@ import { DISCOVER_CSS } from './discover.css.js'
 
 export const SHARE_CSS = DISCOVER_CSS + `
 .cs-share-actions, .cs-share-game, .cs-share-setup, .cs-share-review { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-:root [data-slot=dialog-overlay].cs-share-overlay { backdrop-filter: blur(2px); background: color-mix(in srgb, black 58%, transparent); }
+:root .cs-share-overlay { backdrop-filter: blur(2px); background: color-mix(in srgb, black 58%, transparent); }
 /* Match the SDK portal's specificity without affecting other Hermes dialogs. */
-:root [data-slot=dialog-content].cs-share[role=dialog] {
+:root .cs-share[role=dialog] {
   --share-pad: 30px;
   width: min(648px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px);
   inset: 50% auto auto 50%; translate: -50% -50%; height: auto;
@@ -14,8 +14,8 @@ export const SHARE_CSS = DISCOVER_CSS + `
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-bg-editor) 70%, transparent), 0 18px 58px color-mix(in srgb, black 50%, transparent);
 }
 .cs-share .cs-share-inner { display: flex; flex-direction: column; gap: 0; min-height: 0; overflow: hidden; padding: 0; }
-.cs-share [data-slot=dialog-header] { align-items: center; text-align: center; gap: 11px; padding: 24px 20px 17px; color: var(--ui-text-secondary); border-bottom: 1px solid var(--ui-stroke-secondary); }
-.cs-share [data-slot=dialog-header] h2[data-slot=dialog-title], .cs-share h3 { letter-spacing: normal; font: 700 var(--share-heading, 34px)/1 ${DISPLAY}; margin: 0; text-transform: uppercase; color: var(--ui-text-primary); }
+.cs-share .cs-share-header { align-items: center; text-align: center; gap: 11px; padding: 24px 20px 17px; color: var(--ui-text-secondary); border-bottom: 1px solid var(--ui-stroke-secondary); }
+.cs-share .cs-share-header .cs-share-heading, .cs-share h3 { letter-spacing: normal; font: 700 var(--share-heading, 34px)/1 ${DISPLAY}; margin: 0; text-transform: uppercase; color: var(--ui-text-primary); }
 .cs-share h3 { font-size: 22px; margin-bottom: 5px; }
 .cs-share-body { min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 0 var(--share-pad); }
 .cs-share-options { display: flex; border: 1px solid var(--ui-stroke-secondary); }
@@ -26,9 +26,9 @@ export const SHARE_CSS = DISCOVER_CSS + `
 .cs-share-options button { background: transparent; color: var(--ui-text-secondary); padding: 7px 12px; }
 .cs-share-options button:not([aria-pressed=true]):hover, .cs-share-review button:hover { color: var(--ui-text-primary); }
 .cs-share-options [aria-pressed=true] { background: var(--ui-accent); color: var(--ui-bg-editor); }
-.cs-share [data-slot=dialog-header] .cs-share-options { gap: 31px; border: 0; }
-.cs-share [data-slot=dialog-header] .cs-share-options button { font: 700 17px/1 ${DISPLAY}; letter-spacing: normal; padding: 5px 0; border-bottom: 2px solid transparent; }
-.cs-share [data-slot=dialog-header] .cs-share-options [aria-pressed=true] { background: transparent; color: var(--ui-accent); border-color: currentColor; }
+.cs-share .cs-share-header .cs-share-options { gap: 31px; border: 0; }
+.cs-share .cs-share-header .cs-share-options button { font: 700 17px/1 ${DISPLAY}; letter-spacing: normal; padding: 5px 0; border-bottom: 2px solid transparent; }
+.cs-share .cs-share-header .cs-share-options [aria-pressed=true] { background: transparent; color: var(--ui-accent); border-color: currentColor; }
 .cs-share-game { gap: 14px; padding: 16px 0; }
 .cs-share-game .cs-cart { width: 64px; pointer-events: none; }
 .cs-share-title { flex: 1; min-width: min(175px, 60%); }
@@ -63,8 +63,8 @@ export const SHARE_CSS = DISCOVER_CSS + `
 .cs-share-result { display: grid; gap: 16px; padding: 20px var(--share-pad); overflow: auto; overflow-wrap: anywhere; }
 .cs-share-result .cs-share-actions { padding: 14px 0 0; }
 @media (max-width: 566px), (max-height: 580px) {
-  :root [data-slot=dialog-content].cs-share[role=dialog] { --share-pad: 14px; --share-heading: 26px; }
-  .cs-share [data-slot=dialog-header] { padding: 14px 16px 12px; gap: 6px; font-size: 12px; }
+  :root .cs-share[role=dialog] { --share-pad: 14px; --share-heading: 26px; }
+  .cs-share .cs-share-header { padding: 14px 16px 12px; gap: 6px; font-size: 12px; }
   .cs-share-game { padding: 10px 0; gap: 10px; }
   .cs-share-game .cs-cart { width: 45px; }
   .cs-share-actions { padding-block: 10px; }

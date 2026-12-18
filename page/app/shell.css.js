@@ -3,6 +3,8 @@ import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 export const SHELL_CSS = `
 /* Paint the full viewport behind the translucent page layers, even when the content is short. */
 .cs-studio-scroll, .cs-side { background: var(--ui-bg-editor); }
+.cs-studio-scroll { position: relative; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+.cs-studio-scroll.cs-opt-lock { overflow-y: hidden; }
 .cs-seg button:disabled { opacity:.48; cursor:default; }
 .cs-fr-install { position:relative; }
 .cs-fr-chip, .cs-fr-install section button { display:flex; align-items:center; gap:7px; padding:7px 10px; border:1px solid var(--ui-stroke-secondary); background:var(--ui-bg-editor); color:var(--ui-text-primary); font:600 12px/1.2 system-ui,sans-serif; cursor:pointer; white-space:nowrap; }

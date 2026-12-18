@@ -331,8 +331,8 @@ function SharePanel({ ctx, game, close, opener }) {
   }
 
   return <DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay" onCloseAutoFocus={restoreFocus}>
-    <DialogHeader>
-      <DialogTitle>Share game</DialogTitle>
+    <DialogHeader className="cs-share-header">
+      <DialogTitle className="cs-share-heading">Share game</DialogTitle>
       {!result && !publishing ? <>
         <Choices label="Destination" value={kind} change={tab} choices={[[ 'export','Export','desktop-download'],['publish','GitHub','github']]} />
         <span>{github ? 'Publish your files to a public repository using GitHub CLI.' : 'Save your game as a folder or ZIP file without uploading it.'}</span>

@@ -555,8 +555,8 @@ await runScenarios([
       const fresh = await mount(page)
       check('a fresh user starts on Build', () => { assert.equal(currentTab(), 'Build') })
       check('the full studio viewport shields the Build animation from Hermes artwork', () => {
-        const viewport = dom.window.document.querySelector('.cs-page').closest('[data-slot="scroll-area-viewport"]')
-        assert.equal(dom.window.getComputedStyle(viewport.parentElement).background, 'var(--ui-bg-editor)')
+        const viewport = dom.window.document.querySelector('.cs-page').closest('.cs-studio-scroll')
+        assert.equal(dom.window.getComputedStyle(viewport).background, 'var(--ui-bg-editor)')
       })
       scenario.games = answered({ games: [] })
       await tab('Games')
