@@ -113,6 +113,30 @@ class Registration(unittest.TestCase):
         self.assertEqual(calls["section"], ["hermretro.guide"])
         self.assertIn("status", calls["rpc"])
 
+    def test_guards_outlive_tools_and_a_retained_handler_stops_at_unload(self):
+        ctx = Recorder("hermretro")
+        handles = {}
+        register = ctx.register_tool
+
+        def track(name, **kwargs):
+            self.assertIn("pre_tool_call", ctx.calls["hook"])
+            register(name, **kwargs)
+            handles[name] = mock.Mock(active=True)
+            return handles[name]
+
+        ctx.register_tool = track
+        self.plugin.register(ctx)
+        host = plugin_module(self.plugin, "backend.hermes.host")
+        call = dict(ctx.given["tool"])["chromatic_session_status"]
+        with mock.patch.object(host, "engine_call", return_value=({"ok": True, "result": {}}, None)) as engine:
+            with mock.patch.object(host, "_attach_images", return_value=False):
+                call({})
+            engine.assert_called_once()
+            handles["chromatic_session_status"].active = False
+            answer = json.loads(call({}))
+            self.assertEqual((answer["code"], answer["dispatched"]), ("TOOL_CHANGED", False))
+            engine.assert_called_once()
+
     def test_only_verified_recorders_offer_the_physical_tool(self):
         ctx = self.recorded("hermretro")
         check = ctx.checks["chromatic_device_capture"]
