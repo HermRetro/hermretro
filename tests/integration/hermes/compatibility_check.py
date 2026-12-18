@@ -1,5 +1,6 @@
 """Exercise Hermes adapters on a disposable profile, before starting any gateway."""
 
+import json
 import os
 import subprocess
 import sys
@@ -51,7 +52,13 @@ class Compatibility(unittest.TestCase):
             [{"provider": "opencode", "model": "first"}, {"provider": "deepseek", "model": "second"}],
         )
         self.assertEqual(api.wait_for_plugin_install(), (True, False))
-        self.assertFalse(api.follows_catalog(studio))
+        # A failed lookup also answers False. Prove the same installation can become pinned.
+        plugin = root / "plugins" / "hermretro"
+        plugin.mkdir(parents=True)
+        self.assertFalse(api.follows_catalog(plugin))
+        record = {"catalog": {"name": plugin.name, "pin": "a" * 40, "sha": "b" * 40}}
+        (plugin.parent / ".install-metadata.json").write_text(json.dumps({plugin.name: record}))
+        self.assertTrue(api.follows_catalog(plugin))
         self.assertEqual((root / "config.yaml").read_text(), original)
 
 

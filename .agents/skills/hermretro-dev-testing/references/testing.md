@@ -414,7 +414,7 @@ exist in both supported versions and still need review. The isolated studio test
 The same two CI jobs run `tests/integration/hermes/compatibility_check.py`. It starts an isolated Python
 process with a disposable home before importing Hermes. It checks staged defaults, single-key deletion and
 reset, preservation of user values and comments, the root profile, fallback route ordering and aliases,
-installer readiness and the absence of a catalog pin. It needs no gateway, provider calls or hardware.
+installer readiness and both manual and catalog-pinned installations. It needs no gateway, provider calls or hardware.
 The scan reports newly public imports for review. The [inventory](install-scanner.md#marketplace-rule-9)
 still rejects unreviewed dependencies.
 

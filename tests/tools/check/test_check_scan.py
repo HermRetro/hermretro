@@ -197,13 +197,15 @@ class Rule9(unittest.TestCase):
             exports = [
                 "hermes_cli.config_effective:load_root_config",
                 "hermes_cli.gateway_client:connect_gateway",
+                "hermes_cli.managed_scope:is_key_managed",
                 "hermes_cli.profiles:create_staged",
+                "sdk:is_key_managed",
                 "sdk:should_use_native_vision_fast_path",
                 "sdk:unrelated",
             ]
             path.write_text(json.dumps({"groups": [{"entries": exports}]}))
             notice = scan.public_candidates(root, ["hermes_cli.gateway_client.connect_gateway"])
-            self.assertEqual(notice, ". Review possible public replacements: " + ", ".join(exports[2:4]))
+            self.assertEqual(notice, ". Review possible public replacements: " + ", ".join(exports[2:-1]))
             path.write_text("invalid")
             self.assertIn("unavailable", scan.public_candidates(root, []))
 

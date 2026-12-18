@@ -84,9 +84,11 @@ _REVIEWED_EXPORTS = {
 
 def public_candidates(source: Path, promoted: list[str]) -> str:
     """Flag nearby exports for human review, without assuming they have compatible semantics."""
-    imports = reviewed_imports()
-    modules = {module for module, name in imports.values()}
-    symbols = {name.lstrip("_") for module, name in imports.values() if name}
+    targets = set(reviewed_imports().values())
+    # The classifier sees a module import here. Look for the policy function we use as well.
+    targets.add(("hermes_cli.managed_scope", "is_key_managed"))
+    modules = {module for module, name in targets}
+    symbols = {name.lstrip("_") for module, name in targets if name}
     try:
         registry = json.loads((source / "hermes_cli/data/plugin_api.json").read_text(encoding="utf-8-sig"))
         exports = {entry for group in registry["groups"] for entry in group["entries"]}
