@@ -127,14 +127,14 @@ export function useSubmission(game, account, published, initial) {
   const fromJob = !!initial
   const sequence = useRef(0)
 
-  async function run(action, params) {
+  async function run(action, params, background = false) {
     const current = ++sequence.current
     // A new submission must never display the prior version's status or withdrawal action.
-    setState(old => action === 'discoverSubmit'
+    if (!background) setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
       : { ...old, busy: action, error: null })
     const reply = await discover(action, game, { account, ...params })
-    if (current !== sequence.current) return
+    if (current !== sequence.current || (background && reply.error)) return
     setState(old => reply.error
       ? { ...old, busy: null, error: reply.error, failed: action }
       : { ...reply, listing: reply.listing || old.listing })
@@ -151,6 +151,7 @@ export function useSubmission(game, account, published, initial) {
 
   return {
     ...state, refresh,
+    checkStatus: () => run('discoverStatus', {}, true),
     submit: commit => run('discoverSubmit', { rights: true, ...(commit ? { commit } : {}) }),
     withdraw: () => run('discoverWithdraw', { number: state.number })
   }

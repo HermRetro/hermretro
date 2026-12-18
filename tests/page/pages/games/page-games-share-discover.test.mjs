@@ -66,6 +66,33 @@ async function openShare(h, previous = null, { discover = true, build = false, s
 
 await runScenarios([
   {
+    name: 'page-games-share-discover-auto',
+    body: async h => {
+      const clock = h.holdTimers(30_000)
+      Object.defineProperty(h.dom.window.document, 'visibilityState', { value: 'visible' })
+      const { calls, responses, find, press } = await openShare(h, published)
+      const status = () => find('.cs-share-status [role=status]').textContent
+      responses.discoverStatus = { ...submitted, status: 'publishing' }
+      await clock.fire()
+      assert.equal(status(), 'Discover · Publishing')
+      responses.discoverStatus = { ok: false, error: 'Try again' }
+      await clock.fire()
+      assert.equal(status(), 'Discover · Publishing')
+      responses.discoverStatus = { ...submitted, status: 'live' }
+      await clock.fire()
+      const count = calls.length
+      await clock.fire()
+      h.check('pending submissions follow publication and stop checking once live', () => {
+        assert.equal(status(), 'Discover · Live')
+        assert.equal(calls.length, count)
+        assert.deepEqual(calls.filter(item => item.action.startsWith('discover')).map(item => item.action),
+          Array(4).fill('discoverStatus'))
+      })
+      await press('Refresh')
+      assert.equal(calls.length, count + 1)
+    }
+  },
+  {
     name: 'page-games-share-discover-off',
     body: async h => {
       const { check, typeInto } = h

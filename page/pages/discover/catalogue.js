@@ -1,10 +1,11 @@
 import { useQuery } from '#sdk'
+import { useVisibleRefresh } from '#shared/ui/time.js'
 import { callStudioOnly } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { RPC_GAME_INSTALL } from '#core/rpc.js'
 
 export function useCatalogue(viaProfile) {
-  return useQuery({
+  const query = useQuery({
     queryKey: [ID, 'discoverList', viaProfile],
     queryFn: async () => {
       const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverList' }, 30_000)
@@ -15,6 +16,8 @@ export function useCatalogue(viaProfile) {
     refetchOnWindowFocus: false,
     retry: false
   })
+  useVisibleRefresh(true, 30_000, () => query.refetch({ cancelRefetch: false }))
+  return query
 }
 
 export function useImage(viaProfile, id, sha256, visible = true) {

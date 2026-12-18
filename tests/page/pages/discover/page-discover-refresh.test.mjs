@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { runScenario } from '../../harness.mjs'
+
+await runScenario(async ({ act, answered, buildScenario, check, click, dom, holdTimers, render, scenario, settle, tab, typeInto }) => {
+  const clock = holdTimers(30_000)
+  const { window } = dom
+  const doc = window.document
+  let visibility = 'visible'
+  Object.defineProperty(doc, 'visibilityState', { get: () => visibility })
+  const send = async (target, type) => {
+    await act(async () => { target.dispatchEvent(new window.Event(type)) })
+    await settle()
+  }
+  buildScenario()
+  scenario.status.data.flags = ['discover']
+  scenario.games = answered({ ok: true, games: [] })
+  scenario.gameJobs = answered({ ok: true, jobs: [] })
+  const game = { id: '1', title: 'Sky', genre: 'Racing', description: 'Race', repository: 'pilot/sky', cover: { sha256: 'a'.repeat(64) } }
+  let result = { ok: true, games: [game] }
+  let reads = 0
+  scenario.byMethod['plugin.hermretro.game_install'] = params => {
+    assert.equal(params.action, 'discoverList')
+    reads++
+    return result
+  }
+  await render()
+  await tab('Discover')
+  await settle()
+  const titles = () => [...doc.querySelectorAll('.cs-dis-cover strong')].map(node => node.textContent)
+  assert.deepEqual(titles(), ['Sky'])
+  await typeInto(doc.querySelector('.cs-dis input'), 'sky')
+  result = { ok: true, games: [game, { ...game, id: '2', title: 'Sky II' }, { ...game, id: '3', title: 'Land' }] }
+  await clock.fire()
+  check('a visible check adds a new match without clearing search', () => {
+    assert.equal(reads, 2)
+    assert.deepEqual(titles(), ['Sky', 'Sky II'])
+  })
+  visibility = 'hidden'
+  await send(doc, 'visibilitychange')
+  await send(window, 'focus')
+  await clock.fire()
+  assert.equal(reads, 2)
+  const pending = Promise.withResolvers()
+  result = pending.promise
+  visibility = 'visible'
+  await send(doc, 'visibilitychange')
+  await send(window, 'focus')
+  await clock.fire()
+  assert.equal(reads, 3)
+  await act(async () => pending.resolve({ ok: false }))
+  await settle()
+  check('a failed return check keeps the filtered catalogue', () => assert.deepEqual(titles(), ['Sky', 'Sky II']))
+  result = { ok: true, games: [game] }
+  await send(window, 'focus')
+  assert.deepEqual(titles(), ['Sky'])
+  await click('Refresh')
+  await settle()
+  assert.equal(reads, 5)
+  await tab('Games')
+  await send(window, 'focus')
+  await clock.fire()
+  check('leaving Discover stops automatic reads', () => assert.equal(reads, 5))
+}, { liveQueries: ['discoverList'] })

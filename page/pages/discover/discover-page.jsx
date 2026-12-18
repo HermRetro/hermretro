@@ -31,7 +31,7 @@ export function DiscoverPage({ shell }) {
   const [selected, select] = useState(null)
   const previous = useRef(null)
   const grid = useRef(null)
-  const genres = [...new Set(games.map(game => game.genre))].sort()
+  const genres = [...new Set([...games.map(game => game.genre), genre].filter(Boolean))].sort()
   const found = useMemo(() => results(games, search, genre, sort), [games, search, genre, sort])
   const chosen = games.find(game => game.id === selected)
   useLayoutEffect(() => {
@@ -81,13 +81,13 @@ export function DiscoverPage({ shell }) {
             <option value="creator">Creator</option><option value="genre">Genre</option>
           </select>
         </div>
-        {catalogue.isError ? <p role="alert" className="cs-error">{catalogue.error?.message || 'Could not load Discover.'}</p> :
+        {catalogue.isError && !catalogue.data ? <p role="alert" className="cs-error">{catalogue.error?.message || 'Could not load Discover.'}</p> :
           catalogue.isPending ? <Working quiet>Loading games…</Working> :
           !found.length ? <p role="status">{games.length ? 'No matching games' : 'No games yet'}</p> :
           <div ref={grid} className="cs-dis-grid">
             {found.slice(0, limit).map(game => <Cover key={game.id} game={game} viaProfile={viaProfile} open={open}/>)}
           </div>}
-        {!catalogue.isError && limit < found.length ?
+        {limit < found.length ?
           <Button size="sm" variant="outline" onClick={more}>Show more</Button> : null}
       </>}
     {shell.games.data ? <ChoiceDialog ctx={ctx} jobs={jobs} games={gameList}/> : null}
