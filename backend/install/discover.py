@@ -130,14 +130,33 @@ def _valid(entry) -> bool:
 
 
 def catalogue() -> list[dict]:
+    return _catalogue()["games"]
+
+
+def browse(since: str | None) -> dict:
+    require_enabled()
+    if since is not None and (not isinstance(since, str) or not SHA256.fullmatch(since)):
+        raise SourceError("BAD_PARAMS", "Invalid Discover revision.")
+    return {"ok": True, **_catalogue(since)}
+
+
+def _catalogue(since: str | None = None) -> dict:
+    path = "/catalogue.json" + ("?since=" + since if since else "")
     try:
-        data = json.loads(_read("/catalogue.json", MAX_CATALOGUE))
+        data = json.loads(_read(path, MAX_CATALOGUE))
     except (ValueError, RecursionError):
         data = None
     if isinstance(data, dict) and type(data.get("format")) is int and data["format"] == 1:
+        revision = data.get("revision")
+        if revision is not None and (not isinstance(revision, str) or not SHA256.fullmatch(revision)):
+            raise SourceError("DISCOVER_INVALID", "Invalid Discover revision.")
+        if "unchanged" in data:
+            if since and revision == since and data["unchanged"] is True and "games" not in data:
+                return {"unchanged": True, "revision": revision}
+            raise SourceError("DISCOVER_INVALID", "Invalid Discover refresh.")
         games = data.get("games")
         if isinstance(games, list) and all(map(_valid, games)) and len({g["id"] for g in games}) == len(games):
-            return games
+            return {"games": games, "revision": revision} if revision else {"games": games}
     raise SourceError("DISCOVER_INVALID", "Discover returned an invalid catalogue.")
 
 

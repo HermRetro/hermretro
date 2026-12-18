@@ -98,6 +98,28 @@ class Discover(DiscoverFixture):
         super().setUp()
         self.enterContext(discover.install_access(True))
 
+    def test_conditional_browse_requires_a_matching_revision(self):
+        revision = "d" * 64
+        for invalid in ("", [], "../games", "f" * 65):
+            self.assertEqual(self.call("discoverList", since=invalid)["code"], "BAD_PARAMS")
+        self.open.assert_not_called()
+        payload = {"format": 1, "games": self.listed, "revision": revision}
+        self.open.side_effect = lambda request, timeout: io.BytesIO(json.dumps(payload).encode())
+        self.assertEqual(self.call("discoverList"), {"ok": True, "games": self.listed, "revision": revision})
+        payload.pop("games")
+        payload["unchanged"] = True
+        self.assertEqual(
+            self.call("discoverList", since=revision), {"ok": True, "unchanged": True, "revision": revision}
+        )
+        self.assertEqual(self.open.call_args.args[0].full_url, discover.ORIGIN + "/catalogue.json?since=" + revision)
+        self.assertEqual(self.call("discoverList")["code"], "DISCOVER_INVALID")
+        self.assertEqual(self.call("discoverList", since="e" * 64)["code"], "DISCOVER_INVALID")
+        payload["games"] = []
+        self.assertEqual(self.call("discoverList", since=revision)["code"], "DISCOVER_INVALID")
+        payload.pop("unchanged")
+        payload["revision"] = "f" * 64
+        self.assertEqual(self.call("discoverList", since=revision)["games"], [])
+
     def test_list_images_and_reviewed_install(self):
         self.assertEqual(self.call("discoverList"), {"ok": True, "games": self.listed})
         image = self.call("discoverAsset", id="123", sha256=digest(COVER))

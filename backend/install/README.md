@@ -33,7 +33,9 @@ assets, previews, reviewed installs, updates and repairs return `FLAG_OFF` befor
 at admission. Under the library path lock the update checks both the installed source and the source selected
 by a reviewed choice. Local play, deletion and Go back (including save restoration) work with Discover off.
 
-`game_install` also handles three reads without a job id. `discoverList` returns the current public catalogue,
+`game_install` also handles three reads without a job id. `discoverList` returns the current public catalogue
+with an optional revision. Pass that revision as `since` to receive `unchanged: true` and the matching
+revision in place of the games when nothing changed.
 `discoverAsset` looks up an image by repository `id` and `sha256`, and `discoverPreview` takes that id and the
 listed ROM's `sha256` and returns a Game-only review. The gateway fetches only from discover.hermretro.com, with
 no redirects or account access. Downloads are size-limited and checked against their SHA-256 before use.

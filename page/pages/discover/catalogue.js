@@ -1,17 +1,22 @@
-import { useQuery } from '#sdk'
+import { useQuery, useQueryClient } from '#sdk'
 import { useVisibleRefresh } from '#shared/ui/time.js'
 import { callStudioOnly } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { RPC_GAME_INSTALL } from '#core/rpc.js'
 
 export function useCatalogue(viaProfile) {
+  const client = useQueryClient()
   const query = useQuery({
     queryKey: [ID, 'discoverList', viaProfile],
-    queryFn: async () => {
-      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverList' }, 30_000)
+    queryFn: async ({ queryKey }) => {
+      const previous = client.getQueryData(queryKey)
+      const since = previous?.revision
+      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverList', since }, 30_000)
+      if (answer?.ok && answer.unchanged && since && since === answer.revision) return previous
       if (!answer?.ok || !Array.isArray(answer.games)) throw new Error(answer?.error || 'Could not load Discover.')
-      return answer.games
+      return answer
     },
+    select: snapshot => snapshot.games,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     retry: false
