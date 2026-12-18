@@ -174,6 +174,30 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-share-discover-rename-withdrawing',
+    body: async h => {
+      const status = { ...submitted, status: 'changesRequested' }
+      const { find, press, responses } = await openShare(h, published, { status })
+      const gallery = Promise.withResolvers()
+      const withdrawal = Promise.withResolvers()
+      responses.discoverGallery = gallery.promise
+      responses.discoverWithdraw = withdrawal.promise
+      await press('Edit listing')
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      await h.act(async () => gallery.resolve({ ok: false, code: 'REPO_RENAMED', error: 'Renamed to ada/race.' }))
+      assert.equal(find('.cs-share-status button').disabled, true)
+      await h.act(async () => withdrawal.resolve({ ok: false, error: 'Timeout' }))
+      h.check('a failed withdrawal cannot replace a rename confirmed while it was pending', () => {
+        assert.match(find('.cs-share-status').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|Timeout|Changes requested/)
+        assert.equal(find('.cs-share-status button').disabled, false)
+      })
+      await press('Refresh')
+      assert.match(find('.cs-share-status').textContent, /Changes requested/)
+    }
+  },
+  {
     name: 'page-games-share-discover-auto',
     body: async h => {
       const clock = h.holdTimers(30_000)

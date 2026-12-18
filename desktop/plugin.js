@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 17e3adcccfdf5541c6b8401004989e892c2b0f13aa07871f9a7a24f30cf0bc79
- * body: sha256 500f96709bf629dbd45b18c75fd0c79154101b83816f940a3f5d2935a1f69fd0
+ * sources: sha256 01d9d2d70ddd2682e86593e084ab56997cbfc9050d07606a9ac70d6af88a60e3
+ * body: sha256 fcf349aa470859587bb185790bcc5bf3d245303c2972fe1430a623a101d919c5
  */
 var Jk=Object.defineProperty;var s=(e,t)=>Jk(e,"name",{value:t,configurable:!0});import{atom as he,Button as q,Codicon as O,CopyButton as el,Dialog as xt,DialogContent as yt,DialogFooter as It,DialogHeader as ht,DialogTitle as gt,host as z,Input as tl,ListRow as ym,MessageTextContent as ki,
 PALETTE_AREA as wm,randomUuid as Jn,ROUTES_AREA as vm,SandboxedFrame as km,ScrollArea as Am,SegmentedControl as Sm,SIDEBAR_NAV_AREA as Em,Tip as Dt,ToolsetConfigPanel as Cm,useQuery as ve,useQueryClient as Ge,
@@ -1357,14 +1357,14 @@ title??(y?.title||p?.title||e.displayTitle||e.title||N?.title||""),description:w
 j=>xc.includes(j))||"Other"),screenshots:w.screenshots??U,rights:w.rights||!1},D=!g&&!x&&N?.ok&&!N.checks.some(j=>j.status==="failed")&&G.title.trim()&&G.title.length<=64&&G.description.trim()&&G.description.
 length<=500&&xc.includes(G.genre)&&G.screenshots.length&&G.screenshots.length<=3&&G.rights;return{enabled:u,toggle:B,reading:x,setReading:S,edit:F,captured:T,local:N,recheck:P,listing:G,ready:D,loading:g,
 galleryError:!w.screenshots&&h?.error,retry:b}}s(rx,"useListing");function yc(e,t,n,r){let[o,i]=R(()=>r?.code==="REPO_RENAMED"?{error:r.error}:r?.error?{...r,failed:"discoverSubmit"}:r||{}),l=!!r,c=I(
-0),d=I(null),u=I(null);ue(()=>(u.current={started:0,verified:0,renamed:0},()=>{u.current=null}),[e,t,n,l]);let p=Pe(async(b,y)=>{let x=u.current,S=++x.started,w=await nx(b,e,y);return x!==u.current?null:
-(w.code==="REPO_RENAMED"&&S>x.verified&&(x.renamed=S,d.current=null,i({error:w.error})),(w.ok||w.code==="REPO_RENAMED")&&(x.verified=Math.max(x.verified,S)),S<x.renamed?null:w)},[e]);function m(){if(d.
-current)return d.current;let b=h("discoverStatus",{},!0).finally(()=>{d.current===b&&(d.current=null)});return d.current=b,b}s(m,"checkStatus");async function h(b,y,x=!1){let S=++c.current;x||i(A=>b===
-"discoverSubmit"?{busy:b,listing:y.commit===n?A.listing:null}:{...A,busy:b,error:null,backoff:0});let w=await p(b,{account:t,...y});if(!(!w||S!==c.current)){if(w.code==="REPO_RENAMED"){x||i(A=>({...A,
-busy:null}));return}if(x&&(w.error||w.status===o.status&&w.number===o.number)){i(A=>({...w.error?A:{...w,listing:w.listing||A.listing},backoff:Math.min(3,(A.backoff||0)+1)}));return}i(A=>w.error?{...A,
-busy:null,error:w.error,failed:b}:{...w,listing:w.listing||A.listing})}}s(h,"run");let g=s(()=>h("discoverStatus"),"refresh");return _(()=>(l||(i({}),t&&n&&g()),()=>{c.current+=1,d.current=null}),[e,t,
-n,l]),{...o,refresh:g,checkStatus:m,verify:p,submit:s(b=>h("discoverSubmit",{rights:!0,...b?{commit:b}:{}}),"submit"),withdraw:s(()=>h("discoverWithdraw",{number:o.number}),"withdraw")}}s(yc,"useSubmi\
-ssion");var pE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",unavailable:"Checks unavailable",rejected:"Rejec\
+0),d=I(null),u=I(null);ue(()=>(u.current={started:0,verified:0,renamed:0},()=>{u.current=null}),[e,t,n,l]);let p=Pe(async(b,y)=>{let x=u.current,S=++x.started,w=x.renamed,A=await nx(b,e,y);return x!==
+u.current||(A.code==="REPO_RENAMED"&&S>x.verified&&(x.renamed=S,d.current=null,i(k=>({error:A.error,busy:k.busy}))),(A.ok||A.code==="REPO_RENAMED")&&(x.verified=Math.max(x.verified,S)),S<x.renamed||!A.
+ok&&x.renamed!==w)?null:A},[e]);function m(){if(d.current)return d.current;let b=h("discoverStatus",{},!0).finally(()=>{d.current===b&&(d.current=null)});return d.current=b,b}s(m,"checkStatus");async function h(b,y,x=!1){
+let S=++c.current;x||i(A=>b==="discoverSubmit"?{busy:b,listing:y.commit===n?A.listing:null}:{...A,busy:b,error:null,backoff:0});let w=await p(b,{account:t,...y});if(S===c.current){if(!w||w.code==="REP\
+O_RENAMED"){x||i(A=>({...A,busy:null}));return}if(x&&(w.error||w.status===o.status&&w.number===o.number)){i(A=>({...w.error?A:{...w,listing:w.listing||A.listing},backoff:Math.min(3,(A.backoff||0)+1)}));
+return}i(A=>w.error?{...A,busy:null,error:w.error,failed:b}:{...w,listing:w.listing||A.listing})}}s(h,"run");let g=s(()=>h("discoverStatus"),"refresh");return _(()=>(l||(i({}),t&&n&&g()),()=>{c.current+=
+1,d.current=null}),[e,t,n,l]),{...o,refresh:g,checkStatus:m,verify:p,submit:s(b=>h("discoverSubmit",{rights:!0,...b?{commit:b}:{}}),"submit"),withdraw:s(()=>h("discoverWithdraw",{number:o.number}),"wi\
+thdraw")}}s(yc,"useSubmission");var pE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",unavailable:"Checks unavailable",rejected:"Rejec\
 ted",withdrawn:"Withdrawn",publishing:"Publishing",notLive:"Not live",live:"Live",none:"Not submitted"};function Up({checked:e,onChange:t}){return f("label",{className:"cs-share-check",children:[a("in\
 put",{type:"checkbox",checked:e,onChange:n=>t(n.target.checked)}),"I have the rights to share this game and its artwork."]})}s(Up,"Rights");function wc({ctx:e,submission:t,version:n,editing:r,justPublished:o,
 commit:i,onEdit:l}){let[c,d]=R(null),[u,p]=R(!1),{status:m,error:h,busy:g,number:b,feedback:y,url:x,listing:S,failed:w}=t,A=["checking","inReview","publishing","awaitingApproval"].includes(m),k=!!b&&[

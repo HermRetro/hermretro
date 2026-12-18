@@ -142,15 +142,18 @@ export function useSubmission(game, account, published, initial) {
   const verify = useCallback(async (action, params) => {
     const scope = release.current
     const id = ++scope.started
+    const priorRename = scope.renamed
     const reply = await discover(action, game, params)
     if (scope !== release.current) return null
     if (reply.code === 'REPO_RENAMED' && id > scope.verified) {
       scope.renamed = id
       checking.current = null
-      setState({ error: reply.error })
+      setState(old => ({ error: reply.error, busy: old.busy }))
     }
     if (reply.ok || reply.code === 'REPO_RENAMED') scope.verified = Math.max(scope.verified, id)
-    return id < scope.renamed ? null : reply
+    // An overlapping failure cannot replace the canonical name with a network error.
+    if (id < scope.renamed || (!reply.ok && scope.renamed !== priorRename)) return null
+    return reply
   }, [game])
 
   function checkStatus() {
@@ -169,8 +172,8 @@ export function useSubmission(game, account, published, initial) {
       ? { busy: action, listing: params.commit === published ? old.listing : null }
       : { ...old, busy: action, error: null, backoff: 0 })
     const reply = await verify(action, { account, ...params })
-    if (!reply || current !== sequence.current) return
-    if (reply.code === 'REPO_RENAMED') {
+    if (current !== sequence.current) return
+    if (!reply || reply.code === 'REPO_RENAMED') {
       if (!background) setState(old => ({ ...old, busy: null }))
       return
     }
