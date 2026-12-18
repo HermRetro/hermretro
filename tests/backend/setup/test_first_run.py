@@ -53,7 +53,9 @@ class FirstRunFixture(StudioFixture):
 
     def enable_verification(self, *, player=True):
         if player:
-            self.enterContext(mock.patch.object(toolchain.player_runtime, "runtime", return_value=b"verified"))
+            self.enterContext(
+                mock.patch.object(toolchain.player_runtime, "verified", return_value=("vendor", b"verified"))
+            )
         paths.setup_root().mkdir(parents=True, exist_ok=True)
         self.ctx.profile_name = "hermretro"
         self.rpc = first_run.handler(self.ctx, self.doctor, self.ensure)
@@ -200,6 +202,28 @@ class FirstRun(FirstRunFixture):
         paths.setup_root().rename(self.base / "old-tools")
         self.assertEqual(self.rpc({})["state"], "repair")
         self.assertTrue(store.read()["completed"])
+
+    def test_clearing_redundant_download_keeps_verified_studio_ready_without_reading_player(self):
+        import hashlib
+
+        self.finish(create=True)
+        self.enable_verification(player=False)
+        body = b"expected player"
+        digest = hashlib.sha256(body).hexdigest()
+        with mock.patch.object(toolchain.player_runtime, "WASM_SHA", digest):
+            root = paths.setup_root()
+            vendor = root / "toolchain/.local/vendor/gb-studio/appData/wasm/binjgb/binjgb.wasm"
+            cache = root / "downloads" / (digest + "-binjgb.wasm")
+            for file in (vendor, cache):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(body)
+            answer = self.rpc({"action": "verify", "snapshot": self.rpc({})["snapshot"]})
+            self.assertEqual(answer["state"], "ready")
+            cache.unlink()
+            with mock.patch.object(toolchain.player_runtime, "verified", side_effect=AssertionError):
+                self.assertEqual(self.rpc({})["state"], "ready")
+                vendor.unlink()
+                self.assertEqual(self.rpc({})["state"], "repair")
 
     def test_legacy_app_needs_a_verified_player_before_admission_and_after_cache_loss(self):
         import hashlib

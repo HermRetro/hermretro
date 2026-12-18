@@ -26,24 +26,29 @@ _lock = threading.Lock()
 _cartridge = None
 
 
-def candidates(root: Path) -> tuple[Path, ...]:
-    return (
-        root / "toolchain/.local/vendor/gb-studio/appData/wasm/binjgb/binjgb.wasm",
-        root / "toolchain/.local/apps/GB Studio.app/Contents/Resources/app/appData/wasm/binjgb/binjgb.wasm",
-        root / "downloads" / (WASM_SHA + "-binjgb.wasm"),
-    )
+def candidates(root: Path) -> dict[str, Path]:
+    local = root / "toolchain/.local"
+    return {
+        "vendor": local / "vendor/gb-studio/appData/wasm/binjgb/binjgb.wasm",
+        "app": local / "apps/GB Studio.app/Contents/Resources/app/appData/wasm/binjgb/binjgb.wasm",
+        "cache": root / "downloads" / (WASM_SHA + "-binjgb.wasm"),
+    }
 
 
-def runtime() -> bytes | None:
+def verified(root: Path) -> tuple[str | None, bytes | None]:
     """Older installs already have an identical runtime. Fresh installs verify the cache before promotion."""
-    for file in candidates(paths.setup_root()):
+    for source, file in candidates(root).items():
         try:
             body, _ = read_nofollow(file, max_bytes=98_840)
         except OSError:
             continue
         if hashlib.sha256(body).hexdigest() == WASM_SHA:
-            return body
-    return None
+            return source, body
+    return None, None
+
+
+def runtime() -> bytes | None:
+    return verified(paths.setup_root())[1]
 
 
 def demo() -> bytes | None:
