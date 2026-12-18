@@ -144,9 +144,10 @@ details remain available on request.
 ### `game_thumb` → store a title screen
 Params `{ "id": "…", "png": "data:image/png;base64,…" }` (≤ 64 KB). Saves `state_dir/thumbs/<id>.png`; `games` returns it from then on. Result `{ "ok": true }`.
 Studio captures from the current player frame after it loads and reports that it is playing.
-Build requires a ready game matching the live ROM and build identity. It skips turns with an unfinished
-report or presentation, requested previews even when all checks pass, and conversations with no build
-or presentation turn to check. A rejected cover with no fallback can use a frame once the image read succeeds.
+Build requires a ready game matching the live ROM and build identity. Its turn must have a successful
+presentation matching the shelf's game ID and `presentedAt` and the most recent event when available.
+The summary omits that time after a newer build. A status read, missing tool history, unfinished report
+or requested preview cannot supply a frame. A rejected cover with no fallback can use a frame once the image read succeeds.
 This local thumbnail never supplies a publishing cover. A hidden or paused frame waits until it is visible and playing again, and a new frame gets its own capture attempts.
 
 ### `player` → open the real player for a game

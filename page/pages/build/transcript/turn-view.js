@@ -95,7 +95,7 @@ function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chat
     } else if (inlinePlaying) {
       play = jsx(InlinePlayer, {
         onSend, build, ctx, game, note: parts.note, onClose: onClosePlayer, onFrame, report, stored,
-        allowThumbnail: !parts.previewRequested && !parts.unfinished
+        delivery: parts.unfinished ? null : parts.delivery
       }, `player:${game.id}`)
     } else if (canPlayInBuild(game)) {
       play = jsx(PlayCard, { game, onPlay, state: 'ready' })

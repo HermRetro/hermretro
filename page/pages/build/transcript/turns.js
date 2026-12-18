@@ -136,8 +136,8 @@ export function turnParts(turn, root) {
     report,
     reportAt,
     note: presented?.info?.note ?? null,
-    // A requested preview can pass every check. Older presentations have only the call argument.
-    previewRequested: Boolean(presented?.args?.unfinished || presented?.info?.preview),
+    // Older requested previews that passed all checks only carry the request in the arguments.
+    delivery: presented?.args?.unfinished ? null : presented?.info?.delivery ?? null,
     unfinished: mergeUnfinished(report?.unfinished, presented?.info?.unfinished),
     running: steps.find(tool => tool.state === 'running') ?? null
   }

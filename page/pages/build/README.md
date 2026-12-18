@@ -28,9 +28,10 @@ live and saved presentations with that time. A new conversation keeps its own pr
 acknowledgement and project binding, including when the time lookup fails. Leaving Build ends the visit.
 The transcript and empty conversation each place the player in their own layout.
 For a current, playing build with no shelf artwork, the inline player shares the Emulator's title screen
-capture. Build skips requested previews even if checks pass. It also skips games without a build or
-presentation turn in this conversation, where preview status is unknown. The local thumbnail leaves
-the project cover and publishing checks untouched.
+capture. To save a frame, the playing turn's completed presentation must match the game and timestamp
+on the shelf and any live or recovered presentation. Requested previews, unfinished reports, status
+reads and missing tool history still allow playback without saving art. The local thumbnail leaves the
+project cover and publishing checks untouched.
 
 **Tabs:** none (its areas are subfolders, not tabs).
 

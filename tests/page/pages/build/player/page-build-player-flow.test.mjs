@@ -814,33 +814,44 @@ await runScenarios([
       await api.close()
     }
   },
-  ...['thumbnail', 'preview-built', 'preview-existing', 'preview-passed', 'preview-result', 'no-history', 'no-build'].map(mode => ({
+  ...['thumbnail', 'preview-built', 'preview-existing', 'preview-passed', 'preview-result', 'preview-status', 'recovered-preview', 'no-history', 'no-build'].map(mode => ({
     name: `page-build-player-${mode}`,
-    body: async ({ act, answered, buildScenario, check, ctx, dom, mount, page, scenario, settle }) => {
-      const game = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1' }, session: { storedId: 'st-old' } })
+    body: async ({ act, answered, buildScenario, check, ctx, dom, emit, mount, page, scenario, settle }) => {
+      const game = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1' }, session: { storedId: 'st-old' }, presentedAt: 101 })
       const shelf = fields => answered({ games: [{ ...game, imageVersion: null, ...fields }] })
       buildScenario({ selected: game.id })
-      const compile = mode === 'preview-built' || mode === 'preview-passed'
+      const compile = !['preview-existing', 'preview-result'].includes(mode)
       const unfinished = { request: 'Show me now', notVerified: ['T1 has no result on this ROM.'] }
-      const shown = { ok: true, studio: { gameId: game.id, note: null } }
+      const shown = { ok: true, studio: { gameId: game.id, note: null, presentedAt: 101 } }
+      const args = mode.startsWith('preview-') && mode !== 'preview-result' ? { unfinished: unfinished.request } : {}
       if (mode === 'preview-result') shown.studio.preview = true
       if (mode === 'preview-built' || mode === 'preview-existing') shown.unfinished = unfinished
-      const preview = () => [
-        { role: 'user', content: unfinished.request, timestamp: 1000 },
+      const delivery = () => [
+        { role: 'user', content: args.unfinished ?? 'Show the game', timestamp: 1000 },
         { role: 'assistant', content: '', timestamp: 1001, tool_calls: [
-          ...(compile ? [toolCall('b', 'chromatic_rom_build')] : []),
-          toolCall('p', 'chromatic_present_game', mode === 'preview-result' ? {} : { unfinished: unfinished.request })
+          ...(compile ? [toolCall('b', 'chromatic_rom_build')] : []), toolCall('p', 'chromatic_present_game', args)
         ] },
         ...(compile ? [{ role: 'tool', tool_call_id: 'b', content: JSON.stringify({ ok: true }), timestamp: 1010 }] : []),
         { role: 'tool', tool_call_id: 'p', content: JSON.stringify(shown), timestamp: 1011 },
-        { role: 'assistant', content: 'Preview.', timestamp: 1012 }
+        { role: 'assistant', content: 'Here it is.', timestamp: 1012 }
       ]
       const histories = {
-        thumbnail: frogJumpMessages,
+        'preview-status': () => [
+          ...delivery(),
+          { role: 'user', content: 'Check browser status', timestamp: 1020 },
+          { role: 'assistant', content: '', timestamp: 1021, tool_calls: [toolCall('s', 'chromatic_web_preview', { action: 'status' })] },
+          { role: 'tool', tool_call_id: 's', content: JSON.stringify({ ok: true }), timestamp: 1022 },
+          { role: 'assistant', content: 'Ready.', timestamp: 1023 }
+        ],
         'no-history': () => [],
         'no-build': () => [{ role: 'user', content: 'What are the controls?' }, { role: 'assistant', content: 'D-pad.' }]
       }
-      scenario.byMethod['session.resume'] = resumeConversation(histories[mode] ?? preview)
+      scenario.byMethod['session.resume'] = resumeConversation(histories[mode] ?? delivery)
+      if (mode === 'recovered-preview') {
+        scenario.byMethod['plugin.hermretro.presentations'] = params => params.cursorOnly
+          ? { ok: true, now: 101, presentations: [] }
+          : { ok: true, now: 103, presentations: [{ gameId: game.id, t: 102, buildConversation: true }] }
+      }
       scenario.games = shelf(mode === 'thumbnail' ? { imageVersion: 'existing-cover' } : {})
       scenario.player = answered({ url: playerUrl(game.id), romSha256: 'w1' })
       const writes = []
@@ -855,7 +866,14 @@ await runScenarios([
       }
       const view = await mount(page)
       await settle(100)
-      await buildView(view.node, act, scenario).play()
+      if (mode === 'recovered-preview') {
+        // No progress events. The shelf and the last recorded step still describe an earlier delivery.
+        await act(async () => { emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Preview.' } }) })
+        await settle(800)
+        buildView(view.node, act, scenario).assertPlaying(game)
+      } else {
+        await buildView(view.node, act, scenario).play()
+      }
       await settle()
       const frame = view.node.querySelector('.cs-ip iframe')
       globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
@@ -890,6 +908,12 @@ await runScenarios([
       scenario.games = shelf({})
       await view.rerender()
       check('a playing build without artwork schedules one frame', () => assert.equal(captures.size, 1))
+      scenario.games = shelf({ presentedAt: 102 })
+      await view.rerender()
+      check('a newer presentation on the shelf cancels a capture for the same ROM', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({})
+      await view.rerender()
+      assert.equal(captures.size, 1)
       scenario.games = shelf({ state: 'changed' })
       await view.rerender()
       check('a stale build cancels the pending capture', () => assert.equal(captures.size, 0))
