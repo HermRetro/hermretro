@@ -96,13 +96,16 @@ class StudioProfile(StudioFixture):
         self.profile_api()
         self.target.symlink_to(self.home)
         ctx = SimpleNamespace(profile_name="work")
-        with unittest.mock.patch.object(rpcs.host, "profile_home", return_value=self.home):
+        with (
+            unittest.mock.patch.object(rpcs.host, "profile_home", return_value=self.home),
+            unittest.mock.patch.object(sp.hermes_api, "run_profile_command") as run,
+        ):
             self.assertTrue(sp.describe(self.home)["studio"]["conflict"])
             self.assertEqual(rpcs.rpc_first_run(ctx)({})["profile_state"], "conflict")
             for create in (False, True):
                 self.assertEqual(rpcs.rpc_studio_profile(ctx)({"create": create})["code"], "NAME_TAKEN")
         self.assertFalse((self.home / "plugins/hermretro").exists())
-        self.assertEqual(self.commands, [])
+        run.assert_not_called()
 
     def test_the_page_is_told_which_profile_installed_the_copy_it_runs(self):
         self.profile_api()
