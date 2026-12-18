@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
+import { useFlag } from '#core/feature-flags.js'
 import { RPC_GAME_SHARE } from '#core/rpc.js'
 
 export const GENRES = ['Action', 'Adventure', 'Arcade', 'Platformer', 'Puzzle', 'Racing', 'RPG', 'Sports', 'Strategy', 'Other']
@@ -36,7 +37,8 @@ function useGallery(game, account, commit, verify) {
   return { gallery, loading: !!commit && !gallery, retry }
 }
 
-export function useListing(game, report, submission, invalidate, available) {
+export function useListing(game, report, submission, invalidate, available, reviewed) {
+  const hosting = useFlag('discover_hosting')
   const [selected, setSelected] = useState(false)
   const account = report?.github?.login
   const commit = report?.published?.commit
@@ -87,6 +89,10 @@ export function useListing(game, report, submission, invalidate, available) {
     setFields(old => ({ ...old, ...patch }))
   }
 
+  useLayoutEffect(() => {
+    if (available && !hosting && (fields.mirror || reviewed?.mirror)) edit({ mirror: false })
+  }, [available, hosting, fields.mirror, reviewed?.mirror])
+
   function toggle(next) {
     setSelected(next)
     setCheck(null)
@@ -109,7 +115,7 @@ export function useListing(game, report, submission, invalidate, available) {
     screenshots: fields.screenshots ?? defaults,
     rights: fields.rights || false,
     // Released gateways accept the original five fields only.
-    ...(fields.mirror === true ? { mirror: true } : {})
+    ...(hosting && fields.mirror === true ? { mirror: true } : {})
   }
   const ready = !loading && !reading && local?.ok && !local.checks.some(item => item.status === 'failed') &&
     listing.title.trim() && listing.title.length <= 64 && listing.description.trim() &&
@@ -117,7 +123,7 @@ export function useListing(game, report, submission, invalidate, available) {
     listing.screenshots.length && listing.screenshots.length <= 3 && listing.rights
 
   return {
-    enabled, toggle, reading, setReading, edit, captured, local, recheck, listing, ready,
+    enabled, hosting, toggle, reading, setReading, edit, captured, local, recheck, listing, ready,
     loading, galleryError: !fields.screenshots && gallery?.error, retry
   }
 }

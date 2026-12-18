@@ -13,9 +13,12 @@ from ...library.gateway import answered, answered_with_ctx, bad, game_param, gam
 from . import discover, discover_listing, export_game, publish_game, publish_tools, reviews
 
 
-def _require_discover(ctx):
-    if "discover" not in flags.enabled(ctx.get_config):
+def _require_discover(ctx, listing):
+    enabled = flags.enabled(ctx.get_config)
+    if "discover" not in enabled:
         raise JobError("FLAG_OFF", "Discover is not turned on.")
+    if isinstance(listing, dict) and listing.get("mirror") is True and "discover_hosting" not in enabled:
+        raise JobError("FLAG_OFF", "Temporary Discover hosting is not turned on.")
 
 
 @rpc("game_share")
@@ -23,7 +26,7 @@ def _require_discover(ctx):
 def rpc_game_share(params: dict, ctx) -> dict:
     action = params.get("action")
     if action in discover.ACTIONS or (action == "review" and params.get("discover") is not None):
-        _require_discover(ctx)
+        _require_discover(ctx, params.get("discover"))
     if action in discover.ACTIONS:
         game = game_param(params, "id" if "id" in params else "game")
         return discover.handle(game_root(game), params)
@@ -55,7 +58,7 @@ def rpc_game_share(params: dict, ctx) -> dict:
         review = reviews.get(key, scope, consume=True)
         # The confirmation can omit every listing field. The stored review decides what would be published.
         if submit or review.options.get("discover") is not None:
-            _require_discover(ctx)
+            _require_discover(ctx, review.options.get("discover"))
         if submit:
             discover_listing.check_rights(review.options.get("discover") if kind == "publish" else None)
 
