@@ -29,6 +29,7 @@ The visible Share panel checks pending submissions on return and after 30 second
 and errors back off to four minutes. A merged version absent after 15 minutes is Not live. It pauses during confirmation and never retries a submission or withdrawal.
 Edit listing opens requested changes with the published screenshots in order. If restoration fails,
 the creator can retry or choose new images before previewing the update.
+Temporary hosting is a separate opt-in for each release. Restoring screenshots never restores permission.
 Turning Discover off clears the listing draft, checks and confirmation. Share keeps the ordinary upload
 fields and follows an already confirmed job. The result hides submission controls while Discover is off.
 

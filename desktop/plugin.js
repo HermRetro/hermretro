@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 01d9d2d70ddd2682e86593e084ab56997cbfc9050d07606a9ac70d6af88a60e3
- * body: sha256 fcf349aa470859587bb185790bcc5bf3d245303c2972fe1430a623a101d919c5
+ * sources: sha256 5dd1794c871a68692549eaf6e5f39e66661422bc4a40863d428737e7a86b77aa
+ * body: sha256 9e302483fd96371be35cb3bd6ef18e7e6e32f5d538fa02b17eda36fd86058f6e
  */
 var Jk=Object.defineProperty;var s=(e,t)=>Jk(e,"name",{value:t,configurable:!0});import{atom as he,Button as q,Codicon as O,CopyButton as el,Dialog as xt,DialogContent as yt,DialogFooter as It,DialogHeader as ht,DialogTitle as gt,host as z,Input as tl,ListRow as ym,MessageTextContent as ki,
 PALETTE_AREA as wm,randomUuid as Jn,ROUTES_AREA as vm,SandboxedFrame as km,ScrollArea as Am,SegmentedControl as Sm,SIDEBAR_NAV_AREA as Em,Tip as Dt,ToolsetConfigPanel as Cm,useQuery as ve,useQueryClient as Ge,
@@ -1352,19 +1352,19 @@ i(null),c(u=>u+1)}return s(d,"retry"),ue(()=>{i(null)},[e,t,n]),{gallery:o,loadi
 i&&!!c,p=t?.card||e.card,m=u&&t.hasGallery,{gallery:h,loading:g,retry:b}=uE(e.id,c,m?d:null,n.verify),y=h?.listing||(n.commit&&n.commit!==d?null:n.listing),[x,S]=R(!1),[w,A]=R({}),[k,v]=R(null),E=e.rom?.
 sha256,N=k?.build===E?k?.answer:null,[C,K]=R(0),M=I(null);ue(()=>{c&&(M.current?.account!==c||M.current.commit!==d)&&(A({}),S(!1),M.current={account:c,commit:d})},[c,d]),ue(()=>{o||(i&&r(),l(!1),A({}),
 v(null),S(!1))},[o]),_(()=>{if(!u)return;let j=!0;return nx("discoverCheck",e.id).then(H=>{j&&v({build:E,answer:H})}),()=>{j=!1}},[u,C,e.id,E]);function F(j){r(),A(H=>({...H,...j}))}s(F,"edit");function B(j){
-l(j),v(null),F({rights:!1})}s(B,"toggle");function P(){r(),v(null),K(j=>j+1)}s(P,"recheck");let T=[...new Set([...h?.screenshots||[],...N?.screenshots||[]])],U=d?h?.screenshots||[]:T.slice(0,1),G={title:w.
-title??(y?.title||p?.title||e.displayTitle||e.title||N?.title||""),description:w.description??(y?.description||p?.description||N?.description||p?.tagline||""),genre:w.genre??(y?.genre||p?.genres?.find(
-j=>xc.includes(j))||"Other"),screenshots:w.screenshots??U,rights:w.rights||!1},D=!g&&!x&&N?.ok&&!N.checks.some(j=>j.status==="failed")&&G.title.trim()&&G.title.length<=64&&G.description.trim()&&G.description.
-length<=500&&xc.includes(G.genre)&&G.screenshots.length&&G.screenshots.length<=3&&G.rights;return{enabled:u,toggle:B,reading:x,setReading:S,edit:F,captured:T,local:N,recheck:P,listing:G,ready:D,loading:g,
-galleryError:!w.screenshots&&h?.error,retry:b}}s(rx,"useListing");function yc(e,t,n,r){let[o,i]=R(()=>r?.code==="REPO_RENAMED"?{error:r.error}:r?.error?{...r,failed:"discoverSubmit"}:r||{}),l=!!r,c=I(
-0),d=I(null),u=I(null);ue(()=>(u.current={started:0,verified:0,renamed:0},()=>{u.current=null}),[e,t,n,l]);let p=Pe(async(b,y)=>{let x=u.current,S=++x.started,w=x.renamed,A=await nx(b,e,y);return x!==
-u.current||(A.code==="REPO_RENAMED"&&S>x.verified&&(x.renamed=S,d.current=null,i(k=>({error:A.error,busy:k.busy}))),(A.ok||A.code==="REPO_RENAMED")&&(x.verified=Math.max(x.verified,S)),S<x.renamed||!A.
-ok&&x.renamed!==w)?null:A},[e]);function m(){if(d.current)return d.current;let b=h("discoverStatus",{},!0).finally(()=>{d.current===b&&(d.current=null)});return d.current=b,b}s(m,"checkStatus");async function h(b,y,x=!1){
-let S=++c.current;x||i(A=>b==="discoverSubmit"?{busy:b,listing:y.commit===n?A.listing:null}:{...A,busy:b,error:null,backoff:0});let w=await p(b,{account:t,...y});if(S===c.current){if(!w||w.code==="REP\
-O_RENAMED"){x||i(A=>({...A,busy:null}));return}if(x&&(w.error||w.status===o.status&&w.number===o.number)){i(A=>({...w.error?A:{...w,listing:w.listing||A.listing},backoff:Math.min(3,(A.backoff||0)+1)}));
-return}i(A=>w.error?{...A,busy:null,error:w.error,failed:b}:{...w,listing:w.listing||A.listing})}}s(h,"run");let g=s(()=>h("discoverStatus"),"refresh");return _(()=>(l||(i({}),t&&n&&g()),()=>{c.current+=
-1,d.current=null}),[e,t,n,l]),{...o,refresh:g,checkStatus:m,verify:p,submit:s(b=>h("discoverSubmit",{rights:!0,...b?{commit:b}:{}}),"submit"),withdraw:s(()=>h("discoverWithdraw",{number:o.number}),"wi\
-thdraw")}}s(yc,"useSubmission");var pE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",unavailable:"Checks unavailable",rejected:"Rejec\
+l(j),v(null),F({rights:!1,mirror:!1})}s(B,"toggle");function P(){r(),v(null),K(j=>j+1)}s(P,"recheck");let T=[...new Set([...h?.screenshots||[],...N?.screenshots||[]])],U=d?h?.screenshots||[]:T.slice(0,
+1),G={title:w.title??(y?.title||p?.title||e.displayTitle||e.title||N?.title||""),description:w.description??(y?.description||p?.description||N?.description||p?.tagline||""),genre:w.genre??(y?.genre||p?.
+genres?.find(j=>xc.includes(j))||"Other"),screenshots:w.screenshots??U,rights:w.rights||!1,...w.mirror===!0?{mirror:!0}:{}},D=!g&&!x&&N?.ok&&!N.checks.some(j=>j.status==="failed")&&G.title.trim()&&G.title.
+length<=64&&G.description.trim()&&G.description.length<=500&&xc.includes(G.genre)&&G.screenshots.length&&G.screenshots.length<=3&&G.rights;return{enabled:u,toggle:B,reading:x,setReading:S,edit:F,captured:T,
+local:N,recheck:P,listing:G,ready:D,loading:g,galleryError:!w.screenshots&&h?.error,retry:b}}s(rx,"useListing");function yc(e,t,n,r){let[o,i]=R(()=>r?.code==="REPO_RENAMED"?{error:r.error}:r?.error?{...r,
+failed:"discoverSubmit"}:r||{}),l=!!r,c=I(0),d=I(null),u=I(null);ue(()=>(u.current={started:0,verified:0,renamed:0},()=>{u.current=null}),[e,t,n,l]);let p=Pe(async(b,y)=>{let x=u.current,S=++x.started,
+w=x.renamed,A=await nx(b,e,y);return x!==u.current||(A.code==="REPO_RENAMED"&&S>x.verified&&(x.renamed=S,d.current=null,i(k=>({error:A.error,busy:k.busy}))),(A.ok||A.code==="REPO_RENAMED")&&(x.verified=
+Math.max(x.verified,S)),S<x.renamed||!A.ok&&x.renamed!==w)?null:A},[e]);function m(){if(d.current)return d.current;let b=h("discoverStatus",{},!0).finally(()=>{d.current===b&&(d.current=null)});return d.
+current=b,b}s(m,"checkStatus");async function h(b,y,x=!1){let S=++c.current;x||i(A=>b==="discoverSubmit"?{busy:b,listing:y.commit===n?A.listing:null}:{...A,busy:b,error:null,backoff:0});let w=await p(
+b,{account:t,...y});if(S===c.current){if(!w||w.code==="REPO_RENAMED"){x||i(A=>({...A,busy:null}));return}if(x&&(w.error||w.status===o.status&&w.number===o.number)){i(A=>({...w.error?A:{...w,listing:w.
+listing||A.listing},backoff:Math.min(3,(A.backoff||0)+1)}));return}i(A=>w.error?{...A,busy:null,error:w.error,failed:b}:{...w,listing:w.listing||A.listing})}}s(h,"run");let g=s(()=>h("discoverStatus"),
+"refresh");return _(()=>(l||(i({}),t&&n&&g()),()=>{c.current+=1,d.current=null}),[e,t,n,l]),{...o,refresh:g,checkStatus:m,verify:p,submit:s(b=>h("discoverSubmit",{rights:!0,...b?{commit:b}:{}}),"submi\
+t"),withdraw:s(()=>h("discoverWithdraw",{number:o.number}),"withdraw")}}s(yc,"useSubmission");var pE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",unavailable:"Checks unavailable",rejected:"Rejec\
 ted",withdrawn:"Withdrawn",publishing:"Publishing",notLive:"Not live",live:"Live",none:"Not submitted"};function Up({checked:e,onChange:t}){return f("label",{className:"cs-share-check",children:[a("in\
 put",{type:"checkbox",checked:e,onChange:n=>t(n.target.checked)}),"I have the rights to share this game and its artwork."]})}s(Up,"Rights");function wc({ctx:e,submission:t,version:n,editing:r,justPublished:o,
 commit:i,onEdit:l}){let[c,d]=R(null),[u,p]=R(!1),{status:m,error:h,busy:g,number:b,feedback:y,url:x,listing:S,failed:w}=t,A=["checking","inReview","publishing","awaitingApproval"].includes(m),k=!!b&&[
@@ -1425,10 +1425,12 @@ checked:t,onChange:d=>n(d.target.checked)}),"Submit to Discover"]}),t?f("div",{c
 {"aria-label":"Title",required:!0,value:r.title,maxLength:64,onChange:d=>o({title:d.target.value})})]}),f("label",{children:["Genre",a("select",{"aria-label":"Genre",value:r.genre,onChange:d=>o({genre:d.
 target.value}),children:xc.map(d=>a("option",{children:d},d))})]})]}),f("label",{children:["Description",a("textarea",{"aria-label":"Description",required:!0,rows:3,maxLength:500,value:r.description,onChange:d=>o(
 {description:d.target.value})})]}),r.title.length>64?a("div",{role:"alert",children:"Shorten the title to 64 characters."}):null,r.description.length>500?a("div",{role:"alert",children:"Shorten the de\
-scription to 500 characters."}):null,a(wE,{editor:e}),a(vE,{local:i,recheck:l}),a(Up,{checked:r.rights,onChange:d=>o({rights:d})})]}):null]})}s(cx,"DiscoverListing");function dx({listing:e,report:t}){
-let{cover:n,screenshots:r}=t.discoverPreview,o=I(null);return _(()=>{o.current?.scrollIntoView?.({block:"nearest"})},[]),f("section",{className:"cs-share-preview","aria-label":"Discover preview",ref:o,
-children:[f("div",{className:"cs-share-bar",children:[a("img",{alt:"",src:Sc(n)}),f("div",{children:[a("h3",{children:e.title}),f("code",{children:["@",t.github.login," · ",e.genre," · v",t.version]})]})]}),
-a("div",{className:"cs-share-feedback",children:e.description}),a("div",{className:"cs-share-shots",children:r.map((i,l)=>a("img",{alt:"Screenshot "+(l+1),src:Sc(i)},l))})]})}s(dx,"DiscoverPreview");function ya({ctx:e,setup:t,install:n,refresh:r}){let o=t.loginCommand||"gh auth login --hostname github.com --web";return a("div",{className:"cs-share-setup",children:t.git?t.gh?f(qe,{children:[a("cod\
+scription to 500 characters."}):null,a(wE,{editor:e}),a(vE,{local:i,recheck:l}),a(Up,{checked:r.rights,onChange:d=>o({rights:d})}),f("label",{className:"cs-share-check",children:[a("input",{type:"chec\
+kbox",checked:!!r.mirror,onChange:d=>o({mirror:d.target.checked})}),"Allow Discover to temporarily store this release’s ROM, artwork and license for reliable delivery only while listed. No AI training\
+."]})]}):null]})}s(cx,"DiscoverListing");function dx({listing:e,report:t}){let{cover:n,screenshots:r}=t.discoverPreview,o=I(null);return _(()=>{o.current?.scrollIntoView?.({block:"nearest"})},[]),f("s\
+ection",{className:"cs-share-preview","aria-label":"Discover preview",ref:o,children:[f("div",{className:"cs-share-bar",children:[a("img",{alt:"",src:Sc(n)}),f("div",{children:[a("h3",{children:e.title}),
+f("code",{children:["@",t.github.login," · ",e.genre," · v",t.version]})]})]}),a("div",{className:"cs-share-feedback",children:e.description}),e.mirror?a("strong",{children:"Temporary Discover hosti\
+ng enabled"}):null,a("div",{className:"cs-share-shots",children:r.map((i,l)=>a("img",{alt:"Screenshot "+(l+1),src:Sc(i)},l))})]})}s(dx,"DiscoverPreview");function ya({ctx:e,setup:t,install:n,refresh:r}){let o=t.loginCommand||"gh auth login --hostname github.com --web";return a("div",{className:"cs-share-setup",children:t.git?t.gh?f(qe,{children:[a("cod\
 e",{children:o}),a(el,{label:"Copy sign-in command",text:o}),a(q,{onClick:r,children:"Check GitHub sign-in"})]}):f(qe,{children:[a(q,{onClick:()=>{n("installCli")},children:"Install GitHub CLI for Her\
 mRetro"}),f(zt,{ctx:e,href:"https://github.com/cli/cli/releases/tag/v"+t.version,children:["GitHub CLI v",t.version]})]}):f(qe,{children:[t.installer?a(q,{onClick:()=>{n("installGit")},children:"Insta\
 ll Git with system tools"}):null,a(zt,{ctx:e,href:"https://git-scm.com/downloads",children:"Git installation guide"})]})})}s(ya,"GithubSetup");function Ec({ctx:e,game:t,busy:n,shelf:r=!1}){let[o,i]=R(!1),l=I(null);if(!t||t.install||t.imported)return null;function c(u){l.current=u.currentTarget,i(!0)}s(c,"show");let d=f(qe,{children:[a(O,{name:"\

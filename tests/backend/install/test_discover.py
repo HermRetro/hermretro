@@ -38,6 +38,7 @@ class DiscoverFixture(Base):
             "screenshots": [{"path": "discover/01.png", "sha256": digest(COVER)}],
             "changelog": "",
         }
+        self.notice = b"Copyright Pilot\r\nOriginal notice\r\n"
         self.version("a", 1)
         self.listed = [self.entry]
         self.open = self.enterContext(mock.patch("urllib.request.build_opener")).return_value.open
@@ -59,6 +60,10 @@ class DiscoverFixture(Base):
             discover.ORIGIN + "/catalogue.json?game=" + self.entry["id"],
         ):
             return io.BytesIO(json.dumps({"format": 1, "games": self.listed}).encode())
+        if url == discover.ORIGIN + "/licenses/" + self.entry["id"] + "/" + self.entry["commit"]:
+            response = io.BytesIO(self.notice)
+            response.headers = {"X-License-SHA256": digest(self.notice)}
+            return response
         assets = "https://discover.hermretro.com/assets/" + self.entry["id"] + "/"
         if url == assets + digest(COVER):
             return io.BytesIO(COVER)
@@ -162,10 +167,30 @@ class Discover(DiscoverFixture):
         root = self.accept(found)
         self.assertTrue(play.verified(root))
         self.assertEqual((root / "cover.png").read_bytes(), COVER)
+        self.assertEqual((root / "LICENSE").read_bytes(), self.notice)
         self.assertEqual(self.card(root)["author"], "pilot")
         self.assertEqual(shelf.installed_from(root)["origin"], "discover:123")
         self.assertEqual(release.installed(root)["rom"]["sha256"], digest(self.rom))
         self.assertTrue(self.preview()["alreadyInstalled"][0]["sameSource"])
+
+    def test_truncated_license_cannot_be_installed(self):
+        def truncated(request, timeout):
+            response = self.read(request, timeout)
+            if "/licenses/" in request.full_url:
+                response.truncate(len(b"Copyright Pilot"))
+            return response
+
+        self.open.side_effect = truncated
+        result = self.call("discoverPreview", id="123", sha256=digest(self.rom))
+        self.assertEqual(result["code"], "HASH_MISMATCH")
+        self.assertEqual(self.visible(), [])
+
+    def test_invalid_notices_cannot_be_installed(self):
+        for notice in [b"", b" \n", b"\xff", b"nul\0", b"a" * 65537]:
+            self.notice = notice
+            result = self.call("discoverPreview", id="123", sha256=digest(self.rom))
+            self.assertFalse(result["ok"], result)
+        self.assertEqual(self.visible(), [])
 
     def test_no_caller_or_listing_paths(self):
         for query in ({"id": "../123", "sha256": digest(COVER)}, {"id": "123", "sha256": "/../etc"}):
@@ -212,6 +237,8 @@ class Discover(DiscoverFixture):
         save.parent.mkdir(exist_ok=True)
         save.write_bytes(b"saved")
         self.version("b", 2)
+        original = self.notice
+        self.notice = b"Updated notice"
         self.entry["repository"] = "pilot/renamed"
         install_updates.observe(root, install_updates.look(root))
         self.assertTrue(install_updates.update_info(root)["available"])
@@ -219,6 +246,7 @@ class Discover(DiscoverFixture):
         self.assertEqual(save.read_bytes(), b"saved")
         rom = root / "build/game.gbc"
         self.assertEqual(rom.read_bytes(), self.rom)
+        self.assertEqual((root / "LICENSE").read_bytes(), self.notice)
         previous = install_previous.shown(root)
         self.assertEqual(previous["commit"], "a" * 40)
         self.entry.update(commit="c" * 40, title="New name")
@@ -236,6 +264,7 @@ class Discover(DiscoverFixture):
         self.open.side_effect = AssertionError("Go back must be offline")
         installs.go_back(root, workers=self.workers, registry=self.registry)
         self.assertEqual(rom.read_bytes(), old)
+        self.assertEqual((root / "LICENSE").read_bytes(), original)
         self.assertEqual(save.read_bytes(), b"saved")
 
     def test_shelf_update_requires_the_advertised_commit_and_rom(self):

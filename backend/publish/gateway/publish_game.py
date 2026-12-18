@@ -111,7 +111,9 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             blocking.append(_finding("OTHER_REPO", "", f"This game belongs to {record.get('repo')}."))
         work = stack.enter_context(publish_copy.staging(root))
         copy = work / "game"
-        ready = package.prepare(root, copy, entry, options.mode == "source", plan.release(), discover=options.discover)
+        ready = package.prepare(
+            root, copy, entry, options.mode == "source", plan.release(), discover=options.discover, repo=plan.repo
+        )
         blocking.extend(ready["problems"])
         if record and not blocking and record.get("source") == (options.mode == "source"):
             card = game_card.load(root)
@@ -120,7 +122,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
                 and card.get("author") == plan.holder
                 and bool(ready["rom"])
                 == (not record.get("files") or any(name in record["files"] for name in layout.GAME_ROMS))
-                and not (options.discover and discover_listing.changed(record, ready["manifest"]))
+                and not (options.discover and discover_listing.changed(record, ready["manifest"], copy))
                 and release.unpublished_changes(root) is False
             ):
                 blocking.append(

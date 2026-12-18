@@ -133,6 +133,27 @@ class DiscoverPublish(PublishBase):
         self.assertNotEqual(record["commit"], second["commit"])
         self.assertNotEqual(record["files"]["discover/listing.json"], second["files"]["discover/listing.json"])
 
+    def test_hosting_is_optional_release_specific_and_never_inferred_from_rights(self):
+        legacy = self.upload()
+        self.assertNotIn("mirror", json.loads(self.api.listing(legacy["commit"])))
+        record = self.upload(mirror=True)
+        grant = json.loads(self.api.listing(record["commit"]))["mirror"]
+        paths = ("build/game.gbc", "cover.png", "discover/01.png", "LICENSE")
+        self.assertEqual(
+            grant,
+            {
+                "purpose": "discover-delivery-v1",
+                "version": record["version"],
+                "repository": REPO.lower(),
+                "files": {path: record["files"][path] for path in paths},
+            },
+        )
+        self.assertFalse(self.review(mirror=True)["ok"])
+        self.api.images = {"discover/01.png": discover_listing._screenshot(self.draft["screenshots"][0])}
+        self.assertTrue(self.creator("Gallery", commit=record["commit"])["ok"])
+        withdrawn = self.upload(mirror=False)
+        self.assertNotIn("mirror", json.loads(self.api.listing(withdrawn["commit"])))
+
     def test_cover_is_sanitized_in_source_upload_without_dirtying_the_original(self):
         path = self.root / "cover.png"
         data = path.read_bytes()
@@ -246,6 +267,8 @@ class DiscoverPublish(PublishBase):
     def test_overrides_and_failed_preflight_cannot_get_a_review(self):
         for invalid in (
             {"rights": 1},
+            {"mirror": 1},
+            {"mirror": "yes"},
             {"title": "a\nb"},
             {"genre": "Unknown"},
             {"description": "x" * 501},

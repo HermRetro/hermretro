@@ -21,7 +21,9 @@ from ..game import PNG_MAGIC, cartridge, game_card, layout
 from . import install_git
 from .install_source import DISCOVER_ID, Source, SourceError
 
-__all__ = ["lookup"]
+__all__ = ["lookup", "valid_license", "MAX_LICENSE"]
+
+MAX_LICENSE = 65536
 
 ORIGIN = "https://discover.hermretro.com"
 MAX_CATALOGUE = 8 * 1024 * 1024
@@ -74,7 +76,7 @@ def require_enabled() -> None:
         raise SourceError("FLAG_OFF", "Discover is not turned on.")
 
 
-def _read(path: str, limit: int, deadline: float | None = None) -> bytes:
+def _read(path: str, limit: int, deadline: float | None = None, *, verify_notice=False) -> bytes:
     opener = urllib.request.build_opener(install_git._NoRedirects)
     request = urllib.request.Request(ORIGIN + path, headers={"User-Agent": "HermRetro", "Cache-Control": "no-cache"})
     try:
@@ -82,6 +84,7 @@ def _read(path: str, limit: int, deadline: float | None = None) -> bytes:
         if timeout <= 0:
             raise TimeoutError()
         with opener.open(request, timeout=timeout) as response:
+            checksum = response.headers.get("X-License-SHA256") if verify_notice else None
             data = bytearray()
             while len(data) <= limit:
                 if deadline is not None and monotonic() >= deadline:
@@ -99,6 +102,8 @@ def _read(path: str, limit: int, deadline: float | None = None) -> bytes:
         raise SourceError("DISCOVER_UNAVAILABLE", "Could not reach Discover. Try again.") from error
     if len(data) > limit:
         raise SourceError("TOO_BIG", "This Discover download is too large.")
+    if verify_notice and checksum != hashlib.sha256(data).hexdigest():
+        raise SourceError("HASH_MISMATCH", "Discover could not verify the complete LICENSE.")
     return bytes(data)
 
 
@@ -262,11 +267,22 @@ def card(entry: dict) -> dict:
     }
 
 
+def valid_license(data: bytes) -> bool:
+    try:
+        return len(data) <= MAX_LICENSE and b"\0" not in data and bool(data.decode("utf-8-sig").strip())
+    except UnicodeDecodeError:
+        return False
+
+
 def download(entry: dict, folder: Path) -> dict:
     game = card(entry)
     rom = _download(entry["id"], game["romSha256"], cartridge.MAX_ROM_BYTES)
     cover = _download(entry["id"], game["coverSha256"], game_card.MAX_COVER_BYTES)
+    notice = _read(f"/licenses/{entry['id']}/{entry['commit']}", MAX_LICENSE, verify_notice=True)
+    if not valid_license(notice):
+        raise SourceError("DISCOVER_INVALID", "Discover returned an invalid LICENSE.")
     (folder / "build").mkdir(parents=True)
+    (folder / "LICENSE").write_bytes(notice)
     (folder / game["rom"]).write_bytes(rom)
     (folder / game_card.COVER_FILE).write_bytes(cover)
     (folder / game_card.CARD_FILE).write_text(game_card.card_text(game), encoding="utf-8")
