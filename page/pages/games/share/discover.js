@@ -37,7 +37,7 @@ function useGallery(game, account, commit, verify) {
   return { gallery, loading: !!commit && !gallery, retry }
 }
 
-export function useListing(game, report, submission, invalidate, available) {
+export function useListing(game, report, submission, invalidate, available, reviewed) {
   const hosting = useFlag('discover_hosting')
   const [selected, setSelected] = useState(false)
   const account = report?.github?.login
@@ -90,8 +90,8 @@ export function useListing(game, report, submission, invalidate, available) {
   }
 
   useLayoutEffect(() => {
-    if (available && !hosting && fields.mirror) edit({ mirror: false })
-  }, [available, hosting, fields.mirror])
+    if (available && !hosting && (fields.mirror || reviewed?.mirror)) edit({ mirror: false })
+  }, [available, hosting, fields.mirror, reviewed?.mirror])
 
   function toggle(next) {
     setSelected(next)

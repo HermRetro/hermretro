@@ -38,7 +38,7 @@ async function openShare(h, previous = null, { discover = true, build = false, h
       ok: true, github: { signedIn: true, login: 'ada' }, repo: { name: published.repo, state: previous ? 'occupied' : 'missing' },
       licenses: ['MIT'], licence: 'MIT', copyright: 'Ada', version: previous ? '1.1.0' : '1.0.0',
       discoverPreview: params.discover && { cover: 'BA==', screenshots: params.discover.screenshots.map((_, i) => btoa(String(i))) },
-      hasGallery: !!previous && previous.gallery !== false, published: previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
+      hasGallery: !!previous && previous.gallery !== false, published: responses.publication ?? previous, manifest: [], changes: params.changes, review: params.discover || params.changes ? 'pinned' : null
     }
   }
   const studio = await mount(page)
@@ -246,6 +246,25 @@ await runScenarios([
         assert.ok(!calls.some(item => 'discover' in item || 'submit' in item))
         assert.match(panel.textContent, /Published.*Open on GitHub/)
         assert.doesNotMatch(panel.textContent, /Discover/)
+      })
+    }
+  },
+  {
+    name: 'page-games-share-discover-hosting-preview',
+    body: async h => {
+      const { panel, find, press, responses, setDiscover, enable, rights, mirror } = await openShare(h, published, { hosting: true })
+      await enable()
+      await mirror()
+      await rights()
+      await h.typeInto(find('[aria-label=Changelog]'), 'New level')
+      // A separate publish advanced the commit, so the draft resets when the review arrives.
+      responses.publication = { ...published, commit: 'b'.repeat(40) }
+      await press('Preview listing')
+      assert.match(panel.textContent, /Temporary Discover hosting enabled/)
+      await setDiscover(true, false)
+      h.check('hosting off retires the reviewed grant even after a publication reset the draft', () => {
+        assert.doesNotMatch(panel.textContent, /temporarily store|Temporary Discover hosting enabled|Publish & submit/)
+        assert.ok(find('[aria-label=Title]'))
       })
     }
   },
