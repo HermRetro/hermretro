@@ -3,8 +3,10 @@ import shutil
 import os
 import unittest
 import unittest.mock
+from functools import partial
 
 from backend.system import paths
+from backend.setup import rpcs
 from backend.setup.profile import studio_profile as sp
 from tests.backend.setup.studio_fixture import StudioFixture
 
@@ -43,9 +45,15 @@ class StudioProfile(StudioFixture):
         self.assertEqual(sp.installed_in(checkout), {"profile": None, "linked": True})
 
     def test_build_creation_checks_cli_writes_before_publishing(self):
-        with unittest.mock.patch.dict(self.KEPT_SETTINGS, {"curator.enabled": lambda _: True}):
-            with self.assertRaisesRegex(ValueError, "curator.enabled"):
-                self.finish(create=True)
+        with (
+            unittest.mock.patch.dict(self.KEPT_SETTINGS, {"curator.enabled": lambda _: True}),
+            unittest.mock.patch.object(rpcs.host, "profile_home", return_value=self.home),
+            unittest.mock.patch.object(sp, "finish", partial(sp.finish, target=self.target, run=self.run_command)),
+        ):
+            reply = rpcs.rpc_studio_profile(None)({"create": True})
+        self.assertFalse(reply["ok"])
+        self.assertEqual(reply["code"], "HERMES_COMMAND_FAILED")
+        self.assertEqual(reply["error"], "Hermes did not save the studio setting curator.enabled.")
         self.assertFalse(self.target.exists())
         self.assertFalse(self.notifications)
         self.assertTrue(self.finish(create=True)["ok"])
@@ -56,22 +64,21 @@ class StudioProfile(StudioFixture):
             if args[:2] == ("plugins", "enable"):
                 sp.hermes_api.write_profile_config_key(target, "memory.memory_enabled", True)
 
-        self.assertTrue(self.finish(create=True, run=configure)["ok"])
-        memory = self.read_config(self.target)["memory"]
-        self.assertIs(memory["memory_enabled"], True)
-        self.assertIs(memory["user_profile_enabled"], False)
-
-    def test_build_creation_rejects_a_non_boolean_memory_write(self):
         write = sp.hermes_api.write_profile_config_key
 
         def wrong_type(target, key, value):
             write(target, key, 0 if key == "memory.user_profile_enabled" else value)
 
         with unittest.mock.patch.object(sp.hermes_api, "write_profile_config_key", wrong_type):
-            with self.assertRaisesRegex(ValueError, "memory.user_profile_enabled"):
-                self.finish(create=True)
+            with self.assertRaisesRegex(sp.StudioProfileError, "memory.user_profile_enabled"):
+                self.finish(create=True, run=configure)
         self.assertFalse(self.target.exists())
         self.assertFalse(self.notifications)
+
+        self.assertTrue(self.finish(create=True, run=configure)["ok"])
+        memory = self.read_config(self.target)["memory"]
+        self.assertIs(memory["memory_enabled"], True)
+        self.assertIs(memory["user_profile_enabled"], False)
 
     def test_finishing_needs_the_profile_to_exist(self):
         with self.assertRaises(sp.StudioProfileError) as raised:

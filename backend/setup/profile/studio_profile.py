@@ -480,7 +480,10 @@ def _configure(
 
     check()
     if staged:
-        studio_settings.verify_defaults(target, expected)
+        try:
+            studio_settings.verify_defaults(target, expected)
+        except ValueError as error:
+            raise StudioProfileError("HERMES_COMMAND_FAILED", str(error)) from error
     write_soul = refresh_soul(target)
     check()
     # What the plugin gave: this release's, or what the marker held while the user's own was kept.

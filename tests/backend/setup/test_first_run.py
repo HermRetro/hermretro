@@ -117,14 +117,14 @@ class FirstRun(FirstRunFixture):
         self.assertFalse(any(key.startswith("approvals") for key in settings))
 
     def test_a_successful_writer_that_saved_nothing_cannot_publish(self):
-        with self.assertRaisesRegex(ValueError, "agent.disabled_toolsets"):
+        with self.assertRaisesRegex(studio_profile.StudioProfileError, "agent.disabled_toolsets"):
             self.fresh_profile(lambda *_: True)
         self.assertFalse(self.target.exists())
         self.assertFalse(self.notifications)
 
     def test_cli_fallback_also_checks_persisted_settings(self):
         with mock.patch.dict(self.KEPT_SETTINGS, {**self.KEPT_SETTINGS, "curator.enabled": lambda _: True}):
-            with self.assertRaisesRegex(ValueError, "curator.enabled"):
+            with self.assertRaisesRegex(studio_profile.StudioProfileError, "curator.enabled"):
                 self.fresh_profile(lambda *_: False)
         self.assertFalse(self.target.exists())
         self.assertFalse(self.notifications)
@@ -136,7 +136,7 @@ class FirstRun(FirstRunFixture):
             studio_profile.hermes_api.write_profile_config_key(target, "memory.memory_enabled", True)
             return True
 
-        with self.assertRaisesRegex(ValueError, "memory.memory_enabled"):
+        with self.assertRaisesRegex(studio_profile.StudioProfileError, "memory.memory_enabled"):
             self.fresh_profile(write)
         self.assertFalse(self.target.exists())
         self.assertFalse(self.notifications)
