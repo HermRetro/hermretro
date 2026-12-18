@@ -13,6 +13,8 @@
 You’ll need Hermes 1.0 or later and 750 MB of free space for setup. HermRetro runs on Linux (x64 or arm64)
 and Macs with Apple silicon.
 
+Before installing, review [what HermRetro can access](#what-hermretro-can-access).
+
 1. In Hermes Desktop, open **Hermes Market → Plugins → Install from Git**.
 2. Paste this address, then select **Review repository** and **Install**.
 
@@ -69,20 +71,82 @@ Build offers a repair option.
 
 ### Game tools
 
-HermRetro downloads the tools that turn your project into a playable game. It reuses compatible tools you
-already have. Hermes normally includes the required version of Node.js (22 or later).
+Hermes normally includes the required version of Node.js (22 or later). Setup and repair reuse
+compatible tools and download missing ones as needed.
 
-Setup downloads Binjgb and the music template from the official [GB Studio source](https://github.com/chrismaltby/gb-studio),
-the two sound libraries from [GBVM](https://github.com/chrismaltby/gbvm), and QuickJS and hash-wasm from
-the npm registry. HermRetro checks pinned SHA-256 hashes, keeps verified downloads for offline repair and
-loads only the required modules. No npm install or package scripts run. Opening the demo compiles its included
-C source with the installed GBDK in a temporary directory. Local games and builds work offline after setup.
+- **Building and playing games.** HermRetro downloads [GBDK](https://github.com/gbdk-2020/gbdk-2020)
+  from its GitHub releases. It also gets Binjgb and a music template from
+  [GB Studio](https://github.com/chrismaltby/gb-studio) and two sound libraries from
+  [GBVM](https://github.com/chrismaltby/gbvm) on GitHub. QuickJS and hash-wasm come from the npm
+  registry. Standard setup skips `npm install` and package scripts.
+- **Automated playtesting.** HermRetro gets [uv](https://github.com/astral-sh/uv) from GitHub to set up
+  a separate Python environment. If it can’t reuse a compatible Python installation, uv downloads
+  CPython from Astral’s Python builds. PyBoy, Pillow, NumPy, PySDL2 and PySDL2-DLL come from PyPI.
+- **Optional compiler rebuild.** Developers who run setup with `--build-from-source` also download
+  GB Studio and GBVM source archives from GitHub and use Yarn to install dependencies from npm.
+
+HermRetro checks downloads against pinned SHA-256 hashes and keeps verified files for offline repair.
+Opening the demo compiles its included C source with GBDK in a temporary directory. Local games and
+builds work offline after setup.
 
 Check the download and disk estimates before you start. On Linux x64, the tools typically need a 64–137 MB
 download and 210–360 MB once installed, depending on how Python is installed and cached.
 
 You can leave the page during setup or start drafting an idea in **Build**. You can send it once HermRetro
 finishes checking the tools. [Find your games and downloads](#where-your-games-and-downloads-live).
+
+</details>
+
+<details>
+<summary><strong>Privacy, permissions and network access</strong></summary>
+
+### What HermRetro can access
+
+**Projects and chats.** HermRetro stores [your games and saves](#where-your-games-and-downloads-live),
+captures, logs and build history on the computer running Hermes. With a remote gateway, this can be a
+different computer from the one running Desktop. HermRetro reads and edits project folders you open.
+It opens the Hermes session database read-only to match games to chats, recover tool results and show usage.
+Resetting the studio can delete the data you select, including games and saves.
+
+**Studio settings.** Setup and repair configure the studio’s workspace, tools, skills and memory.
+Updates can refresh these settings. HermRetro uses the Hermes CLI to manage the studio and delete
+chats you choose. It leaves your Hermes approval preferences in place.
+
+**Background tasks.** A Python service starts Node.js workers to run compilers and emulators.
+These processes can stay running between builds and shut down when idle. The player serves games
+through a token-protected HTTP server that listens only on the local computer.
+
+### What goes online
+
+HermRetro sends no product analytics or usage reports. [Setup and repair](#game-tools) contact
+software distributors to download tools.
+
+**AI features.** Hermes can send your prompts, project content, images and tool results to your chosen
+model and image providers. Benchmark runs can send the same prompt to several models. Provider charges
+may apply. Hermes manages provider credentials.
+
+**Automatic checks.** Hermes manages plugin updates. To show what changed, HermRetro requests release
+notes and sometimes tags from GitHub. When you open **Games**, HermRetro checks for updates from the
+original sources of downloaded games. It repeats the check periodically while the page is open.
+Local file imports skip these checks.
+
+**Importing and sharing.** HermRetro can contact GitHub or connect to a Git server over SSH to preview
+and download projects. Git, SSH and the GitHub CLI manage credentials. You can ask HermRetro to
+start the system installer for Git or download and verify GitHub’s official CLI. When you sign in
+with the CLI, HermRetro can check your account with GitHub. Publishing can create a public repository
+and upload the files you review. Contributions and Discover submissions can create public forks,
+commits and pull requests under your account.
+
+**Discover** is off by default. Enabling it lets HermRetro contact `discover.hermretro.com` for
+listings, artwork, licenses, game downloads and updates.
+
+### Optional hardware
+
+Chromatic access is off by default. After you accept ModRetro’s terms, HermRetro can download and
+verify ModRetro’s device software from npm to detect devices, install drivers, stream games and write
+cartridges. Writing a cartridge erases the previous game and can destroy saves.
+Chat actions follow your Hermes approval settings. **Install on Chromatic** asks for confirmation every
+time. Recording requires separate camera and USB audio permissions.
 
 </details>
 

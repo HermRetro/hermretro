@@ -16,6 +16,16 @@ The agent guide ([Contributing from a fork](../AGENTS.md#contributing-from-a-for
 the checks yourself, the map of the repository and the rules that protect users. The development skills in
 `.agents/skills/` hold how each kind of work is done. Linux and macOS are supported; Windows is not.
 
+## Keeping the privacy disclosure current
+
+If you change network requests, downloads, access to files outside HermRetro, commands, background
+processes, credentials, usage reporting or hardware access, review
+[what HermRetro can access](../README.md#what-hermretro-can-access) and the
+[setup downloads](../README.md#game-tools). Update the README in the same pull request. Explain what
+happens automatically, what the user chooses, what data leaves the computer and who receives it.
+Keep any telemetry or usage reporting opt-in. When submitting a Marketplace entry or an updated pin,
+include the same disclosures in the [catalog pull request](https://hermesagent.com/docs/developer-guide/plugins/catalog-submission).
+
 ## Trying a change in Hermes Desktop
 
 1. Link your checkout as the plugin instead of installing it (the README, "Contributing": "For development, link a
