@@ -22,10 +22,10 @@ from .api_chats import (  # noqa: F401 - re-exported
     chat_usage,
     delete_chat,
     existing_sessions,
-    hermes_command,
     lineage_tool_messages,
     listed_chat_count,
     root_chat_ids,
+    run_profile_command,
 )
 
 # (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a

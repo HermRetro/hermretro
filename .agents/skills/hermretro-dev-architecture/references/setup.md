@@ -14,7 +14,9 @@ the session's studio. `install` and `retry_install` name both the session and op
 and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
 the manifest, root and free space. A supplied verification operation must match the recorded install.
 When creating a fresh studio, Hermes activates the plugin and writes typed defaults to the unpublished
-profile. Managed keys and older config backends use the usual CLI. Repairs keep the existing settings policy.
+profile. Managed keys and older config backends use the usual CLI. Hermes owns approval settings.
+Creation, repair and update leave them untouched. Profile commands target the requested Hermes home
+and run without the calling chat's approval or session flags.
 `verify` on the bound studio route probes project build and play before returning `ready`. A completed
 studio on another route reports `connect`. A failed probe persists `repair` across reloads, including
 for an incomplete studio. The caller can run `retry_install` after a finished install fails verification.

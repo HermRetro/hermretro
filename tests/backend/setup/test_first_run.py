@@ -96,7 +96,7 @@ class FirstRun(FirstRunFixture):
         config = self.read_config(self.target)
         self.assertEqual([args for _, args in self.commands], [("plugins", "enable", paths.PLUGIN_ID)])
         self.assertEqual(config["agent"], {"disabled_toolsets": list(studio_profile.DISABLED_TOOLSETS)})
-        self.assertEqual(config["approvals"]["mode"], "smart")
+        self.assertNotIn("approvals", config)
         self.assertIs(config["curator"]["enabled"], False)
         self.assertIs(config["auxiliary"]["background_review"]["enabled"], False)
         self.assertIs(config["memory"]["memory_enabled"], False)
@@ -105,6 +105,16 @@ class FirstRun(FirstRunFixture):
         self.assertEqual(config["terminal"]["cwd"], str(self.target / studio_profile.WORKSPACE))
         marker = json.loads((self.target / studio_profile.MARKER).read_text())
         self.assertEqual(marker["setup_session"], start["session"])
+
+    def test_cli_fallback_leaves_approvals_to_hermes(self):
+        def fallback(_target, defaults):
+            self.assertFalse(any(key.startswith("approvals") for key in defaults))
+            return False
+
+        self.fresh_profile(fallback)
+        settings = [args[2] for _, args in self.commands if args[:2] == ("config", "set")]
+        self.assertIn("curator.enabled", settings)
+        self.assertFalse(any(key.startswith("approvals") for key in settings))
 
     def test_failed_grouped_write_does_not_publish(self):
         with self.assertRaisesRegex(OSError, "failed write"):
@@ -115,7 +125,7 @@ class FirstRun(FirstRunFixture):
     def test_managed_defaults_fall_back_to_cli_before_writing(self):
         managed = mock.Mock()
         backend = mock.Mock()
-        defaults = {"approvals.mode": "smart"}
+        defaults = {"curator.enabled": False}
         with mock.patch.dict(
             "sys.modules",
             {

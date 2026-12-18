@@ -6,19 +6,46 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import shutil
 import sqlite3
 import stat
 import subprocess
+import sys
 import time
 from pathlib import Path
 
-import shutil
-import sys
+# A maintenance command has no chat, approval channel or launch-time consent of its own.
+_CHAT_ENV = {
+    "HERMES_YOLO_MODE",
+    "HERMES_ACP_AUTO_APPROVE",
+    "HERMES_IGNORE_RULES",
+    "HERMES_ACCEPT_HOOKS",
+    "HERMES_INTERACTIVE",
+    "HERMES_NONINTERACTIVE",
+    "HERMES_EXEC_ASK",
+    "HERMES_GATEWAY_SESSION",
+    "HERMES_CRON_SESSION",
+    "HERMES_SINGLE_QUERY_SESSION",
+    "HERMES_TUI_GATEWAY_URL",
+    "HERMES_PROFILE",
+    "HERMES_PROFILE_NAME",
+}
 
 
-def hermes_command() -> list[str]:
+def run_profile_command(profile_home: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run the local Hermes CLI in the requested profile, even with a different saved active profile."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in _CHAT_ENV and not key.startswith("HERMES_SESSION_")
+    }
+    # A named profile is already pinned by its path. A root home needs the pin to skip active_profile.
+    env.update(HERMES_HOME=str(profile_home), HERMES_GATEWAY_PROFILE_PIN="1")
     found = shutil.which("hermes")
-    return [found] if found else [sys.executable, "-m", "hermes_cli.main"]
+    command = [found] if found else [sys.executable, "-m", "hermes_cli.main"]
+    return subprocess.run(
+        [*command, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180
+    )
 
 
 def _open_state_db_ro(profile_home: Path, *, reject_symlink: bool = False) -> sqlite3.Connection | None:
@@ -242,14 +269,7 @@ def _guarded(database: Path, targets: set[str]) -> set[str]:
 def delete_chat(profile_home: Path, session_id: str) -> None:
     """Under Hermes's own refusal of a busy chat, as the factory reset does."""
     try:
-        done = subprocess.run(
-            [*hermes_command(), "sessions", "delete", session_id, "--yes"],
-            env={**os.environ, "HERMES_HOME": str(profile_home)},
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=180,
-        )
+        done = run_profile_command(profile_home, "sessions", "delete", session_id, "--yes")
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ChatDeleteError(f"Hermes could not be run ({type(error).__name__}).") from error
     if done.returncode != 0:

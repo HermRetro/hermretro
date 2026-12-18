@@ -224,16 +224,8 @@ def _target_is_gone(link: Path) -> bool:
 
 
 def run_hermes(target: Path, *arguments: str) -> None:
-    environment = {**os.environ, "HERMES_HOME": str(target)}
     try:
-        done = subprocess.run(
-            [*hermes_api.hermes_command(), *arguments],
-            env=environment,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=180,
-        )
+        done = hermes_api.run_profile_command(target, *arguments)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise StudioProfileError(
             "HERMES_COMMAND_FAILED",
@@ -461,9 +453,6 @@ def _configure(
         # to the plugin's (`/refine` still works on request).
         configure("config", "set", "auxiliary.background_review.enabled", "false")
         configure("config", "set", "curator.enabled", "false")  # nor the weekly skill curator
-        # Pinned, not inherited: the approval prompt before anything touches the Chromatic only appears
-        # while approvals are on.
-        configure("config", "set", "approvals.mode", "smart")
         if studio_settings.compaction_cap_due(hermes_api.read_profile_config(target).get("compression")):
             configure("config", "set", "compression.threshold_tokens", str(COMPACT_AT_TOKENS))
         # Every chat in the profile opens in its own workspace folder (an absolute, existing directory is
