@@ -70,7 +70,9 @@ With Discover enabled the studio can include a listing in the existing GitHub sh
 again. The reviewed manifest includes only those images and the generated listing alongside
 the normal public payload. A current playable ROM is required even for a source release.
 
-Hosting is a separate, optional choice for each release. Only `mirror: true` adds a
+Hosting is off by default. The gateway requires `discover_hosting` in `HERMRETRO_FLAGS` to
+review or confirm a new hosting grant. The Worker independently controls file hosting.
+An existing listing stays readable with either flag off. Only `mirror: true` adds a
 `discover-delivery-v1` grant to the reviewed `discover/listing.json` in the creator’s
 repository. It identifies the repository, version and hashes of the ROM, cover, selected
 screenshots and original LICENSE. Discover may temporarily store those files only to deliver

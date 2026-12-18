@@ -9,6 +9,7 @@
 //   ship     delete its line here, its `flag:` lines and its plugin.yaml entry
 export const FLAGS = Object.freeze({
   discover: { hides: 'the Discover page, submissions and catalogue updates', setting: true },
+  discover_hosting: { hides: 'temporary hosting consent for Discover releases', setting: false },
   benchmark: { hides: 'the Benchmark page', setting: true },
   custom_games: { hides: 'nothing: when on, a new game is written in C', setting: true }
 })

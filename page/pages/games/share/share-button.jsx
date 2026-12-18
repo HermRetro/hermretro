@@ -135,7 +135,7 @@ function SharePanel({ ctx, game, close, opener }) {
   const account = github && report?.github?.signedIn ? report.github.login : null
   const discoverOn = useFlag('discover')
   const submission = useSubmission(game.id, discoverOn && !result ? account : null, report?.published?.commit)
-  const editor = useListing(game, report, submission, invalidate, discoverOn)
+  const editor = useListing(game, report, submission, invalidate, discoverOn, reviewed)
   const listing = account && editor.enabled ? editor.listing : null
 
   useEffect(() => {
