@@ -27,12 +27,12 @@ export const TRANSCRIPT_CSS = `
 /* Hermes Desktop turns selection off for its whole window and back on only in its own chat: the words here are the
    user's to copy too. Buttons inside stay unselectable (Desktop's own rule on them). */
 .cs-b-user, .cs-b-agent, .cs-b-card p, .cs-b-qt { -webkit-user-select: text; user-select: text; }
-/* The app un-does Typography's margins only inside its own chat ([data-slot='aui_assistant-message-content']).
+/* The app un-does Typography's margins only inside its own chat.
    Here its \`.prose :where(img) { margin: 2em 0 }\` would slide a MEDIA: image down out of its reserved frame,
    over the next paragraph, and \`.prose :where(p)\` would space paragraphs looser than the chat. */
 .cs-b-agent .aui-md :where(p, [data-tool-media-paragraph]) { margin-block: var(--paragraph-gap, 0.7rem) 0; }
 .cs-b-agent .aui-md > :first-child { margin-top: 0; }
-.cs-b-agent .aui-md [data-slot='aui_markdown-image'] img { margin: 0; }
+.cs-b-agent .aui-md img { margin: 0; }
 @keyframes cs-b-in { from { opacity: 0; transform: translateY(4px); } }
 
 .cs-b-wk { container-type: inline-size; display: flex; flex-direction: column; }

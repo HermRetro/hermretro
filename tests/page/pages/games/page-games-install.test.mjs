@@ -88,6 +88,7 @@ await runScenarios([
         assert.equal(review().querySelector('h3').textContent, 'Space Game')
         assert.doesNotMatch(review().textContent, /Old Game/)
         assert.equal(review().querySelector('.cs-cart img').getAttribute('src'), 'data:image/png;base64,COVER')
+        assert.ok(review().querySelector('.cs-share-modal .cs-share-header .cs-share-heading'))
         assert.match(review().querySelector('.cs-share-title').textContent, /Someone · v0.2.0MIT/)
         assert.equal(review().querySelector('.cs-share-review code').textContent, '128 KB')
         assert.deepEqual([...review().querySelectorAll('.cs-dl-findings li')].map(item => item.textContent), ["The game's project/ folder is missing."])

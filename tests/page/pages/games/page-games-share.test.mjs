@@ -25,6 +25,7 @@ await runScenarios([
       await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       const panel = doc.querySelector('.cs-share')
+      assert.equal(panel.querySelector('.cs-share-header .cs-share-heading').textContent, 'Share game')
       check('a stale ROM falls back to a source folder', () => {
         assert.deepEqual(reviews, [['source', 'zip'], ['source', 'folder']])
         assert.equal(panel.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Source only')

@@ -180,14 +180,14 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
   const ssh = /^(ssh:\/\/|[^/]+@)/.test(link.trim())
   const waiting = reading && progress !== null && progress < 100 ? 'Importing ' + progress + '%' : 'Reading…'
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
-    <DialogContent className="cs-share cs-download" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay"
+    <DialogContent className="cs-share-modal cs-share cs-download" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay"
       onCloseAutoFocus={event => {
         if (!initial.opener?.isConnected) return
         event.preventDefault()
         initial.opener.focus()
       }}>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
+      <DialogHeader className="cs-share-header">
+        <DialogTitle className="cs-share-heading">{title}</DialogTitle>
       </DialogHeader>
       <div className="cs-share-body">
         {!ready && !building && <div className="dl-sources">
