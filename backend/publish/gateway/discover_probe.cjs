@@ -1,4 +1,6 @@
-// The only program loaded is the bundled player. A ROM enters through stdin as data.
+// Released gateways sent a bare cartridge. Never pass caller-controlled bytes to the loader.
+const { createHash } = require('node:crypto')
+const runtimeSha = '69aa17be45fec5fde585af4f39ed850b5d64107ec094a6482f316fef2fe7c945'
 const fs = require('node:fs')
 const init = require('../../../player/web/js/binjgb.js')
 globalThis.emulator = { serialCallback() {} }
@@ -6,12 +8,12 @@ const frameBytes = 160 * 144 * 4
 
 async function sample() {
   const input = fs.readFileSync(0)
-  const core = await init({
-    wasmBinary: input.subarray(0, 98840),
-    print() {}, printErr() {},
-  })
-  const data = input.subarray(98840)
+  const wasmBinary = input.subarray(4, 4 + 98840)
+  if (input.toString('latin1', 0, 4) !== 'HRP1' || wasmBinary.length !== 98840 ||
+      createHash('sha256').update(wasmBinary).digest('hex') !== runtimeSha) throw Error('Invalid player')
+  const data = input.subarray(4 + wasmBinary.length)
   if (data.length < 32768 || data.length > (8 << 20)) throw Error('Invalid cartridge size')
+  const core = await init({ wasmBinary, print() {}, printErr() {} })
   const ptr = core._malloc(data.length)
   if (!ptr) throw Error('ROM allocation failed')
   core.HEAPU8.set(data, ptr)

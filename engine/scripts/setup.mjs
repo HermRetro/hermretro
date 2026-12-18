@@ -14,6 +14,7 @@ import {
   SUPPORTED_SETUP_PLATFORMS,
   UV_RELEASES,
 } from "./dependency-catalog.mjs";
+import { ensurePlayerRuntime } from "./setup-package.mjs";
 import { prefetchWheels } from "./setup-wheels.mjs";
 import { pythonAccessError } from "./setup-python.mjs";
 import { checkSetupAbort } from "./setup-io.mjs";
@@ -735,6 +736,10 @@ export async function applySetup(options = {}) {
             ready = checked.probesPassed === true;
           }
           if (ready) {
+            if (id === "cli" && !options.installComponent) {
+              const cli = report.components.find((component) => component.id === "cli");
+              await ensurePlayerRuntime(cli.path, { setupRoot: root, signal, onProgress });
+            }
             Object.assign(entry, {
               status: "reused",
               evidence: namedProbe ? "metadata-and-explicit-probe" : "compatible-metadata-and-receipt",

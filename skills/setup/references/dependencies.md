@@ -10,9 +10,9 @@
 | Build and playtest | `["build","emulator"]` if both are missing |
 | Find a device or flash an existing ROM | Only the device CLI below |
 
-The plugin bundles the prebuilt GB Studio CLI. A first install of both groups on Linux x64 downloads
-about 62 MB and uses about 210 MB on disk when Hermes Python is compatible. With managed Python,
-estimate 135 MB of downloads and 360 MB on disk. Other systems vary.
+Setup assembles the GB Studio CLI from packaged sources and pinned downloads. A first install of both groups on Linux x64 downloads
+about 64 MB and uses about 210 MB on disk when Hermes Python is compatible. With managed Python,
+estimate 137 MB of downloads and 360 MB on disk. Other systems vary.
 
 Use `chromatic_toolchain_prepare {"components":["build","emulator"]}` with just the missing components
 or an affected managed group whose probe failed. Preparation reuses healthy components and can repair

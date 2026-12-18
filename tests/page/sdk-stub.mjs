@@ -35,6 +35,12 @@ const identity = (name, fallback) => {
 const connectionId = identity('connectionId', null)
 const profile = identity('appProfile', 'default')
 
+// Current first-run replies advertise player support. A retained gateway can omit it.
+function reply(method, value) {
+  if (method !== 'plugin.hermretro.first_run' || scenario.retainedGateway) return value
+  return Promise.resolve(value).then(data => data?.ok ? { player_runtime: true, ...data } : data)
+}
+
 export const host = {
   state: {
     gateway: identity('gateway', 'open'), focusedStoredSessionId: readable('st-1'),
@@ -45,18 +51,18 @@ export const host = {
   },
   activeConnectionId: connectionId.get,
   request: async (method, params, timeoutMs) => {
-    if (method === 'plugin.hermretro.first_run' && !(method in scenario.byMethod)) return scenario.firstRun
+    if (method === 'plugin.hermretro.first_run' && !(method in scenario.byMethod)) return reply(method, scenario.firstRun)
     scenario.calls.push(['request', method])
     scenario.lastParams = params
     scenario.paramsByMethod[method] = params
     scenario.timeoutByMethod[method] = timeoutMs
     if (method in scenario.byMethod) {
       const answer = scenario.byMethod[method]
-      return typeof answer === 'function' ? answer(params) : answer
+      return reply(method, typeof answer === 'function' ? answer(params) : answer)
     }
     if (scenario.ambientError) throw scenario.ambientError
     if (!scenario.ambient) throw notLoaded()
-    return scenario.ambient
+    return reply(method, scenario.ambient)
   },
   // scenario.routesError, when set, makes the lookup fail (the app could not list its profiles).
   profileRoutes: async () => {
@@ -68,9 +74,9 @@ export const host = {
   // scenario.requestProfileHook(route, method, params), when set, answers every call (a test that needs per-method answers).
   requestProfile: async (route, method, params) => {
     scenario.calls.push(['requestProfile', route.profile, method])
-    if (scenario.requestProfileHook) return scenario.requestProfileHook(route, method, params)
+    if (scenario.requestProfileHook) return reply(method, scenario.requestProfileHook(route, method, params))
     if (!scenario.byProfile[route.profile]) throw notLoaded()
-    return scenario.byProfile[route.profile]
+    return reply(method, scenario.byProfile[route.profile])
   },
   navigate: path => scenario.navigations.push(path),
   // A profile deleted the way the app's own dialog does it, and the gateway restarted (both recorded in calls).

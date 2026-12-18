@@ -187,7 +187,7 @@ await runScenarios([
   },
   {
     name: 'page-first-run-demo', liveQueries: ['setup-demo'],
-    body: async ({ scenario, render, check, buildScenario, typeInto, click, dom, holdTimers, settle, shows }) => {
+    body: async ({ until, scenario, render, check, buildScenario, typeInto, click, dom, holdTimers, settle, shows }) => {
       buildScenario()
       const clock = holdTimers(500)
       let done = false, buildReady = false, paused = false, verified = false, timeout = false, installation = 'here'
@@ -209,13 +209,13 @@ await runScenarios([
       await settle()
       await typeInto(doc.querySelector('.cs-b-new textarea'), 'Moon maze')
       await click('Emulator')
-      await settle(60)
+      await until('scheduled demo retry', () => clock.delays().includes(600))
       check('a demo opened before the runtime is ready waits without a broken player', () => {
         assert.ok(!doc.querySelector('iframe'))
         assert.deepEqual(opened, [{ id: 'demo', preparing: true }])
       })
       await clock.fire()
-      await settle(60)
+      await until('ready demo', () => opened.length === 2 && doc.querySelector('iframe'))
       const frame = doc.querySelector('iframe')
       check('the installing route opens the demo automatically when ready', () => {
         assert.equal(opened.length, 2)

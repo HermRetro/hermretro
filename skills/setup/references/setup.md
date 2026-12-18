@@ -4,13 +4,14 @@ Use the [setup workflow](../SKILL.md) for the smallest supported installation. T
 
 ## Bundled compiler
 
-The plugin includes the GB Studio 4.3.2 command-line compiler and GBVM. Setup checks the bundled
-archive against its pinned SHA-256, unpacks it and verifies the version. `BUILD.json` records the source
-revisions, patches and lock digest. Setup downloads native GBDK tools and PyBoy 2.7.0 as needed.
-It reuses a working source-built CLI and leaves source-build caches and separate roots intact.
+The plugin includes the GB Studio 4.3.2 compiler sources and GBVM. Setup checks their hashes,
+assembles the CLI with six verified dependencies and checks its version. `BUILD.json` records the
+source revisions, patches and lock digest. Setup downloads native GBDK tools and PyBoy 2.7.0 as needed.
+It reuses a working CLI and leaves source-build caches and separate roots intact.
 
-A damaged bundled archive requires plugin repair through Hermes. Report it and stop. Never fall back
-to a source build or try to reinstall the plugin as ordinary dependency setup.
+For missing or corrupt downloads, retry setup. It reuses verified cache entries and replaces damaged
+ones. Damage to packaged sources requires plugin repair through Hermes. Report it and stop. Never
+fall back to a source build or reinstall the plugin as ordinary dependency setup.
 
 ## First-run installation
 

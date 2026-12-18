@@ -64,6 +64,8 @@ test(
   { skip: !process.env.HERMRETRO_TEST_PLAYER_ROOT },
   async (t) => {
     const context = await staging(t);
+    const receipt = JSON.parse(await readFile(path.join(process.env.HERMRETRO_TEST_PLAYER_ROOT, "receipts/cli.json")));
+    assert.equal(receipt.provenance?.type, "source-package");
     await mkdir(path.join(context.setupRoot, "downloads"));
     for (const pin of bundledCompiler(host).downloads) {
       const rel = path.join("downloads", pin.sha256 + "-" + pin.archive);
@@ -110,8 +112,18 @@ test(
     );
     assert.equal(player?.compiler.profileId, "gb-studio-4.3.2-source");
     const installed = path.join(vendor, "gb-studio");
-    const { verifyCompilerDownloads } = await import("../../../engine/scripts/setup-package.mjs");
+    const { ensurePlayerRuntime, verifyCompilerDownloads } = await import("../../../engine/scripts/setup-package.mjs");
     await verifyCompilerDownloads(installed);
+    const app = path.join(context.toolchainRoot, ".local/apps/GB Studio.app/Contents/Resources/app");
+    const executable = path.join(app, "out/cli/gb-studio-cli.js");
+    // An existing app without Binjgb can use just the verified player cache.
+    await ensurePlayerRuntime(executable, context);
+    const runtime = bundledCompiler(host).downloads.find((pin) => pin.archive === "binjgb.wasm");
+    const cache = path.join(context.setupRoot, "downloads", runtime.sha256 + "-" + runtime.archive);
+    await mkdir(path.dirname(path.join(app, runtime.path)), { recursive: true });
+    await rename(cache, path.join(app, runtime.path));
+    await ensurePlayerRuntime(executable, context);
+    await assert.rejects(readFile(cache), { code: "ENOENT" });
     await writeFile(path.join(installed, "out/cli/hash-wasm.cjs"), "broken");
     await assert.rejects(verifyCompilerDownloads(installed), { code: "CHECKSUM_MISMATCH" });
     assert.equal(

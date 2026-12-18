@@ -178,7 +178,7 @@ class KeptGateway(unittest.TestCase):
         command = mock.Mock()
         command.readline.side_effect = lambda: calls.append("update") or update_inside.GO
         with (
-            mock.patch.object(update_inside, "rpc", side_effect=calls.append),
+            mock.patch.object(update_inside, "rpc", side_effect=lambda method: calls.append(method) or {}),
             mock.patch.object(update_inside, "answering_broker", return_value=(9, "")),
             mock.patch.object(update_inside, "_check_keep_both", side_effect=keep_both),
             mock.patch.object(update_inside.sys, "stdin", command),

@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { downloadArchive } from "./setup-download.mjs";
 import { COMPILER_FILES, COMPILER_DOWNLOADS } from "./dependency-catalog.mjs";
 import {
   assertOwnedPath,
@@ -40,6 +41,18 @@ async function verify(root, pin) {
   await assertOwnedPath(root, file);
   const actual = await setupSha256File(file, pin.fileBytes ?? pin.bytes);
   if (actual.sha256 !== (pin.fileSha256 ?? pin.sha256)) mismatch(pin.path);
+}
+
+// An existing application CLI need not contain the version of Binjgb the player uses.
+export async function ensurePlayerRuntime(executable, context) {
+  const pin = COMPILER_DOWNLOADS.find((item) => item.archive === "binjgb.wasm");
+  const app = path.resolve(path.dirname(executable), "../..");
+  try {
+    await verify(app, pin);
+  } catch {
+    checkSetupAbort(context.signal);
+    await downloadArchive(pin, context, { maximumBytes: pin.bytes });
+  }
 }
 
 export async function verifyCompilerDownloads(root) {

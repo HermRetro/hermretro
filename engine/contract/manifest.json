@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 739,
  "symlink_count": 0,
- "total_bytes": 38921211,
+ "total_bytes": 38922107,
  "suffix_counts": {
   ".js": 424,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "abc3ffaccd770c2ad8a9c5af198fc5e20d1a161a86b5441f26ca80d5c9b91b07",
+ "aggregate_sha256": "3eac8d382dbe6d22ed13c6f4ec7371b993025548dcd6b15691f793a6d7dca7ba",
  "entries": [
   {
    "path": "LICENSE",
@@ -513,9 +513,9 @@
   {
    "path": "scripts/dependency-doctor.mjs",
    "type": "file",
-   "size": 37013,
+   "size": 37080,
    "mode": "0o644",
-   "sha256": "67820c09ee4cdb425b7a9513bf1d57b08478f9e0d4bf516ee6cf67780593275c"
+   "sha256": "26f0967fa32765fbcbad887a640d87a713c10722537e6d9534b07163e4767a37"
   },
   {
    "path": "scripts/emulator-wheels.lock",
@@ -653,9 +653,9 @@
   {
    "path": "scripts/setup-package.mjs",
    "type": "file",
-   "size": 3968,
+   "size": 4482,
    "mode": "0o644",
-   "sha256": "e981df47e2636cb947eceab35d8cd9e36a4934eb9815eaa8b2edf147cbe68900"
+   "sha256": "c97238c7ae235cb0ad65ad3b1f51d1b5e9bafafa29dfefabb00fb0f2fb3c3802"
   },
   {
    "path": "scripts/setup-python.mjs",
@@ -674,9 +674,9 @@
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 50115,
+   "size": 50430,
    "mode": "0o644",
-   "sha256": "5baafb74e9de78b8d3d6964506b619931e5e10ae3fab57582690169d1f472265"
+   "sha256": "8fee025c10941b4f70ed280e43188ab8c0c96b584e9009b8473338e0fb0d2421"
   },
   {
    "path": "scripts/start-mcp.mjs",

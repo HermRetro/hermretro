@@ -435,13 +435,7 @@ async function detectCli(result, context) {
     const header = await boundedText(path.join(compilerRoot, "include", "gbdk", "version.h"), root, 64 * 1024);
     if (!/^\s*#\s*define\s+__GBDK_VERSION\s+450(?:\s|$)/mu.test(header))
       throw new Error("The CLI's embedded GBDK version metadata is incompatible.");
-    detected(
-      result,
-      metadata.version,
-      `CLI artifact, package version, engine metadata, VM header and platform GBDK resources: ${packagePath}; --version was not run.`,
-    );
-    // Setup rebuilds a CLI compiled before the repeatable save signature; a desktop application's CLI is used as it is.
-    if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root)[0].directory)) {
+    if (cliRoot === path.resolve(candidates[0].directory)) {
       if (
         (await setupSha256File(result.path, MAX_CLI_WORKER_BYTES)).sha256 === COMPILER_FILES["out/cli/gb-studio-cli.js"]
       ) {
@@ -453,6 +447,14 @@ async function detectCli(result, context) {
         )
           throw new Error("The installed compiler worker has changed.");
       }
+    }
+    detected(
+      result,
+      metadata.version,
+      `CLI artifact, package version, engine metadata, VM header and platform GBDK resources: ${packagePath}; --version was not run.`,
+    );
+    // Setup rebuilds a CLI compiled before the repeatable save signature; a desktop application's CLI is used as it is.
+    if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root)[0].directory)) {
       const worker = await boundedText(
         path.join(cliRoot, ...CLI_SAVE_SIGNATURE_PATCH.worker.split("/")),
         root,

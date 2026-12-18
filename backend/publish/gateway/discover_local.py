@@ -63,7 +63,7 @@ def _probe(data):
             "--max-old-space-size=64",
             str(script),
         ],
-        input=wasm + data,
+        input=b"HRP1" + wasm + data,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         timeout=5,

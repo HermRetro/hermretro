@@ -42,13 +42,18 @@ def check_acceptance(args) -> str:
                 "every checkout uses, or the one HERMRETRO_DEPS_ROOT names when it is set"
             )
         raise Skip(f"no toolchain at {toolchain}\nFIX: {fix}")
-    if not args.part or "compiler" in args.part:
+    compiler = not args.part or "compiler" in args.part
+    if compiler or "play" in args.part:
         # Offline unit runs have no SDK. Exercise the real demo, restricted player and cached
         # compiler assembly here, with the same installed dependencies as the game builds.
         installed = {**env, "HERMRETRO_TEST_PLAYER_ROOT": str(toolchain.resolve())}
         checks = [[sys.executable, "-m", "unittest", "tests.backend.publish.test_discover_local"]]
         receipt = toolchain / "receipts/cli.json"
-        if receipt.is_file() and json.loads(receipt.read_text()).get("provenance", {}).get("type") == "source-package":
+        if compiler and (
+            os.environ.get("GITHUB_ACTIONS") == "true"
+            or receipt.is_file()
+            and json.loads(receipt.read_text()).get("provenance", {}).get("type") == "source-package"
+        ):
             checks.append(
                 [
                     "node",

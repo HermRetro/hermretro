@@ -6,6 +6,7 @@ import subprocess
 import threading
 import zlib
 from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
 from unittest.mock import patch
 
 from backend.game import cartridge, game_cover
@@ -100,6 +101,16 @@ class DiscoverLocal(PublishBase):
         data = bytearray(program("ff"))
         data[0x38] = 0xC9  # RST 38h may jump to real code before the header.
         self.assertIsNone(local._entry_problem(data))
+
+    def test_released_probe_input_and_unverified_module_are_rejected(self):
+        node = local.node_discovery.find_node()
+        if not node["ok"]:
+            self.skipTest("Node.js 22 or newer is not installed")
+        script = Path(local.__file__).with_name("discover_probe.cjs")
+        for data in (make_rom(), b"HRP1" + bytes(98840) + make_rom()):
+            result = subprocess.run([node["path"], str(script)], input=data, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, b"")
 
     def require_node(self):
         installed = os.environ.get("HERMRETRO_TEST_PLAYER_ROOT")
@@ -272,7 +283,7 @@ class DiscoverLocal(PublishBase):
             self.assertEqual(local._probe(data)[0], "unavailable")
         (command,) = run.call_args.args
         options = run.call_args.kwargs
-        self.assertEqual(options["input"], b"module" + data)
+        self.assertEqual(options["input"], b"HRP1module" + data)
         self.assertEqual(options["cwd"], local.paths.PLUGIN_ROOT)
         self.assertEqual(options["env"], {})
         self.assertEqual(options["timeout"], 5)
