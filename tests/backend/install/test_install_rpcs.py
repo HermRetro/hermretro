@@ -144,11 +144,11 @@ class Rpcs(unittest.TestCase):
             read.assert_not_called()
 
     def test_environment_enables_discover_only_for_the_current_request(self):
-        with mock.patch.object(discover, "catalogue", return_value=[]) as catalogue:
+        with mock.patch.object(discover, "browse", return_value={"ok": True, "games": []}) as browse:
             with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
                 self.assertEqual(self.call("game_install", {"action": "discoverList"}), {"ok": True, "games": []})
             self.assertEqual(self.call("game_install", {"action": "discoverList"})["code"], "FLAG_OFF")
-            catalogue.assert_called_once_with()
+            browse.assert_called_once_with(None)
 
     def test_an_install_runs_as_a_job_the_page_follows(self):
         def install(source, commit, *, step, **options):

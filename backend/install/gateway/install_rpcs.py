@@ -69,7 +69,7 @@ def _install(params: dict) -> dict:
     if action in ("discoverList", "discoverAsset", "discoverPreview"):
         install_steps.guard(discover.require_enabled)
     if action == "discoverList":
-        return {"ok": True, "games": install_steps.guard(discover.catalogue)}
+        return install_steps.guard(lambda: discover.browse(params.get("since")))
     if action == "discoverAsset":
         return install_steps.guard(lambda: discover.image(params.get("id"), params.get("sha256")))
     if action == "discoverPreview":

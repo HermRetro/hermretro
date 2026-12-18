@@ -60,7 +60,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
     assert.equal(doc.querySelectorAll('.cs-dis-cover img').length, 2)
     assert.ok(!doc.querySelector('.cs-dis :is(.cs-cart,video,iframe)'), 'covers only')
   })
-  assert.deepEqual(await scenario.fns.discoverList(), games)
+  assert.deepEqual(await scenario.fns.discoverList(), { ok: true, games })
   assert.equal(await scenario.fns.discoverAsset(), 'data:image/png;base64,IMAGE')
   await select('Sort by', 'reverse')
   assert.deepEqual(titles(), ['Sky Rush', 'Block Tower'])
