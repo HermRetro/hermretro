@@ -250,8 +250,12 @@ follow the reviewed catalog version. An explicit Git commit stays pinned.
 When Hermes offers a new version, HermRetro shows highlights and the changes since your version.
 Press any key, click outside, or choose **Later** to dismiss the prompt for that version.
 **Update ready** beside Refresh opens it again. **Update** waits for active builds and game tool installation
-before asking Hermes to install. If the header says **Restart to finish**, quit and reopen Hermes.
-After Hermes updates in the background, **What’s new** shows the changes once.
+before asking Hermes to install. **Finish update** reopens any remaining steps. If the page needs
+refreshing, choose **Open commands** and select **Reload desktop plugins** (this reloads all Desktop plugins),
+or quit and reopen Hermes Desktop. Closing the window can leave Hermes running in the tray.
+Use **Restart gateway** only when requested. A remote installation can require a separate update of the local
+Desktop copy in Hermes Market. Updated Python tools and prompt changes take effect in a new chat.
+After Hermes updates in the background, **What’s new** shows the changes once activation is verified.
 
 To update from the terminal, use the profile where you originally installed the plugin.
 Run `hermes plugins update hermretro`, then reopen Hermes. Updates are supported from the latest release.

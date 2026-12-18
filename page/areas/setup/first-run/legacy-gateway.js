@@ -3,7 +3,7 @@ import { host, jsx, jsxs, useState } from '#sdk'
 import { PLUGINS_HREF, STUDIO_PROFILE } from '#core/ids.js'
 import { RPC_INSTALL } from '#core/rpc.js'
 import { routeProfile } from '#core/routing.js'
-import { confirmedInstall, INSTALL_STATUS_UNKNOWN } from '#areas/setup/install/install-status.js'
+import { installBlock } from '#areas/setup/install/install-status.js'
 import { busyChats, busySentence, runReload } from '#areas/update/index.js'
 import { bindingCurrent, requestAt, RESTART_TO_LOAD } from './route.js'
 
@@ -15,15 +15,14 @@ async function activate(binding) {
   }
   const route = binding.activationRoute
   if (!route) throw new Error(RESTART_TO_LOAD)
-  const studio = { profile, route }
+  const studio = { profile, route, owner: binding.owner }
   const result = await runReload({ install: null, studio, busy: () => busyChats(studio),
     loadedNow: () => {
       if (!bindingCurrent(binding)) throw new Error('The studio connection changed.')
     },
     confirmInstallIdle: async () => {
       const data = await requestAt({ ...binding, route }, RPC_INSTALL, { action: 'status' })
-      if (!confirmedInstall(data)) return INSTALL_STATUS_UNKNOWN
-      return data.install.state === 'running' || data.install.elsewhere || data.install.worker_left ? 'The game tools are being installed.' : null
+      return installBlock(data)
     }
   })
   if (result.kind === 'busy') throw new Error(busySentence(result.chats, 'reload'))

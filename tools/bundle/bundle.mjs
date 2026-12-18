@@ -233,9 +233,12 @@ function outputProblems(target, text, ts) {
 
 function finish(results, tools) {
   const texts = TARGETS.map((target, index) => {
+    const sources = sourcesHash(target)
+    // Replace after each build (including watch rebuilds) so the executing page can identify itself.
     const body = loaderImports(tools.ts, results[index].outputFiles[0].text)
+      .replace('__HERMRETRO_DESKTOP_BUILD__', `${tools.esbuild.version}:${sources}`)
 
-    return banner(target, { esbuild: tools.esbuild.version, sources: sourcesHash(target), body: sha256(body) }) + body
+    return banner(target, { esbuild: tools.esbuild.version, sources, body: sha256(body) }) + body
   })
   const inputs = Object.assign({}, ...results.map(result => result.metafile.inputs))
 

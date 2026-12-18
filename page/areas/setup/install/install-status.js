@@ -21,6 +21,11 @@ export function confirmedInstall(data, starting = false) {
     (starting ? named : install.state !== 'running' || named)
 }
 
+export function installBlock(data) {
+  if (!confirmedInstall(data)) return INSTALL_STATUS_UNKNOWN
+  return data.install.state === 'running' || data.install.elsewhere || data.install.worker_left ? INSTALL_BUSY : null
+}
+
 function pendingStart(ctx) {
   return ctx.storage.get(PENDING_START, null)
 }
