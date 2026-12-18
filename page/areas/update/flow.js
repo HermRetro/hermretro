@@ -4,7 +4,8 @@ import { host } from '#sdk'
 import { ID, STUDIO_PROFILE } from '#core/ids.js'
 import { requestRoute, routeProfile, routingVisit, studioTarget } from '#core/routing.js'
 import { activationTarget, checkOffer } from './offer.js'
-import { RPC_STATUS, RPC_STUDIO_PROFILE } from '#core/rpc.js'
+import { checkInstallation, installedProcess } from './installation.js'
+import { RPC_STUDIO_PROFILE } from '#core/rpc.js'
 
 export const UPDATE_STEPS = ['Downloading and checking the new version', 'Loading it into the hermretro profile', 'Checking activation']
 // Remembered across the page's own reload (the last step), so the new page can say how it went.
@@ -126,7 +127,7 @@ async function reloadStudio(studio) {
   return !activationProblem(answer)
 }
 
-export async function loadIntoStudio({ install, studio, busy, confirmInstallIdle, onWaiting = () => {}, waitMs = 2_000, checkTries = 5 }) {
+export async function loadIntoStudio({ install, studio, root, busy, confirmInstallIdle, onWaiting = () => {}, waitMs = 2_000, checkTries = 5 }) {
   // A turn started meanwhile finishes on the code it started with, then the profile reloads. Only a successful answer
   // with nothing building allows the reload: a failed check is never read as "idle".
   for (let failures = 0; ; ) {
@@ -194,23 +195,12 @@ export async function loadIntoStudio({ install, studio, busy, confirmInstallIdle
   }
 
   try {
-    return { ok: true, reloaded: await reloadStudio(studio) }
+    // A chat or a settings sync may have taken minutes. Only a restart after this toggle counts.
+    const process = root && install ? await installedProcess(studio, install, root) : undefined
+    return { ok: true, reloaded: await reloadStudio(studio), process }
   } catch (error) {
     return { ok: false, error: String(error?.message ?? error) }
   }
-}
-
-// The studio may own a different installation. Never toggle it to activate this one.
-export async function checkInstallation(install, studio, root) {
-  const targets = studio && studio.profile !== install.profile ? [install, studio] : [install]
-  const processes = await Promise.all(targets.map(async target => {
-    const status = await requestOn(target, RPC_STATUS, { sync: false, activation_only: true }, 15_000)
-    if (!status?.ok || status.plugin?.root !== root || status.plugin.installed_in?.profile !== install.profile) {
-      throw new Error('Check the HermRetro installation for each profile in Hermes Market.')
-    }
-    return [target.profile, status.process]
-  }))
-  return Object.fromEntries(processes)
 }
 
 export async function runUpdate({
@@ -234,13 +224,14 @@ export async function runUpdate({
   checkTries = 5
 }) {
   let checked
-  let processes = pending?.processes
+  let processes = { ...pending?.processes }
   try {
     if (pending?.root && pending.root !== root) throw new Error('The HermRetro installation changed.')
     checked = await checkOffer(install, version, expected, pending)
     if (root && !checked.changed && (checked.offer || checked.reload)) {
-      const current = await checkInstallation(install, studio, root)
-      processes ??= current
+      processes = await checkInstallation(install, studio, root)
+      const original = pending?.processes?.[install.profile]
+      if (pending?.restart && original) processes[install.profile] = original
     }
   } catch (error) {
     return { kind: pending ? 'partial' : 'failed', error: String(error.message ?? error) }
@@ -343,26 +334,28 @@ export async function runUpdate({
   onStep(1)
 
   if (studio && studio.profile !== install.profile) {
-    const loaded = await loadIntoStudio({ install, studio, busy, confirmInstallIdle, onWaiting, waitMs, checkTries })
+    const loaded = await loadIntoStudio({ install, studio, root, busy, confirmInstallIdle, onWaiting, waitMs, checkTries })
 
     if (!loaded.ok) {
       return { kind: 'partial', error: loaded.error }
     }
 
-    if (!loaded.reloaded) gateways.push(studio.profile)
+    if (!loaded.reloaded) {
+      gateways.push(studio.profile)
+      processes[studio.profile] = loaded.process
+    }
   }
 
   onStep(2)
   const offer = checked.offer ?? pending?.offer
   const restart = gateways.length > 0
-  const target = checked.external ? { external: true, expected: checked.external }
-    : activationTarget(offer, result.sha ?? pending?.sha, pending ? pending.expected : latest)
+  const target = checked.external ?? activationTarget(offer, result.sha ?? pending?.sha, pending ? pending.expected : latest)
   remember({ result: 'updated', restart, gateways, processes, at: Date.now(), ...target })
 
   return { kind: 'updated', restart }
 }
 
-export async function runReload({ install, studio, busy = async () => [], confirmInstallIdle, loadedNow = () => {}, onWaiting, waitMs, checkTries }) {
+export async function runReload({ install, studio, root, busy = async () => [], confirmInstallIdle, loadedNow = () => {}, onWaiting, waitMs, checkTries }) {
   let building
 
   try {
@@ -375,14 +368,14 @@ export async function runReload({ install, studio, busy = async () => [], confir
     return { kind: 'busy', chats: building }
   }
 
-  const loaded = await loadIntoStudio({ install, studio, busy, confirmInstallIdle, onWaiting, waitMs, checkTries })
+  const loaded = await loadIntoStudio({ install, studio, root, busy, confirmInstallIdle, onWaiting, waitMs, checkTries })
 
   if (!loaded.ok) {
     return { kind: 'failed', error: loaded.error }
   }
 
   if (!loaded.reloaded) {
-    return { kind: 'restart' }
+    return { kind: 'restart', gateway: studio.profile ?? STUDIO_PROFILE, process: loaded.process }
   }
 
   loadedNow()

@@ -705,7 +705,7 @@ await runScenarios([
         assert.deepEqual(log, [])
         assert.deepEqual(routed, [
           'default:activation', 'hermretro:activation', 'hermretro:session.active_list', 'hermretro:session.active_list',
-          'default:plugin.hermretro.studio_profile', 'hermretro:session.active_list', 'hermretro:toggle:false', 'hermretro:toggle:true',
+          'default:plugin.hermretro.studio_profile', 'hermretro:session.active_list', 'hermretro:activation', 'hermretro:toggle:false', 'hermretro:toggle:true',
           'default:activation', 'hermretro:activation'
         ])
         assert.equal(chip(), 'Updated')

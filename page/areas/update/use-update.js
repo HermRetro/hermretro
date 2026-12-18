@@ -7,7 +7,8 @@ import { callBackend } from '#core/backend.js'
 import { ID, PLUGINS_HREF, STUDIO_PROFILE } from '#core/ids.js'
 import { RPC_RELEASES } from '#core/rpc.js'
 import { routingVisit } from '#core/routing.js'
-import { busyChats, busySentence, checkInstallation, installTarget, runReload, runUpdate, studioReloadTarget } from './flow.js'
+import { checkInstallation } from './installation.js'
+import { busyChats, busySentence, installTarget, runReload, runUpdate, studioReloadTarget } from './flow.js'
 import { canRestart, restartHere } from './activation.js'
 import { setUpdating } from './lock.js'
 import { isNewer, releasesBetween, stable } from './versions.js'
@@ -238,6 +239,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
         }
       }
       outcome ??= await runReload({
+        root: status.data?.plugin?.root,
         install,
         studio,
         busy: () => busyChats(studio),
@@ -256,7 +258,9 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     } else if (outcome.kind === 'failed') {
       setState({ phase: 'partial', step: 0, error: outcome.error, reloadOnly: true })
     } else {
-      const marker = { result: 'updated', external: true, restart: outcome.kind === 'restart', gateway: STUDIO_PROFILE,
+      const restart = outcome.kind === 'restart'
+      const marker = { result: 'updated', external: true, restart, gateways: restart ? [outcome.gateway] : [],
+        processes: restart ? { [outcome.gateway]: outcome.process } : {},
         from: version, at: Date.now(), root: status.data?.plugin?.root }
       saveActivation(ctx, scope, marker)
       setState({ phase: 'verify', step: 2, marker })

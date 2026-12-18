@@ -46,12 +46,24 @@ export function differentInstall(marker, row) {
     (marker.expected && version && marker.expected !== version && version !== stable(marker.from))
 }
 
+// A different revision returned by Hermes can still require a restart. A Git listing may omit its SHA.
+function sameReply(marker, row) {
+  if (!marker.sha || marker.source !== sourceOf(row)) return false
+  if (row.installed_sha) return marker.sha === row.installed_sha
+  return !row.catalog_name && marker.revision && marker.revision !== marker.sha
+}
+
 // A source change alone cannot establish which copy was installed.
 export function replacementFor(marker, row) {
   const version = stable(row.version)
   if (!row.installed_sha && !isNewer(version, marker.from)) return null
-  return { external: true, replaced: true, source: sourceOf(row), expected: version,
-    sha: row.installed_sha, root: marker.root, from: marker.from, at: Date.now() }
+  const keep = sameReply(marker, row)
+  return {
+    external: true, replaced: true, source: sourceOf(row), expected: version,
+    sha: row.installed_sha ?? (keep ? marker.sha : null), root: marker.root, from: marker.from, at: Date.now(),
+    deferred: Boolean(marker.deferred && version && version === marker.expected),
+    restart: keep && marker.restart, gateways: keep ? marker.gateways : [], processes: keep ? marker.processes : {}
+  }
 }
 
 export async function checkOffer(install, version, expected, pending) {
@@ -62,12 +74,16 @@ export async function checkOffer(install, version, expected, pending) {
     const target = activationTarget(pending.offer, pending.sha, pending.expected)
     const revision = target.sha
     const newer = isNewer(row.version, pending.from ?? version)
-    if (differentInstall({ ...target, from: pending.from }, row) || (row.pinned_sha && !row.catalog_name)) return { changed: row }
+    if (row.pinned_sha && !row.catalog_name) return { changed: row }
+    if (differentInstall({ ...target, from: pending.from }, row) && !(pending.confirmed && sameReply(target, row))) {
+      return { changed: row }
+    }
     if (pending.confirmed || (revision && row.installed_sha === revision) ||
       (!revision && newer) || (newer && !row.installed_sha && !row.catalog_name && !offer)) {
       // An unacknowledged manual install with no SHA proves only the new version, never the requested commit.
       const external = !pending.confirmed && !row.installed_sha && newer
-      return { reload: true, restart: pending.restart, external: external ? stable(row.version) : null }
+        ? { external: true, source: sourceOf(row), expected: stable(row.version) } : null
+      return { reload: true, restart: pending.restart, external }
     }
     if (offer && pending.offer && !sameOffer(offer, pending.offer)) return { changed: row }
     // Older pages saved neither source nor version. Without evidence of a newer installed

@@ -1,15 +1,13 @@
 // Desktop runs its own app-level copy. A successful backend RPC cannot tell us which page is executing.
 import { host } from '#sdk'
-import { RPC_STATUS } from '#core/rpc.js'
 import { routingVisit } from '#core/routing.js'
 import { STUDIO_PROFILE } from '#core/ids.js'
-import { busyChats, installTarget, requestOn, studioReloadTarget } from './flow.js'
+import { busyChats, installTarget, studioReloadTarget } from './flow.js'
+import { identity } from './installation.js'
 import { isNewer, stable } from './versions.js'
 import { differentInstall, readPlugin, replacementFor } from './offer.js'
 
 export const PAGE_BUILD = '__HERMRETRO_DESKTOP_BUILD__'
-
-const identity = target => requestOn(target, RPC_STATUS, { sync: false, activation_only: true }, 15_000)
 
 export async function verifyActivation(scope, marker, studioExists) {
   const owner = routingVisit()
@@ -17,13 +15,14 @@ export async function verifyActivation(scope, marker, studioExists) {
   if (!install || (owner.connectionId ?? 'local') !== scope.connectionId) throw new Error('Installation unavailable.')
   const studio = studioExists && scope.profile !== STUDIO_PROFILE ? await installTarget({ profile: STUDIO_PROFILE }, owner) : null
   if (studioExists && scope.profile !== STUDIO_PROFILE && !studio) throw new Error('Studio unavailable.')
+  const checkRow = marker.source || marker.sha || marker.expected
   const [installed, running, row] = await Promise.all([
-    identity(install), studio && identity(studio), (marker.source || marker.sha) && readPlugin(install)
+    identity(install), studio && identity(studio), checkRow && readPlugin(install)
   ])
   if (owner !== routingVisit()) throw new Error('The Hermes profile changed.')
   const checks = [[installed, scope.profile]]
   if (studio) checks.push([running, STUDIO_PROFILE])
-  if (marker.source || marker.sha) {
+  if (checkRow) {
     if (!row) return { restartFor: 'manager' }
     if (differentInstall(marker, row)) {
       const replacement = replacementFor(marker, row)
