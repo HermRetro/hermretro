@@ -34,7 +34,7 @@ await runScenarios([
       // The app on the default profile, where the plugin was installed; the hermretro profile answers the page.
       const installed = { profile: 'default', linked: false }
       const base = (extra = {}) => ({ ...status(), plugin: { version: '1.2.3', installed_in: installed, root: '/plugins/hermretro' }, ...extra })
-      const check_ = (row, target = { route: null, profile: 'default' }) => answered({ target, row: { name: 'hermretro', key: 'hermretro', ...row } })
+      const check_ = (row, target = { route: scenario.routes.find(r => r.profile === 'default' && r.connectionId === 'local'), profile: 'default' }) => answered({ target, row: { name: 'hermretro', key: 'hermretro', ...row } })
       const calls = []
       let updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
       scenario.byMethod['plugins.manage'] = params => {
@@ -117,9 +117,11 @@ await runScenarios([
       const elsewhere = { ...base(), profile: { name: 'default', is_studio: false, studio: { name: 'hermretro', exists: true, installed: false, ours: false } } }
       scenario.ambient = elsewhere
       scenario.routes = [{ profile: 'default', connectionId: 'local' }, { profile: 'hermretro', connectionId: 'local' }]
+      scenario['plugin-update'] = check_({ update_available: true, update_target: 'abc123' })
       const viaRoute = []
       scenario.requestProfileHook = (route, method, params) => {
         if (method === 'plugin.hermretro.status' && params.activation_only) return { ...elsewhere, ok: true, desktop_build: build, restart_needed: false }
+        if (route.profile === 'default') return scenario.byMethod[method](params)
         viaRoute.push([route.profile, method, params?.action, params?.enable])
         if (method === 'session.active_list') return { sessions: [] }
         return { ok: true, gateway_reloaded: true }
@@ -134,6 +136,7 @@ await runScenarios([
         assert.equal(calls[0].action, 'update')
       })
       localStudioRoute(scenario); activation(scenario); scenario.ambient = null
+      scenario['plugin-update'] = check_({ update_available: true, update_target: 'abc123' })
 
       // The page the app loads next says how it went, once.
       const marker = { at: Date.now(), result: 'updated', from: '1.2.2' }
