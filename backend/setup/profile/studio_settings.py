@@ -62,7 +62,6 @@ def seed_defaults(staging: Path, workspace: Path) -> bool:
         "agent.disabled_toolsets": list(DISABLED_TOOLSETS),
         "auxiliary.background_review.enabled": False,
         "curator.enabled": False,
-        "approvals.mode": "smart",
         "terminal.cwd": str(workspace),
     }
     if compaction_cap_due(config.get("compression")):

@@ -474,14 +474,18 @@ def make_pre_tool_call(ctx):
                 "Chromatic device setup: " + str(args.get("command")) + ". Installing drivers changes "
                 "system USB access; cartridge detection reconfigures the device."
             )
-        # A unique rule key per request, so one approval can never cover a later or different operation.
-        detail = json.dumps(
-            [args.get(key) for key in ("requestId", "command", "romPath", "expectedSizeBytes", "expectedSha256")],
-            default=str,
-        )  # unambiguous: a path may itself contain a separator
-        return {"action": "approve", "message": message, "rule_key": f"hermretro:{tool_name}:{detail}"}
+        return _hardware_approval(tool_name, message)
 
     return pre_tool_call
+
+
+def _hardware_approval(tool_name: str, message: str) -> dict:
+    # An engine request ID can be reused. Hermes session and permanent approvals must cover only this call.
+    return {
+        "action": "approve",
+        "message": message,
+        "rule_key": f"hermretro:{tool_name}:request:{secrets.token_hex(16)}",
+    }
 
 
 def capture_approval(args):
@@ -502,8 +506,4 @@ def capture_approval(args):
             f"Record the connected Chromatic's USB feed (video, and audio when connected) for up to "
             f"{duration / 1000:g} s."
         )
-    return {
-        "action": "approve",
-        "message": message,
-        "rule_key": f"hermretro:chromatic_device_capture:request:{secrets.token_hex(16)}",
-    }
+    return _hardware_approval("chromatic_device_capture", message)

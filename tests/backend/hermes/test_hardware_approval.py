@@ -36,6 +36,16 @@ class HardwareApproval(unittest.TestCase):
         self.assertIn("/g/rom.gbc", answer["message"])
         self.assertNotEqual(answer["rule_key"], ask("chromatic_flash", {**args, "requestId": "r2"})["rule_key"])
 
+    def test_reused_or_missing_request_ids_cannot_reuse_hardware_approval(self):
+        for tool in ("chromatic_flash", "chromatic_play", "chromatic_setup"):
+            for args in ({"requestId": "reused", "romPath": "/private/cart.gbc"}, {}):
+                with self.subTest(tool=tool, args=args):
+                    first, second = [ask(tool, args, tool_call_id="same") for _ in range(2)]
+                    self.assertEqual(first["action"], "approve")
+                    self.assertEqual(first["message"], second["message"])
+                    self.assertNotEqual(first["rule_key"], second["rule_key"])
+                    self.assertNotIn("/private/", first["rule_key"])
+
     def test_connecting_or_recording_the_capture_feed_asks_with_a_fresh_key_every_time(self):
         hook = host.make_pre_tool_call(_Ctx(True))
 

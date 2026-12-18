@@ -92,7 +92,6 @@ class StudioProfile(StudioFixture):
                 (staging, ("skills", "opt-out")),
                 (staging, ("config", "set", "auxiliary.background_review.enabled", "false")),
                 (staging, ("config", "set", "curator.enabled", "false")),
-                (staging, ("config", "set", "approvals.mode", "smart")),
                 (staging, ("config", "set", "compression.threshold_tokens", "300000")),
                 (staging, ("config", "set", "terminal.cwd", str((self.target / "workspace").resolve()))),
             ],
@@ -214,6 +213,24 @@ class StudioProfile(StudioFixture):
         self.assertNotIn("max_turns", self.read_config(self.target)["agent"])
         self.assertEqual(self.written, [("agent.max_turns", None)])
 
+    def test_repair_and_update_leave_the_studio_approval_policy_alone(self):
+        self.finish(create=True)
+        for mode in ("manual", "smart", "off", None):
+            with self.subTest(mode=mode):
+                config = self.read_config(self.target)
+                policy = {"timeout": 42, "deny": ["example"], "single_query_mode": "deny"}
+                if mode is not None:
+                    policy["mode"] = mode
+                config["approvals"] = policy
+                (self.target / "config.yaml").write_text(json.dumps(config))
+                self.commands.clear()
+                self.written.clear()
+                self.assertTrue(self.finish()["ok"])
+                keys = [args[2] for _, args in self.commands if args[:2] == ("config", "set")]
+                keys.extend(key for key, _ in self.written)
+                self.assertFalse(any(key.startswith("approvals") for key in keys), keys)
+                self.assertEqual(self.read_config(self.target)["approvals"], policy)
+
     def test_a_repair_keeps_the_toolsets_and_the_starting_folder_the_user_chose(self):
         self.created()
         self.finish()
@@ -243,7 +260,7 @@ class StudioProfile(StudioFixture):
                 settings = [args[2] for _target, args in self.commands if args[:2] == ("config", "set")]
                 self.assertNotIn("agent.disabled_toolsets", settings)
                 self.assertNotIn("terminal.cwd", settings)
-                self.assertIn("approvals.mode", settings, "the approval prompt stays pinned")
+                self.assertNotIn("approvals.mode", settings)
                 self.assertEqual(self.read_config(self.target)["agent"]["disabled_toolsets"], own)
                 self.assertEqual(self.read_config(self.target)["terminal"]["cwd"], str(own_folder))
                 marker = json.loads((self.target / sp.MARKER).read_text())
@@ -524,6 +541,41 @@ class StudioProfile(StudioFixture):
             with self.assertRaises(sp.StudioProfileError) as raised:
                 self.finish(create=create)
             self.assertEqual(raised.exception.code, "NAME_TAKEN")
+
+    def test_studio_commands_drop_parent_approval_and_session_flags(self):
+        import subprocess
+        from unittest import mock
+
+        flags = {
+            "HERMES_YOLO_MODE",
+            "HERMES_IGNORE_RULES",
+            "HERMES_ACCEPT_HOOKS",
+            "HERMES_ACP_AUTO_APPROVE",
+            "HERMES_INTERACTIVE",
+            "HERMES_NONINTERACTIVE",
+            "HERMES_EXEC_ASK",
+            "HERMES_GATEWAY_SESSION",
+            "HERMES_CRON_SESSION",
+            "HERMES_SINGLE_QUERY_SESSION",
+            "HERMES_SESSION_PLATFORM",
+            "HERMES_SESSION_KEY",
+            "HERMES_TUI_GATEWAY_URL",
+            "HERMES_PROFILE",
+            "HERMES_PROFILE_NAME",
+        }
+        parent = dict.fromkeys(flags, "1")
+        parent.update(HERMES_HOME=str(self.home), HERMES_RUNTIME_DIR=str(self.base / "runtime"))
+        with mock.patch.dict(os.environ, parent), mock.patch.object(sp.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            sp.run_hermes(self.target, "plugins", "enable", "hermretro")
+            self.assertEqual({key: os.environ[key] for key in parent}, parent)
+        options = run.call_args.kwargs
+        env = options["env"]
+        self.assertEqual(env["HERMES_HOME"], str(self.target))
+        self.assertEqual(env["HERMES_RUNTIME_DIR"], parent["HERMES_RUNTIME_DIR"])
+        self.assertFalse(flags.intersection(env), flags.intersection(env))
+        self.assertEqual(options["stdin"], subprocess.DEVNULL)
+        self.assertEqual(options["timeout"], 180)
 
     def test_a_hermes_command_that_cannot_start_or_hangs_is_a_plain_error(self):
         import subprocess

@@ -1,4 +1,5 @@
 from contextlib import closing
+import os
 import sqlite3
 import subprocess
 import sys
@@ -191,6 +192,27 @@ class ChatUsage(unittest.TestCase):
 
 
 class DeleteChat(unittest.TestCase):
+    def setUp(self):
+        self.root = isolated_home(self).base
+
+    def test_default_profile_delete_cannot_follow_a_saved_active_profile(self):
+        parent = {
+            "HERMES_HOME": str(self.root / "profiles" / "other"),
+            "HERMES_YOLO_MODE": "1",
+            "HERMES_SESSION_ID": "stale",
+            "HERMES_TUI_GATEWAY_URL": "ws://other",
+        }
+        with mock.patch.dict(os.environ, parent), mock.patch.object(api_chats.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            api.delete_chat(self.root, "s")
+        options = run.call_args.kwargs
+        env = options["env"]
+        self.assertEqual(env["HERMES_HOME"], str(self.root))
+        self.assertEqual(env["HERMES_GATEWAY_PROFILE_PIN"], "1")
+        self.assertEqual(set(parent).intersection(env), {"HERMES_HOME"})
+        self.assertEqual(options["stdin"], subprocess.DEVNULL)
+        self.assertEqual(options["timeout"], 180)
+
     def test_hermes_deletes_the_exact_id_in_its_profile(self):
         done = subprocess.CompletedProcess([], 0, "", "")
         with mock.patch.object(api_chats.subprocess, "run", return_value=done) as ran:
