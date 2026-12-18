@@ -57,7 +57,8 @@ export function useTitleScreen({ ctx, frameRef, frameKey, gameId, playing, snap,
       const version = ++epoch
 
       cancelTimer?.()
-      if (current(version) && job.attempts < 4 && !tried.current.has(gameId)) {
+      // The parent confirms its route after child layout effects. Check backend access at capture time.
+      if (!document.hidden && job.attempts < 4 && !tried.current.has(gameId)) {
         cancelTimer = ctx.setTimeout(() => void capture(version), job.attempts ? 5_000 : 3_000)
       }
     }
@@ -70,7 +71,7 @@ export function useTitleScreen({ ctx, frameRef, frameKey, gameId, playing, snap,
       cancelTimer?.()
       document.removeEventListener('visibilitychange', schedule)
     }
-  }, [ctx, frameRef, frameKey, gameId, loaded, playing, queryClient, snap])
+  }, [ctx, frameRef, frameKey, gameId, loaded, playing, queryClient, snap, canUseBackend])
 
   return event => {
     if (event.currentTarget === frameRef.current) {

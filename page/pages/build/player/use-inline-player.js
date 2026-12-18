@@ -4,7 +4,7 @@ import { buildRuntime } from '#pages/build/chat/store.js'
 import { canPlayInBuild } from './play-card.js'
 import { bindPlaytest } from './use-playtest.js'
 
-export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visible) {
+export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visible, onLibraryChanged) {
   const gameId = game?.id
   const { key: target } = useContext(StudioPlayerTarget)
   const mounted = useValue(mountedGame)
@@ -30,8 +30,10 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
       : !fromHistory && selectedAt !== undefined
     if (current.since === since && unseen && (newConversation || afterSelection)) {
       state.set({ ...current, openFor: gameId, seen: presentations })
+      // The shelf can still describe the project before its first build or before a revision.
+      onLibraryChanged()
     }
-  }, [state, gameId, presentations, event, fromHistory, since, selectedAt, chat?.busy, chat?.opening])
+  }, [state, gameId, presentations, event, fromHistory, since, selectedAt, chat?.busy, chat?.opening, onLibraryChanged])
 
   const playerReady = selectedAt !== undefined
   const idle = visible && !chat?.busy && !chat?.opening && !chat?.missing && !chat?.failure

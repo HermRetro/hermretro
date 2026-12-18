@@ -27,8 +27,8 @@ PRESENT_TOOL = {
     "name": "chromatic_present_game",
     "description": (
         "Show the playable build to the user beside the chat. Call after testing completed changes. Builds "
-        "never open automatically. Requires a fresh chromatic_rom_build, complete card "
-        "(chromatic_game_info), and all bound checks and planned F1 passed on this build. Run "
+        "never open automatically. Present even if card fields or artwork are missing. Requires a fresh "
+        "chromatic_rom_build and all bound checks and planned F1 passed on this build. Run "
         "chromatic_playtest after rebuilds with a test plan. On delivery submit chromatic_build_report "
         "once after presenting, or first for replay error evidence or a passing finishRun for unbound F1. "
         "Reserve unfinished for first-level review or explicitly requested "
@@ -103,8 +103,6 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 "notVerified": held["reasons"] if held else [],
                 **({"notCurrent": stale} if not fresh else {}),
             }
-        # Every game reaches the user in the game layout, with its card: cover art, title, tagline, description,
-        # genres.
         try:
             layout.ensure(Path(root))
         except OSError:
@@ -119,7 +117,8 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 "call chromatic_present_game again. Never edit the id in game.json or anything in .hermretro/.",
             )
         card = game_card.status(Path(root), strict=True)
-        if not card["complete"]:
+        benchmark = runs.session_of([conversation_id, session_id]) is not None
+        if benchmark and not card["complete"]:
             return json.dumps(
                 {
                     "ok": False,
@@ -129,7 +128,8 @@ def present_game_handler(args: dict, **kwargs) -> str:
                     + ".",
                     "missing": card["missing"],
                     "problems": card["problems"],
-                    "nextStep": game_card.next_step(card["missing"]) + " Then call chromatic_present_game again.",
+                    "nextStep": "Complete all missing fields with chromatic_game_info, including any missing "
+                    "cover for this benchmark, then call chromatic_present_game again.",
                 }
             )
         chat = None
@@ -141,12 +141,20 @@ def present_game_handler(args: dict, **kwargs) -> str:
             }
         # How the game's art/ is organized: fix these as the game goes on (hermretro:pixel-art).
         organization_warnings = [item for item in checked["warnings"] if item["code"] in organization.CODES]
-        if runs.session_of([conversation_id, session_id]) is not None:
+        if benchmark:
             # A benchmark run's game passed the same checks, and stays with its run: no library, shelf or player.
             return json.dumps({"ok": True, "recorded": True, "note": "The game is kept with this run."})
         presented = registry.present(root, chat=chat, note=note, unfinished=shown_unfinished, preview=bool(unfinished))
         if presented is None:
             return tool_error(f"{root} is not an existing project folder.", "PROJECT_NOT_FOUND")
+        # Missing publishing metadata is advisory for a playable local game.
+        advice = {}
+        if not card["complete"]:
+            advice = {
+                "missing": card["missing"],
+                "problems": card["problems"],
+                "nextStep": "Already presented. Use chromatic_game_info for missing details. Keep existing art.",
+            }
         record = presented["presentation"]
         url = player_server.get_server(host.game_root).play_url(record["gameId"], Path(root), direct=direct)
         return json.dumps(
@@ -165,6 +173,7 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 "message": "Shown to the user beside the chat"
                 + (", marked unfinished (the Build card says what is not verified)." if shown_unfinished else "."),
                 **({"unfinished": shown_unfinished} if shown_unfinished else {}),
+                **advice,
                 **({"organization": organization_warnings} if organization_warnings else {}),
             }
         )
@@ -184,7 +193,7 @@ GAME_INFO_TOOL = {
     "name": "chromatic_game_info",
     "description": (
         "Read or update the game card, cover, genres and controls. "
-        "Call it with no fields to see what is missing. Required to present: title, tagline, description, 1 to "
+        "Call it with no fields to see what is missing. Required to publish: title, tagline, description, 1 to "
         f"{game_card.MAX_GENRES} genres and a cover; no placeholder words (TODO, TBD, lorem ipsum, coming soon). "
         "The cover's rules are on the cover field; pass the path of its PNG and it is copied into the project. A call with any invalid field changes nothing "
         "and lists the problems. Never touches game sources or a device."
@@ -222,7 +231,7 @@ GAME_INFO_TOOL = {
                 "type": "array",
                 "maxItems": game_card.MAX_GENRES,
                 "items": {"type": "string", "enum": list(game_card.GENRES)},
-                "description": f"1 to {game_card.MAX_GENRES} genres, the game's categories (at least one to present), "
+                "description": f"1 to {game_card.MAX_GENRES} genres, the game's categories (at least one to publish), "
                 "the best fit first. Choose them yourself, and change them when the game becomes a different kind of "
                 "game; when the card's genresByUser is true, the user chose them: leave genres out unless the user "
                 "asks for others.",

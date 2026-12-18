@@ -238,7 +238,7 @@ def _controls_problem(value) -> str | None:
 
 def status(root: Path, data: dict | None = None, *, strict: bool = False, cover_candidate: bool | None = None) -> dict:
     """What the card still needs: ``{complete, missing: [field], problems: [text], cover}``. ``strict``
-    (presenting) also refuses a cover copied unchanged from the game's assets."""
+    also refuses a cover copied unchanged from the game's assets."""
     root = Path(root)
     data = load(root) if data is None else data
     missing, problems = [], []
@@ -264,14 +264,17 @@ def status(root: Path, data: dict | None = None, *, strict: bool = False, cover_
 def next_step(missing: list[str]) -> str:
     if not missing:
         return "The game card is complete."
-    words = [("cover (the PNG path)" if field == "cover" else field) for field in missing]
-    draw = (
-        f"Make a {COVER_WIDTH}x{COVER_HEIGHT} pixel-art cover (its main character and title on a scene from the "
-        "game; hermretro:pixel-art says how), then call"
-        if "cover" in missing
-        else "Call"
-    )
-    return f"{draw} chromatic_game_info with " + ", ".join(words) + "."
+    fields = [field for field in missing if field != "cover"]
+    steps = []
+    if fields:
+        steps.append("Call chromatic_game_info with " + ", ".join(fields) + ".")
+    if "cover" in missing:
+        steps.append(
+            f"For publication, supply a {COVER_WIDTH}x{COVER_HEIGHT} pixel-art cover via chromatic_game_info "
+            "when artwork is in scope. Keep existing art. For local play, call chromatic_present_game "
+            "after testing even without a cover."
+        )
+    return " ".join(steps)
 
 
 @locked

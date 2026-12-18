@@ -27,6 +27,8 @@ results. Build keeps the current game visible while the backend timestamps the s
 live and saved presentations with that time. A new conversation keeps its own presentations through
 acknowledgement and project binding, including when the time lookup fails. Leaving Build ends the visit.
 The transcript and empty conversation each place the player in their own layout.
+For a current, playing build with no shelf artwork, the inline player shares the Emulator's title screen
+capture. The local thumbnail leaves the project cover and publishing checks untouched.
 
 **Tabs:** none (its areas are subfolders, not tabs).
 

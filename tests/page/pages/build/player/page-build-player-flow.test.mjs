@@ -83,9 +83,23 @@ await runScenarios([
           build.assertClosed()
         })
 
+        // A real shelf read can bind the project before its first build is playable.
+        const unbuilt = { ...newGame, state: 'unbuilt', webExport: false, web: null }
+        scenario.games = answered({ games: [unbuilt, otherGame], pending: [], device })
+        await view.rerender()
+        const refreshes = () => scenario.invalidated.filter(key => key?.[1] === 'games').length
+        const before = refreshes()
         cursorAvailable = true
         await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { turn_id: 'first-turn', text: 'Lamplight is ready.' } }) })
         await settle()
+        check(named('a presentation requests the finished build once without waiting for a poll'), () => {
+          build.assertClosed()
+          assert.equal(refreshes(), before + 1)
+        })
+        scenario.games = answered({ games: [newGame, otherGame], pending: [], device })
+        await view.rerender()
+        await settle()
+        assert.equal(refreshes(), before + 1)
         check(historyOnly ? 'New Game recovers its own first presentation after the cursor fails' : 'the pending presentation opens exactly Lamplight once its turn completes', () => {
           build.assertSelected(newGame.id, newGame.title)
           build.assertBusy(false)
@@ -106,7 +120,9 @@ await runScenarios([
         scenario.byMethod['session.create'] = info => ({ info, session_id: runtime, stored_session_id: stored, messages: [] })
         scenario.byMethod['plugin.hermretro.build'] = { ok: true }
         scenario.byMethod['prompt.submit'] = () => {
-          emit(presentation(game, runtime, 102))
+          const event = presentation(game, runtime, 102)
+          event.payload.result.missing = ['cover']
+          emit(event)
           return { ok: true }
         }
         const view = await mount(page)
@@ -796,6 +812,57 @@ await runScenarios([
         assert.deepEqual([creates.at(-1).model, creates.at(-1).provider, creates.at(-1).fast], ['gpt-6.2', 'openai-api', true])
       })
       await api.close()
+    }
+  },
+  {
+    name: 'page-build-player-thumbnail',
+    body: async ({ act, answered, buildScenario, check, ctx, dom, mount, page, scenario, settle }) => {
+      const game = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1' }, session: { storedId: 'st-old' } })
+      const shelf = fields => answered({ games: [{ ...game, imageVersion: null, ...fields }] })
+      buildScenario({ selected: game.id })
+      scenario.byMethod['session.resume'] = resumeConversation(frogJumpMessages)
+      scenario.games = shelf({ imageVersion: 'existing-cover' })
+      scenario.player = answered({ url: playerUrl(game.id), romSha256: 'w1' })
+      const writes = []
+      scenario.byMethod['plugin.hermretro.game_thumb'] = params => { writes.push(params); return { ok: true } }
+      const captures = new Set()
+      Object.defineProperty(dom.window.document, 'hidden', { configurable: true, value: false })
+      const schedule = ctx.setTimeout
+      ctx.setTimeout = (fn, ms) => {
+        if (ms !== 3_000) return schedule(fn, ms)
+        captures.add(fn)
+        return () => captures.delete(fn)
+      }
+      const view = await mount(page)
+      await settle(100)
+      await buildView(view.node, act, scenario).play()
+      await settle()
+      const frame = view.node.querySelector('.cs-ip iframe')
+      globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+      const message = data => act(async () => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame.contentWindow, data })))
+      await act(async () => frame.dispatchEvent(new dom.window.Event('load')))
+      await message({ cs: 'state', ready: true, paused: false })
+      check('an existing shelf image prevents inline capture', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({})
+      await view.rerender()
+      check('a playing build without artwork schedules one frame', () => assert.equal(captures.size, 1))
+      scenario.games = shelf({ state: 'changed' })
+      await view.rerender()
+      check('a stale build cancels the pending capture', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({})
+      await view.rerender()
+      const png = 'data:image/png;base64,AAAA'
+      globalThis.Image = class {
+        set src(value) { queueMicrotask(() => value ? this.onload() : this.onerror()) }
+      }
+      dom.window.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {}, getImageData: () => ({ data: [0, 0, 0, 255, 1, 0, 0, 255] }) })
+      dom.window.HTMLCanvasElement.prototype.toDataURL = () => png
+      let snap
+      frame.contentWindow.postMessage = command => { if (command.type === 'snap') snap = command.id }
+      await act(async () => { [...captures][0]() })
+      await message({ cs: 'snap', id: snap, url: png })
+      check('inline play saves a local thumbnail for this game', () => assert.deepEqual(writes, [{ id: game.id, png }]))
+      await view.close()
     }
   },
   {

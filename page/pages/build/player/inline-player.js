@@ -1,6 +1,6 @@
 import { jsx, jsxs, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useValue } from '#sdk'
 import { PlayerRouteConfirmed, studioPlayerRequest } from '#core/backend.js'
-import { PlayerAway, PlayerNotice, PlayerRequestsAllowed, PlayerStage, StudioPlayerTarget, usePlayerPrefs, usePlayerQuery } from '#areas/player/index.js'
+import { playableIdentity, PlayerAway, PlayerNotice, PlayerRequestsAllowed, PlayerStage, StudioPlayerTarget, usePlayerPrefs, usePlayerQuery, useTitleScreen } from '#areas/player/index.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, LIVE_PLAYER, releaseLive } from '#shared/player/live.js'
 import { CMD, SCREEN_H } from '#shared/player/protocol.js'
@@ -96,7 +96,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, onSend, o
   const [prefs, setPrefs] = usePlayerPrefs(ctx)
   const routeConfirmed = canOpenPlayer()
   const requestsAllowed = useContext(PlayerRequestsAllowed) && routeConfirmed
-  const { key: target, canUseBackend } = useContext(StudioPlayerTarget)
+  const { key: target, actionsReady, canUseBackend } = useContext(StudioPlayerTarget)
   const { player, opened } = usePlayerQuery({
     scope: 'build',
     id: game.id,
@@ -181,6 +181,14 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, onSend, o
   }
   const query = useMemo(() => `view=${prefs.view}&color=${finish}`, [frameId])
   const ready = Boolean(player.data?.url) && bridge.frame.ready
+  // Only an explicitly empty shelf slot needs a frame. A retained player may still be saving the previous build.
+  const current = game.state === 'ready' && game.rom?.sha256 && game.rom.sha256 === player.data?.romSha256
+    && playableIdentity(game) === (player.data.buildId ?? player.data.romSha256)
+  const onLoad = useTitleScreen({
+    ctx, frameKey: frameId, frameRef, snap: bridge.snap, canUseBackend,
+    gameId: current && game.imageVersion === null && !report?.unfinished ? game.id : null,
+    playing: live && ready && actionsReady && requestsAllowed && !bridge.frame.paused && !pin && !annotate.active
+  })
   const sync = () => {
     bridge.send(CMD.VIEW, { view: prefs.view })
     bridge.send(CMD.FINISH, { id: finish })
@@ -270,7 +278,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, onSend, o
             children: jsx('div', {
               className: 'cs-ip-fit',
               style: { width: `${size.width}px`, height: `${size.height}px` },
-              children: jsx(PlayerStage, { ctx, frameKey, frameRef: setFrame, game, player, query, ready, visible: true })
+              children: jsx(PlayerStage, { ctx, frameKey, frameRef: setFrame, game, onLoad, player, query, ready, visible: true })
             })
           }),
           pin ? jsx(PinEditor, { capture: pin, cancel: () => setMark(null) }) : null

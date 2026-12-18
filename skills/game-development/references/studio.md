@@ -51,8 +51,8 @@ Reuse the active preview URL or emulator session for the same task. When tempora
 - For a new game, the approved list (`docs/game/FIRST-BUILD.md`) or, with `hermretro:game-planning`,
   the brief and `docs/game/TEST-PLAN.md` say what the first build holds; check every item against the
   exact ROM before presenting, and name anything missing in the build report.
-- Before presenting, fill in the game card with `chromatic_game_info` (cover art, title, tagline,
-  description, genres); `chromatic_present_game` refuses with `GAME_INFO_INCOMPLETE` until it is complete.
+- Fill in the game card with `chromatic_game_info` (title, tagline, description, genres and any approved cover).
+  Present the tested game even when fields are missing. A complete card is required for publishing.
   Pick 1 to 3 genres, the game's categories, best fit first, and change them when the game becomes a different
   kind of game (a puzzle game that gains combat), not for small changes; when the user names them, pass
   `genresFromUser: true`, and then leave them alone unless the user asks. A game made here starts with the MIT
