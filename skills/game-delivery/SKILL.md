@@ -11,20 +11,19 @@ metadata:
 
 # Deliver the game
 
-Use this skill in the main conversation once the agreed work is complete. During Plan reviews follow
-hermretro:game-planning instead. Look up delivery tools here, once testing is done. A build alone opens nothing for the user.
+Deliver completed work in the main conversation. During Plan reviews follow hermretro:game-planning.
+Building alone opens nothing.
 
-1. Check the agreed scope against the game. Playtest the latest ROM with hermretro:rom-debugging.
-   Fix defects and honor open checks. Describe any unfixable blocker in the report summary and stop without presenting.
-   Use `unfinished` on the report only if the gate requires it.
-   Present with `unfinished` only for a user-requested preview or the first-level review.
-2. Fill missing or inaccurate fields with `chromatic_game_info` on first delivery and revisions. Include the title,
-   tagline, description, verified button actions and one to three genres. Set `genresFromUser` only for genres the user named.
-   Keep existing cover art, approved scope and user documentation unless asked to change them.
-   Supply a new cover when in scope. If unavailable, save the other fields separately. Studio can use a local
-   gameplay thumbnail. A missing cover or incomplete card must never delay local presentation.
-   For a missing or starter README.md, write the game's objective, controls and how to play.
-3. After each tested delivery, show the game with `chromatic_present_game` and submit one `chromatic_build_report`.
+1. Verify scope and playtest the latest ROM with hermretro:rom-debugging. Fix defects and honor open checks.
+   Report unfixable blockers in the summary and stop without presenting. Use `unfinished` on reports only
+   when required, on presentations only for requested previews or first-level review.
+2. On first delivery and revisions, use `chromatic_game_info` to supply missing or inaccurate title, tagline,
+   description, verified controls and one to three genres. Set `genresFromUser` only for user-named genres.
+   Preserve scope, existing artwork and user documentation unless asked. Supply new art when in scope.
+   Without a cover, save the other fields separately. Studio can capture a local thumbnail.
+   Replace missing or starter README.md with the objective, controls and how to play.
+3. Always show the tested game with `chromatic_present_game`, even with an incomplete card.
+   Submit one `chromatic_build_report`.
    If a replay error requires evidence or an unbound F1 needs a passing finishRun, report first and
    present that same ROM after acceptance. Follow the [tool details](../game-development/references/tools/handing-over.md)
    for refusals and [player recovery](../game-development/references/studio.md#browser-previews) for a missing emulator.
