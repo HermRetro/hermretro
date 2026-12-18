@@ -355,6 +355,7 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -
                 target,
                 run,
                 workspace=(target / WORKSPACE).resolve(),
+                staged=False,
                 check=check,
             )
         finally:
@@ -405,7 +406,7 @@ def _create(
             if config.is_symlink() or (config.exists() and not config.is_file()):
                 raise ValueError("Expected a private studio configuration.")
 
-        answer = _configure(home, staging, run, workspace=workspace, session=session, check=check_staging)
+        answer = _configure(home, staging, run, workspace=workspace, staged=True, session=session, check=check_staging)
         check_staging()
         deleted.record(staging)
         (publish or profile_publication.publish)(staging, target, expected, profiles, deleted)
@@ -419,7 +420,8 @@ def _configure(
     run,
     *,
     workspace: Path,
-    check=lambda: None,
+    staged: bool,
+    check,
     session=None,
 ) -> dict:
     def configure(*args):
@@ -429,20 +431,23 @@ def _configure(
     check()
     plugin = _link(paths.PLUGIN_ROOT, target / "plugins" / paths.PLUGIN_ID)
     finished = studio_settings.read_marker(target)
-    # Only _create supplies an explicit session. A repair can recover a session from its marker.
-    fresh = bool(session and not finished)
+    # Both first-run and Build create staged profiles. Only first-run uses the grouped writer.
     session = session or (finished or {}).get("setup_session")
     configure("plugins", "enable", paths.PLUGIN_ID)
     # A finished profile keeps its own toolset and workspace choices during repair.
     check()
     config = hermes_api.read_profile_config(target)
     set_toolsets = studio_settings.toolsets_are_the_plugins(config, finished)
-    defaults = studio_settings.first_defaults(config, workspace) if fresh else None
-    if fresh:
-        check()
-        (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
-        fresh = hermes_api.seed_profile_config(target, defaults)
-    if set_toolsets and not fresh:
+    grouped = False
+    if staged:
+        defaults = studio_settings.first_defaults(config, workspace)
+        # Snapshot before either writer runs. Only missing memory keys belong to setup.
+        expected = defaults | dict.fromkeys(studio_settings.memory_keys_due(config), False)
+        if session and not finished:
+            check()
+            (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
+            grouped = hermes_api.seed_profile_config(target, defaults)
+    if set_toolsets and not grouped:
         configure(
             "config",
             "set",
@@ -452,7 +457,7 @@ def _configure(
     check()
     studio_settings.refresh_turn_limit(target)  # the limit earlier releases seeded
     studio_settings.refresh_memory(target)
-    if fresh:
+    if grouped:
         set_cwd = True
     else:
         # No Hermes default skills, only the essential hermes-agent one (Hermes always keeps it) and the
@@ -474,8 +479,8 @@ def _configure(
             configure("config", "set", "terminal.cwd", str(workspace))
 
     check()
-    if defaults is not None:
-        studio_settings.verify_defaults(target, defaults)
+    if staged:
+        studio_settings.verify_defaults(target, expected)
     write_soul = refresh_soul(target)
     check()
     # What the plugin gave: this release's, or what the marker held while the user's own was kept.

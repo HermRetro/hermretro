@@ -129,6 +129,18 @@ class FirstRun(FirstRunFixture):
         self.assertFalse(self.target.exists())
         self.assertFalse(self.notifications)
 
+    def test_memory_settings_due_before_seeding_require_boolean_false(self):
+        def write(target, defaults):
+            for key, value in defaults.items():
+                studio_profile.hermes_api.write_profile_config_key(target, key, value)
+            studio_profile.hermes_api.write_profile_config_key(target, "memory.memory_enabled", True)
+            return True
+
+        with self.assertRaisesRegex(ValueError, "memory.memory_enabled"):
+            self.fresh_profile(write)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.notifications)
+
     def test_linked_staging_config_stops_before_the_first_command(self):
         outside = self.base / "outside"
         outside.write_text("{}")
@@ -144,15 +156,19 @@ class FirstRun(FirstRunFixture):
 
     def test_missing_public_backend_uses_cli_before_any_grouped_write(self):
         backend = mock.Mock()
+        backend.get_config_backend.return_value.locked.return_value = False
+        managed = mock.Mock()
+        managed.is_key_managed.return_value = False
         with mock.patch.dict(
             "sys.modules",
             {
-                "hermes_cli": SimpleNamespace(managed_scope=mock.Mock()),
+                "hermes_cli": SimpleNamespace(managed_scope=managed),
                 "hermes_cli.config": SimpleNamespace(),
                 "hermes_cli.config_backend": backend,
             },
         ):
             self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, {"curator.enabled": False}))
+        backend.get_config_backend.assert_not_called()
         backend.write_config_keys.assert_not_called()
 
     def test_failed_grouped_write_does_not_publish(self):

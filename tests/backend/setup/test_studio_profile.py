@@ -42,6 +42,37 @@ class StudioProfile(StudioFixture):
         checkout.mkdir(parents=True)
         self.assertEqual(sp.installed_in(checkout), {"profile": None, "linked": True})
 
+    def test_build_creation_checks_cli_writes_before_publishing(self):
+        with unittest.mock.patch.dict(self.KEPT_SETTINGS, {"curator.enabled": lambda _: True}):
+            with self.assertRaisesRegex(ValueError, "curator.enabled"):
+                self.finish(create=True)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.notifications)
+        self.assertTrue(self.finish(create=True)["ok"])
+
+    def test_creation_preserves_explicit_memory_choices_and_verifies_only_missing_keys(self):
+        def configure(target, *args):
+            self.run_command(target, *args)
+            if args[:2] == ("plugins", "enable"):
+                sp.hermes_api.write_profile_config_key(target, "memory.memory_enabled", True)
+
+        self.assertTrue(self.finish(create=True, run=configure)["ok"])
+        memory = self.read_config(self.target)["memory"]
+        self.assertIs(memory["memory_enabled"], True)
+        self.assertIs(memory["user_profile_enabled"], False)
+
+    def test_build_creation_rejects_a_non_boolean_memory_write(self):
+        write = sp.hermes_api.write_profile_config_key
+
+        def wrong_type(target, key, value):
+            write(target, key, 0 if key == "memory.user_profile_enabled" else value)
+
+        with unittest.mock.patch.object(sp.hermes_api, "write_profile_config_key", wrong_type):
+            with self.assertRaisesRegex(ValueError, "memory.user_profile_enabled"):
+                self.finish(create=True)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.notifications)
+
     def test_finishing_needs_the_profile_to_exist(self):
         with self.assertRaises(sp.StudioProfileError) as raised:
             self.finish()
