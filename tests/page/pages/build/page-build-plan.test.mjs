@@ -338,6 +338,7 @@ await runScenarios([
       await act(async () => chat.node.querySelector('[aria-label="Contributions"]').click())
       await settle()
       const modal = dom.window.document.querySelector('.cs-share')
+      assert.ok(modal.querySelector('.cs-share-modal .cs-share-header .cs-share-heading'))
       check('open, local work, collapsed merge history and closed PRs stay separate', () => {
         assert.match(modal.textContent, /Watching/)
         assert.match(modal.textContent, /Could not refresh this closed PR/)

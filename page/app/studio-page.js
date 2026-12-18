@@ -1,7 +1,6 @@
 import {
   jsx,
   jsxs,
-  ScrollArea,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -303,7 +302,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
           : null
       : null
 
-  return jsx(ScrollArea, {
+  return jsx('div', {
     className: `h-full cs-studio-scroll${showingOptions ? ' cs-opt-lock' : ''}`,
     style: { height: '100%', containerType: 'size' },
     children: jsxs('div', {
