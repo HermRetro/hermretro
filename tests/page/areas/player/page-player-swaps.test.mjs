@@ -20,7 +20,7 @@ const activePlayer = async ({ act, answered, buildScenario, check, click, ctx, d
   scenario.games = answered({ ok: true, games: [game, other], unavailable: [], pending: [] })
   scenario.gameBuildStatus = answered({ ok: true, game })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
-  scenario.discoverList = answered([listing])
+  scenario.discoverList = answered({ games: [listing] })
 
   const starts = []
   const opens = []

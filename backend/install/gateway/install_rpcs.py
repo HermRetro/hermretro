@@ -66,10 +66,14 @@ def rpc_game_install(params: dict, ctx) -> dict:
 
 def _install(params: dict) -> dict:
     action = params.get("action")
-    if action in ("discoverList", "discoverAsset", "discoverPreview"):
+    if action in ("discoverList", "discoverDetail", "discoverCovers", "discoverAsset", "discoverPreview"):
         install_steps.guard(discover.require_enabled)
     if action == "discoverList":
-        return install_steps.guard(lambda: discover.browse(params.get("since")))
+        return install_steps.guard(lambda: discover.browse(params.get("since"), cards=params.get("cards") is True))
+    if action == "discoverDetail":
+        return install_steps.guard(lambda: {"ok": True, "game": discover.current(params.get("id"))})
+    if action == "discoverCovers":
+        return install_steps.guard(lambda: discover.covers(params.get("files")))
     if action == "discoverAsset":
         return install_steps.guard(lambda: discover.image(params.get("id"), params.get("sha256")))
     if action == "discoverPreview":

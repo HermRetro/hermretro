@@ -1,4 +1,6 @@
-import { Button, Codicon, useEffect, useRef, useState } from '#sdk'
+import { Button, Codicon, useEffect, useLayoutEffect, useQuery, useRef, useState } from '#sdk'
+import { ID } from '#core/ids.js'
+import { Working } from '#shared/ui/working.js'
 import { CartridgeButton } from '#areas/games/index.js'
 import { callStudioOnly } from '#core/backend.js'
 import { RPC_GAME_INSTALL } from '#core/rpc.js'
@@ -75,7 +77,43 @@ function AddGame({ game, shell, jobs }) {
   </>
 }
 
-export function GameDetail({ game, shell, jobs, back }) {
+export function ListingDetail({ entry, snapshot, shell, jobs, back }) {
+  const { id } = entry
+  const listing = useQuery({
+    queryKey: [ID, 'discoverDetail', shell.viaProfile, id, snapshot.revision],
+    enabled: Boolean(snapshot.cards),
+    queryFn: async () => {
+      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverDetail', id }, 30_000)
+        .catch(error => ({ code: 'DISCOVER_UNAVAILABLE', error: error.message }))
+      if (!answer?.ok || answer.game?.id !== id) {
+        throw Object.assign(new Error(answer?.error || 'Could not load this game.'), { code: answer?.code })
+      }
+      return answer.game
+    },
+    staleTime: Infinity,
+    retry: false
+  })
+  // The parent keys this component by profile and game. An unrelated revision
+  // or a temporary outage must not retire an independently verified install.
+  const [previous, setPrevious] = useState(null)
+  // A refetch error can carry stale data, even for an explicit delisting.
+  const detail = listing.isSuccess ? listing.data : null
+  const current = snapshot.cards ? detail : entry
+  const retain = snapshot.cards && (listing.isPending || listing.error?.code === 'DISCOVER_UNAVAILABLE')
+  const game = retain ? previous : current
+  useLayoutEffect(() => {
+    if (!retain) setPrevious(current)
+  }, [retain, current])
+  if (game) return <GameDetail key={game.commit} game={game} shell={shell} jobs={jobs} back={back}/>
+  return <>
+    <button type="button" className="cs-dis-back" onClick={back}>
+      <Codicon name="arrow-left" size={16}/>Discover
+    </button>
+    {listing.isError ? <p role="alert" className="cs-error">{listing.error.message}</p> : <Working quiet>Loading game…</Working>}
+  </>
+}
+
+function GameDetail({ game, shell, jobs, back }) {
   const { viaProfile } = shell
   const cover = useImage(viaProfile, game.id, game.cover.sha256)
   const header = useRef(null)
