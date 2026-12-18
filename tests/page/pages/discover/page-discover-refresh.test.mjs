@@ -31,9 +31,12 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   await settle()
   const titles = () => [...doc.querySelectorAll('.cs-dis-cover strong')].map(node => node.textContent)
   assert.deepEqual(titles(), ['Sky'])
+  const scheduled = base => assert.ok(clock.delays().some(ms => ms >= base && ms < base * 1.2), clock.delays().join(', '))
+  scheduled(30_000)
   await typeInto(doc.querySelector('.cs-dis input'), 'sky')
   result = { ok: true, unchanged: true, revision }
   await clock.fire()
+  scheduled(60_000)
   assert.deepEqual(revisions, [undefined, revision])
   const key = scenario.queries.find(query => query.key === 'discoverList').queryKey
   assert.equal(scenario.queryClient.getQueryState(key).status, 'success')
@@ -44,6 +47,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     assert.equal(reads, 3)
     assert.deepEqual(titles(), ['Sky', 'Sky II'])
   })
+  scheduled(30_000)
   visibility = 'hidden'
   await send(doc, 'visibilitychange')
   await send(window, 'focus')
@@ -58,6 +62,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   assert.equal(reads, 4)
   await act(async () => pending.resolve({ ok: false }))
   await settle()
+  scheduled(60_000)
   check('a failed return check keeps the filtered catalogue', () => assert.deepEqual(titles(), ['Sky', 'Sky II']))
   await click('Refresh')
   await settle()
@@ -67,6 +72,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   assert.match(doc.querySelector('.cs-dis [role=alert]').textContent, /Could not load Discover/)
   result = { ok: true, games: [game] }
   await send(window, 'focus')
+  scheduled(30_000)
   assert.ok(!doc.querySelector('.cs-dis [role=alert]'), 'success clears the manual error')
   assert.deepEqual(titles(), ['Sky'])
   assert.equal(revisions.at(-1), undefined, 'a legacy response clears the previous revision')

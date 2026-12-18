@@ -226,15 +226,16 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
     let next = 1_000_000
     globalThis.setTimeout = (fn, ms = 0, ...args) => {
       if (!(ms >= atLeast)) return realSet(fn, ms, ...args)
-      next += 1; held.set(next, () => fn(...args)); return next
+      next += 1; held.set(next, { ms, run: () => fn(...args) }); return next
     }
     globalThis.clearTimeout = id => (held.delete(id) ? undefined : realClear(id))
     return {
       held: () => held.size,
+      delays: () => [...held.values()].map(item => item.ms),
       fire: async () => {
         const due = [...held.values()]
         held.clear()
-        await act(async () => { for (const run of due) run() })
+        await act(async () => { for (const { run } of due) run() })
         await settle()
       }
     }
