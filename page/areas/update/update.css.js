@@ -57,11 +57,11 @@ export const UPDATE_CSS = `
 .cs-upd-chip[data-phase="idle"] { background: transparent; box-shadow: none; gap: 10px; padding: 8px 5px; }
 .cs-upd-chip[data-phase="idle"] > i { background: var(--ui-green); height: 7px; width: 7px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-green) 18%, transparent); }
 .cs-upd-chip[data-phase="idle"]:hover { color: var(--ui-green); }
-.cs-upd-sunset { background: #1b2645; color: #edf2fc; isolation: isolate; overflow: hidden; padding-block: 24px; }
-.cs-upd-sunset .cs-eyebrow, .cs-upd-sunset .cs-upd-ver, .cs-upd-sunset .cs-upd-x { color: #c3d2eb; }
+.cs-upd-sunset { background: color-mix(in srgb, var(--ui-accent) 28%, black); color: color-mix(in srgb, var(--ui-accent) 9%, white); isolation: isolate; overflow: hidden; padding-block: 24px; }
+.cs-upd-sunset .cs-eyebrow, .cs-upd-sunset .cs-upd-ver, .cs-upd-sunset .cs-upd-x { color: color-mix(in srgb, var(--ui-accent) 30%, white); }
 .cs-upd-sunset h2 { color: inherit; font-size: clamp(21px, 5.6cqi, 31px); }
-.cs-upd-sunset h2 span { color: #83abff; }
-.cs-upd-sunset .cs-upd-ver b { background: #304775; color: #dce8ff; }
+.cs-upd-sunset h2 span { color: color-mix(in srgb, var(--ui-accent) 70%, white); }
+.cs-upd-sunset .cs-upd-ver b { background: color-mix(in srgb, var(--ui-accent) 48%, black); color: color-mix(in srgb, var(--ui-accent) 17%, white); }
 .cs-upd-scene { height: 100%; right: 0; bottom: 0; position: absolute; z-index: -1; mask-image: linear-gradient(to right, transparent 10%, black 56%); }
 .cs-upd-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .cs-upd-highlights { display: grid; padding: 20px 24px; gap: 13px; }

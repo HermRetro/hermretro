@@ -35,7 +35,8 @@ the hermretro profile (Hermes reloads only the profile that ran the update), the
 present) so the app copies and reloads the new page. A storage marker (`update`, with the version it came `from`)
 makes the reloaded page open the dialog on the new version and what the releases it brought changed. No update while
 something is being built: while a chat in the hermretro profile has a turn under way (`session.active_list` there:
-`working`, `waiting`, `streaming` or `starting`; checked every 5 s while an update is ready, and again right before
+`working`, `waiting`, `streaming` or `starting`; checked every 5 s while an offer is open or queued, an update is unfinished,
+or an outside update needs loading, and again right before
 anything changes) or the page's toolchain install runs, Update waits ("Waiting…", Cancel forgets it) and starts by
 itself once nothing is, keeping any yes already given to Hermes; a failed install status refuses it. A turn started while Hermes updates is waited for before
 the hermretro profile reloads (only after a successful check: five failed checks in a row stop there); everything that starts

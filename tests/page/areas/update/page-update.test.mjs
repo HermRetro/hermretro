@@ -124,6 +124,12 @@ await runScenarios([
         assert.equal(chip().textContent, 'Restart to finish'); assert.match(popover(), /installed\. Restart Hermes to finish loading it/)
       })
 
+      await fresh({ update: { ...scenario.storage.update, from: '1.2.2' } })
+      check('loading newer studio code does not clear the installing gateway restart', () => {
+        assert.equal(chip().textContent, 'Restart to finish')
+        assert.ok(!scrim())
+      })
+
       // Only the page's copy is old (the app cannot refresh it): reopening the app loads it.
       updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
       const reconcile = dom.window.hermesDesktop
@@ -237,6 +243,20 @@ await runScenarios([
       await key('x')
       await fresh({ ...scenario.storage })
       check('the installed changes appear only once', () => assert.ok(!scrim()))
+      const live = scenario.status
+      scenario.status = { ...live, isFetching: true, data: { ...live.data, plugin: { ...live.data.plugin, version: '1.2.2' } } }
+      await render()
+      scenario.status = live
+      await render()
+      check('a cached chat followed by current status does not replay installed changes', () => assert.ok(!scrim()))
+      await act(async () => { root.render(null) })
+      scenario.storage.update = { restart: false, from: '1.2.1', at: Date.now() }
+      scenario.status = { ...live, isPlaceholderData: true }
+      await render()
+      check('a placeholder status cannot consume completion', () => assert.ok(scenario.storage.update))
+      scenario.status = live
+      await render()
+      check('live status consumes completion', () => assert.equal(scenario.storage.update, null))
       scenario.releases = undefined
 
       // A fresh installation waits for explicit consent before checking for updates.
@@ -388,7 +408,7 @@ await runScenarios([
       check('with an idea typed, New Game can start', () => { assert.equal(send().disabled, false) })
       await openChip(); await click('Update', scrim()); await settle(40)
       await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
-      await act(async () => { scrim().dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true })) })
+      await act(async () => { scrim().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       check('while updating, neither Escape nor a click beside the dialog closes it', () => { assert.ok(scrim()); assert.match(popover(), /Updating/) })
       check('while updating, New Game cannot start a game', () => {
         assert.ok(send(), 'the New Game composer is shown'); assert.equal(send().disabled, true)
@@ -628,6 +648,37 @@ await runScenarios([
         assert.ok(inDialog('Update'))
       })
 
+      await fresh()
+      await click('Update', scrim()); await settle(40)
+      scenario['plugin-update'].data.row.update_target = 'new-target'
+      await render()
+      check('a changed offer retires an open review without dismissing the new target', () => {
+        assert.ok(inDialog('Update'))
+        assert.ok(!inDialog('Install anyway'))
+        assert.equal(updates.length, 1)
+      })
+
+      await fresh()
+      await click('Update', scrim()); await settle(40)
+      const manage = scenario.byMethod['plugins.manage']
+      scenario.byMethod['plugins.manage'] = params => params.action === 'list'
+        ? { plugins: [{ name: 'hermretro', update_target: 'replaced', update_available: true }] } : manage(params)
+      await click('Install anyway'); await settle(40)
+      check('a change found during approval goes back to the offer instead of retrying', () => {
+        assert.equal(updates.length, 1)
+        assert.ok(!inDialog('Try again'))
+        assert.equal(scenario.queryData.get(JSON.stringify(['hermretro', 'plugin-update', 'default', 'local'])).row.update_target, 'replaced')
+      })
+      scenario.byMethod['plugins.manage'] = manage
+
+      await fresh({ updatePending: { at: 1, error: 'Lost reply' } })
+      await openChip(); await click('Finish update', scrim()); await settle(40)
+      check('an inconclusive legacy request goes back to a fresh offer without installing', () => {
+        assert.equal(updates.length, 0)
+        assert.equal(scenario.storage.updatePending, null)
+        assert.ok(inDialog('Update'))
+      })
+
       // Switching hermretro back on in the hermretro profile fails: installed, not finished.
       updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true })
       toggleOn = () => ({ ok: false })
@@ -676,7 +727,7 @@ await runScenarios([
       await openChip(); await click('Update', scrim()); await settle(40)
       check('a lost answer from Hermes leaves the update unfinished, never "nothing was changed"', () => {
         assert.equal(chip().textContent, 'Finish update'); assert.match(popover(), /Hermes's answer was lost \(request timed out\)/)
-        assert.ok(scenario.storage.updatePending); assert.ok(!/Nothing was changed/.test(popover()))
+        assert.ok(scenario.storage.updatePending); assert.ok(!/Nothing was changed|new version is installed/.test(popover()))
       })
       updateAnswer = () => ({ ok: true, unchanged: true })
       log.length = 0

@@ -38,8 +38,9 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   const version = status.data?.plugin?.version ?? null
   const owner = routingVisit()
   const scope = { connectionId: owner.connectionId ?? 'local', profile }
+  const offerKey = [ID, 'plugin-update', profile, scope.connectionId]
   const check = useQuery({
-    queryKey: [ID, 'plugin-update', profile, scope.connectionId],
+    queryKey: offerKey,
     queryFn: async () => {
       const target = await installTarget(installedIn, owner)
 
@@ -70,8 +71,11 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   const latest = offer?.latest ?? (tags ? stable(published.find(item => item.sha === offer.revision)?.version) : null)
   const ready = Boolean(offer) && (!latest || isNewer(latest, version))
   const notes = releasesBetween(published, version, latest)
-  const { open, setOpen, later, show, hide } = useNotices({
-    ctx, scope, running, version, stale, state, setState, offer: ready ? offer : null, latest
+  const { open, setOpen, later, show, hide, initializedHere } = useNotices({
+    ctx, scope, running, version, stale, state, setState,
+    settled: !status.isFetching && !status.isPlaceholderData && !status.isError,
+    resolving: tags && releases.isFetching && !releases.data,
+    offer: ready ? offer : null, latest
   })
   const busy = useRef(false)
   // The outside update this page is loading or loaded (`tried`), and the busy check a build refused it after (`after`):
@@ -171,6 +175,12 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
       setUpdating(false)
     }
 
+    if (outcome.kind === 'changed') {
+      queryClient.setQueryData(offerKey, { target, row: outcome.row })
+      setState({ phase: 'idle', step: 0 })
+      hide()
+      return
+    }
     void queryClient.invalidateQueries({ queryKey: [ID] })
     // Installed but not finished (now or by an earlier run): what is left is shown as a half-done update, never as
     // "nothing was changed".
@@ -199,7 +209,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     } else if (outcome.kind === 'review') {
       setState({ phase: 'review', step: 0, review: outcome, attempt })
     } else {
-      setState({ phase: 'failed', step: 0, error: outcome.error })
+      setState({ phase: 'failed', step: 0, error: outcome.error, attempt })
     }
   }
 
@@ -279,18 +289,19 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   }, [canLoad])
 
   useEffect(() => {
-    if (state.queued && !sameOffer(state.queued.offer, offer)) {
+    const attempt = state.queued || state.attempt
+    if (attempt && (!sameOffer(attempt.offer, offer) || attempt.owner !== owner || attempt.profile !== profile)) {
       setState({ phase: 'idle', step: 0 })
       hide()
     } else if (state.queued && state.phase === 'idle' && !blocked && !busy.current) {
       void start(state.queued)
     }
-  }, [state.queued, state.phase, blocked, offer?.revision, offer?.source, offer?.latest])
+  }, [state.queued, state.attempt, state.phase, owner, profile, blocked, offer?.revision, offer?.source, offer?.latest])
 
   const phase = state.phase
 
   return {
-    visible: phase !== 'idle' || ready,
+    visible: phase !== 'idle' || (initializedHere && ready),
     ready,
     external: state.external,
     from: state.from,
@@ -304,6 +315,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     queueable: !installError,
     waiting: state.waiting ?? null,
     error: state.error ?? null,
+    uncertain: phase === 'partial' && !state.reloadOnly && !stored(ctx, UPDATE_PENDING)?.confirmed,
     review: state.review ?? null,
     version,
     latest,
@@ -317,7 +329,8 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     agree: () => void start({ ...state.attempt, options: state.review.retry }),
     cancel: () => {
       setState({ phase: 'idle', step: 0 })
-      later()
+      if (!state.attempt || sameOffer(state.attempt.offer, offer)) later()
+      else hide()
     },
     whatsNew: () => void ctx.os?.openExternal?.(LINKS.releases),
     openPlugins: () => host.navigate(PLUGINS_HREF)

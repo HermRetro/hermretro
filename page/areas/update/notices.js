@@ -11,7 +11,7 @@ export function belongs(marker, scope) {
 
 // Wait for status before consulting storage. A cold start has no previous version to announce.
 // A completed in-page update already has its own message, even when the profile was reloaded.
-export function useNotices({ ctx, scope, running, version, stale, state, setState, offer, latest }) {
+export function useNotices({ ctx, scope, running, version, stale, settled, resolving, state, setState, offer, latest }) {
   const key = JSON.stringify([scope.connectionId, scope.profile])
   const initialized = useRef(null)
   const [manual, setManual] = useState(null)
@@ -20,21 +20,23 @@ export function useNotices({ ctx, scope, running, version, stale, state, setStat
   const putAway = Boolean(offer && (seen?.target === offer.revision || (latest && seen?.version === latest)))
   const notice = JSON.stringify([key, offer?.source, offer?.revision])
   const idle = state.phase === 'idle' && !state.queued
-  const open = idle ? Boolean(offer && (manual === notice || !putAway)) : manual === key
+  const initializedHere = initialized.current === key
+  const open = idle ? Boolean(offer && (manual === notice || (!resolving && !putAway))) : manual === key
 
   useEffect(() => {
-    if (!running || !scope.profile) return
+    if (!running || !scope.profile || !settled) return
     const previous = stored(ctx, 'updateVersion' + key)
     const first = initialized.current !== key
     initialized.current = key
-    if (!stale && stable(version) && previous !== version) remember(ctx, 'updateVersion' + key, version)
+    if (!stale && stable(version) && (!stable(previous) || isNewer(version, previous))) remember(ctx, 'updateVersion' + key, version)
     if (first) {
       const marker = stored(ctx, UPDATE_MARKER)
       const pending = stored(ctx, UPDATE_PENDING)
       if (marker && belongs(marker, scope)) {
         remember(ctx, UPDATE_MARKER, null)
         if (Date.now() - Number(marker.at ?? 0) < MARKER_FRESH_MS) {
-          const restart = marker.restart && !isNewer(version, marker.from)
+          // The installing gateway may still require a restart after the studio reloaded.
+          const restart = marker.restart
           setState({ phase: restart ? 'restart' : 'done', step: 0, announce: restart, restartFor: 'hermes', from: marker.from, external: marker.external })
           setManual(restart ? null : key)
           return
@@ -52,7 +54,7 @@ export function useNotices({ ctx, scope, running, version, stale, state, setStat
       setState({ phase: 'done', step: 0, from: previous, external: true })
       setManual(key)
     }
-  }, [running, key, version, stale])
+  }, [running, key, version, stale, settled])
 
   const later = () => {
     if (offer) {
@@ -63,7 +65,7 @@ export function useNotices({ ctx, scope, running, version, stale, state, setStat
     setManual(null)
   }
   return {
-    open, later,
+    open: initializedHere && open, initializedHere, later,
     show: () => setManual(key),
     hide: () => setManual(null),
     setOpen(value) {

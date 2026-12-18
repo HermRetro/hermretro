@@ -176,6 +176,20 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
   })
   await click('Close', dialog())
 
+  const manage = scenario.byMethod['plugins.manage']
+  scenario.byMethod['plugins.manage'] = params => params.action === 'list'
+    ? { plugins: [{ name: 'hermretro', version: '1.2.4' }] } : manage(params)
+  log.length = 0; scenario.storage.updatePending = { at: 1, error: 'the hermretro profile did not reload' }
+  await open(); await pick('Studio profile', 'Keep'); await confirm()
+  check('a v0.0.20 pending record reloads a newer installed copy without reinstalling', () => {
+    assert.equal(scenario.storage.resetDone.update.kind, 'updated')
+    assert.equal(scenario.storage.updatePending, null)
+    assert.ok(log.includes('studio:toggle'))
+    assert.ok(!log.includes('update:update'))
+  })
+  await click('Close', dialog())
+  scenario.byMethod['plugins.manage'] = manage
+
   plan.parts.profile = { ours: true, holds: true }
   await open()
   check('a studio profile that holds the games stays', () => {

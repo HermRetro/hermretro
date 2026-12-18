@@ -90,7 +90,9 @@ function content(update, close) {
           'div',
           {
             className: 'cs-upd-body',
-            children: p(`The new version is installed, but ${String(update.error ?? 'its last steps did not finish').replace(/\.$/, '')}. Finish the update to load it everywhere.`)
+            children: update.uncertain
+              ? p(update.error || 'Hermes could not confirm the installation.')
+              : p(`The new version is installed, but ${String(update.error ?? 'its last steps did not finish').replace(/\.$/, '')}. Finish the update to load it everywhere.`)
           },
           'b'
         ),

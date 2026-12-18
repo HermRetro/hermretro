@@ -538,4 +538,4 @@ class FirstRun(FirstRunFixture):
             self.assertEqual(rpc({})["state"], "repair")
 
     def test_old_pages_cannot_start_unattended_updates(self):
-        self.assertFalse(self.rpc({"action": "maintain"})["ok"])
+        self.assertEqual(self.rpc({"action": "maintain"})["code"], "UNKNOWN_ACTION")

@@ -228,6 +228,10 @@ export async function runUpdate({
   } catch (error) {
     return { kind: pending ? 'partial' : 'failed', error: String(error.message ?? error) }
   }
+  if (checked.changed) {
+    if (pending) refused()
+    return { kind: 'changed', row: checked.changed, error: 'Check for updates again on the hermretro page.' }
+  }
   if (!checked.reload && !checked.offer) return { kind: 'current' }
 
   let building
