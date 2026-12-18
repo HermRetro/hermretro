@@ -38,6 +38,30 @@ class BenchmarkRpcs(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark"}))
         os.environ.pop("HERMRETRO_EVERY_PROFILE", None)  # a developer's override would make every profile the studio
 
+    def test_missing_routing_support_refuses_launch_but_preserves_receipt_lookup(self):
+        gateway = rpcs._Gateway()
+        with (
+            mock.patch.dict("sys.modules", {"hermes_cli.providers": None}),
+            mock.patch.object(gateway, "_home", return_value=self.home),
+            mock.patch.object(rpcs.finite_chat, "start_finite_chat") as launch,
+            mock.patch.object(rpcs.finite_chat, "chat_receipt", return_value={"status": "terminal"}) as receipt,
+        ):
+            with self.assertRaisesRegex(driver.GatewayRefused, "normalize_provider"):
+                gateway.start()
+            launch.assert_not_called()
+            self.assertEqual(gateway.receipt("session", "original"), {"status": "terminal"})
+            receipt.assert_called_once_with(self.home, "session", "original")
+
+    def test_missing_gateway_does_not_establish_a_refusal_of_an_earlier_submission(self):
+        gateway = rpcs._Gateway()
+        with (
+            mock.patch.dict("sys.modules", {"hermes_cli.gateway_client": None}),
+            mock.patch.object(gateway, "_home", return_value=self.home),
+        ):
+            with self.assertRaises(driver.GatewayError) as unknown:
+                gateway.reconcile("session", "original", "text", lambda: True)
+            self.assertNotIsInstance(unknown.exception, driver.GatewayRefused)
+
     def test_with_the_flag_off_nothing_is_read_or_made(self):
         with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}), mock.patch.object(store, "read") as read:
             for factory in FACTORIES:

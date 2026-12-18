@@ -10,6 +10,7 @@ import asyncio
 import functools
 import importlib
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -30,6 +31,15 @@ from .api_chats import (  # noqa: F401 - re-exported
 
 # (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a
 # class's method.
+BENCHMARK = (
+    ("hermes_cli.gateway_client", "connect_gateway"),
+    ("hermes_cli.gateway_client", "GatewayClientError"),
+    ("hermes_cli.gateway_client", "GatewayRPCError"),
+    ("hermes_cli.fallback_config", "get_fallback_chain"),
+    ("hermes_cli.config_effective", "load_user_config_effective"),
+    ("hermes_cli.providers", "normalize_provider"),
+)
+
 USED = (
     ("hermes_cli.default_plugins", "wait_out_other_pass"),
     ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
@@ -42,12 +52,15 @@ USED = (
     ("hermes_cli.config_backend", "write_config_key"),
     ("hermes_constants", "set_hermes_home_override"),
     ("hermes_constants", "reset_hermes_home_override"),
-    ("hermes_cli.default_soul", "DEFAULT_SOUL_MD"),
+    ("hermes_cli.config", "DEFAULT_SOUL_MD"),
+    ("hermes_cli.config", "get_config_backend"),
+    ("hermes_cli.managed_scope", "is_key_managed"),
+    ("hermes_cli.config_backend", "write_config_keys"),
     ("hermes_cli.profiles", "_bootstrap_profile_dir"),
     ("hermes_cli.profiles", "seed_profile_skills"),
     ("hermes_cli.profiles", "NO_BUNDLED_SKILLS_MARKER"),
     ("hermes_cli.profiles_initialization", "finish_profile_layout"),
-    ("hermes_cli.config_backend", "supports_file_tooling"),
+    ("hermes_cli.config", "supports_file_tooling"),
     ("hermes_constants", "named_profile_has_identity"),
     ("hermes_constants", "named_profile_is_deleted"),
     ("hermes_constants", "profile_tombstone_path"),
@@ -55,13 +68,7 @@ USED = (
     ("hermes_cli.plugin_events", "broadcast_plugin_event"),
     ("hermes_cli.plugins", "PluginContext.set_config"),  # the plugin_setting RPC's ctx.set_config
     ("persistence_assembly", "open_persistence_reader"),
-    # Not plugin API: the client `hermes chat` itself uses to reach a profile's gateway (the benchmark's runs).
-    ("hermes_cli.gateway_client", "connect_gateway"),
-    ("hermes_cli.gateway_client", "GatewayClientError"),
-    ("hermes_cli.gateway_client", "GatewayRPCError"),
-    ("hermes_cli.fallback_config", "get_fallback_chain"),
-    ("hermes_cli.config_effective", "load_user_config_effective"),
-    ("hermes_cli.providers", "normalize_provider"),
+    *BENCHMARK,
 )
 
 
@@ -156,47 +163,57 @@ def write_profile_config_key(profile_home: Path, key: str, value) -> None:
 
 def wait_for_plugin_install() -> tuple[bool, bool]:
     """Return (ready, waited). Each default plugin activation temporarily withdraws all studio tools."""
-    from hermes_cli.default_plugins import wait_out_other_pass
-
     waited = False
 
     def waiting():
         nonlocal waited
         waited = True
 
-    ready = wait_out_other_pass(30, on_wait=waiting)
-    return ready, waited
+    try:
+        from hermes_cli.default_plugins import wait_out_other_pass
+
+        ready = wait_out_other_pass(30, on_wait=waiting)
+    except (ImportError, AttributeError, TypeError) as error:
+        raise RuntimeError("Hermes cannot verify plugin readiness.") from error
+    return ready is True, waited
 
 
 def follows_catalog(root: Path) -> bool:
     """Only the installing profile can distinguish a reviewed pin from a user's --ref override."""
-    from hermes_cli.plugins_cmd_catalog import catalog_install_record
+    try:
+        from hermes_cli.plugins_cmd_catalog import catalog_install_record
 
-    return bool((catalog_install_record(root) or {}).get("pin"))
+        record = catalog_install_record(root)
+    except Exception:  # keep the installed row available for recovery, without an update offer
+        return False
+    pin = record.get("pin") if isinstance(record, dict) else None
+    return isinstance(pin, str) and re.fullmatch(r"[0-9a-fA-F]{40}", pin) is not None
 
 
 def seed_profile_config(staging: Path, defaults: dict) -> bool:
     """Use Hermes's grouped writer only on an unpublished, file-backed profile.
     An older Hermes or a managed key needs the CLI's own checks and diagnostics.
     """
-    try:
-        from hermes_cli import managed_scope
-        from hermes_cli.config_backend import get_config_backend, write_config_keys
-    except ImportError:
-        return False
-    backend = get_config_backend()
-    if any(managed_scope.is_key_managed(key) or backend.locked(staging, key) for key in defaults):
-        return False
     config = staging / "config.yaml"
     if config.is_symlink():
         raise ValueError("Expected a private studio configuration.")
+    try:
+        from hermes_cli import managed_scope
+        from hermes_cli.config import get_config_backend
+        from hermes_cli.config_backend import write_config_keys
+
+        backend = get_config_backend()
+        if any(managed_scope.is_key_managed(key) or backend.locked(staging, key) for key in defaults):
+            return False
+    except (ImportError, AttributeError):
+        return False
     write_config_keys(config, defaults)
     return True
 
 
 def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
     """Build a private profile without inheriting credentials or a model from the caller."""
-    from hermes_cli.config_backend import supports_file_tooling
+    from hermes_cli.config import supports_file_tooling
     from hermes_cli.profiles import _bootstrap_profile_dir, seed_profile_skills
     from hermes_cli.profiles_initialization import finish_profile_layout
 
@@ -215,10 +232,10 @@ def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
 def default_soul() -> bytes | None:
     """The template Hermes CLI commands seed on first use of a home."""
     try:
-        from hermes_cli.default_soul import DEFAULT_SOUL_MD
+        from hermes_cli.config import DEFAULT_SOUL_MD
     except ImportError:
         return None
-    return DEFAULT_SOUL_MD.encode("utf-8")
+    return DEFAULT_SOUL_MD.encode("utf-8") if isinstance(DEFAULT_SOUL_MD, str) and DEFAULT_SOUL_MD else None
 
 
 def profile_has_identity(profile_home: Path) -> bool:
@@ -293,11 +310,21 @@ _REFUSED_BEFORE_COMMIT = frozenset(
 GATEWAY_TIMEOUT = 60
 
 
+def require_benchmark_api() -> None:
+    """Check only at launch. A missing routing helper must not strand an existing receipt."""
+    missing_names = _lacking(BENCHMARK)
+    if missing_names:
+        raise GatewayRefused("Hermes lacks benchmark support: " + ", ".join(missing_names))
+
+
 def on_gateway(profile_home: Path, work):
     """Run ``await work(client)`` on a connection to ``profile_home``'s gateway and answer its result. On a thread of
     its own with its own event loop (a plugin RPC may be answered on Hermes's loop), in that profile's Hermes home."""
-    from hermes_cli.gateway_client import GatewayClientError, GatewayRPCError, connect_gateway
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    try:
+        from hermes_cli.gateway_client import GatewayClientError, GatewayRPCError, connect_gateway
+        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    except ImportError as error:
+        raise GatewayError("Hermes gateway support is unavailable.") from error
 
     if os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip():
         raise GatewayError("HERMES_TUI_GATEWAY_URL sends Hermes's clients to another gateway.")

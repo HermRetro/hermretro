@@ -55,9 +55,8 @@ def compaction_cap_due(compression) -> bool:
     return isinstance(cap, int) and not isinstance(cap, bool) and cap in OLDER_COMPACT_AT
 
 
-def seed_defaults(staging: Path, workspace: Path) -> bool:
+def first_defaults(config: dict, workspace: Path) -> dict:
     """First-run settings, before publication. prepare_profile has already opted out of bundled skills."""
-    config = hermes_api.read_profile_config(staging)
     defaults = {
         "agent.disabled_toolsets": list(DISABLED_TOOLSETS),
         "auxiliary.background_review.enabled": False,
@@ -66,7 +65,25 @@ def seed_defaults(staging: Path, workspace: Path) -> bool:
     }
     if compaction_cap_due(config.get("compression")):
         defaults["compression.threshold_tokens"] = COMPACT_AT_TOKENS
-    return hermes_api.seed_profile_config(staging, defaults)
+    return defaults
+
+
+def verify_defaults(staging: Path, defaults: dict) -> None:
+    """Both Hermes writers must persist the initial settings before we mark the studio finished."""
+    config = hermes_api.read_profile_config(staging)
+    for key, expected in defaults.items():
+        if key == "agent.disabled_toolsets":
+            if _disabled_toolsets(config) == frozenset(expected):
+                continue
+        else:
+            value = config
+            for part in key.split("."):
+                value = value.get(part) if isinstance(value, dict) else None
+            if type(value) is type(expected) and value == expected:
+                continue
+        raise ValueError(f"Hermes did not save the studio setting {key}.")
+    if memory_keys_due(config):
+        raise ValueError("Hermes did not save the studio memory settings.")
 
 
 def refresh_compaction_cap(profile_home: Path) -> bool:

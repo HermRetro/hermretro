@@ -399,7 +399,14 @@ def _create(
             description=DESCRIPTION,
             soul=SOUL_FILE.read_text(encoding="utf-8"),
         )
-        answer = _configure(home, staging, run, workspace=workspace, session=session)
+
+        def check_staging():
+            config = staging / "config.yaml"
+            if config.is_symlink() or (config.exists() and not config.is_file()):
+                raise ValueError("Expected a private studio configuration.")
+
+        answer = _configure(home, staging, run, workspace=workspace, session=session, check=check_staging)
+        check_staging()
         deleted.record(staging)
         (publish or profile_publication.publish)(staging, target, expected, profiles, deleted)
     hermes_api.notify_profile_created(target)
@@ -427,11 +434,14 @@ def _configure(
     session = session or (finished or {}).get("setup_session")
     configure("plugins", "enable", paths.PLUGIN_ID)
     # A finished profile keeps its own toolset and workspace choices during repair.
-    set_toolsets = studio_settings.toolsets_are_the_plugins(hermes_api.read_profile_config(target), finished)
+    check()
+    config = hermes_api.read_profile_config(target)
+    set_toolsets = studio_settings.toolsets_are_the_plugins(config, finished)
+    defaults = studio_settings.first_defaults(config, workspace) if fresh else None
     if fresh:
         check()
         (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
-        fresh = studio_settings.seed_defaults(target, workspace)
+        fresh = hermes_api.seed_profile_config(target, defaults)
     if set_toolsets and not fresh:
         configure(
             "config",
@@ -464,6 +474,8 @@ def _configure(
             configure("config", "set", "terminal.cwd", str(workspace))
 
     check()
+    if defaults is not None:
+        studio_settings.verify_defaults(target, defaults)
     write_soul = refresh_soul(target)
     check()
     # What the plugin gave: this release's, or what the marker held while the user's own was kept.

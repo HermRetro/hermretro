@@ -100,6 +100,8 @@ class StudioProfile(StudioFixture):
             self.read_config(self.target),
             {
                 "model": {"provider": "example"},
+                "auxiliary": {"background_review": {"enabled": False}},
+                "curator": {"enabled": False},
                 "agent": {"disabled_toolsets": json.dumps(list(sp.DISABLED_TOOLSETS))},
                 "compression": {"threshold_tokens": 300000},
                 "memory": {"memory_enabled": False, "user_profile_enabled": False},

@@ -92,13 +92,21 @@ class _Gateway:
 
     def _call(self, function, *args, **kwargs):
         try:
-            return function(self._home(), *args, **kwargs)
+            home = self._home()
+        except ImportError as error:
+            raise driver.GatewayError("Hermes profile lookup is unavailable.") from error
+        try:
+            return function(home, *args, **kwargs)
         except hermes_api.GatewayRefused as error:
             raise driver.GatewayRefused(str(error)) from error
         except hermes_api.GatewayError as error:
             raise driver.GatewayError(str(error)) from error
 
     def start(self, **launch) -> dict:
+        try:
+            hermes_api.require_benchmark_api()
+        except hermes_api.GatewayRefused as error:
+            raise driver.GatewayRefused(str(error)) from error
         return self._call(finite_chat.start_finite_chat, **launch)
 
     def reconcile(self, session: str, submission: str, text: str, may_submit) -> dict:

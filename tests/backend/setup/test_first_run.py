@@ -116,6 +116,45 @@ class FirstRun(FirstRunFixture):
         self.assertIn("curator.enabled", settings)
         self.assertFalse(any(key.startswith("approvals") for key in settings))
 
+    def test_a_successful_writer_that_saved_nothing_cannot_publish(self):
+        with self.assertRaisesRegex(ValueError, "agent.disabled_toolsets"):
+            self.fresh_profile(lambda *_: True)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.notifications)
+
+    def test_cli_fallback_also_checks_persisted_settings(self):
+        with mock.patch.dict(self.KEPT_SETTINGS, {**self.KEPT_SETTINGS, "curator.enabled": lambda _: True}):
+            with self.assertRaisesRegex(ValueError, "curator.enabled"):
+                self.fresh_profile(lambda *_: False)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.notifications)
+
+    def test_linked_staging_config_stops_before_the_first_command(self):
+        outside = self.base / "outside"
+        outside.write_text("{}")
+
+        def prepare(staging, **kwargs):
+            (staging / "config.yaml").symlink_to(outside)
+
+        with mock.patch.object(self, "prepare_profile", prepare), self.assertRaisesRegex(ValueError, "private studio"):
+            self.fresh_profile(lambda *_: False)
+        self.assertFalse(self.commands)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(outside.read_text(), "{}")
+
+    def test_missing_public_backend_uses_cli_before_any_grouped_write(self):
+        backend = mock.Mock()
+        with mock.patch.dict(
+            "sys.modules",
+            {
+                "hermes_cli": SimpleNamespace(managed_scope=mock.Mock()),
+                "hermes_cli.config": SimpleNamespace(),
+                "hermes_cli.config_backend": backend,
+            },
+        ):
+            self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, {"curator.enabled": False}))
+        backend.write_config_keys.assert_not_called()
+
     def test_failed_grouped_write_does_not_publish(self):
         with self.assertRaisesRegex(OSError, "failed write"):
             self.fresh_profile(OSError("failed write"))
@@ -130,7 +169,8 @@ class FirstRun(FirstRunFixture):
             "sys.modules",
             {
                 "hermes_cli": SimpleNamespace(managed_scope=managed),
-                "hermes_cli.config_backend": backend,
+                "hermes_cli.config": SimpleNamespace(get_config_backend=backend.get_config_backend),
+                "hermes_cli.config_backend": SimpleNamespace(write_config_keys=backend.write_config_keys),
             },
         ):
             for scoped, locked in ((True, False), (False, True)):
