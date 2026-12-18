@@ -38,11 +38,15 @@ export function activationTarget(offer, installed, expected) {
   return { source: offer?.source, revision, sha: installed || (stable(revision) ? null : revision), expected: expected ?? offer?.latest }
 }
 
+function conflictingCommits({ revision, sha }) {
+  return revision && !stable(revision) && sha && revision !== sha
+}
+
 export function differentInstall(marker, row) {
   const version = stable(row.version)
   return (marker.source && sourceOf(row) !== marker.source) ||
     (marker.sha && row.installed_sha && marker.sha !== row.installed_sha) ||
-    (marker.revision && !stable(marker.revision) && marker.sha && marker.revision !== marker.sha) ||
+    conflictingCommits(marker) ||
     (marker.expected && version && marker.expected !== version && version !== stable(marker.from))
 }
 
@@ -50,7 +54,7 @@ export function differentInstall(marker, row) {
 function sameReply(marker, row) {
   if (!marker.sha || marker.source !== sourceOf(row)) return false
   if (row.installed_sha) return marker.sha === row.installed_sha
-  return !row.catalog_name && marker.revision && marker.revision !== marker.sha
+  return !row.catalog_name && conflictingCommits(marker)
 }
 
 // A source change alone cannot establish which copy was installed.

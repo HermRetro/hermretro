@@ -27,6 +27,7 @@ await runScenarios([{
     let row = {}
     let toggleRestart = false
     let installs = 0
+    const mutations = []
     const request = scenario.requestProfileHook
     scenario.requestProfileHook = (route, method, params) => {
       if (method === 'plugin.hermretro.status' && params.activation_only) {
@@ -37,12 +38,14 @@ await runScenarios([{
     scenario.byMethod['session.active_list'] = () => ({ sessions: [] })
     scenario.byMethod['plugin.hermretro.install'] = () => installAnswer({ state: 'idle' }).data
     scenario.byMethod['plugin.hermretro.studio_profile'] = () => {
+      mutations.push('settings')
       // The studio restarts during the first settings sync, before the toggle that asks for another restart.
       processes.hermretro = 32
       return { ok: true }
     }
     scenario.byMethod['plugins.manage'] = params => {
       if (params.action === 'list') return { plugins: [row] }
+      mutations.push(params.action)
       if (params.action === 'update') {
         installs++
         version = '1.2.4'
@@ -114,6 +117,27 @@ await runScenarios([{
       assert.match(dialog().textContent, /1\.2\.5/)
       assert.equal(scenario.storage[receipt], null)
       assert.equal(installs, 1)
+    })
+
+    // A Git feed can offer a version and then return its commit. A later Market install may list only its version.
+    const previous = { from: '1.2.3', expected: '1.2.4', sha, restart: true, processes: { ...processes }, at: 1 }
+    mutations.length = 0
+    await start({ [receipt]: { ...previous, source: 'git', revision: 'v1.2.4', gateways: ['default'], deferred: true } })
+    check('a later release without a listed SHA never inherits the old version target’s restart', () => {
+      assert.equal(chip(), 'Updated')
+      assert.equal(scenario.storage[receipt], null)
+    })
+    await start({ [progress]: { ...previous, offer: { source: 'git', revision: '1.2.4', latest: '1.2.4' }, confirmed: true } })
+    await finish()
+    check('a replaced version target cannot resume its settings sync or toggles', () => {
+      assert.deepEqual(mutations, [])
+      assert.equal(scenario.storage[progress], null)
+    })
+    version = previous.expected
+    await start({ [receipt]: { ...previous, revision: replacement, source: 'git', gateways: ['default'] } })
+    check('two different Git commits still retain the restart when the list omits the SHA', () => {
+      assert.equal(chip(), 'Finish update')
+      assert.equal(scenario.storage[receipt].processes.default, processes.default)
     })
   }
 }])
