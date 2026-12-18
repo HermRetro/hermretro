@@ -69,9 +69,9 @@ the profile's session database (`null` when unknown).
 
 ### `build` RPC
 
-Before creating a conversation, `{action: "prepare"}` returns `{ok, waited}` or `INSTALLING` on timeout.
-[Preparation](../../hermretro-dev-architecture/references/build-workflow.md#before-a-build-conversation)
-runs before a session exists. A retry after timeout rechecks the model even if the installer has since exited.
+Before creating or resuming a conversation, [preparation](../../hermretro-dev-architecture/references/build-workflow.md#before-a-build-conversation)
+with `{action: "prepare"}` returns `{ok, waited}` or `INSTALLING` on timeout. A new chat rechecks the model
+on retry even if the installer has since exited. Resuming keeps the saved model and requires the same connection.
 
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
 `{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Plan first: the record gets a

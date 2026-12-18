@@ -4,9 +4,9 @@
 
 ## Before a Build conversation
 
-The studio's `build` RPC accepts `{action: "prepare"}` before `session.create`. It returns `{ok: true, waited}`
+The studio's `build` RPC accepts `{action: "prepare"}` before `session.create` and when attaching to a saved chat before `session.resume`. It returns `{ok: true, waited}`
 after any active Hermes default plugin installation finishes. `INSTALLING` means the 30-second wait expired.
-The page keeps the draft on failure and requests the catalog again after a wait. Preparation creates no binding.
+New chats keep the draft on failure and request the catalog again after a wait. Saved chats retain their model. Preparation creates no binding.
 
 ## Planning session (`chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`)
 

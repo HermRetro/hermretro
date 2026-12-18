@@ -1,8 +1,8 @@
 import { host } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
-import { studioTarget } from '#core/routing.js'
+import { routingVisit, studioConnection, studioTarget } from '#core/routing.js'
 import { isUpdating, UPDATING_MESSAGE } from '#areas/update/index.js'
-import { prepareBuildChat } from './binding.js'
+import { prepareBuildChat, waitForPlugins } from './binding.js'
 import { attachmentLine } from './attachments.js'
 import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
@@ -16,27 +16,33 @@ import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, ne
 export async function openBuildChat(stored, game) {
   const known = BUILD_CHATS.get()[stored]
 
-  if (known?.runtime || known?.opening) {
-    return
-  }
+  if (known?.runtime || known?.opening) return
 
   game ??= known?.game
   // A stored id can be opened again while the old connection is still answering.
+  const visit = routingVisit()
+  const connection = studioConnection()
+  const sameRoute = () => routingVisit() === visit && studioConnection() === connection
+  let resuming = false
   const openId = Symbol()
   const active = () => BUILD_CHATS.get()[stored]?.openId === openId
+  function stillOpening() {
+    if (!active()) return false
+    if (!sameRoute()) throw new Error('The studio connection changed.')
+    return true
+  }
   patchChat(stored, chat => ({ ...chat, game, openId, opening: true, failure: null }))
 
   try {
     await retainChatRoute()
-    if (!active()) return
-
+    if (!stillOpening()) return
+    await waitForPlugins()
+    if (!stillOpening()) return
+    resuming = true
     const result = await chatRequest('session.resume', { session_id: stored, display_projection: true }, 60_000)
-    if (!active()) return
+    if (!stillOpening()) return
     const runtime = result?.session_id
-
-    if (runtime) {
-      buildRuntime.set(runtime, stored)
-    }
+    if (runtime) buildRuntime.set(runtime, stored)
 
     const running = typeof result?.running === 'boolean' ? result.running : Boolean(BUILD_CHATS.get()[stored]?.busy)
     const pending = result?.pending ?? result?.info?.pending_submissions
@@ -88,23 +94,17 @@ export async function openBuildChat(stored, game) {
     const { message } = describeRequestError(error)
 
     // Only a definite "no such session" means it was removed; anything else can be retried.
-    const missing = error?.code === 4007 || /^session not found$/i.test(message.trim())
+    const missing = resuming && sameRoute() && (error?.code === 4007 || /^session not found$/i.test(message.trim()))
 
     patchChat(stored, chat => ({ ...chat, opening: false, unsettled: false, failure: message, missing }))
   }
 }
 
 export async function reopenBuildChat(stored) {
-  const known = BUILD_CHATS.get()[stored]
-
-  if (known?.opening) {
-    return
-  }
+  if (BUILD_CHATS.get()[stored]?.opening) return
 
   for (const [runtime, owner] of buildRuntime) {
-    if (owner === stored) {
-      buildRuntime.delete(runtime)
-    }
+    if (owner === stored) buildRuntime.delete(runtime)
   }
 
   patchChat(stored, detachedChat)

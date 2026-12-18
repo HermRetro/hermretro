@@ -13,6 +13,8 @@ const { buildRuntime, BUILD_CHATS, retainChatRoute } = await import('#pages/buil
 const { watchBuilds } = await import('#pages/emulator/beside-chat/present.js')
 const { PRESENTED } = await import('#pages/emulator/beside-chat/state.js')
 
+scenario.byMethod['plugin.hermretro.build'] = { ok: true }
+
 function register(watch, options = {}) {
   const disposals = []
   watch({ ...options, onDispose: callback => disposals.push(callback) })
@@ -216,6 +218,7 @@ test('a new registration retains the selected studio route again only when the c
   }
   scenario.requestProfileHook = (target, method, params) => {
     calls.push([method, target, params])
+    if (method === 'plugin.hermretro.build') return { ok: true }
     return { session_id: 'fresh', running: !params.omit_messages }
   }
   t.after(() => {
@@ -239,6 +242,7 @@ test('a new registration retains the selected studio route again only when the c
   await settle()
   assert.deepEqual(calls.slice(2), [
     ['retain', route],
+    ['plugin.hermretro.build', route, { action: 'prepare' }],
     ['session.resume', route, { session_id: 'turn', display_projection: true }],
     ['session.resume', route, { session_id: 'turn', omit_messages: true }]
   ])
@@ -246,7 +250,7 @@ test('a new registration retains the selected studio route again only when the c
   assert.equal(BUILD_CHATS.get().turn.busy, false)
   disposeNext()
   await settle()
-  assert.deepEqual(calls.slice(5), [['release', route]])
+  assert.deepEqual(calls.slice(6), [['release', route]])
 })
 
 test('live replacement keeps pending timers, in-flight replies and the next prompt check', async t => {
@@ -271,7 +275,37 @@ test('live replacement keeps pending timers, in-flight replies and the next prom
   assert.equal(requests.length, 2)
 })
 
-for (const stage of ['retain', 'resume', 'rejected resume']) {
+test('switching gateways during preparation never forwards the stored ID to the new gateway', async t => {
+  const ready = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const calls = []
+  scenario.appProfile = 'hermretro'
+  scenario.connectionId = 'first'
+  scenario.byMethod['plugin.hermretro.build'] = () => { started.resolve(); return ready.promise }
+  scenario.byMethod['session.resume'] = params => { calls.push(params); return { session_id: 'fresh' } }
+  t.after(() => {
+    scenario.appProfile = scenario.connectionId = undefined
+    scenario.byMethod['plugin.hermretro.build'] = { ok: true }
+    delete scenario.byMethod['session.resume']
+    BUILD_CHATS.set({})
+    buildRuntime.delete('fresh')
+  })
+  const opening = openBuildChat('pending')
+  await started.promise
+  scenario.connectionId = 'second'
+  ready.resolve({ ok: true })
+  await opening
+  assert.deepEqual(calls, [])
+  const chat = BUILD_CHATS.get().pending
+  assert.equal(chat.opening, false)
+  assert.equal(chat.missing, false)
+  assert.match(chat.failure, /connection changed/)
+  scenario.connectionId = 'first'
+  await openBuildChat('pending')
+  assert.equal(BUILD_CHATS.get().pending.runtime, 'fresh')
+})
+
+for (const stage of ['retain', 'prepare', 'resume', 'rejected resume']) {
   test('disposing during ' + stage + ' abandons the initial open before the next studio can be polled', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const delayed = Promise.withResolvers()
@@ -290,6 +324,14 @@ for (const stage of ['retain', 'resume', 'rejected resume']) {
       return () => released.push(route.connectionId)
     }
     scenario.requestProfileHook = (route, method, params) => {
+      if (method === 'plugin.hermretro.build') {
+        assert.equal(params.action, 'prepare')
+        if (stage === 'prepare' && route.connectionId === 'old') {
+          started.resolve()
+          return delayed.promise
+        }
+        return { ok: true }
+      }
       requests.push([route.connectionId, method, params.session_id])
       if (route.connectionId === 'old') {
         started.resolve()
@@ -313,11 +355,12 @@ for (const stage of ['retain', 'resume', 'rejected resume']) {
     t.after(register(watchBuildChats))
     const detached = BUILD_CHATS.get().pending
     if (stage === 'rejected resume') delayed.reject(new Error('old failure'))
+    else if (stage === 'prepare') delayed.resolve({ ok: true })
     else delayed.resolve({ session_id: 'stale', running: true })
     await opening
     t.mock.timers.tick(10_000)
     await settle()
-    assert.deepEqual(requests, stage === 'retain' ? [] : [['old', 'session.resume', 'pending']])
+    assert.deepEqual(requests, ['retain', 'prepare'].includes(stage) ? [] : [['old', 'session.resume', 'pending']])
     assert.equal(detached.opening, false)
     assert.equal(BUILD_CHATS.get().pending, detached)
     assert.equal(buildRuntime.has('stale'), false)

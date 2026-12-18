@@ -19,6 +19,7 @@ await runScenarios([
       const game = fields => answered({ games: [frogPost({ session: { storedId: 'st-frog' }, ...fields })], device: { hardwareEnabled: false, skipped: true } })
       const calls = []
       const sent = []
+      const ready = Promise.withResolvers()
       let plan = session({ questions: ['How does the frog move?', 'How many levels?'] })
       scenario.games = game({ stages: { all: STAGES, approved: [], shown: null, questions: plan.questions, building: false } })
       scenario.byMethod['session.resume'] = () => ({ session_id: 'rt-frog', running: false, messages: history() })
@@ -26,11 +27,18 @@ await runScenarios([
       scenario.byMethod['prompt.submit'] = params => { sent.push(params.text); return { ok: true } }
       scenario.byMethod['plugin.hermretro.build'] = params => {
         calls.push(params)
+        if (params.action === 'prepare') return ready.promise
         return params.action === 'plan' ? { ok: true, plan } : { ok: true }
       }
 
       const view = await mount(page)
       await settle(50)
+      check('a saved Plan chat waits for the plugin install before resume', () => {
+        assert.equal(calls.filter(call => call.action === 'prepare').length, 1)
+        assert.equal(scenario.paramsByMethod['session.resume'], undefined)
+      })
+      await act(async () => ready.resolve({ ok: true, waited: true }))
+      await settle()
       const find = selector => view.node.querySelector(selector)
       const reply = async next => {
         plan = next
@@ -63,6 +71,7 @@ await runScenarios([
       await click('Decide for me', view.node)
       await settle()
       check('the answers go back as one message, undecided ones left to the agent', () => {
+        assert.equal(calls.filter(call => call.action === 'prepare').length, 1, 'no extra wait on send')
         assert.equal(sent.at(-1), 'How does the frog move?\nIt hops between lily pads\n\nHow many levels?\nYou decide.')
       })
 
