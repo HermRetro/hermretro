@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, link } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile, link } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { GBDK_RELEASES, NODE_RELEASES, SOURCE_RELEASES, UV_RELEASES } from "../../../engine/scripts/dependency-catalog.mjs";
 import { downloadArchive } from "../../../engine/scripts/setup-download.mjs";
 
 const bytes = "game-tools";
-const release = {url:"https://github.com/example/tools",archive:"tools.tgz",sha256:createHash("sha256").update(bytes).digest("hex")};
+const release = {...UV_RELEASES["linux-x64"],sha256:createHash("sha256").update(bytes).digest("hex")};
 const range = (body, value = "bytes 4-9/10") => new Response(body,{status:206,headers:{"content-range":value}});
 async function fixture(t, prefix) {
   const setupRoot = await realpath(await mkdtemp(path.join(tmpdir(),"resume-")));
@@ -27,7 +28,7 @@ async function fixture(t, prefix) {
       },...options
     });
   }
-  return {partial,controller,run,events,requests};
+  return {setupRoot,partial,controller,run,events,requests};
 }
 
 test("resume a persisted prefix and verify the entire result once before cache reuse",async t=>{
@@ -110,4 +111,76 @@ test("an abort during transfer keeps written bytes for a later operation", {time
   }))),{code:"ABORT_ERR"});
   const written = await readFile(partial);
   assert.ok(written.length > 0 && written.every(byte=>byte===65));
+});
+
+const redirect = (location) => new Response(null, { status: 302, headers: { location } });
+const refused = { code: "UNTRUSTED_DOWNLOAD" };
+
+test("setup checks the source of each archive before touching its cache", async (t) => {
+  const setupRoot = await realpath(await mkdtemp(path.join(tmpdir(), "sources-")));
+  t.after(() => rm(setupRoot, { recursive: true, force: true }));
+  const offline = (entry) => downloadArchive(entry, { setupRoot }, { cacheOnly: true, fetchImpl: assert.fail });
+  for (const url of ["https://example.org/tools", GBDK_RELEASES["linux-x64"].url, SOURCE_RELEASES.cli.url, release.url + "/other"]) {
+    await assert.rejects(offline({ ...release, url }), refused);
+  }
+  await assert.rejects(offline({ ...release, archive: "other.whl" }), refused);
+  await assert.rejects(offline({ ...release, archive: "../tools.tgz" }), { code: "INVALID_RELEASE" });
+  assert.deepEqual(await readdir(setupRoot), []);
+  for (const group of [UV_RELEASES, GBDK_RELEASES, NODE_RELEASES, SOURCE_RELEASES]) {
+    for (const entry of Object.values(group)) assert.equal(await offline(entry), undefined);
+  }
+});
+
+test("GitHub asset redirects preserve the requested range and verify the complete archive", async (t) => {
+  const { run, requests } = await fixture(t, "game");
+  const asset = "https://release-assets.githubusercontent.com/download/file";
+  const result = await run((n, url) => {
+    if (n === 1) return redirect(asset);
+    if (n === 2) return redirect("signed");
+    assert.equal(url.href, new URL("signed", asset).href);
+    return range("-tools");
+  });
+  assert.deepEqual(requests, Array(3).fill("bytes=4-"));
+  assert.equal(await readFile(result.path, "utf8"), bytes);
+});
+
+test("every redirect stays with the original provider, even after a valid hop", async (t) => {
+  const { run } = await fixture(t);
+  for (const location of [
+    "http://github.com/file",
+    "https://user:password@github.com/file",
+    "https://github.com:8443/file",
+    "https://release-assets.githubusercontent.com.example.org/file",
+    SOURCE_RELEASES.yarn.url,
+    "https://files.pythonhosted.org/packages/file.whl",
+    "https://[",
+  ]) {
+    let calls = 0;
+    await assert.rejects(run(() => {
+      calls++;
+      if (calls === 1) return redirect("https://objects.githubusercontent.com/file");
+      if (calls === 2) return redirect(location);
+      assert.fail("followed an unauthorized redirect");
+    }), refused);
+    assert.equal(calls, 2);
+  }
+});
+
+test("GitHub's asset hosts are unavailable to registry and source downloads", async (t) => {
+  const setupRoot = await realpath(await mkdtemp(path.join(tmpdir(), "redirect-")));
+  t.after(() => rm(setupRoot, { recursive: true, force: true }));
+  for (const entry of [SOURCE_RELEASES.cli, SOURCE_RELEASES.yarn, NODE_RELEASES["linux-x64"]]) {
+    const fetchImpl = async () => redirect("https://release-assets.githubusercontent.com/file");
+    await assert.rejects(downloadArchive(entry, { setupRoot }, { fetchImpl }), refused);
+  }
+});
+
+test("a link cannot redirect the download cache outside setup", async (t) => {
+  const { setupRoot, run, requests } = await fixture(t);
+  const outside = await realpath(await mkdtemp(path.join(tmpdir(), "outside-")));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await symlink(outside, path.join(setupRoot, "downloads"));
+  await assert.rejects(run(assert.fail), { code: "UNSAFE_PATH" });
+  assert.deepEqual(requests, []);
+  assert.deepEqual(await readdir(outside), []);
 });

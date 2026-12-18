@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { SetupIoError } from "./setup-io.mjs";
 
 // Compatibility requirements, shared by doctor, setup planning and installation; installVersion pins new installs.
 export const DEPENDENCY_CATALOG = Object.freeze({
@@ -137,6 +138,41 @@ export const SOURCE_RELEASES = Object.freeze({
     url: "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.4.1.tgz",
   },
 });
+
+const archives = [
+  ...Object.values(NODE_RELEASES),
+  ...Object.values(UV_RELEASES),
+  ...Object.values(GBDK_RELEASES),
+  ...Object.values(SOURCE_RELEASES),
+];
+const githubAssets = new Set(["objects.githubusercontent.com", "release-assets.githubusercontent.com"]);
+
+function requireHttps(url) {
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.port)
+    throw new SetupIoError("UNTRUSTED_DOWNLOAD", "Setup requires HTTPS from an official source.");
+  return url;
+}
+
+// Static archives have an exact catalog URL. setup-wheels selects wheel paths by hash from the Python lock.
+export function downloadSource({ archive, url }) {
+  const source = requireHttps(URL.parse(url));
+  const allowed = archive.endsWith(".whl")
+    ? source.hostname === "files.pythonhosted.org" &&
+      source.pathname.startsWith("/packages/") &&
+      source.pathname.endsWith("/" + archive)
+    : archives.some((entry) => entry.archive === archive && entry.url === url);
+  if (!allowed)
+    throw new SetupIoError("UNTRUSTED_DOWNLOAD", "Setup refused an unknown archive source.", { origin: source.origin });
+  return source;
+}
+
+// Check every hop against the original source. Only GitHub releases need a separate asset host.
+export function downloadRedirect(source, current, location) {
+  const next = requireHttps(URL.parse(location, current));
+  if (next.origin !== source.origin && !(source.hostname === "github.com" && githubAssets.has(next.hostname)))
+    throw new SetupIoError("UNTRUSTED_DOWNLOAD", "Setup refused an archive redirect.", { origin: next.origin });
+  return next;
+}
 
 export function bundledCompiler(target, buildFromSource) {
   if (buildFromSource || !SUPPORTED_SETUP_PLATFORMS.includes(target)) return undefined;

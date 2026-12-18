@@ -6,6 +6,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { downloadRedirect, downloadSource } from "./dependency-catalog.mjs";
 import {
   assertOwnedPath,
   checkSetupAbort,
@@ -15,30 +16,6 @@ import {
   setupSha256File,
   SetupIoError,
 } from "./setup-io.mjs";
-
-const HTTPS_HOSTS = new Set([
-  "github.com",
-  "codeload.github.com",
-  "objects.githubusercontent.com",
-  "release-assets.githubusercontent.com",
-  "registry.npmjs.org",
-  "nodejs.org",
-  "files.pythonhosted.org",
-]);
-function trustedUrl(value) {
-  const selected = new URL(value);
-  if (
-    selected.protocol !== "https:" ||
-    selected.username ||
-    selected.password ||
-    (selected.port && selected.port !== "443") ||
-    !HTTPS_HOSTS.has(selected.hostname)
-  )
-    throw new SetupIoError("UNTRUSTED_DOWNLOAD", "Setup refused a non-official HTTPS download or redirect.", {
-      origin: selected.origin,
-    });
-  return selected;
-}
 
 async function quarantine(context, filename, reason) {
   const destinationRoot = await ensureOwnedDirectory(
@@ -72,7 +49,7 @@ export async function downloadArchive(
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/u.test(release.archive)
   )
     throw new SetupIoError("INVALID_RELEASE", "Setup download requires a pinned SHA-256 and safe archive basename.");
-  trustedUrl(release.url);
+  const source = downloadSource(release);
   // uv needs the original wheel basename to identify its package and platform tags.
   const wheel = release.archive.endsWith(".whl");
   const cache = await ensureOwnedDirectory(
@@ -136,7 +113,7 @@ export async function downloadArchive(
     let resumed = false;
     try {
       if (prefix?.sha256 !== release.sha256) {
-        resumed = await transfer({ context, release, partial, prefix, fetchImpl, signal, maximumBytes, attempt });
+        resumed = await transfer({ context, source, partial, prefix, fetchImpl, signal, maximumBytes, attempt });
       }
       checkSetupAbort(context.signal);
       context.onProgress?.({ phase: "verifying" });
@@ -222,7 +199,7 @@ function transient(error) {
 }
 
 async function request(source, offset, signal, fetchImpl) {
-  let url = trustedUrl(source);
+  let url = source;
   const headers = { "Accept-Encoding": "identity" };
   if (offset) headers.Range = "bytes=" + offset + "-";
   for (let redirects = 0; redirects < 8; redirects++) {
@@ -232,7 +209,7 @@ async function request(source, offset, signal, fetchImpl) {
     const location = response.headers.get("location");
     await response.body?.cancel();
     if (!location) throw new SetupIoError("DOWNLOAD_FAILED", "Official download redirected without a destination.");
-    url = trustedUrl(new URL(location, url));
+    url = downloadRedirect(source, url, location);
   }
   throw new SetupIoError("DOWNLOAD_FAILED", "Too many official archive redirects.");
 }
@@ -244,13 +221,13 @@ function rangeTotal(response, offset) {
   return Number(match[3]);
 }
 
-async function transfer({ context, release, partial, prefix, fetchImpl, signal, maximumBytes, attempt }) {
+async function transfer({ context, source, partial, prefix, fetchImpl, signal, maximumBytes, attempt }) {
   let offset = prefix?.bytes ?? 0;
-  let response = await request(release.url, offset, signal, fetchImpl);
+  let response = await request(source, offset, signal, fetchImpl);
   if (offset && (response.status === 416 || (response.status === 206 && !rangeTotal(response, offset)))) {
     await response.body?.cancel();
     offset = 0;
-    response = await request(release.url, 0, signal, fetchImpl);
+    response = await request(source, 0, signal, fetchImpl);
   }
   if (response.status === 200) offset = 0;
   if (!(response.status === 200 || (offset && response.status === 206)) || !response.body) {

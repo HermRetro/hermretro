@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 363,
  "symlink_count": 0,
- "total_bytes": 32688022,
+ "total_bytes": 32689092,
  "suffix_counts": {
   ".js": 264,
   ".md": 17,
@@ -24,7 +24,7 @@
   ".gz": 1,
   ".lock": 1
  },
- "aggregate_sha256": "9fd07728ab0c173862df78cf5a7f5c5b2f974d11878f713025689b058cf3a5fb",
+ "aggregate_sha256": "f1ce9bbc0ceb4d9c65930c9b9ac3d21f6281ba5c33ddfe523475ef7cc33d194a",
  "entries": [
   {
    "path": "LICENSE",
@@ -505,9 +505,9 @@
   {
    "path": "scripts/dependency-catalog.mjs",
    "type": "file",
-   "size": 5412,
+   "size": 7054,
    "mode": "0o644",
-   "sha256": "79c5d8c336085372e433eb15cc2e1780f18c51f2a960f22bcfc064f0178baa85"
+   "sha256": "d3d53588c393816de760a8878bd03a596ff416c6ce53fd9e9e7241cf5fbfa04a"
   },
   {
    "path": "scripts/dependency-doctor.mjs",
@@ -638,9 +638,9 @@
   {
    "path": "scripts/setup-download.mjs",
    "type": "file",
-   "size": 12586,
+   "size": 12014,
    "mode": "0o644",
-   "sha256": "f3c252ca677eb0f1acfdaf55c3fa08b8c7902e3fbf6b6526eb9f426c9e093bab"
+   "sha256": "71af3cbc0cd7e6ac5911d5443bb2dd2b340aa0f7e830588ef01106aa0162762e"
   },
   {
    "path": "scripts/setup-io.mjs",

@@ -17,6 +17,14 @@ from types import SimpleNamespace
 def scan_plugin(target):
     return SimpleNamespace(verdict=scanner_package.VERDICT, findings=[])
 """
+CATALOG = """
+from pathlib import Path
+class EntryRejected(Exception):
+    pass
+def _check_self_updater(root):
+    if (Path(root) / "updater.mjs").exists():
+        raise EntryRejected("updater.mjs")
+"""
 # What the scan reads of Hermes's package manager: the home that owns the checkout when it is not the active one, and
 # the environment recorded there for this install, if any.
 ENVIRONMENTS = """
@@ -42,12 +50,13 @@ class ScannerPython(unittest.TestCase):
         self.target.mkdir()
         for name, text in (
             ("tools/plugin_guard.py", GUARD),
+            ("scripts/ci/catalog_validate_pinned_entries.py", CATALOG),
             ("pm/environments.py", ENVIRONMENTS),
             # Starting Hermes can repair or update the install: the scan never does.
             ("hermes_bootstrap.py", "raise SystemExit('the scan started Hermes')\n"),
             ("recorded", ""),
         ):
-            (self.source / name).parent.mkdir(exist_ok=True)
+            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
             (self.source / name).write_text(text, encoding="utf-8")
 
     def environment(self) -> Path:
@@ -62,6 +71,14 @@ class ScannerPython(unittest.TestCase):
         done = scan.run_scan(self.source, self.target)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["verdict"], "safe")
+
+    @unittest.skipUnless(sys.platform == "linux", "Hermes catalog CI requires GNU grep and xargs")
+    def test_marketplace_rejection_blocks_an_otherwise_safe_plugin(self):
+        (self.source / "recorded").write_text(str(self.environment()), encoding="utf-8")
+        (self.target / "updater.mjs").touch()
+        done = scan.run_scan(self.source, self.target)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("Marketplace self-updater check failed: updater.mjs", done.stderr)
 
     def test_an_installed_hermes_is_scanned_in_its_recorded_environment(self):
         environment = self.environment()
