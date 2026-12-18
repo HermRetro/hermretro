@@ -57,7 +57,24 @@ function returningProbe(local, previous) {
   }).catch(() => null)
 }
 
+function legacy(binding, candidates, status) {
+  const { owner, route } = binding
+  const profile = routeProfile(route) ?? status.profile?.name ?? owner.profile
+  const activationRoute = candidates.find(item => item.connectionId === (owner.connectionId ?? 'local') &&
+    item.targetProfile === profile && item.profile === (route?.profile ?? owner.profile))
+  return { ...binding, activationRoute, data: { state: 'legacy', status } }
+}
+
 export async function readFirstRun(owner, previous) {
+  const binding = await readBinding(owner, previous)
+  // A retained gateway may support first_run but still require the removed player files.
+  if (!binding.data.studio_route || binding.data.player_runtime) return binding
+  const status = await requestAt(binding, RPC_STATUS, { sync: false })
+  const routes = typeof host.profileRoutes === 'function' ? await host.profileRoutes() : []
+  return legacy(binding, routes ?? [], status)
+}
+
+async function readBinding(owner, previous) {
   const revision = routeRevisions.get()
   const local = { owner, revision, route: null }
   const probe = returningProbe(local, previous)
@@ -100,10 +117,7 @@ export async function readFirstRun(owner, previous) {
     try {
       const status = await requestAt(binding, RPC_STATUS, { sync: false })
       if (status.plugin?.id === 'hermretro') {
-        const profile = routeProfile(route) ?? status.profile?.name ?? owner.profile
-        const activationRoute = candidates.find(item => item.connectionId === (owner.connectionId ?? 'local') &&
-          item.targetProfile === profile && item.profile === (route?.profile ?? owner.profile))
-        return { ...binding, activationRoute, data: { state: 'legacy', status } }
+        return legacy(binding, candidates, status)
       }
     } catch (error) {
       if (!describeRequestError(error).notLoaded) throw error

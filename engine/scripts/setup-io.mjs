@@ -389,6 +389,24 @@ async function extractionFile(ownedRoot, destination, entry) {
 }
 
 /** No extraction begins until the entire archive's entry map passes preflight. */
+// The package is digest-pinned. Materialize only the selected runtime module, never package scripts.
+export async function extractModule(filename, destination, pin, context) {
+  await assertOwnedPath(context.setupRoot, filename);
+  let found = false;
+  await visitTar(
+    filename,
+    { signal: context.signal, limits: { ...SETUP_IO_LIMITS, archiveBytes: pin.bytes, fileBytes: 4 * 1024 * 1024 } },
+    async (entry) => {
+      if (entry.path !== pin.member) return;
+      if (found || entry.directory || entry.size !== pin.fileBytes)
+        throw new SetupIoError("INVALID_ARCHIVE", "Invalid compiler module.");
+      found = true;
+      return extractionFile(context.setupRoot, destination, { ...entry, path: pin.path, mode: 0o600 });
+    },
+  );
+  if (!found) throw new SetupIoError("INVALID_ARCHIVE", "Compiler module missing.");
+}
+
 export async function extractArchive(filename, destination, context, { format, limits = SETUP_IO_LIMITS } = {}) {
   checkSetupAbort(context.signal);
   const kind = format ?? (/\.(?:tar\.gz|tgz)$/iu.test(filename) ? "tar.gz" : undefined);

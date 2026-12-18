@@ -26,6 +26,7 @@ class SavedIdentities(StudioFixture):
         self.enterContext(mock.patch.object(toolchain, "free_space", return_value={"enough": True}))
         self.enterContext(mock.patch.object(studio_profile, "studio_dir", return_value=self.target))
         paths.setup_root().mkdir(parents=True, exist_ok=True)
+        self.enterContext(mock.patch.object(toolchain.player_runtime, "verified", return_value=("vendor", b"verified")))
         self.doctor = mock.Mock(
             return_value={
                 "ok": True,

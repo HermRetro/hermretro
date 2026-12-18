@@ -2,29 +2,37 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 363,
+ "file_count": 739,
  "symlink_count": 0,
- "total_bytes": 32689092,
+ "total_bytes": 38922128,
  "suffix_counts": {
-  ".js": 264,
-  ".md": 17,
-  ".json": 16,
-  ".gbsres": 15,
-  ".mjs": 14,
-  ".py": 8,
-  ".txt": 8,
-  "(none)": 5,
-  ".png": 5,
+  ".js": 424,
+  ".h": 60,
+  ".c": 53,
+  ".json": 48,
+  ".gbsres": 25,
+  ".md": 22,
+  ".png": 18,
+  "(none)": 15,
+  ".mjs": 15,
+  ".py": 12,
+  ".s": 11,
+  ".txt": 10,
+  ".ts": 5,
+  ".bat": 3,
+  ".inc": 3,
+  ".asm": 2,
   ".br": 2,
-  ".c": 2,
+  ".i": 2,
+  ".lock": 2,
   ".tsv": 2,
   ".RUNTIME": 1,
-  ".gbc": 1,
+  ".common": 1,
+  ".css": 1,
   ".gbsproj": 1,
-  ".gz": 1,
-  ".lock": 1
+  ".html": 1
  },
- "aggregate_sha256": "f1ce9bbc0ceb4d9c65930c9b9ac3d21f6281ba5c33ddfe523475ef7cc33d194a",
+ "aggregate_sha256": "72f9a645ec2f230c00101e46848b4bd88696de01ded71effa02344704beddc4a",
  "entries": [
   {
    "path": "LICENSE",
@@ -78,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1873441,
+   "size": 1874082,
    "mode": "0o644",
-   "sha256": "e91ccd3c43e40126b568351269b60c888f88c46afa0f01b6903b086aa6496629"
+   "sha256": "62d478c3b845af7ba574dcf7331863fb58623a2622612d4f513b8d00e0a3b94b"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -106,16 +114,9 @@
   {
    "path": "examples/hello-color/README.md",
    "type": "file",
-   "size": 705,
+   "size": 704,
    "mode": "0o644",
-   "sha256": "81009856508faaa677705f82741cdb85db759833f71bda89ebfbda5c26f9c441"
-  },
-  {
-   "path": "examples/hello-color/hello-color.gbc",
-   "type": "file",
-   "size": 32768,
-   "mode": "0o644",
-   "sha256": "38da4ad04ae6a0fc75c536e0672bc1176b16194953167b629d6e115f742b89fa"
+   "sha256": "6afa4f30925adff19737d80e72d1e970722208d6dcbb7bf07ea1275ca46c4dc5"
   },
   {
    "path": "examples/hello-color/main.c",
@@ -505,16 +506,16 @@
   {
    "path": "scripts/dependency-catalog.mjs",
    "type": "file",
-   "size": 7054,
+   "size": 8403,
    "mode": "0o644",
-   "sha256": "d3d53588c393816de760a8878bd03a596ff416c6ce53fd9e9e7241cf5fbfa04a"
+   "sha256": "058d30da09bc0a25dbebf92f1f0d27e34086c0e170edba44c8e5a24d970a48d2"
   },
   {
    "path": "scripts/dependency-doctor.mjs",
    "type": "file",
-   "size": 36406,
+   "size": 37080,
    "mode": "0o644",
-   "sha256": "871aef318b2351101c12a6a149776be5b80c20ce746b9ea6f61b4a94d6e839d7"
+   "sha256": "26f0967fa32765fbcbad887a640d87a713c10722537e6d9534b07163e4767a37"
   },
   {
    "path": "scripts/emulator-wheels.lock",
@@ -617,9 +618,9 @@
   {
    "path": "scripts/setup-cleanup.mjs",
    "type": "file",
-   "size": 9281,
+   "size": 9072,
    "mode": "0o644",
-   "sha256": "7e9e97ca4bcf77c750265c932b4b4f1aa2b757d193d7bbcc19789d818ed93fb5"
+   "sha256": "4011813607b1b26f0ab8197d1f661e6d0e06359ff3a485598b665a34415985f9"
   },
   {
    "path": "scripts/setup-compiler.mjs",
@@ -631,9 +632,9 @@
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
-   "size": 30465,
+   "size": 29799,
    "mode": "0o644",
-   "sha256": "11bc4f859ceabef5783b94d3b961046c2362b31f1a3943e7be4d5ec4aa055a33"
+   "sha256": "1761eb00cdb83590833edc96058db828a4d2fd6bf7b10b7959f451c19e8610bb"
   },
   {
    "path": "scripts/setup-download.mjs",
@@ -645,9 +646,16 @@
   {
    "path": "scripts/setup-io.mjs",
    "type": "file",
-   "size": 34341,
+   "size": 35181,
    "mode": "0o644",
-   "sha256": "6bfab7d7b9b019f35daa86c3efbfe04ca7f3261ae325cecf9e5e9d5f1a880627"
+   "sha256": "a003fe4e670c658b8d8e39dab9bb3d572ff098a75b663a7171c4a90e868a9da3"
+  },
+  {
+   "path": "scripts/setup-package.mjs",
+   "type": "file",
+   "size": 4503,
+   "mode": "0o644",
+   "sha256": "a1b73161850acb1177d0dcb35b4249f9a8ba9a7b9aa90e17e9e82137fed8b1e6"
   },
   {
    "path": "scripts/setup-python.mjs",
@@ -666,9 +674,9 @@
   {
    "path": "scripts/setup.mjs",
    "type": "file",
-   "size": 48119,
+   "size": 50430,
    "mode": "0o644",
-   "sha256": "559ad8b23738c84c274430ad001caec02a899b7b3e6487cf2bc2dfc4f24cadb7"
+   "sha256": "8fee025c10941b4f70ed280e43188ab8c0c96b584e9009b8473338e0fb0d2421"
   },
   {
    "path": "scripts/start-mcp.mjs",
@@ -974,9 +982,9 @@
   {
    "path": "src/build/direct-player.js",
    "type": "file",
-   "size": 7536,
+   "size": 8604,
    "mode": "0o644",
-   "sha256": "088ee13159296ca9b642cd5dceb4822ad081ed8cbec9188d9eb7644daf27e040"
+   "sha256": "679e422999aa715a44ae747e54d9672dea0ae8c220697bdc75726747381ff9d2"
   },
   {
    "path": "src/build/gb-studio-settings.js",
@@ -2561,11 +2569,2643 @@
    "sha256": "92e4592cfc2d53ea03aec32b358d1d5d290f2b7702bc6abf4f82d17936c7bb4f"
   },
   {
-   "path": "third-party/gb-studio/gb-studio-4.3.2.tar.gz",
+   "path": "third-party/gb-studio/4.3.2/manifest.json",
    "type": "file",
-   "size": 2814200,
+   "size": 44153,
    "mode": "0o644",
-   "sha256": "0e83b9930af958820aa28de139c7d0446baecfbc93803c88ed42f5ad753f9ad7"
+   "sha256": "46ae9c168126ad763fdd5c484bbf90ef8d406b25047a9abb765a274d7d09f628"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/BUILD.json",
+   "type": "file",
+   "size": 2279,
+   "mode": "0o644",
+   "sha256": "114fbc8f081ee04fdf2b1416fab15978c6db411bf2270fc21b5eb2085e8a2a17"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/LICENSE",
+   "type": "file",
+   "size": 1073,
+   "mode": "0o644",
+   "sha256": "6fc7dd0727262618eb53594406b778aa4fd4cde9eb1d978736fe7c07b5607e79"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/NOTICES.txt",
+   "type": "file",
+   "size": 80324,
+   "mode": "0o644",
+   "sha256": "fbd7f08139aef779730a6d63a179035f0290f236e54daf41fea26f8d51bdbd19"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/engine.json",
+   "type": "file",
+   "size": 67375,
+   "mode": "0o644",
+   "sha256": "31e55c21a2c9a55a05bf5135e237a4a91fa23770b6896546950014c5f951bc0f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/LICENSE",
+   "type": "file",
+   "size": 1061,
+   "mode": "0o644",
+   "sha256": "86299a4390a678ce8dd073c24f9e820834601b5ec696b85334fcdd468401f5b1"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/Makefile",
+   "type": "file",
+   "size": 973,
+   "mode": "0o644",
+   "sha256": "1020e5bdd31fce71f8804d2ac737b9e68de8386f51246b531cf3c2f404f61034"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/Makefile.common",
+   "type": "file",
+   "size": 4369,
+   "mode": "0o644",
+   "sha256": "ed23c338412f0d105353a94ab3fd49773219db30fcc64f81e79bfcae40cfdc24"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/actor.h",
+   "type": "file",
+   "size": 3091,
+   "mode": "0o644",
+   "sha256": "aaed624fc6755e3200326bb5a1f636cd46432d0ab92c7181586b9451255f4db6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/bankdata.h",
+   "type": "file",
+   "size": 4713,
+   "mode": "0o644",
+   "sha256": "42fb6f3540b9744639e74bbeaabd1d5a6a7e0c63a566bca8c72fd6fd08264654"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/camera.h",
+   "type": "file",
+   "size": 893,
+   "mode": "0o644",
+   "sha256": "cccbcad5795d52cc69e30976ffabf012e1a2cb64d00338fe7448cbf9e048123b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/collision.h",
+   "type": "file",
+   "size": 3357,
+   "mode": "0o644",
+   "sha256": "da254f1310fabf70ac907a3df9766479303fb6cd0deff53568f59f02098f4e09"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/compat.h",
+   "type": "file",
+   "size": 721,
+   "mode": "0o644",
+   "sha256": "b11800a82510cca87fdfcdfa78aff7a6152cfea9e57b94a2043d610c5dc38012"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/core.h",
+   "type": "file",
+   "size": 142,
+   "mode": "0o644",
+   "sha256": "23fc8e1cd3c5b6b78ddc3445c722f194d2f3a5c08cdcd41b0663390281a704f3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/data_manager.h",
+   "type": "file",
+   "size": 1372,
+   "mode": "0o644",
+   "sha256": "299b3c71962dd9914b8b152ea23081584883ff2c003d7f45743e8f74b18572e2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/events.h",
+   "type": "file",
+   "size": 640,
+   "mode": "0o644",
+   "sha256": "e927c0c6d120fe3d10d2edcf87533895c81f277e491ba828b0903e88d889aee6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/fade_manager.h",
+   "type": "file",
+   "size": 1213,
+   "mode": "0o644",
+   "sha256": "47b0aadeb5f0c5a49f8c5c7c6f64b67e0567943a64f3e39a595acea1e9ad41fa"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/flasher.h",
+   "type": "file",
+   "size": 205,
+   "mode": "0o644",
+   "sha256": "c089e0ae97c9dc7f1617af8b2ba70f9bdb4090d91250af8b4b1300161bde439b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/game_time.h",
+   "type": "file",
+   "size": 557,
+   "mode": "0o644",
+   "sha256": "f004745a0f4084df09f44ad6b3286754c15178f7ed55148daf7270f4d7e138ed"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/gbprinter.h",
+   "type": "file",
+   "size": 3955,
+   "mode": "0o644",
+   "sha256": "334b612ca9e942c607581639031ce78818bfe12337b5f2fcc6930c16e7ce1b08"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/gbs_types.h",
+   "type": "file",
+   "size": 4941,
+   "mode": "0o644",
+   "sha256": "a55bf0eb19d96790459d854108f24c6d27dc5af1603ed3fee3d1fa610ca9bb2e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/gbt_player.h",
+   "type": "file",
+   "size": 1516,
+   "mode": "0o644",
+   "sha256": "b50d9c3f424db12dbce214613b0b38d11fb1cbbacf3c7b0e7bc4d982e3ba4ac8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/hUGEDriver.h",
+   "type": "file",
+   "size": 3036,
+   "mode": "0o644",
+   "sha256": "50a94e0b30b063c77c26b4bed58fa91701cbacf4a94da37852b080f00053a418"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/hUGEDriverRoutines.h",
+   "type": "file",
+   "size": 565,
+   "mode": "0o644",
+   "sha256": "8dceb221140806e5a59fd5505c2a1aff2de7f86ac3b726f759cf51f882cc53de"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/input.h",
+   "type": "file",
+   "size": 3012,
+   "mode": "0o644",
+   "sha256": "2f13adaeb9e4f31c2def5816633271a209ef19d377bed43aa3400078cf65d693"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/interrupts.h",
+   "type": "file",
+   "size": 246,
+   "mode": "0o644",
+   "sha256": "b8d2b510a95291791b10afa36235f57f8a8ce3c27240c4187955694b3d45f8f9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/linked_list.h",
+   "type": "file",
+   "size": 2102,
+   "mode": "0o644",
+   "sha256": "b7a68268dc51805d2f96b303975c65f5a13c75cd462c0c8b497137c4320e2f02"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/load_save.h",
+   "type": "file",
+   "size": 548,
+   "mode": "0o644",
+   "sha256": "5c9f43aa06502e8321180e98a65645217a5d9eb212ba0f6baf27c19f0b6807f3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/macro.h",
+   "type": "file",
+   "size": 206,
+   "mode": "0o644",
+   "sha256": "d8b747f3a60c27b860f59ac1ca3fea60c7c8c7fb5a0449a541b0ee07a3b51860"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/macro.i",
+   "type": "file",
+   "size": 270,
+   "mode": "0o644",
+   "sha256": "d890a93c80c749f2a69215b7fc82145adfa8a897a78e46ca1d43e35cd2bbd52e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/math.h",
+   "type": "file",
+   "size": 4730,
+   "mode": "0o644",
+   "sha256": "7f1d00b9e9eed911872fa42209c23073c8fcf02f3e39c9aee8a8f2aa27cb2169"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/music_manager.h",
+   "type": "file",
+   "size": 3250,
+   "mode": "0o644",
+   "sha256": "423776ca3db1fd5e114685ce32ff8cab83bcbbae5fbe3cbe9774814e87580e9a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/palette.h",
+   "type": "file",
+   "size": 469,
+   "mode": "0o644",
+   "sha256": "dab92bdbfb3740215d7500550c4fe664c4d211541863ff6cfefa87ff138e7412"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/parallax.h",
+   "type": "file",
+   "size": 730,
+   "mode": "0o644",
+   "sha256": "691df31af6fce31a6c34f0d96e74186361df19f83374b9aa69ae3821bb5e9299"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/projectiles.h",
+   "type": "file",
+   "size": 501,
+   "mode": "0o644",
+   "sha256": "f3f20fa3fc26071caf81571785d226702c107ce65f326b5a52a1584bd6e638d6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/rtc.h",
+   "type": "file",
+   "size": 1239,
+   "mode": "0o644",
+   "sha256": "dcd0c66cbfa1749e754d175d1ef676fffe6f0bd107ca45973a7e9ed4a5514f50"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/scroll.h",
+   "type": "file",
+   "size": 2118,
+   "mode": "0o644",
+   "sha256": "007db31e360a0714699d379d6de10675e09038a5546d44a7edfe3fffb5872f0a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/sfx_player.h",
+   "type": "file",
+   "size": 1402,
+   "mode": "0o644",
+   "sha256": "b436e97cfd987c106ecc54a82a8d7f413f77e2523dc6caac39e7c636e041f33e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/sgb_border.h",
+   "type": "file",
+   "size": 455,
+   "mode": "0o644",
+   "sha256": "4b902d16e6467ec4f2483c1fbf8a588db3b38cd65699c5a6eb68a6098e4809af"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/shadow.h",
+   "type": "file",
+   "size": 573,
+   "mode": "0o644",
+   "sha256": "71c0ce0bcfbb9b8ee151b669592934a1b9dd2f35cfb7c6153abbede154ac1328"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/sincos.h",
+   "type": "file",
+   "size": 2058,
+   "mode": "0o644",
+   "sha256": "4eee51b876ee9a16a5879eb46425a024f328840679f256d0ad0293f9c4497a63"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/sio.h",
+   "type": "file",
+   "size": 1077,
+   "mode": "0o644",
+   "sha256": "eb0da1320e9ffa4d0dd995d880afcc293e58f404b89c8303d2fcbb0e911b133b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/states/adventure.h",
+   "type": "file",
+   "size": 159,
+   "mode": "0o644",
+   "sha256": "349f16508d843eef8f7ae79090e0ab98cc0755c2171a5266b7bc8e9856c3aa66"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/states/logo.h",
+   "type": "file",
+   "size": 139,
+   "mode": "0o644",
+   "sha256": "18af1246e9d8cf179d75400ef7695ae60872fbc160600aeb1899c0d883ac67e7"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/states/platform.h",
+   "type": "file",
+   "size": 147,
+   "mode": "0o644",
+   "sha256": "4691b46001cf80fe58319863dc9e03047083a37d9653ebf6aa7f0fae96ebf114"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/states/pointnclick.h",
+   "type": "file",
+   "size": 171,
+   "mode": "0o644",
+   "sha256": "bb372401c827699273795e5d15af16f49913716e35f168549de595aad779cfd6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/states/shmup.h",
+   "type": "file",
+   "size": 143,
+   "mode": "0o644",
+   "sha256": "46e5700da122511be5c19596f9d8ef0cabba1c8a5c7d8407195d05bd9c04de21"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/states/topdown.h",
+   "type": "file",
+   "size": 181,
+   "mode": "0o644",
+   "sha256": "ef2f1804b52150a886051c19396cb54038a7a177fada48406eaba5ef507007be"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/states_caller.h",
+   "type": "file",
+   "size": 184,
+   "mode": "0o644",
+   "sha256": "c32f9b90ef01322509ad5545e107b60b5bfb661518fa4c563daa98ea49151ee0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/system.h",
+   "type": "file",
+   "size": 435,
+   "mode": "0o644",
+   "sha256": "c7463501e1d1bd60478d31e1bf3d1722f26201e51a83d1fe73f44499eb8eec0b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/trigger.h",
+   "type": "file",
+   "size": 1782,
+   "mode": "0o644",
+   "sha256": "7ae0980b2329b951c78a03ca0a692b8c7d8370c5cb3848733211ad2bac7022d0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/ui.h",
+   "type": "file",
+   "size": 2770,
+   "mode": "0o644",
+   "sha256": "2c4c0a0f001bda0e512dc4fafd5b41380302a7347b347c8517a177b6dad0a199"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm.h",
+   "type": "file",
+   "size": 7607,
+   "mode": "0o644",
+   "sha256": "735d2c3ae88ebcf2b4f5cac48f727cc1b2ed5d2db67b1054a6e9050fbeccb607"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm.i",
+   "type": "file",
+   "size": 62091,
+   "mode": "0o644",
+   "sha256": "d07af6798364e4bcbc2b128738d9470d9529f3f4e4516538273b997213ec58f3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_actor.h",
+   "type": "file",
+   "size": 3244,
+   "mode": "0o644",
+   "sha256": "e2aed8ed2ead4d48fb08e78077546db07f3e723db01c615fa3148dd4c8059e24"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_camera.h",
+   "type": "file",
+   "size": 366,
+   "mode": "0o644",
+   "sha256": "b4b473ab82fcaa54490d0513f89d95b6cd3fea8d7219fa69fd1c27c6c228a422"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_exceptions.h",
+   "type": "file",
+   "size": 213,
+   "mode": "0o644",
+   "sha256": "50f7914d99db1f444ed4ebfaf879a9ad1d3d1ea0a62cfd36dbe63fc038d19280"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_gameboy.h",
+   "type": "file",
+   "size": 1984,
+   "mode": "0o644",
+   "sha256": "21fe15df80977d25123c364b47f90a3ffcfcbbc79ffeccaf90ca02e940b1eb1c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_gbprinter.h",
+   "type": "file",
+   "size": 337,
+   "mode": "0o644",
+   "sha256": "ee094f01c348414f8762f7e40415cc90924d3f0997ee5aa7c71e55a0141a3ced"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_load_save.h",
+   "type": "file",
+   "size": 561,
+   "mode": "0o644",
+   "sha256": "d9b6997b8116576a8a04195fd5ecb5905961bcb3cefdd154ea59a44a4add577c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_math.h",
+   "type": "file",
+   "size": 326,
+   "mode": "0o644",
+   "sha256": "8792de12da71f4051abb3a65a2f47a8a15ee80587238e3c54b26c8c2a1cf5db0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_music.h",
+   "type": "file",
+   "size": 736,
+   "mode": "0o644",
+   "sha256": "97e3636e8290aa6002101f94ffa28d6cbbf78078edd55d08325eb63124a18fa4"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_palette.h",
+   "type": "file",
+   "size": 324,
+   "mode": "0o644",
+   "sha256": "e0c08d0a8ed0d68feef1e4a5796ddc74940af3af73be21bb89701ddcc16b0e9e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_projectiles.h",
+   "type": "file",
+   "size": 396,
+   "mode": "0o644",
+   "sha256": "0161ed283bae42e654ed4b020f9bfc828e44d3e52b3f36e2ce15895ccd105388"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_rtc.h",
+   "type": "file",
+   "size": 383,
+   "mode": "0o644",
+   "sha256": "7138fe76e5e49211299de0bcdae6d75ca1b6b5874c301fbf70410f50ef1635d9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_scene.h",
+   "type": "file",
+   "size": 308,
+   "mode": "0o644",
+   "sha256": "ae3a8f12bfbc8a7223bdf453b7e626b2e569a0b376c9eda3fd6f66078d4d7251"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_sgb.h",
+   "type": "file",
+   "size": 222,
+   "mode": "0o644",
+   "sha256": "b26b04a44dcf5ffc1b5d998259dc9a9e4389ccbea80fabaf9e565904e19bb9c2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_sio.h",
+   "type": "file",
+   "size": 288,
+   "mode": "0o644",
+   "sha256": "b2716010e79bd1cf777f31c7e515d84602751f877798229ffa970e075f2aaca6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/include/vm_ui.h",
+   "type": "file",
+   "size": 1859,
+   "mode": "0o644",
+   "sha256": "594bc7ffbf48e09af766af1578897c88f4da2dc3c742e3c65c0dbeb64c54c182"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/absolute.c",
+   "type": "file",
+   "size": 1278,
+   "mode": "0o644",
+   "sha256": "1dc178c0d766abe5c5f81fa140fc792d79002db0368665c25f4795e23eb64be0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/actor.c",
+   "type": "file",
+   "size": 19699,
+   "mode": "0o644",
+   "sha256": "b7360f4e84c720090e127aa047daa21f7d70517a4a2d9512d2a96f568e9ee5f5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/bankdata.c",
+   "type": "file",
+   "size": 3572,
+   "mode": "0o644",
+   "sha256": "24602218c5983b21cbc93c0a1e34fdefd3587b9b4654e7c2ad0467ceb87d3068"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/camera.c",
+   "type": "file",
+   "size": 2561,
+   "mode": "0o644",
+   "sha256": "a765d9b12b0cb47ce725a1c0d025aaaacc22d3beebd391b5b0b47b8eb974d882"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/collision.c",
+   "type": "file",
+   "size": 2207,
+   "mode": "0o644",
+   "sha256": "809269132ff1898a27647d323d7cb1511c038b63965b7e1ce5c1ec2239b1aa64"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/core.c",
+   "type": "file",
+   "size": 8191,
+   "mode": "0o644",
+   "sha256": "7978d2147d09294f25886d604fc4093cb1ba2084e809cab46b32d86861bbe353"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/data_manager.c",
+   "type": "file",
+   "size": 12855,
+   "mode": "0o644",
+   "sha256": "2ff20d8a9d3efe6b752d391d988aa9c74e669d87a13dcaf37f64700b5987d190"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/events.c",
+   "type": "file",
+   "size": 2120,
+   "mode": "0o644",
+   "sha256": "d662bccdeed771838ae7c10a52219e8e7c3a0d57bdcf1624dae94dc341055907"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/fade_manager.c",
+   "type": "file",
+   "size": 6808,
+   "mode": "0o644",
+   "sha256": "d903936499d72f2cb986963975a992871d96774fb1d2b793b229a69c1a35df21"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/flasher.c",
+   "type": "file",
+   "size": 881,
+   "mode": "0o644",
+   "sha256": "d1461b0ce8ed2ef2400f25d52f4ecf1f7237dd1b4fa61699506f6a4ff22385a6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/game_time.c",
+   "type": "file",
+   "size": 80,
+   "mode": "0o644",
+   "sha256": "919810e302a39b9bea6e751adc5658ff5d9f6cd0d1de165e71dcb6edb74be438"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/bootstrap.s",
+   "type": "file",
+   "size": 404,
+   "mode": "0o644",
+   "sha256": "35a7f3bbed1d9d2f94e235eedae86fcad240c3e6c42a0275ab2df8bad8258917"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/crash_handler.s",
+   "type": "file",
+   "size": 16169,
+   "mode": "0o644",
+   "sha256": "f6a4b407e26e827b56f2e70a3669daf7f621ccc02cbc9aeb801c16979590ae86"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/flasher_s.s",
+   "type": "file",
+   "size": 5863,
+   "mode": "0o644",
+   "sha256": "3552664aa526827587106c94c4f268746e7ad2de5f8d695a90ac3425bd07665c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/interrupt_sio.s",
+   "type": "file",
+   "size": 3190,
+   "mode": "0o644",
+   "sha256": "04f0a7a17b184966649c9cf05c670f8481eefaee684d26c29c05ab2ea4b1c510"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/interrupt_timer.s",
+   "type": "file",
+   "size": 446,
+   "mode": "0o644",
+   "sha256": "5961594badbceeadc9d18a2bc0a1f286c3fc65d71a3945e5efda19d3c0a617a7"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/scroll_a.s",
+   "type": "file",
+   "size": 1294,
+   "mode": "0o644",
+   "sha256": "77352c1647624016c2389eeba685d43c9989269da721caea4ab87834443895a2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/set_tile_submap.s",
+   "type": "file",
+   "size": 4242,
+   "mode": "0o644",
+   "sha256": "fe8f0552ca9dde6fad198c4c3a2cc7172cca09edd6438d6488619acfaa6198bc"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/states_caller.s",
+   "type": "file",
+   "size": 881,
+   "mode": "0o644",
+   "sha256": "6cdc581fd0e77f02253d2a8cacf27ca61d54a8fda83de203ccbaa606402660a9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/ui_a.s",
+   "type": "file",
+   "size": 4864,
+   "mode": "0o644",
+   "sha256": "690a9ca6d153c4eddd64f52a181868c217403dac66a018e894e797a1f88dcc58"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gb/vm_ui_a.s",
+   "type": "file",
+   "size": 3256,
+   "mode": "0o644",
+   "sha256": "dc541259f679884136fcd7fac2ffc9296887f070982eee4815f1f92f53008eb2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/gbprinter.c",
+   "type": "file",
+   "size": 5414,
+   "mode": "0o644",
+   "sha256": "89f889695139b7d21a54439a3087aafb65b048470bc0fef4e89343e19429a032"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/input.c",
+   "type": "file",
+   "size": 690,
+   "mode": "0o644",
+   "sha256": "7b4db1936abb55f826abfa0cfc1c3cc2b5379b24c6476bf9750fbce370331210"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/interrupts.c",
+   "type": "file",
+   "size": 2078,
+   "mode": "0o644",
+   "sha256": "fc7c2ccf07625992a5487a83ab1a62f0eacbb960562b71087b01a228bd38049f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/load_save.c",
+   "type": "file",
+   "size": 5189,
+   "mode": "0o644",
+   "sha256": "d57054fc86d37153c75d0d5c744b4366a2988f21ed1c15dca99436c6f5bffa39"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/math.c",
+   "type": "file",
+   "size": 843,
+   "mode": "0o644",
+   "sha256": "4bb5d60a9307d7b7e4f5ae2b755692733ed4a1d6a22d7786a4a6e4f84af7f303"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/math_atan2.c",
+   "type": "file",
+   "size": 2059,
+   "mode": "0o644",
+   "sha256": "cec2b47a148958140f816c005b63cf59a00bd1bda5c51330d38d1829aef74530"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/music_manager.c",
+   "type": "file",
+   "size": 3852,
+   "mode": "0o644",
+   "sha256": "7faed812fdef886fcb84705db9cea43f1a04ff5c0de6b7772187d0cef3cd0320"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/palette.c",
+   "type": "file",
+   "size": 1835,
+   "mode": "0o644",
+   "sha256": "a7febbc536dc46e1cf8d9c56090cf8dffb580f9e87357b0f6e23e000fbbf1581"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/parallax.c",
+   "type": "file",
+   "size": 1350,
+   "mode": "0o644",
+   "sha256": "d0d0423fafa4b82fef8f3ad42b7f4a345f9a9cfe552c91c90df31b3d75d46661"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/projectiles.c",
+   "type": "file",
+   "size": 7997,
+   "mode": "0o644",
+   "sha256": "4d7296bd44b0cc7d99986ef7ff447f86d25ac04eaf05471b11104839aa6a5d91"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/scroll.c",
+   "type": "file",
+   "size": 9430,
+   "mode": "0o644",
+   "sha256": "5207e3e1c34371ae3e94f0ca1c32a9d25bc261cbf3cd8261cc0040f3800451e8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/sfx_player.c",
+   "type": "file",
+   "size": 3156,
+   "mode": "0o644",
+   "sha256": "bd670288be820b17c65c5f19227a518acbf92515af7f15af2f63fbfd094376f9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/sgb_border.c",
+   "type": "file",
+   "size": 2243,
+   "mode": "0o644",
+   "sha256": "541a71de1a61b0210ef8cfd04260094d412068d357f64ef0f0628baa5ba54738"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/sio.c",
+   "type": "file",
+   "size": 1843,
+   "mode": "0o644",
+   "sha256": "e5183ded84b2b777456e27fc24b4b93b1908a4300588fbf6753cc1b4b254c524"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/system.c",
+   "type": "file",
+   "size": 102,
+   "mode": "0o644",
+   "sha256": "d2e312a61b2e7f2e3cd7f57d4d3ae7814745ada7d900db281ff4284b93b323f2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/trigger.c",
+   "type": "file",
+   "size": 2831,
+   "mode": "0o644",
+   "sha256": "c673aab1336b6b546c3c1d1f8f98875a6c27de654a473016d7f5e7fdf0fec3a0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/ui.c",
+   "type": "file",
+   "size": 21113,
+   "mode": "0o644",
+   "sha256": "2bdb8547aaea5c43b48d90c84a0a06c62a84cdfcd77f58780aa4245c255b9c55"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm.c",
+   "type": "file",
+   "size": 29413,
+   "mode": "0o644",
+   "sha256": "7dc77593c03a2354bbfa72a87bdf539c47c62a97a63e744fff58360f8666197c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_actor.c",
+   "type": "file",
+   "size": 29501,
+   "mode": "0o644",
+   "sha256": "db962731ab1dd73b43ead972d5583c9c96d7c526655c8b40b8756bd9887f61de"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_camera.c",
+   "type": "file",
+   "size": 2807,
+   "mode": "0o644",
+   "sha256": "da0da43c1207fbb95b6ab4b8daff6f68f028d0dc9884392dd3ee0b4dee8759f0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_gameboy.c",
+   "type": "file",
+   "size": 6510,
+   "mode": "0o644",
+   "sha256": "a4f89644092f814ac6392331770a7f79713654188b4d21c7e8be076ff3b8ba91"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_gbprinter.c",
+   "type": "file",
+   "size": 664,
+   "mode": "0o644",
+   "sha256": "9420e906c71bf3475ffa041458f167895e83afbc72ad814bbeb7058f652a855f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_instructions.c",
+   "type": "file",
+   "size": 11450,
+   "mode": "0o644",
+   "sha256": "0888709311cf4bff345e2c023d2f9a5ea08ec30764d61c9c2eabc3b3d6a7c44f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_load_save.c",
+   "type": "file",
+   "size": 584,
+   "mode": "0o644",
+   "sha256": "3bd2b7ab979e59a527240919a40740bf18018b662d78d20451adfe83569dbf5e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_math.c",
+   "type": "file",
+   "size": 594,
+   "mode": "0o644",
+   "sha256": "7b936df248645304982520d3f9e628be021258405ad76f72262522a46eb4e858"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_music.c",
+   "type": "file",
+   "size": 1313,
+   "mode": "0o644",
+   "sha256": "9a77a198f9752bc71297ccfcb13ba1e24d617a266f947469f41d05476ef725ca"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_palette.c",
+   "type": "file",
+   "size": 2376,
+   "mode": "0o644",
+   "sha256": "7bac6b6bf4cbaaa4178f1763316ce08ab3a752c6c513872dcef05593ed325b2a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_projectiles.c",
+   "type": "file",
+   "size": 1130,
+   "mode": "0o644",
+   "sha256": "ad364c632adf4245dc280a9ce3008835064969a51cda7a1068fc768aa66dbcbc"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_rtc.c",
+   "type": "file",
+   "size": 631,
+   "mode": "0o644",
+   "sha256": "58cc0d5a47577f4b03c931d2fb5faa2107aad30135321f3aeba5157671b8d0d6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_scene.c",
+   "type": "file",
+   "size": 1004,
+   "mode": "0o644",
+   "sha256": "0494de1135f03419a38834490cc4e87a7d0ce516266e081ef44bc2938eb69379"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_sgb.c",
+   "type": "file",
+   "size": 369,
+   "mode": "0o644",
+   "sha256": "108ff38bfed75cd19be866066075f40e6d51b6d3cb90289096809a3d15c7461c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_sio.c",
+   "type": "file",
+   "size": 3346,
+   "mode": "0o644",
+   "sha256": "61fee8324877b8efe364966a1f8347dd7adde67f62412a65e61a6a73e7cf2b6c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/core/vm_ui.c",
+   "type": "file",
+   "size": 10358,
+   "mode": "0o644",
+   "sha256": "435963c667f68afea93c83f1fa39321b2778cad8dd453a98b56c63cca169fdbb"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/main.c",
+   "type": "file",
+   "size": 105,
+   "mode": "0o644",
+   "sha256": "74c84188d2596beb033121359980ef146bd76778445ef93481752c51582d9956"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/states/adventure.c",
+   "type": "file",
+   "size": 40871,
+   "mode": "0o644",
+   "sha256": "1f48b90a0feaa743ae54311aecadd10f4beb816d0b130b581a533fcfbb07a89b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/states/logo.c",
+   "type": "file",
+   "size": 264,
+   "mode": "0o644",
+   "sha256": "4a0e5f6e8b410a2d21c63de4a5b57ca0d8f2c1c0bd4284261929a752434126ca"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/states/platform.c",
+   "type": "file",
+   "size": 81642,
+   "mode": "0o644",
+   "sha256": "a3be840ff9fed3cbb6cd879c156f3dcd3784d6050559f16ac546d1f727b3e382"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/states/pointnclick.c",
+   "type": "file",
+   "size": 3165,
+   "mode": "0o644",
+   "sha256": "e11cbc940de4badd56f4ef5ae9bda701b1432c14198c98b8b8361b5af5a6ec26"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/states/shmup.c",
+   "type": "file",
+   "size": 17745,
+   "mode": "0o644",
+   "sha256": "1cfb193d1f9f67a1db63613293e01f97e7271fd742def8b233f83e6206274159"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/src/states/topdown.c",
+   "type": "file",
+   "size": 6469,
+   "mode": "0o644",
+   "sha256": "58eb9d200fdce227b643ab21623fe70cbc9a086d49aa454f0ecb7ff2c559e668"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/GBT_PLAYER/Makefile",
+   "type": "file",
+   "size": 492,
+   "mode": "0o644",
+   "sha256": "9dae817c6b114aa9bd011b8484a6096a01f58286d44425d64c62ce89ceba47b7"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/GBT_PLAYER/gbt_player.s",
+   "type": "file",
+   "size": 39811,
+   "mode": "0o644",
+   "sha256": "36f3231a4ffe218571af2100675fa135087c366d943dea0b14678a68b2794d77"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/GBT_PLAYER/makelib.bat",
+   "type": "file",
+   "size": 123,
+   "mode": "0o644",
+   "sha256": "a5ee1b5fa84355500c95bc0d267dd3250cdcc960fa6c1f078adc6f0713469c86"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/C/hUGEDriver.h",
+   "type": "file",
+   "size": 3033,
+   "mode": "0o644",
+   "sha256": "4c7b6bbcf5696661bc45af5ddd67e75ab70a227c5c63ebdeacc5dd692f33a36e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/Makefile",
+   "type": "file",
+   "size": 674,
+   "mode": "0o644",
+   "sha256": "dc017a61d1b3d662eb9e03b2f9451b18512f81cf0b97dfe1cdd9909f8a09fbdb"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/hUGEDriver.asm",
+   "type": "file",
+   "size": 35897,
+   "mode": "0o644",
+   "sha256": "a9b3d9a5e3584f029dfc09a33d4b481a38b05955210c5f5956dca5189c116543"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/include/hUGE.inc",
+   "type": "file",
+   "size": 987,
+   "mode": "0o644",
+   "sha256": "475a38df750d62050a27e0ee386bdfd029e11f90780b6ad652c9a6924787ebdd"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/include/hUGE_note_table.inc",
+   "type": "file",
+   "size": 764,
+   "mode": "0o644",
+   "sha256": "624d1364facea8e5deea26b15eff3f625ed19f22a3bae322790dc2bdac55099c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/include/hardware.inc",
+   "type": "file",
+   "size": 27348,
+   "mode": "0o644",
+   "sha256": "e47bc5d6cc4d9fe470a19094e63963f025ab1e27990d04c851a76400c1122785"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/make_player.bat",
+   "type": "file",
+   "size": 273,
+   "mode": "0o644",
+   "sha256": "653e5ae5e2e2158b49de84afc5d39d6222fa0036f6e19e3d61dc8bd47787430a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/make_song.bat",
+   "type": "file",
+   "size": 220,
+   "mode": "0o644",
+   "sha256": "4cd13bc00815a9af9bc363d3eafd6250767eb95a531010b14fbc683af54b0378"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/player.asm",
+   "type": "file",
+   "size": 7853,
+   "mode": "0o644",
+   "sha256": "d4dc98a3c81b745557f208810335291e23a671f0ea5cdd0918e243ecde19d81c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/third-party/HUGE_TRACKER/utils/rgb2sdas.py",
+   "type": "file",
+   "size": 15660,
+   "mode": "0o644",
+   "sha256": "5af4ae7b5950dc6b8efc6df06bd9ef4e8950e76ba2948b962d61f2ea9c86dc1d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/utils/cvtsample.py",
+   "type": "file",
+   "size": 1718,
+   "mode": "0o644",
+   "sha256": "7a3ebfac3d290c110af4dcb14d438c4454a65f3eb979738d52107283294566cb"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/utils/romusage.py",
+   "type": "file",
+   "size": 1636,
+   "mode": "0o644",
+   "sha256": "42361d5d9fa38f286d0a1ebd35a7d18c062cafede7fad560c751514eab22fede"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/engine/gbvm/utils/spstat.py",
+   "type": "file",
+   "size": 585,
+   "mode": "0o644",
+   "sha256": "a9506ec0f1297d70754c9d9b069130ad9f9ae0afce2f72370ecc156d29dff4e9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/README.md",
+   "type": "file",
+   "size": 136,
+   "mode": "0o644",
+   "sha256": "b8c5226927e87703fa139f487cc927a96a0ca2fb9b8f4073bde5556195490c9a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/anger.png",
+   "type": "file",
+   "size": 167,
+   "mode": "0o644",
+   "sha256": "2939a5544d2070a900373d90de2a2204a2efcb2e525469a883cc43da348a64ff"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/anger.png.gbsres",
+   "type": "file",
+   "size": 182,
+   "mode": "0o644",
+   "sha256": "a94a6cf1fe94ee6950b76beb8e7dae8b93e8014ad96d3cc2b0c99750e29f15f5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/love.png",
+   "type": "file",
+   "size": 165,
+   "mode": "0o644",
+   "sha256": "740ec3cddf94fe64d2f9be99315e4e3d29bf00290120553337db5216a7fb6250"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/love.png.gbsres",
+   "type": "file",
+   "size": 179,
+   "mode": "0o644",
+   "sha256": "609f7e6eced05f2124473cb2cadf02f7b01dfcb02d0d874980e3d435c59857bd"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/music.png",
+   "type": "file",
+   "size": 162,
+   "mode": "0o644",
+   "sha256": "c31ab8f86e1907d4e089323bfe30512677b844081fbceff2a211e81ba55501f9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/music.png.gbsres",
+   "type": "file",
+   "size": 182,
+   "mode": "0o644",
+   "sha256": "a487d71f4b75f97e0d7eae0313142c5cbe6a06c1f03dd4fe23e16f7386d2f0ad"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/pause.png",
+   "type": "file",
+   "size": 155,
+   "mode": "0o644",
+   "sha256": "413aae2e657a28b184d148f155c5ffcc0ae8c506ae9210242852b7b25f98bc62"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/pause.png.gbsres",
+   "type": "file",
+   "size": 182,
+   "mode": "0o644",
+   "sha256": "3e96ba6dbf5289e90778065c2bf43d211ca64bf7aa263bbd5e9749fabf276551"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/question.png",
+   "type": "file",
+   "size": 163,
+   "mode": "0o644",
+   "sha256": "9781892a58b1eef7f6795e4d0f4fc93230d306152e4c206ad638693318e8b99c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/question.png.gbsres",
+   "type": "file",
+   "size": 191,
+   "mode": "0o644",
+   "sha256": "a0b72d2d162fe1af029f756c693a5a404dcce577f5a2313095761cc68770691b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/shock.png",
+   "type": "file",
+   "size": 154,
+   "mode": "0o644",
+   "sha256": "fa6b9b72226608eac34db467413fc7ac0908d264d520f7479b57f56938d38158"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/shock.png.gbsres",
+   "type": "file",
+   "size": 182,
+   "mode": "0o644",
+   "sha256": "c7b017a68e9cbc761e97aeb7e47ea04012d34c82fde0b40e82c302e5a53820de"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/sleep.png",
+   "type": "file",
+   "size": 166,
+   "mode": "0o644",
+   "sha256": "686802d647c0fd1ea1c53a68dc324d398bbf79b04d72a4354fe51981c7711c70"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/sleep.png.gbsres",
+   "type": "file",
+   "size": 182,
+   "mode": "0o644",
+   "sha256": "615b76cf71172d7b5d89b302f7490b8464f12b06a888a49cbbc23a251c7cc561"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/sweat.png",
+   "type": "file",
+   "size": 164,
+   "mode": "0o644",
+   "sha256": "7c5bccdd366a05f6f5c50d6b1483f898795eb7e85580321f41ba502895cf2815"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/emotes/sweat.png.gbsres",
+   "type": "file",
+   "size": 182,
+   "mode": "0o644",
+   "sha256": "c0ab66d5ee1288a6da4b6afde7acaeabdeb90deec63c40784d9f0ebba88ae57f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/fonts/README.md",
+   "type": "file",
+   "size": 155,
+   "mode": "0o644",
+   "sha256": "dc7b0a156b4a08cd811a0d01530c28bfc2dd55b08d43b8617c98131f20084f3f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/fonts/gbs-mono.json",
+   "type": "file",
+   "size": 42,
+   "mode": "0o644",
+   "sha256": "6aaeaff06a1e671e85368a789665c63de382a5da45dd403167b160d84db0d693"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/fonts/gbs-mono.png",
+   "type": "file",
+   "size": 1565,
+   "mode": "0o644",
+   "sha256": "7a981646aa09a438a24de6f1729ac997faa820feed00d4f1a6a7e537acb97e60"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/fonts/gbs-mono.png.gbsres",
+   "type": "file",
+   "size": 208,
+   "mode": "0o644",
+   "sha256": "50eadd00de3619d1b7436c0047effe07ef97068423f54bfdb27cdc65b2440aad"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/fonts/gbs-var.json",
+   "type": "file",
+   "size": 52,
+   "mode": "0o644",
+   "sha256": "b7eea7b4c0dfe073e4d757bfa425ca54ea8cdbcbb927d978ad38fa278182c7fe"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/fonts/gbs-var.png",
+   "type": "file",
+   "size": 1873,
+   "mode": "0o644",
+   "sha256": "03437ef9b5af3edefd4de0c697fc8929648b3f26e73dc4afe2587f95a98db7be"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/fonts/gbs-var.png.gbsres",
+   "type": "file",
+   "size": 227,
+   "mode": "0o644",
+   "sha256": "8cf9042134dc97f65ec88e045c68681fe07cbc358bacfb222c3e0e25b0e0bc8f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/sgb/border.png",
+   "type": "file",
+   "size": 2371,
+   "mode": "0o644",
+   "sha256": "a74a4afa6e692937528719afa11f25c514c33643b28269162b2283d8b733861a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/ui/README.md",
+   "type": "file",
+   "size": 128,
+   "mode": "0o644",
+   "sha256": "aaca4e0da660c9fc7e66ac55e3c0adf56343f8be74bbd3167f3902291a57c11c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/ui/cursor.png",
+   "type": "file",
+   "size": 130,
+   "mode": "0o644",
+   "sha256": "0a969345b25b35379ca47d8a5aff11a2a1c5c5e6e1cb6bf0db35ff5a2b70ee1d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/templates/gbhtml/assets/ui/frame.png",
+   "type": "file",
+   "size": 159,
+   "mode": "0o644",
+   "sha256": "c1c75221b6df9e3d8962adb487a74b599f1727854d74e459411b6745f30c065b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/wasm/binjgb/README.md",
+   "type": "file",
+   "size": 1222,
+   "mode": "0o644",
+   "sha256": "99eb792898b7fecb5fd15f4b2fb36398cc181b0c97ada65d415914cbfd683e5e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/wasm/binjgb/binjgb.js",
+   "type": "file",
+   "size": 13922,
+   "mode": "0o644",
+   "sha256": "0d8d628de318d0867f223797e16e8d598760ccf7f2c5a23aad12d4e46bc18cac"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/webTemplates/binjgb/css/style.css",
+   "type": "file",
+   "size": 6607,
+   "mode": "0o644",
+   "sha256": "5a1d25ef322248b938a0b69a586ac742ae454d921af257579c4e04a90891f62d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/webTemplates/binjgb/gbstudio.web-template.json",
+   "type": "file",
+   "size": 108,
+   "mode": "0o644",
+   "sha256": "84b083934f3925c3cec45cf6a169369a552da74b2973f16363e125271d755e28"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/webTemplates/binjgb/index.html",
+   "type": "file",
+   "size": 1149,
+   "mode": "0o644",
+   "sha256": "2ceb6b8e194d9cf3e9da0988c5c48d2babfed5d5a2a0f9feb8f8220a510e2771"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/webTemplates/binjgb/js/debugger.js",
+   "type": "file",
+   "size": 18195,
+   "mode": "0o644",
+   "sha256": "c6b1b6bfa0ff19e07b498a1e9723fb8e71e30220d57f11a575b10605cc8f3a12"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/appData/webTemplates/binjgb/js/script.js",
+   "type": "file",
+   "size": 39668,
+   "mode": "0o644",
+   "sha256": "b6e02a156d6f3e72090063118c611617413827cd0fd437a474c441bf65416650"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/buildTools/darwin-arm64/tools_version",
+   "type": "file",
+   "size": 8,
+   "mode": "0o644",
+   "sha256": "cca5065d49d7be326b18bfb06ca7c4297d3fe6c075f9733c9da75704ffd0e01f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/buildTools/dependencies.lock",
+   "type": "file",
+   "size": 535,
+   "mode": "0o644",
+   "sha256": "07fa49fb80b07b8dc5907c3a8a34289f0f1feb3ce70cc937498409b8da5d22c4"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/buildTools/linux-arm64/tools_version",
+   "type": "file",
+   "size": 8,
+   "mode": "0o644",
+   "sha256": "cca5065d49d7be326b18bfb06ca7c4297d3fe6c075f9733c9da75704ffd0e01f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/buildTools/linux-x64/tools_version",
+   "type": "file",
+   "size": 8,
+   "mode": "0o644",
+   "sha256": "cca5065d49d7be326b18bfb06ca7c4297d3fe6c075f9733c9da75704ffd0e01f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/out/cli/buildWorker.js",
+   "type": "file",
+   "size": 2942087,
+   "mode": "0o644",
+   "sha256": "b12b4181ab1a91f1bfc2a075335d78118465fab8cf1d31e4966891159250a316"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/out/cli/gb-studio-cli.js",
+   "type": "file",
+   "size": 2478850,
+   "mode": "0o644",
+   "sha256": "bbd58bf91c00f5fb23bc723ab5610ff960ba23cb28877d2ee741ddcad901b64b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/package.json",
+   "type": "file",
+   "size": 8233,
+   "mode": "0o644",
+   "sha256": "a112d326c72c423743f2c6c57d3489e663afa2bc9fdd959e804751c2692a037b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/shims/electron/LICENSE",
+   "type": "file",
+   "size": 1096,
+   "mode": "0o644",
+   "sha256": "5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/shims/electron/index.js",
+   "type": "file",
+   "size": 659,
+   "mode": "0o644",
+   "sha256": "46a7d3a2da5d96cd693612e5c3ec407c38ac9c15c44f97ad2be478cbcf80b43c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/shims/electron/package.json",
+   "type": "file",
+   "size": 589,
+   "mode": "0o644",
+   "sha256": "ee4b29895a7e5cb12677688881ee42f9be2761a8b6531250554489b88f6c7f4a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/shims/electron/path.txt",
+   "type": "file",
+   "size": 8,
+   "mode": "0o644",
+   "sha256": "88b1deea6a18cfd0d1df1f0048d0946332fe61d1adc2bacb25e5f6a774b56cc5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/README.md",
+   "type": "file",
+   "size": 260,
+   "mode": "0o644",
+   "sha256": "3ef25fc37d5b5dc9e888f82a78874999e351737290764e32d077c8315fb000d2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/de.json",
+   "type": "file",
+   "size": 116282,
+   "mode": "0o644",
+   "sha256": "00569f60d379e46567595eadca0bd35daf4215c639756cf25bfb08ea1a09d2dd"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/en-GB.json",
+   "type": "file",
+   "size": 128,
+   "mode": "0o644",
+   "sha256": "1bed09290ced12628773f19974ee19b9a917118250c9b6b8649499a8c77eec5c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/en.json",
+   "type": "file",
+   "size": 145734,
+   "mode": "0o644",
+   "sha256": "e0f058b2225a4a57d2b82e780a3b9b6e0fe23d97e5b2eb28ee10affa8a2bcdab"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/encodings/iec-8859-8.json",
+   "type": "file",
+   "size": 2138,
+   "mode": "0o644",
+   "sha256": "773e6e315268079f8d2b2ea1cbdb06a05688bc8fc3a6366478976759ea4be9df"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/encodings/shift_jis.json",
+   "type": "file",
+   "size": 4737,
+   "mode": "0o644",
+   "sha256": "2ad800f9b7ae83c147f6fdcda0a8290b0670522ab908c47371695a67672d703e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/encodings/windows-1251.json",
+   "type": "file",
+   "size": 3203,
+   "mode": "0o644",
+   "sha256": "ab3907b83ee5db136ecf7959c6adb836a9339673fc9908183754e8b366b00bc0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/es-419.json",
+   "type": "file",
+   "size": 15711,
+   "mode": "0o644",
+   "sha256": "70e170b0707895564ebc5470440e8e4813414b66ad84aa1eedb679b958f4a8f3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/es.json",
+   "type": "file",
+   "size": 146931,
+   "mode": "0o644",
+   "sha256": "22b194a467afd47f70bf6146ac52f58572fc6d150c4f809e77b0f2b90a56104a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/fr-FR.json",
+   "type": "file",
+   "size": 148437,
+   "mode": "0o644",
+   "sha256": "7dd4059da0720ae193b7d87a8495b03e6edfe4e1c12cb662ffd9a7b782eff293"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/fr.json",
+   "type": "file",
+   "size": 148437,
+   "mode": "0o644",
+   "sha256": "7dd4059da0720ae193b7d87a8495b03e6edfe4e1c12cb662ffd9a7b782eff293"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/id.json",
+   "type": "file",
+   "size": 90528,
+   "mode": "0o644",
+   "sha256": "c9f19632030b4ab542ff4e877f2fd10b30c17518deba68165c45a344336ad7fe"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/it-IT.json",
+   "type": "file",
+   "size": 141623,
+   "mode": "0o644",
+   "sha256": "f37f38d1232e784978f56258d6bc9c0f19ef284e60d961231d04d332310c170a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/it.json",
+   "type": "file",
+   "size": 141623,
+   "mode": "0o644",
+   "sha256": "f37f38d1232e784978f56258d6bc9c0f19ef284e60d961231d04d332310c170a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/ja.json",
+   "type": "file",
+   "size": 184400,
+   "mode": "0o644",
+   "sha256": "d31dfeb196badd3ffa4b01fbbf2a114f5d54fca3cb1252fc7e3957565c138213"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/ko.json",
+   "type": "file",
+   "size": 16065,
+   "mode": "0o644",
+   "sha256": "b0d1efdef3e183d48717ef08eb63b73465d56a8aed1ffc38f2cb22999c4e87c4"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/list_missing.js",
+   "type": "file",
+   "size": 1814,
+   "mode": "0o644",
+   "sha256": "adde76af22c5e1d45f733ac8f29a4db4af570dddd9baf171850473e195049699"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/nb.json",
+   "type": "file",
+   "size": 5722,
+   "mode": "0o644",
+   "sha256": "e05d88afc6388a7ec2cbb16f56b6dc06a6faa3e83fcda43aad92325fcc6402db"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/nl.json",
+   "type": "file",
+   "size": 22017,
+   "mode": "0o644",
+   "sha256": "fb39803f83be9cc4a55bb9c9ccdce06ea4a4d1d580ef6514c9683146f8200855"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/pl.json",
+   "type": "file",
+   "size": 158036,
+   "mode": "0o644",
+   "sha256": "2a643305f676d1f7b7472b0ef1825590690ae603e34df9c7d90c4c23a602ec49"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/pt-BR.json",
+   "type": "file",
+   "size": 139809,
+   "mode": "0o644",
+   "sha256": "b34106b17f2b3bb4c00bfff4c4f6644a01f639ff226960624f461eafedccd3a5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/pt-PT.json",
+   "type": "file",
+   "size": 48818,
+   "mode": "0o644",
+   "sha256": "ba66aa4497e8e065d078e4b49b88c1628e8c455010977536fdf31e5db6cc17a2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/ru.json",
+   "type": "file",
+   "size": 104211,
+   "mode": "0o644",
+   "sha256": "c1a94c4163adbd07527807906ce682e16df82077c187bc3ed19bfe483f97a0a3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/sco.json",
+   "type": "file",
+   "size": 16715,
+   "mode": "0o644",
+   "sha256": "6724c2ea5b0f1f9095eb231a974efca829cc6ef6035a3a902480bb8e9af4d280"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/uk-UA.json",
+   "type": "file",
+   "size": 175231,
+   "mode": "0o644",
+   "sha256": "08a67d99b268588aed21a001f73230518ee270482667507e70bdba7d241c4f00"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lang/zh-CN.json",
+   "type": "file",
+   "size": 140298,
+   "mode": "0o644",
+   "sha256": "ab30816ba5304b23bc832688153e3d5632c34b2950c9d9987490a61d3d7b70ed"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/compiler/scriptBuilder/deprecatedAPI.ts",
+   "type": "file",
+   "size": 35501,
+   "mode": "0o644",
+   "sha256": "cadaafc587fab683117dabcd80ab03058351958ed9a0b3241d24387a1486e1ce"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/compiler/scriptBuilder/helpers.ts",
+   "type": "file",
+   "size": 9722,
+   "mode": "0o644",
+   "sha256": "78af972c243d472462a6160fa6200905f01e7a416b781cafb3d47ae42550ff0f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/compiler/scriptBuilder/scriptBuilder.ts",
+   "type": "file",
+   "size": 127722,
+   "mode": "0o644",
+   "sha256": "cf38cd6c26d21eaa7c9f318569ea34efc4aacfce52c67697d71e06f4a9502a87"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/compiler/scriptBuilder/scriptBuilderBase.ts",
+   "type": "file",
+   "size": 84466,
+   "mode": "0o644",
+   "sha256": "8c84e7c0e1562445a20ba105f4049c83a607bff9641f9fa9c5795bf8e1f4c73c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/compiler/scriptBuilder/types.ts",
+   "type": "file",
+   "size": 6744,
+   "mode": "0o644",
+   "sha256": "6a1a17ea7e5372f25d7c28cb29e666b0821adc53da4ce2fd12fa3d84a554d233"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/.eslintrc",
+   "type": "file",
+   "size": 69,
+   "mode": "0o644",
+   "sha256": "7dea64d15e7eb64c69f1876229c61a19856de384cd8a97847add751d437d23b9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorActivate.js",
+   "type": "file",
+   "size": 737,
+   "mode": "0o644",
+   "sha256": "9f2db77c68c4381c67edecf7bd328c1c0b60e2b356df049422283235fa22f0e2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorCollisionsDisable.js",
+   "type": "file",
+   "size": 816,
+   "mode": "0o644",
+   "sha256": "2ea45cd0c0185d68932d8e2883e1365a2fba8318f452d2b2cdd2cfe2a184e74e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorCollisionsEnable.js",
+   "type": "file",
+   "size": 812,
+   "mode": "0o644",
+   "sha256": "bc0b9d67fec3789fd9d5dbd0a8d3cbca70b78740ca95d889f2da32cf48797681"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorDeactivate.js",
+   "type": "file",
+   "size": 749,
+   "mode": "0o644",
+   "sha256": "5b0553658078b51e118ed71dc51ecb56d8718ac4ef9f1f0557f09b385d0735e7"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorEffects.js",
+   "type": "file",
+   "size": 3486,
+   "mode": "0o644",
+   "sha256": "88423fac6b34e391fa16b6ae6e9786e7bfc5e45d06b8cb6c5776f76b7684ef85"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorEmote.js",
+   "type": "file",
+   "size": 984,
+   "mode": "0o644",
+   "sha256": "fd272f57cb1de7f3f50b10b934f37ea15020d533d6fdbfb15f10ca0803999ef8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorGetDirection.js",
+   "type": "file",
+   "size": 1094,
+   "mode": "0o644",
+   "sha256": "2a9b036c5f610a3e234d4c410a1122401e47d3150f3bf713bc79212ca9b528db"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorGetPosition.js",
+   "type": "file",
+   "size": 1642,
+   "mode": "0o644",
+   "sha256": "c5f8b874c9639dadac424e634d0a7248af33098df57773acfae4cb8bf47139f8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorHide.js",
+   "type": "file",
+   "size": 713,
+   "mode": "0o644",
+   "sha256": "a9d9f91437b8af245af2dd444c69487019338ffc07e511e094fbbac25edec507"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorInvoke.js",
+   "type": "file",
+   "size": 692,
+   "mode": "0o644",
+   "sha256": "9c276f6b3d01dc6e20871ff4f49e00a743ba63e310634e76c63cbc23010e0c5b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorMoveCancel.js",
+   "type": "file",
+   "size": 787,
+   "mode": "0o644",
+   "sha256": "6f863ac4d3c05261f4dd32f5a7ab940d3593f85bafa387828de012329b547295"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorMoveRelative.js",
+   "type": "file",
+   "size": 4731,
+   "mode": "0o644",
+   "sha256": "ba5845794a1f6b3cb5906854c34edb0b33da5291dd3b19113fea942e5fc705eb"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorMoveTo.js",
+   "type": "file",
+   "size": 4876,
+   "mode": "0o644",
+   "sha256": "c13f58283240b06d5617eb62d95b7d8cc0510f7a0605b966072fb6c8ca99f7a1"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorMoveToVariables.js",
+   "type": "file",
+   "size": 886,
+   "mode": "0o644",
+   "sha256": "99f36d1ffb7a258f4368ebe4cbdfe77448a1138b391fef991a710edad38d5c62"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorPush.js",
+   "type": "file",
+   "size": 779,
+   "mode": "0o644",
+   "sha256": "2d086ee9454939ab7a9f8cce8a2ba933bfe198d600e99d0267a574611c8c8848"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetAnimate.js",
+   "type": "file",
+   "size": 592,
+   "mode": "0o644",
+   "sha256": "dd8d031ab0fbc0f7a6bb5968879560a2902e9cb316ef98491978f55bcc4124f1"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetAnimationSpeed.js",
+   "type": "file",
+   "size": 1030,
+   "mode": "0o644",
+   "sha256": "fdebd365d6f1c848be70f615b27b40be7c0f9307f101b0cc6e36735edbc1f9cb"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetCollisionBox.js",
+   "type": "file",
+   "size": 2728,
+   "mode": "0o644",
+   "sha256": "c3d0945115d6ae6dc42e0f81db6f5b52d1edf36c6899276f3828fc4312933ad7"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetDirection.js",
+   "type": "file",
+   "size": 1043,
+   "mode": "0o644",
+   "sha256": "463f562cfd51125504947f162cd1e17d0b0ae1cf4a47845dd5f0fe4066443907"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetFrame.js",
+   "type": "file",
+   "size": 1025,
+   "mode": "0o644",
+   "sha256": "0a43aac3971d76360347810338609739935c8f9ee40e0260b666ddd503b83726"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetFrameToVariable.js",
+   "type": "file",
+   "size": 528,
+   "mode": "0o644",
+   "sha256": "35e3c5a34de639ac5ab836e05dc5356f9396cdeb97957beb704f26f7961e17e5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetMovementSpeed.js",
+   "type": "file",
+   "size": 2441,
+   "mode": "0o644",
+   "sha256": "b723e1d1ad95a0ff71186da014cb2888760fce8148a5a3addbaf5bd84348a052"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetPosition.js",
+   "type": "file",
+   "size": 1939,
+   "mode": "0o644",
+   "sha256": "525b777b4da2599afd5c0319fc8dda12a032bc5264ce32e5e1488fed3f1e135b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetPositionRelative.js",
+   "type": "file",
+   "size": 1864,
+   "mode": "0o644",
+   "sha256": "be3a530528eb447ae5b66f1564ec8451805dd8a43761ba06ddf83e353f331080"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetPositionToVariables.js",
+   "type": "file",
+   "size": 850,
+   "mode": "0o644",
+   "sha256": "64ef459d0a508f0977a73f9fac2777f56564e07cb2c93eacb8ce1ec1182783ab"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetSprite.js",
+   "type": "file",
+   "size": 1025,
+   "mode": "0o644",
+   "sha256": "5a3e401733bf7a06c3940bd1ce2f0a3ed7975790f71d940092ba56f38b9413b8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorSetState.js",
+   "type": "file",
+   "size": 1257,
+   "mode": "0o644",
+   "sha256": "d66d0183c8117646a9ddc5093ee902835030edbd5c6b42a435b4ccb60628409e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorShow.js",
+   "type": "file",
+   "size": 713,
+   "mode": "0o644",
+   "sha256": "eeccc59f680c96efaf8d96cb481ae96cf4c08df7a38cc665763799ac4a5634d4"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorStartUpdateScript.js",
+   "type": "file",
+   "size": 785,
+   "mode": "0o644",
+   "sha256": "d2cd39f93fcb1dbc6948876f7f1c895509f15af08e1dacf985e0e937299405f3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventActorStopUpdateScript.js",
+   "type": "file",
+   "size": 780,
+   "mode": "0o644",
+   "sha256": "c6f311aace076d32ca4df86ff4294cc4d6ec787b795ff1de88d97c3d18b2385c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventAdventureCallbackScriptRemove.js",
+   "type": "file",
+   "size": 2150,
+   "mode": "0o644",
+   "sha256": "a3173e1a8523d16fbe328e2ff631428d49b15a8a65376bb909d91f27c0e656b8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventAdventureCallbackScriptSet.js",
+   "type": "file",
+   "size": 2834,
+   "mode": "0o644",
+   "sha256": "f411870dc8f23c4069d8017c8d74d8382202fd80b56a9fe2a267a816d19c1af3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventAdventureStateSet.js",
+   "type": "file",
+   "size": 1447,
+   "mode": "0o644",
+   "sha256": "70f1fbcb0f3f76a35fa5e4d7ce41e52873010c44dc642f10b6dc9cb16365108a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCallCustomEvent.js",
+   "type": "file",
+   "size": 1127,
+   "mode": "0o644",
+   "sha256": "ce75fdfc1bd5646a820543b733b88238f660340dc10df8fdd42bc7e052f3ff50"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCameraLock.js",
+   "type": "file",
+   "size": 1188,
+   "mode": "0o644",
+   "sha256": "31e855e55c4dc81c523544bc4d18b8ed4cc41df5ee7a93984f8a317ff5f34bd4"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCameraMoveTo.js",
+   "type": "file",
+   "size": 1863,
+   "mode": "0o644",
+   "sha256": "66864193d0292e0d8aac78203810db4f91ccdc43313402c684509cdd7653af05"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCameraPropertySet.js",
+   "type": "file",
+   "size": 1846,
+   "mode": "0o644",
+   "sha256": "ab6f801d3fa4d5675ec12bb762d085ceb6e7a8d9b57a20290aad680db556f84f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCameraSetBounds.js",
+   "type": "file",
+   "size": 2609,
+   "mode": "0o644",
+   "sha256": "1d5b95ad3a27ac8f71ba04b8387d9a08c3c321450da3bef7645f90ff4f276d60"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCameraSetLock.js",
+   "type": "file",
+   "size": 943,
+   "mode": "0o644",
+   "sha256": "eb12bd5a3bc92c48f11d19ed24febcae848d566de7b07be059536f74c466af28"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCameraSetPosition.js",
+   "type": "file",
+   "size": 1573,
+   "mode": "0o644",
+   "sha256": "926b94a1f12bb68b9aba5faf97b772b0f9e6287ba310dc6d7051a9f6bbf68df9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventCameraShake.js",
+   "type": "file",
+   "size": 3253,
+   "mode": "0o644",
+   "sha256": "b05334ae52a784f70fc24c390ccaa7aba639048f1528da1bfdf14b88e5140f1e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventComment.js",
+   "type": "file",
+   "size": 580,
+   "mode": "0o644",
+   "sha256": "38ba9f3bc5d7b2405bf8da8c326b6476a898d03b27bf400d42406919d2b5c56e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventDataClear.js",
+   "type": "file",
+   "size": 962,
+   "mode": "0o644",
+   "sha256": "700c790a9b061a695d87906248140fe769c8be9fa67c63923671c17586161bbb"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventDataLoad.js",
+   "type": "file",
+   "size": 957,
+   "mode": "0o644",
+   "sha256": "1e2b612dbccc4613babb247a222bad3f038c60c79c627b269af4cb4f31edd19d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventDataPeek.js",
+   "type": "file",
+   "size": 1659,
+   "mode": "0o644",
+   "sha256": "bbcba57b8eb4f47d878ed59d57b65562e45de462f6900f3408e47c58fde14597"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventDataSave.js",
+   "type": "file",
+   "size": 1582,
+   "mode": "0o644",
+   "sha256": "e04278d407a83a1b58b4b6b022402bdd8cbf0ba033b0aef363db9467c5345b5d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventDataTable.js",
+   "type": "file",
+   "size": 992,
+   "mode": "0o644",
+   "sha256": "ad0866400be49546a92fd2252d49e1e3889d7ba5e571965317e4203089785a77"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventEngineFieldSet.js",
+   "type": "file",
+   "size": 1616,
+   "mode": "0o644",
+   "sha256": "23c5e39f6cf2159c18c88c6c714ba1ef02da874643e9f3b16b177246a652f846"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventEngineFieldStore.js",
+   "type": "file",
+   "size": 1357,
+   "mode": "0o644",
+   "sha256": "09a0d0e16798c4b0b42986cadaa092498adc67012eadc7deb5d6ca9702f0edd1"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventFadeIn.js",
+   "type": "file",
+   "size": 639,
+   "mode": "0o644",
+   "sha256": "9d13aaa96604f34fcdb5c85f01f1566af1ea0904b404f454d289787f261a56b1"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventFadeOut.js",
+   "type": "file",
+   "size": 627,
+   "mode": "0o644",
+   "sha256": "e781c47d0f91b62a691f91ad4b2e673f2f303ce92a039bf326ecab8066863244"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventGBVMScript.js",
+   "type": "file",
+   "size": 847,
+   "mode": "0o644",
+   "sha256": "094a2983654147f06d9918e3b0715dc6b062e9e174db7c09a74004872934141e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventGroup.js",
+   "type": "file",
+   "size": 389,
+   "mode": "0o644",
+   "sha256": "a1c2f9ca22320dab0631ffae65329a29d02b01b43173ca5fcd3f9e90185fb8d5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIdle.js",
+   "type": "file",
+   "size": 392,
+   "mode": "0o644",
+   "sha256": "7819bd6747591cb5d5e1111eaef78bea0f9242785f3e313608deaeb320cbc003"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIf.js",
+   "type": "file",
+   "size": 5270,
+   "mode": "0o644",
+   "sha256": "78121e9ea7856aef45ad6abd77788acd90d4f2e5e9650d23b0e157d412cca3f0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfActorAtPosition.js",
+   "type": "file",
+   "size": 2734,
+   "mode": "0o644",
+   "sha256": "17dbeb2425b2e1c9cec5569268627c276ca248613c8d968e7a1c6022f8840a9a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfActorDirection.js",
+   "type": "file",
+   "size": 1848,
+   "mode": "0o644",
+   "sha256": "3ad131d3325dbb1b5eb76dfad114c01898d318f947a478df43a9ff414eaa15f5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfActorDistanceFromActor.js",
+   "type": "file",
+   "size": 2914,
+   "mode": "0o644",
+   "sha256": "4615c215da9102187b890caa857775eae0c3a83c7077792b4715efaba7a24095"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfActorRelativeToActor.js",
+   "type": "file",
+   "size": 2570,
+   "mode": "0o644",
+   "sha256": "b170305c4602bed46dfae2a52a130329ec90dcde253e72fc0d3ec73efcfabc44"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfColorSupported.js",
+   "type": "file",
+   "size": 1232,
+   "mode": "0o644",
+   "sha256": "682e3070d33795f9468d49b361070a1a964d7b1bea78ed30180bd99d296a155d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfCurrentSceneIs.js",
+   "type": "file",
+   "size": 1364,
+   "mode": "0o644",
+   "sha256": "0ec40795fd3249dcf4fffc36f763f9734b34cba604059b227df23575e45eeaaf"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfDataSaved.js",
+   "type": "file",
+   "size": 1859,
+   "mode": "0o644",
+   "sha256": "a22197ef18fbf4c5b85cc52489bf9fcf9b0d7b5b016bd100f3091d7bad823eec"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfDeviceGBA.js",
+   "type": "file",
+   "size": 1222,
+   "mode": "0o644",
+   "sha256": "c4592d53eceb7c961eb523c8418f8db07425775c81ef10831cb19503a746fbe1"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfDeviceSGB.js",
+   "type": "file",
+   "size": 1222,
+   "mode": "0o644",
+   "sha256": "eb493e0787a15697a014a3a019ce177ceb11f38c02ddec83243fa688d2309e25"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfExpression.js",
+   "type": "file",
+   "size": 1634,
+   "mode": "0o644",
+   "sha256": "41d4ad285f11f9c4158e393dfb508dc117f56f31e30c726731a80bb47c7cba2b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfInput.js",
+   "type": "file",
+   "size": 1585,
+   "mode": "0o644",
+   "sha256": "288323643a948094b119779cc65b77a0c3f950cfd6f203078bcf45f8ded6b961"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfVariableCompare.js",
+   "type": "file",
+   "size": 2119,
+   "mode": "0o644",
+   "sha256": "81f6a427de2373f3bc87d59853ad969e7986e97902ef2d0782503e5c3ca8d199"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfVariableFalse.js",
+   "type": "file",
+   "size": 1399,
+   "mode": "0o644",
+   "sha256": "340e0e16c860f5af3cc56d921ebf59d47786dd9a18595716b20a7c982bd329b3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfVariableFlagsCompare.js",
+   "type": "file",
+   "size": 2387,
+   "mode": "0o644",
+   "sha256": "4fa55798cc5d47473c99e3960b3e8c62b83ee1fc6ef19bc7f5ec5991838e81b0"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfVariableTrue.js",
+   "type": "file",
+   "size": 1396,
+   "mode": "0o644",
+   "sha256": "f1a8ffd51ecf8861fd716387f1d849d6d1e9d1159b7b191a983c13584e2b8d92"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventIfVariableValue.js",
+   "type": "file",
+   "size": 2141,
+   "mode": "0o644",
+   "sha256": "f7702690e2ec99807f6f1a2c55fa99f0567f5de7b95c75785f49d768304a8c9e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventInputAwait.js",
+   "type": "file",
+   "size": 674,
+   "mode": "0o644",
+   "sha256": "5b602fa245df6a653d59419bb0cf1c472548e0b865fdb87e9b1764bf9be0ba79"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventInputScriptRemove.js",
+   "type": "file",
+   "size": 683,
+   "mode": "0o644",
+   "sha256": "33ded3003fed912ecacfeeabdd15c868744bea4df219ccd31491cb28dfc83d6a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventInputScriptSet.js",
+   "type": "file",
+   "size": 1416,
+   "mode": "0o644",
+   "sha256": "069c812f1a21f86c92acae29c41610829a32ff466a96b3902ec958b772db96df"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLabelDefine.js",
+   "type": "file",
+   "size": 356,
+   "mode": "0o644",
+   "sha256": "dbaec0a8f74b3e9c458b6f5e7fc77dbad8196d856a4db5784f0ac76fecd7aef9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLabelGoto.js",
+   "type": "file",
+   "size": 350,
+   "mode": "0o644",
+   "sha256": "7aaa20c7c144f7a70535dd70c09984c699eaa8ffc38aab34151edc1f27345df4"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLaunchProjectile.js",
+   "type": "file",
+   "size": 9584,
+   "mode": "0o644",
+   "sha256": "250235cfadf593a98492a2561729ed17e56613cac147cd13d4d4da1bc1c76ced"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLaunchProjectileSlot.js",
+   "type": "file",
+   "size": 6420,
+   "mode": "0o644",
+   "sha256": "dd6efddfadf78378ea46457f5c64417ef78e2b6609e151f82f3d07332b74683c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLinkClose.js",
+   "type": "file",
+   "size": 417,
+   "mode": "0o644",
+   "sha256": "ed35eef1c561c5f4960dc04216ce9091b843da06c076d98fa604783716ce260f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLinkJoin.js",
+   "type": "file",
+   "size": 412,
+   "mode": "0o644",
+   "sha256": "0fa22529bc325e08e4c76128f5808ee33f11529464e0d76d50878edbd6b785b4"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLinkStart.js",
+   "type": "file",
+   "size": 412,
+   "mode": "0o644",
+   "sha256": "5a3bd3c9724dc64d1dbfeedd0c659b5aeaa069856b821aabfc62a5d987b63205"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLinkTransfer.js",
+   "type": "file",
+   "size": 1005,
+   "mode": "0o644",
+   "sha256": "660fb76fc6f20bf481179ce1c42ee9c67d01d0a5bf66ac502a1bb82a39e2fb93"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLoadProjectile.js",
+   "type": "file",
+   "size": 5173,
+   "mode": "0o644",
+   "sha256": "89117efafce50a6b4e3629f2a7bb1ba8bfa5dd5a5bdb0f24db97517da2d8425e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLoop.js",
+   "type": "file",
+   "size": 510,
+   "mode": "0o644",
+   "sha256": "3c446bde91b286088628fe7ba2870e7fd9d157a7a9d57afd0f9b6e3781304bfc"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLoopFor.js",
+   "type": "file",
+   "size": 3007,
+   "mode": "0o644",
+   "sha256": "d075f5ccbd637d8ebeb00f08a71d0c1757cbff7f368a0a5fb8d688152e54f023"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventLoopWhile.js",
+   "type": "file",
+   "size": 1495,
+   "mode": "0o644",
+   "sha256": "1182b469325d9dc64e50eea6c03192872241af4206501835c27eff54b278585c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventMenu.js",
+   "type": "file",
+   "size": 4163,
+   "mode": "0o644",
+   "sha256": "0d4cdafe5a49736d5647a5b7ef3e92fbbf41ab255f324a684f389355a9f6be2c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventMusicPlay.js",
+   "type": "file",
+   "size": 502,
+   "mode": "0o644",
+   "sha256": "e8c20e531ce33adda9e9810f9d221d7efb24e3272940d5f96debfc91d6e1e549"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventMusicRoutine.js",
+   "type": "file",
+   "size": 1211,
+   "mode": "0o644",
+   "sha256": "3ca3e63a70fc55ae3f6ee9f05ed6f8b772f1509b365db11ac9bf84554cb63f49"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventMusicStop.js",
+   "type": "file",
+   "size": 453,
+   "mode": "0o644",
+   "sha256": "04a592e38d9ab54e51683e267fd5977959a475cf414f2e23f78d9f217c87b0e8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventMuteChannel.js",
+   "type": "file",
+   "size": 890,
+   "mode": "0o644",
+   "sha256": "7099cb25f2ad7a61ee1ddabca7265b998e8aabd87044549c9f06e2a2ec01090f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventOverlayHide.js",
+   "type": "file",
+   "size": 474,
+   "mode": "0o644",
+   "sha256": "bcc82136e292b15a03a0ecb76f7cc370b38d939b2e7879a5b26ac26ef40cf012"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventOverlayMoveTo.js",
+   "type": "file",
+   "size": 1186,
+   "mode": "0o644",
+   "sha256": "b2867576b37aa9b4e444179d06e6ede004a101a56374680ad20d3d5965dd37b9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventOverlaySetScanlineCutoff.js",
+   "type": "file",
+   "size": 998,
+   "mode": "0o644",
+   "sha256": "5ac4edf136f0968ad307da5ecb073882791c0598d594a96a0da290a7607b7495"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventOverlayShow.js",
+   "type": "file",
+   "size": 1187,
+   "mode": "0o644",
+   "sha256": "226def7d8571b1f16f9f6f92a7851521dda07c94d8cb92f9a211b5a3b1aaa29a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPaletteSetBackground.js",
+   "type": "file",
+   "size": 1988,
+   "mode": "0o644",
+   "sha256": "84da9a036db9b39729ae6fc9ef55ca5add4139a4c9452c55d49e202678596b72"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPaletteSetEmote.js",
+   "type": "file",
+   "size": 552,
+   "mode": "0o644",
+   "sha256": "a1abd9aa1509b01bb1a03bfb4023590579ccf2fd20240ea57031381857bbdef8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPaletteSetSGB.js",
+   "type": "file",
+   "size": 2402,
+   "mode": "0o644",
+   "sha256": "6a4d01838ba601bdb0912548079f0c9f1ad5bd8eab4866f608846c596a3f06a6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPaletteSetSprite.js",
+   "type": "file",
+   "size": 1940,
+   "mode": "0o644",
+   "sha256": "a4884478bec6b45b020222b5327b8ba22d20cc2c09ed8ac8ab0326c74d490a94"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPaletteSetUI.js",
+   "type": "file",
+   "size": 537,
+   "mode": "0o644",
+   "sha256": "37e2bea58de2bdde47e4f81be632d6ed8bdaadb522c017df9d882feb343f1b0e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPlatformerBounce.js",
+   "type": "file",
+   "size": 824,
+   "mode": "0o644",
+   "sha256": "51a6415b8c79a8535799b19065cbc7630521265ba6e50164645d77690d2763e6"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPlatformerCallbackScriptRemove.js",
+   "type": "file",
+   "size": 2724,
+   "mode": "0o644",
+   "sha256": "493fb81e3a8d625f14c6d92f5563e9b69f398fa4bb09ff20f2f3cee472ddd30a"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPlatformerCallbackScriptSet.js",
+   "type": "file",
+   "size": 3409,
+   "mode": "0o644",
+   "sha256": "2ed7d2f39c7ed5f97779b6a3ec10a452e74f37e86bd054265f7d1cd83dce2f92"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPlatformerStateSet.js",
+   "type": "file",
+   "size": 1711,
+   "mode": "0o644",
+   "sha256": "f6f9622c83b7578a38cfe3a696ba754c770631eb599d0daf312abd399294f4a1"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPlayerSetSprite.js",
+   "type": "file",
+   "size": 648,
+   "mode": "0o644",
+   "sha256": "1d460efe9824ca32e9fd90b6a0d0d3c6cef99513032d755cdab37786e251f1dc"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventPrint.js",
+   "type": "file",
+   "size": 2731,
+   "mode": "0o644",
+   "sha256": "55a194c782de2aaaa15a7344457ff584b0cc8ad266059e81b6686b2558dff54c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventRateLimit.js",
+   "type": "file",
+   "size": 2007,
+   "mode": "0o644",
+   "sha256": "a3c65fadc6f6a67b708a1859816c1c2b2e3c0546e162f4130962f658a59557ae"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventReplaceTileXY.js",
+   "type": "file",
+   "size": 1967,
+   "mode": "0o644",
+   "sha256": "7c95ac7efa9e2433b1a92efbbb3a94ac7aa5b160aeb80dfc2156dc946e3ef2a8"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventReplaceTileXYSequence.js",
+   "type": "file",
+   "size": 3926,
+   "mode": "0o644",
+   "sha256": "0de7cc6500a62e32cda1b08e535f04548de89363fe9e09ea5117de2f5b3e0f44"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventScenePopAllState.js",
+   "type": "file",
+   "size": 789,
+   "mode": "0o644",
+   "sha256": "c255f6dbe1c21ce178cc4acbc084093d694566e11c5f72d2933f679909b4e5cb"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventScenePopState.js",
+   "type": "file",
+   "size": 771,
+   "mode": "0o644",
+   "sha256": "db4d9951fe655e3381f2011c6bc25bfd7ffde7ecc0a46900d0355cfb8d6649f3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventScenePushState.js",
+   "type": "file",
+   "size": 506,
+   "mode": "0o644",
+   "sha256": "2c1ab314422a7435456c72042495cb19021beb2554743636b7fab16a014c5219"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSceneResetState.js",
+   "type": "file",
+   "size": 511,
+   "mode": "0o644",
+   "sha256": "5b75d838d3e02bf64e0a52ecc6a8e9fa7aceb767ef8cdc67362bd37acd691b2d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSceneSwitch.js",
+   "type": "file",
+   "size": 1800,
+   "mode": "0o644",
+   "sha256": "8a6f7ae7719a59a109486992ce7de327760443a619647ee39a68c4260a8c5701"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSceneUpdatePause.js",
+   "type": "file",
+   "size": 656,
+   "mode": "0o644",
+   "sha256": "22f08cf2bf1b9334006865fbff0e07484cf919743582fc4b9993a5d3b57fab43"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSceneUpdateResume.js",
+   "type": "file",
+   "size": 661,
+   "mode": "0o644",
+   "sha256": "2b2414a7ba3d996b271541b4dcc5fcf317cd824bc86fe49fee0a56cc98db1202"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventScriptLock.js",
+   "type": "file",
+   "size": 537,
+   "mode": "0o644",
+   "sha256": "4f1791eb380a3d808616dddba26323422cf280af72db4091c65b99f06b840b42"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventScriptStop.js",
+   "type": "file",
+   "size": 378,
+   "mode": "0o644",
+   "sha256": "02330233c573eeb6a1d0df7aa52f0ab68abfaacf7d3f45607f817b8cf901e606"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventScriptUnlock.js",
+   "type": "file",
+   "size": 547,
+   "mode": "0o644",
+   "sha256": "2e257b4bf0fb5fa96c500b007b010594d011e0d129cbb19d6ef6d505f0d0a019"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSeedRng.js",
+   "type": "file",
+   "size": 533,
+   "mode": "0o644",
+   "sha256": "a1919d6453c467e7487b70d9e2dc5e6a22492d924106f07a396c826ace50a858"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSetColorAreaSGB.js",
+   "type": "file",
+   "size": 2768,
+   "mode": "0o644",
+   "sha256": "3c9b9020bdc721edcde4dec9ba51e68bcd9a33e2d8a17bff8b9820c5b9628bb2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSetDialogueFrame.js",
+   "type": "file",
+   "size": 809,
+   "mode": "0o644",
+   "sha256": "0ebfe281cf594c9cbbc21e3b045d737932be90ed1030a28601d9be97527ce3d3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSetFont.js",
+   "type": "file",
+   "size": 493,
+   "mode": "0o644",
+   "sha256": "88311f671c4ed2be2c9d42219e569b7dcdc3a6c7384d06ac1a2c0d1dc1bb3e04"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSoundPlayEffect.js",
+   "type": "file",
+   "size": 3338,
+   "mode": "0o644",
+   "sha256": "4ce1cb708367a7a7de9191de8527fcd7c6e7b8330681bd57ace139ebe251fee3"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSpritesHide.js",
+   "type": "file",
+   "size": 475,
+   "mode": "0o644",
+   "sha256": "8591dc671b4d666aeb8400089f3ac63d3ab113eff9502f95a5f3a1fb884215ba"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSpritesShow.js",
+   "type": "file",
+   "size": 477,
+   "mode": "0o644",
+   "sha256": "82f70711e1fad7e86dc45d84c8f4bf2345e097b9b2a61131928038abc3018529"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventSwitch.js",
+   "type": "file",
+   "size": 2682,
+   "mode": "0o644",
+   "sha256": "5f3b8d61b5f6742d7b18c481ea877658983deb175043d86982f66b40b985d5fd"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTextChoice.js",
+   "type": "file",
+   "size": 1516,
+   "mode": "0o644",
+   "sha256": "0f7972899a9f13a2ef9c468a5a172c69827494ecec9fe836a8a7f070bdcc34b2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTextCloseNonModal.js",
+   "type": "file",
+   "size": 749,
+   "mode": "0o644",
+   "sha256": "ae63cfae2c1fef9449c85515ee3d65c9d181225a7a08962707b4ddaf59f12238"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTextDialogue.js",
+   "type": "file",
+   "size": 10570,
+   "mode": "0o644",
+   "sha256": "0e0817eefbe0cd2234dcd0f30df5f0d3fa4997f7010d94bae207c4de960c237f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTextDraw.js",
+   "type": "file",
+   "size": 1746,
+   "mode": "0o644",
+   "sha256": "1e710f685d34f81a478fe809bb0d1596387253cc22e6a8dafa7ab367b5d306df"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTextSetAnimationSpeed.js",
+   "type": "file",
+   "size": 1232,
+   "mode": "0o644",
+   "sha256": "95450d8be5161c81009e657f2f3651cd42382c1e6c6de034f1cf2693541f1bf7"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTextSetSound.js",
+   "type": "file",
+   "size": 3002,
+   "mode": "0o644",
+   "sha256": "e676123b2d43a172100cab152b7ceaa835f1dfa8e79b85febe95fc80517a8097"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventThreadStart.js",
+   "type": "file",
+   "size": 1004,
+   "mode": "0o644",
+   "sha256": "64a8b1e4a41f9561445cbe4962c3f0e3480ba5d0bc1febb6a3e7a47fd7181b6f"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventThreadStop.js",
+   "type": "file",
+   "size": 711,
+   "mode": "0o644",
+   "sha256": "5b67cf4ff9f82db6e39608af098b27e7916ddeb84d45a811c417ed614f468ff7"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTimerDisable.js",
+   "type": "file",
+   "size": 1012,
+   "mode": "0o644",
+   "sha256": "133bbab94aa75c4c55a2ae66aa636ddac0a5a885e435b5027b16e626b868e83c"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTimerRestart.js",
+   "type": "file",
+   "size": 1012,
+   "mode": "0o644",
+   "sha256": "b167c29657f7903d9a624cfe86859d5627a5180b79a0840402ea0a505107b732"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventTimerScriptSet.js",
+   "type": "file",
+   "size": 2733,
+   "mode": "0o644",
+   "sha256": "2dc1697ecf3fe0e971d3bae7a4cf4dba6baeae20e837c3ebf3bf535e953f00a9"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableAddFlags.js",
+   "type": "file",
+   "size": 2220,
+   "mode": "0o644",
+   "sha256": "63c6720147f0866dc004a0e5d50a6cfc45859972d1aabb19e565549f35ae78ef"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableClearFlags.js",
+   "type": "file",
+   "size": 2232,
+   "mode": "0o644",
+   "sha256": "52a97d1d9c77c34a7d26c93f3b3558dbc7c1eaf8a47b5f5ab16953bada561ccc"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableDec.js",
+   "type": "file",
+   "size": 735,
+   "mode": "0o644",
+   "sha256": "72120438282216e751779eb6e8afb95ceaeb842cb0258a970d2f62511281506d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableInc.js",
+   "type": "file",
+   "size": 735,
+   "mode": "0o644",
+   "sha256": "f90787b19d787c5beb58ef7ae870d971b557e14a44b502eb45138f32309546c2"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableMath.js",
+   "type": "file",
+   "size": 5102,
+   "mode": "0o644",
+   "sha256": "adfdc4a0c694305c022a79b947c1d2e0b54f746e956cfa9d73b2647e7869e01b"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableMathEvaluate.js",
+   "type": "file",
+   "size": 1331,
+   "mode": "0o644",
+   "sha256": "8196e415c8c5547a37f891503288aebb7f110e139ae130f70bf051ea2a6b5d1e"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableSetFlags.js",
+   "type": "file",
+   "size": 2224,
+   "mode": "0o644",
+   "sha256": "59bbd46122ec3e046ae4c1b805120d6b165a7c692ea335cd7c3680f73e0f7886"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableSetToFalse.js",
+   "type": "file",
+   "size": 724,
+   "mode": "0o644",
+   "sha256": "d4a83b9c6adaa86d756b748ad32a9f3da94476edeb0a6dc31cf745237b90a484"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableSetToTrue.js",
+   "type": "file",
+   "size": 719,
+   "mode": "0o644",
+   "sha256": "8928fcb2a9edfedcbca0b328b15c03c7143bee269df1f64600e8027e88440095"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariableSetToValue.js",
+   "type": "file",
+   "size": 1544,
+   "mode": "0o644",
+   "sha256": "377e06fb2bbae2f3e7bf438ac4f23d12d89d9479ffc4158e2ed02e024ec05f5d"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventVariablesReset.js",
+   "type": "file",
+   "size": 493,
+   "mode": "0o644",
+   "sha256": "1b25a1d137dea1df9f65f670e17042a6f571e2f705e95de66c236ef11c987888"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventWait.js",
+   "type": "file",
+   "size": 1636,
+   "mode": "0o644",
+   "sha256": "a275190b72fcf592299a4574f1fcb4c39484cc7c5ef7d2ac3cad948675f03b73"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/eventWeaponAttack.js",
+   "type": "file",
+   "size": 1361,
+   "mode": "0o644",
+   "sha256": "9475e25bb94c6ffc121383a295f60fed4a16e1337dd23a64e7042fb8455ba248"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/helpers.js",
+   "type": "file",
+   "size": 2598,
+   "mode": "0o644",
+   "sha256": "eb8ba11c562bafcad617009f03bfe7d34fe8dcf5022c426418cc4cf279a3f2a5"
+  },
+  {
+   "path": "third-party/gb-studio/4.3.2/source/src/lib/events/scriptCommands.js",
+   "type": "file",
+   "size": 7741,
+   "mode": "0o644",
+   "sha256": "789b07608f46eb4f1dda527198d568f15ebaa1df4979e80c7562678748485440"
   }
  ]
 }

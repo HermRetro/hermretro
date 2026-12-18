@@ -7,6 +7,7 @@ import secrets
 import threading
 from dataclasses import dataclass
 
+from ..toolchain import player_runtime
 from .. import game
 from .assets import digest
 from .frame import (
@@ -51,7 +52,7 @@ class Guest:
             "web": web,
             "romPath": self.rom_path,
             "romSha256": self.sha256,
-            "runtimeSha256": game.file_sha256(web / "js" / "binjgb.wasm"),
+            "runtimeSha256": player_runtime.WASM_SHA,
             "sourceRevision": "hermes-guest-" + self.sha256[:16],
             "title": self.title,
         }

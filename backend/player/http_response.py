@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from ..toolchain import player_runtime
 from .. import game
 from .assets import (
     ASSET_VERSION_PARAM,
@@ -22,7 +23,7 @@ from .assets import (
     export_file,
     read_hashed_asset,
 )
-from .frame import SHELL_CONFIG
+from .frame import SHELL_CONFIG, demo_web_dir
 
 MIME = {
     ".html": "text/html; charset=utf-8",
@@ -147,6 +148,9 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
     def _web_file(self, web: Path, rel: str) -> None:
         """``rel`` of the player folder ``web`` (resolved): its scripts and styles under the version the frame page
         gave them, the rest as it is."""
+        if rel == "js/binjgb.wasm" and web == demo_web_dir().resolve():
+            body = player_runtime.runtime()
+            return self._asset(body, MIME[".wasm"]) if body else self._text(404, "Not found.")
         target = export_file(web, rel)
         if target is None:
             return self._text(404, "Not found.")

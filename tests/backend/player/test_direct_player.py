@@ -20,6 +20,9 @@ from tests.support import direct_receipt, isolated_home, make_project, record_bu
 
 class DirectPlayer(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.root = make_project(isolated_home(self).base.resolve(), "Bolt", web=False)
         self.rom = self.root / "build/game.gbc"
         self.receipt = direct_receipt(self.root)
@@ -246,6 +249,9 @@ class DirectPlayer(unittest.TestCase):
 
 class DirectShelf(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.root = make_project(isolated_home(self).base.resolve(), "Shelf", web=True)
         self.entry = record_build(self.root, directPlayer=direct_receipt(self.root))
         self.last = self.entry["lastBuild"]

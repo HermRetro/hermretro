@@ -23,7 +23,7 @@ worker finishes. An owned studio with a missing plugin reports `repair_profile`:
 with the displayed snapshot and session from the installing profile, then read status again. An owned
 profile whose route is unavailable can use the same action to enable the plugin. Repair preserves the
 studio’s provider configuration and its recorded source profile.
-On fresh installations the bundled compiler unpacks into its own stage while GBDK downloads. It waits
+On fresh installations the compiler sources and hash-pinned dependencies assemble in their own stage while GBDK downloads. It waits
 for verified GBDK before copying the SDK without its examples, probing the CLI or promoting it.
 Source builds and existing installations keep their original order. Alongside uv setup, the broker's
 Python minor version can select wheel URLs from `engine/scripts/emulator-wheels.tsv`. These must match

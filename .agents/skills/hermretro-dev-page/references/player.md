@@ -151,7 +151,7 @@ A direct result adds `buildId` and `builtAt` and returns a `direct-<buildId>/ind
 canonical ROM hash, source revision and effective settings. Opening a new frame or fetching its ROM requires the
 current receipt and ROM; captures also require that frame's own generation and build.
 
-`{ "id": "demo" }` or `{}` opens the demo cartridge (`"demo": true` in the result): GB Studio's default browser player bundled in `player/web/` (MIT notices in `player/web/LICENSES/`) with ModRetro's `examples/hello-color/hello-color.gbc` read in place from the engine, served as `rom/hello-color.gbc`. No project is involved; its captures go to `<library dir>/captures/demo` (`captures`/`capture_image` accept `demo` too).
+`{ "id": "demo" }` or `{}` opens the demo cartridge (`"demo": true` in the result): GB Studio's default browser player bundled in `player/web/` (MIT notices in `player/web/LICENSES/`) with verified Binjgb and ModRetro's demo built on demand by GBDK from `examples/hello-color/main.c`, served as `rom/hello-color.gbc`. During setup a request with `preparing: true` may receive `pending: true` until the SDK and runtime are ready. No project is involved; its captures go to `<library dir>/captures/demo` (`captures`/`capture_image` accept `demo` too).
 
 The backend runs one loopback HTTP server (stdlib `ThreadingHTTPServer`, `127.0.0.1`, random port, 32-byte random path token, started lazily in the gateway process, daemon thread). For `/<token>/<id>/…` it serves:
 - `index.html` uses the bundled stock page or the game's export, with these additions:

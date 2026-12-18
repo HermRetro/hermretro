@@ -30,11 +30,11 @@ tag `engine-upstream-1.0.34` holds that release as published.
 | `contract/` | hermretro's record of the engine: its tool contracts and file manifest |
 | `CHANGES.md` | Also part of the record: where the engine came from and how to read hermretro's changes to it |
 | `scripts/` | The launcher, setup and doctor, the emulator worker and the Chromatic CLI runtime, used as they are (the bundle imports some of them) |
-| `examples/` | The templates new games are made from (`starter`, GB Studio; `c`, a game written in C) and the `hello-color` demo ROM |
+| `examples/` | The templates new games are made from (`starter`, GB Studio; `c`, a game written in C) and the `hello-color` demo source |
 | `assets/music/` | The bundled music tracks |
 | `native/capture/` | Release pins for the optional Mac recorder and the Linux helper manifest |
 | `third-party/chromatic-cli/` | The provenance, SBOM and notice of ModRetro's Chromatic CLI, which setup downloads |
-| `third-party/gb-studio/` | `gb-studio-4.3.2.tar.gz`, the GB Studio CLI and GBVM built ahead (`tools/engine/package_compiler.py`): setup unpacks it on Linux and Apple Silicon, after checking its size and digest, unless asked to build from source |
+| `third-party/gb-studio/` | GB Studio CLI and GBVM sources. Setup verifies and stages them with pinned runtime downloads unless asked for a full source build |
 | `licenses/`, `LICENSE`, `THIRD_PARTY_NOTICES.md` | The licence and the notices of everything the engine includes |
 
 ## Modules

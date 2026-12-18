@@ -25,7 +25,7 @@ and Macs with Apple silicon.
 ### On the Model defaults screen
 
 - **Play the demo.** Select **Skip for now**, then open **Emulator** to try *Hello Color*. You can play
-  without an AI model while the tools download.
+  without an AI model once the emulator and GBDK are ready, while the remaining tools download.
 - **Make a game.** Choose an AI model and select **Use for new games**. Once setup finishes, open
   <a href="#studio"><strong>Build</strong></a> to describe your game.
 
@@ -72,7 +72,13 @@ Build offers a repair option.
 HermRetro downloads the tools that turn your project into a playable game. It reuses compatible tools you
 already have. Hermes normally includes the required version of Node.js (22 or later).
 
-Check the download and disk estimates before you start. On Linux x64, the tools typically need a 62–135 MB
+Setup downloads Binjgb and the music template from the official [GB Studio source](https://github.com/chrismaltby/gb-studio),
+the two sound libraries from [GBVM](https://github.com/chrismaltby/gbvm), and QuickJS and hash-wasm from
+the npm registry. HermRetro checks pinned SHA-256 hashes, keeps verified downloads for offline repair and
+loads only the required modules. No npm install or package scripts run. Opening the demo compiles its included
+C source with the installed GBDK in a temporary directory. Local games and builds work offline after setup.
+
+Check the download and disk estimates before you start. On Linux x64, the tools typically need a 64–137 MB
 download and 210–360 MB once installed, depending on how Python is installed and cached.
 
 You can leave the page during setup or start drafting an idea in **Build**. You can send it once HermRetro

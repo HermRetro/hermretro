@@ -9,6 +9,7 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 
+from ..toolchain import player_runtime
 from .. import game
 from ..game import build_output
 from ..system import paths
@@ -98,15 +99,6 @@ def demo_web_dir() -> Path:
     return paths.PLUGIN_ROOT / "player" / "web"
 
 
-def demo_rom() -> Path | None:
-    """The ModRetro example ROM, read in place from the engine (never copied into ``engine/``)."""
-    for root in (paths.ENGINE_ROOT, paths.PREPARED_ENGINE):
-        candidate = root / "examples" / "hello-color" / "hello-color.gbc"
-        if candidate.is_file():
-            return candidate
-    return None
-
-
 def is_demo(identifier) -> bool:
     return identifier == DEMO_ID
 
@@ -140,8 +132,8 @@ def shell_config(relative: str) -> bytes:
 
 
 def _shell_player(web: Path) -> None:
-    if not ((web / "index.html").is_file() and (web / "js" / "binjgb.wasm").is_file()):
-        raise PlayerError("The bundled player is missing from the plugin folder.")
+    if not ((web / "index.html").is_file() and player_runtime.runtime() is not None):
+        raise PlayerError("The emulator is unavailable. Check setup.")
 
 
 def bundled_player() -> Path:
@@ -162,7 +154,7 @@ def shell_build(root: Path) -> dict:
         "rom": Path(root) / found["relative"],
         "romPath": shell_rom_path(found["relative"]),
         "romSha256": found["sha256"],
-        "runtimeSha256": game.file_sha256(web / "js" / "binjgb.wasm"),
+        "runtimeSha256": player_runtime.WASM_SHA,
         "sourceRevision": "hermes-rom-" + found["sha256"][:16],
         "shell": True,
     }
@@ -177,7 +169,7 @@ def direct_build(root: Path, direct: dict) -> dict:
         "rom": root / direct["romPath"],
         "romPath": direct["config"]["rom"],
         "romSha256": direct["romSha256"],
-        "runtimeSha256": game.file_sha256(web / "js" / "binjgb.wasm"),
+        "runtimeSha256": player_runtime.WASM_SHA,
         "sourceRevision": direct["sourceRevision"],
         "direct": direct,
     }
@@ -226,16 +218,15 @@ def game_build(root: Path, direct: dict | None = None, *, previous: dict | None 
 def demo_build() -> dict:
     web = demo_web_dir()
     _shell_player(web)
-    rom = demo_rom()
+    rom = player_runtime.demo()
     if rom is None:
         raise PlayerError("The demo ROM (the engine's hello-color example) is missing.")
-    rom_sha = game.file_sha256(rom)
+    rom_sha = player_runtime.ROM_SHA
     return {
         "web": web,
-        "rom": rom,
         "romPath": DEMO_ROM_PATH,
         "romSha256": rom_sha,
-        "runtimeSha256": game.file_sha256(web / "js" / "binjgb.wasm"),
+        "runtimeSha256": player_runtime.WASM_SHA,
         "sourceRevision": "hermes-demo-" + rom_sha[:16],
     }
 

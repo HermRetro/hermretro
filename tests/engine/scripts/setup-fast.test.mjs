@@ -7,7 +7,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { applySetup } from "../../../engine/scripts/setup.mjs";
-import { copySetupTree, extractArchive, SetupIoError } from "../../../engine/scripts/setup-io.mjs";
+import { copySetupTree, SetupIoError } from "../../../engine/scripts/setup-io.mjs";
 import { prepareNativeImports } from "../../../engine/scripts/setup-python.mjs";
 import {
   wheelReleases,
@@ -27,11 +27,10 @@ async function put(file, data = "fixture") {
   await writeFile(file, data);
 }
 
-// Keep real compiler extraction, setup receipts and promotion. Only the GBDK
-// download and external commands are replaced. The download waits for extraction.
+// Keep real compiler sources, receipts and promotion. GBDK waits for dependency staging.
 for (const outcome of ["success", "failed", "cancelled"]) {
   test(
-    "the bundle unpacks before GBDK finishes and only attaches after verification: " + outcome,
+    "the compiler stages before GBDK finishes and only attaches after verification: " + outcome,
     { timeout: 15000 },
     async (t) => {
       const root = await fixture(t);
@@ -63,19 +62,16 @@ for (const outcome of ["success", "failed", "cancelled"]) {
             if (outcome === "cancelled") controller.abort();
             return { path: "fixture" };
           },
-          async extractArchive(file, directory, context, opts) {
-            if (file === "fixture") {
-              await put(path.join(directory, "gbdk/bin/lcc"));
-              await put(path.join(directory, "gbdk/include/gbdk/version.h"), "#define __GBDK_VERSION 450\n");
-              await put(path.join(directory, "gbdk/examples/demo.c"));
-              await put(path.join(directory, "gbdk/licenses/notice"));
-              return;
-            }
-            try {
-              return await extractArchive(file, directory, context, opts);
-            } finally {
-              unpacked.resolve();
-            }
+          async installDependency(context, target, pin) {
+            await put(path.join(target,pin.path));
+            unpacked.resolve();
+          },
+          async extractArchive(file, directory) {
+            assert.equal(file, "fixture");
+            await put(path.join(directory, "gbdk/bin/lcc"));
+            await put(path.join(directory, "gbdk/include/gbdk/version.h"), "#define __GBDK_VERSION 450\n");
+            await put(path.join(directory, "gbdk/examples/demo.c"));
+            await put(path.join(directory, "gbdk/licenses/notice"));
           },
           async copySetupTree(source, destination, context, options) {
             assert.equal(JSON.parse(await readFile(path.join(root, "receipts/gbdk.json"))).status, "ready");

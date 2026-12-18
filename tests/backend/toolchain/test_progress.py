@@ -27,13 +27,13 @@ class Manifest(unittest.TestCase):
         self.assertEqual(items["gbdk"]["version"], pin("gbdk"))
         self.assertEqual(items["gbstudio"]["version"], pin("cli"))
         self.assertEqual(items["uv"]["version"], pin("uv"))
-        self.assertEqual(items["gbstudio"]["bytes"], 0)
+        self.assertEqual(items["gbstudio"]["bytes"], 1_731_381)
         self.assertEqual(set(items), {"gbdk", "gbstudio", "uv", "emulator"})
         with mock.patch.object(onboarding, "broker_python", return_value=None):
-            self.assertEqual(onboarding.manifest()["bytes"], 135_145_617)
+            self.assertEqual(onboarding.manifest()["bytes"], 136_876_998)
             self.assertEqual(onboarding.manifest()["disk_bytes"], 360_000_000)
         with mock.patch.object(onboarding, "broker_python", return_value="/hermes/bin/python"):
-            self.assertEqual(onboarding.manifest()["bytes"], 62_145_617)
+            self.assertEqual(onboarding.manifest()["bytes"], 63_876_998)
             self.assertEqual(onboarding.manifest()["disk_bytes"], 210_000_000)
         for part in (pin("python"), pin("pyboy"), pin("pillow")):
             self.assertIn(part, items["emulator"]["version"])
@@ -102,7 +102,7 @@ class Progress(unittest.TestCase):
         self.assertEqual(components["cli"]["state"], "running")
         self.assertEqual(answer["current"], "cli")
         total = sum(sizes.values())
-        self.assertEqual(answer["fraction"], round(sizes["gbdk"] / total, 4))
+        self.assertEqual(answer["fraction"], round((sizes["gbdk"] + 1_000_000) / total, 4))
         self.assertEqual(answer["downloaded_bytes"], sizes["gbdk"] + 1_000_000)
 
         write_run(
@@ -113,7 +113,7 @@ class Progress(unittest.TestCase):
                 {"id": "uv", "status": "installing"},
             ],
         )
-        downloaded = sizes["gbdk"] + 1_000_000
+        downloaded = sizes["gbdk"] + sizes["cli"] + 1_000_000
         (self.root / "downloads" / "blob").write_bytes(b"\0" * downloaded)
         answer = onboarding.progress(state, self.root)
         self.assertEqual(answer["downloaded_bytes"], downloaded)

@@ -51,7 +51,11 @@ class FirstRunFixture(StudioFixture):
     def finish_models(self, args):
         return self.rpc({"action": "finish_models", "operation": self.rpc({})["operation"], **args})
 
-    def enable_verification(self):
+    def enable_verification(self, *, player=True):
+        if player:
+            self.enterContext(
+                mock.patch.object(toolchain.player_runtime, "verified", return_value=("vendor", b"verified"))
+            )
         paths.setup_root().mkdir(parents=True, exist_ok=True)
         self.ctx.profile_name = "hermretro"
         self.rpc = first_run.handler(self.ctx, self.doctor, self.ensure)
@@ -198,6 +202,57 @@ class FirstRun(FirstRunFixture):
         paths.setup_root().rename(self.base / "old-tools")
         self.assertEqual(self.rpc({})["state"], "repair")
         self.assertTrue(store.read()["completed"])
+
+    def test_clearing_redundant_download_keeps_verified_studio_ready_without_reading_player(self):
+        import hashlib
+
+        self.finish(create=True)
+        self.enable_verification(player=False)
+        body = b"expected player"
+        digest = hashlib.sha256(body).hexdigest()
+        with mock.patch.object(toolchain.player_runtime, "WASM_SHA", digest):
+            root = paths.setup_root()
+            vendor = root / "toolchain/.local/vendor/gb-studio/appData/wasm/binjgb/binjgb.wasm"
+            cache = root / "downloads" / (digest + "-binjgb.wasm")
+            for file in (vendor, cache):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(body)
+            answer = self.rpc({"action": "verify", "snapshot": self.rpc({})["snapshot"]})
+            self.assertEqual(answer["state"], "ready")
+            cache.unlink()
+            with mock.patch.object(toolchain.player_runtime, "verified", side_effect=AssertionError):
+                self.assertEqual(self.rpc({})["state"], "ready")
+                vendor.unlink()
+                self.assertEqual(self.rpc({})["state"], "repair")
+
+    def test_legacy_app_needs_a_verified_player_before_admission_and_after_cache_loss(self):
+        import hashlib
+
+        self.finish(create=True)
+        self.enable_verification(player=False)
+        verify = {"action": "verify", "snapshot": self.rpc({})["snapshot"]}
+        root = paths.setup_root()
+        app = root / "toolchain/.local/apps/GB Studio.app/Contents/Resources/app"
+        runtime = app / "appData/wasm/binjgb/binjgb.wasm"
+        runtime.parent.mkdir(parents=True)
+        runtime.write_bytes(b"another version")
+        body = b"expected player"
+        digest = hashlib.sha256(body).hexdigest()
+        with mock.patch.object(toolchain.player_runtime, "WASM_SHA", digest):
+            repair = self.rpc(verify)
+            self.assertEqual(repair["state"], "repair")
+            verify["session"] = repair["session"]
+            cache = root / "downloads" / (digest + "-binjgb.wasm")
+            self.assertFalse(cache.exists())
+            cache.parent.mkdir(exist_ok=True)
+            cache.write_bytes(body)
+            self.assertEqual(self.rpc(verify)["state"], "ready")
+            cache.unlink()
+            self.assertEqual(self.rpc({})["state"], "repair")
+            runtime.write_bytes(body)
+            self.assertEqual(self.rpc(verify)["state"], "ready")
+            runtime.unlink()
+            self.assertEqual(self.rpc({})["state"], "repair")
 
     def test_legacy_installs_require_probe_and_a_replacement_profile_is_detected(self):
         self.finish(create=True)
