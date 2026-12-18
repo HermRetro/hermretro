@@ -189,6 +189,24 @@ class Rule9(unittest.TestCase):
     def check(self, *, overrides=(), imports=(), attributes=()):
         return scan.check_surfaces({"overrides": overrides, "imports": imports, "attributes": attributes})
 
+    def test_public_alternatives_in_other_modules_or_with_new_names_are_only_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "hermes_cli/data/plugin_api.json"
+            path.parent.mkdir(parents=True)
+            exports = [
+                "hermes_cli.config_effective:load_root_config",
+                "hermes_cli.gateway_client:connect_gateway",
+                "hermes_cli.profiles:create_staged",
+                "sdk:should_use_native_vision_fast_path",
+                "sdk:unrelated",
+            ]
+            path.write_text(json.dumps({"groups": [{"entries": exports}]}))
+            notice = scan.public_candidates(root, ["hermes_cli.gateway_client.connect_gateway"])
+            self.assertEqual(notice, ". Review possible public replacements: " + ", ".join(exports[2:4]))
+            path.write_text("invalid")
+            self.assertIn("unavailable", scan.public_candidates(root, []))
+
     def test_core_rebinding_always_fails(self):
         with self.assertRaisesRegex(AssertionError, "core override: .*backend/hermes/api.py:10"):
             self.check(overrides=["method (backend/hermes/api.py:10)"])

@@ -34,8 +34,9 @@ Remove its inventory entry when the dependency goes away or both versions expose
 can stop reporting a site while the minimum version still reports it.
 
 The scan asks Hermes's own classifier about each reviewed import, including module moves known to Hermes.
-A public match or an unavailable comparison produces an advisory in the scan summary. Neither can waive
-a finding. Check the public API guide for differently named alternatives. Before switching, run the isolated
+It also checks the published registry for new exports in the same modules or matching names elsewhere.
+Review these candidates before recording unrelated neighbors in `_REVIEWED_EXPORTS`. Neither a match nor
+an unavailable comparison can waive a finding. Check the guide for alternatives that change both names. Before switching, run the isolated
 studio check and the relevant failure tests on both versions. Confirm the same ownership, behavior and
 latency. Keep the current adapter until the replacement passes.
 
@@ -49,11 +50,11 @@ The integration checks account for 13 more imports and one attribute in a separa
 | Studio creation | `_bootstrap_profile_dir`, `finish_profile_layout`, `NO_BUNDLED_SKILLS_MARKER` and `seed_profile_skills` prepare a private directory without copying credentials or a model. Failure to prepare the profile or verify its skill policy and settings stops publication. Desktop profile creation publishes the named profile too early for this sequence. CLI creation can target a gateway and start default plugin installation. Recheck isolation and time the complete operation before switching. |
 | Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. If delivery fails the gateway discovers the studio on its periodic rescan. A replacement must work after atomic publication. |
 | Settings | `managed_scope` checks administrator policy. `write_config_keys` groups initial defaults and accepts a single owned change. Preserve comments, deletion with `None` and reset with `{}`. Staged setup uses the CLI for managed defaults or missing writer support and verifies the result before publication. A live write failure never triggers a second writer. A replacement must target a specific profile. |
-| Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. Without confirmation, leave the conversation available for retry. |
+| Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. A tool listing can be transient during activation. Require an explicit readiness signal or leave the conversation available for retry. |
 | Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
-| Vision | `_should_use_native_vision_fast_path` checks whether the active route accepts tool images. Otherwise the files stay available without inline images. |
+| Vision | `_should_use_native_vision_fast_path` checks whether the active route accepts tool images. A configured model name cannot establish support on the active route. Without a positive result, builds continue and screenshots remain on disk. |
 | Benchmark routing | `load_user_config_effective`, `get_fallback_chain` and `normalize_provider` identify the studio's actual fallback providers. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
-| Benchmark transport | `connect_gateway` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. Only documented pre-commit refusals establish that nothing was written. Reconcile other failures using the original admission identity. |
+| Benchmark transport | `connect_gateway` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. A page session cannot own a background turn. Only documented pre-commit refusals establish that nothing was written. Reconcile other failures using the original admission identity. |
 
 ### Public profile lookup
 

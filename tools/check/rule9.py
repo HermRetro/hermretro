@@ -6,7 +6,9 @@ Hermes decides which imports are private. A newly public name can drop out on ne
 
 from __future__ import annotations
 
+import json
 from collections import Counter
+from pathlib import Path
 
 RUNTIME = {
     "backend/hermes/api.py": (
@@ -67,6 +69,37 @@ def reviewed_imports() -> dict[str, tuple[str, str]]:
     names = {name for sites in (RUNTIME | TOOLING | INTEGRATION).values() for name in sites}
     modules = {"hermes_cli.gateway_client", "hermes_yaml"}
     return {name: (name, "") if name in modules else tuple(name.rsplit(".", 1)) for name in sorted(names)}
+
+
+# Public neighbors already reviewed. None covers the corresponding private operation.
+_REVIEWED_EXPORTS = {
+    "hermes_cli.config_effective:load_root_config",
+    "hermes_cli.config_effective:RootConfigUnavailable",
+    "hermes_cli.plugin_rpc:PluginClientRequestError",
+    "hermes_cli.plugins:PluginContext",
+    "hermes_yaml:safe_load",
+    "hermes_yaml:safe_dump",
+}
+
+
+def public_candidates(source: Path, promoted: list[str]) -> str:
+    """Flag nearby exports for human review, without assuming they have compatible semantics."""
+    imports = reviewed_imports()
+    modules = {module for module, name in imports.values()}
+    symbols = {name.lstrip("_") for module, name in imports.values() if name}
+    try:
+        registry = json.loads((source / "hermes_cli/data/plugin_api.json").read_text(encoding="utf-8-sig"))
+        exports = {entry for group in registry["groups"] for entry in group["entries"]}
+        possible = []
+        for entry in sorted(exports - _REVIEWED_EXPORTS):
+            module, _, name = entry.partition(":")
+            if entry.replace(":", ".") in promoted:
+                continue
+            if module in modules or name in symbols:
+                possible.append(entry)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ". Public replacement search unavailable on this host"
+    return ". Review possible public replacements: " + ", ".join(possible) if possible else ""
 
 
 def check_surfaces(report: dict) -> str:

@@ -1,6 +1,7 @@
 import base64
 import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from backend.hermes import chat_state, host, results
@@ -139,6 +140,14 @@ class ChatState(unittest.TestCase):
         chat_state.compacted(session_id="s1", kind="summarize")
         text = self.note("emulator_close", response=answered({"code": "BUSY"}, error=True))
         self.assertIn("Emulator: frame 5620", text)
+
+    def test_missing_vision_support_preserves_the_build_and_saved_frame(self):
+        response = answered({"success": True}, content=[{"type": "image", "mimeType": "image/png", "data": PNG}])
+        with mock.patch.dict("sys.modules", {"tools.vision_tools": None}):
+            payload = json.loads(host._deliver(response, "chromatic_rom_build"))
+        self.assertTrue(payload["structuredContent"]["success"])
+        saved = Path(payload["images"][0]["file"].removeprefix("MEDIA:"))
+        self.assertEqual(saved.read_bytes(), base64.b64decode(PNG))
 
     def test_the_handler_leads_a_result_with_images_with_the_note(self):
         self.played()

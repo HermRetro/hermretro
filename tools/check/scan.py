@@ -10,7 +10,7 @@ from pathlib import Path
 
 from check.common import ROOT, Skip, shipped_files, short_tmp, tail
 from check.credentials import probe_sources, verify_probes
-from check.rule9 import check_surfaces, reviewed_imports
+from check.rule9 import check_surfaces, public_candidates, reviewed_imports
 
 SCAN = """
 import json, sys
@@ -156,6 +156,7 @@ def check_scan(args) -> str:
     catalog = (
         ", Marketplace self-updater check passed, payload check passed, Desktop SDK check passed, "
         + check_surfaces(report["surfaces"])
+        + public_candidates(source, report["surfaces"].get("public", []))
         if sys.platform == "linux"
         else ""
     )
