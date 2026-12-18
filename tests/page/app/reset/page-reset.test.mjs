@@ -208,11 +208,11 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     return step(route, method, params)
   }
   await confirm()
-  check('the app switching profile partway moves nothing: every call keeps its own route, the update too', () => {
-    assert.deepEqual(log, ['stop', 'history', 'logs', 'chats', 'settings', 'toolchain', 'update:update'])
+  check('switching profile keeps reset on its original routes and prevents a new update', () => {
+    assert.deepEqual(log, ['stop', 'history', 'logs', 'chats', 'settings', 'toolchain'])
     assert.ok(scenario.calls.some(call => call[0] === 'requestProfile' && call[1] === 'default' && call[2] === 'plugins.manage'))
     assert.ok(!scenario.calls.some(call => call[0] === 'request' && call[1] === 'plugins.manage'), 'never through the app\'s own connection')
-    assert.match(said(), /hermretro is reset/)
+    assert.match(said(), /The active Hermes profile changed/)
   })
   scenario.requestProfileHook = step
   await click('Restart gateway', dialog()); await settle()
