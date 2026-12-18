@@ -6,7 +6,9 @@ The shared studio profile supplies the voice. `workflow.py` holds universal rule
 scope, active review and approved choices from the library. A benchmark gets the same engine rules from
 `backend/benchmark/driver.py`. The skills under `skills/` own procedures. Use `game-design` for gameplay,
 `game-planning` for reviews and documents, `rom-debugging` for playtests and `game-delivery` for the card,
-presentation and report. Successful builds return evidence and player state. Failures still give recovery steps.
+presentation and report. Successful builds return evidence and player state. Failures still give recovery steps. A lost broker reply or an unknown dispatch state returns
+`OUTCOME_UNKNOWN` with `dispatched: null`. Only a confirmed refusal or failure before dispatch can report
+`dispatched: false`. Check an interrupted hardware operation using its original request ID.
 
 ## What it adds
 
