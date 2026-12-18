@@ -33,6 +33,7 @@ await runScenarios([
         if (method === 'plugin.hermretro.status') return { ...scenario.byMethod['plugin.hermretro.status'](), profile: { is_studio: true } }
         if (method === 'plugin.hermretro.reset_plan') return { ok: true, parts }
         if (method === 'plugin.hermretro.reset') { log.push(params.part); if (params.part === 'stop') stops.push(params.parts); return { ok: true, removed_bytes: 1e6 } }
+        if (method === 'plugin.hermretro.install') return { ok: true, install: { state: 'idle' } }
         if (method === 'session.active_list') return { sessions: [] }
         if (method === 'plugins.manage') { log.push(`studio:${params.action}`); return { ok: true, gateway_reloaded: true } }
         throw new Error(`unexpected ${method}`)
