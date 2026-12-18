@@ -3,7 +3,7 @@ import { host } from '#sdk'
 import { STUDIO_PROFILE } from '#core/ids.js'
 import { forgetDeletedStudio, routingVisit } from '#core/routing.js'
 import { RPC_RESET } from '#core/rpc.js'
-import { busyChats, busySentence, requestOn, runUpdate, UPDATE_MARKER, UPDATE_PENDING } from '#areas/update/index.js'
+import { busyChats, busySentence, requestOn, runUpdate, saveActivation, UPDATE_PENDING } from '#areas/update/index.js'
 import { remember, stored } from '#shared/storage.js'
 
 export const RESET_PARTS = [
@@ -136,7 +136,7 @@ function sameInstall(pending, install) {
   return !pending.profile || (pending.profile === install.profile && pending.connectionId === connectionOf(install))
 }
 
-export async function runReset({ ctx, choices, here, ambient, target, studio, install, version, parts, onStep = () => {} }) {
+export async function runReset({ ctx, choices, here, ambient, target, studio, install, root, version, parts, onStep = () => {} }) {
   const owner = routingVisit()
   const steps = resetSteps(choices)
   const gone = new Set()
@@ -194,7 +194,7 @@ export async function runReset({ ctx, choices, here, ambient, target, studio, in
         remember(ctx, RESET_MARKER, summary)
         summary.update = await runUpdate({
           install,
-          pending, version,
+          pending, version, root, owner: profileGone ? routingVisit() : owner,
           studio: profileGone ? null : studio,
           busy: () => busyChats(profileGone ? null : studio),
           // The stop step was refused while the toolchain installed, and the update lock (held from the start of the
@@ -203,8 +203,8 @@ export async function runReset({ ctx, choices, here, ambient, target, studio, in
           mark,
           refused: () => remember(ctx, UPDATE_PENDING, null),
           remember: marker => {
-            remember(ctx, UPDATE_PENDING, null)
-            remember(ctx, UPDATE_MARKER, { ...marker, from: version, profile: install.profile, connectionId: here })
+            const scope = { profile: install.profile, connectionId: here }
+            if (saveActivation(ctx, scope, { ...marker, root, from: version })) remember(ctx, UPDATE_PENDING, null)
             remember(ctx, RESET_MARKER, { ...summary, update: { kind: 'updated', restart: marker.restart } })
           }
         })

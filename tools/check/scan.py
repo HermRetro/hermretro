@@ -22,6 +22,10 @@ if sys.platform == "linux":
     from catalog_validate_pinned_entries import EntryRejected, _check_self_updater
     sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
     from scan_plugin_payloads import scan as scan_payloads
+    from hermes_cli.plugin_validate_desktop import desktop_surface_hits, desktop_review_findings
+    desktop = desktop_surface_hits(sys.argv[2]) + desktop_surface_hits(sys.argv[2], desktop_review_findings)
+    if desktop:
+        sys.exit("Marketplace Desktop SDK check failed: " + ", ".join(desktop))
     problems = scan_payloads(Path(sys.argv[2]))
     if problems:
         sys.exit("Marketplace payload check failed: " + ", ".join(problems))
@@ -101,6 +105,10 @@ def check_scan(args) -> str:
             shutil.copy2(ROOT / name, destination, follow_symlinks=False)
         result = run_scan(source, target)
     if result.returncode:
+        if "Marketplace Desktop SDK check failed" in result.stderr:
+            raise AssertionError(
+                tail(result.stderr) + "\nFIX: use public SDK calls and plugin-owned selectors (catalog rule 8)"
+            )
         if "Marketplace payload check failed" in result.stderr:
             raise AssertionError(
                 tail(result.stderr)
@@ -122,5 +130,9 @@ def check_scan(args) -> str:
             + '\nFIX: reword or remove those lines (see rule 3 in AGENTS.md#rules-that-protect-users); medium findings are fine'
         )
     verify_probes(report["probes"])
-    catalog = ", Marketplace self-updater check passed, payload check passed" if sys.platform == "linux" else ""
+    catalog = (
+        ", Marketplace self-updater check passed, payload check passed, Desktop SDK check passed"
+        if sys.platform == "linux"
+        else ""
+    )
     return f"safe ({report['findings']} minor notes, credential probes passed{catalog})"

@@ -36,13 +36,20 @@ export async function checkOffer(install, version, expected, pending) {
   if (!row) throw new Error('Hermes could not confirm the installed plugin.')
   const offer = offerFor(row, version)
   if (pending) {
-    if (pending.confirmed || isNewer(row.version, pending.from ?? version) || (row.installed_sha && row.installed_sha === pending.offer?.revision)) {
+    const revision = pending.sha ?? pending.offer?.revision
+    const source = row.catalog_name ? 'catalog/' + row.catalog_name : 'git'
+    if ((pending.offer?.source && pending.offer.source !== source) || (row.pinned_sha && !row.catalog_name) ||
+      (revision && row.installed_sha && revision !== row.installed_sha)) {
+      throw new Error('The HermRetro installation changed. Check Hermes Market before continuing.')
+    }
+    if (pending.confirmed || (row.installed_sha && row.installed_sha === revision) ||
+      (!revision && isNewer(row.version, pending.from ?? version))) {
       return { reload: true, restart: pending.restart }
     }
     // Older pages saved neither source nor version. Without evidence of a newer installed
     // copy, retire that request and let the user review any live offer from scratch.
     if (!pending.offer && !pending.from) return { changed: row }
-    if (!sameOffer(pending.offer, offer)) throw new Error('Check the installation in Hermes Market before continuing.')
+    throw new Error('Hermes could not confirm the earlier installation. Check Hermes Market before continuing.')
   }
   if (expected && !sameOffer(expected, offer)) return { changed: row }
   return { offer }

@@ -1,18 +1,34 @@
 import { useEffect, useRef, useState } from '#sdk'
 import { remember, stored } from '#shared/storage.js'
+import { routingVisit } from '#core/routing.js'
 import { UPDATE_MARKER, UPDATE_PENDING } from './flow.js'
 import { isNewer, stable } from './versions.js'
-
-const MARKER_FRESH_MS = 15 * 60_000
+import { PAGE_BUILD, verifyActivation } from './activation.js'
 
 export function belongs(marker, scope) {
   return !marker?.profile || (marker.profile === scope.profile && marker.connectionId === scope.connectionId)
 }
 
-// Wait for status before consulting storage. A cold start has no previous version to announce.
-// A completed in-page update already has its own message, even when the profile was reloaded.
-export function useNotices({ ctx, scope, studioOwnsInstall, version, stale, settled, resolving, state, setState, offer, latest }) {
-  const key = JSON.stringify([scope.connectionId, scope.profile])
+const scopeKey = scope => JSON.stringify([scope.connectionId, scope.profile])
+
+export function saveActivation(ctx, scope, marker) {
+  return remember(ctx, UPDATE_MARKER + scopeKey(scope), marker ? { ...marker, ...scope } : null)
+}
+
+function receipt(ctx, scope) {
+  const current = stored(ctx, UPDATE_MARKER + scopeKey(scope))
+  if (current) return current
+  const legacy = stored(ctx, UPDATE_MARKER)
+  if (!legacy || !belongs(legacy, scope)) return null
+  // Older pages wrote a temporary announcement before asking Desktop to reload.
+  if (Date.now() - Number(legacy.at ?? 0) > 15 * 60_000 && !legacy.restart && !legacy.sha) return null
+  if (saveActivation(ctx, scope, legacy)) remember(ctx, UPDATE_MARKER, null)
+  return legacy
+}
+
+export function useNotices({ ctx, scope, studioExists, status, version, stale, settled, resolving, state, setState, offer, latest }) {
+  const key = scopeKey(scope)
+  const visit = routingVisit()
   const initialized = useRef(null)
   const [manual, setManual] = useState(null)
   const [dismissed, setDismissed] = useState(null)
@@ -20,43 +36,66 @@ export function useNotices({ ctx, scope, studioOwnsInstall, version, stale, sett
   const putAway = Boolean(offer && (seen?.target === offer.revision || (latest && seen?.version === latest)))
   const notice = JSON.stringify([key, offer?.source, offer?.revision])
   const idle = state.phase === 'idle' && !state.queued
-  const initializedHere = initialized.current?.key === key
-  // If the gateway failed to reload, keep its recovery details accessible on this connection.
+  const initializedHere = initialized.current?.key === key && initialized.current.visit === visit
   const recovery = !scope.profile && initialized.current?.connectionId === scope.connectionId && state.phase === 'partial'
   const open = idle ? Boolean(offer && (manual === notice || (!resolving && !putAway))) : manual === key
+  const build = status?.desktop_build
 
   useEffect(() => {
     if (!settled) return
     const previous = stored(ctx, 'updateVersion' + key)
-    const first = initialized.current?.key !== key
-    initialized.current = { key, connectionId: scope.connectionId }
-    if (!stale && stable(version) && (!stable(previous) || isNewer(version, previous))) remember(ctx, 'updateVersion' + key, version)
+    const first = !initializedHere
+    initialized.current = { key, visit, connectionId: scope.connectionId }
+    if (!first && !idle) return
     if (first) {
-      const marker = stored(ctx, UPDATE_MARKER)
+      setManual(null)
       const pending = stored(ctx, UPDATE_PENDING)
-      if (marker && belongs(marker, scope)) {
-        remember(ctx, UPDATE_MARKER, null)
-        if (Date.now() - Number(marker.at ?? 0) < MARKER_FRESH_MS) {
-          // The installing gateway may still require a restart after the studio reloaded.
-          const restart = marker.restart && !(studioOwnsInstall && !stale && isNewer(version, marker.from))
-          setState({ phase: restart ? 'restart' : 'done', step: 0, announce: restart, restartFor: 'hermes', from: marker.from, external: marker.external })
-          setManual(restart ? null : key)
-          return
-        }
-      }
       if (pending && belongs(pending, scope)) {
         setState({ phase: 'partial', step: 0, error: pending.error ?? null })
-        setManual(null)
         return
       }
       setState({ phase: 'idle', step: 0 })
-      setManual(null)
     }
-    if (!stale && (first || idle) && isNewer(version, previous)) {
-      setState({ phase: 'done', step: 0, from: previous, external: true })
+    let marker = receipt(ctx, scope)
+    if (!marker && !stale && (isNewer(version, previous) || (build && build !== PAGE_BUILD))) {
+      marker = { result: 'updated', from: previous, external: true, at: Date.now(), root: status.plugin.root }
+      saveActivation(ctx, scope, marker)
+    }
+    if (marker) {
+      setState({ phase: 'verify', step: 2, marker })
+    } else if (!stale && stable(version) && !stable(previous)) {
+      remember(ctx, 'updateVersion' + key, version)
+    }
+  }, [key, visit, version, build, stale, settled])
+
+  // Verification is read-only. A pending receipt outlives this component, including a quit or a lost restart reply.
+  useEffect(() => {
+    if (state.phase !== 'verify' || !initializedHere) return
+    const owner = routingVisit()
+    const marker = state.marker
+    let active = true
+    const finish = result => {
+      if (!active || owner !== routingVisit()) return
+      const current = stored(ctx, UPDATE_MARKER + key)
+      if (current && current.at !== marker.at) return
+      const common = { step: 2, from: marker.from, external: marker.external }
+      if (!result.version) {
+        const next = { ...marker, restart: result.restartFor === 'hermes' || marker.restart }
+        if (result.gateway) Object.assign(next, { gateway: result.gateway, processes: result.processes })
+        saveActivation(ctx, scope, next)
+        setState({ ...common, ...result, phase: 'restart', marker: next })
+        return
+      }
+      if (!remember(ctx, 'updateVersion' + key, result.version) || !saveActivation(ctx, scope, null)) {
+        setState({ ...common, phase: 'restart', restartFor: 'manager', marker })
+        return
+      }
+      setState({ ...common, phase: 'done', activated: result.version })
       setManual(key)
     }
-  }, [key, version, stale, settled, studioOwnsInstall])
+    void verifyActivation(scope, marker, studioExists).then(finish, () => finish({ restartFor: 'manager' }))
+    return () => { active = false }
+  }, [key, state.phase, state.marker, initializedHere])
 
   const later = () => {
     if (offer) {

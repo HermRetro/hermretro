@@ -1,5 +1,6 @@
+export { saveActivation } from './notices.js'
 export { UpdateChip } from './chip.js'
-export { busyChats, busySentence, refreshDesktopHalf, requestOn, runReload, runUpdate, UPDATE_MARKER, UPDATE_PENDING } from './flow.js'
+export { busyChats, busySentence, requestOn, runReload, runUpdate, UPDATE_MARKER, UPDATE_PENDING } from './flow.js'
 export { isUpdating, setUpdating, UPDATING_MESSAGE, useUpdating } from './lock.js'
 export { UpdateDialog } from './update-dialog.js'
 export { UPDATE_CSS } from './update.css.js'

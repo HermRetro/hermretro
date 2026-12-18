@@ -52,6 +52,16 @@ class ScannerPython(unittest.TestCase):
             ("tools/plugin_guard.py", GUARD),
             ("scripts/scan_plugin_payloads.py", "def scan(root): return []"),
             ("scripts/ci/catalog_validate_pinned_entries.py", CATALOG),
+            (
+                "hermes_cli/plugin_validate_desktop.py",
+                """
+from pathlib import Path
+def desktop_review_findings():
+    pass
+def desktop_surface_hits(root, findings=None):
+    return ["private markup"] if findings and (Path(root) / "private.js").exists() else []
+""",
+            ),
             ("pm/environments.py", ENVIRONMENTS),
             # Starting Hermes can repair or update the install: the scan never does.
             ("hermes_bootstrap.py", "raise SystemExit('the scan started Hermes')\n"),
@@ -80,6 +90,14 @@ class ScannerPython(unittest.TestCase):
         done = scan.run_scan(self.source, self.target)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("Marketplace self-updater check failed: updater.mjs", done.stderr)
+
+    @unittest.skipUnless(sys.platform == "linux", "Hermes catalog CI requires GNU grep and xargs")
+    def test_desktop_review_warnings_block_a_regression(self):
+        (self.source / "recorded").write_text(str(self.environment()), encoding="utf-8")
+        (self.target / "private.js").touch()
+        done = scan.run_scan(self.source, self.target)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("Marketplace Desktop SDK check failed: private markup", done.stderr)
 
     def test_an_installed_hermes_is_scanned_in_its_recorded_environment(self):
         environment = self.environment()

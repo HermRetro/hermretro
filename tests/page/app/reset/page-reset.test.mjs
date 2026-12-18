@@ -126,14 +126,14 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     assert.match(said(), /Version1\.2\.3, up to date/)
   })
   scenario.restartAnswer = false
-  await click('Reload & restart gateway', dialog()); await settle()
+  await click('Restart gateway', dialog()); await settle()
   check('a restart the user says no to keeps the done screen and its summary', () => {
     assert.ok(scenario.calls.some(call => call[0] === 'restartGateway'))
     assert.match(said(), /hermretro is reset/)
     assert.equal(typeof scenario.storage.resetDone, 'object'); assert.ok(scenario.storage.resetDone)
   })
   scenario.restartAnswer = true
-  await click('Reload & restart gateway', dialog()); await settle()
+  await click('Restart gateway', dialog()); await settle()
   check('a restart that goes ahead forgets the summary', () => { assert.equal(scenario.storage.resetDone ?? null, null) })
   await click('Close', dialog())
 
@@ -215,7 +215,7 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     assert.match(said(), /hermretro is reset/)
   })
   scenario.requestProfileHook = step
-  await click('Reload & restart gateway', dialog()); await settle()
+  await click('Restart gateway', dialog()); await settle()
   check('the restart is refused once the app is on another profile than the reset ran on', () => {
     assert.equal(scenario.calls.filter(call => call[0] === 'restartGateway').length, restarts)
   })
@@ -354,8 +354,8 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     assert.equal(formerGames, null)
   })
   scenario.restartAnswer = false
-  await click('Reload & restart gateway', dialog()); await settle()
-  check('and Reload & restart gateway still restarts it there', () => {
+  await click('Restart gateway', dialog()); await settle()
+  check('and Restart gateway still restarts it there', () => {
     assert.equal(scenario.calls.filter(call => call[0] === 'restartGateway').length, before + 1)
   })
   await click('Close', dialog())

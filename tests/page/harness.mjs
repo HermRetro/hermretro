@@ -136,6 +136,7 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   const mountedRoots = new Set()
   let framesAnswer = false
   const ctx = {
+    runAction: action => { scenario.calls.push(['runAction', action]); return { ok: true } },
     registerMany: list => registrations.push(...list),
     registerSettingsPage: entry => settingsPages.push(entry),
     onDispose: fn => { if (typeof fn === 'function') disposers.push(fn) },

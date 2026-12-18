@@ -1,12 +1,12 @@
 // Hermes's update, then what Hermes does not do by itself: reload the plugin in the hermretro profile (Hermes reloads
-// only the profile that ran the update), refresh that profile's settings, and refresh this page.
+// only the profile that ran the update), refresh that profile's settings, then verify activation.
 import { host } from '#sdk'
 import { ID, STUDIO_PROFILE } from '#core/ids.js'
 import { requestRoute, routeProfile, routingVisit, studioTarget } from '#core/routing.js'
 import { checkOffer } from './offer.js'
-import { RPC_STUDIO_PROFILE } from '#core/rpc.js'
+import { RPC_STATUS, RPC_STUDIO_PROFILE } from '#core/rpc.js'
 
-export const UPDATE_STEPS = ['Downloading and checking the new version', 'Loading it into the hermretro profile', 'Refreshing this page']
+export const UPDATE_STEPS = ['Downloading and checking the new version', 'Loading it into the hermretro profile', 'Checking activation']
 // Remembered across the page's own reload (the last step), so the new page can say how it went.
 export const UPDATE_MARKER = 'update'
 // The in-flight request, then the confirmed install. A lost reply needs verification before resuming.
@@ -41,7 +41,7 @@ export async function studioReloadTarget(exists = false) {
   const owner = routingVisit()
   const known = studioTarget()
 
-  if (known) {
+  if (known?.route?.connectionId === (owner.connectionId ?? 'local') && routeProfile(known.route) === STUDIO_PROFILE) {
     return { route: known.route, profile: STUDIO_PROFILE, owner }
   }
 
@@ -57,6 +57,7 @@ export async function studioReloadTarget(exists = false) {
   const route = routes.find(candidate => routeProfile(candidate) === STUDIO_PROFILE &&
     (candidate.connectionId ?? 'local') === (owner.connectionId ?? 'local'))
 
+  if (owner !== routingVisit()) throw new Error('The active Hermes profile changed.')
   if (route) {
     return { route, profile: STUDIO_PROFILE, owner }
   }
@@ -91,27 +92,14 @@ export function busySentence(chats, verb = 'update') {
     : `Games are being built in ${chats.length} chats (${names}${chats.length > 2 ? '…' : ''}). You can ${verb} when they finish.`
 }
 
-/** The page's copy of itself is refreshed only by the app: the same call Hermes Market > Plugins makes after an
- *  update. Not part of the plugin SDK, so it is used only when the app has it; false when it does not. */
-export async function refreshDesktopHalf() {
-  const reconcile = globalThis.window?.hermesDesktop?.reconcileDesktopPlugins
-
-  if (typeof reconcile !== 'function') {
-    return false
-  }
-
-  try {
-    await reconcile()
-
-    return true
-  } catch {
-    return false
-  }
+function activationProblem(answer) {
+  return Boolean(answer.restart_required || answer.gateway_reloaded === false ||
+    answer.activation?.load_error || answer.activation?.missing_dependencies?.length)
 }
 
 /** Hermes reloaded only the profile that ran the update: turning the plugin off and on loads the new code here too. */
 async function reloadStudio(studio) {
-  if (studio.owner && studio.owner !== routingVisit()) return false
+  if (studio.owner && studio.owner !== routingVisit()) throw new Error('The active Hermes profile changed.')
   let route = studio.route
   if (!route?.connectionId) {
     const owner = studio.owner
@@ -135,31 +123,10 @@ async function reloadStudio(studio) {
     throw new Error('hermretro could not be switched back on in the hermretro profile.')
   }
 
-  return Boolean(answer.gateway_reloaded) && !answer.restart_required
+  return !activationProblem(answer)
 }
 
 export async function loadIntoStudio({ install, studio, busy, confirmInstallIdle, onWaiting = () => {}, waitMs = 2_000, checkTries = 5 }) {
-  if (install && studio.profile === STUDIO_PROFILE && install.profile !== STUDIO_PROFILE) {
-    // Settings the new version ships for the hermretro profile (its SOUL, toolsets). Not done is not finished.
-    const installError = await confirmInstallIdle()
-
-    if (installError) {
-      return { ok: false, error: installError }
-    }
-
-    let finished
-
-    try {
-      finished = await requestOn(install, RPC_STUDIO_PROFILE, {}, 240_000)
-    } catch (error) {
-      finished = { ok: false, error: String(error?.message ?? error) }
-    }
-
-    if (!finished?.ok) {
-      return { ok: false, error: `the hermretro profile's settings were not updated (${finished?.error ?? 'no answer'})` }
-    }
-  }
-
   // A turn started meanwhile finishes on the code it started with, then the profile reloads. Only a successful answer
   // with nothing building allows the reload: a failed check is never read as "idle".
   for (let failures = 0; ; ) {
@@ -191,6 +158,35 @@ export async function loadIntoStudio({ install, studio, busy, confirmInstallIdle
 
   onWaiting(null)
 
+  if (install && studio.profile === STUDIO_PROFILE && install.profile !== STUDIO_PROFILE) {
+    // Settings the new version ships for the hermretro profile (its SOUL, toolsets). Not done is not finished.
+    const installError = await confirmInstallIdle()
+
+    if (installError) {
+      return { ok: false, error: installError }
+    }
+
+    if (studio.owner && studio.owner !== routingVisit()) return { ok: false, error: 'The active Hermes profile changed.' }
+    let finished
+
+    try {
+      finished = await requestOn(install, RPC_STUDIO_PROFILE, {}, 240_000)
+    } catch (error) {
+      finished = { ok: false, error: String(error?.message ?? error) }
+    }
+
+    if (!finished?.ok) {
+      return { ok: false, error: `the hermretro profile's settings were not updated (${finished?.error ?? 'no answer'})` }
+    }
+
+    try {
+      const active = await busy()
+      if (active.length) return { ok: false, error: busySentence(active, 'reload') }
+    } catch (error) {
+      return { ok: false, error: String(error.message ?? error) }
+    }
+  }
+
   const installError = await confirmInstallIdle()
 
   if (installError) {
@@ -204,12 +200,24 @@ export async function loadIntoStudio({ install, studio, busy, confirmInstallIdle
   }
 }
 
+// The studio may own a different installation. Never toggle it to activate this one.
+export async function checkInstallation(install, studio, root) {
+  const targets = studio && studio.profile !== install.profile ? [install, studio] : [install]
+  await Promise.all(targets.map(async target => {
+    const status = await requestOn(target, RPC_STATUS, { sync: false, activation_only: true }, 15_000)
+    if (!status?.ok || status.plugin?.root !== root || status.plugin.installed_in?.profile !== install.profile) {
+      throw new Error('Check the HermRetro installation for each profile in Hermes Market.')
+    }
+  }))
+}
+
 export async function runUpdate({
   install,
   studio,
   options = {},
   version,
   expected,
+  root,
   owner,
   pending,
   busy = async () => [],
@@ -224,7 +232,11 @@ export async function runUpdate({
 }) {
   let checked
   try {
+    if (pending?.root && pending.root !== root) throw new Error('The HermRetro installation changed.')
     checked = await checkOffer(install, version, expected, pending)
+    if (root && !checked.changed && (checked.offer || checked.reload)) {
+      await checkInstallation(install, studio, root)
+    }
   } catch (error) {
     return { kind: pending ? 'partial' : 'failed', error: String(error.message ?? error) }
   }
@@ -261,7 +273,7 @@ export async function runUpdate({
   if (checked.reload) {
     result = { ok: true, restart_required: checked.restart }
   } else {
-    mark({ offer: checked.offer, from: version })
+    if (mark({ root, offer: checked.offer, from: version }) === false) return { kind: 'failed', error: 'Could not save update progress.' }
 
     const refuse = outcome => {
       if (!pending) {
@@ -317,10 +329,14 @@ export async function runUpdate({
       return refuse({ kind: 'current' })
     }
 
-    mark({ offer: checked.offer, from: version, confirmed: true, restart: Boolean(result.restart_required) })
+    if (mark({ root, offer: checked.offer, from: version, confirmed: true, restart: activationProblem(result), sha: result.sha }) === false) {
+      return { kind: 'partial', error: 'Could not save update progress.' }
+    }
   }
 
-  let restart = Boolean(result.restart_required)
+  if (owner && owner !== routingVisit()) return { kind: 'partial', error: 'The active Hermes profile changed.' }
+  const restartInstall = checked.reload ? checked.restart : activationProblem(result)
+  const gateways = restartInstall ? [install.profile] : []
 
   onStep(1)
 
@@ -331,13 +347,16 @@ export async function runUpdate({
       return { kind: 'partial', error: loaded.error }
     }
 
-    restart = !loaded.reloaded || restart
+    if (!loaded.reloaded) gateways.push(studio.profile)
   }
 
   onStep(2)
-  remember({ result: 'updated', restart, at: Date.now() })
+  const offer = checked.offer ?? pending?.offer
+  const restart = gateways.length > 0
+  remember({ result: 'updated', restart, gateways, at: Date.now(),
+    sha: result.sha ?? pending?.sha ?? offer?.revision, expected: offer?.latest, source: offer?.source })
 
-  return { kind: 'updated', restart, pageRefreshed: await refreshDesktopHalf() }
+  return { kind: 'updated', restart }
 }
 
 export async function runReload({ install, studio, busy = async () => [], confirmInstallIdle, loadedNow = () => {}, onWaiting, waitMs, checkTries }) {
@@ -365,5 +384,5 @@ export async function runReload({ install, studio, busy = async () => [], confir
 
   loadedNow()
 
-  return { kind: 'reloaded', pageRefreshed: await refreshDesktopHalf() }
+  return { kind: 'reloaded' }
 }

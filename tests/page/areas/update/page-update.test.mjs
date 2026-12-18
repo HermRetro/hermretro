@@ -1,13 +1,29 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import { runScenarios } from '../../harness.mjs'
 import { localStudioRoute } from '../../update-route-fixture.mjs'
+
+const banner = readFileSync(new URL('../../../../desktop/plugin.js', import.meta.url), 'utf8')
+const build = [banner.match(/build: esbuild (.+)/)[1], banner.match(/sources: sha256 (.+)/)[1]].join(':')
+const receipt = 'update["local","default"]'
+
+function activation(scenario) {
+  const original = scenario.requestProfileHook
+  scenario.requestProfileHook = (route, method, params) => {
+    if (method === 'plugin.hermretro.status' && params.activation_only) {
+      return { ok: true, desktop_build: scenario.desktopBuild ?? build, process: scenario.pid ?? 10, restart_needed: false,
+        plugin: { ...scenario.status.data.plugin, root: '/plugins/hermretro' } }
+    }
+    return original(route, method, params)
+  }
+}
 
 await runScenarios([
   {
     name: 'page-update',
     body: async ({ act, dom, scenario, root, render, settle, click, button, check, shows, tab, answered, status, doctor, installAnswer }) => {
-      localStudioRoute(scenario)
+      localStudioRoute(scenario); activation(scenario)
       const document = dom.window.document
       scenario.byMethod['plugin.hermretro.install'] = () => installAnswer({ state: 'idle' }).data
       const chip = () => document.querySelector('.cs-upd-chip')
@@ -30,13 +46,11 @@ await runScenarios([
       }
       scenario.byMethod['plugin.hermretro.studio_profile'] = () => { calls.push({ action: 'finish' }); return { ok: true } }
       scenario.byMethod['session.active_list'] = () => ({ sessions: [] })  // nothing is being built (page-update-busy covers that)
-      const reconciled = []
-      dom.window.hermesDesktop = { reconcileDesktopPlugins: async () => { reconciled.push(true); return [] } }
       const fresh = async (storage = {}) => {
         await act(async () => { root.render(null) })
         scenario.storage = { setup: { onboarded: true }, page: 'games', ...storage }
         scenario.status = answered(base()); scenario.doctor = answered(doctor([])); scenario.install = installAnswer({ state: 'idle' })
-        scenario.notices.length = 0; calls.length = 0; reconciled.length = 0
+        scenario.notices.length = 0; calls.length = 0
         await render()
       }
 
@@ -73,11 +87,10 @@ await runScenarios([
         assert.deepEqual(calls.map(call => call.action === 'toggle' ? `toggle:${call.enable}` : call.action), ['update', 'finish', 'toggle:false', 'toggle:true'])
         assert.equal(calls[0].name, 'hermretro')
       })
-      check('it asks the app to refresh the page\'s own copy, and remembers the update for the reloaded page', () => {
-        assert.equal(reconciled.length, 1)
-        assert.equal(scenario.storage.update.result, 'updated'); assert.equal(scenario.storage.update.restart, false)
+      check('a matching bundle and both current profiles finish without a reload', () => {
+        assert.equal(chip().textContent, 'Updated')
+        assert.equal(scenario.storage[receipt], null)
       })
-      check('until the app reloads the page, the chip says it is updated', () => { assert.equal(chip().textContent, 'Updated') })
 
       // The page has not adopted the hermretro profile (the app is on another profile that answers): the profile is
       // still found among the app's routes and reloaded there.
@@ -92,24 +105,24 @@ await runScenarios([
       }
       await act(async () => { root.render(null) })
       scenario.storage = { setup: { onboarded: true }, page: 'games' }
-      scenario.status = answered(elsewhere); calls.length = 0; reconciled.length = 0
+      scenario.status = answered(elsewhere); calls.length = 0
       await render()
       await openChip(); await click('Update', scrim()); await settle(40)
       check('an hermretro profile the page never adopted is still found and reloaded through its route', () => {
-        assert.deepEqual(viaRoute.filter(([, method]) => method === 'plugins.manage'), [['hermretro', 'plugins.manage', 'toggle', false], ['hermretro', 'plugins.manage', 'toggle', true]])
+        assert.deepEqual(viaRoute.filter(([, method, action]) => method === 'plugins.manage' && action === 'toggle'), [['hermretro', 'plugins.manage', 'toggle', false], ['hermretro', 'plugins.manage', 'toggle', true]])
         assert.equal(calls[0].action, 'update')
       })
-      localStudioRoute(scenario); scenario.ambient = null
+      localStudioRoute(scenario); activation(scenario); scenario.ambient = null
 
       // The page the app loads next says how it went, once.
-      const marker = scenario.storage.update
+      const marker = { at: Date.now(), result: 'updated', from: '1.2.2' }
       const initial = scenario.firstRun
       scenario.firstRun = { ...initial, profile_state: 'owned', installation: 'here', snapshot: 'snap', operation: 'complete' }
       await fresh({ update: marker, updateLater: { target: 'abc123' } })
       scenario.firstRun = initial
       check('the reloaded page opens the dialog on the update and forgets the marker', () => {
         assert.match(popover(), /You’re on 1\.2\.3/); assert.match(popover(), /Ready to use/)
-        assert.equal(scenario.notices.length, 0); assert.equal(scenario.storage.update, null)
+        assert.equal(scenario.notices.length, 0); assert.equal(scenario.storage.update ?? null, null)
       })
       await click('Done', scrim())
       check('Done closes it and the chip stops saying Updated', () => { assert.ok(!scrim()); assert.notEqual(chip()?.textContent, 'Updated') })
@@ -121,17 +134,36 @@ await runScenarios([
       await fresh()
       await openChip(); await click('Update', scrim()); await settle(40)
       check('when Hermes could not load it, the chip asks for a restart of Hermes', () => {
-        assert.equal(chip().textContent, 'Restart to finish'); assert.match(popover(), /installed\. Restart Hermes to finish loading it/)
+        assert.equal(chip().textContent, 'Finish update'); assert.match(popover(), /Restart the default gateway/)
       })
 
-      await fresh({ update: { ...scenario.storage.update, from: '1.2.2' } })
+      await fresh({ [receipt]: { ...scenario.storage[receipt], from: '1.2.2' } })
       check('loading newer studio code does not clear the installing gateway restart', () => {
-        assert.equal(chip().textContent, 'Restart to finish')
+        assert.equal(chip().textContent, 'Finish update')
         assert.ok(!scrim())
       })
 
       await act(async () => { root.render(null) })
-      scenario.storage.update = { restart: true, from: '1.2.2', at: Date.now(), profile: 'hermretro', connectionId: 'local' }
+      scenario.connectionId = 'local'
+      scenario.restartAnswer = false
+      await fresh({ [receipt]: scenario.storage[receipt] })
+      await openChip()
+      await click('Restart gateway', scrim())
+      await settle(40)
+      check('declining the gateway restart preserves the receipt and never reinstalls', () => {
+        assert.ok(scenario.storage[receipt]); assert.ok(inDialog('Restart gateway')); assert.equal(calls.length, 0)
+      })
+      scenario.restartAnswer = true
+      scenario.pid = 11
+      await click('Restart gateway', scrim())
+      await settle(40)
+      check('after restart both gateways and the running page must agree before success', () => {
+        assert.equal(chip().textContent, 'Updated'); assert.equal(scenario.storage[receipt], null)
+        assert.equal(calls.length, 0)
+        assert.equal(scenario.calls.filter(c => c[0] === 'restartGateway').length, 2)
+      })
+      await act(async () => { root.render(null) })
+      scenario.storage.update = { restart: true, process: 9, from: '1.2.2', at: Date.now(), profile: 'hermretro', connectionId: 'local' }
       scenario.status = answered(base({ restart_needed: false, plugin: { version: '1.2.3', installed_in: { profile: 'hermretro' } } }))
       await render()
       check('an updated studio that owns the install confirms its own restart', () => {
@@ -139,16 +171,27 @@ await runScenarios([
         assert.match(popover(), /You’re on 1\.2\.3/)
       })
 
+      scenario.desktopBuild = 'other-build'
       // Only the page's copy is old (the app cannot refresh it): reopening the app loads it.
       updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
-      const reconcile = dom.window.hermesDesktop
-      dom.window.hermesDesktop = {}
       await fresh()
       await openChip(); await click('Update', scrim()); await settle(40)
       check('when only the page could not be refreshed, the chip asks to quit and reopen Hermes', () => {
-        assert.match(popover(), /installed\. Quit and reopen Hermes to finish loading it/)
+        assert.match(popover(), /Reload desktop plugins.*quit and reopen Hermes Desktop/)
       })
-      dom.window.hermesDesktop = reconcile
+
+      await click('Open commands', scrim())
+      assert.ok(scenario.calls.some(call => call[0] === 'runAction' && call[1] === 'nav.commandPalette'))
+      assert.ok(!scrim())
+      const savedActivation = { ...scenario.storage[receipt], at: 1 }
+      await fresh({ [receipt]: savedActivation })
+      assert.equal(chip().textContent, 'Finish update')
+      assert.ok(!scrim())
+      await openChip(); await click('Later', scrim())
+      scenario.desktopBuild = build
+      await fresh({ [receipt]: savedActivation })
+      assert.equal(chip().textContent, 'Updated')
+      assert.equal(scenario.storage[receipt], null)
 
       // The security check wants a yes first: shown with Hermes's findings (the retry scenario is below).
       updateAnswer = () => ({ ok: false, scan_blocked: true, scan_verdict: 'caution', scan_findings: [{ severity: 'high', file: 'x.yml', line: 3, description: 'something' }] })
@@ -265,7 +308,7 @@ await runScenarios([
       check('a placeholder status cannot consume completion', () => assert.ok(scenario.storage.update))
       scenario.status = live
       await render()
-      check('live status consumes completion', () => assert.equal(scenario.storage.update, null))
+      check('live status consumes completion', () => assert.equal(scenario.storage.update ?? null, null))
       scenario.releases = undefined
 
       // A fresh installation waits for explicit consent before checking for updates.
@@ -295,7 +338,7 @@ await runScenarios([
   {
     name: 'page-update-busy',
     body: async ({ act, dom, scenario, root, render, settle, click, button, check, shows, tab, typeInto, answered, status, doctor, installAnswer, holdTimers }) => {
-      localStudioRoute(scenario)
+      localStudioRoute(scenario); activation(scenario)
       scenario.models = { data: { provider: 'example', model: 'Example 1',
         providers: [{ slug: 'example', name: 'Example', authenticated: true, models: ['Example 1'] }] } }
       const document = dom.window.document
@@ -318,7 +361,6 @@ await runScenarios([
         return { ok: true, unchanged: false, gateway_reloaded: true, restart_required: false }
       }
       scenario.byMethod['plugin.hermretro.studio_profile'] = () => { log.push('finish'); return { ok: true } }
-      dom.window.hermesDesktop = { reconcileDesktopPlugins: async () => [] }
       const building = (title = 'Comet Drift') => ({ id: 's1', title, status: 'working' })
       scenario['plugin-update'] = answered({ target: { route: null, profile: 'default' }, row: { name: 'hermretro', update_available: true, update_target: 'abc' } })
       const fresh = async ({ busy = [], install = 'idle', page = 'games' } = {}) => {
@@ -402,7 +444,7 @@ await runScenarios([
       })
       for (let round = 0; round < 8 && !log.includes('toggle:true'); round++) await clock.fire()
       check('once it finishes, the hermretro profile reloads', () => {
-        assert.deepEqual(log, ['busy', 'update', 'finish', 'busy', 'busy', 'busy', 'toggle:false', 'toggle:true'])
+        assert.deepEqual(log, ['busy', 'update', 'busy', 'busy', 'busy', 'finish', 'busy', 'toggle:false', 'toggle:true'])
         assert.equal(chip().textContent, 'Updated')
       })
 
@@ -435,7 +477,7 @@ await runScenarios([
     body: async ({ act, dom, scenario, root, render, settle, click, check, answered, notLoaded, status, doctor, installAnswer }) => {
       // An update made outside the page (a terminal, Hermes Market > Plugins): Hermes runs older hermretro code than is on
       // disk, and the page loads it by itself, once, without a restart.
-      localStudioRoute(scenario)
+      localStudioRoute(scenario); activation(scenario)
       const document = dom.window.document
       scenario.byMethod['plugin.hermretro.install'] = () => installAnswer({ state: 'idle' }).data
       const chip = () => document.querySelector('.cs-upd-chip')?.textContent ?? null
@@ -450,32 +492,31 @@ await runScenarios([
         return params.action === 'toggle' ? toggleAnswer(params) : { plugins: [] }
       }
       scenario.byMethod['plugin.hermretro.studio_profile'] = () => { log.push('finish'); return { ok: true } }
-      const reconciled = []
-      dom.window.hermesDesktop = { reconcileDesktopPlugins: async () => { reconciled.push(true); return [] } }
       const stale = (installedIn = { profile: 'default', linked: false }) =>
         answered({ ...status(), plugin: { version: '1.2.3', installed_in: installedIn }, restart_needed: true })
       const fresh = async ({ busy = [], installedIn } = {}) => {
         await act(async () => { root.render(null) })
         scenario.storage = { setup: { onboarded: true }, page: 'games' }
+        scenario.desktopBuild = "other-build"
         scenario.status = stale(installedIn); scenario.doctor = answered(doctor([])); scenario.install = installAnswer({ state: 'idle' })
         scenario['update-busy'] = answered(busy)
-        log.length = 0; reconciled.length = 0
+        log.length = 0
         await render(); await settle(40)
       }
 
       await fresh()
       check('the page loads it by itself: the hermretro profile refreshed from where hermretro is installed, then switched off and on there', () => {
-        assert.deepEqual(log, ['busy', 'finish', 'busy', 'toggle:false', 'toggle:true'])
+        assert.deepEqual(log, ['busy', 'busy', 'finish', 'busy', 'toggle:false', 'toggle:true'])
       })
-      check('then the app refreshes the page, which is told how it went', () => {
-        assert.equal(reconciled.length, 1)
-        assert.equal(scenario.storage.update.result, 'updated'); assert.equal(scenario.storage.update.from, '1.2.3')
+      check('the pending Desktop refresh survives navigation', () => {
+        assert.equal(scenario.storage[receipt].result, 'updated'); assert.equal(scenario.storage[receipt].from, '1.2.3')
       })
       log.length = 0
       await render(); await settle(40)
       check('it is loaded once, never again in a loop', () => { assert.deepEqual(log, []) })
       // The page the app loads next opens on the new version.
-      const marker = scenario.storage.update
+      const marker = scenario.storage[receipt]
+      scenario.desktopBuild = build
       await act(async () => { root.render(null) })
       scenario.storage = { setup: { onboarded: true }, page: 'games', update: marker }
       scenario.status = answered({ ...status(), plugin: { version: '1.2.4', installed_in: { profile: 'default', linked: false } } })
@@ -489,7 +530,7 @@ await runScenarios([
       scenario.status = current; await render(); await settle(40)
       check('an old restart flag while refetching never reloads a current studio', () => {
         assert.deepEqual(log, [])
-        assert.equal(scenario.storage.update, null)
+        assert.equal(scenario.storage.update ?? null, null)
       })
       scenario.status = stale(); await render(); await settle(40)
       check('a later outside update in the same page is loaded too', () => { assert.deepEqual(log.slice(-2), ['toggle:false', 'toggle:true']) })
@@ -523,10 +564,10 @@ await runScenarios([
       toggleAnswer = () => ({ ok: true, gateway_reloaded: false, restart_required: true })
       await fresh()
       check('when Hermes can load it only on a restart, the chip and its dialog say to restart Hermes', () => {
-        assert.equal(chip(), 'Restart to finish')
+        assert.equal(chip(), 'Finish update')
       })
       await openDialog()
-      check('the dialog says what to do', () => { assert.match(dialog(), /The new version is installed\. Restart Hermes to finish loading it/) })
+      check('the dialog says what to do', () => { assert.match(dialog(), /Restart the hermretro gateway/) })
 
       toggleAnswer = params => (params.enable ? { ok: false, error: 'no' } : { ok: true })
       await fresh()
@@ -562,13 +603,11 @@ await runScenarios([
       })
 
       // The app cannot refresh the page's copy: reopening it does.
-      dom.window.hermesDesktop = {}
       await fresh()
       await openDialog()
       check('when the page could not be refreshed, the dialog asks to quit and reopen Hermes', () => {
-        assert.match(dialog(), /Quit and reopen Hermes to finish loading it/)
+        assert.match(dialog(), /quit and reopen Hermes Desktop/)
       })
-      dom.window.hermesDesktop = { reconcileDesktopPlugins: async () => { reconciled.push(true); return [] } }
 
       // The app on the profile hermretro was installed into, the hermretro profile reached through its route: the
       // settings refresh goes to the install profile, the build checks and the switch off and on to the hermretro profile.
@@ -586,14 +625,14 @@ await runScenarios([
       await render(); await settle(40)
       check('each step goes to its profile', () => {
         assert.deepEqual(log, [])
-        assert.deepEqual(routed, ['hermretro:session.active_list', 'default:plugin.hermretro.studio_profile', 'hermretro:session.active_list', 'hermretro:toggle:false', 'hermretro:toggle:true'])
+        assert.deepEqual(routed.filter(item => !item.endsWith('hermretro.status')), ['hermretro:session.active_list', 'hermretro:session.active_list', 'default:plugin.hermretro.studio_profile', 'hermretro:session.active_list', 'hermretro:toggle:false', 'hermretro:toggle:true'])
       })
     }
   },
   {
     name: 'page-update-retry',
     body: async ({ act, dom, scenario, root, render, settle, click, button, check, holdTimers, answered, status, doctor, installAnswer }) => {
-      localStudioRoute(scenario)
+      localStudioRoute(scenario); activation(scenario)
       const document = dom.window.document
       scenario.byMethod['plugin.hermretro.install'] = () => installAnswer({ state: 'idle' }).data
       const chip = () => document.querySelector('.cs-upd-chip')
@@ -615,7 +654,6 @@ await runScenarios([
         return { ok: true, gateway_reloaded: true }
       }
       scenario.byMethod['plugin.hermretro.studio_profile'] = () => { log.push('finish'); return { ok: true } }
-      dom.window.hermesDesktop = { reconcileDesktopPlugins: async () => [] }
       const row = available => answered({ target: { route: null, profile: 'default' }, row: { name: 'hermretro', update_available: available, update_target: 'abc' } })
       const fresh = async (storage = {}, available = true) => {
         await act(async () => { root.render(null) })
@@ -719,7 +757,7 @@ await runScenarios([
       toggleOn = () => ({ ok: true, gateway_reloaded: true })
       await openChip(); await click('Finish update', scrim()); await settle(40)
       check('Finish update runs the remaining steps without a second install', () => {
-        assert.deepEqual(log, ['busy', 'finish', 'busy', 'toggle:false', 'toggle:true'])
+        assert.deepEqual(log, ['busy', 'busy', 'finish', 'busy', 'toggle:false', 'toggle:true'])
         assert.equal(chip().textContent, 'Updated'); assert.equal(scenario.storage.updatePending, null)
       })
 
@@ -740,7 +778,7 @@ await runScenarios([
       log.length = 0
       await click('Finish update', scrim()); await settle(40)
       check('Finish update redoes the profile settings step, then reloads', () => {
-        assert.deepEqual(log, ['busy', 'finish', 'busy', 'toggle:false', 'toggle:true']); assert.equal(chip().textContent, 'Updated')
+        assert.deepEqual(log, ['busy', 'busy', 'finish', 'busy', 'toggle:false', 'toggle:true']); assert.equal(chip().textContent, 'Updated')
       })
 
       // Hermes installs the new version but its answer is lost (no JSON-RPC code: a timeout or a dropped connection).
@@ -757,7 +795,7 @@ await runScenarios([
       if (!scrim()) await openChip()
       await click('Finish update', scrim()); await settle(40)
       check('a lost reply followed by unchanged is inconclusive', () => {
-        assert.deepEqual(log, ['busy', 'update'])
+        assert.deepEqual(log, [])
         assert.equal(chip().textContent, 'Finish update')
       })
       // A Hermes refusal (with a code) changed nothing: a plain failure that forgets the marker.
@@ -789,7 +827,7 @@ await runScenarios([
       check('a hermretro profile the status reports but the app does not list stops the update too', () => {
         assert.ok(!log.includes('update'), log.join(', ')); assert.match(popover(), /the hermretro profile is not reachable right now/)
       })
-      localStudioRoute(scenario)
+      localStudioRoute(scenario); activation(scenario)
 
       // A build starts during the download, then the check fails: never read as idle, so no reload.
       updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true })

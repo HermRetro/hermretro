@@ -4,7 +4,7 @@ import { describeRequestError, DOCTOR_QUERY } from '#core/backend.js'
 import { STUDIO_PROFILE } from '#core/ids.js'
 import { routeProfile } from '#core/routing.js'
 import { RPC_RESET_PLAN, RPC_STATUS } from '#core/rpc.js'
-import { refreshDesktopHalf, requestOn, setUpdating } from '#areas/update/index.js'
+import { requestOn, setUpdating } from '#areas/update/index.js'
 import { appProfile, connectionOf, DEFAULT_CHOICES, forgetReset, offeredParts, pendingReset, resetSteps, runReset, settleChoices } from './reset-steps.js'
 
 const NO_PROFILE = 'No studio profile'
@@ -134,6 +134,7 @@ async function readContext() {
     target,
     studio,
     install,
+    root: status.plugin?.root,
     version: status.plugin?.version ?? null,
     parts: plan.parts,
     locked: {
@@ -259,7 +260,6 @@ export function useReset(ctx) {
       // False when the user said no to Hermes's question, or the restart failed: the done screen stays to try again.
       if ((await host.restartGateway()) !== false) {
         forgetReset(ctx)
-        await refreshDesktopHalf()
       }
     } catch (error) {
       host.notify({ kind: 'error', message: `The gateway did not restart: ${String(error?.message ?? error)}` })

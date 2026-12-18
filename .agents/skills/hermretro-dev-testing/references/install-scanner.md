@@ -7,6 +7,12 @@ verdict is `safe`; CI runs it on every pull request, and nightly against the new
 Hermes (the default, `~/.hermes/hermes-agent`) it runs in the Python of the package environment that Hermes recorded,
 which it only reads: it never starts Hermes, so it repairs and installs nothing.
 
+## Desktop SDK check
+
+The Linux scan treats both Desktop admission failures and reviewer warnings from Hermes as errors.
+Use SDK actions and components with HermRetro's own class names. The Desktop copy is refreshed by Hermes.
+For a pending page update the user can select **Reload desktop plugins** from the command palette.
+
 ## Marketplace executable payload check
 
 On Linux the scan also runs Hermes's rule 17 scanner on the complete staged file set. Keep the
