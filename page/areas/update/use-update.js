@@ -54,6 +54,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   })
   const [state, setState] = useState({ phase: 'idle', step: 0 })
   const stale = Boolean(status.data?.restart_needed)
+  const settled = running && Boolean(profile) && !status.isFetching && !status.isPlaceholderData && !status.isError
   const target = check.data?.target ?? null
   const row = check.data?.row ?? null
   const offer = running && profile && target && !stale && !check.isError ? offerFor(row, version) : null
@@ -72,8 +73,8 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   const ready = Boolean(offer) && (!latest || isNewer(latest, version))
   const notes = releasesBetween(published, version, latest)
   const { open, setOpen, later, show, hide, initializedHere } = useNotices({
-    ctx, scope, running, version, stale, state, setState,
-    settled: !status.isFetching && !status.isPlaceholderData && !status.isError,
+    ctx, scope, version, stale, state, setState, settled,
+    studioOwnsInstall: profile === STUDIO_PROFILE && status.data?.profile?.is_studio,
     resolving: tags && releases.isFetching && !releases.data,
     offer: ready ? offer : null, latest
   })
@@ -91,7 +92,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   }, [state.announce])
 
   // Files on disk newer than what Hermes runs, in a copy Hermes installed (a linked checkout has the dev loop).
-  const outside = running && stale && Boolean(installedIn) && !installedIn.linked
+  const outside = settled && initializedHere && stale
   const needsBusyPoll = (ready && state.phase === 'idle' && (open || Boolean(state.queued))) || state.phase === 'partial' || outside
   const building = useQuery({
     queryKey: [ID, 'update-busy', scope.connectionId],
@@ -276,10 +277,10 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     outside && ['idle', 'failed'].includes(state.phase) && Array.isArray(building.data) && (building.dataUpdatedAt ?? 0) > auto.current.after && !blockedFor('reload')
 
   useEffect(() => {
-    if (!stale) {
+    if (settled && initializedHere && !stale) {
       auto.current = { tried: false, after: -1 }
     }
-  }, [stale])
+  }, [settled, initializedHere, stale])
 
   useEffect(() => {
     if (canLoad && !auto.current.tried && !busy.current) {
@@ -325,6 +326,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     open,
     setOpen,
     start: () => void start(),
+    canFinish: settled && initializedHere && (state.reloadOnly || Boolean(target)),
     finish: () => void (state.reloadOnly ? reload() : start()),
     agree: () => void start({ ...state.attempt, options: state.review.retry }),
     cancel: () => {

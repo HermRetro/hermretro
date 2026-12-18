@@ -39,7 +39,7 @@ export async function checkOffer(install, version, expected, pending) {
     if (pending.confirmed || isNewer(row.version, pending.from ?? version) || (row.installed_sha && row.installed_sha === pending.offer?.revision)) {
       return { reload: true, restart: pending.restart }
     }
-    // v0.0.20 saved neither source nor version. Without evidence of a newer installed
+    // Older pages saved neither source nor version. Without evidence of a newer installed
     // copy, retire that request and let the user review any live offer from scratch.
     if (!pending.offer && !pending.from) return { changed: row }
     if (!sameOffer(pending.offer, offer)) throw new Error('Check the installation in Hermes Market before continuing.')

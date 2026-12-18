@@ -130,6 +130,15 @@ await runScenarios([
         assert.ok(!scrim())
       })
 
+      await act(async () => { root.render(null) })
+      scenario.storage.update = { restart: true, from: '1.2.2', at: Date.now(), profile: 'hermretro', connectionId: 'local' }
+      scenario.status = answered(base({ restart_needed: false, plugin: { version: '1.2.3', installed_in: { profile: 'hermretro' } } }))
+      await render()
+      check('an updated studio that owns the install confirms its own restart', () => {
+        assert.equal(chip().textContent, 'Updated')
+        assert.match(popover(), /You’re on 1\.2\.3/)
+      })
+
       // Only the page's copy is old (the app cannot refresh it): reopening the app loads it.
       updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
       const reconcile = dom.window.hermesDesktop
@@ -475,6 +484,13 @@ await runScenarios([
       // A second update made elsewhere while this page stays open: loaded too, once Hermes caught up with the first.
       await click('Done', document.querySelector('.cs-upd-scrim'))
       log.length = 0
+      const current = scenario.status
+      scenario.status = { ...stale(), isFetching: true }; await render(); await settle(40)
+      scenario.status = current; await render(); await settle(40)
+      check('an old restart flag while refetching never reloads a current studio', () => {
+        assert.deepEqual(log, [])
+        assert.equal(scenario.storage.update, null)
+      })
       scenario.status = stale(); await render(); await settle(40)
       check('a later outside update in the same page is loaded too', () => { assert.deepEqual(log.slice(-2), ['toggle:false', 'toggle:true']) })
 
@@ -520,6 +536,13 @@ await runScenarios([
       scenario.status = notLoaded
       await render()
       check('the failure stays said once hermretro stops answering', () => { assert.equal(chip(), 'Finish update') })
+      await openDialog()
+      check('while status is unavailable, recovery details and Market remain accessible without retrying', () => {
+        assert.match(dialog(), /could not be switched back on.*Open Hermes Market/)
+        const finish = [...document.querySelectorAll('.cs-upd-scrim button')].find(button => button.textContent === 'Finish update')
+        assert.equal(finish.disabled, true)
+      })
+      await act(async () => { document.querySelector('.cs-upd-x').click() })
       scenario.status = stale()
       await render()
       await openDialog()

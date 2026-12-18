@@ -97,7 +97,7 @@ function content(update, close) {
           'b'
         ),
         jsx(WaitLine, { text: update.blocked }, 'w'),
-        jsx(UpdateFoot, { children: [plugins, jsx(Fill, {}, 'fill'), jsx(Button, { disabled: Boolean(update.blocked), onClick: update.finish, size: 'sm', variant: 'default', children: 'Finish update' }, 'finish')] }, 'f')
+        jsx(UpdateFoot, { children: [plugins, jsx(Fill, {}, 'fill'), jsx(Button, { disabled: !update.canFinish || Boolean(update.blocked), onClick: update.finish, size: 'sm', variant: 'default', children: 'Finish update' }, 'finish')] }, 'f')
       ]
     case 'restart':
       return [
