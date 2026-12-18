@@ -713,7 +713,7 @@ await runScenarios([
       })
       await press('Publish & submit')
       const confirm = calls.at(-1)
-      scenario.discoverList = answered([])
+      scenario.discoverList = answered({ games: [] })
       await tab('Discover')
       check('the confirmed job owns submission after leaving Games', () => {
         assert.equal(panel.isConnected, false)

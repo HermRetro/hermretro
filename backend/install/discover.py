@@ -29,6 +29,7 @@ ORIGIN = "https://discover.hermretro.com"
 MAX_CATALOGUE = 8 * 1024 * 1024
 SHA256 = re.compile("[0-9a-f]{64}")
 GENRES = ("Action", "Adventure", "Arcade", "Platformer", "Puzzle", "Racing", "RPG", "Sports", "Strategy", "Other")
+CARD_FIELDS = {"id", "repository", "title", "genre", "cover"}
 FIELDS = {
     "id",
     "repository",
@@ -117,28 +118,34 @@ def _asset(value, paths) -> bool:
     )
 
 
-def _valid(entry) -> bool:
-    if not isinstance(entry, dict) or entry.keys() != FIELDS:
+def _valid(entry, *, card=False) -> bool:
+    fields = CARD_FIELDS if card else FIELDS
+    if not isinstance(entry, dict) or entry.keys() != fields:
         return False
-    for key in FIELDS - {"rom", "cover", "screenshots"}:
+    for key in fields - {"rom", "cover", "screenshots"}:
         value = entry[key]
         if not isinstance(value, str) or (key != "changelog" and not value.strip()):
             return False
         if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", value):
             return False
-    shots = entry["screenshots"]
-    return bool(
+    if not (
         DISCOVER_ID.fullmatch(entry["id"])
         and re.fullmatch(r"[a-zA-Z0-9-]{1,39}/[a-zA-Z0-9_.-]{1,100}", entry["repository"])
-        and install_git.is_commit(entry["commit"])
+        and len(entry["title"]) <= 64
+        and entry["genre"] in GENRES
+        and _asset(entry["cover"], (game_card.COVER_FILE,))
+    ):
+        return False
+    if card:
+        return True
+    shots = entry["screenshots"]
+    return bool(
+        install_git.is_commit(entry["commit"])
         and layout.VERSION_PATTERN.fullmatch(entry["version"])
         and entry["version"].isascii()
-        and len(entry["title"]) <= 64
         and len(entry["description"]) <= 500
         and len(entry["changelog"]) <= 1000
-        and entry["genre"] in GENRES
         and _asset(entry["rom"], layout.GAME_ROMS)
-        and _asset(entry["cover"], (game_card.COVER_FILE,))
         and isinstance(shots, list)
         and 1 <= len(shots) <= 3
         and all(_asset(shot, (f"discover/{i:02}.png",)) for i, shot in enumerate(shots, 1))
@@ -149,17 +156,18 @@ def catalogue() -> list[dict]:
     return _catalogue()["games"]
 
 
-def browse(since: str | None) -> dict:
+def browse(since: str | None, *, cards: bool = False) -> dict:
     require_enabled()
     if since is not None and (not isinstance(since, str) or not SHA256.fullmatch(since)):
         raise SourceError("BAD_PARAMS", "Invalid Discover revision.")
-    return {"ok": True, **_catalogue(since)}
+    return {"ok": True, **_catalogue(since, cards=cards)}
 
 
-def _catalogue(since: str | None = None) -> dict:
-    path = "/catalogue.json?offset=0" + ("&since=" + since if since else "")
+def _catalogue(since: str | None = None, *, cards: bool = False) -> dict:
+    prefix = "/catalogue.json?" + ("view=cards&" if cards else "") + "offset="
+    path = prefix + "0" + ("&since=" + since if since else "")
     deadline = monotonic() + 90
-    result = _page(path, since, deadline)
+    result = _page(path, since, deadline, cards=cards)
     # Legacy Workers ignore offset and return the entire list. Never combine revisions
     # or treat a truncated response as a set of delistings during an update scan.
     if "total" not in result:
@@ -171,7 +179,9 @@ def _catalogue(since: str | None = None) -> dict:
         while len(games) < total:
             if len(games) % 2000 or not games:
                 break
-            page = _page(f"/catalogue.json?offset={len(games)}&revision={revision}", deadline=deadline)
+            page = _page(f"{prefix}{len(games)}&revision={revision}", deadline=deadline, cards=cards)
+            if page.get("cards") != result.get("cards"):
+                break
             if page.get("revision") != revision or page.get("total") != total or not page["games"]:
                 break
             games.extend(page["games"])
@@ -180,7 +190,7 @@ def _catalogue(since: str | None = None) -> dict:
     raise SourceError("DISCOVER_INVALID", "Incomplete Discover catalogue.")
 
 
-def _page(path: str, since: str | None = None, deadline: float | None = None) -> dict:
+def _page(path: str, since: str | None = None, deadline: float | None = None, *, cards: bool = False) -> dict:
     try:
         data = json.loads(_read(path, MAX_CATALOGUE, deadline))
     except (ValueError, RecursionError):
@@ -200,8 +210,14 @@ def _page(path: str, since: str | None = None, deadline: float | None = None) ->
                 return {"unchanged": True, "revision": revision}
             raise SourceError("DISCOVER_INVALID", "Invalid Discover refresh.")
         games = data.get("games")
-        if isinstance(games, list) and all(map(_valid, games)) and len({g["id"] for g in games}) == len(games):
+        # Earlier Workers can ignore the view and return complete listings instead.
+        if not isinstance(games, list):
+            raise SourceError("DISCOVER_INVALID", "Invalid Discover games.")
+        compact = cards and "total" in data and all(_valid(g, card=True) for g in games)
+        if (compact or all(map(_valid, games))) and len({g["id"] for g in games}) == len(games):
             result = {"games": games, "revision": revision} if revision else {"games": games}
+            if compact:
+                result.update(cards=True, batchCovers=data.get("batchCovers") is True)
             if "total" in data:
                 result["total"] = data["total"]
             return result
@@ -225,8 +241,7 @@ def current(identifier: str) -> dict:
     raise SourceError("NOT_LISTED", "This game is no longer on Discover.")
 
 
-def _download(identifier: str, digest: str, limit: int) -> bytes:
-    require_enabled()
+def _check_file(identifier: str, digest: str) -> None:
     if not (
         isinstance(identifier, str)
         and DISCOVER_ID.fullmatch(identifier)
@@ -234,19 +249,64 @@ def _download(identifier: str, digest: str, limit: int) -> bytes:
         and SHA256.fullmatch(digest)
     ):
         raise SourceError("BAD_PARAMS", "Choose a Discover file.")
+
+
+def _download(identifier: str, digest: str, limit: int) -> bytes:
+    require_enabled()
+    _check_file(identifier, digest)
     data = _read(f"/assets/{identifier}/{digest}", limit)
     if hashlib.sha256(data).hexdigest() != digest:
         raise SourceError("HASH_MISMATCH", "The download does not match its Discover listing.")
     return data
 
 
+def _image(data: bytes) -> str | None:
+    header = PNG_MAGIC + struct.pack(">I4sII", 13, b"IHDR", game_card.COVER_WIDTH, game_card.COVER_HEIGHT)
+    if data.startswith(header):
+        return base64.b64encode(data).decode("ascii")
+    return None
+
+
+def covers(files) -> dict:
+    require_enabled()
+    if not isinstance(files, list) or not 1 <= len(files) <= 8:
+        raise SourceError("BAD_PARAMS", "Choose up to eight Discover covers.")
+    keys = []
+    for file in files:
+        if not isinstance(file, dict) or file.keys() != {"id", "sha256"}:
+            raise SourceError("BAD_PARAMS", "Choose a Discover cover.")
+        _check_file(file["id"], file["sha256"])
+        keys.append(file["id"] + ":" + file["sha256"])
+    if len(set(keys)) != len(keys):
+        raise SourceError("BAD_PARAMS", "Duplicate Discover cover.")
+
+    # Each slot starts with a big-endian byte count. Never shift the remaining
+    # images into an unavailable slot or trust a digest from the response.
+    limit = game_card.MAX_COVER_BYTES
+    data = _read("/covers?files=" + ",".join(keys), len(keys) * (4 + limit))
+    images = []
+    offset = 0
+    for file in files:
+        if offset + 4 > len(data):
+            break
+        size = struct.unpack_from(">I", data, offset)[0]
+        offset += 4
+        if size > limit or offset + size > len(data):
+            break
+        slot = data[offset : offset + size]
+        offset += size
+        images.append(_image(slot) if size and hashlib.sha256(slot).hexdigest() == file["sha256"] else None)
+    if len(images) != len(files) or offset != len(data):
+        raise SourceError("DISCOVER_INVALID", "Invalid Discover covers.")
+    return {"ok": True, "images": images}
+
+
 def image(identifier: str, digest: str) -> dict:
     # The asset endpoint serves only files on the current listing. Never proxy a ROM to the page.
-    data = _download(identifier, digest, game_card.MAX_COVER_BYTES)
-    header = PNG_MAGIC + struct.pack(">I4sII", 13, b"IHDR", game_card.COVER_WIDTH, game_card.COVER_HEIGHT)
-    if not data.startswith(header):
+    encoded = _image(_download(identifier, digest, game_card.MAX_COVER_BYTES))
+    if not encoded:
         raise SourceError("BAD_IMAGE", "Discover returned an invalid image.")
-    return {"ok": True, "base64": base64.b64encode(data).decode("ascii")}
+    return {"ok": True, "base64": encoded}
 
 
 def card(entry: dict) -> dict:

@@ -21,7 +21,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   let stale = true
   scenario.games = answered({ ok: true, games: [] })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
-  scenario.discoverList = answered(games)
+  scenario.discoverList = answered({ games: games })
   scenario.discoverAsset = answered('data:image/png;base64,IMAGE')
   scenario.byMethod['plugin.hermretro.game_install'] = params => {
     calls.push(params)
@@ -71,7 +71,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   const many = Array.from({ length: 998 }, (_, i) => ({
     ...game, id: String(i + 1000), title: 'Race ' + String(i).padStart(3, '0'), repository: 'racer' + i + '/race'
   }))
-  scenario.discoverList = answered([...games, ...many])
+  scenario.discoverList = answered({ games: [...games, ...many] })
   await render()
   check('the first batch of a thousand games mounts just twenty covers', () => {
     assert.equal(titles().length, 20)
@@ -92,7 +92,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   assert.equal(titles().length, 20)
   const last = titles().at(-1)
   await click(last)
-  scenario.discoverList = answered([...games, ...many, { ...game, id: '9900', title: 'Zebra' }])
+  scenario.discoverList = answered({ games: [...games, ...many, { ...game, id: '9900', title: 'Zebra' }] })
   await render()
   await click('Discover', doc.querySelector('.cs-dis'))
   check('a new game above the batch boundary keeps the previous cover reachable', () => {
@@ -100,7 +100,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
     assert.ok(doc.activeElement === button())
     assert.equal(titles()[20], last)
   })
-  scenario.discoverList = answered([...games, ...many])
+  scenario.discoverList = answered({ games: [...games, ...many] })
   await render()
   await select('Genre', 'Arcade')
   assert.equal(titles().length, 20)

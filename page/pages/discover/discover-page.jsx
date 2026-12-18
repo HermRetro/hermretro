@@ -4,13 +4,14 @@ import { PageHead } from '#shared/ui/page.js'
 import { Working } from '#shared/ui/working.js'
 import { ChoiceDialog, useJobs } from '#pages/games/index.js'
 import { results, useCatalogue, useImage } from './catalogue.js'
-import { GameDetail } from './game-detail.jsx'
+import { coverLoader } from './covers.js'
+import { GameDetail, ListingDetail } from './game-detail.jsx'
 
 const BATCH = 20
 
-function Cover({ game, viaProfile, open }) {
+function Cover({ game, viaProfile, open, batch }) {
   const [ref, visible] = useOnScreen()
-  const image = useImage(viaProfile, game.id, game.cover.sha256, visible)
+  const image = useImage(viaProfile, game.id, game.cover.sha256, visible, batch)
   return <button type="button" className="cs-dis-cover" ref={ref} data-game={game.id} onClick={() => open(game)}>
     {image.data ? <img className="cs-screen" alt="" draggable={false} src={image.data}/> :
       <span className="cs-screen ph">{image.isError ? <Codicon name="file-media" size={24}/> : null}</span>}
@@ -21,10 +22,11 @@ function Cover({ game, viaProfile, open }) {
 
 export function DiscoverPage({ shell }) {
   const { ctx, viaProfile, gameList } = shell
-  const catalogue = useCatalogue(viaProfile)
-  const games = catalogue.data ?? []
   const jobs = useJobs(ctx, viaProfile, gameList)
   const [search, setSearch] = useState('')
+  const catalogue = useCatalogue(viaProfile, Boolean(search.trim()))
+  const games = catalogue.data?.games ?? []
+  const batch = useMemo(coverLoader, [])
   const [genre, setGenre] = useState('')
   const [sort, setSort] = useState('title')
   const [limit, setLimit] = useState(BATCH)
@@ -34,6 +36,7 @@ export function DiscoverPage({ shell }) {
   const grid = useRef(null)
   const genres = [...new Set([...games.map(game => game.genre), genre].filter(Boolean))].sort()
   const found = useMemo(() => results(games, search, genre, sort), [games, search, genre, sort])
+  const loading = catalogue.isPending || (catalogue.needsDescriptions && !catalogue.isError)
   const chosen = games.find(game => game.id === selected)
   useLayoutEffect(() => {
     if (chosen || !previous.current) return
@@ -77,7 +80,9 @@ export function DiscoverPage({ shell }) {
   }
 
   return <section className="cs-dis">
-    {chosen ? <GameDetail key={chosen.commit} game={chosen} shell={shell} jobs={jobs} back={() => select(null)}/> :
+    {chosen && catalogue.data.cards ?
+      <ListingDetail id={chosen.id} revision={catalogue.data.revision} shell={shell} jobs={jobs} back={() => select(null)}/> :
+      chosen ? <GameDetail key={chosen.commit} game={chosen} shell={shell} jobs={jobs} back={() => select(null)}/> :
       <>
         <PageHead title="Discover">
           <Button size="sm" variant="outline" disabled={catalogue.isFetching} onClick={() => void refresh()}>
@@ -97,14 +102,15 @@ export function DiscoverPage({ shell }) {
             <option value="creator">Creator</option><option value="genre">Genre</option>
           </select>
         </div>
-        {catalogue.isError && (!catalogue.data || manualError) ?
+        {catalogue.isError && (!catalogue.data || manualError || catalogue.needsDescriptions) ?
           <p role="alert" className="cs-error">{catalogue.error?.message || 'Could not load Discover.'}</p> : null}
-        {catalogue.isError && !catalogue.data ? null : catalogue.isPending ? <Working quiet>Loading games…</Working> :
+        {catalogue.isError && !catalogue.data ? null : loading ? <Working quiet>Loading games…</Working> :
           !found.length ? <p role="status">{games.length ? 'No matching games' : 'No games yet'}</p> :
           <div ref={grid} className="cs-dis-grid">
-            {found.slice(0, limit).map(game => <Cover key={game.id} game={game} viaProfile={viaProfile} open={open}/>)}
+            {found.slice(0, limit).map(game => <Cover key={game.id} game={game} viaProfile={viaProfile} open={open}
+              batch={catalogue.data.batchCovers ? batch : undefined}/>)}
           </div>}
-        {limit < found.length ?
+        {!loading && limit < found.length ?
           <Button size="sm" variant="outline" onClick={more}>Show more</Button> : null}
       </>}
     {shell.games.data ? <ChoiceDialog ctx={ctx} jobs={jobs} games={gameList}/> : null}

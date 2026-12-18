@@ -1,4 +1,6 @@
-import { Button, Codicon, useEffect, useRef, useState } from '#sdk'
+import { Button, Codicon, useEffect, useQuery, useRef, useState } from '#sdk'
+import { ID } from '#core/ids.js'
+import { Working } from '#shared/ui/working.js'
 import { CartridgeButton } from '#areas/games/index.js'
 import { callStudioOnly } from '#core/backend.js'
 import { RPC_GAME_INSTALL } from '#core/rpc.js'
@@ -72,6 +74,26 @@ function AddGame({ game, shell, jobs }) {
       {checking ? 'Verifying…' : busy ? 'Installing…' : label}
     </Button>
     {problem ? <p className="cs-error" role="alert">{problem}</p> : null}
+  </>
+}
+
+export function ListingDetail({ id, revision, shell, jobs, back }) {
+  const listing = useQuery({
+    queryKey: [ID, 'discoverDetail', shell.viaProfile, id, revision],
+    queryFn: async () => {
+      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverDetail', id }, 30_000)
+      if (!answer?.ok || answer.game?.id !== id) throw new Error(answer?.error || 'Could not load this game.')
+      return answer.game
+    },
+    staleTime: Infinity,
+    retry: false
+  })
+  if (listing.data) return <GameDetail key={listing.data.commit} game={listing.data} shell={shell} jobs={jobs} back={back}/>
+  return <>
+    <button type="button" className="cs-dis-back" onClick={back}>
+      <Codicon name="arrow-left" size={16}/>Discover
+    </button>
+    {listing.isError ? <p role="alert" className="cs-error">{listing.error.message}</p> : <Working quiet>Loading game…</Working>}
   </>
 }
 

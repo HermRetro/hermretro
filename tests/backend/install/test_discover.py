@@ -154,6 +154,79 @@ class Discover(DiscoverFixture):
                 self.assertEqual(len(answer["games"]), 2001)
             self.assertTrue(self.open.call_args.args[0].full_url.endswith("?offset=2000&revision=" + revision))
 
+    def test_cards_stay_out_of_detail_and_install_reads(self):
+        revision = "c" * 64
+        card = {key: self.entry[key] for key in ("id", "title", "repository", "genre", "cover")}
+        page = {"format": 1, "revision": revision, "total": 1, "games": [card], "batchCovers": True}
+        self.open.side_effect = lambda request, timeout: io.BytesIO(json.dumps(page).encode())
+        self.assertEqual(
+            self.call("discoverList", cards=True),
+            {"ok": True, "revision": revision, "games": [card], "cards": True, "batchCovers": True},
+        )
+        self.assertEqual(self.open.call_args.args[0].full_url, discover.ORIGIN + "/catalogue.json?view=cards&offset=0")
+        self.assertEqual(self.call("discoverList")["code"], "DISCOVER_INVALID")
+        self.assertEqual(self.call("discoverDetail", id="123")["code"], "DISCOVER_INVALID")
+        for invalid in (dict(id="-1"), dict(cover=self.entry["rom"]), dict(title=""), dict(description="extra")):
+            page["games"] = [dict(card, **invalid)]
+            self.assertEqual(self.call("discoverList", cards=True)["code"], "DISCOVER_INVALID")
+        page["games"] = self.listed
+        self.assertNotIn("cards", self.call("discoverList", cards=True))
+        self.open.side_effect = self.read
+        self.assertEqual(self.call("discoverDetail", id="123"), {"ok": True, "game": self.entry})
+        self.assertEqual(self.call("discoverDetail", id="../123")["code"], "BAD_PARAMS")
+        self.listed.clear()
+        self.assertEqual(self.call("discoverDetail", id="123")["code"], "NOT_LISTED")
+
+    def test_card_pages_keep_the_view_and_revision(self):
+        revision = "a" * 64
+        card = {key: self.entry[key] for key in ("id", "title", "repository", "genre", "cover")}
+        page = {"format": 1, "revision": revision, "total": 2001}
+        first = dict(page, games=[dict(card, id=str(i + 1)) for i in range(2000)])
+        last = dict(page, games=[dict(card, id="2001")])
+        for end, ok in [
+            (last, True),
+            (dict(last, revision="b" * 64), False),
+            (dict(last, games=[dict(self.entry, id="2001")]), False),
+        ]:
+            self.open.side_effect = [io.BytesIO(json.dumps(row).encode()) for row in (first, end)]
+            answer = self.call("discoverList", cards=True)
+            self.assertEqual(answer["ok"], ok)
+            self.assertTrue(
+                self.open.call_args.args[0].full_url.endswith("?view=cards&offset=2000&revision=" + revision)
+            )
+
+    def test_batched_images_are_verified_independently(self):
+        def slot(data):
+            return len(data).to_bytes(4, "big") + data
+
+        files = [{"id": str(i + 1), "sha256": digest(COVER)} for i in range(5)]
+        files[3]["sha256"] = digest(self.rom)
+        payload = slot(COVER) + slot(b"") + slot(COVER + b"bad") + slot(self.rom) + slot(COVER)
+        self.open.side_effect = lambda request, timeout: io.BytesIO(payload)
+        encoded = base64.b64encode(COVER).decode("ascii")
+        self.assertEqual(
+            self.call("discoverCovers", files=files), {"ok": True, "images": [encoded, None, None, None, encoded]}
+        )
+        keys = ",".join(f'{file["id"]}:{file["sha256"]}' for file in files)
+        self.assertEqual(self.open.call_args.args[0].full_url, discover.ORIGIN + "/covers?files=" + keys)
+        for bad in (b"", b"xx", slot(COVER)[:-1], slot(COVER) + b"extra", b"\xff" * 4):
+            payload = bad
+            self.assertEqual(self.call("discoverCovers", files=files[:1])["code"], "DISCOVER_INVALID")
+
+    def test_cover_keys_checked_before_fetch(self):
+        key = {"id": "1", "sha256": digest(COVER)}
+        for invalid in (
+            None,
+            [],
+            [1],
+            [key, key],
+            [dict(key, id=str(i + 1)) for i in range(9)],
+            [dict(key, id="1,2")],
+            [dict(key, sha256="a/b")],
+        ):
+            self.assertEqual(self.call("discoverCovers", files=invalid)["code"], "BAD_PARAMS")
+        self.open.assert_not_called()
+
     def test_catalogue_deadline_stops_trickling_response(self):
         with mock.patch.object(discover, "monotonic", side_effect=[0, 1, 2, 91]):
             self.assertEqual(self.call("discoverList")["code"], "DISCOVER_UNAVAILABLE")
