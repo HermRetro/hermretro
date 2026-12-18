@@ -411,12 +411,20 @@ The [rule 9 check](install-scanner.md#marketplace-rule-9) separately tracks priv
 exist in both supported versions and still need review. The isolated studio test in
 `tests/backend/hermes/test_image_api.py` also checks profile preparation, template access and saved defaults.
 
+The same two CI jobs run `tests/integration/hermes/compatibility_check.py`. It starts an isolated Python
+process with a disposable home before importing Hermes. It checks staged defaults, single-key deletion and
+reset, preservation of user values and comments, the root profile, fallback route ordering and aliases,
+installer readiness and the absence of a catalog pin. It needs no gateway, provider calls or hardware.
+The scan reports newly public imports for review. The [inventory](install-scanner.md#marketplace-rule-9)
+still rejects unreviewed dependencies.
+
 Locally the names check needs the Python of your Hermes install, which has Hermes's dependencies:
 
 ```sh
 hermes --run-module site | grep site-packages   # the .../venv/lib/python3.X/site-packages line: <venv>/bin/python
 <venv>/bin/python -c 'import hermes_cli.config'  # no output: this Python imports Hermes
 <venv>/bin/python tools/ci/hermes_api_check.py
+<venv>/bin/python -I tests/integration/hermes/compatibility_check.py
 ```
 
 Another Python fails first with each module's import error and a `FIX:` saying to use this Python, never with a

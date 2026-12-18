@@ -125,7 +125,8 @@ def desktop_surface_hits(root, findings=None):
         )
         (self.source / "hermes_cli/plugin_validate_private_imports.py").write_text(
             'def private_import_findings(root): return [root.name + " import"]\n'
-            'def private_attribute_findings(root): return [root.name + " attribute"]'
+            'def private_attribute_findings(root): return [root.name + " attribute"]\n'
+            'def is_public_import(module, name): return False'
         )
         done = scan.run_scan(self.source, self.target)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -133,6 +134,26 @@ def desktop_surface_hits(root, findings=None):
             json.loads(done.stdout)["surfaces"],
             {"overrides": ["plugin override"], "imports": ["plugin import"], "attributes": ["plugin attribute"]},
         )
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux install scan")
+    def test_public_promotions_are_advisory_and_deduplicated(self):
+        (self.source / "recorded").write_text(str(self.environment()))
+        classifier = self.source / "hermes_cli/plugin_validate_private_imports.py"
+        classifier.write_text(
+            classifier.read_text()
+            + (
+                "\ndef is_public_import(module, name):\n"
+                "    return module == 'hermes_cli.gateway_client' and name in ('', 'connect_gateway')\n"
+            )
+        )
+        done = scan.run_scan(self.source, self.target)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        report = json.loads(done.stdout)["surfaces"]
+        self.assertEqual(report["public"], ["hermes_cli.gateway_client", "hermes_cli.gateway_client.connect_gateway"])
+        self.assertIn("now public", scan.check_surfaces(report))
+        report["imports"].append("backend/hermes/api.py:10 hermes_cli.gateway_client.unreviewed")
+        with self.assertRaisesRegex(AssertionError, "unreviewed private"):
+            scan.check_surfaces(report)
 
     def test_an_installed_hermes_is_scanned_in_its_recorded_environment(self):
         environment = self.environment()
@@ -186,6 +207,8 @@ class Rule9(unittest.TestCase):
         known = "backend/hermes/api.py:119 hermes_cli.profiles.seed_profile_skills"
         for site in (
             "backend/hermes/api.py:120 hermes_cli.profiles.new_name",
+            "backend/hermes/api.py:120 hermes_cli.config_backend.write_config_key",
+            "backend/hermes/api.py:120 hermes_cli.gateway_client.GatewayClientError",
             "backend/hermes/api.py:120 hermes_yaml",
             "tests/integration/hermes/discovery_check.py:120 hermes_cli.profiles.seed_profile_skills",
             "backend/hermes/api.py:120 hermes_cli.profiles.seed_profile_skills",

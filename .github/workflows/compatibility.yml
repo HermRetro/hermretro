@@ -70,6 +70,8 @@ jobs:
           fi
       - name: python tools/ci/hermes_api_check.py
         run: '"$HERMES_RUNTIME_PY" -I tools/ci/hermes_api_check.py'
+      - name: Check Hermes behavior in an isolated studio
+        run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/compatibility_check.py'
       - name: python tests/integration/hermes/build_session_check.py
         run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py'
       - name: Check fresh and resumed studio discovery

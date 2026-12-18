@@ -33,20 +33,27 @@ Review any remaining private site explicitly in the pull request, explain its fa
 Remove its inventory entry when the dependency goes away or both versions expose it publicly. A newer host
 can stop reporting a site while the minimum version still reports it.
 
+The scan asks Hermes's own classifier about each reviewed import, including module moves known to Hermes.
+A public match or an unavailable comparison produces an advisory in the scan summary. Neither can waive
+a finding. Check the public API guide for differently named alternatives. Before switching, run the isolated
+studio check and the relevant failure tests on both versions. Confirm the same ownership, behavior and
+latency. Keep the current adapter until the replacement passes.
+
 ### Runtime dependencies
 
-All runtime findings are in `backend/hermes/api.py`. The inventory lists each qualified name.
+The inventory covers 15 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
+The integration checks account for 13 more imports and one attribute in a separate report.
 
 | Capability | Why the private access remains and what a replacement must preserve |
 |---|---|
-| Studio creation | `_bootstrap_profile_dir`, `finish_profile_layout`, `NO_BUNDLED_SKILLS_MARKER` and `seed_profile_skills` prepare a private directory without copying credentials or a model. Verify the skill policy and initial settings before publication. Desktop profile creation publishes the named profile too early for this sequence. CLI creation can target a gateway and start default plugin installation. Recheck isolation and time the complete operation before switching. |
-| Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. Without the helper the gateway discovers the published studio on its periodic rescan. |
-| Settings | `managed_scope` checks administrator policy. `write_config_keys` groups initial defaults and `write_config_key` updates individual owned keys. The CLI handles managed defaults or unavailable grouped writes. Never retry a failed write blindly. Plugin settings alone cannot configure another profile. |
+| Studio creation | `_bootstrap_profile_dir`, `finish_profile_layout`, `NO_BUNDLED_SKILLS_MARKER` and `seed_profile_skills` prepare a private directory without copying credentials or a model. Failure to prepare the profile or verify its skill policy and settings stops publication. Desktop profile creation publishes the named profile too early for this sequence. CLI creation can target a gateway and start default plugin installation. Recheck isolation and time the complete operation before switching. |
+| Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. If delivery fails the gateway discovers the studio on its periodic rescan. A replacement must work after atomic publication. |
+| Settings | `managed_scope` checks administrator policy. `write_config_keys` groups initial defaults and accepts a single owned change. Preserve comments, deletion with `None` and reset with `{}`. Staged setup uses the CLI for managed defaults or missing writer support and verifies the result before publication. A live write failure never triggers a second writer. A replacement must target a specific profile. |
 | Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. Without confirmation, leave the conversation available for retry. |
 | Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
 | Vision | `_should_use_native_vision_fast_path` checks whether the active route accepts tool images. Otherwise the files stay available without inline images. |
 | Benchmark routing | `load_user_config_effective`, `get_fallback_chain` and `normalize_provider` identify the studio's actual fallback providers. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
-| Benchmark transport | `connect_gateway`, `GatewayClientError` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. Preserve admission identity and the distinction between a refusal and a lost reply. |
+| Benchmark transport | `connect_gateway` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. Only documented pre-commit refusals establish that nothing was written. Reconcile other failures using the original admission identity. |
 
 ### Public profile lookup
 
@@ -69,7 +76,7 @@ These files ship with the repository. They run separately from plugin registrati
 | `tools/engine/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |
 
 The Mac comparison is an interactive developer command, separate from the integration suite.
-Keep its real approval gate and check it with simulated decisions only. Packaging it separately
+Missing approval support must stop the comparison. Exercise the gate with simulated decisions only. Packaging it separately
 would need a versioned source for the matching hardware rules and protocols. Keep it reviewed with
 the engine until that compatibility is guaranteed.
 

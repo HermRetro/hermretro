@@ -43,6 +43,16 @@ class HermesNames(unittest.TestCase):
             read.side_effect = OSError("unavailable")
             self.assertFalse(api.follows_catalog("installed"))
 
+    def test_only_confirmed_native_vision_accepts_images(self):
+        probe = mock.Mock()
+        module = types.SimpleNamespace(_should_use_native_vision_fast_path=probe)
+        with mock.patch.dict(sys.modules, {"tools.vision_tools": module}):
+            for result in (False, None, "unknown", True):
+                probe.return_value = result
+                self.assertIs(api.tool_results_take_images(), result is True)
+            probe.side_effect = RuntimeError("route changed")
+            self.assertFalse(api.tool_results_take_images())
+
     def test_optional_integrations_fail_independently(self):
         modules = {
             "tools.vision_tools": None,

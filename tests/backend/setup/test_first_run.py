@@ -8,6 +8,7 @@ from backend import toolchain
 from backend.broker.client import ConnectionLost
 from backend.broker.lane import Denied
 from backend.hermes import host
+from backend.hermes.api import notify_profile_created, write_profile_config_key
 from backend.setup import first_run, rpcs
 from backend.setup.profile import first_run_profile, studio_profile
 from backend.toolchain import first_run_store as store
@@ -106,6 +107,29 @@ class FirstRun(FirstRunFixture):
         marker = json.loads((self.target / studio_profile.MARKER).read_text())
         self.assertEqual(marker["setup_session"], start["session"])
 
+    def test_missing_writer_and_failed_notification_still_publish_once(self):
+        notify = mock.Mock(side_effect=OSError("multiplexer offline"))
+        modules = {
+            "hermes_cli": SimpleNamespace(managed_scope=mock.Mock()),
+            "hermes_cli.config": SimpleNamespace(get_config_backend=mock.Mock()),
+            "hermes_cli.config_backend": SimpleNamespace(),
+            "hermes_cli.gateway_multiplex_served": SimpleNamespace(notify_multiplexer_profiles_changed=notify),
+        }
+        api = studio_profile.hermes_api
+        with (
+            mock.patch.dict("sys.modules", modules),
+            mock.patch.object(api, "write_profile_config_key", write_profile_config_key),
+            mock.patch.object(api, "notify_profile_created", notify_profile_created),
+        ):
+            start = self.fresh_profile(api.seed_profile_config)
+        notify.assert_called_once_with(self.target.name)
+        self.assertEqual(
+            self.read_config(self.target)["memory"], {"memory_enabled": False, "user_profile_enabled": False}
+        )
+        self.assertEqual(
+            json.loads((self.target / studio_profile.MARKER).read_text())["setup_session"], start["session"]
+        )
+
     def test_cli_fallback_leaves_approvals_to_hermes(self):
         def fallback(_target, defaults):
             self.assertFalse(any(key.startswith("approvals") for key in defaults))
@@ -197,6 +221,9 @@ class FirstRun(FirstRunFixture):
             backend.get_config_backend.return_value.locked.return_value = False
             self.assertTrue(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
             backend.write_config_keys.assert_called_once_with(self.target / "config.yaml", defaults)
+            backend.write_config_keys.side_effect = ImportError("inside a write")
+            with self.assertRaisesRegex(ImportError, "inside a write"):
+                studio_profile.hermes_api.seed_profile_config(self.target, defaults)
 
     def test_old_pending_setup_is_settled_without_replaying_an_import(self):
         record = store.new(self.target, "before", legacy=False)

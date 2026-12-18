@@ -10,7 +10,6 @@ from collections import Counter
 
 RUNTIME = {
     "backend/hermes/api.py": (
-        "hermes_cli.config_backend.write_config_key",
         "hermes_cli.config_backend.write_config_keys",
         "hermes_cli.managed_scope",
         "hermes_cli.profiles._bootstrap_profile_dir",
@@ -21,7 +20,6 @@ RUNTIME = {
         "hermes_cli.config_effective.load_user_config_effective",
         "hermes_cli.fallback_config.get_fallback_chain",
         "hermes_cli.providers.normalize_provider",
-        "hermes_cli.gateway_client.GatewayClientError",
         "hermes_cli.gateway_client.GatewayRPCError",
         "hermes_cli.gateway_client.connect_gateway",
         "hermes_cli.default_plugins.wait_out_other_pass",
@@ -64,6 +62,13 @@ TOOLING = {
 ATTRIBUTES = {"tests/integration/hermes/discovery_check.py": ("manager._discover_and_load_inner",)}
 
 
+def reviewed_imports() -> dict[str, tuple[str, str]]:
+    """Preserve the distinction between import module and from module import name."""
+    names = {name for sites in (RUNTIME | TOOLING | INTEGRATION).values() for name in sites}
+    modules = {"hermes_cli.gateway_client", "hermes_yaml"}
+    return {name: (name, "") if name in modules else tuple(name.rsplit(".", 1)) for name in sorted(names)}
+
+
 def check_surfaces(report: dict) -> str:
     failures = [f"core override: {site}" for site in report["overrides"]]
     counts = Counter()
@@ -83,7 +88,12 @@ def check_surfaces(report: dict) -> str:
             "\n".join(failures)
             + "\nFIX: remove core overrides and use public Hermes APIs. Review new private dependencies against catalog rule 9."
         )
+    advice = ""
+    if report.get("public"):
+        advice = ". Review imports now public on this host: " + ", ".join(report["public"])
+    elif report.get("public_check_failed"):
+        advice = ". Public API comparison unavailable on this host"
     return (
         f"Rule 9: no core overrides, private sites: {counts['runtime']} runtime, "
-        f"{counts['tooling']} tooling, {counts['integration']} integration"
+        f"{counts['tooling']} tooling, {counts['integration']} integration{advice}"
     )

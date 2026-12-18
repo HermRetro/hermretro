@@ -476,7 +476,15 @@ def _configure(
         )
     check()
     studio_settings.refresh_turn_limit(target)  # the limit earlier releases seeded
-    studio_settings.refresh_memory(target)
+    try:
+        studio_settings.refresh_memory(target)
+    except hermes_api.ConfigWriterUnavailable:
+        if not staged:
+            raise
+        # Only unpublished profiles have a CLI fallback and mandatory read-back.
+        check()
+        for key in studio_settings.memory_keys_due(hermes_api.read_profile_config(target)):
+            configure("config", "set", key, "false")
     if grouped:
         set_cwd = True
     else:
