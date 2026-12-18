@@ -167,6 +167,7 @@ def present_game_handler(args: dict, **kwargs) -> str:
                     "title": record["title"],
                     "note": record["note"],
                     "presentedAt": record["t"],
+                    **({"preview": True} if unfinished else {}),
                     # Presented by the game's own Build conversation: the Build page plays it, nothing opens beside.
                     "buildConversation": (host.bound_game(conversation_id, session_id) or {}).get("id")
                     == record["gameId"],

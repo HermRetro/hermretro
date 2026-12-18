@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 06d800c0d8a27613a43ae61b524b0112a55011f3648b19c86be8f206b78fbc96
- * body: sha256 8a1cb2578d317c3a18dfc70a83469305a266e28d86469261d0028d93954f610a
+ * sources: sha256 ff209d157aa4470758e85f2d166758709ec0f573a524292ebfef9d07626d6a92
+ * body: sha256 04b2d619851422ebc2a60505ebb90f3aa5dc4957c4c31f6d515c2c160b8367a2
  */
 var Zk=Object.defineProperty;var s=(e,t)=>Zk(e,"name",{value:t,configurable:!0});import{atom as ge,Button as j,Codicon as D,CopyButton as tl,Dialog as xt,DialogContent as yt,DialogFooter as Dt,DialogHeader as mt,DialogTitle as ht,host as z,Input as nl,ListRow as vm,MessageTextContent as ki,
 PALETTE_AREA as km,randomUuid as Jn,ROUTES_AREA as Am,SandboxedFrame as Sm,ScrollArea as Em,SegmentedControl as Cm,SIDEBAR_NAV_AREA as Km,Tip as Ot,ToolsetConfigPanel as Nm,useQuery as ke,useQueryClient as Ge,
@@ -1133,17 +1133,17 @@ tput>
 ol_call"){let o=Eb(r?.calls??(r?.name?[r]:null)),i=Array.isArray(o)?o:o&&typeof o=="object"?[o]:[];if(i.length)return i.map((l,c)=>({id:e==null||i.length===1?e:`${e}:${c}`,name:String(l?.name??"tool").
 trim(),args:Ab(l?.arguments)}))}return[{id:e,name:String(t??"tool"),args:r}]}s(Pn,"unwrapCalls");function ac(e){let t=jn(e?.result);return!!(e?.error||e?.is_error===!0||t?.ok===!1||t?.isError===!0||t?.structuredContent?.success===!1||t&&typeof t.error=="string"&&t.error)}s(ac,"toolFailed");function WS(e,t){
 return t.success!==!1?null:(Array.isArray(t.diagnostics)?t.diagnostics:[]).find(o=>o?.severity==="error"&&typeof o.message=="string")?.message??(typeof e.result=="string"&&e.result?e.result:null)}s(WS,
-"engineError");var $S=["name","file_path","path","command","image_url","assetPath","outputPath","sourcePath","kind","query","url","question","questions","goal","sceneId","note","action"],HS=16;function Vo(e){
-if(!e||typeof e!="object")return null;let t={};for(let n of $S){let r=e[n];typeof r=="string"?t[n]=r.length>400?`${r.slice(0,400)}…`:r:n==="questions"&&Array.isArray(r)&&(t.questions=r.slice(0,8).map(
-o=>typeof o=="string"?o:String(o?.question??"")).filter(Boolean))}return Array.isArray(e.tasks)&&(t.goals=e.tasks.slice(0,HS).map(n=>String(n?.goal??"").trim().slice(0,400))),Object.keys(t).length?t:null}
-s(Vo,"stepArgs");function lc(e,t,n=!0){let r=jn(t),o=n&&e===Yo?Sb(t,r):null;if(!r&&!o)return null;let i=r??{},l=i.structuredContent&&typeof i.structuredContent=="object"?i.structuredContent:{},c=s(g=>typeof g==
-"string"&&g?g:null,"text"),d=(Array.isArray(i.images)?i.images:[]).map(g=>typeof g?.file=="string"?g.file.replace(/^MEDIA:/,""):null).filter(Boolean),u=String(e??"")===tc&&i.ok===!0?Rp(i.report):null,
-p=String(e??"")===pa&&i.ok===!0,m=(Array.isArray(l.imported)?l.imported:[]).map(g=>c(g?.assetPath)).filter(Boolean),h=String(e??"")===no?vb(i):null;return{error:(c(i.error)??WS(i,l))?.slice(0,400)??null,
-projectRoot:c(l.projectRoot),assetPath:c(l.assetPath),...m.length?{assetPaths:m}:{},outputPath:c(l.outputPath)??(c(l.path)&&/\.(png|gif)$/i.test(l.path)?l.path:null),buildRef:o,images:/(?:^|_)emulator_/.
-test(String(e))?d:d.slice(0,8),note:p?c(i.studio?.note):null,unfinished:p?Kp(i.unfinished?.request,i.unfinished?.notVerified,i.unfinished?.notCurrent):null,report:u,reportedAt:u&&Number.isFinite(i.reportedAt)&&
-i.reportedAt>0?i.reportedAt:null,...h?{helpers:h}:{}}}s(lc,"stepInfo");function xr(e,t){if(!t||typeof t!="object")return e;let n=e.info??{},r={model:typeof t.model=="string"&&t.model?t.model:n.model??
-null,provider:typeof t.provider=="string"&&t.provider?t.provider:n.provider??null,effort:typeof t.reasoning_effort=="string"?t.reasoning_effort:n.effort??"",fast:typeof t.fast=="boolean"?t.fast:n.fast??
-!1};return r.model===n.model&&r.provider===n.provider&&r.effort===n.effort&&r.fast===n.fast?e:{...e,info:r}}s(xr,"withInfo");var cc=ge(null),Bp=s(()=>cc.get(),"buildShowing"),ro=ge({});function Hs(e,t){let n=ro.get();ro.set({...n,[e]:{seq:(n[e]?.seq??0)+1,text:t}})}s(Hs,"injectBuildDraft");var Fe=ge({}),dc=s(e=>!!(e?.runtime&&
+"engineError");var $S=["name","file_path","path","command","image_url","assetPath","outputPath","sourcePath","kind","query","url","question","questions","goal","sceneId","note","action","unfinished"],
+HS=16;function Vo(e){if(!e||typeof e!="object")return null;let t={};for(let n of $S){let r=e[n];typeof r=="string"?t[n]=r.length>400?`${r.slice(0,400)}…`:r:n==="questions"&&Array.isArray(r)&&(t.questions=
+r.slice(0,8).map(o=>typeof o=="string"?o:String(o?.question??"")).filter(Boolean))}return Array.isArray(e.tasks)&&(t.goals=e.tasks.slice(0,HS).map(n=>String(n?.goal??"").trim().slice(0,400))),Object.keys(
+t).length?t:null}s(Vo,"stepArgs");function lc(e,t,n=!0){let r=jn(t),o=n&&e===Yo?Sb(t,r):null;if(!r&&!o)return null;let i=r??{},l=i.structuredContent&&typeof i.structuredContent=="object"?i.structuredContent:
+{},c=s(g=>typeof g=="string"&&g?g:null,"text"),d=(Array.isArray(i.images)?i.images:[]).map(g=>typeof g?.file=="string"?g.file.replace(/^MEDIA:/,""):null).filter(Boolean),u=String(e??"")===tc&&i.ok===!0?
+Rp(i.report):null,p=String(e??"")===pa&&i.ok===!0,m=(Array.isArray(l.imported)?l.imported:[]).map(g=>c(g?.assetPath)).filter(Boolean),h=String(e??"")===no?vb(i):null;return{error:(c(i.error)??WS(i,l))?.
+slice(0,400)??null,projectRoot:c(l.projectRoot),assetPath:c(l.assetPath),...m.length?{assetPaths:m}:{},outputPath:c(l.outputPath)??(c(l.path)&&/\.(png|gif)$/i.test(l.path)?l.path:null),buildRef:o,images:/(?:^|_)emulator_/.
+test(String(e))?d:d.slice(0,8),note:p?c(i.studio?.note):null,...p&&i.studio?.preview===!0?{preview:!0}:{},unfinished:p?Kp(i.unfinished?.request,i.unfinished?.notVerified,i.unfinished?.notCurrent):null,
+report:u,reportedAt:u&&Number.isFinite(i.reportedAt)&&i.reportedAt>0?i.reportedAt:null,...h?{helpers:h}:{}}}s(lc,"stepInfo");function xr(e,t){if(!t||typeof t!="object")return e;let n=e.info??{},r={model:typeof t.
+model=="string"&&t.model?t.model:n.model??null,provider:typeof t.provider=="string"&&t.provider?t.provider:n.provider??null,effort:typeof t.reasoning_effort=="string"?t.reasoning_effort:n.effort??"",fast:typeof t.
+fast=="boolean"?t.fast:n.fast??!1};return r.model===n.model&&r.provider===n.provider&&r.effort===n.effort&&r.fast===n.fast?e:{...e,info:r}}s(xr,"withInfo");var cc=ge(null),Bp=s(()=>cc.get(),"buildShowing"),ro=ge({});function Hs(e,t){let n=ro.get();ro.set({...n,[e]:{seq:(n[e]?.seq??0)+1,text:t}})}s(Hs,"injectBuildDraft");var Fe=ge({}),dc=s(e=>!!(e?.runtime&&
 !e.busy&&!e.opening&&!e.queued?.length&&!e.lost?.length),"buildChatIdle"),oo=ge(new Set),pn=new Map,ha=s(e=>pn.has(e),"isBuildSession"),$s=new Map,Cb=["message.start","message.delta","message.interim",
 "message.complete","reasoning.delta","reasoning.available","thinking.delta","status.update","tool.generating","tool.start","tool.progress","tool.complete","approval.request","clarify.request","approva\
 l.settled","clarify.settled","error","session.replay_gap","session.info",...nc],Ys=ge(null),Mp=s((e,{key:t,id:n,origin:r})=>Ys.set({stored:e,key:t,id:n,origin:r}),"openHelperPanel"),uc=s(()=>Ys.set(null),
@@ -2139,13 +2139,13 @@ length;for(;i&&u>0&&n[u-1].type==="thought";)u--;let p=n.findIndex(E=>E.type!=="
 let B=S.findIndex(M=>M.path===K),F=zC.test(Ct(E.name))&&(B===-1||S[B].looked);B!==-1&&S.splice(B,1);let P={path:K,version:E.id,kind:Kr(K),step:Ht(E)[1],at:E.startedAt??null,looked:F};S.push(P),C.set(K,
 P),!N.length&&!F&&P.kind==="Playtest frame"&&w.push(P)}for(let K of N)w.push(C.get(K))}let k=x.filter(E=>gf.has(Ct(E.name))),A=k[k.length-1]??null,v=[...x].reverse().find(E=>Ct(E.name)==="present_game"&&
 E.state==="done")??null;return{intro:g.map(E=>E.item),outro:b.map(E=>E.item),replies:n.filter(E=>E.type==="text").map(E=>E.item),entries:y,steps:x,prompts:r,errors:o,end:i,assets:S,frames:w,built:k.some(
-E=>E.state==="done"),buildFailed:A?.state==="failed"?A.info?.error??"The build failed.":null,buildState:yf(xf(e)),report:l,reportAt:c,note:v?.info?.note??null,unfinished:Np(l?.unfinished,v?.info?.unfinished),
-running:x.find(E=>E.state==="running")??null}}s(Ma,"turnParts");var FC=new Set(["rom_build","web_build"]);function xf(e){let t=null;for(let n of e.items)if(n.kind==="tools")for(let r of n.tools)FC.has(
-Ct(r.name))&&["done","failed","unknown"].includes(r.state)&&(t=r);return t}s(xf,"lastCompile");function yf(e){return e?e.state==="done"?"built":e.state:null}s(yf,"compileState");function My(e){return Ct(
-e.name)==="rom_build"&&e.state!=="failed"&&!e.args?.sourcePath}s(My,"isGameBuild");function qc(e){let t=[];return e.forEach((n,r)=>{let o=xf(n),i=yf(o);if(!i)return;let l=null,c=null,d=null,u=null;for(let h of n.
-items)if(h.kind==="end")d=h.at??d;else if(h.kind==="tools")for(let g of h.tools){Ct(g.name)==="build_report"&&g.state!=="failed"?l=g.info?.report??g.report??l:Ct(g.name)==="present_game"&&g.state==="d\
-one"&&(c=g.info?.unfinished??null);for(let b of g.state==="failed"?[]:g.info?.images??[])Kr(b)==="Playtest frame"&&(u={path:b,version:g.id,kind:"Playtest frame"})}let p=String(n.user?.text??"").trim(),
-m=Ny(p)?"":p.split(`
+E=>E.state==="done"),buildFailed:A?.state==="failed"?A.info?.error??"The build failed.":null,buildState:yf(xf(e)),report:l,reportAt:c,note:v?.info?.note??null,previewRequested:!!(v?.args?.unfinished||
+v?.info?.preview),unfinished:Np(l?.unfinished,v?.info?.unfinished),running:x.find(E=>E.state==="running")??null}}s(Ma,"turnParts");var FC=new Set(["rom_build","web_build"]);function xf(e){let t=null;for(let n of e.
+items)if(n.kind==="tools")for(let r of n.tools)FC.has(Ct(r.name))&&["done","failed","unknown"].includes(r.state)&&(t=r);return t}s(xf,"lastCompile");function yf(e){return e?e.state==="done"?"built":e.
+state:null}s(yf,"compileState");function My(e){return Ct(e.name)==="rom_build"&&e.state!=="failed"&&!e.args?.sourcePath}s(My,"isGameBuild");function qc(e){let t=[];return e.forEach((n,r)=>{let o=xf(n),
+i=yf(o);if(!i)return;let l=null,c=null,d=null,u=null;for(let h of n.items)if(h.kind==="end")d=h.at??d;else if(h.kind==="tools")for(let g of h.tools){Ct(g.name)==="build_report"&&g.state!=="failed"?l=g.
+info?.report??g.report??l:Ct(g.name)==="present_game"&&g.state==="done"&&(c=g.info?.unfinished??null);for(let b of g.state==="failed"?[]:g.info?.images??[])Kr(b)==="Playtest frame"&&(u={path:b,version:g.
+id,kind:"Playtest frame"})}let p=String(n.user?.text??"").trim(),m=Ny(p)?"":p.split(`
 `)[0];t.push({n:t.length+1,key:n.key,index:r,state:i,title:l?.title??(m?m.length>48?`${m.slice(0,47)}…`:m:`Build ${t.length+1}`),endAt:d,unfinished:!!Np(l?.unfinished,c),buildRef:My(o)?o.info?.buildRef??
 null:null,resultCall:My(o)?o.resultCall??null:null,thumb:u})}),t}s(qc,"buildHistory");function Py(e){let t=yf(xf(e));return(t===null||t==="built")&&e.items.some(n=>n.kind==="tools"&&n.tools.some(r=>r.
 state==="done"&&gf.has(Ct(r.name))))}s(Py,"turnBuilt");var zC=/^(vision_analyze|read_file|search_files|browser_exec|.+_inspect|.+_analyze|graphics_analyze_scene)$/;function Wc(e,t){let n=e.assets.filter(
@@ -2571,24 +2571,24 @@ l?.state==="failed"?"error":C?.status??null,U=v.report,L=!t&&(l||U),O=t?null:dw(
 d),...O?.changes.map(Ce=>Ce.image)??[]])pe&&!ie.some(Ce=>Ce.path===pe.path&&Ce.version===pe.version)&&ie.push(pe);let Y=I(null);Y.current=ie;let Q=Te((pe,Ce)=>{let ae=Y.current,le=ae.findIndex(Ke=>Ke.
 path===pe.path&&Ke.version===pe.version);le===-1?y([...ae,pe],ae.length,Ce):y(ae,le,Ce)},[y]),re=m&&!o,[ee,te]=bw(),he=!t&&l?.state!=="failed"&&!q&&W?a(hw,{frames:H,onOpen:Q}):null,de=q?l?[]:[q]:he?H.
 map(pe=>pe.path):[],G=null,Z=null;i&&c&&(o?Z=L?a("span",{children:`Playable again when ${Ne} finishes`}):null:re?G=a(ui,{onSend:x,build:l,ctx:u,game:c,note:v.note,onClose:g,onFrame:b,report:U,stored:p,
-allowThumbnail:!v.unfinished},`player:${c.id}`):Hn(c)?G=a(os,{game:c,onPlay:h,state:"ready"}):G=a(os,{game:c,state:"unplayable"}));let V=re||L||q?null:G,we=L||q?a(fw,{art:O,primary:q,replay:he,play:re?
-null:G,at:K,build:l,chatBusy:o,isLast:S,line:!!l&&!i,onOpenAsset:Q,onSend:x,parts:{...v,startedAt:F??null,endedAt:C?.at??null},playLabel:Z,report:U}):he,be=v.outro.map((pe,Ce)=>a(wn,{item:pe,featuredPaths:de,
-onOpenAsset:Q,root:d},`o${Ce}`)),qe=f("section",{className:"cs-b-turn","data-live":t||void 0,"data-turn":e.key,ref:ee,children:[N?a(ww,{notice:w?.notice,stored:p,user:N}):null,...e.items.filter(pe=>pe.
-kind==="user"&&pe.followup).map((pe,Ce)=>a(ww,{user:pe},pe.submission??`followup${Ce}`)),B?f("div",{className:"cs-b-her",children:[N?.model&&r&&(N.model!==r.model||(N.effort??"")!==(r.effort??""))?a("\
-div",{className:"cs-b-who",children:`${vt(N.model).name}${N.effort?` · ${Bo(N.effort)}`:""}`}):null,...v.intro.map((pe,Ce)=>a(wn,{item:pe,featuredPaths:de,onOpenAsset:Q,root:d},`i${Ce}`)),M?a(Da,{endedAt:C?.
-at??null,folded:P,foldKey:p&&`${p}:${e.key}`,live:t,onOpenAsset:Q,parts:v,root:d,startedAt:F??n??(t?Date.now():null),status:T},"worked"):null,A.length?a(qy,{helpers:A,picked:k,stored:p},"helpers"):null,
-E.length?a($y,{helpers:E,stored:p},"waiting"):null,...be,we,re?G:null,V&&v.note?f("div",{className:"cs-b-bc",children:[V,a("div",{className:"cs-b-bc-info",children:a("p",{className:"cs-b-bc-note",children:v.
-note})})]}):V,...v.errors.map((pe,Ce)=>f("div",{className:"cs-b-card bad",children:[f("div",{className:"cs-row",children:[a(D,{name:"error",size:14}),a("b",{children:"Something went wrong"})]}),a("p",
-{className:"cs-small",children:pe.text}),S&&!o&&/(?:sign in again|authentication (?:failed|required|expired)|invalid api key|oauth.{0,25}expired)/i.test(pe.text)&&a(j,{size:"sm",variant:"outline",onClick:s(
-()=>z.navigate(Lr(/api key/i.test(pe.text)?"keys":"accounts",void 0,nn())),"onClick"),children:"Reconnect provider"}),S&&!o&&pe.resend?a("div",{className:"cs-row",children:a(j,{onClick:s(()=>x(pe.resend.
-text,pe.resend.shown,pe.resend.attachments??[]),"onClick"),size:"sm",variant:"outline",children:"Try again"})}):null]},`e${Ce}`)),v.buildFailed&&!t&&!L?f("div",{className:"cs-b-card bad",children:[f("\
-div",{className:"cs-row",children:[a(D,{name:"error",size:14}),a("b",{children:"The build failed"})]}),a("p",{className:"cs-small",children:v.buildFailed}),S&&!o?a("div",{className:"cs-row",children:a(
-j,{onClick:s(()=>x("The build failed. Please fix it and build again."),"onClick"),size:"sm",variant:"outline",children:`Ask ${Ne} to fix it`})}):null]}):null,C?.status==="interrupted"&&S&&!o?f("div",{
-className:"cs-b-stopped",children:[a("span",{children:"You stopped it here. Nothing is lost, and the last build still plays."}),a(j,{onClick:s(()=>x("Please carry on where you left off."),"onClick"),size:"\
-sm",variant:"outline",children:"Carry on"})]}):null,S&&!o&&!t?a(mw,{stored:p,suggestions:U?.suggestions}):null]}):null]});return a(Wu.Provider,{value:!te,children:qe})}s(bN,"TurnView");var xN=s((e,t)=>e.
-length===t.length&&e.every((n,r)=>n===t[r]),"sameItems"),vw=Gr(bN,(e,t)=>xN(e.turn.items,t.turn.items)&&e.turn.user===t.turn.user&&e.live===t.live&&e.turnStartedAt===t.turnStartedAt&&e.previousModel?.
-model===t.previousModel?.model&&e.previousModel?.effort===t.previousModel?.effort&&e.chatBusy===t.chatBusy&&e.latestBuild===t.latestBuild&&e.build===t.build&&e.isLast===t.isLast&&e.playerOpen===t.playerOpen&&
-e.root===t.root&&e.stored===t.stored&&e.helpers===t.helpers&&e.pickedHelper===t.pickedHelper&&(!t.latestBuild||e.game===t.game)&&e.onFrame===t.onFrame&&e.onOpenAsset===t.onOpenAsset);var fi=40,kw=s(e=>e.scrollHeight-e.scrollTop-e.clientHeight<64,"atEnd");function Aw({ctx:e,chat:t,contributions:n,stored:r,game:o,playerOpen:i,onPlay:l,onClosePlayer:c,onFrame:d,onSend:u,empty:p,focusTurn:m=null,
+allowThumbnail:!v.previewRequested&&!v.unfinished},`player:${c.id}`):Hn(c)?G=a(os,{game:c,onPlay:h,state:"ready"}):G=a(os,{game:c,state:"unplayable"}));let V=re||L||q?null:G,we=L||q?a(fw,{art:O,primary:q,
+replay:he,play:re?null:G,at:K,build:l,chatBusy:o,isLast:S,line:!!l&&!i,onOpenAsset:Q,onSend:x,parts:{...v,startedAt:F??null,endedAt:C?.at??null},playLabel:Z,report:U}):he,be=v.outro.map((pe,Ce)=>a(wn,
+{item:pe,featuredPaths:de,onOpenAsset:Q,root:d},`o${Ce}`)),qe=f("section",{className:"cs-b-turn","data-live":t||void 0,"data-turn":e.key,ref:ee,children:[N?a(ww,{notice:w?.notice,stored:p,user:N}):null,
+...e.items.filter(pe=>pe.kind==="user"&&pe.followup).map((pe,Ce)=>a(ww,{user:pe},pe.submission??`followup${Ce}`)),B?f("div",{className:"cs-b-her",children:[N?.model&&r&&(N.model!==r.model||(N.effort??
+"")!==(r.effort??""))?a("div",{className:"cs-b-who",children:`${vt(N.model).name}${N.effort?` · ${Bo(N.effort)}`:""}`}):null,...v.intro.map((pe,Ce)=>a(wn,{item:pe,featuredPaths:de,onOpenAsset:Q,root:d},
+`i${Ce}`)),M?a(Da,{endedAt:C?.at??null,folded:P,foldKey:p&&`${p}:${e.key}`,live:t,onOpenAsset:Q,parts:v,root:d,startedAt:F??n??(t?Date.now():null),status:T},"worked"):null,A.length?a(qy,{helpers:A,picked:k,
+stored:p},"helpers"):null,E.length?a($y,{helpers:E,stored:p},"waiting"):null,...be,we,re?G:null,V&&v.note?f("div",{className:"cs-b-bc",children:[V,a("div",{className:"cs-b-bc-info",children:a("p",{className:"\
+cs-b-bc-note",children:v.note})})]}):V,...v.errors.map((pe,Ce)=>f("div",{className:"cs-b-card bad",children:[f("div",{className:"cs-row",children:[a(D,{name:"error",size:14}),a("b",{children:"Somethin\
+g went wrong"})]}),a("p",{className:"cs-small",children:pe.text}),S&&!o&&/(?:sign in again|authentication (?:failed|required|expired)|invalid api key|oauth.{0,25}expired)/i.test(pe.text)&&a(j,{size:"s\
+m",variant:"outline",onClick:s(()=>z.navigate(Lr(/api key/i.test(pe.text)?"keys":"accounts",void 0,nn())),"onClick"),children:"Reconnect provider"}),S&&!o&&pe.resend?a("div",{className:"cs-row",children:a(
+j,{onClick:s(()=>x(pe.resend.text,pe.resend.shown,pe.resend.attachments??[]),"onClick"),size:"sm",variant:"outline",children:"Try again"})}):null]},`e${Ce}`)),v.buildFailed&&!t&&!L?f("div",{className:"\
+cs-b-card bad",children:[f("div",{className:"cs-row",children:[a(D,{name:"error",size:14}),a("b",{children:"The build failed"})]}),a("p",{className:"cs-small",children:v.buildFailed}),S&&!o?a("div",{className:"\
+cs-row",children:a(j,{onClick:s(()=>x("The build failed. Please fix it and build again."),"onClick"),size:"sm",variant:"outline",children:`Ask ${Ne} to fix it`})}):null]}):null,C?.status==="interrupte\
+d"&&S&&!o?f("div",{className:"cs-b-stopped",children:[a("span",{children:"You stopped it here. Nothing is lost, and the last build still plays."}),a(j,{onClick:s(()=>x("Please carry on where you left \
+off."),"onClick"),size:"sm",variant:"outline",children:"Carry on"})]}):null,S&&!o&&!t?a(mw,{stored:p,suggestions:U?.suggestions}):null]}):null]});return a(Wu.Provider,{value:!te,children:qe})}s(bN,"Tu\
+rnView");var xN=s((e,t)=>e.length===t.length&&e.every((n,r)=>n===t[r]),"sameItems"),vw=Gr(bN,(e,t)=>xN(e.turn.items,t.turn.items)&&e.turn.user===t.turn.user&&e.live===t.live&&e.turnStartedAt===t.turnStartedAt&&
+e.previousModel?.model===t.previousModel?.model&&e.previousModel?.effort===t.previousModel?.effort&&e.chatBusy===t.chatBusy&&e.latestBuild===t.latestBuild&&e.build===t.build&&e.isLast===t.isLast&&e.playerOpen===
+t.playerOpen&&e.root===t.root&&e.stored===t.stored&&e.helpers===t.helpers&&e.pickedHelper===t.pickedHelper&&(!t.latestBuild||e.game===t.game)&&e.onFrame===t.onFrame&&e.onOpenAsset===t.onOpenAsset);var fi=40,kw=s(e=>e.scrollHeight-e.scrollTop-e.clientHeight<64,"atEnd");function Aw({ctx:e,chat:t,contributions:n,stored:r,game:o,playerOpen:i,onPlay:l,onClosePlayer:c,onFrame:d,onSend:u,empty:p,focusTurn:m=null,
 onFocusHandled:h}){let g=Ze(ii),b=t?.items??[],y=!!t?.busy,x=ue(()=>Nr(b,y),[b,y]),S=I(new Map),w=ue(()=>{let G=new Map;for(let Z of qc(x)){let V=JSON.stringify(Z),we=S.current.get(Z.key),be=we&&we.sig===
 V?we.build:Z;S.current.set(Z.key,{sig:V,build:be}),G.set(Z.index,be)}return G},[x]),k=I(new Map),A=ue(()=>{let G=new Map;for(let[Z,V]of Hc(x,t?.helpers)){let we=JSON.stringify(V),be=k.current.get(Z);k.
 current.set(Z,be&&be.sig===we?be:{sig:we,bundle:V}),G.set(Z,k.current.get(Z).bundle)}return G},[x,t?.helpers]),v=oe(Ys),E=ue(()=>v?.stored===r?Yc(A,v):null,[A,v,r]),N=Ze(cn),C=I(null),K=I(!0),[B,F]=R(
@@ -2608,12 +2608,12 @@ w ${Math.min(ee,fi)} earlier messages`})},"earlier"):null,x.length?null:p,...x.s
 get(G.key)??null,pickedHelper:A.get(G.key)?.helpers.includes(E)?E:null,latestBuild:V===re,live:y&&V===te,turnStartedAt:y&&V===te?t?.turnStartedAt??null:null,previousModel:he[V]??null,onClosePlayer:c,onFrame:d,
 onOpenAsset:Q,onPlay:l,onSend:u,playerOpen:V===re&&i,root:N,stored:r,turn:G},G.key)}),n,...Dp(t).map((G,Z)=>f("div",{className:"cs-b-user queued",children:[a("span",{className:"cs-b-qlabel",children:t.
 lost?.length?"Waiting · sent when you continue":`Queued · ${Ne} reads this when it finishes`}),a("span",{children:G.text})]},`q${Z}`)),t?.lost?.length&&!y?a(yN,{chat:t,stored:r},"lost"):null,re===-1&&
-(i||Hn(o))&&x.length&&!y?a("div",{className:"cs-b-her",children:i?a(ui,{onSend:u,ctx:e,game:o,note:null,onClose:c,onFrame:d,stored:r},`player:${o.id}`):a(os,{game:o,onPlay:l,state:"ready"})}):null,g.tail]})}),
-B?f("button",{className:"cs-b-jump",onClick:H,type:"button",children:[a(D,{name:"arrow-down",size:12}),"Latest"]}):null]})})}s(Aw,"Transcript");function yN({chat:e,stored:t}){let n=Dp(e).length,r=na();
-return f("div",{className:"cs-b-card warn",children:[f("div",{className:"cs-row",children:[a(D,{name:"debug-pause",size:14}),a("b",{children:`${Ne} stopped partway through`})]}),a("p",{className:"cs-s\
-mall",children:`Hermes restarted while ${Ne} was working, so its last turn did not finish. What it already made is kept. ${n?`Continue to send your ${n===1?"waiting message":`${n} waiting messages`}.`:
-`Continue to have ${Ne} pick up where it stopped.`}`}),e.lostFailure?a("p",{className:"cs-small",children:e.lostFailure}):null,a("div",{className:"cs-row",children:a(j,{disabled:!!(e.resuming||r),onClick:s(
-()=>{Yb(t)},"onClick"),size:"sm",children:e.resuming?"Continuing…":"Continue"})})]})}s(yN,"LostTurnCard");function Sw({state:e,mountedGame:t,leave:n},r,o,i,l){let c=r?.id,{key:d}=Ze(ur),u=oe(t),p=Te(v=>t.set(v?c:null),[t,c]),{openFor:m,since:h,capture:g}=oe(e),b=oe(h),y=oe(Io),x=y[c],S=x?.fromHistory?x:null;
+(i||Hn(o))&&x.length&&!y?a("div",{className:"cs-b-her",children:i?a(ui,{allowThumbnail:!1,onSend:u,ctx:e,game:o,note:null,onClose:c,onFrame:d,stored:r},`player:${o.id}`):a(os,{game:o,onPlay:l,state:"r\
+eady"})}):null,g.tail]})}),B?f("button",{className:"cs-b-jump",onClick:H,type:"button",children:[a(D,{name:"arrow-down",size:12}),"Latest"]}):null]})})}s(Aw,"Transcript");function yN({chat:e,stored:t}){
+let n=Dp(e).length,r=na();return f("div",{className:"cs-b-card warn",children:[f("div",{className:"cs-row",children:[a(D,{name:"debug-pause",size:14}),a("b",{children:`${Ne} stopped partway through`})]}),
+a("p",{className:"cs-small",children:`Hermes restarted while ${Ne} was working, so its last turn did not finish. What it already made is kept. ${n?`Continue to send your ${n===1?"waiting message":`${n}\
+ waiting messages`}.`:`Continue to have ${Ne} pick up where it stopped.`}`}),e.lostFailure?a("p",{className:"cs-small",children:e.lostFailure}):null,a("div",{className:"cs-row",children:a(j,{disabled:!!(e.
+resuming||r),onClick:s(()=>{Yb(t)},"onClick"),size:"sm",children:e.resuming?"Continuing…":"Continue"})})]})}s(yN,"LostTurnCard");function Sw({state:e,mountedGame:t,leave:n},r,o,i,l){let c=r?.id,{key:d}=Ze(ur),u=oe(t),p=Te(v=>t.set(v?c:null),[t,c]),{openFor:m,since:h,capture:g}=oe(e),b=oe(h),y=oe(Io),x=y[c],S=x?.fromHistory?x:null;
 _(()=>{g()},[g,S]),_(()=>{if(!c||o?.busy||o?.opening)return;let v=e.get(),E=x&&x.seq>(v.seen[c]?.seq??0),N=v.startedChat&&[x?.sessionId,x?.conversationId].some(K=>K===v.startedChat||pn.get(K)===v.startedChat),
 C=Number.isFinite(x?.t)?typeof b=="number"&&x.t>b:!S&&b!==void 0;v.since===h&&E&&(N||C)&&(e.set({...v,openFor:c,seen:y}),l())},[e,c,y,x,S,h,b,o?.busy,o?.opening,l]);let w=b!==void 0,k=i&&!o?.busy&&!o?.
 opening&&!o?.missing&&!o?.failure;return{playerOpen:!!(w&&k&&c&&m===c&&Hn(r,u===c)),onBound:s(v=>q0(d,c,v),"onBound"),onFrame:p,onPlay:Te(()=>c&&e.set({...e.get(),openFor:c}),[e,c]),onClosePlayer:s(()=>n(
@@ -2718,17 +2718,17 @@ alert",children:et},"library-error"):null,me;le?me=et?null:a("div",{className:"c
 here.`})}):G?.missing?me=f("div",{className:"cs-b-empty",children:[a("p",{className:"cs-small",children:"This game’s conversation was removed from Hermes. The game itself is fine."}),L?a(j,{disabled:we,
 onClick:be,size:"sm",children:"Start a new conversation"}):null]}):G?.failure?me=f("div",{className:"cs-b-empty",children:[a("p",{className:"cs-error",children:`Could not open this conversation: ${G.failure}`}),
 a(j,{onClick:s(()=>{xa(Z)},"onClick"),size:"sm",variant:"outline",children:"Try again"})]}):(!G?.items?.length||G.unsettled)&&!G?.busy?me=a("div",{className:"cs-b-tx",children:f("div",{className:"cs-b\
--col",children:[De,xe.inline,(W||Hn(L))&&!Y?a("div",{className:"cs-b-her",children:W?a(ui,{ctx:e,game:L,onSend:Je,note:null,onClose:O,onFrame:q,stored:Z},`player:${L.id}`):a(os,{game:L,onPlay:H,state:"\
-ready"})}):null]})}):me=a(Aw,{chat:G,contributions:xe.inline,ctx:e,empty:De,game:L,onClosePlayer:O,onFrame:q,onPlay:H,onSend:Je,focusTurn:k?.stored===Z?k:null,onFocusHandled:A,playerOpen:W,stored:Z},Z??
-"none");let bt=!!(P.model&&!F.isFetching),Ee=!b||y||we||M||G?.missing||G?.failure||G?.deleted,se=!le&&a(by,{busy:!!G?.busy,game:L,disabled:!!(Ee||G?.opening||!U&&!G?.runtime),awaitingModel:U&&!bt,draftOnly:!!(!Ee&&
-Z&&Y&&L?.session?.exists!==!1),onSend:he,onStop:s(()=>{Gp(Z)},"onStop"),picker:M||G?.missing?null:U?a(ff,{ctx:e,disabled:we||y,onPick:de,options:F,pick:P}):Z?a(vy,{chat:G,ctx:e,disabled:!G?.runtime,stored:Z}):
-null,placeholder:y?"hermretro is updating. You can send again in a moment.":we?"Starting the conversation…":G?.busy?`Reply to ${Ne}…`:ne?.placeholder??`Tell ${Ne} what to change in ${Ce}…`,status:G?
-a(tw,{chat:{...G,stored:Z},onStop:s(()=>{Gp(Z)},"onStop")}):null,ask:Ie&&Z?a(ew,{item:Ie,stored:Z},Ie.requestId??"prompt"):ne?.ask??null,review:ne?.review??null,stored:Z,ctx:e,conversation:pe},`compos\
-er:${K}`),Qe=te==="new"?f("div",{className:"cs-b-chat cs-b-attract",children:[a(Wr,{id:"platformer"},"level"),Le,kt,a(Dl,{ctx:e,draftFocus:t,onStart:V,modelReady:bt,options:F,updating:y,picker:a(ff,{ctx:e,
-onPick:de,options:F,pick:P,up:!1})},"new"),a(rx,{entries:T,onAll:s(fe=>E(_e=>({view:fe,seq:(_e?.seq??0)+1})),"onAll"),onSelect:ee,others:ie},"shelf")]}):f("div",{className:"cs-b-chat",children:[Le,kt,
-f("div",{className:"cs-b-body",children:[...ne?[f("div",{className:"cs-b-plan",children:[f("div",{className:"cs-b-plan-main",children:[a(ii.Provider,{value:ne.view,children:a(Uc.Provider,{value:ne.quiet,
-children:me})},"body"),se]},"main"),ne.sheet]},"plan")]:[me,se],Ke?a(_w,{...Ke,chat:G,game:L,notes:ne?.notes,onClose:s(()=>Ve(null),"onClose"),onNotes:ne?.onNotes,onSend:Z?(...fe)=>Vb(Z,...fe):null},"\
-popup"):null]})]}),Xe=te!=="new"&&G&&x?.stored===Z?a(t0,{chat:G,onWidth:w,picked:x,stored:Z,width:S},`helper:${Z}:${x.key}`):null;return a(cn.Provider,{value:Z0(L,G?.items??[]),children:a(ns.Provider,
+-col",children:[De,xe.inline,(W||Hn(L))&&!Y?a("div",{className:"cs-b-her",children:W?a(ui,{allowThumbnail:!1,ctx:e,game:L,onSend:Je,note:null,onClose:O,onFrame:q,stored:Z},`player:${L.id}`):a(os,{game:L,
+onPlay:H,state:"ready"})}):null]})}):me=a(Aw,{chat:G,contributions:xe.inline,ctx:e,empty:De,game:L,onClosePlayer:O,onFrame:q,onPlay:H,onSend:Je,focusTurn:k?.stored===Z?k:null,onFocusHandled:A,playerOpen:W,
+stored:Z},Z??"none");let bt=!!(P.model&&!F.isFetching),Ee=!b||y||we||M||G?.missing||G?.failure||G?.deleted,se=!le&&a(by,{busy:!!G?.busy,game:L,disabled:!!(Ee||G?.opening||!U&&!G?.runtime),awaitingModel:U&&
+!bt,draftOnly:!!(!Ee&&Z&&Y&&L?.session?.exists!==!1),onSend:he,onStop:s(()=>{Gp(Z)},"onStop"),picker:M||G?.missing?null:U?a(ff,{ctx:e,disabled:we||y,onPick:de,options:F,pick:P}):Z?a(vy,{chat:G,ctx:e,disabled:!G?.
+runtime,stored:Z}):null,placeholder:y?"hermretro is updating. You can send again in a moment.":we?"Starting the conversation…":G?.busy?`Reply to ${Ne}…`:ne?.placeholder??`Tell ${Ne} what to change\
+ in ${Ce}…`,status:G?a(tw,{chat:{...G,stored:Z},onStop:s(()=>{Gp(Z)},"onStop")}):null,ask:Ie&&Z?a(ew,{item:Ie,stored:Z},Ie.requestId??"prompt"):ne?.ask??null,review:ne?.review??null,stored:Z,ctx:e,conversation:pe},
+`composer:${K}`),Qe=te==="new"?f("div",{className:"cs-b-chat cs-b-attract",children:[a(Wr,{id:"platformer"},"level"),Le,kt,a(Dl,{ctx:e,draftFocus:t,onStart:V,modelReady:bt,options:F,updating:y,picker:a(
+ff,{ctx:e,onPick:de,options:F,pick:P,up:!1})},"new"),a(rx,{entries:T,onAll:s(fe=>E(_e=>({view:fe,seq:(_e?.seq??0)+1})),"onAll"),onSelect:ee,others:ie},"shelf")]}):f("div",{className:"cs-b-chat",children:[
+Le,kt,f("div",{className:"cs-b-body",children:[...ne?[f("div",{className:"cs-b-plan",children:[f("div",{className:"cs-b-plan-main",children:[a(ii.Provider,{value:ne.view,children:a(Uc.Provider,{value:ne.
+quiet,children:me})},"body"),se]},"main"),ne.sheet]},"plan")]:[me,se],Ke?a(_w,{...Ke,chat:G,game:L,notes:ne?.notes,onClose:s(()=>Ve(null),"onClose"),onNotes:ne?.onNotes,onSend:Z?(...fe)=>Vb(Z,...fe):null},
+"popup"):null]})]}),Xe=te!=="new"&&G&&x?.stored===Z?a(t0,{chat:G,onWidth:w,picked:x,stored:Z,width:S},`helper:${Z}:${x.key}`):null;return a(cn.Provider,{value:Z0(L,G?.items??[]),children:a(ns.Provider,
 {value:Ve,children:f("div",{className:"cs-b","data-helper":Xe?"true":void 0,style:Xe?Zy(S):void 0,children:[Qe,Xe]})})})}s(Iw,"BuildPage");function Dw({status:e}){let t=e.data?.profile,[n,r]=R(!1),[o,i]=R(null),l=!!t?.studio?.exists,c=!!t?.studio?.installed&&!n,d=s(async()=>{if(!(n||!t)){r(!0),i(null);try{await wp(t),z.notify({kind:"succ\
 ess",message:"hermretro profile ready"}),e.refetch?.()}catch(u){i(String(u?.message??u))}finally{r(!1)}}},"repair");return f("section",{className:"cs-studio-needed cs-content",role:"status",children:[
 a("h2",{children:l?"The hermretro profile needs repair":"The hermretro profile is not set up"}),a(Sn,{children:"Build chats run only in the hermretro profile, where the game-making tools and skills li\

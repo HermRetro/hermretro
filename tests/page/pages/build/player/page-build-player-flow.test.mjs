@@ -814,26 +814,33 @@ await runScenarios([
       await api.close()
     }
   },
-  ...['thumbnail', 'preview-built', 'preview-existing'].map(mode => ({
+  ...['thumbnail', 'preview-built', 'preview-existing', 'preview-passed', 'preview-result', 'no-history', 'no-build'].map(mode => ({
     name: `page-build-player-${mode}`,
     body: async ({ act, answered, buildScenario, check, ctx, dom, mount, page, scenario, settle }) => {
       const game = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1' }, session: { storedId: 'st-old' } })
       const shelf = fields => answered({ games: [{ ...game, imageVersion: null, ...fields }] })
       buildScenario({ selected: game.id })
-      const compile = mode === 'preview-built'
+      const compile = mode === 'preview-built' || mode === 'preview-passed'
       const unfinished = { request: 'Show me now', notVerified: ['T1 has no result on this ROM.'] }
-      const shown = { ok: true, studio: { gameId: game.id, note: null }, unfinished }
+      const shown = { ok: true, studio: { gameId: game.id, note: null } }
+      if (mode === 'preview-result') shown.studio.preview = true
+      if (mode === 'preview-built' || mode === 'preview-existing') shown.unfinished = unfinished
       const preview = () => [
         { role: 'user', content: unfinished.request, timestamp: 1000 },
         { role: 'assistant', content: '', timestamp: 1001, tool_calls: [
           ...(compile ? [toolCall('b', 'chromatic_rom_build')] : []),
-          toolCall('p', 'chromatic_present_game', { unfinished: unfinished.request })
+          toolCall('p', 'chromatic_present_game', mode === 'preview-result' ? {} : { unfinished: unfinished.request })
         ] },
         ...(compile ? [{ role: 'tool', tool_call_id: 'b', content: JSON.stringify({ ok: true }), timestamp: 1010 }] : []),
         { role: 'tool', tool_call_id: 'p', content: JSON.stringify(shown), timestamp: 1011 },
         { role: 'assistant', content: 'Preview.', timestamp: 1012 }
       ]
-      scenario.byMethod['session.resume'] = resumeConversation(mode === 'thumbnail' ? frogJumpMessages : preview)
+      const histories = {
+        thumbnail: frogJumpMessages,
+        'no-history': () => [],
+        'no-build': () => [{ role: 'user', content: 'What are the controls?' }, { role: 'assistant', content: 'D-pad.' }]
+      }
+      scenario.byMethod['session.resume'] = resumeConversation(histories[mode] ?? preview)
       scenario.games = shelf(mode === 'thumbnail' ? { imageVersion: 'existing-cover' } : {})
       scenario.player = answered({ url: playerUrl(game.id), romSha256: 'w1' })
       const writes = []
@@ -856,7 +863,13 @@ await runScenarios([
       await act(async () => frame.dispatchEvent(new dom.window.Event('load')))
       await message({ cs: 'state', ready: true, paused: false })
       if (mode !== 'thumbnail') {
-        check('an unfinished presentation without a report cannot supply the permanent thumbnail', () => assert.equal(captures.size, 0))
+        check(`${mode} cannot supply the permanent thumbnail`, () => assert.equal(captures.size, 0))
+        if (mode === 'preview-passed') {
+          check('passing automatic checks leaves the preview free of warnings', () => {
+            assert.ok(view.node.querySelector('.cs-b-bc'))
+            assert.ok(!view.node.querySelector('.cs-b-bc-unfinished'))
+          })
+        }
         await view.close()
         return
       }

@@ -158,7 +158,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
             ? jsx('div', {
                 className: 'cs-b-her',
                 children: playerOpen
-                  ? jsx(InlinePlayer, { ctx, game, onSend: sendFromTurn, note: null, onClose: onClosePlayer, onFrame, stored: shownStored }, `player:${game.id}`)
+                  ? jsx(InlinePlayer, { allowThumbnail: false, ctx, game, onSend: sendFromTurn, note: null, onClose: onClosePlayer, onFrame, stored: shownStored }, `player:${game.id}`)
                   : jsx(PlayCard, { game, onPlay, state: 'ready' })
               })
             : null

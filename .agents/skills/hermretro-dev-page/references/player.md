@@ -9,7 +9,7 @@ when the agent is ready to present the game after making it, never for the whole
 
 - **Agent tool `chromatic_present_game`** (plugin-owned, toolset `chromatic`, registered next to
   `chromatic_studio_device_cli`; not an engine tool, not in the pinned manifest). Params
-  `{note?: string ≤300, project?: absolute folder}`. The project is `project` when given (in a game's Build
+  `{note?: string ≤300, unfinished?: string, project?: absolute folder}`. The project is `project` when given (in a game's Build
   conversation only that game: else `ONE_GAME_PER_CONVERSATION`; a library game from any chat but its own
   conversation: `GAME_CHAT_ONLY`), else the game whose Build conversation this
   is, else the chat's lane selection (broker `activity` op, memory only, never starts the broker), else the
@@ -28,7 +28,7 @@ when the agent is ready to present the game after making it, never for the whole
   files, unless a newer build of those sources made another ROM, which the export then plays; a failed build after it also counts as stale); otherwise `{ok:false, code:"BUILD_FIRST", error,
   nextStep}`, the next step saying whether to build again or only to remake the copy with `chromatic_web_preview`. On success it records the presentation in the games registry
   (`games[id].chat`, `games[id].presented = {t, note}`, and the bounded `presentations` list) and returns
-  `{ok:true, studio:{gameId, playerUrl, title, note, presentedAt}, message:"Shown to the user beside the chat."}`.
+  `{ok:true, studio:{gameId, playerUrl, title, note, presentedAt, preview?}, message:"Shown to the user beside the chat."}`.
   It never calls an engine tool or a device; the approval hook lets it through; a delegated subagent is
   refused (`PARENT_ONLY`).
 - **Trigger.** `register()` subscribes with `ctx.onEvent` (fallback `host.onEvent`) to the gateway event
@@ -144,8 +144,9 @@ details remain available on request.
 ### `game_thumb` → store a title screen
 Params `{ "id": "…", "png": "data:image/png;base64,…" }` (≤ 64 KB). Saves `state_dir/thumbs/<id>.png`; `games` returns it from then on. Result `{ "ok": true }`.
 Studio captures from the current player frame after it loads and reports that it is playing.
-Build requires a ready game matching the live ROM and build identity, with no unfinished flag in the
-presentation or report. A rejected cover with no fallback can use a frame once the image read succeeds.
+Build requires a ready game matching the live ROM and build identity. It skips turns with an unfinished
+report or presentation, requested previews even when all checks pass, and conversations with no build
+or presentation turn to check. A rejected cover with no fallback can use a frame once the image read succeeds.
 This local thumbnail never supplies a publishing cover. A hidden or paused frame waits until it is visible and playing again, and a new frame gets its own capture attempts.
 
 ### `player` → open the real player for a game

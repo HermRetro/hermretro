@@ -156,7 +156,7 @@ games need a verified direct build or a fresh official web export of the current
 Presenting requires approval from [the pipeline gate](build-workflow.md#the-pipeline-gate) (`unfinished` passes it) and a valid layout. An incomplete card
 adds advisory `missing`, `problems` and `nextStep` to local success. Benchmark runs still refuse it with
 `GAME_INFO_INCOMPLETE`. A game folder out of its layout gets `LAYOUT` with `nextStep` (`layout_check.check`'s problems, [The game folder](../../../../backend/game/README.md#the-game-folder)). Successful local delivery records the presentation and returns `{ ok, studio: { gameId, playerUrl,
-title, note, presentedAt, buildConversation }, unfinished?: { request, notVerified[], notCurrent? }, organization? }`
+title, note, presentedAt, buildConversation, preview? }, unfinished?: { request, notVerified[], notCurrent? }, organization? }`
 (`organization`: the layout's `art/` warnings, `organization.check`, when there are any)
 (`buildConversation`: the game's own Build conversation presented it, so the Build page plays it; `unfinished` when the
 call gave it and the gate held or the export was not fresh: `notVerified` the gate's `reasons`, `notCurrent` why the
@@ -165,3 +165,5 @@ export is not the current sources). The library keeps `unfinished` with the pres
 open nothing. Setting `live_player` ("Keep the playable copy current", default on) makes every successful
 `rom_build` prepare Desktop playback. `player.mode: "direct"` reports verified direct playback from the canonical
 ROM. Other supported player results use the official web export.
+For a requested preview, `studio.preview` is true even when checks pass and the result omits
+`unfinished`. Build uses it to avoid saving an early frame as permanent shelf art.
