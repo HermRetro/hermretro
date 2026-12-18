@@ -108,7 +108,8 @@ export function useListing(game, report, submission, invalidate, available) {
     genre: fields.genre ?? (previous?.genre || card?.genres?.find(value => GENRES.includes(value)) || 'Other'),
     screenshots: fields.screenshots ?? defaults,
     rights: fields.rights || false,
-    mirror: fields.mirror === true
+    // Released gateways accept the original five fields only.
+    ...(fields.mirror === true ? { mirror: true } : {})
   }
   const ready = !loading && !reading && local?.ok && !local.checks.some(item => item.status === 'failed') &&
     listing.title.trim() && listing.title.length <= 64 && listing.description.trim() &&

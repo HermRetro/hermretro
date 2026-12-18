@@ -61,7 +61,9 @@ class DiscoverFixture(Base):
         ):
             return io.BytesIO(json.dumps({"format": 1, "games": self.listed}).encode())
         if url == discover.ORIGIN + "/licenses/" + self.entry["id"] + "/" + self.entry["commit"]:
-            return io.BytesIO(self.notice)
+            response = io.BytesIO(self.notice)
+            response.headers = {"X-License-SHA256": digest(self.notice)}
+            return response
         assets = "https://discover.hermretro.com/assets/" + self.entry["id"] + "/"
         if url == assets + digest(COVER):
             return io.BytesIO(COVER)
@@ -170,6 +172,18 @@ class Discover(DiscoverFixture):
         self.assertEqual(shelf.installed_from(root)["origin"], "discover:123")
         self.assertEqual(release.installed(root)["rom"]["sha256"], digest(self.rom))
         self.assertTrue(self.preview()["alreadyInstalled"][0]["sameSource"])
+
+    def test_truncated_license_cannot_be_installed(self):
+        def truncated(request, timeout):
+            response = self.read(request, timeout)
+            if "/licenses/" in request.full_url:
+                response.truncate(len(b"Copyright Pilot"))
+            return response
+
+        self.open.side_effect = truncated
+        result = self.call("discoverPreview", id="123", sha256=digest(self.rom))
+        self.assertEqual(result["code"], "HASH_MISMATCH")
+        self.assertEqual(self.visible(), [])
 
     def test_invalid_notices_cannot_be_installed(self):
         for notice in [b"", b" \n", b"\xff", b"nul\0", b"a" * 65537]:

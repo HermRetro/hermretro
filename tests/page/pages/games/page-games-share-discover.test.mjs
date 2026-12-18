@@ -325,7 +325,7 @@ await runScenarios([
       check('review pins exactly the ordered PNGs, account and rights before submission', () => {
         assert.deepEqual(calls.at(-1).discover, {
           title: 'Comet X', description: game.card.description, genre: 'Arcade',
-          rights: true, mirror: false, screenshots: ['Aw==', 'AA==', png.toString('base64')]
+          rights: true, screenshots: ['Aw==', 'AA==', png.toString('base64')]
         })
         assert.equal(calls.at(-1).account, 'ada')
         assert.equal(calls.at(-1).action, 'review')

@@ -138,7 +138,7 @@ export function DiscoverListing({ editor }) {
       <Checks local={local} recheck={recheck} />
       <Rights checked={listing.rights} onChange={rights => edit({ rights })} />
       <label className="cs-share-check">
-        <input type="checkbox" checked={listing.mirror} onChange={event => edit({ mirror: event.target.checked })} />
+        <input type="checkbox" checked={!!listing.mirror} onChange={event => edit({ mirror: event.target.checked })} />
         Allow Discover to temporarily store this release’s ROM, artwork and license for reliable delivery only while listed. No AI training.
       </label>
     </div> : null}
