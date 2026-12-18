@@ -338,7 +338,7 @@ source and time in `delisted` until a newer observation replaces it. `start(regi
 downloaded game whose `attemptAt` is more than 15 minutes old, writing `attemptAt` as it starts (so a failed check
 counts). Both `game_check_updates` and its older name `game_updates` skip disabled Discover games before
 scheduling. Workers check the installed source again before writing `attemptAt`. Due Discover games share one
-catalogue request per batch, timestamped when the request starts so a later delisting wins. A failed read
+revision across catalogue pages per batch, timestamped when the first request starts so a later delisting wins. A failed read
 keeps each game's last observation. Installs and updates always check approval again independently.
 A result is kept only while its
 `canonical` and `ref` are the install record's now, replacing a `seen` that is empty, for another branch, or older;

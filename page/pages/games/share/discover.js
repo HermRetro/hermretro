@@ -145,7 +145,7 @@ export function useSubmission(game, account, published, initial) {
       : { ...old, busy: action, error: null, backoff: 0 })
     const reply = await discover(action, game, { account, ...params })
     if (current !== sequence.current) return
-    if (background && (reply.error || reply.status === state.status)) {
+    if (background && (reply.error || (reply.status === state.status && reply.number === state.number))) {
       setState(old => ({
         ...(reply.error ? old : { ...reply, listing: reply.listing || old.listing }),
         backoff: Math.min(3, (old.backoff || 0) + 1)

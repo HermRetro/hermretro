@@ -10,6 +10,7 @@ import http.client
 import json
 import re
 import struct
+from time import monotonic
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
@@ -73,12 +74,22 @@ def require_enabled() -> None:
         raise SourceError("FLAG_OFF", "Discover is not turned on.")
 
 
-def _read(path: str, limit: int) -> bytes:
+def _read(path: str, limit: int, deadline: float | None = None) -> bytes:
     opener = urllib.request.build_opener(install_git._NoRedirects)
     request = urllib.request.Request(ORIGIN + path, headers={"User-Agent": "HermRetro", "Cache-Control": "no-cache"})
     try:
-        with opener.open(request, timeout=20) as response:
-            data = response.read(limit + 1)
+        timeout = 20 if deadline is None else min(20, deadline - monotonic())
+        if timeout <= 0:
+            raise TimeoutError()
+        with opener.open(request, timeout=timeout) as response:
+            data = bytearray()
+            while len(data) <= limit:
+                if deadline is not None and monotonic() >= deadline:
+                    raise TimeoutError()
+                chunk = response.read1(min(65536, limit + 1 - len(data)))
+                if not chunk:
+                    break
+                data.extend(chunk)
     except urllib.error.HTTPError as error:
         error.close()
         raise SourceError(
@@ -88,7 +99,7 @@ def _read(path: str, limit: int) -> bytes:
         raise SourceError("DISCOVER_UNAVAILABLE", "Could not reach Discover. Try again.") from error
     if len(data) > limit:
         raise SourceError("TOO_BIG", "This Discover download is too large.")
-    return data
+    return bytes(data)
 
 
 def _asset(value, paths) -> bool:
@@ -142,7 +153,8 @@ def browse(since: str | None) -> dict:
 
 def _catalogue(since: str | None = None) -> dict:
     path = "/catalogue.json?offset=0" + ("&since=" + since if since else "")
-    result = _page(path, since)
+    deadline = monotonic() + 90
+    result = _page(path, since, deadline)
     # Legacy Workers ignore offset and return the entire list. Never combine revisions
     # or treat a truncated response as a set of delistings during an update scan.
     if "total" not in result:
@@ -154,7 +166,7 @@ def _catalogue(since: str | None = None) -> dict:
         while len(games) < total:
             if len(games) % 2000 or not games:
                 break
-            page = _page(f"/catalogue.json?offset={len(games)}&revision={revision}")
+            page = _page(f"/catalogue.json?offset={len(games)}&revision={revision}", deadline=deadline)
             if page.get("revision") != revision or page.get("total") != total or not page["games"]:
                 break
             games.extend(page["games"])
@@ -163,9 +175,9 @@ def _catalogue(since: str | None = None) -> dict:
     raise SourceError("DISCOVER_INVALID", "Incomplete Discover catalogue.")
 
 
-def _page(path: str, since: str | None = None) -> dict:
+def _page(path: str, since: str | None = None, deadline: float | None = None) -> dict:
     try:
-        data = json.loads(_read(path, MAX_CATALOGUE))
+        data = json.loads(_read(path, MAX_CATALOGUE, deadline))
     except (ValueError, RecursionError):
         data = None
     if isinstance(data, dict) and type(data.get("format")) is int and data["format"] == 1:

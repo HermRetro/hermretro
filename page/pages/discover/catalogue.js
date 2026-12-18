@@ -11,7 +11,7 @@ export function useCatalogue(viaProfile) {
     queryFn: async ({ queryKey }) => {
       const previous = client.getQueryData(queryKey)
       const since = previous?.revision
-      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverList', since }, 30_000)
+      const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverList', since }, 120_000)
       if (answer?.ok && answer.unchanged && since && since === answer.revision) return previous
       if (!answer?.ok || !Array.isArray(answer.games)) throw new Error(answer?.error || 'Could not load Discover.')
       return answer
@@ -22,7 +22,13 @@ export function useCatalogue(viaProfile) {
     retry: false
   })
   useVisibleRefresh(true, 30_000, () => query.refetch({ cancelRefetch: false }))
-  return query
+  function retryImages() {
+    void client.invalidateQueries({
+      queryKey: [ID, 'discoverAsset', viaProfile],
+      predicate: item => item.state.status === 'error' && item.isActive()
+    })
+  }
+  return { ...query, retryImages }
 }
 
 export function useImage(viaProfile, id, sha256, visible = true) {

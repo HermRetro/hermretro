@@ -149,6 +149,10 @@ class Discover(DiscoverFixture):
                 self.assertEqual(len(answer["games"]), 2001)
             self.assertTrue(self.open.call_args.args[0].full_url.endswith("?offset=2000&revision=" + revision))
 
+    def test_catalogue_deadline_stops_trickling_response(self):
+        with mock.patch.object(discover, "monotonic", side_effect=[0, 1, 2, 91]):
+            self.assertEqual(self.call("discoverList")["code"], "DISCOVER_UNAVAILABLE")
+
     def test_list_images_and_reviewed_install(self):
         self.assertEqual(self.call("discoverList"), {"ok": True, "games": self.listed})
         image = self.call("discoverAsset", id="123", sha256=digest(COVER))
