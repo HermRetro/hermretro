@@ -1,10 +1,14 @@
-import { useQuery, useQueryClient } from '#sdk'
+import { useQuery, useQueryClient, useState } from '#sdk'
 import { useVisibleRefresh } from '#shared/ui/time.js'
 import { callStudioOnly } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { RPC_GAME_INSTALL } from '#core/rpc.js'
 
+// Spread checks from visitors who opened the same link together.
+const jitter = base => base + Math.floor(Math.random() * base / 5)
+
 export function useCatalogue(viaProfile) {
+  const [poll, setPoll] = useState(() => ({ base: 30_000, delay: jitter(30_000) }))
   const client = useQueryClient()
   const query = useQuery({
     queryKey: [ID, 'discoverList', viaProfile],
@@ -21,14 +25,21 @@ export function useCatalogue(viaProfile) {
     refetchOnWindowFocus: false,
     retry: false
   })
-  useVisibleRefresh(true, 30_000, () => query.refetch({ cancelRefetch: false }))
+  async function refetch(options) {
+    const result = await query.refetch(options)
+    // React Query shares unchanged results. Keep an explicit refresh immediate.
+    const base = result.isError || result.data === query.data ? Math.min(poll.base * 2, 240_000) : 30_000
+    setPoll({ base, delay: jitter(base) })
+    return result
+  }
+  useVisibleRefresh(true, poll.delay, () => refetch({ cancelRefetch: false }))
   function retryImages() {
     void client.invalidateQueries({
       queryKey: [ID, 'discoverAsset', viaProfile],
       predicate: item => item.state.status === 'error' && item.isActive()
     })
   }
-  return { ...query, retryImages }
+  return { ...query, refetch, retryImages }
 }
 
 export function useImage(viaProfile, id, sha256, visible = true) {
@@ -42,7 +53,7 @@ export function useImage(viaProfile, id, sha256, visible = true) {
     enabled: visible,
     staleTime: Infinity,
     retry: 2,
-    retryDelay: attempt => 2000 * 2 ** attempt
+    retryDelay: attempt => jitter(2000 * 2 ** attempt)
   })
 }
 
