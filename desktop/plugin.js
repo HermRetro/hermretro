@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 eadb3ed3f56fbf3c5d09fa672c175fa96fa7dca96354b982696d21b7a8de867f
- * body: sha256 98885bb9750c9bdf22c2c189fc6575d06e4ec6170b44a183dd9433afb9e6762e
+ * sources: sha256 babb047de8eba18bb9d7600bc71424dfee5ea7dda545c9f94bd47bb8be313879
+ * body: sha256 d1a275f679f2ba511a6d799064b1fdbcad64e06c39789cd33e49ebc57353b097
  */
 var Zk=Object.defineProperty;var s=(e,t)=>Zk(e,"name",{value:t,configurable:!0});import{atom as he,Button as j,Codicon as D,CopyButton as tl,Dialog as bt,DialogContent as xt,DialogFooter as Dt,DialogHeader as mt,DialogTitle as ht,host as F,Input as nl,ListRow as vm,MessageTextContent as ki,
 PALETTE_AREA as km,randomUuid as Jn,ROUTES_AREA as Am,SandboxedFrame as Sm,ScrollArea as PB,SegmentedControl as Em,SIDEBAR_NAV_AREA as Cm,Tip as Ot,ToolsetConfigPanel as Km,useQuery as ye,useQueryClient as Le,
@@ -1477,25 +1477,25 @@ changes"?300:void 0,onChange:Te=>L(Ve,Te.target.value)})})}s(Se,"field");let ae=
 blocking||[],Xe=m&&A&&(!A.gh||!A.git||E),Ye=Xe?Je.filter(se=>!Qp(se)):Je,ne=x?.warnings?.find(se=>se.code==="PUBLIC_HISTORY"),xe=(x?.warnings||[]).filter(se=>se.code!=="PUBLIC_HISTORY"),Fe=x?.repo?.state===
 "missing"?"Create & publish":x?.published?"Publish update":"Publish",Ie=b.format==="zip"?"Export ZIP":"Export folder",De=x?.review&&(!m||v)&&(!U||Q),rt=m&&Y&&!v,kt=!!rt&&(!te||!!x.published),fe=T||kt&&
 !b.changes?.trim()||rt&&te&&!ee.ready||m&&Q&&["discoverSubmit","discoverWithdraw"].includes(re.busy),wt=H||B==="confirm";function Ee(se){r.current?.isConnected&&(se.preventDefault(),r.current.focus({preventScroll:!0}))}
-return s(Ee,"restoreFocus"),f(xt,{className:"cs-share",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",onCloseAutoFocus:Ee,children:[f(mt,{className:"cs-share-header",children:[a(ht,
-{className:"cs-share-heading",children:"Share game"}),!ie&&!wt?f(qe,{children:[a(Vp,{label:"Destination",value:u,change:V,choices:[["export","Export","desktop-download"],["publish","GitHub","github"]]}),
-a("span",{children:m?"Publish your files to a public repository using GitHub CLI.":"Save your game as a folder or ZIP file without uploading it."})]}):null]}),ie?a(sx,{onEdit:ge,ctx:e,result:ie,close:n,
-game:t.id}):wt?f("div",{className:"cs-share-result",role:"status",children:[CE[d?.step]||"Connecting…",d&&!W&&["starting","checking"].includes(d.step)?a(j,{variant:"outline",onClick:()=>{$e()},children:"\
-Cancel"}):null,C]}):f(qe,{children:[f("div",{className:"cs-share-body",children:[a(SE,{game:t,report:x,github:m}),a(Sr,{name:"Contents",children:v?a("strong",{children:b.mode==="source"?le:"Game only"}):
-a(Vp,{label:"Contents",value:b.mode,change:se=>L("mode",se),choices:[["source",le],["game","Game only"]]})}),ae?a(Sr,{name:"ROM",children:a("code",{children:x.rom||"Not included"})}):null,m?Xe?f(qe,{children:[
-A.git&&A.gh&&Ce.length?a(Sr,{name:"Account",children:f("select",{"aria-label":"Account",value:"",onChange:se=>L("account",se.target.value),children:[a("option",{value:"",disabled:!0,children:"Choose a\
-ccount"}),Ce.map(se=>a("option",{value:se,children:se},se))]})}):null,a(wa,{ctx:e,setup:A,install:ve,refresh:Z})]}):x?.github?.signedIn?f(qe,{children:[Ce.length>1&&!v?Se("Account","account",x.github.
-login,Ce):f(Sr,{name:"Account",children:["@",x.github.login]}),x.published||v?a(Sr,{name:"Repository",children:a("code",{children:x.repo.name})}):Se("Repository","repo",x.repo.name),Se("License","lice\
-nse",x.licence,x.licenses),Se("Copyright","copyright",x.copyright),x.published?Se("Version bump","bump","patch",["patch","minor","major"]):null,Se("Changelog","changes",x.changes||b.changes),Q&&!v&&x.
-published?a(kc,{ctx:e,submission:re,version:x.published.version,commit:x.published.commit,editing:ee.enabled,onEdit:()=>ee.toggle(!0)},Y):null,Q&&(v?U&&a(ux,{listing:U,report:x}):a(dx,{editor:ee})),x.
-published?f("details",{children:[a("summary",{children:"Publish history"}),[x.published,...x.published.history||[]].map(se=>a(Sr,{name:"v"+se.version,children:f("code",{children:[se.commit.slice(0,8),
-" · ",se.source?"Source":"Game only"]})},se.commit))]}):null]}):null:f(qe,{children:[a(Sr,{name:"Format",children:a(Vp,{label:"Format",value:b.format,change:se=>L("format",se),choices:[["folder","Fol\
-der"],["zip","ZIP"]]})}),Se("Destination","destination",x?.destination),Se("Name","name",x?.name)]}),C?a("div",{role:"alert",children:C}):null,Ye.map((se,Ve)=>a("div",{role:"alert",children:se.message},
-Ve)),ne?a("div",{className:"cs-share-warn",children:ne.message}):null,x?.removed?.length?f("details",{open:!0,children:[f("summary",{children:["Removed from this version (",x.removed.length,")"]}),x.removed.
-map(se=>a("div",{children:se},se))]}):null,ae||xe.length?a(EE,{files:ae,changed:m&&x.changed,warnings:xe}):null]},u+v),f("div",{className:"cs-share-actions",children:[a("button",{type:"button",onClick:v?
-()=>k(!1):n,children:v?"Back":"Cancel"}),Xe?a("button",{type:"button",disabled:T,onClick:q,children:"Check again"}):f("button",{type:"button",className:"cs-share-primary",disabled:!!fe,onClick:()=>De?
-void ve("confirm"):void me(!0),children:[a(D,{name:m?"cloud-upload":"desktop-download",size:15}),T?"Checking…":De?U?"Publish & submit":m?Fe:Ie:te?"Preview listing":m?"Review upload":"Review export"]})]})]})]})}
-s(KE,"SharePanel");var fx=`.cs-share-listing{border-block:1px solid var(--ui-stroke-secondary)}.cs-share-check{display:flex;align-items:center;gap:10px;cursor:pointer;padding:4px 0}.cs-share-check input{flex:none;width:\
+return s(Ee,"restoreFocus"),f(xt,{className:"cs-share-modal cs-share",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-modal cs-share-overlay",onCloseAutoFocus:Ee,children:[f(mt,{className:"c\
+s-share-header",children:[a(ht,{className:"cs-share-heading",children:"Share game"}),!ie&&!wt?f(qe,{children:[a(Vp,{label:"Destination",value:u,change:V,choices:[["export","Export","desktop-download"],
+["publish","GitHub","github"]]}),a("span",{children:m?"Publish your files to a public repository using GitHub CLI.":"Save your game as a folder or ZIP file without uploading it."})]}):null]}),ie?a(sx,
+{onEdit:ge,ctx:e,result:ie,close:n,game:t.id}):wt?f("div",{className:"cs-share-result",role:"status",children:[CE[d?.step]||"Connecting…",d&&!W&&["starting","checking"].includes(d.step)?a(j,{variant:"\
+outline",onClick:()=>{$e()},children:"Cancel"}):null,C]}):f(qe,{children:[f("div",{className:"cs-share-body",children:[a(SE,{game:t,report:x,github:m}),a(Sr,{name:"Contents",children:v?a("strong",{children:b.
+mode==="source"?le:"Game only"}):a(Vp,{label:"Contents",value:b.mode,change:se=>L("mode",se),choices:[["source",le],["game","Game only"]]})}),ae?a(Sr,{name:"ROM",children:a("code",{children:x.rom||"No\
+t included"})}):null,m?Xe?f(qe,{children:[A.git&&A.gh&&Ce.length?a(Sr,{name:"Account",children:f("select",{"aria-label":"Account",value:"",onChange:se=>L("account",se.target.value),children:[a("option",
+{value:"",disabled:!0,children:"Choose account"}),Ce.map(se=>a("option",{value:se,children:se},se))]})}):null,a(wa,{ctx:e,setup:A,install:ve,refresh:Z})]}):x?.github?.signedIn?f(qe,{children:[Ce.length>
+1&&!v?Se("Account","account",x.github.login,Ce):f(Sr,{name:"Account",children:["@",x.github.login]}),x.published||v?a(Sr,{name:"Repository",children:a("code",{children:x.repo.name})}):Se("Repository",
+"repo",x.repo.name),Se("License","license",x.licence,x.licenses),Se("Copyright","copyright",x.copyright),x.published?Se("Version bump","bump","patch",["patch","minor","major"]):null,Se("Changelog","ch\
+anges",x.changes||b.changes),Q&&!v&&x.published?a(kc,{ctx:e,submission:re,version:x.published.version,commit:x.published.commit,editing:ee.enabled,onEdit:()=>ee.toggle(!0)},Y):null,Q&&(v?U&&a(ux,{listing:U,
+report:x}):a(dx,{editor:ee})),x.published?f("details",{children:[a("summary",{children:"Publish history"}),[x.published,...x.published.history||[]].map(se=>a(Sr,{name:"v"+se.version,children:f("code",
+{children:[se.commit.slice(0,8)," · ",se.source?"Source":"Game only"]})},se.commit))]}):null]}):null:f(qe,{children:[a(Sr,{name:"Format",children:a(Vp,{label:"Format",value:b.format,change:se=>L("for\
+mat",se),choices:[["folder","Folder"],["zip","ZIP"]]})}),Se("Destination","destination",x?.destination),Se("Name","name",x?.name)]}),C?a("div",{role:"alert",children:C}):null,Ye.map((se,Ve)=>a("div",{
+role:"alert",children:se.message},Ve)),ne?a("div",{className:"cs-share-warn",children:ne.message}):null,x?.removed?.length?f("details",{open:!0,children:[f("summary",{children:["Removed from this vers\
+ion (",x.removed.length,")"]}),x.removed.map(se=>a("div",{children:se},se))]}):null,ae||xe.length?a(EE,{files:ae,changed:m&&x.changed,warnings:xe}):null]},u+v),f("div",{className:"cs-share-actions",children:[
+a("button",{type:"button",onClick:v?()=>k(!1):n,children:v?"Back":"Cancel"}),Xe?a("button",{type:"button",disabled:T,onClick:q,children:"Check again"}):f("button",{type:"button",className:"cs-share-pr\
+imary",disabled:!!fe,onClick:()=>De?void ve("confirm"):void me(!0),children:[a(D,{name:m?"cloud-upload":"desktop-download",size:15}),T?"Checking…":De?U?"Publish & submit":m?Fe:Ie:te?"Preview listing":
+m?"Review upload":"Review export"]})]})]})]})}s(KE,"SharePanel");var fx=`.cs-share-listing{border-block:1px solid var(--ui-stroke-secondary)}.cs-share-check{display:flex;align-items:center;gap:10px;cursor:pointer;padding:4px 0}.cs-share-check input{flex:none;width:\
 17px;height:17px;
 margin:0;accent-color:var(--ui-accent);cursor:pointer}.cs-share-opt{padding-block:13px;font:700 18px/1.1 ${je};text-transform:uppercase}.cs-share-opt:has(:checked){color:var(--ui-accent)}.cs-share-for\
 m,
@@ -1526,36 +1526,36 @@ color:var(--ui-yellow)}.cs-share-checks [data-status=passed]{color:var(--ui-gree
 w-wrap:anywhere}
 .cs-share-preview .cs-share-bar>img{width:58px;margin:0;image-rendering:pixelated}.cs-share-preview .cs-share-bar>div{flex:1;min-width:0}@media(max-width:480px){.cs-share-fields{grid-template-columns:\
 minmax(0,1fr)}
-.cs-share-form,.cs-share-preview,.cs-share-status{padding:10px;gap:9px}.cs-share-shots{gap:5px}.cs-share-checks>:first-child{min-width:112px}.cs-share-bar button{min-height:36px}}`;var mx=fx+`.cs-share-actions,.cs-share-game,.cs-share-setup,.cs-share-review{display:flex;align-items:center;gap:8px;flex-wrap:wrap}:root .cs-share-overlay{backdrop-filter:blur(2px);background:color-m\
-ix(in srgb,black
-58%,transparent)}:root .cs-share[role=dialog]{--share-pad: 30px;width:min(648px,calc(100% - 32px));max-width:none;max-height:calc(100% - 32px);inset:50% auto auto 50%;translate:-50% -50%;height:auto;b\
-order:3px
-solid var(--ui-accent);border-radius:0;padding:0;background:var(--ui-bg-editor);color:var(--ui-text-primary);font-size:13px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ui-bg-editor) 70%,transparent),\
-0
-18px 58px color-mix(in srgb,black 50%,transparent)}.cs-share .cs-share-inner{display:flex;flex-direction:column;gap:0;min-height:0;overflow:hidden;padding:0}.cs-share .cs-share-header{align-items:cent\
-er;
-text-align:center;gap:11px;padding:24px 20px 17px;color:var(--ui-text-secondary);border-bottom:1px solid var(--ui-stroke-secondary)}.cs-share .cs-share-header .cs-share-heading,.cs-share h3{letter-spa\
-cing:normal;
-font:700 var(--share-heading, 34px)/1 ${je};margin:0;text-transform:uppercase;color:var(--ui-text-primary)}.cs-share h3{font-size:22px;margin-bottom:5px}.cs-share-body{min-height:0;overflow:auto;overs\
-croll-behavior:contain;
-overflow-wrap:anywhere;padding:0 var(--share-pad)}.cs-share-options{display:flex;border:1px solid var(--ui-stroke-secondary)}.cs-share-options button,.cs-share-review button,.cs-share-path button,.cs-\
-share-actions
-button,.cs-share-setup button{display:inline-flex;justify-content:center;align-items:center;gap:7px;font:700 11px/1.3 ${J};letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border-radius:0}\
-
-.cs-share-options button{background:transparent;color:var(--ui-text-secondary);padding:7px 12px}.cs-share-options button:not([aria-pressed=true]):hover,.cs-share-review button:hover{color:var(--ui-tex\
-t-primary)}
-.cs-share-options [aria-pressed=true]{background:var(--ui-accent);color:var(--ui-bg-editor)}.cs-share .cs-share-header .cs-share-options{gap:31px;border:0}.cs-share .cs-share-header .cs-share-options \
-button{
-font:700 17px/1 ${je};letter-spacing:normal;padding:5px 0;border-bottom:2px solid transparent}.cs-share .cs-share-header .cs-share-options [aria-pressed=true]{background:transparent;color:var(--ui-acc\
-ent);
-border-color:currentColor}.cs-share-game{gap:14px;padding:16px 0}.cs-share-game .cs-cart{width:64px;pointer-events:none}.cs-share-title{flex:1;min-width:min(175px,60%)}.cs-share-game strong{display:in\
-line-flex;
-align-items:center;gap:6px;font:700 11px/1.4 ${J};color:var(--ui-accent)}.cs-share-game .cs-share-ok{color:var(--ui-green)}.cs-share code{font:12px/1.6 ${J};color:var(--ui-text-secondary);overflow-wra\
-p:anywhere}
-.cs-share-game code{font-size:11px}.cs-share-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;justify-content:space-between;border-top:1px solid var(--ui-stroke-secondary);padding:7px 0\
-;
-min-height:46px}.cs-share-row>span{color:var(--ui-text-secondary)}.cs-share-body>.cs-share-row>span{font:700 17px/1.2 ${je};text-transform:uppercase}.cs-share-path{display:flex;justify-content:flex-en\
-d;
+.cs-share-form,.cs-share-preview,.cs-share-status{padding:10px;gap:9px}.cs-share-shots{gap:5px}.cs-share-checks>:first-child{min-width:112px}.cs-share-bar button{min-height:36px}}`;var mx=fx+`.cs-share-actions,.cs-share-game,.cs-share-setup,.cs-share-review{display:flex;align-items:center;gap:8px;flex-wrap:wrap}:root .cs-share-modal.cs-share-overlay{backdrop-filter:blur(2px);bac\
+kground:color-mix(in
+srgb,black 58%,transparent)}:root .cs-share-modal.cs-share[role=dialog]{--share-pad: 30px;width:min(648px,calc(100% - 32px));max-width:none;max-height:calc(100% - 32px);inset:50% auto auto 50%;transla\
+te:-50%
+-50%;height:auto;border:3px solid var(--ui-accent);border-radius:0;padding:0;background:var(--ui-bg-editor);color:var(--ui-text-primary);font-size:13px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ui-\
+bg-editor)
+70%,transparent),0 18px 58px color-mix(in srgb,black 50%,transparent)}.cs-share .cs-share-inner{display:flex;flex-direction:column;gap:0;min-height:0;overflow:hidden;padding:0}.cs-share .cs-share-head\
+er{
+align-items:center;text-align:center;gap:11px;padding:24px 20px 17px;color:var(--ui-text-secondary);border-bottom:1px solid var(--ui-stroke-secondary)}.cs-share .cs-share-header .cs-share-heading,.cs-\
+share
+h3{letter-spacing:normal;font:700 var(--share-heading, 34px)/1 ${je};margin:0;text-transform:uppercase;color:var(--ui-text-primary)}.cs-share h3{font-size:22px;margin-bottom:5px}.cs-share-body{min-hei\
+ght:0;
+overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:0 var(--share-pad)}.cs-share-options{display:flex;border:1px solid var(--ui-stroke-secondary)}.cs-share-options button,.cs-shar\
+e-review
+button,.cs-share-path button,.cs-share-actions button,.cs-share-setup button{display:inline-flex;justify-content:center;align-items:center;gap:7px;font:700 11px/1.3 ${J};letter-spacing:.08em;text-tran\
+sform:uppercase;
+cursor:pointer;border-radius:0}.cs-share-options button{background:transparent;color:var(--ui-text-secondary);padding:7px 12px}.cs-share-options button:not([aria-pressed=true]):hover,.cs-share-review \
+button:hover{
+color:var(--ui-text-primary)}.cs-share-options [aria-pressed=true]{background:var(--ui-accent);color:var(--ui-bg-editor)}.cs-share .cs-share-header .cs-share-options{gap:31px;border:0}.cs-share .cs-sh\
+are-header
+.cs-share-options button{font:700 17px/1 ${je};letter-spacing:normal;padding:5px 0;border-bottom:2px solid transparent}.cs-share .cs-share-header .cs-share-options [aria-pressed=true]{background:trans\
+parent;
+color:var(--ui-accent);border-color:currentColor}.cs-share-game{gap:14px;padding:16px 0}.cs-share-game .cs-cart{width:64px;pointer-events:none}.cs-share-title{flex:1;min-width:min(175px,60%)}.cs-share\
+-game
+strong{display:inline-flex;align-items:center;gap:6px;font:700 11px/1.4 ${J};color:var(--ui-accent)}.cs-share-game .cs-share-ok{color:var(--ui-green)}.cs-share code{font:12px/1.6 ${J};color:var(--ui-t\
+ext-secondary);
+overflow-wrap:anywhere}.cs-share-game code{font-size:11px}.cs-share-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;justify-content:space-between;border-top:1px solid var(--ui-stroke-s\
+econdary);
+padding:7px 0;min-height:46px}.cs-share-row>span{color:var(--ui-text-secondary)}.cs-share-body>.cs-share-row>span{font:700 17px/1.2 ${je};text-transform:uppercase}.cs-share-path{display:flex;justify-c\
+ontent:flex-end;
 gap:6px}.cs-share-row input,.cs-share-path{width:58%}.cs-share-row .cs-share-path input{flex:1;min-width:0}.cs-share-row input,.cs-share-row select{padding:6px 9px;height:32px;background:var(--ui-bg-s\
 econdary);
 border:1px solid var(--ui-stroke-secondary);border-radius:0;font:12px/1.4 ${J};color:var(--ui-text-primary)}.cs-share-row select{max-width:100%}.cs-share summary{cursor:pointer;color:var(--ui-accent);\
@@ -1576,10 +1576,10 @@ tor)}
 -setup,
 .cs-share-warn,.cs-share [role=alert]{padding:7px 0}.cs-share .cs-share-warn{color:var(--ui-yellow)}.cs-share [role=alert]{color:var(--ui-red)}.cs-share-result{display:grid;gap:16px;padding:20px var(-\
 -share-pad);
-overflow:auto;overflow-wrap:anywhere}.cs-share-result .cs-share-actions{padding:14px 0 0}@media(max-width:566px),(max-height:580px){:root .cs-share[role=dialog]{--share-pad: 14px;--share-heading: 26px\
-}
-.cs-share .cs-share-header{padding:14px 16px 12px;gap:6px;font-size:12px}.cs-share-game{padding:10px 0;gap:10px}.cs-share-game .cs-cart{width:45px}.cs-share-actions{padding-block:10px}.cs-share-action\
-s
+overflow:auto;overflow-wrap:anywhere}.cs-share-result .cs-share-actions{padding:14px 0 0}@media(max-width:566px),(max-height:580px){:root .cs-share-modal.cs-share[role=dialog]{--share-pad: 14px;--shar\
+e-heading:
+26px}.cs-share .cs-share-header{padding:14px 16px 12px;gap:6px;font-size:12px}.cs-share-game{padding:10px 0;gap:10px}.cs-share-game .cs-cart{width:45px}.cs-share-actions{padding-block:10px}.cs-share-a\
+ctions
 button,.cs-share-actions .cs-share-primary,.cs-share-options button{padding-inline:8px}}@media(max-width:480px){.cs-share-row input,.cs-share-path{width:100%}}`;var hx=`.cs-library{display:flex;flex-direction:column;gap:inherit;flex:1}.cs-dev{align-items:center;background:var(--ui-bg-quaternary);display:flex;flex-wrap:wrap;gap:8px 14px;padding:11px 14px}.cs-d\
 ev .dot{
 background:var(--ui-text-quaternary);flex:none;height:8px;width:8px}.cs-dev.on .dot{background:var(--ui-green);box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-green) 22%,transparent)}.cs-dev .nm{color\

@@ -330,7 +330,7 @@ function SharePanel({ ctx, game, close, opener }) {
     }
   }
 
-  return <DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay" onCloseAutoFocus={restoreFocus}>
+  return <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay" onCloseAutoFocus={restoreFocus}>
     <DialogHeader className="cs-share-header">
       <DialogTitle className="cs-share-heading">Share game</DialogTitle>
       {!result && !publishing ? <>

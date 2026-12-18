@@ -3,9 +3,9 @@ import { DISCOVER_CSS } from './discover.css.js'
 
 export const SHARE_CSS = DISCOVER_CSS + `
 .cs-share-actions, .cs-share-game, .cs-share-setup, .cs-share-review { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-:root .cs-share-overlay { backdrop-filter: blur(2px); background: color-mix(in srgb, black 58%, transparent); }
+:root .cs-share-modal.cs-share-overlay { backdrop-filter: blur(2px); background: color-mix(in srgb, black 58%, transparent); }
 /* Match the SDK portal's specificity without affecting other Hermes dialogs. */
-:root .cs-share[role=dialog] {
+:root .cs-share-modal.cs-share[role=dialog] {
   --share-pad: 30px;
   width: min(648px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px);
   inset: 50% auto auto 50%; translate: -50% -50%; height: auto;
@@ -63,7 +63,7 @@ export const SHARE_CSS = DISCOVER_CSS + `
 .cs-share-result { display: grid; gap: 16px; padding: 20px var(--share-pad); overflow: auto; overflow-wrap: anywhere; }
 .cs-share-result .cs-share-actions { padding: 14px 0 0; }
 @media (max-width: 566px), (max-height: 580px) {
-  :root .cs-share[role=dialog] { --share-pad: 14px; --share-heading: 26px; }
+  :root .cs-share-modal.cs-share[role=dialog] { --share-pad: 14px; --share-heading: 26px; }
   .cs-share .cs-share-header { padding: 14px 16px 12px; gap: 6px; font-size: 12px; }
   .cs-share-game { padding: 10px 0; gap: 10px; }
   .cs-share-game .cs-cart { width: 45px; }
