@@ -1,7 +1,7 @@
 """Check that a Hermes answers the Build page's untitled session.create the way the page requires.
 
-    "$HERMES_RUNTIME_PY" -I tools/ci/build_session_check.py     # in CI, with Hermes's own Python
-    <python> tools/ci/build_session_check.py                    # locally, with your Hermes install's Python
+    "$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py     # in CI, with Hermes's own Python
+    <python> tests/integration/hermes/build_session_check.py                    # locally, with your Hermes install's Python
 
 The page (page/pages/build/chat/actions.js) sends the first message only when the answer has a fresh session with no
 history on the picked model and provider. The first pick is sent twice, so a gateway that hands an earlier untitled
@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's folder out
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/ci"))  # python -I leaves the script's folder out
 
 from clean_install_check import work_parent
 
@@ -46,7 +46,7 @@ FIX = (
 )
 CLEANUP_FIX = (
     "FIX: a process Hermes started outlived the check or kept writing to the throwaway folder; see how it escaped "
-    "sweep() (tools/ci/build_session_check.py)"
+    "sweep() (tests/integration/hermes/build_session_check.py)"
 )
 IMPORT_FIX = (
     "FIX: run with a Python that imports Hermes and its dependencies (the Python of your Hermes install; "

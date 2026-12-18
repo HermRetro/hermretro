@@ -88,6 +88,19 @@ def desktop_surface_hits(root, findings=None):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["verdict"], "safe")
 
+    @unittest.skipUnless(sys.platform == "linux", "Marketplace checks run on Linux")
+    def test_the_separate_integration_scan_reports_the_original_path(self):
+        (self.source / "recorded").write_text(str(self.environment()), encoding="utf-8")
+        (self.target / "tests/integration/hermes").mkdir(parents=True)
+        (self.source / "hermes_cli/plugin_validate_private_imports.py").write_text(
+            "def private_import_findings(root): return ['hermes/fixture.py:7 private.module'] if root.name == 'integration' else []\n"
+            "def private_attribute_findings(root): return []\n"
+        )
+        done = scan.run_scan(self.source, self.target)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with self.assertRaisesRegex(AssertionError, "tests/integration/hermes/fixture.py:7 private.module"):
+            scan.check_surfaces(json.loads(done.stdout)["surfaces"])
+
     @unittest.skipUnless(sys.platform == "linux", "Hermes catalog CI requires GNU grep and xargs")
     def test_marketplace_rejection_blocks_an_otherwise_safe_plugin(self):
         (self.source / "recorded").write_text(str(self.environment()), encoding="utf-8")
@@ -162,20 +175,20 @@ class Rule9(unittest.TestCase):
     def test_line_moves_and_newly_public_names_are_allowed(self):
         summary = self.check(
             imports=[
-                "backend/hermes/api.py:500 hermes_cli.profiles.get_profile_dir",
-                "tools/ci/discovery_check.py:21 hermes_yaml",
+                "backend/hermes/api.py:500 hermes_cli.profiles.seed_profile_skills",
+                "tests/integration/hermes/discovery_check.py:21 hermes_yaml",
             ],
-            attributes=["tools/ci/discovery_check.py:99 manager._discover_and_load_inner"],
+            attributes=["tests/integration/hermes/discovery_check.py:99 manager._discover_and_load_inner"],
         )
-        self.assertIn("1 runtime, 2 tooling", summary)
+        self.assertIn("1 runtime, 0 tooling, 2 integration", summary)
 
     def test_new_moved_or_repeated_dependencies_need_review(self):
-        known = "backend/hermes/api.py:119 hermes_cli.profiles.get_profile_dir"
+        known = "backend/hermes/api.py:119 hermes_cli.profiles.seed_profile_skills"
         for site in (
             "backend/hermes/api.py:120 hermes_cli.profiles.new_name",
             "backend/hermes/api.py:120 hermes_yaml",
-            "tools/ci/discovery_check.py:120 hermes_cli.profiles.get_profile_dir",
-            "backend/hermes/api.py:120 hermes_cli.profiles.get_profile_dir",
+            "tests/integration/hermes/discovery_check.py:120 hermes_cli.profiles.seed_profile_skills",
+            "backend/hermes/api.py:120 hermes_cli.profiles.seed_profile_skills",
             "unexpected format",
         ):
             with self.subTest(site=site), self.assertRaises(AssertionError) as caught:

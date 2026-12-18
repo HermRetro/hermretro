@@ -182,6 +182,8 @@ def changes(root, base, local=True):
 def area(name):
     if name.startswith("skills/"):
         return "skills"
+    if name.startswith("tests/integration/"):
+        return "full"
     if name.startswith("tests/acceptance/"):
         return "acceptance"
     if name.startswith("player/skins/"):

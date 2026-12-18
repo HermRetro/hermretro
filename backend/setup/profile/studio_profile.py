@@ -104,10 +104,27 @@ def installed_in(root: Path | None = None) -> dict:
     """Where this copy of the plugin is installed: ``{"profile": name, "linked": False}`` for a copy Hermes installed
     into ``<home>/plugins/`` (the profile that updates it), ``{"profile": None, "linked": True}`` for a checkout linked
     in from elsewhere (Hermes does not update those). The studio profile only links that copy, so the path is resolved."""
+    linked = {"profile": None, "linked": True}
     root = (root or paths.PLUGIN_ROOT).resolve()
     if root.parent.name != "plugins":
-        return {"profile": None, "linked": True}
-    return {"profile": profile_name(root.parent.parent), "linked": False}
+        return linked
+    base = hermes_api.default_hermes_root()
+    if base is None or not base.is_absolute():
+        return linked
+    home = root.parent.parent
+    if home == base.resolve():
+        return {"profile": "default", "linked": False}
+    # The shared profiles directory can itself be relocated. A bare plugins/ folder in
+    # an unrelated checkout must never authorize an update or a reset in another home.
+    if home.parent != (base / "profiles").resolve() or home.name == "default":
+        return linked
+    try:
+        candidate = hermes_api.profile_dir(home.name)
+    except (ImportError, ValueError):
+        return linked
+    if candidate.resolve() != home or hermes_api.profile_is_deleted(candidate):
+        return linked
+    return {"profile": home.name, "linked": False}
 
 
 def studio_dir() -> Path:

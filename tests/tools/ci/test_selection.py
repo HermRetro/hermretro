@@ -138,6 +138,13 @@ class Scheduling(unittest.TestCase):
             plan = impact.select(self.root, {name}, self.files | {name})
             return selection.schedule(plan, self.env["BASE_SHA"], self.env)
 
+    def test_hermes_integration_changes_keep_the_release_rehearsal(self):
+        name = "tests/integration/hermes/discovery_check.py"
+        self.assertEqual(impact.area(name), "full")
+        spec = self.schedule(name)
+        self.assertTrue(spec["rehearsal"])
+        self.assertEqual(spec["parts"], list(impact.PARTS))
+
     def test_docs_do_not_start_the_page_node_or_mac_jobs(self):
         spec = self.schedule("AGENTS.md", hermes="scan")
         jobs = verify.expected("ci", spec, self.env)

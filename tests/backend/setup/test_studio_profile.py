@@ -1,3 +1,6 @@
+import re
+import sys
+from types import SimpleNamespace
 import json
 import shutil
 import os
@@ -8,6 +11,7 @@ from functools import partial
 from backend.system import paths
 from backend.setup import rpcs
 from backend.setup.profile import studio_profile as sp
+from backend.setup.reset import rpcs as reset_rpcs
 from tests.backend.setup.studio_fixture import StudioFixture
 
 
@@ -28,7 +32,68 @@ class StudioProfile(StudioFixture):
         self.assertTrue(sp.describe(self.target)["is_studio"])
         self.assertEqual(sp.profile_name(self.base), "default")
 
+    def profile_api(self):
+        constants = SimpleNamespace(
+            get_default_hermes_root=lambda: self.base,
+            PROFILE_ID_RE=re.compile(r"[a-z0-9][a-z0-9_-]{0,63}"),
+            named_profile_home=lambda home: home,
+        )
+        self.enterContext(unittest.mock.patch.dict(sys.modules, {"hermes_constants": constants}))
+        return constants
+
+    def test_relocated_profiles_keep_the_installing_home_on_reset(self):
+        self.profile_api()
+        profiles = self.base / "profiles"
+        external = self.base / "relocated"
+        profiles.rename(external)
+        profiles.symlink_to(external)
+        actual = external / "work/plugins/hermretro"
+        actual.mkdir()
+        self.assertEqual(sp.studio_dir(), self.target)
+        with (
+            unittest.mock.patch.object(paths, "PLUGIN_ROOT", actual),
+            unittest.mock.patch.object(reset_rpcs.host, "profile_home", return_value=self.target),
+        ):
+            self.assertEqual(reset_rpcs._homes(), [self.target, self.home])
+            deleted = profiles / ".deleted/work"
+            deleted.parent.mkdir()
+            deleted.touch()
+            self.assertEqual(reset_rpcs._homes(), [self.target])
+
+    def test_a_foreign_plugins_folder_cannot_choose_the_home_for_reset(self):
+        self.profile_api()
+        for relative in (
+            "outside/plugins/hermretro",
+            "other/profiles/work/plugins/hermretro",
+            "profiles/default/plugins/hermretro",
+            "profiles/.staging/plugins/hermretro",
+        ):
+            actual = self.base / relative
+            actual.mkdir(parents=True)
+            with (
+                self.subTest(actual=actual),
+                unittest.mock.patch.object(paths, "PLUGIN_ROOT", actual),
+                unittest.mock.patch.object(reset_rpcs.host, "profile_home", return_value=self.target),
+            ):
+                self.assertEqual(reset_rpcs._homes(), [self.target])
+
+    def test_profile_lookup_keeps_the_lexical_path_and_rejects_ambiguous_homes(self):
+        constants = self.profile_api()
+        self.assertEqual(sp.hermes_api.profile_dir("default"), self.base)
+        self.assertEqual(sp.studio_dir(), self.target)
+        for name in ("", ".", "../escape", "work/other", "Default", "work\n", None):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                sp.hermes_api.profile_dir(name)
+        constants.named_profile_home = lambda _path: self.home
+        with self.assertRaises(ValueError):
+            sp.studio_dir()
+        constants.named_profile_home = lambda path: path
+        self.target.symlink_to(self.home)
+        with self.assertRaises(ValueError):
+            sp.studio_dir()
+
     def test_the_page_is_told_which_profile_installed_the_copy_it_runs(self):
+        self.profile_api()
         root = self.base
         installed = self.home / "plugins" / "hermretro"
         installed.mkdir()

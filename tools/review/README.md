@@ -21,7 +21,7 @@ A change's tier comes from the paths it changes, against `origin/dev` (a moved f
   - the player's loopback server: `backend/player/server.py`;
   - what runs on a user's machine from the engine: `engine/scripts/`;
   - the plugin's entry point and manifest: `__init__.py`, `plugin.yaml`;
-  - CI and the update and install checks: `.github/workflows/`, `.github/actions/`, `tools/ci/`.
+  - CI and the update and install checks: `.github/workflows/`, `.github/actions/`, `tools/ci/`, `tests/integration/`.
 - **Standard**: everything else.
 
 ## Passes

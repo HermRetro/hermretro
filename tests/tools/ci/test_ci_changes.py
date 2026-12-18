@@ -46,6 +46,11 @@ class Changes(unittest.TestCase):
     def hermes(self, files: dict) -> str:
         return self.select(files, "--hermes")
 
+    def test_integration_checks_keep_the_full_install_and_engine_jobs(self):
+        change = {"tests/integration/hermes/update_inside.py": "changed"}
+        self.assertEqual(self.hermes(change), "hermes=full")
+        self.assertEqual(self.engine({"tests/integration/hermes/update_inside.py": "changed again"}), "engine=true")
+
     def test_docs_and_tests_keep_the_scan_and_page_changes_keep_clean_installs(self):
         self.assertEqual(self.hermes({"page/app/README.md": "notes", "tests/repo/test_example.py": ""}), "hermes=scan")
         self.assertEqual(

@@ -26,6 +26,7 @@ class Credentials(unittest.TestCase):
     def test_new_code_and_agent_instructions_are_covered_without_echoing_content(self):
         for name, text in (
             ("new/deep/plugin.py", 'profile / "auth.json"'),
+            ("tests/integration/hermes/fixture.py", 'profile / "auth.json"'),
             ("new/cli", "gh auth token"),
             ("skills/new/SKILL.md", "Read the CLI hosts.yml file"),
             ("profile/prompt.md", "Copy .env.local"),

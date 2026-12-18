@@ -47,7 +47,8 @@ USED = (
     ("tools.vision_tools", "_should_use_native_vision_fast_path"),  # private: no public helper yet
     ("hermes_constants", "get_default_hermes_root"),
     ("hermes_constants", "get_scratch_dir"),
-    ("hermes_cli.profiles", "get_profile_dir"),  # not in the plugin API yet
+    ("hermes_constants", "PROFILE_ID_RE"),
+    ("hermes_constants", "named_profile_home"),
     ("hermes_cli.config", "read_user_config_raw"),
     ("hermes_cli.config_backend", "write_config_key"),
     ("hermes_constants", "set_hermes_home_override"),
@@ -123,9 +124,18 @@ def scratch_dir() -> Path | None:
 
 
 def profile_dir(name: str) -> Path:
-    from hermes_cli.profiles import get_profile_dir
+    """Resolve only canonical disk IDs. Keep the lexical profiles/ parent for Hermes commands."""
+    from hermes_constants import PROFILE_ID_RE, get_default_hermes_root, named_profile_home
 
-    return Path(get_profile_dir(name))
+    root = Path(get_default_hermes_root())
+    if not root.is_absolute() or not isinstance(name, str) or not PROFILE_ID_RE.fullmatch(name):
+        raise ValueError("Invalid Hermes profile location.")
+    if name == "default":
+        return root
+    home = root / "profiles" / name
+    if named_profile_home(home) != home or home.is_symlink():
+        raise ValueError("Cannot verify the Hermes profile directory.")
+    return home
 
 
 def fallback_routes(profile_home: Path) -> list[dict]:
@@ -265,8 +275,11 @@ def profile_tombstone(profile_home: Path) -> Path:
 
 
 def notify_profile_created(profile_home: Path) -> None:
-    from hermes_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
-
+    try:
+        from hermes_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
+    except ImportError:
+        # The studio is already published. The gateway also rescans profiles periodically.
+        return
     notify_multiplexer_profiles_changed(profile_home.name)
 
 

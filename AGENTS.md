@@ -46,7 +46,7 @@ Everything an outside contributor, or their agent, needs:
 | `engine/dist/server.js` | The engine's bundle, generated from its modules by `tools/engine/bundle.mjs` and committed |
 | `art/` | Pictures the page asks the backend for (the cartridge, the provider logos), kept out of the bundle |
 | `player/`, `skills/`, `profile/` | The browser player and device art; the skills the plugin gives the agent (for making games, not for working on hermretro); the `hermretro` studio profile's files |
-| `tests/` | Mirrors the code: `backend/<feature>/`, `page/` (each test in the folder of `page/` it asserts, `tooling/` for the bundler and the harness), `engine/` (a folder per part of the engine: its source modules, with `node --test`, and what it ships, in Python), `tools/`, `repo/` (repository-wide checks), `acceptance/` (real engine); `support.py` temp-folder helpers |
+| `tests/` | Mirrors the code: `backend/<feature>/`, `page/` (each test in the folder of `page/` it asserts, `tooling/` for the bundler and the harness), `engine/` (a folder per part of the engine: its source modules, with `node --test`, and what it ships, in Python), `tools/`, `repo/` (repository-wide checks), `acceptance/` (real engine), `integration/hermes/` (isolated Hermes checks); `support.py` temp-folder helpers |
 | `tools/` | `check.py` (every check) and `check/` (its modules), `dev/` (the development loop, with a folder per tool it runs: `bench/`, `studio/`, `mockup/`), `release.py`, `bundle/` (page build), `ci/`, `engine/`, `debug/`, `npm/` and `py/` (pinned dev tools), `review/` (how a change is reviewed, the rules it is held to and the code of `python tools/dev review`), `layout.toml` (committed documents and file sizes) |
 | `.agents/skills/` | The development skills (below); `.claude/skills` links to the same folder |
 
@@ -87,7 +87,7 @@ tests always run. Page-only changes keep clean installs. CLI and Desktop use sep
 A fork gets full checks after CI finishes its patch. A cancelled push stays in the next comparison.
 The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
 Capture pull requests test the client on Apple Silicon. [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
-jobs when shared workflows, CI helpers or acceptance coverage change. Nightly runs on a pull request only
+jobs when shared workflows, CI helpers, Hermes integration tests or acceptance coverage change. Nightly runs on a pull request only
 for changes to `nightly.yml` itself. Nightly and frozen release qualification retain full coverage.
 The scheduled night also installs the public GitHub URL anonymously and prunes old Actions caches on `dev`.
 Pull requests and manual Nightly runs skip cache cleanup and cannot close a Nightly failure issue.
@@ -135,6 +135,8 @@ See the testing guide for the checks and recovery.
    `python tools/check.py credentials` flags direct credential access and transfer. The required install scan
    runs this check too and compares sample file reads with Hermes's own scanner.
    On Linux, the scan also runs the Hermes Marketplace self-updater, Desktop SDK (including review warnings) and executable payload checks on the same files.
+   Rule 9 checks reject core overrides and unreviewed private dependencies. The integration suite gets
+   a separate private API check. Keep it out of plugin runtime imports.
    Catalog rule 9 forbids core overrides. Use public Hermes APIs. The Linux scan rejects each new private dependency
    outside the reviewed inventory in `tools/check/rule9.py`. See the testing skill’s install scanner guide before changing it.
    `python tools/check.py scan` must say `safe`: one line rated high makes every install ask,

@@ -94,6 +94,7 @@ def comparison_base(workflow, env):
 REHEARSE = (
     ".github/actions/",
     "tests/acceptance/",
+    "tests/integration/",
     "tools/releasing/",
     "tools/release.py",
     "tools/check/cli.py",

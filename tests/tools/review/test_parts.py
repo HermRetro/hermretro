@@ -17,6 +17,11 @@ class Tiers(unittest.TestCase):
             tier.judge(changed("README.md", "tests/repo/test_x.py", ".github/CONTRIBUTING.md")).tier, "light"
         )
 
+    def test_integration_fixtures_stay_sensitive_on_every_pass(self):
+        files = changed("tests/integration/hermes/desktop_agent.py")
+        self.assertEqual(tier.judge(files).tier, tier.SENSITIVE)
+        self.assertEqual(tier.later(files), tier.PASS)
+
     def test_markdown_an_agent_acts_on_is_not(self):
         for path in (
             "skills/setup/SKILL.md",

@@ -88,13 +88,16 @@ class _Gateway:
 
     @staticmethod
     def _home():
-        return hermes_api.profile_dir(profiles.STUDIO_PROFILE)
+        try:
+            home = hermes_api.profile_dir(profiles.STUDIO_PROFILE)
+            if not home.is_dir() or hermes_api.profile_is_deleted(home):
+                raise driver.GatewayError("The studio profile is unavailable.")
+            return home
+        except (ImportError, ValueError, OSError) as error:
+            raise driver.GatewayError("Hermes profile lookup is unavailable.") from error
 
     def _call(self, function, *args, **kwargs):
-        try:
-            home = self._home()
-        except ImportError as error:
-            raise driver.GatewayError("Hermes profile lookup is unavailable.") from error
+        home = self._home()
         try:
             return function(home, *args, **kwargs)
         except hermes_api.GatewayRefused as error:

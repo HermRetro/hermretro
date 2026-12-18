@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 
 from clean_install_check import ROOT, registers_only_in_studio, runner
+
+sys.path.insert(0, str(ROOT / "tests/integration/hermes"))
 from update_inside import (
     OldGateway,
     alive,
