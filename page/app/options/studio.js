@@ -1,7 +1,7 @@
 import { host, jsx, useEffect, useRef } from '#sdk'
 import { RESET_CHOICES, typedReset } from '#app/reset/reset-dialog.js'
 import { bindingCurrent, ImageSettings, REMOVE_TOOLS_QUESTION, repairable, useProviderCatalog, useRemoveTools, useStudioSetup } from '#areas/setup/index.js'
-import { useHermesSetting } from './hermes-setting.js'
+
 import { OptionsDialog } from '#shared/ui/options-dialog.js'
 import { actionRow, choiceRow, infoRow, screenRow } from './rows.js'
 
@@ -129,7 +129,6 @@ function useStudioRows({ studio }) {
 
   return {
     rows: [
-      useHermesSetting({ studio, setting: 'auto_update', label: 'Auto update' }),
       infoRow({ id: 'version', label: 'Version', value: studio.status?.plugin?.version ?? '' }),
       live && screenRow({ id: 'providers', label: 'Model providers', gap: true, screen: PROVIDERS_SCREEN }),
       live && screenRow({ id: 'images', label: 'Image generation', screen: IMAGES_SCREEN }),

@@ -13,7 +13,6 @@ await runScenarios([
       const chip = () => document.querySelector('.cs-upd-chip')
       const scrim = () => document.querySelector('.cs-upd-scrim')
       const popover = () => scrim()?.textContent.replace(/\s+/g, ' ') ?? ''
-      // The dialog's own buttons (the corner card and the Setup row have an Update too).
       const inDialog = label => [...(scrim()?.querySelectorAll('button') ?? [])].find(node => node.textContent === label)
       const openChip = async () => { await act(async () => { chip().focus(); chip().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) }) }
       // The app on the default profile, where the plugin was installed; the hermretro profile answers the page.
@@ -23,6 +22,7 @@ await runScenarios([
       const calls = []
       let updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
       scenario.byMethod['plugins.manage'] = params => {
+        if (params.action === 'list') return { plugins: [scenario['plugin-update'].data.row] }
         calls.push(params)
         if (params.action === 'update') return updateAnswer(params)
         if (params.action === 'toggle') return { ok: true, unchanged: false, gateway_reloaded: true, restart_required: false }
@@ -46,16 +46,17 @@ await runScenarios([
       check('no chip while Hermes has no newer version', () => { assert.ok(!chip()) })
       check('the update check asks the profile the plugin was installed into, every 30 minutes', () => {
         const query = scenario.queries.filter(entry => entry.key === 'plugin-update').at(-1)
-        assert.deepEqual(query.queryKey, ['hermretro', 'plugin-update', 'default']); assert.equal(query.enabled, true)
+        assert.deepEqual(query.queryKey, ['hermretro', 'plugin-update', 'default', 'local']); assert.equal(query.enabled, true)
         assert.equal(query.refetchInterval, 30 * 60_000)
       })
       // A newer version: the chip, then the popover.
       scenario['plugin-update'] = check_({ update_available: true, update_target: 'abc123' })
       await fresh({ page: 'setup' })
       check('the header shows an "Update ready" chip', () => { assert.ok(chip()); assert.equal(chip().textContent, 'Update ready') })
+      await click('Later', scrim())
       await openChip()
       check('the chip opens the dialog with Update and Later, and What\'s new while there are no notes', () => {
-        assert.match(popover(), /A new version is ready/)
+        assert.match(popover(), /Update available/)
         assert.ok(inDialog('Update')); assert.match(popover(), /What's new/); assert.ok(inDialog('Later'))
       })
 
@@ -104,7 +105,7 @@ await runScenarios([
       const marker = scenario.storage.update
       const initial = scenario.firstRun
       scenario.firstRun = { ...initial, profile_state: 'owned', installation: 'here', snapshot: 'snap', operation: 'complete' }
-      await fresh({ update: marker })
+      await fresh({ update: marker, updateLater: { target: 'abc123' } })
       scenario.firstRun = initial
       check('the reloaded page opens the dialog on the update and forgets the marker', () => {
         assert.match(popover(), /You’re on 1\.2\.3/); assert.match(popover(), /Ready to use/)
@@ -112,7 +113,7 @@ await runScenarios([
       })
       await click('Done', scrim())
       check('Done closes it and the chip stops saying Updated', () => { assert.ok(!scrim()); assert.notEqual(chip()?.textContent, 'Updated') })
-      await fresh({ update: { result: 'updated', restart: false, at: Date.now() - 60 * 60_000 } })
+      await fresh({ updateLater: { target: 'abc123' }, update: { result: 'updated', restart: false, at: Date.now() - 60 * 60_000 } })
       check('an old marker is not announced', () => { assert.ok(!scrim()) })
 
       // Something only a restart loads.
@@ -121,6 +122,21 @@ await runScenarios([
       await openChip(); await click('Update', scrim()); await settle(40)
       check('when Hermes could not load it, the chip asks for a restart of Hermes', () => {
         assert.equal(chip().textContent, 'Restart to finish'); assert.match(popover(), /installed\. Restart Hermes to finish loading it/)
+      })
+
+      await fresh({ update: { ...scenario.storage.update, from: '1.2.2' } })
+      check('loading newer studio code does not clear the installing gateway restart', () => {
+        assert.equal(chip().textContent, 'Restart to finish')
+        assert.ok(!scrim())
+      })
+
+      await act(async () => { root.render(null) })
+      scenario.storage.update = { restart: true, from: '1.2.2', at: Date.now(), profile: 'hermretro', connectionId: 'local' }
+      scenario.status = answered(base({ restart_needed: false, plugin: { version: '1.2.3', installed_in: { profile: 'hermretro' } } }))
+      await render()
+      check('an updated studio that owns the install confirms its own restart', () => {
+        assert.equal(chip().textContent, 'Updated')
+        assert.match(popover(), /You’re on 1\.2\.3/)
       })
 
       // Only the page's copy is old (the app cannot refresh it): reopening the app loads it.
@@ -165,66 +181,91 @@ await runScenarios([
         assert.equal(scenario.navigations.at(-1), '/capabilities?tab=plugins&plugin=hermretro')
       })
 
-      // The corner card: once per version. Later, or a click anywhere else, puts it away; the chip stays.
-      const card = () => document.querySelector('.cs-upd-card')
       await fresh()
-      check('a new version shows the corner card', () => { assert.ok(card()); assert.ok(!scrim()) })
-      await click('Later', card())
-      check('Later puts the card away for this version and keeps the chip', () => {
-        assert.ok(!card()); assert.ok(chip()); assert.deepEqual(scenario.storage.updateLater, { version: null, target: 'abc123' })
+      check('a new target opens the prompt ahead of Refresh', () => {
+        assert.ok(scrim())
+        assert.ok(chip().parentElement.nextElementSibling.matches('.cs-refresh'))
       })
-      await fresh({ updateLater: { version: null, target: 'abc123' } })
-      check('a reopened page does not show it again for that version', () => { assert.ok(!card()); assert.ok(chip()) })
+      await key('j')
+      check('any key dismisses it and leaves Update ready', () => { assert.ok(!scrim()); assert.ok(chip()) })
+      const dismissed = { ...scenario.storage }
+      await fresh(dismissed)
+      check('the same release stays dismissed on a cold start', () => assert.ok(!scrim()))
+      await openChip()
+      await act(async () => { scrim().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+      check('the backdrop dismisses a reopened prompt', () => assert.ok(!scrim()))
       scenario['plugin-update'] = check_({ update_available: true, update_target: 'def456' })
-      await fresh({ updateLater: { version: null, target: 'abc123' } })
-      check('a newer version shows the card again', () => { assert.ok(card()) })
-      await act(async () => { document.body.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true })) })
-      check('a click anywhere else puts it away like Later', () => { assert.ok(!card()); assert.equal(scenario.storage.updateLater.target, 'def456') })
-      updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
-      await fresh()
-      await click('Update', card()); await settle(40)
-      check('the card\'s Update runs the update in the full dialog', () => {
-        assert.ok(!card()); assert.equal(calls[0]?.action, 'update'); assert.equal(chip().textContent, 'Updated')
-      })
-
-      // The releases: what each version newer than the installed one changed, newest first, and the version it goes to.
+      await fresh(dismissed)
+      check('a different target opens automatically', () => assert.ok(scrim()))
+      await click('Later', scrim())
+      const saved = { ...scenario.storage }
       const notes = [
-        { version: '1.2.5', date: '2026-11-24T00:00:00Z', notes: [{ kind: 'new', text: 'Skins for the player' }, { kind: 'fixed', text: 'Builds keep one ROM' }] },
-        { version: '1.2.4', date: '2026-11-20T00:00:00Z', notes: [{ kind: 'fixed', text: 'The player plays the newest build' }] },
-        { version: '1.2.3', date: '2026-11-10T00:00:00Z', notes: [{ kind: 'new', text: 'Already installed' }] }
+        { version: '1.2.6', sha: 'next', notes: [{ kind: 'new', text: 'Too new' }] },
+        { version: '1.2.5', sha: 'def456', notes: [{ kind: 'new', text: 'Skins for the player' }, { kind: 'fixed', text: 'Builds keep one ROM' }] },
+        { version: '1.2.4', sha: 'reviewed', notes: [{ kind: 'fixed', text: 'The player plays the newest build' }] },
+        { version: '1.2.3', notes: [{ kind: 'new', text: 'Already installed' }] }
       ]
       scenario.releases = answered({ ok: true, releases: notes })
+      await render()
+      check('late notes stay dismissed', () => assert.ok(!scrim()))
+      await openChip()
+      check('Git uses the matching commit and includes intervening notes', () => {
+        assert.match(popover(), /1\.2\.3.*1\.2\.5/)
+        assert.match(popover(), /Highlights.*Skins for the player.*All changes.*2 releases/)
+        assert.ok(!/Already installed|Too new/.test(popover()))
+        assert.ok(scrim().querySelector('details'))
+      })
       scenario['plugin-update'] = check_({ update_available: undefined })
       await fresh()
-      check('a release newer than the installed one shows the card even before Hermes\'s own check finds it', () => {
-        const text = card().textContent.replace(/\s+/g, ' ')
-        assert.match(text, /1\.2\.3.*1\.2\.5/); assert.match(text, /NewSkins for the player/); assert.match(text, /The player plays the newest build/)
-        assert.ok(!/Already installed/.test(text))
-      })
-      check('the releases are asked every 30 minutes', () => {
-        const query = scenario.queries.filter(entry => entry.key === 'releases').at(-1)
-        assert.equal(query.enabled, true); assert.equal(query.refetchInterval, 30 * 60_000)
-      })
-      await openChip()
-      check('the chip opens the full dialog with the same notes and no What\'s new link', () => {
-        assert.ok(!card()); assert.match(popover(), /v1\.2\.5/); assert.match(popover(), /v1\.2\.4/); assert.ok(!/What's new/.test(popover()))
-      })
-      await fresh({ update: { result: 'updated', restart: false, at: Date.now(), from: '1.2.1' } })
-      check('after an update the dialog lists what the releases it brought changed', () => {
-        assert.match(popover(), /You’re on 1\.2\.3/); assert.match(popover(), /Already installed/); assert.ok(!/Skins for the player/.test(popover()))
-      })
-      // Put away before the notes arrived: the notes arriving do not bring the same version back.
-      scenario['plugin-update'] = check_({ update_available: true, update_target: 'abc123' })
-      scenario.releases = undefined
-      await fresh({ updateLater: { version: null, target: 'abc123' } })
-      scenario.releases = answered({ ok: true, releases: notes })
-      await render()
-      check('a version put away before its notes arrived stays put away once they do', () => { assert.ok(!card()); assert.ok(chip()) })
-
-      // An install Hermes pinned to a commit: a newer release offers nothing Hermes would do.
-      scenario['plugin-update'] = check_({ update_available: undefined, pinned_sha: 'f'.repeat(40) })
+      check('GitHub never creates an offer', () => assert.ok(!chip() && !scrim()))
+      scenario['plugin-update'] = check_({ update_available: true, pinned_sha: 'pinned', update_target: 'next' })
       await fresh()
-      check('a pinned install gets no card and no chip for a newer release', () => { assert.ok(!card()); assert.ok(!chip()) })
+      check('Git pins stay put', () => assert.ok(!chip() && !scrim()))
+      const catalog = { update_available: true, pinned_sha: 'installed', catalog_name: 'hermretro', catalog_sha: 'reviewed' }
+      scenario['plugin-update'] = check_({ ...catalog, catalog_version: 'v1.2.4' })
+      await fresh()
+      check('a reviewed pin can advance only through the catalog target', () => {
+        assert.match(popover(), /1\.2\.3.*1\.2\.4.*The player plays the newest build/)
+        assert.ok(!/Skins|Too new|Already installed/.test(popover()))
+      })
+      const wrong = { profile: 'default', connectionId: 'elsewhere' }
+      scenario.routes.unshift(wrong)
+      scenario.byMethod['plugin.hermretro.status'] = params => ({ ok: true, follows_catalog: params.catalog_only })
+      const listed = await scenario.fns['plugin-update']()
+      check('catalog provenance is verified on the local owning profile', () => {
+        assert.equal(listed.target.route.connectionId, 'local')
+        assert.equal(listed.row.update_available, true)
+      })
+      scenario.byMethod['plugin.hermretro.status'] = () => ({ ok: true, follows_catalog: false })
+      const held = await scenario.fns['plugin-update']()
+      check('explicit catalog overrides stay pinned', () => assert.equal(held.row.update_available, false))
+      delete scenario.byMethod['plugin.hermretro.status']
+      scenario['plugin-update'] = check_({ ...catalog, catalog_sha: 'unknown', catalog_version: 'unknown' })
+      await fresh()
+      check('missing catalog version never leaks future release notes', () => assert.ok(!/Skins|Too new|Already installed/.test(popover())))
+      scenario['plugin-update'] = check_({ update_available: false })
+      await fresh({ ...saved, 'updateVersion["local","default"]': '1.2.1' })
+      check('a cold start after an external update shows only the installed changes', () => {
+        assert.match(popover(), /What’s new.*1\.2\.1.*1\.2\.3.*Already installed/)
+        assert.ok(!/Skins|Too new/.test(popover()))
+      })
+      await key('x')
+      await fresh({ ...scenario.storage })
+      check('the installed changes appear only once', () => assert.ok(!scrim()))
+      const live = scenario.status
+      scenario.status = { ...live, isFetching: true, data: { ...live.data, plugin: { ...live.data.plugin, version: '1.2.2' } } }
+      await render()
+      scenario.status = live
+      await render()
+      check('a cached chat followed by current status does not replay installed changes', () => assert.ok(!scrim()))
+      await act(async () => { root.render(null) })
+      scenario.storage.update = { restart: false, from: '1.2.1', at: Date.now() }
+      scenario.status = { ...live, isPlaceholderData: true }
+      await render()
+      check('a placeholder status cannot consume completion', () => assert.ok(scenario.storage.update))
+      scenario.status = live
+      await render()
+      check('live status consumes completion', () => assert.equal(scenario.storage.update, null))
       scenario.releases = undefined
 
       // A fresh installation waits for explicit consent before checking for updates.
@@ -262,7 +303,6 @@ await runScenarios([
       const chip = () => document.querySelector('.cs-upd-chip')
       const scrim = () => document.querySelector('.cs-upd-scrim')
       const popover = () => scrim()?.textContent.replace(/\s+/g, ' ') ?? ''
-      // The dialog's own buttons (the corner card and the Setup row have an Update too).
       const inDialog = label => [...(scrim()?.querySelectorAll('button') ?? [])].find(node => node.textContent === label)
       const openChip = async () => { await act(async () => { chip().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) }) }
       const base = () => ({ ...status(), plugin: { version: '1.2.3', installed_in: { profile: 'default', linked: false } } })
@@ -272,6 +312,7 @@ await runScenarios([
       let updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
       scenario.byMethod['session.active_list'] = () => { log.push('busy'); return { sessions: sessions() } }
       scenario.byMethod['plugins.manage'] = params => {
+        if (params.action === 'list') return { plugins: [scenario['plugin-update'].data.row] }
         log.push(params.action === 'toggle' ? `toggle:${params.enable}` : params.action)
         if (params.action === 'update') return updateAnswer(params)
         return { ok: true, unchanged: false, gateway_reloaded: true, restart_required: false }
@@ -376,7 +417,7 @@ await runScenarios([
       check('with an idea typed, New Game can start', () => { assert.equal(send().disabled, false) })
       await openChip(); await click('Update', scrim()); await settle(40)
       await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
-      await act(async () => { scrim().dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true })) })
+      await act(async () => { scrim().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       check('while updating, neither Escape nor a click beside the dialog closes it', () => { assert.ok(scrim()); assert.match(popover(), /Updating/) })
       check('while updating, New Game cannot start a game', () => {
         assert.ok(send(), 'the New Game composer is shown'); assert.equal(send().disabled, true)
@@ -404,6 +445,7 @@ await runScenarios([
       let toggleAnswer = () => ({ ok: true, gateway_reloaded: true, restart_required: false })
       scenario.byMethod['session.active_list'] = () => { log.push('busy'); return { sessions: [] } }
       scenario.byMethod['plugins.manage'] = params => {
+        if (params.action === 'list') return { plugins: [scenario['plugin-update'].data.row] }
         log.push(params.action === 'toggle' ? `toggle:${params.enable}` : params.action)
         return params.action === 'toggle' ? toggleAnswer(params) : { plugins: [] }
       }
@@ -438,10 +480,17 @@ await runScenarios([
       scenario.storage = { setup: { onboarded: true }, page: 'games', update: marker }
       scenario.status = answered({ ...status(), plugin: { version: '1.2.4', installed_in: { profile: 'default', linked: false } } })
       await render(); await settle(40)
-      check('the reloaded page opens the dialog on the new version', () => { assert.match(dialog(), /You’re on 1\.2\.4/) })
+      check('the reloaded page opens the dialog on the new version', () => { assert.match(dialog(), /What’s new.*1\.2\.4/) })
       // A second update made elsewhere while this page stays open: loaded too, once Hermes caught up with the first.
       await click('Done', document.querySelector('.cs-upd-scrim'))
       log.length = 0
+      const current = scenario.status
+      scenario.status = { ...stale(), isFetching: true }; await render(); await settle(40)
+      scenario.status = current; await render(); await settle(40)
+      check('an old restart flag while refetching never reloads a current studio', () => {
+        assert.deepEqual(log, [])
+        assert.equal(scenario.storage.update, null)
+      })
       scenario.status = stale(); await render(); await settle(40)
       check('a later outside update in the same page is loaded too', () => { assert.deepEqual(log.slice(-2), ['toggle:false', 'toggle:true']) })
 
@@ -487,6 +536,13 @@ await runScenarios([
       scenario.status = notLoaded
       await render()
       check('the failure stays said once hermretro stops answering', () => { assert.equal(chip(), 'Finish update') })
+      await openDialog()
+      check('while status is unavailable, recovery details and Market remain accessible without retrying', () => {
+        assert.match(dialog(), /could not be switched back on.*Open Hermes Market/)
+        const finish = [...document.querySelectorAll('.cs-upd-scrim button')].find(button => button.textContent === 'Finish update')
+        assert.equal(finish.disabled, true)
+      })
+      await act(async () => { document.querySelector('.cs-upd-x').click() })
       scenario.status = stale()
       await render()
       await openDialog()
@@ -529,8 +585,8 @@ await runScenarios([
       scenario.status = answered(elsewhere); log.length = 0
       await render(); await settle(40)
       check('each step goes to its profile', () => {
-        assert.deepEqual(log, ['finish'])
-        assert.deepEqual(routed, ['hermretro:session.active_list', 'hermretro:session.active_list', 'hermretro:toggle:false', 'hermretro:toggle:true'])
+        assert.deepEqual(log, [])
+        assert.deepEqual(routed, ['hermretro:session.active_list', 'default:plugin.hermretro.studio_profile', 'hermretro:session.active_list', 'hermretro:toggle:false', 'hermretro:toggle:true'])
       })
     }
   },
@@ -543,7 +599,6 @@ await runScenarios([
       const chip = () => document.querySelector('.cs-upd-chip')
       const scrim = () => document.querySelector('.cs-upd-scrim')
       const popover = () => scrim()?.textContent.replace(/\s+/g, ' ') ?? ''
-      // The dialog's own buttons (the corner card and the Setup row have an Update too).
       const inDialog = label => [...(scrim()?.querySelectorAll('button') ?? [])].find(node => node.textContent === label)
       const openChip = async () => { await act(async () => { chip().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) }) }
       const log = []
@@ -553,6 +608,7 @@ await runScenarios([
       let toggleOn = () => ({ ok: true, gateway_reloaded: true })
       scenario.byMethod['session.active_list'] = () => { log.push('busy'); return { sessions: sessions() } }
       scenario.byMethod['plugins.manage'] = params => {
+        if (params.action === 'list') return { plugins: [scenario['plugin-update'].data.row] }
         log.push(params.action === 'toggle' ? `toggle:${params.enable}` : params.action)
         if (params.action === 'update') { updates.push(params); return updateAnswer(params) }
         if (params.action === 'toggle' && params.enable) return toggleOn()
@@ -602,6 +658,50 @@ await runScenarios([
         assert.deepEqual(updates.map(params => Boolean(params.force)), [false, true]); assert.equal(chip().textContent, 'Updated')
       })
 
+      await fresh()
+      await click('Update', scrim()); await settle(40)
+      sessions = () => [{ title: 'Comet Drift', status: 'working' }]
+      await click('Install anyway'); await settle(40)
+      sessions = () => []
+      scenario['plugin-update'].data.row.update_target = 'different'
+      scenario['update-busy'] = { ...answered([]), dataUpdatedAt: Date.now() + 60_000 }
+      await render(); await settle(40)
+      check('a changed target discards queued scan consent', () => {
+        assert.equal(updates.length, 1)
+        assert.ok(inDialog('Update'))
+      })
+
+      await fresh()
+      await click('Update', scrim()); await settle(40)
+      scenario['plugin-update'].data.row.update_target = 'new-target'
+      await render()
+      check('a changed offer retires an open review without dismissing the new target', () => {
+        assert.ok(inDialog('Update'))
+        assert.ok(!inDialog('Install anyway'))
+        assert.equal(updates.length, 1)
+      })
+
+      await fresh()
+      await click('Update', scrim()); await settle(40)
+      const manage = scenario.byMethod['plugins.manage']
+      scenario.byMethod['plugins.manage'] = params => params.action === 'list'
+        ? { plugins: [{ name: 'hermretro', update_target: 'replaced', update_available: true }] } : manage(params)
+      await click('Install anyway'); await settle(40)
+      check('a change found during approval goes back to the offer instead of retrying', () => {
+        assert.equal(updates.length, 1)
+        assert.ok(!inDialog('Try again'))
+        assert.equal(scenario.queryData.get(JSON.stringify(['hermretro', 'plugin-update', 'default', 'local'])).row.update_target, 'replaced')
+      })
+      scenario.byMethod['plugins.manage'] = manage
+
+      await fresh({ updatePending: { at: 1, error: 'Lost reply' } })
+      await openChip(); await click('Finish update', scrim()); await settle(40)
+      check('an inconclusive legacy request goes back to a fresh offer without installing', () => {
+        assert.equal(updates.length, 0)
+        assert.equal(scenario.storage.updatePending, null)
+        assert.ok(inDialog('Update'))
+      })
+
       // Switching hermretro back on in the hermretro profile fails: installed, not finished.
       updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true })
       toggleOn = () => ({ ok: false })
@@ -618,8 +718,8 @@ await runScenarios([
       updateAnswer = () => ({ ok: true, unchanged: true })
       toggleOn = () => ({ ok: true, gateway_reloaded: true })
       await openChip(); await click('Finish update', scrim()); await settle(40)
-      check('Finish update runs the remaining steps although Hermes answers "unchanged"', () => {
-        assert.deepEqual(log, ['busy', 'update', 'finish', 'busy', 'toggle:false', 'toggle:true'])
+      check('Finish update runs the remaining steps without a second install', () => {
+        assert.deepEqual(log, ['busy', 'finish', 'busy', 'toggle:false', 'toggle:true'])
         assert.equal(chip().textContent, 'Updated'); assert.equal(scenario.storage.updatePending, null)
       })
 
@@ -640,7 +740,7 @@ await runScenarios([
       log.length = 0
       await click('Finish update', scrim()); await settle(40)
       check('Finish update redoes the profile settings step, then reloads', () => {
-        assert.deepEqual(log, ['busy', 'update', 'finish', 'busy', 'toggle:false', 'toggle:true']); assert.equal(chip().textContent, 'Updated')
+        assert.deepEqual(log, ['busy', 'finish', 'busy', 'toggle:false', 'toggle:true']); assert.equal(chip().textContent, 'Updated')
       })
 
       // Hermes installs the new version but its answer is lost (no JSON-RPC code: a timeout or a dropped connection).
@@ -650,14 +750,15 @@ await runScenarios([
       await openChip(); await click('Update', scrim()); await settle(40)
       check('a lost answer from Hermes leaves the update unfinished, never "nothing was changed"', () => {
         assert.equal(chip().textContent, 'Finish update'); assert.match(popover(), /Hermes's answer was lost \(request timed out\)/)
-        assert.ok(scenario.storage.updatePending); assert.ok(!/Nothing was changed/.test(popover()))
+        assert.ok(scenario.storage.updatePending); assert.ok(!/Nothing was changed|new version is installed/.test(popover()))
       })
       updateAnswer = () => ({ ok: true, unchanged: true })
       log.length = 0
       if (!scrim()) await openChip()
       await click('Finish update', scrim()); await settle(40)
-      check('the retry finds it installed ("unchanged") and still finishes every step', () => {
-        assert.deepEqual(log, ['busy', 'update', 'finish', 'busy', 'toggle:false', 'toggle:true']); assert.equal(chip().textContent, 'Updated')
+      check('a lost reply followed by unchanged is inconclusive', () => {
+        assert.deepEqual(log, ['busy', 'update'])
+        assert.equal(chip().textContent, 'Finish update')
       })
       // A Hermes refusal (with a code) changed nothing: a plain failure that forgets the marker.
       updateAnswer = () => { throw Object.assign(new Error('Plugin is being updated by another process'), { code: 4021 }) }

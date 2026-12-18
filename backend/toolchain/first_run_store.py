@@ -27,7 +27,6 @@ __all__ = [
     "new",
     "provider_decision",
     "read",
-    "record_path",
     "required",
     "save",
     "tool_identity",

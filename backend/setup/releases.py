@@ -11,9 +11,11 @@ import urllib.request
 
 from ..system import paths
 
-RELEASES_URL = "https://api.github.com/repos/HermRetro/hermretro/releases?per_page=30"
+REPOSITORY = "https://api.github.com/repos/HermRetro/hermretro"
+PAGE_SIZE = 100
+MAX_PAGES = 5
 CACHE_SECONDS = 600  # GitHub answers 60 unsigned requests an hour; every open page asks every 30 minutes
-FETCH_TIMEOUT = 10.0
+FETCH_TIMEOUT = 5.0
 
 # `* feat(build): what it does by @someone in https://github.com/.../pull/123`
 _NOTE = re.compile(r"^\s*[*-]\s+(feat|fix)(?:\(([^)]*)\))?!?:\s*(.+?)(?:\s+by\s+@\S+\s+in\s+\S+)?\s*$")
@@ -22,7 +24,7 @@ _HIDDEN_SCOPES = {"dev", "ci", "test", "tests", "docs", "release"}
 _STABLE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
 _lock = threading.Lock()
-_cache: dict = {"at": 0.0, "answer": None}
+_cache: dict = {}
 
 
 def notes(body: str | None) -> list[dict]:
@@ -57,30 +59,42 @@ def parse(rows: list) -> list[dict]:
     )
 
 
-def _fetch(opener) -> list:
-    request = urllib.request.Request(
-        RELEASES_URL,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": f"hermretro/{paths.PLUGIN_VERSION}"},
-    )
-    with opener(request, timeout=FETCH_TIMEOUT) as response:
-        return json.loads(response.read().decode("utf-8"))
+def _pages(kind, opener, now):
+    cached = _cache.get(kind)
+    if cached and now() - cached[0] < CACHE_SECONDS:
+        return cached[1]
+    rows = []
+    for page in range(1, MAX_PAGES + 1):
+        request = urllib.request.Request(
+            f"{REPOSITORY}/{kind}?per_page={PAGE_SIZE}&page={page}",
+            headers={"Accept": "application/vnd.github+json", "User-Agent": f"hermretro/{paths.PLUGIN_VERSION}"},
+        )
+        with opener(request, timeout=FETCH_TIMEOUT) as response:
+            batch = json.loads(response.read().decode("utf-8"))
+        if not isinstance(batch, list):
+            raise ValueError("Unexpected release metadata")
+        rows.extend(batch)
+        if len(batch) < PAGE_SIZE:
+            break
+    _cache[kind] = (now(), rows)
+    return rows
 
 
-def latest(opener=urllib.request.urlopen, now=time.monotonic) -> dict:
-    """A failure is not kept. One request at a time: callers that arrive while it runs wait for it and share its
-    answer."""
+def latest(opener=urllib.request.urlopen, now=time.monotonic, *, include_tags=False) -> dict:
+    """Tags identify commits. GitHub release target_commitish may just name a branch."""
     with _lock:
-        if _cache["answer"] is not None and now() - _cache["at"] < CACHE_SECONDS:
-            return _cache["answer"]
         try:
-            answer = {"ok": True, "releases": parse(_fetch(opener))}
+            published = parse(_pages("releases", opener, now))
+            if include_tags:
+                commits = {tag["name"]: tag["commit"]["sha"] for tag in _pages("tags", opener, now)}
+                for release in published:
+                    release["sha"] = commits.get("v" + release["version"])
+            return {"ok": True, "releases": published}
         except Exception as error:
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
-        _cache.update(at=now(), answer=answer)
-        return answer
 
 
 def forget() -> None:
-    """Drop the kept answer (tests)."""
+    """Drop the kept answers (tests)."""
     with _lock:
-        _cache.update(at=0.0, answer=None)
+        _cache.clear()

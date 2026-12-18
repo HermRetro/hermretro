@@ -48,7 +48,7 @@ A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a k
 The tabs: Game (the defaults for new games: Start with, the Model screen listing every signed-in model, effort,
 Fast, Playable copy), Player (the inline player's choices beside the skin's device art around the newest game's
 picture), Look (the background, previewed below), Chromatic (the hardware switch, the verified Device software download
-and the Firmware & activation link), External (Recorder), Studio (Auto update, the version, connected providers and Hermes image settings, the game tools' check and repair, the studio profile's repair when it needs one, Remove downloaded tools, and the Reset screen over `studio.reset`, the studio page's own `#app/reset/use-reset.js`, with a typed confirmation; the page draws the reset's progress and result, so they stay up when the menu closes) and Labs (the Discover and Benchmark switches and Custom games, which the backend alone reads when a New Game starts or another studio chat has its first turn).
+and the Firmware & activation link), External (Recorder), Studio (the version, connected providers and Hermes image settings, the game tools' check and repair, the studio profile's repair when it needs one, Remove downloaded tools, and the Reset screen over `studio.reset`, the studio page's own `#app/reset/use-reset.js`, with a typed confirmation; the page draws the reset's progress and result, so they stay up when the menu closes) and Labs (the Discover and Benchmark switches and Custom games, which the backend alone reads when a New Game starts or another studio chat has its first turn).
 
 ## Add a setting
 

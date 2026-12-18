@@ -16,6 +16,11 @@ export function isNewer(a, b) {
   return index !== -1 && x[index] > y[index]
 }
 
-export function releasesBetween(releases, from, to = null) {
-  return (Array.isArray(releases) ? releases : []).filter(release => isNewer(release.version, from) && (!to || !isNewer(release.version, to)))
+export function releasesBetween(releases, from, to) {
+  if (!parts(to)) return []
+  return (Array.isArray(releases) ? releases : []).filter(release => isNewer(release.version, from) && !isNewer(release.version, to))
+}
+
+export function stable(version) {
+  return parts(version)?.join('.') ?? null
 }

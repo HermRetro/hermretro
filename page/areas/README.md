@@ -10,7 +10,7 @@ door, which exports what others use and nothing more:
   start plan, for Build, Benchmark, setup and the OPTIONS menu.
 - `player/`: the one studio player kept across pages (`stage.js`, `query.js`, `use-studio-emulator.js`), the
   player's prefs, captures and the Build player's visit.
-- `update/`: updating hermretro from the page (the header chip, the corner card, the update dialog and its steps,
+- `update/`: updating hermretro from the page (the header chip, the update dialog and its steps,
   the release notes, the state pages read as `shell.pluginUpdate`, and the lock pages check while it runs).
 - `setup/`: the studio's installation and maintenance (below) and the Chromatic's setup (`device-setup.jsx`).
 

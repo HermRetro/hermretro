@@ -218,12 +218,15 @@ and set up again from the hermretro page; nothing is moved for you.
 
 ### Updating
 
-When a new release is out, a card in the corner of the HermRetro page shows what changed, and an **Update ready**
-chip appears at the end of the header. Automatic updates run when the studio is idle. You can also press **Update**. Hermes updates
-the copy in the profile you installed it into, the page reloads the plugin in the hermretro profile (which only links
-that copy) and then refreshes itself. Normally no restart is needed; if the chip says **Restart to finish**, quit
-and reopen Hermes. An update waits while a game is being built or the game tools are installing, then starts by
-itself. An update made elsewhere (a terminal, Hermes Market > Plugins) is loaded by the page on its own.
+Hermes manages automatic updates. Install from Git follows our stable `main` branch. Marketplace installs
+follow the reviewed catalog version. An explicit Git commit stays pinned.
+
+When Hermes offers a new version, HermRetro shows highlights and the changes since your version.
+Press any key, click outside, or choose **Later** to dismiss the prompt for that version.
+**Update ready** beside Refresh opens it again. **Update** waits for active builds and game tool installation
+before asking Hermes to install. If the header says **Restart to finish**, quit and reopen Hermes.
+After Hermes updates in the background, **What’s new** shows the changes once.
+
 Updates are supported from the newest release only; after updating from an older one, quit and reopen Hermes.
 
 ### If something goes wrong

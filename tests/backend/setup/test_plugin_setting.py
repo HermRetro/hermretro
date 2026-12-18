@@ -34,7 +34,6 @@ class PluginSetting(unittest.TestCase):
         self.assertEqual(
             setup_rpcs.PLUGIN_SETTING_DEFAULTS,
             {
-                "auto_update": True,
                 "hardware_enabled": False,
                 "live_player": True,
                 "image_generation": True,
@@ -91,7 +90,7 @@ class PluginSetting(unittest.TestCase):
     def test_a_value_that_is_not_true_or_false_is_refused(self):
         for value in (1, 0, "true", None, [], {}):
             with self.subTest(value=value):
-                self.assertEqual(self.set({"key": "auto_update", "value": value})["code"], "BAD_VALUE")
+                self.assertEqual(self.set({"key": "live_player", "value": value})["code"], "BAD_VALUE")
         self.assertEqual(self.ctx.written, [])
 
     def test_only_the_studio_profile_changes_them_even_with_every_profile_on(self):
@@ -137,7 +136,7 @@ class PluginSetting(unittest.TestCase):
     def test_any_other_failed_write_is_an_answer(self):
         broken = Context(refusal=OSError("config.yaml does not read"))
         with self.assertLogs(level="ERROR"):
-            answer = self.set({"key": "auto_update", "value": False}, broken)
+            answer = self.set({"key": "live_player", "value": False}, broken)
         self.assertEqual(answer, {"ok": False, "error": "OSError: config.yaml does not read"})
 
 

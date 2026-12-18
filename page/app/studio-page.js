@@ -55,7 +55,7 @@ import {
 import { refreshStudio } from './studio-refresh.js'
 import { workspaceKey } from '#core/workspace.js'
 import { PageStyle } from '#core/page-style.js'
-import { UpdateCard, UpdateDialog, usePluginUpdate } from '#areas/update/index.js'
+import { UpdateDialog, usePluginUpdate } from '#areas/update/index.js'
 
 function pageVisit(page, visit, workspace, selection = null) {
   const build = page === 'build'
@@ -160,7 +160,6 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     installing: install.starting || install.busy,
     installError: install.updateBlock,
     confirmInstallIdle: install.confirmIdle,
-    maintain: flow.request,
     running: studioActive,
     status
   })
@@ -318,7 +317,6 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       },
       children: [
         jsx(PageStyle, {}, 'style'),
-        !gated && jsx(UpdateCard, { update: pluginUpdate }, 'update-card'),
         !gated && jsx(UpdateDialog, { update: pluginUpdate }, 'update-dialog'),
         jsx(ResetRun, { reset }, 'reset-run'),
         preparing ? jsx(StudioNav, {

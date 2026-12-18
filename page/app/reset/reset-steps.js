@@ -188,29 +188,29 @@ export async function runReset({ ctx, choices, here, ambient, target, studio, in
           throw new Error('Another hermretro update is unfinished. Finish it on the hermretro page first.')
         }
 
-        const mark = error => remember(ctx, UPDATE_PENDING, { at: Date.now(), error, connectionId: connectionOf(install), profile: install.profile })
+        const mark = data => remember(ctx, UPDATE_PENDING, { at: Date.now(), ...data, connectionId: connectionOf(install), profile: install.profile })
 
         // The page the app loads after an update shows the done screen from this.
         remember(ctx, RESET_MARKER, summary)
         summary.update = await runUpdate({
           install,
-          resume: Boolean(pending),
+          pending, version,
           studio: profileGone ? null : studio,
           busy: () => busyChats(profileGone ? null : studio),
           // The stop step was refused while the toolchain installed, and the update lock (held from the start of the
           // reset) keeps Setup from starting one since.
           confirmInstallIdle: async () => null,
-          installed: () => mark(null),
+          mark,
           refused: () => remember(ctx, UPDATE_PENDING, null),
           remember: marker => {
             remember(ctx, UPDATE_PENDING, null)
-            remember(ctx, UPDATE_MARKER, { ...marker, from: version })
+            remember(ctx, UPDATE_MARKER, { ...marker, from: version, profile: install.profile, connectionId: here })
             remember(ctx, RESET_MARKER, { ...summary, update: { kind: 'updated', restart: marker.restart } })
           }
         })
 
         if (summary.update.kind === 'partial') {
-          mark(summary.update.error ?? null)
+          mark({ ...stored(ctx, UPDATE_PENDING), error: summary.update.error ?? null })
         }
       }
     } catch (error) {

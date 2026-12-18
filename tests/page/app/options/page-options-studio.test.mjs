@@ -7,7 +7,7 @@ await runScenarios([
   {
     name: 'page-options-studio',
     body: async ({ act, dom, scenario, buildScenario, render, click, check, answered, complete, settle, typeInto }) => {
-      const SETTING = 'plugin.hermretro.plugin_setting'
+
       buildScenario({ selected: 'new' })
       scenario.status = answered({ ...complete, ...SETTINGS, hardware_enabled: false })
 
@@ -43,25 +43,17 @@ await runScenarios([
       })
       check('a repair found while the menu is open shows the game tools in the warning colour', () => {
         assert.deepEqual(rows(), [
-          'Auto update: On', 'Version: 9.9.9', 'Model providers:', 'Image generation:', 'Game tools: Repair', 'Remove downloaded tools:', 'Factory reset:'
+          'Version: 9.9.9', 'Model providers:', 'Image generation:', 'Game tools: Repair', 'Remove downloaded tools:', 'Factory reset:'
         ])
         assert.equal(tone('Game tools'), 'warn')
         assert.equal(tone('Factory reset'), 'danger')
         assert.ok(!row('Studio profile'), 'no Studio profile row')
       })
 
-      scenario.byMethod[SETTING] = { ok: true, settings: { ...SETTINGS, auto_update: false } }
-      await point('Auto update')
-      await press('ArrowRight')
-      check('Auto update writes auto_update', () => {
-        assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'auto_update', value: false })
-        assert.equal(rows()[0], 'Auto update: Off')
-      })
-
       await enter('Game tools')
       check('Enter on Game tools runs the repair, and the tools read again are Ready in the good colour', () => {
         assert.equal(sentActions().at(-1), 'retry_install')
-        assert.equal(rows()[4], 'Game tools: Ready')
+        assert.equal(rows()[3], 'Game tools: Ready')
         assert.equal(tone('Game tools'), 'good')
       })
 
@@ -72,7 +64,7 @@ await runScenarios([
       await click('Labs', doc.querySelector('.cs-opt-tabs'))
       await studioTab()
       check('a profile repair found while the menu is open adds the Studio profile row', () => {
-        assert.equal(rows()[5], 'Studio profile: Repair')
+        assert.equal(rows()[4], 'Studio profile: Repair')
         assert.equal(tone('Studio profile'), 'warn')
       })
       await enter('Studio profile')

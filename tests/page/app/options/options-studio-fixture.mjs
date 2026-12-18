@@ -1,5 +1,5 @@
 export const FIRST_RUN = 'plugin.hermretro.first_run'
-export const SETTINGS = { auto_update: true, hardware_enabled: false, live_player: true, image_generation: true }
+export const SETTINGS = { hardware_enabled: false, live_player: true, image_generation: true }
 export const STUDIO = { connectionId: 'local', profile: 'hermretro', targetProfile: 'hermretro' }
 
 export const IMAGES = [

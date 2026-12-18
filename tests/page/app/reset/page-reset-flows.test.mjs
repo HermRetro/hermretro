@@ -21,7 +21,7 @@ await runScenarios([
 
       scenario.routes = [STUDIO, HOME]
       scenario.byMethod['plugin.hermretro.status'] = () => ({ ok: true, plugin: { version: '1.2.3', installed_in: { profile: 'default', linked: false } }, profile: { studio: { exists: true, ours: true, installed: true } } })
-      scenario.byMethod['plugins.manage'] = params => { log.push(`update:${params.action}`); return { ok: true, unchanged: true } }
+      scenario.byMethod['plugins.manage'] = params => { if (params.action === 'list') return { plugins: [{ name: 'hermretro', update_available: true, update_target: 'abc' }] }; log.push(`update:${params.action}`); return { ok: true, unchanged: true } }
       scenario.byMethod['plugin.hermretro.studio_profile'] = () => ({ ok: true })
       scenario.byMethod['plugin.hermretro.reset_plan'] = () => ({ ok: true, parts })
       scenario.requestProfileHook = (route, method, params) => {

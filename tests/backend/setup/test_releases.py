@@ -106,3 +106,22 @@ class ReleasesTest(unittest.TestCase):
             thread.join(5)
         self.assertEqual(slow.calls, 1)
         self.assertEqual(len(answers), 3)
+
+    def test_matches_release_tags_to_commits_across_pages(self):
+        pages = [
+            [row("v1.0.2", target_commitish="main")],
+            [row("v1.0.1")],
+            [],
+            [{"name": "v1.0.2", "commit": {"sha": "a" * 40}}],
+            [],
+        ]
+
+        def fetch(request, timeout):
+            return io.BytesIO(json.dumps(pages.pop(0)).encode())
+
+        from unittest.mock import patch
+
+        with patch.object(releases, "PAGE_SIZE", 1):
+            result = releases.latest(opener=fetch, include_tags=True)
+        self.assertEqual([item["sha"] for item in result["releases"]], ["a" * 40, None])
+        self.assertNotIn("sha", releases.latest(opener=fetch)["releases"][0])
