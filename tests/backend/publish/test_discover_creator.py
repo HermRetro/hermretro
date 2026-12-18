@@ -134,6 +134,17 @@ class DiscoverPublish(PublishBase):
         self.assertNotEqual(record["commit"], second["commit"])
         self.assertNotEqual(record["files"]["discover/listing.json"], second["files"]["discover/listing.json"])
 
+    def test_hosting_needs_its_own_flag_at_review_and_confirmation(self):
+        self.assertEqual(self.review(mirror=True)["code"], "FLAG_OFF")
+        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover_hosting"}):
+            key = self.review(mirror=True)["review"]
+        result = self.rpc({**self.params, "action": "confirm", "review": key, "requestId": "oldhosting"})
+        self.assertEqual(result.get("code"), "FLAG_OFF", result)
+        self.assertFalse(self.api.writes)
+        self.assertEqual(self.refs(), {})
+        self.assertTrue(self.review(mirror=False)["ok"])
+
+    @mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover_hosting"})
     def test_hosting_is_optional_release_specific_and_never_inferred_from_rights(self):
         legacy = self.upload()
         self.assertNotIn("mirror", json.loads(self.api.listing(legacy["commit"])))

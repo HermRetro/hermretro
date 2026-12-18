@@ -11,11 +11,12 @@ const local = {
     { name: 'Emulator', status: 'warning', message: 'Check playability manually.' }]
 }
 
-async function openShare(h, previous = null, { discover = true, build = false, status = submitted } = {}) {
+async function openShare(h, previous = null, { discover = true, build = false, hosting = false, status = submitted } = {}) {
   const { act, answered, buildScenario, click, dom, mount, page, scenario, settle } = h
   const game = libraryGames(1000)[0]
   buildScenario({ selected: game.id })
   scenario.status.data.flags = discover ? ['discover'] : []
+  if (hosting) scenario.status.data.flags.push('discover_hosting')
   scenario.storage.page = build ? 'build' : 'games'
   scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
@@ -54,8 +55,9 @@ async function openShare(h, previous = null, { discover = true, build = false, s
   const toggle = async selector => act(async () => find(selector).click())
   await press('GitHub')
   return {
-    setDiscover: async on => {
+    setDiscover: async (on, withHosting = hosting) => {
       scenario.status.data.flags = on ? ['discover'] : []
+      if (on && withHosting) scenario.status.data.flags.push('discover_hosting')
       await studio.rerender()
     },
     panel, find, press, game, calls, responses, primary: () => find('.cs-share-primary'),
@@ -251,7 +253,7 @@ await runScenarios([
     name: 'page-games-share-discover-toggle',
     body: async h => {
       const { act, check, typeInto } = h
-      const { panel, find, calls, press, responses, setDiscover, enable, rights, mirror, primary } = await openShare(h, published)
+      const { panel, find, calls, press, responses, setDiscover, enable, rights, mirror, primary } = await openShare(h, published, { hosting: true })
       const status = Promise.withResolvers()
       responses.discoverStatus = status.promise
       await press('Refresh')
@@ -265,6 +267,13 @@ await runScenarios([
       assert.match(panel.textContent, /Publish & submit/)
       assert.equal(calls.at(-1).discover.mirror, true)
       assert.match(panel.textContent, /Temporary Discover hosting enabled/)
+      await setDiscover(true, false)
+      check('disabling hosting retires its review and preserves the listing', () => {
+        assert.doesNotMatch(panel.textContent, /temporarily store|Temporary Discover hosting enabled|Publish & submit/)
+        assert.equal(find('[aria-label=Title]').value, 'My draft')
+      })
+      await press('Preview listing')
+      assert.equal('mirror' in calls.at(-1).discover, false)
       await setDiscover(false)
       check('disabling Discover retires the listing review without losing the ordinary changelog', () => {
         assert.doesNotMatch(panel.textContent, /Discover|My draft|Publish & submit/)
@@ -399,6 +408,8 @@ await runScenarios([
         assert.match(find('.cs-share-checks summary').textContent, /1 warning/)
         assert.equal(primary().disabled, false)
       })
+      assert.doesNotMatch(panel.textContent, /temporarily store/)
+      assert.equal(panel.querySelectorAll('.cs-share-form .cs-share-check').length, 1)
       await shot(1)
       check('one screenshot is required', () => assert.equal(primary().disabled, true))
       await shot(3)
