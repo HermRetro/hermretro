@@ -91,6 +91,7 @@ class Runs(PlaytestCase):
         for response, problem in (
             (refused, "emulator_replay: recordingPath holds the attempt x, not y"),
             (unknown, "emulator_replay: worker gone"),
+            ({**unknown, "dispatched": None}, "emulator_replay: worker gone"),
         ):
             entry = self.play(FakeEngine(emulator_replay=[response]))["checks"][0]
             self.assertEqual((entry["result"], entry["problems"]), ("error", [problem]))

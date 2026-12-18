@@ -124,6 +124,20 @@ def _publish_images(images: list[dict], directory: Path) -> list[dict]:
     return records
 
 
+def unknown_outcome(response: dict, tool: str) -> str:
+    step = "The operation may have run. Inspect current state before deciding what to do; do not simply repeat it."
+    if tool in {"chromatic_flash", "chromatic_setup", "chromatic_play"}:
+        step = "Do not retry. Check chromatic_device operation_status with the original requestId."
+    return json.dumps(
+        {
+            "error": response.get("error") or "The engine did not answer.",
+            "code": "OUTCOME_UNKNOWN",
+            "dispatched": True if response.get("dispatched") is True else None,
+            "nextStep": step,
+        }
+    )
+
+
 def encode(
     response: dict,
     tool: str,
@@ -146,16 +160,8 @@ def encode(
             }
         )
     if not response.get("ok"):
-        if response.get("dispatched"):
-            return json.dumps(
-                {
-                    "error": response.get("error") or "The engine did not answer.",
-                    "code": "OUTCOME_UNKNOWN",
-                    "dispatched": True,
-                    "nextStep": "The operation may have run. Inspect current state before deciding what to do; "
-                    "do not simply repeat it.",
-                }
-            )
+        if response.get("dispatched") is not False:
+            return unknown_outcome(response, tool)
         return json.dumps(
             {
                 "error": response.get("error") or "hermretro is unavailable.",

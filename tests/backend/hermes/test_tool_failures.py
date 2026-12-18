@@ -129,6 +129,15 @@ class AfterAnUpdate(unittest.TestCase):
         self.assertEqual(answer["code"], "UNAVAILABLE")
         self.assertEqual(self.waits, [])
 
+    def test_a_lost_or_invalid_reply_cannot_rule_out_execution(self):
+        for error in (BrokerUnavailable("lost reply"), ValueError("invalid reply")):
+            client = FakeBrokerClient(mock.Mock(side_effect=error))
+            answer = self.call(client)
+            self.assertEqual(len(client.calls), 1)
+            self.assertEqual(answer["code"], "OUTCOME_UNKNOWN")
+            self.assertIsNone(answer["dispatched"])
+            self.assertNotIn("Nothing ran", answer["nextStep"])
+
     def test_the_whole_wait_has_one_deadline(self):
         # Each attempt may spend its own startup budget: the wait still ends at RESTART_WAIT, not RESTART_WAIT plus
         # those budgets.

@@ -53,6 +53,20 @@ class Delivery(unittest.TestCase):
             denied = json.loads(hermes_host._deliver({"denied": {"code": "X", "message": "no"}}, "t"))
         self.assertEqual(denied["dispatched"], False)
 
+    def test_missing_dispatch_evidence_never_authorizes_a_second_write(self):
+        for fields in ({}, {"dispatched": None}):
+            response = {"ok": False, **fields}
+            payload = json.loads(results.encode(response, "chromatic_flash", None, False))
+            self.assertEqual(payload["code"], "OUTCOME_UNKNOWN")
+            self.assertIsNone(payload["dispatched"])
+            self.assertIn("operation_status", payload["nextStep"])
+            self.assertIn("original requestId", payload["nextStep"])
+            with (
+                mock.patch.object(results, "encode", side_effect=self.broken),
+                mock.patch.object(hermes_host, "data_dir", return_value=Path("/nonexistent")),
+            ):
+                self.assertEqual(json.loads(hermes_host._deliver(response, "chromatic_flash")), payload)
+
     def test_if_nothing_can_be_delivered_the_model_still_learns_the_tool_ran(self):
         with mock.patch.object(results, "encode", side_effect=self.broken):
             payload = self.deliver()
