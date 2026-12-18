@@ -54,6 +54,7 @@ export function DiscoverPage({ shell }) {
   }, [catalogue.isError])
 
   async function refresh() {
+    catalogue.retryImages()
     const answer = await catalogue.refetch({ cancelRefetch: false })
     setManualError(answer.isError)
   }

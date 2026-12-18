@@ -142,9 +142,16 @@ export function useSubmission(game, account, published, initial) {
     // A new submission must never display the prior version's status or withdrawal action.
     if (!background) setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
-      : { ...old, busy: action, error: null })
+      : { ...old, busy: action, error: null, backoff: 0 })
     const reply = await discover(action, game, { account, ...params })
-    if (current !== sequence.current || (background && reply.error)) return
+    if (current !== sequence.current) return
+    if (background && (reply.error || (reply.status === state.status && reply.number === state.number))) {
+      setState(old => ({
+        ...(reply.error ? old : { ...reply, listing: reply.listing || old.listing }),
+        backoff: Math.min(3, (old.backoff || 0) + 1)
+      }))
+      return
+    }
     setState(old => reply.error
       ? { ...old, busy: null, error: reply.error, failed: action }
       : { ...reply, listing: reply.listing || old.listing })

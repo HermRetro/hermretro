@@ -6,7 +6,8 @@ Discover starts off. Settings > Labs > Discover saves `flag_discover`. The gatew
 page falls back to Build when the flag is off. Opening Discover loads the catalogue and browsing images.
 While open, Discover refreshes on return to Hermes and every 30 seconds while visible. Refresh
 also works manually. A refresh sends the cached revision and reuses the list when unchanged. A failed background read keeps the last results and filters.
-With the flag on, due shelf update scans and merged submission status also read the catalogue.
+Shelf scans share one revision across all pages. Installation and merged submission status request one listing.
+Unchanged pending statuses back off up to four minutes. After 15 minutes a merged but absent version is Not live.
 
 Search the public catalogue, filter by genre and sort the static covers by title, creator or genre.
 Search accepts the displayed @creator handle. Show more adds 20 results at a time.
