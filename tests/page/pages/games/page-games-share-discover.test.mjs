@@ -138,6 +138,42 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-share-discover-rename-overlap',
+    body: async h => {
+      const clock = h.holdTimers(30_000)
+      Object.defineProperty(h.dom.window.document, 'visibilityState', { value: 'visible' })
+      const { find, press, responses, enable } = await openShare(h, published)
+      const renamed = { ok: false, code: 'REPO_RENAMED', error: 'GitHub knows ada/drift as ada/race.' }
+      const check = Promise.withResolvers()
+      responses.discoverStatus = check.promise
+      await clock.fire()
+      responses.discoverWithdraw = { ok: false, error: 'Try again' }
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      await h.act(async () => check.resolve(renamed))
+      assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|In review/)
+      responses.discoverStatus = { ...submitted, status: 'changesRequested' }
+      await press('Refresh')
+      const late = Promise.withResolvers()
+      responses.discoverGallery = late.promise
+      await press('Edit listing')
+      await enable()
+      await h.act(async () => late.resolve(renamed))
+      h.check('closing the editor cannot hide a confirmed rename', () => {
+        assert.match(find('.cs-share-status').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|Changes requested/)
+      })
+      await press('Refresh')
+      const older = Promise.withResolvers()
+      responses.discoverGallery = older.promise
+      await press('Edit listing')
+      await enable()
+      await press('Refresh')
+      await h.act(async () => older.resolve(renamed))
+      assert.match(find('.cs-share-status').textContent, /Changes requested/)
+    }
+  },
+  {
     name: 'page-games-share-discover-auto',
     body: async h => {
       const clock = h.holdTimers(30_000)

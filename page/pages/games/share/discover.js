@@ -13,20 +13,19 @@ async function discover(action, game, options) {
   }
 }
 
-function useGallery(game, account, commit, onRename) {
+function useGallery(game, account, commit, verify) {
   const [gallery, setGallery] = useState(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!commit) return
     let active = true
-    void discover('discoverGallery', game, { account, commit }).then(answer => {
+    void verify('discoverGallery', { account, commit }).then(answer => {
       if (!active) return
-      if (answer.code === 'REPO_RENAMED') onRename(answer.error)
-      const ok = answer.commit === commit && answer.screenshots?.length
+      const ok = answer?.commit === commit && answer.screenshots?.length
       setGallery(ok ? answer : { error: 'Could not load published screenshots.' })
     })
     return () => { active = false }
-  }, [game, account, commit, attempt, onRename])
+  }, [game, account, commit, attempt, verify])
 
   function retry() {
     setGallery(null)
@@ -44,7 +43,7 @@ export function useListing(game, report, submission, invalidate, available) {
   const enabled = available && selected && !!account
   const card = report?.card || game.card
   const restore = enabled && report.hasGallery
-  const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null, submission.onRename)
+  const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null, submission.verify)
   const previous = gallery?.listing || (submission.commit && submission.commit !== commit ? null : submission.listing)
   const [reading, setReading] = useState(false)
   const [fields, setFields] = useState({})
@@ -132,12 +131,27 @@ export function useSubmission(game, account, published, initial) {
   const sequence = useRef(0)
   // The status panel can unmount during upload review. Keep the read with the release.
   const checking = useRef(null)
-  const onRename = useCallback(error => {
-    // A gallery read can also confirm the rename while a status check is in flight.
-    sequence.current += 1
-    checking.current = null
-    setState({ error })
-  }, [])
+  // A gallery or background read can confirm a rename even after its UI closed.
+  // Compare successful ownership checks in request order, separately from UI actions.
+  const release = useRef(null)
+  useLayoutEffect(() => {
+    release.current = { started: 0, verified: 0, renamed: 0 }
+    return () => { release.current = null }
+  }, [game, account, published, fromJob])
+
+  const verify = useCallback(async (action, params) => {
+    const scope = release.current
+    const id = ++scope.started
+    const reply = await discover(action, game, params)
+    if (scope !== release.current) return null
+    if (reply.code === 'REPO_RENAMED' && id > scope.verified) {
+      scope.renamed = id
+      checking.current = null
+      setState({ error: reply.error })
+    }
+    if (reply.ok || reply.code === 'REPO_RENAMED') scope.verified = Math.max(scope.verified, id)
+    return id < scope.renamed ? null : reply
+  }, [game])
 
   function checkStatus() {
     if (checking.current) return checking.current
@@ -154,9 +168,12 @@ export function useSubmission(game, account, published, initial) {
     if (!background) setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
       : { ...old, busy: action, error: null, backoff: 0 })
-    const reply = await discover(action, game, { account, ...params })
-    if (current !== sequence.current) return
-    if (reply.code === 'REPO_RENAMED') return onRename(reply.error)
+    const reply = await verify(action, { account, ...params })
+    if (!reply || current !== sequence.current) return
+    if (reply.code === 'REPO_RENAMED') {
+      if (!background) setState(old => ({ ...old, busy: null }))
+      return
+    }
     if (background && (reply.error || (reply.status === state.status && reply.number === state.number))) {
       setState(old => ({
         ...(reply.error ? old : { ...reply, listing: reply.listing || old.listing }),
@@ -182,7 +199,7 @@ export function useSubmission(game, account, published, initial) {
   }, [game, account, published, fromJob])
 
   return {
-    ...state, refresh, checkStatus, onRename,
+    ...state, refresh, checkStatus, verify,
     submit: commit => run('discoverSubmit', { rights: true, ...(commit ? { commit } : {}) }),
     withdraw: () => run('discoverWithdraw', { number: state.number })
   }
