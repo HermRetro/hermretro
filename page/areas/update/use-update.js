@@ -306,10 +306,8 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
       if (owner !== routingVisit()) return
       if (restarted) {
         void queryClient.invalidateQueries({ queryKey: [ID] })
-        const gateways = (state.marker.gateways ?? []).filter(name => name !== state.gateway)
-        const marker = { ...state.marker, gateways, restart: gateways.length > 0 }
-        saveActivation(ctx, scope, marker)
-        setState({ phase: 'verify', step: 2, marker })
+        // Even a successful SDK reply can precede a fresh status from the replacement process.
+        setState({ phase: 'verify', step: 2, marker: state.marker })
       } else setState(state)
     } catch (error) {
       if (owner === routingVisit()) setState({ ...state, restartError: String(error.message ?? error) })

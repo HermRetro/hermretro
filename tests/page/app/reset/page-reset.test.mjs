@@ -30,6 +30,8 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
   let named = { exists: true, ours: true, installed: true }
   scenario.byMethod['plugin.hermretro.status'] = () => ({ ok: true, plugin: { version, installed_in: installedIn }, profile: { studio: named } })
   scenario.byMethod['plugins.manage'] = params => { if (params.action === 'list') return { plugins: [{ name: 'hermretro', update_available: true, update_target: 'abc' }] }; log.push(`update:${params.action}`); return updated ? { ok: true } : { ok: true, unchanged: true } }
+  scenario.byMethod['session.active_list'] = () => ({ sessions: active })
+  scenario.byMethod['plugin.hermretro.install'] = () => ({ ok: true, install: { state: 'idle' } })
   scenario.byMethod['plugin.hermretro.studio_profile'] = () => ({ ok: true })
   scenario.byMethod['plugin.hermretro.reset_plan'] = () => plan
   scenario.requestProfileHook = (route, method, params) => {
@@ -47,6 +49,7 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
       if (!named.installed) throw Object.assign(new Error('unknown method'), { code: -32601 })
       return { ...scenario.byMethod['plugin.hermretro.status'](), profile: { is_studio: true } }
     }
+    if (method === 'plugin.hermretro.install') return scenario.byMethod[method]()
     if (method === 'plugin.hermretro.reset_plan') return plan
     if (method === 'plugin.hermretro.reset') { log.push(params.part); return { ok: true, removed_bytes: 1e6 } }
     if (method === 'session.active_list') return { sessions: active }
@@ -125,6 +128,10 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     assert.match(said(), /KeptGames, Studio profile/)
     assert.match(said(), /Version1\.2\.3, up to date/)
   })
+  active = [{ status: 'working', title: 'Busy session' }]
+  await click('Restart gateway', dialog()); await settle()
+  check('reset skips restart if a session started afterward', () => assert.ok(!scenario.calls.some(call => call[0] === 'restartGateway')))
+  active = []
   scenario.restartAnswer = false
   await click('Restart gateway', dialog()); await settle()
   check('a restart the user says no to keeps the done screen and its summary', () => {

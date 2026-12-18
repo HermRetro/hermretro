@@ -2,10 +2,10 @@ import { toolsChanged } from '#core/returning.js'
 import { host, useEffect, useQueryClient, useState } from '#sdk'
 import { describeRequestError, DOCTOR_QUERY } from '#core/backend.js'
 import { STUDIO_PROFILE } from '#core/ids.js'
-import { routeProfile } from '#core/routing.js'
+import { routeProfile, routingVisit } from '#core/routing.js'
 import { RPC_RESET_PLAN, RPC_STATUS } from '#core/rpc.js'
-import { requestOn, setUpdating } from '#areas/update/index.js'
-import { appProfile, connectionOf, DEFAULT_CHOICES, forgetReset, offeredParts, pendingReset, resetSteps, runReset, settleChoices } from './reset-steps.js'
+import { busyChats, busySentence, requestOn, setUpdating } from '#areas/update/index.js'
+import { appProfile, connectionOf, DEFAULT_CHOICES, forgetReset, installIdle, offeredParts, pendingReset, resetSteps, runReset, settleChoices } from './reset-steps.js'
 
 const NO_PROFILE = 'No studio profile'
 const NOT_OURS = 'Not made by hermretro'
@@ -257,8 +257,17 @@ export function useReset(ctx) {
         throw new Error('Hermes is on another connection now.')
       }
 
+      const owner = routingVisit()
+      const target = await profileOn(ambient, here)
+      if (!target) throw new Error('The gateway is unavailable.')
+      const chats = await busyChats(target)
+      if (chats.length) throw new Error(busySentence(chats, 'restart'))
+      const blocked = await installIdle(target)
+      if (blocked) throw new Error(blocked)
+      if (owner !== routingVisit()) throw new Error('The active Hermes profile changed.')
+
       // False when the user said no to Hermes's question, or the restart failed: the done screen stays to try again.
-      if ((await host.restartGateway()) !== false) {
+      if ((await host.restartGateway()) === true) {
         forgetReset(ctx)
       }
     } catch (error) {

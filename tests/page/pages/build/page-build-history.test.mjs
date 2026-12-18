@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import { localStudioRoute } from '../../update-route-fixture.mjs'
 import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([
@@ -136,6 +137,7 @@ await runScenarios([
       // While hermretro updates, Restore (which restores files and sends a build request) and the chat box start nothing.
       snapshots = [{ id: 'snap-1', buildRefs: ['first'], buildCalls: [{ id: 'b1', ref: 'first', timestamp: 1020 }], reason: 'build' }]
       scenario.status = answered({ ...scenario.status.data, plugin: { version: '1.2.3', installed_in: { profile: 'default', linked: false } } })
+      localStudioRoute(scenario)
       scenario['plugin-update'] = answered({ target: { route: null, profile: 'default' }, row: { name: 'hermretro', update_available: true, update_target: 'abc' } })
       scenario['update-busy'] = answered([])
       scenario.install = installAnswer({ state: 'idle' })

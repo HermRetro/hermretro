@@ -2,7 +2,8 @@
 import { host } from '#sdk'
 import { STUDIO_PROFILE } from '#core/ids.js'
 import { forgetDeletedStudio, routingVisit } from '#core/routing.js'
-import { RPC_RESET } from '#core/rpc.js'
+import { installBlock } from '#areas/setup/index.js'
+import { RPC_INSTALL, RPC_RESET } from '#core/rpc.js'
 import { busyChats, busySentence, requestOn, runUpdate, saveActivation, UPDATE_PENDING } from '#areas/update/index.js'
 import { remember, stored } from '#shared/storage.js'
 
@@ -136,6 +137,14 @@ function sameInstall(pending, install) {
   return !pending.profile || (pending.profile === install.profile && pending.connectionId === connectionOf(install))
 }
 
+export async function installIdle(target) {
+  try {
+    return installBlock(await requestOn(target, RPC_INSTALL, { action: 'status' }, 15_000))
+  } catch {
+    return installBlock(null)
+  }
+}
+
 export async function runReset({ ctx, choices, here, ambient, target, studio, install, root, version, parts, onStep = () => {} }) {
   const owner = routingVisit()
   const steps = resetSteps(choices)
@@ -197,9 +206,8 @@ export async function runReset({ ctx, choices, here, ambient, target, studio, in
           pending, version, root, owner: profileGone ? routingVisit() : owner,
           studio: profileGone ? null : studio,
           busy: () => busyChats(profileGone ? null : studio),
-          // The stop step was refused while the toolchain installed, and the update lock (held from the start of the
-          // reset) keeps Setup from starting one since.
-          confirmInstallIdle: async () => null,
+          // A second window can start installing tools after the stop step.
+          confirmInstallIdle: () => installIdle(profileGone ? install : studio ?? install),
           mark,
           refused: () => remember(ctx, UPDATE_PENDING, null),
           remember: marker => {

@@ -13,7 +13,7 @@ function activation(scenario) {
   scenario.requestProfileHook = (route, method, params) => {
     if (method === 'plugin.hermretro.status' && params.activation_only) {
       return { ok: true, desktop_build: scenario.desktopBuild ?? build, process: scenario.pid ?? 10, restart_needed: false,
-        plugin: { ...scenario.status.data.plugin, root: '/plugins/hermretro' } }
+        plugin: { ...scenario.status.data.plugin, root: scenario.roots?.[route.profile] ?? '/plugins/hermretro' } }
     }
     return original(route, method, params)
   }
@@ -33,7 +33,7 @@ await runScenarios([
       const openChip = async () => { await act(async () => { chip().focus(); chip().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) }) }
       // The app on the default profile, where the plugin was installed; the hermretro profile answers the page.
       const installed = { profile: 'default', linked: false }
-      const base = (extra = {}) => ({ ...status(), plugin: { version: '1.2.3', installed_in: installed }, ...extra })
+      const base = (extra = {}) => ({ ...status(), plugin: { version: '1.2.3', installed_in: installed, root: '/plugins/hermretro' }, ...extra })
       const check_ = (row, target = { route: null, profile: 'default' }) => answered({ target, row: { name: 'hermretro', key: 'hermretro', ...row } })
       const calls = []
       let updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true, restart_required: false })
@@ -92,6 +92,26 @@ await runScenarios([
         assert.equal(scenario.storage[receipt], null)
       })
 
+      scenario.roots = { hermretro: '/separate/installation' }
+      await fresh()
+      await click('Update', scrim()); await settle(40)
+      check('an independent studio installation blocks the update before any mutation', () => {
+        assert.deepEqual(calls, []); assert.match(popover(), /installation for each profile/)
+      })
+      scenario.roots = null
+      const sha = 'a'.repeat(40)
+      scenario['plugin-update'] = check_({ version: '1.2.3' })
+      await fresh({ [receipt]: { at: Date.now(), from: '1.2.3', sha, source: 'git' } })
+      check('a confirmed Git revision at the same version can finish without a catalog SHA', () => {
+        assert.equal(chip().textContent, 'Updated'); assert.equal(scenario.storage[receipt], null)
+        assert.deepEqual(calls, [])
+      })
+      await fresh({ [receipt]: { at: Date.now(), from: '1.2.3', sha, source: 'catalog/hermretro' } })
+      check('a catalog receipt cannot be completed by a Git install', () => {
+        assert.equal(chip().textContent, 'Finish update'); assert.ok(scenario.storage[receipt])
+      })
+      scenario['plugin-update'] = check_({ update_available: true, update_target: 'abc123' })
+
       // The page has not adopted the hermretro profile (the app is on another profile that answers): the profile is
       // still found among the app's routes and reloaded there.
       const elsewhere = { ...base(), profile: { name: 'default', is_studio: false, studio: { name: 'hermretro', exists: true, installed: false, ours: false } } }
@@ -99,6 +119,7 @@ await runScenarios([
       scenario.routes = [{ profile: 'default', connectionId: 'local' }, { profile: 'hermretro', connectionId: 'local' }]
       const viaRoute = []
       scenario.requestProfileHook = (route, method, params) => {
+        if (method === 'plugin.hermretro.status' && params.activation_only) return { ...elsewhere, ok: true, desktop_build: build, restart_needed: false }
         viaRoute.push([route.profile, method, params?.action, params?.enable])
         if (method === 'session.active_list') return { sessions: [] }
         return { ok: true, gateway_reloaded: true }
@@ -154,8 +175,13 @@ await runScenarios([
         assert.ok(scenario.storage[receipt]); assert.ok(inDialog('Restart gateway')); assert.equal(calls.length, 0)
       })
       scenario.restartAnswer = true
-      scenario.pid = 11
       await click('Restart gateway', scrim())
+      await settle(40)
+      check('a successful SDK response alone cannot confirm the old process restarted', () => {
+        assert.equal(chip().textContent, 'Finish update'); assert.ok(scenario.storage[receipt])
+      })
+      scenario.pid = 11
+      await click('Check again', scrim())
       await settle(40)
       check('after restart both gateways and the running page must agree before success', () => {
         assert.equal(chip().textContent, 'Updated'); assert.equal(scenario.storage[receipt], null)
