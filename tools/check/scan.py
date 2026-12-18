@@ -16,6 +16,22 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from tools.plugin_guard import scan_plugin
+# Hermes's catalog job uses GNU grep and xargs. Its default arguments apply no repository exceptions.
+if sys.platform == "linux":
+    sys.path.insert(0, str(Path(sys.argv[1]) / "scripts" / "ci"))
+    from catalog_validate_pinned_entries import EntryRejected, _check_self_updater
+    # The upstream checker treats a failed grep like an empty result. Prove it can detect a match.
+    (Path(sys.argv[3]) / "updater.mjs").write_text("fetch('releases/latest'); writeFile(path, data)", encoding="utf-8")
+    try:
+        _check_self_updater(sys.argv[3])
+    except EntryRejected:
+        pass
+    else:
+        sys.exit("Marketplace self-updater probe missed the sample. Check GNU grep, xargs and timeout.")
+    try:
+        _check_self_updater(sys.argv[2])
+    except EntryRejected as error:
+        sys.exit(f"Marketplace self-updater check failed: {error}")
 result = scan_plugin(Path(sys.argv[2]))
 bad = [{"severity": f.severity, "id": f.pattern_id, "file": f.file, "line": getattr(f, "line", None)}
        for f in result.findings if f.severity in ("high", "critical")]
@@ -80,6 +96,11 @@ def check_scan(args) -> str:
             shutil.copy2(ROOT / name, destination, follow_symlinks=False)
         result = run_scan(source, target)
     if result.returncode:
+        if "Marketplace self-updater check failed" in result.stderr:
+            raise AssertionError(
+                tail(result.stderr)
+                + "\nFIX: review the flagged downloads and file writes against Hermes catalog rule 3"
+            )
         raise AssertionError(tail(result.stderr) + "\nFIX: the scanner itself failed; check --hermes-source")
     report = json.loads(result.stdout.strip().splitlines()[-1])
     if report["verdict"] != "safe":
@@ -91,4 +112,5 @@ def check_scan(args) -> str:
             + '\nFIX: reword or remove those lines (see rule 3 in AGENTS.md#rules-that-protect-users); medium findings are fine'
         )
     verify_probes(report["probes"])
-    return f"safe ({report['findings']} minor notes, credential probes passed)"
+    catalog = ", Marketplace self-updater check passed" if sys.platform == "linux" else ""
+    return f"safe ({report['findings']} minor notes, credential probes passed{catalog})"

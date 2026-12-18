@@ -134,6 +134,7 @@ See the testing guide for the checks and recovery.
 3. **Credentials and install scanner.** Leave provider credentials to Hermes and GitHub authentication to the CLI.
    `python tools/check.py credentials` flags direct credential access and transfer. The required install scan
    runs this check too and compares sample file reads with Hermes's own scanner.
+   On Linux, the scan also runs the Hermes Marketplace self-updater check on the same files.
    `python tools/check.py scan` must say `safe`: one line rated high makes every install ask,
    one rated critical blocks installs. What trips it: `.agents/skills/hermretro-dev-testing/references/install-scanner.md` (instruction verbs aimed at
    agent configuration file names: write "this guide" instead).

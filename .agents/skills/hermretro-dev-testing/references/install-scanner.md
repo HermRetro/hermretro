@@ -7,6 +7,14 @@ verdict is `safe`; CI runs it on every pull request, and nightly against the new
 Hermes (the default, `~/.hermes/hermes-agent`) it runs in the Python of the package environment that Hermes recorded,
 which it only reads: it never starts Hermes, so it repairs and installs nothing.
 
+## Marketplace self-updater check
+
+On Linux, `python tools/check.py scan` also runs the Hermes catalog's rule 3 check against the same shipped
+tree. The check uses GNU grep and xargs. A separate sample must trip the check before a clean result counts.
+If it flags a file, review the source and destination of each download. Hermes manages plugin updates.
+For setup dependencies, `engine/scripts/dependency-catalog.mjs` authorizes sources and redirects and
+`setup-download.mjs` verifies the digest before moving an archive into the setup cache.
+
 ## Credential checks
 
 `python tools/check.py credentials` checks for regressions against [catalog rule 11](https://hermesagent.com/docs/developer-guide/plugins/catalog-submission).
