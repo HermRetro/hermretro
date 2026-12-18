@@ -126,6 +126,16 @@ export function useSubmission(game, account, published, initial) {
   const [state, setState] = useState(() => initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {})
   const fromJob = !!initial
   const sequence = useRef(0)
+  // The status panel can unmount during upload review. Keep the read with the release.
+  const checking = useRef(null)
+  function checkStatus() {
+    if (checking.current) return checking.current
+    const check = run('discoverStatus', {}, true).finally(() => {
+      if (checking.current === check) checking.current = null
+    })
+    checking.current = check
+    return check
+  }
 
   async function run(action, params, background = false) {
     const current = ++sequence.current
@@ -146,12 +156,14 @@ export function useSubmission(game, account, published, initial) {
       setState({})
       if (account && published) void refresh()
     }
-    return () => { sequence.current += 1 }
+    return () => {
+      sequence.current += 1
+      checking.current = null
+    }
   }, [game, account, published, fromJob])
 
   return {
-    ...state, refresh,
-    checkStatus: () => run('discoverStatus', {}, true),
+    ...state, refresh, checkStatus,
     submit: commit => run('discoverSubmit', { rights: true, ...(commit ? { commit } : {}) }),
     withdraw: () => run('discoverWithdraw', { number: state.number })
   }

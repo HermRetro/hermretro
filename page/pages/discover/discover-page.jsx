@@ -29,7 +29,7 @@ export function DiscoverPage({ shell }) {
   const [sort, setSort] = useState('title')
   const [limit, setLimit] = useState(BATCH)
   const [selected, select] = useState(null)
-  const [manualError, setManualError] = useState(null)
+  const [manualError, setManualError] = useState(false)
   const previous = useRef(null)
   const grid = useRef(null)
   const genres = [...new Set([...games.map(game => game.genre), genre].filter(Boolean))].sort()
@@ -49,9 +49,13 @@ export function DiscoverPage({ shell }) {
     previous.current = null
   }, [chosen, limit, found])
 
+  useLayoutEffect(() => {
+    if (!catalogue.isError) setManualError(false)
+  }, [catalogue.isError])
+
   async function refresh() {
     const answer = await catalogue.refetch({ cancelRefetch: false })
-    setManualError(answer.error)
+    setManualError(answer.isError)
   }
 
   function open(game) {
@@ -92,7 +96,7 @@ export function DiscoverPage({ shell }) {
             <option value="creator">Creator</option><option value="genre">Genre</option>
           </select>
         </div>
-        {catalogue.isError && (!catalogue.data || manualError === catalogue.error) ?
+        {catalogue.isError && (!catalogue.data || manualError) ?
           <p role="alert" className="cs-error">{catalogue.error?.message || 'Could not load Discover.'}</p> : null}
         {catalogue.isError && !catalogue.data ? null : catalogue.isPending ? <Working quiet>Loading games…</Working> :
           !found.length ? <p role="status">{games.length ? 'No matching games' : 'No games yet'}</p> :

@@ -75,7 +75,12 @@ await runScenarios([
       const pending = Promise.withResolvers()
       responses.discoverStatus = pending.promise
       await clock.fire()
+      await h.typeInto(find('[aria-label=Changelog]'), 'New track')
+      await press('Review upload')
+      await press('Back')
       const count = calls.length
+      await h.act(async () => window.dispatchEvent(new window.Event('focus')))
+      assert.equal(calls.length, count)
       await press('Withdraw')
       await press('Keep submission')
       await h.act(async () => window.dispatchEvent(new window.Event('focus')))
