@@ -126,7 +126,9 @@ def _publish_images(images: list[dict], directory: Path) -> list[dict]:
 
 def unknown_outcome(response: dict, tool: str) -> str:
     step = "The operation may have run. Inspect current state before deciding what to do; do not simply repeat it."
-    if tool in {"chromatic_flash", "chromatic_setup", "chromatic_play"}:
+    if tool == "chromatic_device":
+        step = "Do not repeat discovery. If list_devices used a requestId, check operation_status with the original requestId."
+    elif tool in {"chromatic_flash", "chromatic_setup", "chromatic_play"}:
         step = "Do not retry. Check chromatic_device operation_status with the original requestId."
     return json.dumps(
         {

@@ -53,6 +53,11 @@ class Delivery(unittest.TestCase):
             denied = json.loads(hermes_host._deliver({"denied": {"code": "X", "message": "no"}}, "t"))
         self.assertEqual(denied["dispatched"], False)
 
+    def test_lost_discovery_reply_points_to_the_original_operation(self):
+        answer = json.loads(results.encode({"ok": False}, "chromatic_device", None, False))
+        self.assertIn("If list_devices used a requestId", answer["nextStep"])
+        self.assertIn("operation_status with the original requestId", answer["nextStep"])
+
     def test_missing_dispatch_evidence_never_authorizes_a_second_write(self):
         for fields in ({}, {"dispatched": None}):
             response = {"ok": False, **fields}
