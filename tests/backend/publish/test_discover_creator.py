@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import subprocess
+from datetime import datetime, UTC
 from unittest import mock
 
 from backend.game import file_sha256, release
@@ -42,7 +43,7 @@ class DiscoverPublish(PublishBase):
         self.enterContext(mock.patch.object(discover_fork, "_PENDING", {}))
         self.api = FakeGitHub(self)
         self.enterContext(mock.patch.object(publish_github, "request", side_effect=self.api))
-        self.catalogue = self.enterContext(mock.patch.object(discover.catalogue, "catalogue", return_value=[]))
+        self.catalogue = self.enterContext(mock.patch.object(discover.catalogue, "lookup", return_value=None))
 
     def creator(self, action, **fields):
         return self.rpc({"action": "discover" + action, "game": self.game_id, "account": ACCOUNT["login"], **fields})
@@ -510,9 +511,11 @@ class DiscoverPublish(PublishBase):
         check["head_sha"] = self.api.head
         check["conclusion"] = "success"
         self.assertEqual(self.creator("Status")["status"], "inReview")
-        self.api.pull.update(state="closed", merged_at="now")
+        self.api.pull.update(state="closed", merged_at=datetime.now(UTC).isoformat())
         self.assertEqual(self.creator("Status")["status"], "publishing")
-        self.catalogue.return_value = [self.api.entry]
+        self.api.pull["merged_at"] = "2020-01-01T00:00:00Z"
+        self.assertEqual(self.creator("Status")["status"], "notLive")
+        self.catalogue.return_value = self.api.entry
         self.assertEqual(self.creator("Status")["status"], "live")
 
     def test_another_pull_or_user_cannot_be_updated_or_withdrawn(self):

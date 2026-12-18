@@ -20,7 +20,7 @@ from ..game import PNG_MAGIC, cartridge, game_card, layout
 from . import install_git
 from .install_source import DISCOVER_ID, Source, SourceError
 
-__all__ = ["catalogue"]
+__all__ = ["lookup"]
 
 ORIGIN = "https://discover.hermretro.com"
 MAX_CATALOGUE = 8 * 1024 * 1024
@@ -141,7 +141,29 @@ def browse(since: str | None) -> dict:
 
 
 def _catalogue(since: str | None = None) -> dict:
-    path = "/catalogue.json" + ("?since=" + since if since else "")
+    path = "/catalogue.json?offset=0" + ("&since=" + since if since else "")
+    result = _page(path, since)
+    # Legacy Workers ignore offset and return the entire list. Never combine revisions
+    # or treat a truncated response as a set of delistings during an update scan.
+    if "total" not in result:
+        return result
+    games = result["games"]
+    total = result.pop("total")
+    revision = result.get("revision")
+    if revision and type(total) is int and len(games) <= total <= 20000:
+        while len(games) < total:
+            if len(games) % 2000 or not games:
+                break
+            page = _page(f"/catalogue.json?offset={len(games)}&revision={revision}")
+            if page.get("revision") != revision or page.get("total") != total or not page["games"]:
+                break
+            games.extend(page["games"])
+        if len(games) == total and len({g["id"] for g in games}) == total:
+            return result
+    raise SourceError("DISCOVER_INVALID", "Incomplete Discover catalogue.")
+
+
+def _page(path: str, since: str | None = None) -> dict:
     try:
         data = json.loads(_read(path, MAX_CATALOGUE))
     except (ValueError, RecursionError):
@@ -151,22 +173,38 @@ def _catalogue(since: str | None = None) -> dict:
         if revision is not None and (not isinstance(revision, str) or not SHA256.fullmatch(revision)):
             raise SourceError("DISCOVER_INVALID", "Invalid Discover revision.")
         if "unchanged" in data:
-            if since and revision == since and data["unchanged"] is True and "games" not in data:
+            if (
+                since
+                and revision == since
+                and data["unchanged"] is True
+                and "games" not in data
+                and "total" not in data
+            ):
                 return {"unchanged": True, "revision": revision}
             raise SourceError("DISCOVER_INVALID", "Invalid Discover refresh.")
         games = data.get("games")
         if isinstance(games, list) and all(map(_valid, games)) and len({g["id"] for g in games}) == len(games):
-            return {"games": games, "revision": revision} if revision else {"games": games}
+            result = {"games": games, "revision": revision} if revision else {"games": games}
+            if "total" in data:
+                result["total"] = data["total"]
+            return result
     raise SourceError("DISCOVER_INVALID", "Discover returned an invalid catalogue.")
+
+
+def lookup(identifier: str) -> dict | None:
+    if not isinstance(identifier, str) or not DISCOVER_ID.fullmatch(identifier):
+        raise SourceError("BAD_PARAMS", "Choose a Discover game.")
+    page = _page("/catalogue.json?game=" + identifier)
+    if "total" in page:
+        raise SourceError("DISCOVER_INVALID", "Unexpected Discover page.")
+    return next((game for game in page["games"] if game["id"] == identifier), None)
 
 
 def current(identifier: str) -> dict:
     require_enabled()
-    if not isinstance(identifier, str) or not DISCOVER_ID.fullmatch(identifier):
-        raise SourceError("BAD_PARAMS", "Choose a Discover game.")
-    for entry in catalogue():
-        if entry["id"] == identifier:
-            return entry
+    entry = lookup(identifier)
+    if entry:
+        return entry
     raise SourceError("NOT_LISTED", "This game is no longer on Discover.")
 
 

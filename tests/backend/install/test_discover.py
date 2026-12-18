@@ -54,7 +54,10 @@ class DiscoverFixture(Base):
         self.assertEqual(timeout, 20)
         self.assertIsNone(request.get_header("Authorization"))
         url = request.full_url
-        if url == "https://discover.hermretro.com/catalogue.json":
+        if url in (
+            discover.ORIGIN + "/catalogue.json?offset=0",
+            discover.ORIGIN + "/catalogue.json?game=" + self.entry["id"],
+        ):
             return io.BytesIO(json.dumps({"format": 1, "games": self.listed}).encode())
         assets = "https://discover.hermretro.com/assets/" + self.entry["id"] + "/"
         if url == assets + digest(COVER):
@@ -111,7 +114,9 @@ class Discover(DiscoverFixture):
         self.assertEqual(
             self.call("discoverList", since=revision), {"ok": True, "unchanged": True, "revision": revision}
         )
-        self.assertEqual(self.open.call_args.args[0].full_url, discover.ORIGIN + "/catalogue.json?since=" + revision)
+        self.assertEqual(
+            self.open.call_args.args[0].full_url, discover.ORIGIN + "/catalogue.json?offset=0&since=" + revision
+        )
         self.assertEqual(self.call("discoverList")["code"], "DISCOVER_INVALID")
         self.assertEqual(self.call("discoverList", since="e" * 64)["code"], "DISCOVER_INVALID")
         payload["games"] = []
@@ -119,6 +124,30 @@ class Discover(DiscoverFixture):
         payload.pop("unchanged")
         payload["revision"] = "f" * 64
         self.assertEqual(self.call("discoverList", since=revision)["games"], [])
+
+    def test_detail_lookup_and_paged_snapshot(self):
+        self.assertEqual(discover.current("123"), self.entry)
+        self.assertTrue(self.open.call_args.args[0].full_url.endswith("?game=123"))
+        revision = "d" * 64
+        first = {
+            "format": 1,
+            "revision": revision,
+            "total": 2001,
+            "games": [dict(self.entry, id=str(i + 1)) for i in range(2000)],
+        }
+        last = dict(first, games=[dict(self.entry, id="2001")])
+        for final, ok in [
+            (last, True),
+            (dict(last, revision="e" * 64), False),
+            (dict(last, games=[]), False),
+            (dict(last, games=[self.entry]), False),
+        ]:
+            self.open.side_effect = [io.BytesIO(json.dumps(row).encode()) for row in (first, final)]
+            answer = self.call("discoverList")
+            self.assertEqual(answer["ok"], ok)
+            if ok:
+                self.assertEqual(len(answer["games"]), 2001)
+            self.assertTrue(self.open.call_args.args[0].full_url.endswith("?offset=2000&revision=" + revision))
 
     def test_list_images_and_reviewed_install(self):
         self.assertEqual(self.call("discoverList"), {"ok": True, "games": self.listed})

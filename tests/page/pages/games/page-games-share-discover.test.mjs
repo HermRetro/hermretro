@@ -671,7 +671,7 @@ await runScenarios([
         assert.match(panel.textContent, /In review/)
       })
       for (const [status, label] of [['checking', 'Checking'], ['failed', 'Checks failed'], ['unavailable', 'Checks unavailable'], ['rejected', 'Rejected'],
-        ['publishing', 'Publishing'], ['live', 'Live']]) {
+        ['publishing', 'Publishing'], ['notLive', 'Not live'], ['live', 'Live']]) {
         responses.discoverStatus = { ...submitted, status }
         await press('Refresh')
         if (status === 'unavailable') check('outages allow retry or withdrawal', () => {

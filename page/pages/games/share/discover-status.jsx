@@ -6,7 +6,7 @@ const LABELS = {
   awaitingApproval: 'Awaiting check approval',
   checking: 'Checking', inReview: 'In review', changesRequested: 'Changes requested',
   failed: 'Checks failed', unavailable: 'Checks unavailable', rejected: 'Rejected', withdrawn: 'Withdrawn',
-  publishing: 'Publishing', live: 'Live', none: 'Not submitted'
+  publishing: 'Publishing', notLive: 'Not live', live: 'Live', none: 'Not submitted'
 }
 
 export function Rights({ checked, onChange }) {
@@ -24,7 +24,7 @@ export function DiscoverStatus({ ctx, submission, version, editing, justPublishe
   const pending = !!number && ['awaitingApproval', 'checking', 'inReview', 'changesRequested', 'failed', 'unavailable', 'none'].includes(status)
   const withdrawing = pending && confirm === number
   const canCheck = !error || failed === 'discoverStatus'
-  useVisibleRefresh(watching && !busy && !withdrawing && canCheck && !editing, 30_000, submission.checkStatus)
+  useVisibleRefresh(watching && !busy && !withdrawing && canCheck && !editing, 30_000 * 2 ** (submission.backoff || 0), submission.checkStatus)
   const retry = failed === 'discoverSubmit'
   const canEdit = !editing && status === 'changesRequested'
   const canSubmit = !editing && (listing || justPublished) && ['none', 'withdrawn', 'failed', 'unavailable', 'rejected'].includes(status)

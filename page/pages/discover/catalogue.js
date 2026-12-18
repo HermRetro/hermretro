@@ -35,7 +35,8 @@ export function useImage(viaProfile, id, sha256, visible = true) {
     },
     enabled: visible,
     staleTime: Infinity,
-    retry: false
+    retry: 2,
+    retryDelay: attempt => 2000 * 2 ** attempt
   })
 }
 
