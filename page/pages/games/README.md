@@ -25,8 +25,8 @@ Share defaults to Game + Source in a ZIP for a playable project, a source folder
 ROM and Game only for a game without a project. The GitHub tab keeps the chosen contents.
 When Discover is on in Labs, the GitHub tab also offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.
-The visible Share panel checks pending submissions on return and every 30 seconds through
-publication. It pauses during confirmation and never retries a submission or withdrawal.
+The visible Share panel checks pending submissions on return and after 30 seconds. Unchanged checks
+and errors back off to four minutes. A merged version absent after 15 minutes is Not live. It pauses during confirmation and never retries a submission or withdrawal.
 Edit listing opens requested changes with the published screenshots in order. If restoration fails,
 the creator can retry or choose new images before previewing the update.
 Turning Discover off clears the listing draft, checks and confirmation. Share keeps the ordinary upload

@@ -1,6 +1,7 @@
 """Discover creator actions. Only a confirmed submission may write to the creator's fork."""
 
 import json
+from datetime import datetime, timedelta, UTC
 from urllib.parse import urlencode
 
 from ...game import release
@@ -93,11 +94,16 @@ def _status(account, pr, entry):
     if pr.get("merged_at"):
         if not entry:
             return _answer(None, "none")
-        live = any(item == entry for item in catalogue.catalogue())
+        live = catalogue.lookup(entry["id"]) == entry
         if not live:
             file = _api(account, f"/contents/games/{entry['id']}.json?ref={pr['head']['sha']}", missing=True)
             if not file or file.get("sha") != publish_git.blob_id(_content(entry).encode()):
                 return _answer(None, "none")
+            # A merge is not evidence of public availability. Allow one publisher
+            # run and propagation, then stop polling without guessing why it is absent.
+            merged = datetime.fromisoformat(pr["merged_at"])
+            if datetime.now(UTC) - merged >= timedelta(minutes=15):
+                return _answer(pr, "notLive")
         return _answer(pr, "live" if live else "publishing")
     if pr["state"] == "closed":
         if not entry or _reviewed_file(account, entry["id"], pr) != publish_git.blob_id(_content(entry).encode()):
