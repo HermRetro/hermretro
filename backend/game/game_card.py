@@ -270,7 +270,7 @@ def next_step(missing: list[str]) -> str:
         steps.append("Call chromatic_game_info with " + ", ".join(fields) + ".")
     if "cover" in missing:
         steps.append(
-            f"For publication, supply a {COVER_WIDTH}x{COVER_HEIGHT} pixel-art cover via chromatic_game_info "
+            f"For publication and benchmarks, supply a {COVER_WIDTH}x{COVER_HEIGHT} pixel-art cover via chromatic_game_info "
             "when artwork is in scope. Keep existing art. For local play, call chromatic_present_game "
             "after testing even without a cover."
         )

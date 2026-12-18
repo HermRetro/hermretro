@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { buildView, playable, playerUrl, presentation } from './build-player-fixture.mjs'
-import { frogJumpMessages, frogPost, lamplight, resumeConversation } from '../../../frog-post-fixture.mjs'
+import { frogJumpMessages, frogPost, lamplight, resumeConversation, toolCall } from '../../../frog-post-fixture.mjs'
 import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
@@ -814,14 +814,27 @@ await runScenarios([
       await api.close()
     }
   },
-  {
-    name: 'page-build-player-thumbnail',
+  ...['thumbnail', 'preview-built', 'preview-existing'].map(mode => ({
+    name: `page-build-player-${mode}`,
     body: async ({ act, answered, buildScenario, check, ctx, dom, mount, page, scenario, settle }) => {
       const game = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1' }, session: { storedId: 'st-old' } })
       const shelf = fields => answered({ games: [{ ...game, imageVersion: null, ...fields }] })
       buildScenario({ selected: game.id })
-      scenario.byMethod['session.resume'] = resumeConversation(frogJumpMessages)
-      scenario.games = shelf({ imageVersion: 'existing-cover' })
+      const compile = mode === 'preview-built'
+      const unfinished = { request: 'Show me now', notVerified: ['T1 has no result on this ROM.'] }
+      const shown = { ok: true, studio: { gameId: game.id, note: null }, unfinished }
+      const preview = () => [
+        { role: 'user', content: unfinished.request, timestamp: 1000 },
+        { role: 'assistant', content: '', timestamp: 1001, tool_calls: [
+          ...(compile ? [toolCall('b', 'chromatic_rom_build')] : []),
+          toolCall('p', 'chromatic_present_game', { unfinished: unfinished.request })
+        ] },
+        ...(compile ? [{ role: 'tool', tool_call_id: 'b', content: JSON.stringify({ ok: true }), timestamp: 1010 }] : []),
+        { role: 'tool', tool_call_id: 'p', content: JSON.stringify(shown), timestamp: 1011 },
+        { role: 'assistant', content: 'Preview.', timestamp: 1012 }
+      ]
+      scenario.byMethod['session.resume'] = resumeConversation(mode === 'thumbnail' ? frogJumpMessages : preview)
+      scenario.games = shelf(mode === 'thumbnail' ? { imageVersion: 'existing-cover' } : {})
       scenario.player = answered({ url: playerUrl(game.id), romSha256: 'w1' })
       const writes = []
       scenario.byMethod['plugin.hermretro.game_thumb'] = params => { writes.push(params); return { ok: true } }
@@ -842,7 +855,25 @@ await runScenarios([
       const message = data => act(async () => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame.contentWindow, data })))
       await act(async () => frame.dispatchEvent(new dom.window.Event('load')))
       await message({ cs: 'state', ready: true, paused: false })
+      if (mode !== 'thumbnail') {
+        check('an unfinished presentation without a report cannot supply the permanent thumbnail', () => assert.equal(captures.size, 0))
+        await view.close()
+        return
+      }
+      check('inline capture waits for the existing artwork lookup', () => assert.equal(captures.size, 0))
+      scenario.gameImage = { isError: true, error: new Error('Read failed') }
+      await view.rerender()
+      check('a failed lookup does not count as missing artwork', () => assert.equal(captures.size, 0))
+      scenario.gameImage = answered({ ok: true, thumb: 'saved', cover: true })
+      await view.rerender()
       check('an existing shelf image prevents inline capture', () => assert.equal(captures.size, 0))
+      scenario.games = shelf({ imageVersion: 'rejected-cover' })
+      scenario.gameImage = answered({ ok: true, thumb: null, cover: false })
+      await view.rerender()
+      check('a rejected cover with no fallback permits capture', () => assert.equal(captures.size, 1))
+      scenario.games = shelf({ imageVersion: undefined })
+      await view.rerender()
+      check('an unknown artwork version cannot claim a frame', () => assert.equal(captures.size, 0))
       scenario.games = shelf({})
       await view.rerender()
       check('a playing build without artwork schedules one frame', () => assert.equal(captures.size, 1))
@@ -864,7 +895,7 @@ await runScenarios([
       check('inline play saves a local thumbnail for this game', () => assert.deepEqual(writes, [{ id: game.id, png }]))
       await view.close()
     }
-  },
+  })),
   {
     name: 'page-build-player-saves',
     body: async ({ act, answered, buildScenario, check, currentTab, dom, frameAnswersWait, mount, page, scenario, settle, tab }) => {

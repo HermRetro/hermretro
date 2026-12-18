@@ -138,12 +138,15 @@ Desktop sends `summary: true` to `games` and `game_build_status`. Games adds `ca
 Later native catalog rows can have `state: unchecked` with null `rom`, `web` and `flash`, and `webExport: false`.
 Play and Install check the selected build. Build requests the regular summary. A visible cartridge or Build Play
 card that needs artwork resolves its `imageVersion` through `game_image`.
-The Emulator uses the picked game's image version to decide whether to save a title screen. The full install
+Build and the Emulator resolve the selected game's image version before saving a title screen. The full install
 details remain available on request.
 
 ### `game_thumb` → store a title screen
 Params `{ "id": "…", "png": "data:image/png;base64,…" }` (≤ 64 KB). Saves `state_dir/thumbs/<id>.png`; `games` returns it from then on. Result `{ "ok": true }`.
-The Studio captures from the current Emulator frame after it loads and reports that it is playing. A hidden or paused frame waits until it is visible and playing again, and a new frame gets its own capture attempts.
+Studio captures from the current player frame after it loads and reports that it is playing.
+Build requires a ready game matching the live ROM and build identity, with no unfinished flag in the
+presentation or report. A rejected cover with no fallback can use a frame once the image read succeeds.
+This local thumbnail never supplies a publishing cover. A hidden or paused frame waits until it is visible and playing again, and a new frame gets its own capture attempts.
 
 ### `player` → open the real player for a game
 Params `{ "id": "…" }`. Result `{ "url": "http://127.0.0.1:<port>/<token>/<id>/index.html", "romSha256": "…", "title": "…", "skins": [{ "id", "name", "swatch" }], "skin": "…" }` (`skins`: bundled and personal skins for the inline player's finish menu; `<hermretro home>/skins/<id>/` takes precedence over the same bundled ID; `skin`: the one a player starts in) or `{ "error": "…" }` (no web export → message telling the user to build it from chat).

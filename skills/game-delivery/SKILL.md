@@ -14,15 +14,16 @@ metadata:
 Deliver completed work in the main conversation. During Plan reviews follow hermretro:game-planning.
 Building alone opens nothing.
 
-1. Verify scope and playtest the latest ROM with hermretro:rom-debugging. Fix defects and honor open checks.
-   Report unfixable blockers in the summary and stop without presenting. Use `unfinished` on reports only
+1. Verify scope. Playtest the latest ROM with hermretro:rom-debugging. Fix defects and honor open checks.
+   Describe any unfixable blocker in the report summary and stop without presenting. Use `unfinished` on reports only
    when required, on presentations only for requested previews or first-level review.
 2. On first delivery and revisions, use `chromatic_game_info` to supply missing or inaccurate title, tagline,
    description, verified controls and one to three genres. Set `genresFromUser` only for user-named genres.
-   Preserve scope, existing artwork and user documentation unless asked. Supply new art when in scope.
+   Keep existing cover art, approved scope and user documentation unless asked. Supply new art when in scope.
    Without a cover, save the other fields separately. Studio can capture a local thumbnail.
    Replace missing or starter README.md with the objective, controls and how to play.
-3. Always show the tested game with `chromatic_present_game`, even with an incomplete card.
+3. Show the tested local game with `chromatic_present_game`, even with an incomplete card.
+   Benchmarks require a complete card including cover art.
    Submit one `chromatic_build_report`.
    If a replay error requires evidence or an unbound F1 needs a passing finishRun, report first and
    present that same ROM after acceptance. Follow the [tool details](../game-development/references/tools/handing-over.md)

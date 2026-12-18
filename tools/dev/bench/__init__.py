@@ -411,7 +411,9 @@ def report(
             found.rom = found.rom if code else built
             if not code and isinstance(result.get("testPlan"), dict):
                 found.playtests.append({"testPlan": result["testPlan"], "sha256": built})
-        found.presented |= tool == "chromatic_present_game" and not code
+        # CLI trials use regular chats, where an incomplete local card no longer blocks presentation.
+        if tool == "chromatic_present_game" and result.get("ok") is True and not code and not result.get("missing"):
+            found.presented = True
         if trial:
             outcome = trial.requested_stop(origin, call_id, slot) if tool == "chromatic_emulator_recording" else None
             if not code:

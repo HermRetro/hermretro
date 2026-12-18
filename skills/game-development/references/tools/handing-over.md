@@ -14,7 +14,7 @@ at the project root. Publishing requires a complete card.
 
 - **Use it:** once the game holds what was agreed, before `chromatic_present_game`; again when the game changes
   what the card says, its genres too when it becomes a different kind of game. A call with any invalid field changes nothing, so resend every field you meant to set.
-- Preserve existing art and staged choices. If art is out of scope, save the other fields and present.
+- Preserve existing art and staged choices. For local play without art, save the other fields and present.
   Studio can capture a local thumbnail during play. Publishing still requires a valid cover.
 - **Refusals:** `INVALID_GAME_INFO`: `problems` lists each bad field (a length, a placeholder word such as TODO or
   coming soon, a cover rule); fix all of them and call again with the whole set. `GENRES_FROM_USER`: the user chose
@@ -28,7 +28,7 @@ at the project root. Publishing requires a complete card.
 Shows the game to the user in the hermretro emulator beside the chat, loading the newest build. Nothing opens for the
 user after a build: this is how the game reaches them.
 
-- **Use it:** once everything agreed with the user is built and tested, even with an incomplete card. For a game
+- **Use it:** after building and testing everything agreed. Only local play allows an incomplete card. For a game
   with `docs/game/TEST-PLAN.md`, its bound checks and any planned F1 must pass on this build (`chromatic_playtest {}` after every
   rebuild); again after later changes the user should test.
   Present at a safe point: never during the user's play, saves or recordings. Normally report once afterwards.
@@ -36,7 +36,9 @@ user after a build: this is how the game reaches them.
   then present the same ROM. Never report during an open planning review. You never see that player: do not claim what it shows.
 - **Refusals:** `BUILD_FIRST`: the playable copy is not the current build (sources changed, the last build failed, or
   the copy was not refreshed); do what its `nextStep` says, usually `chromatic_rom_build`. `PLAYTEST_FIRST`: a bound
-  test-plan check or a planned F1 has not passed on this ROM; `reasons` and `nextStep` say which and how. `LAYOUT`: the game folder lost its `.gbsproj`,
+  test-plan check or a planned F1 has not passed on this ROM. Follow `reasons` and `nextStep`.
+  `GAME_INFO_INCOMPLETE`: benchmarks require the complete card. Supply the missing fields, including any
+  missing cover, with `chromatic_game_info` and present again. `LAYOUT`: the game folder lost its `.gbsproj`,
   `project/` folder or a readable `game.json`; restore it, and never edit the id in `game.json` or anything in
   `.hermretro/`.
 - **Example:** `chromatic_present_game {"note": "Try the locked gate with only two seeds."}`

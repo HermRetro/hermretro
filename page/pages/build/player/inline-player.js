@@ -1,5 +1,6 @@
 import { jsx, jsxs, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useValue } from '#sdk'
 import { PlayerRouteConfirmed, studioPlayerRequest } from '#core/backend.js'
+import { useGameImage } from '#areas/games/index.js'
 import { playableIdentity, PlayerAway, PlayerNotice, PlayerRequestsAllowed, PlayerStage, StudioPlayerTarget, usePlayerPrefs, usePlayerQuery, useTitleScreen } from '#areas/player/index.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, LIVE_PLAYER, releaseLive } from '#shared/player/live.js'
@@ -76,7 +77,7 @@ function useFullScreen(ref) {
   return full
 }
 
-export function InlinePlayer({ ctx, game, stored, note, report, build, onSend, onClose, onFrame }) {
+export function InlinePlayer({ ctx, game, stored, note, report, build, allowThumbnail, onSend, onClose, onFrame }) {
   const surface = `build:${game.id}`
   const owner = useValue(LIVE_PLAYER)
   const live = owner === surface
@@ -184,10 +185,13 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, onSend, o
   // Only an explicitly empty shelf slot needs a frame. A retained player may still be saving the previous build.
   const current = game.state === 'ready' && game.rom?.sha256 && game.rom.sha256 === player.data?.romSha256
     && playableIdentity(game) === (player.data.buildId ?? player.data.romSha256)
+  const playing = live && ready && actionsReady && requestsAllowed && !bridge.frame.paused && !pin && !annotate.active
+  const candidate = allowThumbnail && current && game.imageVersion !== undefined ? game : null
+  const image = useGameImage(candidate, playing)
   const onLoad = useTitleScreen({
     ctx, frameKey: frameId, frameRef, snap: bridge.snap, canUseBackend,
-    gameId: current && game.imageVersion === null && !report?.unfinished ? game.id : null,
-    playing: live && ready && actionsReady && requestsAllowed && !bridge.frame.paused && !pin && !annotate.active
+    gameId: image && !image.thumb ? candidate.id : null,
+    playing
   })
   const sync = () => {
     bridge.send(CMD.VIEW, { view: prefs.view })

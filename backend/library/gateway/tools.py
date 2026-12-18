@@ -27,7 +27,8 @@ PRESENT_TOOL = {
     "name": "chromatic_present_game",
     "description": (
         "Show the playable build to the user beside the chat. Call after testing completed changes. Builds "
-        "never open automatically. Present even if card fields or artwork are missing. Requires a fresh "
+        "never open automatically. Present locally even with missing fields or art. Benchmarks require a "
+        "complete card including cover art. Requires a fresh "
         "chromatic_rom_build and all bound checks and planned F1 passed on this build. Run "
         "chromatic_playtest after rebuilds with a test plan. On delivery submit chromatic_build_report "
         "once after presenting, or first for replay error evidence or a passing finishRun for unbound F1. "

@@ -262,6 +262,16 @@ class EndTest(Fixture):
         self.db.execute("INSERT INTO session_model_usage VALUES (?, '', 4, 1.0)", (SESSION,))
         self.tool("chromatic_rom_build", built(OLD_ROM))
 
+    def test_local_presentation_only_counts_with_a_complete_card(self):
+        def presented():
+            return bench.reports(self.home, ids=[SESSION])[SESSION[:14]].presented
+
+        self.tool("chromatic_present_game", {"ok": False, "error": "Build first."})
+        self.tool("chromatic_present_game", {"ok": True, "missing": ["cover"]})
+        self.assertFalse(presented())
+        self.tool("chromatic_present_game", {"ok": True, "studio": {"gameId": "123"}})
+        self.assertTrue(presented())
+
     def checked(self) -> str:
         return bench.reports(self.home, ids=[SESSION])[SESSION[:14]].checked()
 
