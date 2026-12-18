@@ -4,7 +4,7 @@
 line-length = 120
 target-version = "py311"
 # Never ours to lint or reformat. The engine is linted but never reformatted ([format] below).
-extend-exclude = ["player/web/", "tools/npm/", ".dev/", "skills/"]
+extend-exclude = ["engine/third-party/gb-studio/", "player/web/", "tools/npm/", ".dev/", "skills/"]
 cache-dir = ".dev/ruff-cache"
 
 [lint]

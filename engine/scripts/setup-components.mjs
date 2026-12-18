@@ -1,3 +1,4 @@
+import { assembleCompiler } from "./setup-package.mjs";
 /** Explicit, individually selected installers. The caller owns consent, locking and promotion. */
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, realpath, rename, rmdir, writeFile } from "node:fs/promises";
@@ -293,18 +294,7 @@ async function attachGbdk(context, preparedPath, options) {
 }
 
 async function bundledCli(context, release) {
-  const archive = path.join(context.packageRoot, "third-party", "gb-studio", release.archive);
-  await assertOwnedPath(context.packageRoot, archive);
-  const entry = await lstat(archive);
-  if (!entry.isFile() || entry.size !== release.bytes)
-    throw new SetupIoError("CHECKSUM_MISMATCH", "Unexpected bundled compiler size. Reinstall the plugin.");
-  const bytes = await readFile(archive);
-  if (hash(bytes) !== release.sha256)
-    throw new SetupIoError("CHECKSUM_MISMATCH", "Bundled compiler checksum mismatch. Reinstall the plugin.");
-  const staged = path.join(context.stageRoot, release.archive);
-  await writeFile(staged, bytes, { flag: "wx", mode: 0o600 });
-  const preparedPath = path.join(context.stageRoot, "gb-studio");
-  await context.io.extractArchive(staged, preparedPath, context);
+  const preparedPath = await assembleCompiler(context, release);
   const build = JSON.parse(await ownedText(context, path.join(preparedPath, "BUILD.json")));
   const lock = JSON.parse(await ownedText(context, path.join(preparedPath, "buildTools", "dependencies.lock")));
   if (
@@ -321,8 +311,8 @@ async function bundledCli(context, release) {
   return {
     preparedPath,
     provenance: {
-      type: "bundled-compiler",
-      ...release,
+      type: "source-package",
+      version: release.version,
       sourceCommit: build.sourceCommit,
       gbvmCommit: build.gbvmCommit,
       gbdkVersion: build.gbdkVersion,

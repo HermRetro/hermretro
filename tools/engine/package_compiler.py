@@ -1,12 +1,10 @@
 """Package a fresh standalone setup --build-from-source installation for Linux and macOS."""
 
-import gzip
 import hashlib
-import io
 import json
 import re
 import sys
-import tarfile
+from urllib.parse import quote
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -22,7 +20,7 @@ INPUTS = [
     "src/lib/compiler/scriptBuilder",
     "src/lang",
     "appData/engine/engine.json",
-    "appData/wasm",
+    "appData/wasm/binjgb",
     "appData/webTemplates",
     "appData/music",
     # compileData and legacy migration copy missing project assets from the gbhtml template.
@@ -87,16 +85,7 @@ def notices(root: Path) -> str:
     return "\n\n".join(texts) + "\n"
 
 
-def normalize(info: tarfile.TarInfo) -> tarfile.TarInfo:
-    if not (info.isfile() or info.isdir()):
-        raise ValueError(info.name)
-    info.uid = info.gid = info.mtime = 0
-    info.uname = info.gname = ""
-    info.mode = 0o755 if info.isdir() else 0o644
-    return info
-
-
-def package(root: Path, archive: Path) -> None:
+def package(root: Path, destination: Path) -> None:
     for name, digest in PINNED.items():
         if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Unexpected compiler build in {name}")
@@ -112,22 +101,88 @@ def package(root: Path, archive: Path) -> None:
         "NOTICES.txt": notices(root),
         "BUILD.json": json.dumps(source, indent=2, sort_keys=True) + "\n",
     }
-    with (
-        archive.open("xb") as out,
-        gzip.GzipFile(filename="", fileobj=out, mode="wb", mtime=0, compresslevel=9) as gz,
-        tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar,
-    ):
-        for name in sorted(INPUTS):
-            tar.add(root / name, arcname=name, filter=normalize)
-        for name, text in extra.items():
-            data = text.encode()
-            info = tarfile.TarInfo(name)
-            info.size = len(data)
-            tar.addfile(normalize(info), io.BytesIO(data))
-    print(hashlib.sha256(archive.read_bytes()).hexdigest(), archive.stat().st_size)
+    distribute(root, destination, extra)
+
+
+# Webpack 5 development builds store each module as one JSON string passed to eval.
+# Only transform the two exact, pinned builds above, never arbitrary JS.
+EXTERNALS = {
+    "@jitl/quickjs-singlefile-cjs-release-sync/dist/index.js": "quickjs.cjs",
+    "hash-wasm/dist/index.esm.js": "hash-wasm.cjs",
+}
+
+
+def readable(data):
+    lines = data.decode().split("\n")
+    output = [lines[0]]
+    seen = set()
+    module = None
+    for line in lines[lines.index("/******/ (() => { // webpackBootstrap") :]:
+        if line.startswith('/***/ "./node_modules/'):
+            module = line.split('"')[1].removeprefix("./node_modules/")
+        if line.partition("(")[0] == "eval":
+            body = json.loads(line[5:-2])
+            if module in EXTERNALS:
+                seen.add(module)
+                if module.startswith("hash-wasm"):
+                    body = 'Object.assign(__webpack_exports__, require("./hash-wasm.cjs"));'
+                else:
+                    body = 'module.exports = require("./quickjs.cjs");'
+            line = body.partition("//# sourceURL=webpack:")[0]
+            module = None
+        output.extend(row.rstrip() for row in line.split("\n"))
+    result = "\n".join(output).encode()
+    if seen != EXTERNALS.keys() or b"AGFzbQ" in result:
+        raise ValueError("Unexpected embedded compiler dependencies")
+    return result
+
+
+def distribute(root, destination, extra):
+    build = json.loads(extra["BUILD.json"])
+    pins = []
+    files = {}
+    destination.mkdir(parents=True)
+    for item in INPUTS:
+        path = root / item
+        for source in sorted(path.rglob("*")) if path.is_dir() else [path]:
+            if source.is_dir():
+                continue
+            if source.is_symlink() or not source.is_file():
+                raise ValueError(source)
+            name = source.relative_to(root).as_posix()
+            # RGBDS is for the desktop music editor. The headless compiler uses GBDK.
+            if "/sample_song/" in name:
+                continue
+            data = source.read_bytes()
+            if source.suffix in (".wasm", ".lib", ".uge"):
+                vm = "appData/engine/gbvm/"
+                repo, rev = (
+                    ("gbvm", build["gbvmCommit"]) if name.startswith(vm) else ("gb-studio", build["sourceCommit"])
+                )
+                pins.append(
+                    dict(
+                        path=name,
+                        archive=source.name.replace(" ", "-"),
+                        bytes=len(data),
+                        sha256=hashlib.sha256(data).hexdigest(),
+                        url=f"https://raw.githubusercontent.com/chrismaltby/{repo}/{rev}/{quote(name.removeprefix(vm))}",
+                    )
+                )
+                continue
+            if name in PINNED:
+                data = readable(data)
+            files[name] = data
+    files.update({k: v.encode() for k, v in extra.items()})
+    for name, data in files.items():
+        path = destination / "source" / name.replace("node_modules/", "shims/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    pins.sort(key=lambda pin: (not pin["path"].endswith("binjgb.wasm"), pin["path"]))
+    manifest = {"downloads": pins, "files": {k: hashlib.sha256(v).hexdigest() for k, v in sorted(files.items())}}
+    (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        sys.exit("usage: python tools/engine/package_compiler.py SETUP_ROOT OUTPUT.tar.gz")
+        sys.exit("usage: python tools/engine/package_compiler.py SETUP_ROOT OUTPUT_DIRECTORY")
     package(Path(sys.argv[1]) / "toolchain/.local/vendor/gb-studio", Path(sys.argv[2]))

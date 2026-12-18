@@ -1,6 +1,7 @@
+import { rom as testRom } from "../test-rom.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { writeFile, cp, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -15,13 +16,14 @@ import { copyStarter } from "../support.mjs";
 const REPO = new URL("../../../", import.meta.url);
 const ROM = "rom/hello-color.gbc";
 
-/** A game's web export: the player hermretro ships for its demo, with the engine's hello-color ROM. */
+/** A game's web export: the player hermretro ships for its demo, with synthetic cartridge and runtime bytes. */
 async function webExport(t) {
   const folder = await mkdtemp(path.join(tmpdir(), "hermretro-engine-preview-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   await cp(new URL("player/web", REPO), folder, { recursive: true });
   await mkdir(path.join(folder, "rom"));
-  await cp(new URL("engine/examples/hello-color/hello-color.gbc", REPO), path.join(folder, ROM));
+  await writeFile(path.join(folder, ROM), testRom());
+  await writeFile(path.join(folder, "js/binjgb.wasm"), Buffer.from("0061736d01000000", "hex"));
   return folder;
 }
 

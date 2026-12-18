@@ -38,10 +38,37 @@ def check_acceptance(args) -> str:
             fix = "point GB_STUDIO_SETUP_ROOT at a toolchain, or unset it"
         else:
             fix = (
-                "python tools/ci/prepare_toolchain.py, once (about 62–135 MB): it makes the development toolchain "
+                "python tools/ci/prepare_toolchain.py, once (about 64–137 MB): it makes the development toolchain "
                 "every checkout uses, or the one HERMRETRO_DEPS_ROOT names when it is set"
             )
         raise Skip(f"no toolchain at {toolchain}\nFIX: {fix}")
+    compiler = not args.part or "compiler" in args.part
+    if compiler or "play" in args.part:
+        # Offline unit runs have no SDK. Exercise the real demo, restricted player and cached
+        # compiler assembly here, with the same installed dependencies as the game builds.
+        installed = {**env, "HERMRETRO_TEST_PLAYER_ROOT": str(toolchain.resolve())}
+        checks = [[sys.executable, "-m", "unittest", "tests.backend.publish.test_discover_local"]]
+        receipt = toolchain / "receipts/cli.json"
+        if compiler and (
+            os.environ.get("GITHUB_ACTIONS") == "true"
+            or receipt.is_file()
+            and json.loads(receipt.read_text()).get("provenance", {}).get("type") == "source-package"
+        ):
+            checks.append(
+                [
+                    "node",
+                    "--import",
+                    "./tests/engine/register.mjs",
+                    "--test",
+                    "tests/engine/scripts/bundled-compiler.test.mjs",
+                ]
+            )
+        for check in checks:
+            result = run(check, env=installed, timeout=90)
+            if result.returncode:
+                raise AssertionError(
+                    tail(result.stdout + result.stderr) + "\nFIX: verify the prepared player and compiler cache."
+                )
     folders = [
         f"{name}={shlex.quote(env[name])}"
         for name in ("TMPDIR", "HERMRETRO_DEPS_ROOT", "GB_STUDIO_SETUP_ROOT")

@@ -25,6 +25,9 @@ def _request(url: str, *, method: str = "GET", headers: dict[str, str] | None = 
 
 class PlayerRangeAndCache(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.home = isolated_home(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

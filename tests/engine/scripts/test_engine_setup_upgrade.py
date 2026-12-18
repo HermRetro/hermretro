@@ -43,13 +43,19 @@ cliStatus = "incompatible";
 steps.offline = await run(true);
 steps.afterOffline = await cli();
 steps.quarantinedAfterOffline = (await readdir(path.join(root, "quarantine"))).length;
-cliStatus = "ready";
+steps.priorReceipt = JSON.parse(await readFile(path.join(root,"receipts/cli.json"),"utf8")).status;
 steps.retry = await run(false);
 steps.afterRetry = await cli();
 steps.quarantined = (await readdir(path.join(root, "quarantine"))).length;
 steps.reused = await run(false);
 steps.rebuilt = await run(false, true);
-steps.seen = seen;
+steps.seen = [...seen];
+const fail = await applySetup({buildFromSource:true,yes:true,root,components:["build"],detect:async()=>report(),
+  probe:async (checked,options)=>({...checked,probesPassed:!options.probes.includes("cli-version"),probeResults:[]}),
+  installComponent:installer(false)});
+steps.failedProbe=fail.components.find(e=>e.id==="cli").status;
+steps.afterProbe = await cli();
+steps.afterProbeReceipt=JSON.parse(await readFile(path.join(root,"receipts/cli.json"),"utf8")).status;
 process.stdout.write(JSON.stringify(steps));
 """
 
@@ -79,12 +85,15 @@ class UpgradeOrder(NodeTest):
         self.assertEqual(steps["offline"], "failed")
         self.assertEqual(steps["afterOffline"], "build 1")
         self.assertEqual(steps["quarantinedAfterOffline"], 0)
-        # The failed attempt's receipt does not let another detected CLI count as reused: the retry installs.
+        self.assertEqual(steps["priorReceipt"], "ready")
         self.assertEqual(steps["retry"], "prepared")
         self.assertEqual(steps["afterRetry"], "build 2")
         self.assertEqual(steps["quarantined"], 1)
         self.assertEqual(steps["reused"], "reused")
         self.assertEqual(steps["rebuilt"], "prepared")
+        self.assertEqual(steps["failedProbe"], "failed")
+        self.assertEqual(steps["afterProbe"], "build 3")
+        self.assertEqual(steps["afterProbeReceipt"], "ready")
         self.assertTrue(steps["seen"][-1]["fromSource"])
         # Each preparation ran with the previous CLI still in place.
         self.assertEqual([entry["previous"] for entry in steps["seen"]], [None, "build 1", "build 1", "build 2"])

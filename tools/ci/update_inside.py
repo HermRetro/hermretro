@@ -131,11 +131,17 @@ def _settle_default_plugins() -> dict:
 
 def _keep_the_old_code() -> dict:
     """It must keep the broker the new version's drive started, not shut it down for its own each time."""
-    rpc("status")  # loads the plugin
+    root = rpc("status").get("plugin", {}).get("root")  # loads the plugin
     rpc("doctor")  # what the page calls, with the old broker, so its code is loaded too
+    player = Path(root) / "player/web/js/binjgb.wasm" if root else None
+    bundled_player = player and player.is_file()
     print(READY, flush=True)
     if sys.stdin.readline().strip() != GO:  # the caller updates the plugin folder and runs the new drive first
         raise SystemExit("the check ended before the old gateway's turn")
+    if bundled_player and not player.exists():
+        loaded = rpc("status", {"sync": False, "restart_only": True})
+        if not loaded.get("restart_needed"):
+            raise SystemExit("the old gateway must signal a reload before opening a game or demo")
     try:
         rpc("doctor")
     except SystemExit as failed:

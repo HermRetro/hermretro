@@ -178,7 +178,7 @@ class KeptGateway(unittest.TestCase):
         command = mock.Mock()
         command.readline.side_effect = lambda: calls.append("update") or update_inside.GO
         with (
-            mock.patch.object(update_inside, "rpc", side_effect=calls.append),
+            mock.patch.object(update_inside, "rpc", side_effect=lambda method: calls.append(method) or {}),
             mock.patch.object(update_inside, "answering_broker", return_value=(9, "")),
             mock.patch.object(update_inside, "_check_keep_both", side_effect=keep_both),
             mock.patch.object(update_inside.sys, "stdin", command),
@@ -188,6 +188,22 @@ class KeptGateway(unittest.TestCase):
         self.assertEqual(calls, ["status", "doctor", "update", "doctor", "keep_both"])
         self.assertEqual(answer["broker_pid"], 9)
         self.assertIn("transfer failed", answer["fatal"])
+
+    def test_retained_gateway_must_signal_reload_when_bundled_player_disappears(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            player = Path(tmp) / "player/web/js/binjgb.wasm"
+            player.parent.mkdir(parents=True)
+            player.touch()
+            command = mock.Mock()
+            command.readline.side_effect = lambda: player.unlink() or update_inside.GO
+            with (
+                mock.patch.object(update_inside, "rpc", side_effect=[{"plugin": {"root": tmp}}, {}, {}]) as rpc,
+                mock.patch.object(update_inside.sys, "stdin", command),
+                mock.patch("builtins.print"),
+                self.assertRaisesRegex(SystemExit, "must signal a reload"),
+            ):
+                update_inside._keep_the_old_code()
+            rpc.assert_called_with("status", {"sync": False, "restart_only": True})
 
     def test_its_doctor_call_failing_reports_and_names_the_broker_that_answered(self):
         # The kept phase as it runs inside Hermes writes its report, and the gateway reads it back.

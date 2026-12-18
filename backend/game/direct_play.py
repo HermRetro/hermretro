@@ -85,8 +85,11 @@ def _valid_receipt(receipt) -> bool:
         return False
     background = receipt["background"]
     return (
-        receipt["profile"] == PROFILE
-        and receipt["cliSha256"] == CLI_SHA256
+        (receipt["profile"], receipt["cliSha256"])
+        in (
+            (PROFILE, CLI_SHA256),
+            ("gb-studio-4.3.2-source", "bbd58bf91c00f5fb23bc723ab5610ff960ba23cb28877d2ee741ddcad901b64b"),
+        )
         and _sha(receipt["sourceRevision"])
         and _sha(receipt["romSha256"])
         and receipt["romPath"] in play.GAME_ROMS

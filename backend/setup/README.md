@@ -32,6 +32,9 @@ A folder replaced again before the marker was written, or one from before the re
 its marker names the folder that adoption began from (`adopted_from`) and, for a record that is not legacy, carries
 the record's session.
 
+The `player_runtime` flag in first-run replies identifies gateways that can load player files from
+the toolchain. A new page with an older studio gateway requests activation before opening the studio.
+
 First-run uses passive `restart_only` status reads and `progress_only` installer reads. The latter
 skip disk estimates and download metadata. Admission and verification keep their own checks.
 Fresh profiles can use the Hermes grouped settings writer before publication.

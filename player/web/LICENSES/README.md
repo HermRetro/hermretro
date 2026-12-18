@@ -9,6 +9,5 @@ Emulator page can run ModRetro's player before the user has a game of their own.
 | `js/binjgb.js`, `js/binjgb.wasm` | binjgb by Ben Smith, GB Studio's WebAssembly build (`appData/wasm/binjgb`, includes changes from Daid's fork) | MIT, `binjgb-LICENSE.txt` |
 
 `index.html` is the template with its placeholders filled the way GB Studio's web export fills them
-(title, author, background colour); `gbstudio.json` holds GB Studio's default controls. The demo ROM
-(`hello-color.gbc`) is not copied here: the server reads it from the bundled engine's
-`examples/hello-color/` (ModRetro's example).
+(title, author, background colour); `gbstudio.json` holds GB Studio's default controls. Setup obtains the matching Binjgb WebAssembly
+module from GB Studio. The demo is built locally from ModRetro's `examples/hello-color/main.c`.

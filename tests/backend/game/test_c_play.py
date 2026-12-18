@@ -39,6 +39,9 @@ def newer(path):
 
 class CGamePlay(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        player_fixture(self)
         self.home = isolated_home(self)
         patch = mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None))
         patch.start()

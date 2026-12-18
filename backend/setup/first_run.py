@@ -140,6 +140,7 @@ def _view(route, target, profile, record):
         "snapshot": profile["snapshot"],
         "installation": store.fingerprint([str(paths.hermretro_home().resolve()), str(target)]),
         "studio_route": studio,
+        "player_runtime": True,
         "build_ready": bool(
             studio
             and state in ("installing", "repair")
@@ -190,7 +191,7 @@ def pause_tool_repair():
             store.save(current)
 
 
-def _verified(report, *, build_only=False):
+def _verified(report, tools, *, build_only=False):
     if report.get("code") == "INSTALL_IN_PROGRESS":
         raise store.FirstRunError("INSTALL_IN_PROGRESS", "Wait for the current install to finish.")
     if not report.get("ok") or report.get("setup_root") != str(paths.setup_root().resolve()):
@@ -203,7 +204,11 @@ def _verified(report, *, build_only=False):
         raise store.FirstRunError("VERIFY_UNAVAILABLE", "The game tool check was incomplete.")
     if any(components[i].get("status") == "unknown" for i in ("node", "runtime", *probes)):
         raise store.FirstRunError("VERIFY_UNAVAILABLE", "The game tool check was inconclusive.")
-    return all(ready[task] for task in tasks) and all(components[i].get("probe") == "pass" for i in probes)
+    return (
+        all(ready[task] for task in tasks)
+        and all(components[i].get("probe") == "pass" for i in probes)
+        and tools["player"] is not None
+    )
 
 
 def handler(ctx, doctor, ensure_broker):
@@ -370,7 +375,7 @@ def _handle(route, params, doctor, ensure_broker):
     if paths.engine_identity() != paths.ENGINE_IDENTITY:
         raise store.FirstRunError("RESTART_REQUIRED", "Reconnect to the updated HermRetro plugin.")
     report = doctor(check)
-    verified = _verified(report, build_only=build_only)
+    verified = _verified(report, tools, build_only=build_only)
     with store.locked():
         profile = _profile(target)
         if params.get("snapshot") != profile["snapshot"]:
@@ -411,8 +416,8 @@ def _handle(route, params, doctor, ensure_broker):
             if (
                 current["admitted"]
                 and not current["completed"]
-                and _verified(report, build_only=True)
                 and compiler is not None
+                and _verified(report, compiler, build_only=True)
                 and compiler["directory"] is not None
                 and compiler == store.tool_identity(build_only=True)
             ):

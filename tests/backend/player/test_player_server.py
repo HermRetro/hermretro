@@ -78,6 +78,9 @@ class DroppedConnections(unittest.TestCase):
     a request (browsers open spare ones) at debug level."""
 
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.server = player_server.PlayerServer(lambda _identifier: None)
         self.addCleanup(self.server.close)
 
@@ -129,6 +132,9 @@ class LoopbackStart(unittest.TestCase):
 
 class PlayerServer(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         isolated_home(self)
 
     @classmethod
@@ -349,6 +355,9 @@ class PlayerServer(unittest.TestCase):
 
 class Pieces(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         isolated_home(self)
 
     def test_frame_shim_is_valid_javascript_with_its_placeholders_filled(self):
@@ -380,6 +389,9 @@ class Pieces(unittest.TestCase):
 
 class PlayerRpcs(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         base = isolated_home(self).base  # resolved (macOS: /var is a link to /private/var)
         patch = mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None))
         patch.start()
@@ -450,6 +462,9 @@ class InstalledGames(unittest.TestCase):
     """A game installed from a link plays its ROM in the bundled player, never a web export it carries or builds."""
 
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.home = isolated_home(self)
         patch = mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None))
         patch.start()
@@ -477,7 +492,7 @@ class InstalledGames(unittest.TestCase):
         self.assertEqual((status, json.loads(body)["rom"]), (200, "rom/game.gbc"))
         self.assertEqual(fetch(base + "rom/game.gbc")[2], rom)
         self.assertEqual(fetch(base + "rom/hello-color.gbc")[0], 404)
-        self.assertEqual(fetch(base + "js/binjgb.wasm")[2], (frame.demo_web_dir() / "js" / "binjgb.wasm").read_bytes())
+        self.assertEqual(fetch(base + "js/binjgb.wasm")[2], self.wasm)
 
     def test_a_game_with_its_source_never_serves_a_web_export_even_a_complete_one(self):
         identifier, root = make_installed_game(self.home, source=True)
@@ -490,7 +505,7 @@ class InstalledGames(unittest.TestCase):
         html = fetch(answer["url"])[2].decode()
         self.assertNotIn("window.author", html)
         self.assertNotEqual(fetch(base + "js/script.js")[2], b"// game")
-        self.assertEqual(fetch(base + "js/binjgb.wasm")[2], (frame.demo_web_dir() / "js" / "binjgb.wasm").read_bytes())
+        self.assertEqual(fetch(base + "js/binjgb.wasm")[2], self.wasm)
         self.assertEqual(fetch(base + "rom/test.gbc")[0], 404)
 
     def test_the_frame_and_its_rom_are_bound_to_one_rom(self):
@@ -523,6 +538,9 @@ class DemoCartridge(unittest.TestCase):
     """The built-in demo: the bundled player plus the engine's hello-color ROM, with no project."""
 
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.base = isolated_home(self).base
         patch = mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None))
         patch.start()
@@ -531,13 +549,12 @@ class DemoCartridge(unittest.TestCase):
         self.ctx.get_config.return_value = False
 
     def test_player_rpc_opens_the_demo_by_id_and_without_one(self):
-        rom = paths.ENGINE_ROOT / "examples/hello-color/hello-color.gbc"
         for params in ({"id": "demo"}, {}, None):
             answer = player_rpcs.rpc_player(self.ctx)(params)
             self.assertTrue(answer["ok"], answer)
             self.assertEqual((answer["title"], answer["demo"]), ("Hello Color", True))
             self.assertRegex(answer["url"], r"^http://127\.0\.0\.1:\d+/[0-9a-f]{64}/demo/index\.html$")
-            self.assertEqual(answer["romSha256"], hashlib.sha256(rom.read_bytes()).hexdigest())
+            self.assertEqual(answer["romSha256"], hashlib.sha256(self.demo_bytes).hexdigest())
 
     def test_demo_serves_index_runtime_and_rom_to_any_origin(self):
         url = player_rpcs.rpc_player(self.ctx)({"id": "demo"})["url"]
@@ -550,7 +567,7 @@ class DemoCartridge(unittest.TestCase):
         self.assertLess(html.index("codex-gb-studio:device-color:v1"), html.index("js/script.js"))
         context = json.loads(re.search(r'id="codex-web-annotations-context">(.*?)</script>', html).group(1))
         self.assertEqual(context["romPath"], "rom/hello-color.gbc")
-        wasm = (paths.PLUGIN_ROOT / "player/web/js/binjgb.wasm").read_bytes()
+        wasm = self.wasm
         self.assertEqual(context["runtimeSha256"], hashlib.sha256(wasm).hexdigest())
         for rel, kind, expected in (
             ("js/binjgb.wasm", "application/wasm", wasm),
@@ -558,7 +575,7 @@ class DemoCartridge(unittest.TestCase):
             (
                 "rom/hello-color.gbc",
                 "application/octet-stream",
-                (paths.ENGINE_ROOT / "examples/hello-color/hello-color.gbc").read_bytes(),
+                self.demo_bytes,
             ),
         ):
             status, headers, body = fetch(base + rel)

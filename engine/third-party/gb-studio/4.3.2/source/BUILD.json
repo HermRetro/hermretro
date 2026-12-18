@@ -1,0 +1,53 @@
+{
+  "archives": [
+    {
+      "archive": "gb-studio-ccb891b2670134ba8237416772eea4ed09d34e1e.tar.gz",
+      "bytes": 18130254,
+      "sha256": "7c4f87129c62a73c754f0caa62a7e90f24681149bd96a3765162f7087824ffcf",
+      "source": "https://codeload.github.com/chrismaltby/gb-studio/tar.gz/ccb891b2670134ba8237416772eea4ed09d34e1e"
+    },
+    {
+      "archive": "gbvm-bd6f41cc5e05cbe6601dcc7f8e2db89bed527fe3.tar.gz",
+      "bytes": 3995554,
+      "sha256": "f7875eb66fa4b3d692868ece3a8dadc612d98844b27323e2040978063be7927d",
+      "source": "https://codeload.github.com/chrismaltby/gbvm/tar.gz/bd6f41cc5e05cbe6601dcc7f8e2db89bed527fe3"
+    },
+    {
+      "archive": "yarn-cli-dist-4.4.1.tgz",
+      "bytes": 991934,
+      "sha256": "b73cd0ac4a4543b5eccb030955b40013553a7d1e60f70f4f1eb278fd2b7d707f",
+      "source": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.4.1.tgz"
+    }
+  ],
+  "buildMetadataPatches": [
+    {
+      "abbreviatedCommit": "ccb891b",
+      "afterSha256": "c5021d804d2bee5c925bc1fa60a0c951b5aca5222ca755535ba96bb2fd83146c",
+      "beforeSha256": "e33c053d2025700ad576853b3293cdb67badeb16c746d98584e249ccdabce245",
+      "path": "src/apps/shared/webpack.plugins.js",
+      "purpose": "Use pinned release/commit build metadata without a Git checkout; no engine change",
+      "version": "v4.3.2"
+    },
+    {
+      "afterSha256": "b40fc84a729216a07bf21a235aada85c7f1e7a0d208bf9c1333f09d549318b01",
+      "beforeSha256": "f34b55bf5ca467c655bbced9124e67016fbc99daa66b4b37b2351fc15aa3c67c",
+      "path": "src/lib/compiler/compileData.ts",
+      "purpose": "Leave the load-time _v stamps out of the save signature, so an unchanged project builds the same ROM and keeps its saves"
+    }
+  ],
+  "dependencyLock": {
+    "bytes": 827238,
+    "sha256": "e401dd07acfa43003dc0d44721ec570e30aae0fd68cc272c1afbd01438366e8d"
+  },
+  "desktopRequired": false,
+  "gbdkVersion": "4.5.0",
+  "gbvmCommit": "bd6f41cc5e05cbe6601dcc7f8e2db89bed527fe3",
+  "packageManager": "yarn@4.4.1+sha256.920b4530755296dc2ce8b4351f057d4a26429524fcb2789d277560d94837c27e",
+  "sourceCommit": "ccb891b2670134ba8237416772eea4ed09d34e1e",
+  "type": "official-source-archives",
+  "verification": [
+    "Pinned archive SHA-256 values",
+    "Yarn --immutable",
+    "Compiled CLI --version"
+  ]
+}

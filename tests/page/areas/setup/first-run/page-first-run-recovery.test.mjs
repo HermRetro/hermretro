@@ -4,6 +4,23 @@ import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-first-run-retained-player',
+    body: async ({ scenario, render, check, nav, button, until, click, buildScenario }) => {
+      buildScenario()
+      scenario.retainedGateway = true
+      scenario.byMethod['plugin.hermretro.status'] = { ok: true, restart_needed: true, profile: { is_studio: true } }
+      await render()
+      await until('load action available', () => button('Load updated plugin'))
+      check('a retained gateway cannot open a shell game or demo against removed files', () => {
+        assert.equal(nav(), null)
+        assert.ok(!scenario.calls.some(call => call.includes('plugin.hermretro.player')))
+      })
+      scenario.retainedGateway = false
+      await click('Check again')
+      await until('studio returned after gateway refresh', () => nav())
+    }
+  },
+  {
     name: 'page-first-run-network',
     body: async ({ act, scenario, render, check, buildScenario, dom, holdTimers, settle }) => {
       buildScenario()

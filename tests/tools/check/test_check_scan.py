@@ -50,6 +50,7 @@ class ScannerPython(unittest.TestCase):
         self.target.mkdir()
         for name, text in (
             ("tools/plugin_guard.py", GUARD),
+            ("scripts/scan_plugin_payloads.py", "def scan(root): return []"),
             ("scripts/ci/catalog_validate_pinned_entries.py", CATALOG),
             ("pm/environments.py", ENVIRONMENTS),
             # Starting Hermes can repair or update the install: the scan never does.

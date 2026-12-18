@@ -2,7 +2,7 @@
 import { HOST_PYTHON } from "./python-runtime.mjs";
 import { opendir, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
-import { bundledCompiler, GBDK_RELEASES, UV_RELEASES } from "./dependency-catalog.mjs";
+import { GBDK_RELEASES, UV_RELEASES } from "./dependency-catalog.mjs";
 import { assertOwnedPath, metadata, setupSha256File } from "./setup-io.mjs";
 
 const digest = /^[a-f0-9]{64}$/u;
@@ -89,9 +89,7 @@ async function ownedReceipt(run, id, target, readJson) {
 async function cleanStage(run, receipt, signal) {
   const { id, stageRoot, provenance } = receipt;
   if (id === "cli") {
-    const bundle = bundledCompiler(run.platform);
-    if (provenance?.type !== "bundled-compiler" || provenance.sha256 !== bundle.sha256) return;
-    await discard(run, path.join(stageRoot, bundle.archive), bundle.sha256, signal).catch(() => {});
+    if (provenance?.type !== "source-package") return;
   } else if (id === "emulator") {
     if (!["uv-managed-python-and-pypi-wheels", HOST_PYTHON].includes(provenance?.type)) return;
     await discard(run, path.join(stageRoot, "emulator-requirements.txt"), provenance.requirementsSha256, signal).catch(

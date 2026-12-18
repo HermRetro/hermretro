@@ -14,6 +14,9 @@ ROM = bytes(range(256)) * 128
 
 class Guests(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         isolated_home(self)
         self.server = player_server.get_server()
         self.guest = player.guest_url(ROM, True, 'Bolt <b>"Bounce"</b> & co\n')
@@ -40,7 +43,7 @@ class Guests(unittest.TestCase):
                 "romSha256": self.sha,
                 "romPath": "rom/game.gbc",
                 "sourceRevision": "hermes-guest-" + self.sha[:16],
-                "runtimeSha256": hashlib.sha256((frame.demo_web_dir() / "js" / "binjgb.wasm").read_bytes()).hexdigest(),
+                "runtimeSha256": hashlib.sha256(self.wasm).hexdigest(),
             },
         )
         self.assertIn("<script data-guest>", html)
@@ -64,7 +67,7 @@ class Guests(unittest.TestCase):
     def test_the_bundled_players_files_and_runtime_are_served(self):
         web = frame.demo_web_dir()
         self.assertEqual(fetch(self.base + "js/script.js")[2], (web / "js" / "script.js").read_bytes())
-        wasm = (web / "js" / "binjgb.wasm").read_bytes()
+        wasm = self.wasm
         status, _headers, body = fetch(f"{self.base}codex-annotations/binjgb-{hashlib.sha256(wasm).hexdigest()}.wasm")
         self.assertEqual((status, body), (200, wasm))
         self.assertEqual(fetch(self.base + self.server.annotation_path() + "/bridge.js")[0], 200)

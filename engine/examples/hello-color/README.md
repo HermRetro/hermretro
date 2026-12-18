@@ -10,7 +10,7 @@ executable from your installed official GBDK-2020 toolchain:
 /absolute/path/to/gbdk/bin/lcc -Wl-yt0x00 -Wl-yo2 -Wm-yC -Wm-ynCHROMATICHELLO -o hello-color.gbc main.c
 ```
 
-The command replaces `hello-color.gbc` in your copy. Use the
+The command creates `hello-color.gbc` in your copy. Use the
 [setup guide](../../../skills/setup/references/setup.md) to locate or prepare a compiler. This is a
 standalone C example; it does not use a native game project or the plugin's
 `rom_build` tool.

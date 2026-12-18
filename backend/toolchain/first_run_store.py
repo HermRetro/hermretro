@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ..system import file_identity, paths, safe_io
+from . import player_runtime
 
 __all__ = [
     "FirstRunError",
@@ -157,17 +158,33 @@ def names(record: dict, target: Path, deletion_path: Path | None = None) -> bool
     )
 
 
-def tool_identity(*, build_only=False) -> dict:
-    """Cheap evidence for the last executable probe. A component install replaces its receipt and payload."""
+def tool_identity(*, build_only=False, checked=None) -> dict:
+    """During a probe, verify the player. Passive reads only stat the previously verified source."""
     root = paths.setup_root().resolve()
+    players = player_runtime.candidates(root)
+    source = checked.get("player") if checked is not None else player_runtime.verified(root)[0]
     local = root / "toolchain" / ".local"
     receipts = ("cli", "gbdk") if build_only else ("cli", "emulator", "gbdk", "uv")
     artifacts = [
         *(root / "receipts" / f"{name}.json" for name in receipts),
         local / "vendor/gb-studio/out/cli/gb-studio-cli.js",
+        *(
+            local / "vendor/gb-studio" / name
+            for name in (
+                "out/cli/buildWorker.js",
+                "out/cli/quickjs.cjs",
+                "out/cli/hash-wasm.cjs",
+                "appData/music/template.uge",
+                "appData/engine/gbvm/lib/gbt_player.lib",
+                "appData/engine/gbvm/lib/hUGEDriver.lib",
+            )
+        ),
+        players["vendor"],
         local / "gbdk/bin/lcc",
         local / "gbdk/include/gbdk/version.h",
     ]
+    if source in ("app", "cache"):
+        artifacts.append(players[source])
     stamps = [deletion_stamp(path) for path in artifacts]
     if not build_only:
         venv = local / "pyboy-venv"
@@ -185,17 +202,19 @@ def tool_identity(*, build_only=False) -> dict:
         "root": str(root),
         "directory": incarnation(root),
         "artifacts": stamps,
+        "player": source,
     }
 
 
 def build_ready(record: dict) -> bool:
     checked = record.get("build_verified")
-    return isinstance(checked, dict) and _same_tools(checked, tool_identity(build_only=True))
+    return isinstance(checked, dict) and _same_tools(checked, tool_identity(build_only=True, checked=checked))
 
 
 def needs_repair(record: dict) -> bool:
     return record.get("repair_needed", False) or (
-        record["verified"] is not None and not _same_tools(record["verified"], tool_identity())
+        record["verified"] is not None
+        and not _same_tools(record["verified"], tool_identity(checked=record["verified"]))
     )
 
 

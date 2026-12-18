@@ -1,8 +1,9 @@
+import { rom as testRom } from "../test-rom.mjs";
 // The device service behind it is the real one with a stand-in for the vendor tool (its `execute` option), which
 // records the command lines it is handed: no device or vendor binary is touched.
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { writeFile, cp, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -80,7 +81,8 @@ async function preview(t, { device = true } = {}) {
   await cp(new URL("engine/examples/starter", REPO), projectRoot, { recursive: true });
   await cp(new URL("player/web", REPO), folder, { recursive: true });
   await mkdir(path.join(folder, "rom"));
-  await cp(new URL("engine/examples/hello-color/hello-color.gbc", REPO), path.join(folder, ROM));
+  await writeFile(path.join(folder, ROM), testRom());
+  await writeFile(path.join(folder, "js/binjgb.wasm"), Buffer.from("0061736d01000000", "hex"));
   const rom = await readFile(path.join(folder, ROM));
   const romSha256 = createHash("sha256").update(rom).digest("hex");
 

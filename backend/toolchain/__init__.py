@@ -4,7 +4,7 @@ Both ``backend.broker`` and ``backend.setup`` depend on this layer (never the re
 free of Hermes-side setup code and breaking the ``broker <-> setup`` cycle.
 """
 
-from . import copy_lease, first_run_store, prepared_copies, progress, provision, recorder, recovery
+from . import copy_lease, first_run_store, prepared_copies, player_runtime, progress, provision, recorder, recovery
 from .copy_lease import DESCRIPTOR_VARIABLE as COPY_LEASE_VARIABLE, hold as hold_copy
 from .first_run_store import (
     FirstRunError,
@@ -49,6 +49,7 @@ __all__ = [
     "lock_path",
     "lock_started",
     "prepared_copies",
+    "player_runtime",
     "progress",
     "provision",
     "recorder",

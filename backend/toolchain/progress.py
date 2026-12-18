@@ -46,8 +46,8 @@ MANIFEST = (
         "component": "cli",
         "name": "GB Studio CLI",
         "version": "4.3.2",
-        "source": "Bundled with GBVM",
-        "bytes": 0,
+        "source": "GB Studio · GBVM · npm",
+        "bytes": 1_731_381,
         "purpose": "Builds your game into a ROM",
     },
     {
