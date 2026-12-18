@@ -428,7 +428,7 @@ it: the scan job at `HERMES_REF`, the nightly on Hermes `main`. Another Python s
 home of its own. `tests/backend/hermes/test_image_api.py` checks the boundary between the studio page and Hermes image settings. The unit row says how many tests a run skipped (`Ran 1969 tests in
 41.400s (4 processes), 3 skipped`).
 
-The same jobs that check Hermes names run `tools/ci/build_session_check.py` with that Python. The check starts
+The same jobs that check Hermes names run `tests/integration/hermes/build_session_check.py` with that Python. The check starts
 Hermes in a throwaway home, creates untitled Build sessions on the gateway Desktop dials, and checks that the
 sessions are distinct, empty, and on the requested model/provider. One pick is created twice with identical
 parameters, so a gateway that reuses an untitled session for the same route fails on its runtime or stored ID. It
@@ -436,7 +436,9 @@ needs no API key and submits no prompts.
 
 ### Tool discovery
 
-Run `"$HERMES_RUNTIME_PY" -I tools/ci/discovery_check.py` locally with the same Hermes Python. Two processes
+These jobs also run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_check.py`.
+Changes under `tests/integration/` select the full Hermes checks and release rehearsal.
+Run the same command locally with the matching Hermes Python. Two processes
 share a temporary Studio profile with lazy installs off. The first loads this checkout, checks exact search and
 description for every regular tool, and checks concurrent chats with different toolsets. It calls Plan review
 during a forced plugin reload, when Hermes may temporarily withdraw the tool. Only the explicit unknown-name
@@ -452,7 +454,7 @@ Hermes installs its own default plugins (its live catalog's) in a new home and a
 each home's `config.yaml` while it does: both checks wait for that to end before a plugin command
 (`settle_default_plugins` in `update_inside.py`, through Hermes's `install_and_record`), since one beside it is refused
 or loses what it enabled.
-With `--update-from [REF]` it runs the update check (`tools/ci/update_check.py`, and `update_inside.py` for its half that runs in Hermes's own Python): it installs REF (default: the newest
+With `--update-from [REF]` it runs the update check (`tools/ci/update_check.py`, and `tests/integration/hermes/update_inside.py` for its half that runs in Hermes's own Python): it installs REF (default: the newest
 stable `v*` tag on `origin/main`, else local `main`; v0.0.8 or newer, the first with `backend/`) from a local bare copy of the repository, uses it as the page
 does (studio profile, a library game, a New Game chat, a running broker), moves the copy's `main` to HEAD and runs
 `hermes plugins update hermretro`: no prompt, the folder at HEAD, no leftover files that are not bytecode, the agent

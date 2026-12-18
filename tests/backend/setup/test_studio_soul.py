@@ -9,7 +9,7 @@ from tests.backend.setup.studio_fixture import StudioFixture
 
 class StudioSoul(StudioFixture):
     def test_the_shipped_soul_is_the_last_one_listed(self):
-        # That the one before it stays listed is the update check's (tools/ci/update_inside.py): it has both versions.
+        # That the one before it stays listed is the update check's (tests/integration/hermes/update_inside.py): it has both versions.
         import hashlib
 
         shipped = hashlib.sha256(sp.SOUL_FILE.read_bytes()).hexdigest()

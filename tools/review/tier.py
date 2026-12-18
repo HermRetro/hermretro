@@ -23,6 +23,7 @@ SENSITIVE_PATHS = (
     ("plugin.yaml", "the plugin's entry point and manifest"),
     (".github/workflows/*", "CI and the update and install checks"),
     (".github/actions/*", "CI and the update and install checks"),
+    ("tests/integration/*", "Hermes integration checks"),
     ("tools/ci/*", "CI and the update and install checks"),
 )
 # Files built from others, which CI checks they match: what changes in them is judged by what they are built from.

@@ -25,6 +25,12 @@ if sys.platform == "linux":
     root = Path(sys.argv[2])
     surfaces = {"overrides": core_override_findings(root), "imports": private_import_findings(root),
                 "attributes": private_attribute_findings(root)}
+    # Hermes omits tests from plugin warnings. Check the integration fixtures separately
+    # with the same upstream classifier, retaining each original repo-relative path.
+    integration = root / "tests/integration"
+    if integration.is_dir():
+        for kind, find in (("imports", private_import_findings), ("attributes", private_attribute_findings)):
+            surfaces[kind].extend("tests/integration/" + site for site in find(integration))
     sys.path.insert(0, str(Path(sys.argv[1]) / "scripts" / "ci"))
     from catalog_validate_pinned_entries import EntryRejected, _check_self_updater
     sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))

@@ -1,3 +1,4 @@
+import ast
 import re
 import unittest
 from pathlib import Path
@@ -23,6 +24,33 @@ def offenders(path: Path, text: str) -> list[str]:
 
 
 class TestImports(unittest.TestCase):
+    def test_the_installed_plugin_does_not_depend_on_test_or_qualification_code(self):
+        forbidden = {
+            "tests",
+            "update_inside",
+            "build_session_check",
+            "desktop_agent",
+            "discovery_check",
+            "capture_approval",
+            "tools.engine.capture_approval",
+        }
+        bad = []
+        for path in [ROOT / "__init__.py", *(ROOT / "backend").rglob("*.py")]:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names = [item.name for item in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    names = [
+                        node.module or "",
+                        *[f"{node.module}.{item.name}" if node.module else item.name for item in node.names],
+                    ]
+                else:
+                    continue
+                if any(name in forbidden or name.startswith("tests.") for name in names):
+                    bad.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+        self.assertEqual(bad, [], "Keep test-only Hermes dependencies outside plugin registration and runtime.")
+
     def test_no_test_puts_tests_on_sys_path(self):
         found = []
         for file in sorted((ROOT / "tests").rglob("*.py")):

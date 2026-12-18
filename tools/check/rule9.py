@@ -13,7 +13,6 @@ RUNTIME = {
         "hermes_cli.config_backend.write_config_key",
         "hermes_cli.config_backend.write_config_keys",
         "hermes_cli.managed_scope",
-        "hermes_cli.profiles.get_profile_dir",
         "hermes_cli.profiles._bootstrap_profile_dir",
         "hermes_cli.profiles.seed_profile_skills",
         "hermes_cli.profiles.NO_BUNDLED_SKILLS_MARKER",
@@ -31,15 +30,15 @@ RUNTIME = {
     ),
 }
 
-TOOLING = {
-    "tools/ci/build_session_check.py": (
+INTEGRATION = {
+    "tests/integration/hermes/build_session_check.py": (
         "hermes_cli.gateway_runtime.discover_gateway_endpoint",
         "hermes_cli.gateway_client.GatewayRPCError",
         "hermes_cli.gateway_client.connect_gateway",
         "hermes_cli.gateway_client",
     ),
-    "tools/ci/desktop_agent.py": ("hermes_cli.plugins_cmd_install.dashboard_install_plugin",),
-    "tools/ci/discovery_check.py": (
+    "tests/integration/hermes/desktop_agent.py": ("hermes_cli.plugins_cmd_install.dashboard_install_plugin",),
+    "tests/integration/hermes/discovery_check.py": (
         "tools.calls.handle_function_call",
         "hermes_cli.plugin_rpc.plugin_rpc_handler",
         "hermes_yaml",
@@ -47,10 +46,13 @@ TOOLING = {
         "hermes_cli.plugins.get_plugin_manager",
         "hermes_cli.plugins.discover_plugins",
     ),
-    "tools/ci/update_inside.py": (
+    "tests/integration/hermes/update_inside.py": (
         "hermes_cli.plugin_rpc.plugin_rpc_handler",
         "hermes_cli.default_plugins.install_and_record",
     ),
+}
+
+TOOLING = {
     "tools/engine/capture_approval.py": (
         "approval.gate.request_tool_approval",
         "hermes_cli.plugins.PluginManager",
@@ -59,13 +61,13 @@ TOOLING = {
 }
 
 # The isolated discovery test observes dispatch during a forced reload, after unload.
-ATTRIBUTES = {"tools/ci/discovery_check.py": ("manager._discover_and_load_inner",)}
+ATTRIBUTES = {"tests/integration/hermes/discovery_check.py": ("manager._discover_and_load_inner",)}
 
 
 def check_surfaces(report: dict) -> str:
     failures = [f"core override: {site}" for site in report["overrides"]]
     counts = Counter()
-    for kind, inventory in (("imports", RUNTIME | TOOLING), ("attributes", ATTRIBUTES)):
+    for kind, inventory in (("imports", RUNTIME | TOOLING | INTEGRATION), ("attributes", ATTRIBUTES)):
         remaining = Counter((path, name) for path, names in inventory.items() for name in names)
         for site in report[kind]:
             location, _, name = site.partition(" ")
@@ -74,10 +76,14 @@ def check_surfaces(report: dict) -> str:
                 failures.append(f"unreviewed private {kind}: {site}")
                 continue
             remaining[path, name] -= 1
-            counts["tooling" if path in TOOLING else "runtime"] += 1
+            group = "integration" if path in INTEGRATION else "tooling" if path in TOOLING else "runtime"
+            counts[group] += 1
     if failures:
         raise AssertionError(
             "\n".join(failures)
             + "\nFIX: remove core overrides and use public Hermes APIs. Review new private dependencies against catalog rule 9."
         )
-    return f"Rule 9: no core overrides, private sites: {counts['runtime']} runtime, {counts['tooling']} tooling"
+    return (
+        f"Rule 9: no core overrides, private sites: {counts['runtime']} runtime, "
+        f"{counts['tooling']} tooling, {counts['integration']} integration"
+    )

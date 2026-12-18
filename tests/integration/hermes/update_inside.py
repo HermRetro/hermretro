@@ -11,11 +11,13 @@ import threading
 import time
 from pathlib import Path
 
+CI = Path(__file__).resolve().parents[3] / "tools/ci"
+sys.path.insert(0, str(CI))
 from clean_install_check import environment
 
 
 def inside_command(args, phase: str, out: Path) -> list[str]:
-    script = str(Path(__file__).resolve().with_name("clean_install_check.py"))
+    script = str(CI / "clean_install_check.py")
     if args.hermes_python:
         command = [args.hermes_python, "-I", script]
     else:  # the `hermes` launcher runs only modules in its environment; cProfile is one that runs a script
@@ -45,7 +47,7 @@ def settle_default_plugins(args, tmp: Path, root: Path) -> None:
     if "fatal" in found:
         raise SystemExit(
             found["fatal"] + "\nFIX: Hermes's default plugin install did not end in a clean Hermes home; "
-            "_settle_default_plugins in tools/ci/update_inside.py calls hermes_cli.default_plugins.install_and_record"
+            "_settle_default_plugins in tests/integration/hermes/update_inside.py calls hermes_cli.default_plugins.install_and_record"
         )
 
 

@@ -113,7 +113,9 @@ def work_parent(env, real_root: Path) -> Path:
 
 
 def _sibling(name: str):
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's folder out
+    # Keep the checkout root off sys.path. The target Hermes must load the installed plugin.
+    folder = ROOT / "tests/integration/hermes" if name == "update_inside" else ROOT / "tools/ci"
+    sys.path.insert(0, str(folder))
     return __import__(name)
 
 

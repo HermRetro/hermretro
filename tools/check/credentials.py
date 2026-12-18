@@ -119,7 +119,9 @@ def inspect(root: Path, names: list[str]) -> str:
         if path.name.lower() == "credentials" or path.suffix.lower() == ".env" or STORE.search(name.lower().encode()):
             issues.append(f"{name}: credential file must not ship")
             continue
-        if name.startswith(("tests/", ".github/", ".agents/")) or name in FIXTURES:
+        if name.startswith("tests/") and not name.startswith("tests/integration/"):
+            continue
+        if name.startswith((".github/", ".agents/")) or name in FIXTURES:
             continue
         if path.suffix.lower() == ".md" and not name.startswith(("skills/", "profile/")):
             continue

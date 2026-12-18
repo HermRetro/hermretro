@@ -1,6 +1,6 @@
 """Check tool discovery with Hermes's Python.
 
-    "$HERMES_RUNTIME_PY" -I tools/ci/discovery_check.py
+    "$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_check.py
 
 Two Hermes processes share one throwaway Studio profile. Exercise the real deferred
 tool bridge without a provider, a game, a broker or hardware.
@@ -19,7 +19,7 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 REVIEW = "chromatic_plan_review"
 CHAT = "discovery-plan"
 BRIEF = {
@@ -169,17 +169,7 @@ def main():
                 HERMES_DISABLE_LAZY_INSTALLS="1",
                 HERMRETRO_DISCOVERY_PHASE=phase,
             )
-            command = [
-                sys.executable,
-                "-I",
-                "-m",
-                "unittest",
-                "discover",
-                "-s",
-                str(ROOT / "tools/ci"),
-                "-p",
-                Path(__file__).name,
-            ]
+            command = [sys.executable, "-I", __file__, "--studio"]
             try:
                 subprocess.run(command, env=env, cwd=tmp, stdin=subprocess.DEVNULL, timeout=120, check=True)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
@@ -190,4 +180,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--studio"]:
+        # Run the precise case. A missing or renamed test must fail both CI and local runs.
+        unittest.main(argv=[__file__, "Discovery.test_studio"])
+    else:
+        main()

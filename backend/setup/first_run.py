@@ -14,7 +14,7 @@ from .profile import first_run_profile, profile_publication, studio_profile
 
 
 def _target() -> Path:
-    path = studio_profile.studio_dir()
+    path = studio_profile.studio_dir(inspect_leaf=True)
     return path.parent.resolve() / path.name
 
 

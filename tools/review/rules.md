@@ -61,7 +61,7 @@ applies only where its paths cover the file. Don't report:
   (`fingerprint.release_fingerprint`) and never changes; a new rule gets a new field. `LOADED_FILES` lists exactly the
   files outside `backend/` that the backend reads as it loads, and `engine/package.json`, which released gateways hash.
 - A file a running process loads is moved, renamed or deleted only with the update check passing
-  (`python tools/ci/clean_install_check.py --update-from`); `tools/ci/update_inside.py` `LAYOUTS` gets the new path
+  (`python tools/ci/clean_install_check.py --update-from`); `tests/integration/hermes/update_inside.py` `LAYOUTS` gets the new path
   first and keeps every older one.
 - A front door, or a module it exports whole, lists a name only because another feature uses it, never for a test;
   a name another feature needs is made public where it is defined, not re-exported from elsewhere. `backend/system/`
@@ -131,7 +131,7 @@ applies only where its paths cover the file. Don't report:
   "this guide" instead).
 - A command or rule they describe changes in the same pull request as its code.
 
-## `.github/**`, `tools/ci/**`
+## `.github/**`, `tools/ci/**`, `tests/integration/**`
 
 - A pull request's checks run with its own copy of the workflows: a change here is read for what it lets a
   pull request do, as well as what it checks.

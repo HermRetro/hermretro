@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 ENGINE = re.compile(
-    r"^(backend/|engine/|player/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"
+    r"^(backend/|engine/|player/|tests/integration/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"
     r"|\.github/(workflows|actions)/|profile/)"
 )
 # Each parallel job already checks its IDs against the manifest. Repeat the entire suite when
@@ -89,6 +89,8 @@ def hermes_checks(old: str, new: str) -> str:
             continue
         if name.startswith("page/") and name.endswith("/README.md"):
             continue
+        if name.startswith("tests/integration/"):
+            return "full"
         if name.startswith("tests/") and name.endswith((".py", ".test.mjs")):
             continue
         if name == "desktop/plugin.js":

@@ -104,14 +104,31 @@ def installed_in(root: Path | None = None) -> dict:
     """Where this copy of the plugin is installed: ``{"profile": name, "linked": False}`` for a copy Hermes installed
     into ``<home>/plugins/`` (the profile that updates it), ``{"profile": None, "linked": True}`` for a checkout linked
     in from elsewhere (Hermes does not update those). The studio profile only links that copy, so the path is resolved."""
+    linked = {"profile": None, "linked": True}
     root = (root or paths.PLUGIN_ROOT).resolve()
     if root.parent.name != "plugins":
-        return {"profile": None, "linked": True}
-    return {"profile": profile_name(root.parent.parent), "linked": False}
+        return linked
+    base = hermes_api.default_hermes_root()
+    if base is None or not base.is_absolute():
+        return linked
+    home = root.parent.parent
+    if home == base.resolve():
+        return {"profile": "default", "linked": False}
+    # The shared profiles directory can itself be relocated. A bare plugins/ folder in
+    # an unrelated checkout must never authorize an update or a reset in another home.
+    if home.parent != (base / "profiles").resolve() or home.name == "default":
+        return linked
+    try:
+        candidate = hermes_api.profile_dir(home.name)
+    except (ImportError, ValueError):
+        return linked
+    if candidate.resolve() != home or hermes_api.profile_is_deleted(candidate):
+        return linked
+    return {"profile": home.name, "linked": False}
 
 
-def studio_dir() -> Path:
-    return hermes_api.profile_dir(STUDIO_PROFILE)
+def studio_dir(*, inspect_leaf: bool = False) -> Path:
+    return hermes_api.profile_dir(STUDIO_PROFILE, inspect_leaf=inspect_leaf)
 
 
 def _exists(target: Path) -> bool:
@@ -171,7 +188,7 @@ def describe(home: Path, target: Path | None = None) -> dict:
                 "ours": True,
             },
         }
-    target = target or studio_dir()
+    target = target or studio_dir(inspect_leaf=True)
     exists = _exists(target)
     deleted = exists and hermes_api.profile_is_deleted(target)
     resumable = deleted and _can_resume(target)
@@ -186,7 +203,8 @@ def describe(home: Path, target: Path | None = None) -> dict:
             "ours": ours,
             # Someone else's profile has the name: finishing it would be refused (NAME_TAKEN), so the page says so
             # before it downloads anything.
-            "conflict": exists and not resumable and (deleted or (not ours and not _has_plugin(target))),
+            "conflict": target.is_symlink()
+            or (exists and not resumable and (deleted or (not ours and not _has_plugin(target)))),
         },
     }
 
@@ -272,7 +290,9 @@ def finish(home: Path, **options) -> dict:
 def _finish(home: Path, *, target: Path | None = None, run=run_hermes, create: bool = False) -> dict:
     if profile_name(home) == STUDIO_PROFILE:
         return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
-    target = target or studio_dir()
+    target = target or studio_dir(inspect_leaf=True)
+    if target.is_symlink():
+        raise _name_taken()
     if create:
         target.parent.mkdir(parents=True, exist_ok=True)
     elif not target.parent.is_dir():

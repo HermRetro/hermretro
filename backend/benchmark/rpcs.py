@@ -88,13 +88,16 @@ class _Gateway:
 
     @staticmethod
     def _home():
-        return hermes_api.profile_dir(profiles.STUDIO_PROFILE)
+        try:
+            home = hermes_api.profile_dir(profiles.STUDIO_PROFILE)
+            if not home.is_dir() or hermes_api.profile_is_deleted(home):
+                raise driver.GatewayError("The studio profile is unavailable.")
+            return home
+        except (ImportError, ValueError, OSError) as error:
+            raise driver.GatewayError("Hermes profile lookup is unavailable.") from error
 
     def _call(self, function, *args, **kwargs):
-        try:
-            home = self._home()
-        except ImportError as error:
-            raise driver.GatewayError("Hermes profile lookup is unavailable.") from error
+        home = self._home()
         try:
             return function(home, *args, **kwargs)
         except hermes_api.GatewayRefused as error:
@@ -126,15 +129,21 @@ class _Gateway:
         return self._call(finite_chat.cancel_chat, session, admission)
 
     def usage(self, session: str) -> dict | None:
-        return hermes_api.chat_usage(self._home(), session)
+        try:
+            return hermes_api.chat_usage(self._home(), session)
+        except driver.GatewayError:
+            return None
 
     def footprints(self, sessions: list[str]) -> dict | None:
-        return hermes_api.chat_footprints(self._home(), sessions)
+        try:
+            return hermes_api.chat_footprints(self._home(), sessions)
+        except driver.GatewayError:
+            return None
 
     def delete_chat(self, session: str) -> bool:
         try:
             hermes_api.delete_chat(self._home(), session)
-        except hermes_api.ChatDeleteError as error:
+        except (driver.GatewayError, hermes_api.ChatDeleteError) as error:
             logger.warning("benchmark: Hermes did not delete a chat: %s", error)
             return False
         return True

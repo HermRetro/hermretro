@@ -38,7 +38,7 @@ if (expected) assert.equal(probe.sha, expected, 'Desktop reviewed a different re
 if (source.startsWith('file:')) assert.equal(probe.sha, head(fileURLToPath(source)))
 console.log('Reviewed both components at', source, probe.sha)
 
-const install = fileURLToPath(new URL('desktop_agent.py', import.meta.url))
+const install = fileURLToPath(new URL('../../tests/integration/hermes/desktop_agent.py', import.meta.url))
 execFileSync(python, ['-I', install, source, probe.sha], { stdio: ['ignore', 'inherit', 'inherit'], timeout: 480_000 })
 const agent = path.join(home, 'plugins', 'hermretro')
 assert.equal(head(agent), probe.sha)

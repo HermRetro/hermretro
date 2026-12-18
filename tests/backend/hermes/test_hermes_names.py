@@ -56,6 +56,10 @@ class HermesNames(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"hermes_cli.config": None}):
             self.assertIsNone(api.default_soul())
 
+    def test_a_missing_discovery_notification_leaves_periodic_discovery_available(self):
+        with mock.patch.dict(sys.modules, {"hermes_cli.gateway_multiplex_served": None}):
+            api.notify_profile_created(types.SimpleNamespace(name="hermretro"))
+
     def test_a_missing_name_in_the_plain_list_is_reported(self):
         names = (("hermes_yaml", "safe_load"), ("hermes_yaml", "gone"))
         module = types.SimpleNamespace(safe_load=print)
