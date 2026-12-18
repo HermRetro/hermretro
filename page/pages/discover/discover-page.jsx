@@ -29,6 +29,7 @@ export function DiscoverPage({ shell }) {
   const [sort, setSort] = useState('title')
   const [limit, setLimit] = useState(BATCH)
   const [selected, select] = useState(null)
+  const [manualError, setManualError] = useState(null)
   const previous = useRef(null)
   const grid = useRef(null)
   const genres = [...new Set([...games.map(game => game.genre), genre].filter(Boolean))].sort()
@@ -36,12 +37,22 @@ export function DiscoverPage({ shell }) {
   const chosen = games.find(game => game.id === selected)
   useLayoutEffect(() => {
     if (chosen || !previous.current) return
+    const index = found.findIndex(game => game.id === previous.current)
+    if (index >= limit) {
+      setLimit(Math.ceil((index + 1) / BATCH) * BATCH)
+      return
+    }
     const buttons = [...(grid.current?.querySelectorAll('button') || [])]
     const button = buttons.find(item => item.dataset.game === previous.current)
     button?.focus()
     button?.scrollIntoView?.({ block: 'nearest' })
     previous.current = null
-  }, [chosen, limit])
+  }, [chosen, limit, found])
+
+  async function refresh() {
+    const answer = await catalogue.refetch({ cancelRefetch: false })
+    setManualError(answer.error)
+  }
 
   function open(game) {
     previous.current = game.id
@@ -64,7 +75,7 @@ export function DiscoverPage({ shell }) {
     {chosen ? <GameDetail key={chosen.commit} game={chosen} shell={shell} jobs={jobs} back={() => select(null)}/> :
       <>
         <PageHead title="Discover">
-          <Button size="sm" variant="outline" disabled={catalogue.isFetching} onClick={() => void catalogue.refetch()}>
+          <Button size="sm" variant="outline" disabled={catalogue.isFetching} onClick={() => void refresh()}>
             <Codicon name="refresh" size={14}/>Refresh
           </Button>
         </PageHead>
@@ -81,8 +92,9 @@ export function DiscoverPage({ shell }) {
             <option value="creator">Creator</option><option value="genre">Genre</option>
           </select>
         </div>
-        {catalogue.isError && !catalogue.data ? <p role="alert" className="cs-error">{catalogue.error?.message || 'Could not load Discover.'}</p> :
-          catalogue.isPending ? <Working quiet>Loading games…</Working> :
+        {catalogue.isError && (!catalogue.data || manualError === catalogue.error) ?
+          <p role="alert" className="cs-error">{catalogue.error?.message || 'Could not load Discover.'}</p> : null}
+        {catalogue.isError && !catalogue.data ? null : catalogue.isPending ? <Working quiet>Loading games…</Working> :
           !found.length ? <p role="status">{games.length ? 'No matching games' : 'No games yet'}</p> :
           <div ref={grid} className="cs-dis-grid">
             {found.slice(0, limit).map(game => <Cover key={game.id} game={game} viaProfile={viaProfile} open={open}/>)}

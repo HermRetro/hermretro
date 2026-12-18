@@ -113,11 +113,11 @@ export function Elapsed({ since }) {
 // check from completion so a slow connection never builds up a queue of requests.
 export function useVisibleRefresh(active, every, refresh) {
   const latest = useRef(refresh)
+  const reading = useRef(false)
   latest.current = refresh
   useEffect(() => {
     if (!active) return
     let disposed = false
-    let reading = false
     let timer
     function schedule() {
       clearTimeout(timer)
@@ -125,12 +125,16 @@ export function useVisibleRefresh(active, every, refresh) {
     }
     async function check() {
       clearTimeout(timer)
-      if (disposed || reading || document.visibilityState === 'hidden') return
-      reading = true
+      if (disposed || document.visibilityState === 'hidden') return
+      if (reading.current) {
+        schedule()
+        return
+      }
+      reading.current = true
       try {
         await latest.current()
       } finally {
-        reading = false
+        reading.current = false
         schedule()
       }
     }
