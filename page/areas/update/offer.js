@@ -30,22 +30,46 @@ export function sameOffer(a, b) {
   return a && b && a.source === b.source && a.revision === b.revision && a.latest === b.latest
 }
 
-// A lost reply is not proof of installation. A confirmed partial install resumes only its reload.
+const sourceOf = row => row.catalog_name ? 'catalog/' + row.catalog_name : 'git'
+
+// Git targets may be versions. Only compare a revision to a SHA when it actually identifies a commit.
+export function activationTarget(offer, installed, expected) {
+  const revision = offer?.revision
+  return { source: offer?.source, revision, sha: installed || (stable(revision) ? null : revision), expected: expected ?? offer?.latest }
+}
+
+export function differentInstall(marker, row) {
+  const version = stable(row.version)
+  return (marker.source && sourceOf(row) !== marker.source) ||
+    (marker.sha && row.installed_sha && marker.sha !== row.installed_sha) ||
+    (marker.revision && !stable(marker.revision) && marker.sha && marker.revision !== marker.sha) ||
+    (marker.expected && version && marker.expected !== version && version !== stable(marker.from))
+}
+
+// A source change alone cannot establish which copy was installed.
+export function replacementFor(marker, row) {
+  const version = stable(row.version)
+  if (!row.installed_sha && !isNewer(version, marker.from)) return null
+  return { external: true, replaced: true, source: sourceOf(row), expected: version,
+    sha: row.installed_sha, root: marker.root, from: marker.from, at: Date.now() }
+}
+
 export async function checkOffer(install, version, expected, pending) {
   const row = await readPlugin(install)
   if (!row) throw new Error('Hermes could not confirm the installed plugin.')
   const offer = offerFor(row, version)
   if (pending) {
-    const revision = pending.sha ?? pending.offer?.revision
-    const source = row.catalog_name ? 'catalog/' + row.catalog_name : 'git'
-    if ((pending.offer?.source && pending.offer.source !== source) || (row.pinned_sha && !row.catalog_name) ||
-      (revision && row.installed_sha && revision !== row.installed_sha)) {
-      throw new Error('The HermRetro installation changed. Check Hermes Market before continuing.')
+    const target = activationTarget(pending.offer, pending.sha, pending.expected)
+    const revision = target.sha
+    const newer = isNewer(row.version, pending.from ?? version)
+    if (differentInstall({ ...target, from: pending.from }, row) || (row.pinned_sha && !row.catalog_name)) return { changed: row }
+    if (pending.confirmed || (revision && row.installed_sha === revision) ||
+      (!revision && newer) || (newer && !row.installed_sha && !row.catalog_name && !offer)) {
+      // An unacknowledged manual install with no SHA proves only the new version, never the requested commit.
+      const external = !pending.confirmed && !row.installed_sha && newer
+      return { reload: true, restart: pending.restart, external: external ? stable(row.version) : null }
     }
-    if (pending.confirmed || (row.installed_sha && row.installed_sha === revision) ||
-      (!revision && isNewer(row.version, pending.from ?? version))) {
-      return { reload: true, restart: pending.restart }
-    }
+    if (offer && pending.offer && !sameOffer(offer, pending.offer)) return { changed: row }
     // Older pages saved neither source nor version. Without evidence of a newer installed
     // copy, retire that request and let the user review any live offer from scratch.
     if (!pending.offer && !pending.from) return { changed: row }

@@ -97,7 +97,12 @@ function content(update, close) {
           'b'
         ),
         jsx(WaitLine, { text: update.blocked }, 'w'),
-        jsx(UpdateFoot, { children: [plugins, jsx(Fill, {}, 'fill'), jsx(Button, { disabled: !update.canFinish || Boolean(update.blocked), onClick: update.finish, size: 'sm', variant: 'default', children: 'Finish update' }, 'finish')] }, 'f')
+        jsx(UpdateFoot, { children: [
+          plugins,
+          jsx(Fill, {}, 'fill'),
+          update.uncertain && jsx(Button, { disabled: !update.canFinish, onClick: update.discard, size: 'sm', variant: 'ghost', children: 'Dismiss request' }, 'discard'),
+          jsx(Button, { disabled: !update.canFinish || Boolean(update.blocked), onClick: update.finish, size: 'sm', variant: 'default', children: 'Finish update' }, 'finish')
+        ] }, 'f')
       ]
     case 'restart': {
       const desktop = update.restartFor === 'app'

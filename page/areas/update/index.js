@@ -1,4 +1,4 @@
-export { saveActivation } from './notices.js'
+export { pendingKey, saveActivation } from './notices.js'
 export { UpdateChip } from './chip.js'
 export { busyChats, busySentence, requestOn, runReload, runUpdate, UPDATE_MARKER, UPDATE_PENDING } from './flow.js'
 export { isUpdating, setUpdating, UPDATING_MESSAGE, useUpdating } from './lock.js'

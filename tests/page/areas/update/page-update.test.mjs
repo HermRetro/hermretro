@@ -6,6 +6,7 @@ import { localStudioRoute } from '../../update-route-fixture.mjs'
 
 const banner = readFileSync(new URL('../../../../desktop/plugin.js', import.meta.url), 'utf8')
 const build = [banner.match(/build: esbuild (.+)/)[1], banner.match(/sources: sha256 (.+)/)[1]].join(':')
+const progress = 'updatePending["local","default"]'
 const receipt = 'update["local","default"]'
 
 function activation(scenario) {
@@ -112,6 +113,41 @@ await runScenarios([
       })
       scenario['plugin-update'] = check_({ update_available: true, update_target: 'abc123' })
 
+      const newerSha = 'b'.repeat(40)
+      scenario['plugin-update'] = check_({ version: '1.2.3', installed_sha: newerSha })
+      await fresh({ [receipt]: { at: 1, from: '1.2.3', revision: sha, sha, source: 'git' } })
+      check('a conflicting Git SHA retires the old request without claiming credit for the same version', () => {
+        assert.equal(scenario.storage[receipt], null); assert.ok(!scrim()); assert.ok(!chip()); assert.deepEqual(calls, [])
+      })
+      scenario['plugin-update'] = check_({ version: '1.2.3', catalog_name: 'hermretro', installed_sha: newerSha })
+      const superseded = { at: 1, from: '1.2.1', sha, expected: '1.2.2', source: 'catalog/hermretro', deferred: true }
+      scenario.desktopBuild = 'old'
+      await fresh({ [receipt]: superseded })
+      check('Market replacing a deferred catalog version verifies the new pin separately', () => {
+        assert.equal(chip().textContent, 'Finish update')
+        assert.equal(scenario.storage[receipt].sha, newerSha)
+        assert.equal(scenario.storage[receipt].expected, '1.2.3')
+        assert.ok(scenario.storage[receipt].external); assert.deepEqual(calls, [])
+      })
+      scenario.desktopBuild = build
+      await fresh({ ...scenario.storage })
+      check('the independently verified catalog release can announce its own changes', () => {
+        assert.equal(scenario.storage[receipt], null); assert.match(popover(), /What’s.*new/); assert.deepEqual(calls, [])
+      })
+      scenario['plugin-update'] = check_({ update_available: true, update_target: sha })
+      scenario.releases = answered({ ok: true, releases: [{ version: '1.2.4', sha, notes: [] }] })
+      updateAnswer = () => ({ ok: true, sha: newerSha })
+      await fresh()
+      await click('Update', scrim()); await settle(40)
+      check('the selected Git commit and release survive a different SHA in the Hermes reply', () => {
+        assert.equal(chip().textContent, 'Finish update')
+        assert.equal(scenario.storage[receipt].revision, sha)
+        assert.equal(scenario.storage[receipt].sha, newerSha)
+        assert.equal(scenario.storage[receipt].expected, '1.2.4')
+      })
+      scenario.releases = undefined
+      updateAnswer = () => ({ ok: true, gateway_reloaded: true })
+
       // The page has not adopted the hermretro profile (the app is on another profile that answers): the profile is
       // still found among the app's routes and reloaded there.
       const elsewhere = { ...base(), profile: { name: 'default', is_studio: false, studio: { name: 'hermretro', exists: true, installed: false, ours: false } } }
@@ -192,10 +228,10 @@ await runScenarios([
         assert.equal(scenario.calls.filter(c => c[0] === 'restartGateway').length, 2)
       })
       await act(async () => { root.render(null) })
-      scenario.storage.update = { restart: true, process: 9, from: '1.2.2', at: Date.now(), profile: 'hermretro', connectionId: 'local' }
+      scenario.storage.update = { restart: true, from: '1.2.2', at: Date.now(), profile: 'hermretro', connectionId: 'local' }
       scenario.status = answered(base({ restart_needed: false, plugin: { version: '1.2.3', installed_in: { profile: 'hermretro' } } }))
       await render()
-      check('an updated studio that owns the install confirms its own restart', () => {
+      check('a legacy receipt with no PID accepts a newer healthy studio after restart', () => {
         assert.equal(chip().textContent, 'Updated')
         assert.match(popover(), /You’re on 1\.2\.3/)
       })
@@ -218,9 +254,18 @@ await runScenarios([
       assert.ok(!scrim())
       await openChip(); await click('Later', scrim())
       scenario.desktopBuild = build
-      await fresh({ [receipt]: savedActivation })
-      assert.equal(chip().textContent, 'Updated')
-      assert.equal(scenario.storage[receipt], null)
+      await fresh({ ...scenario.storage })
+      check('Later survives a Desktop reload and leaves completion on the chip', () => {
+        assert.equal(chip().textContent, 'Updated'); assert.ok(!scrim())
+        assert.equal(scenario.storage[receipt], null)
+      })
+      await openChip()
+      check('the chip can reopen a deferred completion', () => assert.match(popover(), /Ready to use/))
+
+      await click('Done', scrim())
+      await fresh({ ...scenario.storage })
+      check('the same stale offer cannot reopen after deferred completion', () => assert.ok(!scrim()))
+      scenario['plugin-update'] = check_({ update_available: true, update_target: 'abc123' })
 
       // The security check wants a yes first: shown with Hermes's findings (the retry scenario is below).
       updateAnswer = () => ({ ok: false, scan_blocked: true, scan_verdict: 'caution', scan_findings: [{ severity: 'high', file: 'x.yml', line: 3, description: 'something' }] })
@@ -640,11 +685,15 @@ await runScenarios([
 
       // The app on the profile hermretro was installed into, the hermretro profile reached through its route: the
       // settings refresh goes to the install profile, the build checks and the switch off and on to the hermretro profile.
-      const elsewhere = { ...stale().data, profile: { name: 'default', is_studio: false, studio: { name: 'hermretro', exists: true, installed: false, ours: false } } }
+      const elsewhere = { ...stale().data, plugin: { ...stale().data.plugin, root: '/plugins/hermretro' }, profile: { name: 'default', is_studio: false, studio: { name: 'hermretro', exists: true, installed: false, ours: false } } }
       const routed = []
       scenario.ambient = elsewhere
       scenario.routes = [{ profile: 'default', connectionId: 'local' }, { profile: 'hermretro', connectionId: 'local' }]
       scenario.requestProfileHook = (route, method, params) => {
+        if (method === 'plugin.hermretro.status' && params.activation_only) {
+          routed.push(route.profile + ':activation')
+          return { ...elsewhere, ok: true, restart_needed: false, desktop_build: build, process: 21 }
+        }
         routed.push(`${route.profile}:${method === 'plugins.manage' ? `toggle:${params.enable}` : method}`)
         return method === 'session.active_list' ? { sessions: [] } : { ok: true, gateway_reloaded: true, restart_required: false }
       }
@@ -654,7 +703,12 @@ await runScenarios([
       await render(); await settle(40)
       check('each step goes to its profile', () => {
         assert.deepEqual(log, [])
-        assert.deepEqual(routed.filter(item => !item.endsWith('hermretro.status')), ['hermretro:session.active_list', 'hermretro:session.active_list', 'default:plugin.hermretro.studio_profile', 'hermretro:session.active_list', 'hermretro:toggle:false', 'hermretro:toggle:true'])
+        assert.deepEqual(routed, [
+          'default:activation', 'hermretro:activation', 'hermretro:session.active_list', 'hermretro:session.active_list',
+          'default:plugin.hermretro.studio_profile', 'hermretro:session.active_list', 'hermretro:toggle:false', 'hermretro:toggle:true',
+          'default:activation', 'hermretro:activation'
+        ])
+        assert.equal(chip(), 'Updated')
       })
     }
   },
@@ -777,17 +831,17 @@ await runScenarios([
       check('an update that installed but could not finish says so, never "nothing was changed"', () => {
         assert.equal(chip().textContent, 'Finish update')
         assert.match(popover(), /The new version is installed, but hermretro could not be switched back on in the hermretro profile/)
-        assert.ok(!/Nothing was changed/.test(popover())); assert.ok(scenario.storage.updatePending)
+        assert.ok(!/Nothing was changed/.test(popover())); assert.ok(scenario.storage[progress])
       })
       // The page is reopened: Hermes no longer offers an update (it is installed), the half-done one is still shown.
-      await fresh({ updatePending: scenario.storage.updatePending }, undefined)
+      await fresh({ [progress]: scenario.storage[progress] }, undefined)
       check('a reopened page still shows the unfinished update', () => { assert.equal(chip()?.textContent, 'Finish update') })
       updateAnswer = () => ({ ok: true, unchanged: true })
       toggleOn = () => ({ ok: true, gateway_reloaded: true })
       await openChip(); await click('Finish update', scrim()); await settle(40)
       check('Finish update runs the remaining steps without a second install', () => {
         assert.deepEqual(log, ['busy', 'busy', 'finish', 'busy', 'toggle:false', 'toggle:true'])
-        assert.equal(chip().textContent, 'Updated'); assert.equal(scenario.storage.updatePending, null)
+        assert.equal(chip().textContent, 'Updated'); assert.equal(scenario.storage[progress], null)
       })
 
       // The profile settings step fails, by an error or by its answer: installed, not finished; Finish update redoes it.
@@ -798,7 +852,7 @@ await runScenarios([
         await openChip(); await click('Update', scrim()); await settle(40)
         check(`a profile settings step that fails with ${form} leaves the update unfinished and reloads nothing`, () => {
           assert.equal(chip().textContent, 'Finish update'); assert.match(popover(), /the hermretro profile's settings were not updated/)
-          assert.ok(!log.includes('toggle:false')); assert.ok(scenario.storage.updatePending)
+          assert.ok(!log.includes('toggle:false')); assert.ok(scenario.storage[progress])
         })
       }
       scenario.byMethod['plugin.hermretro.studio_profile'] = () => { log.push('finish'); return { ok: true } }
@@ -817,7 +871,7 @@ await runScenarios([
       await openChip(); await click('Update', scrim()); await settle(40)
       check('a lost answer from Hermes leaves the update unfinished, never "nothing was changed"', () => {
         assert.equal(chip().textContent, 'Finish update'); assert.match(popover(), /Hermes's answer was lost \(request timed out\)/)
-        assert.ok(scenario.storage.updatePending); assert.ok(!/Nothing was changed|new version is installed/.test(popover()))
+        assert.ok(scenario.storage[progress]); assert.ok(!/Nothing was changed|new version is installed/.test(popover()))
       })
       updateAnswer = () => ({ ok: true, unchanged: true })
       log.length = 0
@@ -827,12 +881,31 @@ await runScenarios([
         assert.deepEqual(log, [])
         assert.equal(chip().textContent, 'Finish update')
       })
+      const uncertain = scenario.storage[progress]
+      await click('Dismiss request', scrim()); await settle(40)
+      check('discarding an inconclusive request allows fresh review without replaying installation', () => {
+        assert.equal(scenario.storage[progress], null); assert.ok(inDialog('Update')); assert.deepEqual(log, [])
+      })
+      await fresh({ [progress]: uncertain }, false)
+      scenario['plugin-update'].data.row.version = '1.2.4'
+      scenario.status.data.plugin.version = '1.2.4'
+      await render(); await openChip(); await click('Finish update', scrim()); await settle(40)
+      check('a newer manual installation clears a lost Git reply without another install', () => {
+        assert.equal(scenario.storage[progress], null); assert.equal(updates.length, 0)
+        assert.equal(chip().textContent, 'Updated'); assert.match(popover(), /What’s.*new/)
+      })
+      const remote = { ...uncertain, connectionId: 'remote' }
+      await fresh({ updatePending: remote })
+      await click('Update', scrim()); await settle(40)
+      check('an unrelated legacy request survives a local update and does not block it', () => {
+        assert.equal(updates.length, 1); assert.deepEqual(scenario.storage.updatePending, remote)
+      })
       // A Hermes refusal (with a code) changed nothing: a plain failure that forgets the marker.
       updateAnswer = () => { throw Object.assign(new Error('Plugin is being updated by another process'), { code: 4021 }) }
       await fresh()
       await openChip(); await click('Update', scrim()); await settle(40)
       check('a refusal from Hermes is a plain failure and leaves nothing pending', () => {
-        assert.equal(chip().textContent, 'Update failed'); assert.equal(scenario.storage.updatePending, null)
+        assert.equal(chip().textContent, 'Update failed'); assert.equal(scenario.storage[progress], null)
       })
       // The app cannot list its profiles while the status says the hermretro profile exists: not read as "no profile".
       updateAnswer = () => ({ ok: true, unchanged: false, gateway_reloaded: true })

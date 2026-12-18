@@ -5,11 +5,17 @@ import { UPDATE_MARKER, UPDATE_PENDING } from './flow.js'
 import { isNewer, stable } from './versions.js'
 import { PAGE_BUILD, verifyActivation } from './activation.js'
 
-export function belongs(marker, scope) {
+function belongs(marker, scope) {
   return !marker?.profile || (marker.profile === scope.profile && marker.connectionId === scope.connectionId)
 }
 
 const scopeKey = scope => JSON.stringify([scope.connectionId, scope.profile])
+
+// Keep a previous install's in-flight request on its original key until it is resolved.
+export function pendingKey(ctx, scope) {
+  const legacy = stored(ctx, UPDATE_PENDING)
+  return legacy && belongs(legacy, scope) ? UPDATE_PENDING : UPDATE_PENDING + scopeKey(scope)
+}
 
 export function saveActivation(ctx, scope, marker) {
   return remember(ctx, UPDATE_MARKER + scopeKey(scope), marker ? { ...marker, ...scope } : null)
@@ -49,7 +55,7 @@ export function useNotices({ ctx, scope, studioExists, status, version, stale, s
     if (!first && !idle) return
     if (first) {
       setManual(null)
-      const pending = stored(ctx, UPDATE_PENDING)
+      const pending = stored(ctx, pendingKey(ctx, scope))
       if (pending && belongs(pending, scope)) {
         setState({ phase: 'partial', step: 0, error: pending.error ?? null })
         return
@@ -78,6 +84,11 @@ export function useNotices({ ctx, scope, studioExists, status, version, stale, s
       if (!active || owner !== routingVisit()) return
       const current = stored(ctx, UPDATE_MARKER + key)
       if (current && current.at !== marker.at) return
+      if (result.replacement && !state.followed && saveActivation(ctx, scope, result.replacement)) {
+        setState({ phase: 'verify', step: 2, marker: result.replacement, followed: true })
+        return
+      }
+      if (result.replacement) result = { restartFor: 'manager' }
       const common = { step: 2, from: marker.from, external: marker.external }
       if (!result.version) {
         const next = { ...marker, restart: result.restartFor === 'hermes' || marker.restart }
@@ -90,12 +101,23 @@ export function useNotices({ ctx, scope, studioExists, status, version, stale, s
         setState({ ...common, phase: 'restart', restartFor: 'manager', marker })
         return
       }
-      setState({ ...common, phase: 'done', activated: result.version })
-      setManual(key)
+      if (marker.replaced && !isNewer(result.version, marker.from)) {
+        setState({ phase: 'idle', step: 0 })
+        setManual(null)
+        return
+      }
+      setState({ ...common, phase: 'done', activated: result.version, revision: marker.revision ?? marker.sha })
+      if (!marker.deferred && !current?.deferred) setManual(key)
     }
     void verifyActivation(scope, marker, studioExists).then(finish, () => finish({ restartFor: 'manager' }))
     return () => { active = false }
   }, [key, state.phase, state.marker, initializedHere])
+
+  // A deferred completion stays on the chip until a different update is available.
+  useEffect(() => {
+    if (state.phase === 'done' && !open && offer && offer.revision !== state.revision &&
+        (!latest || isNewer(latest, state.activated))) setState({ phase: 'idle', step: 0 })
+  }, [state.phase, open, offer?.revision, latest])
 
   const later = () => {
     if (offer) {
@@ -113,6 +135,14 @@ export function useNotices({ ctx, scope, studioExists, status, version, stale, s
       if (value) setManual(idle ? notice : key)
       else if (idle) later()
       else {
+        if (state.phase === 'restart' && initializedHere) {
+          const marker = { ...state.marker, deferred: true }
+          if (stored(ctx, UPDATE_MARKER + key)?.at === marker.at) {
+            saveActivation(ctx, scope, marker)
+            remember(ctx, 'updateLater' + key, { target: marker.revision ?? marker.sha, version: marker.expected })
+            setState({ ...state, marker })
+          }
+        }
         setManual(null)
         if (state.phase === 'done') setState({ phase: 'idle', step: 0 })
       }

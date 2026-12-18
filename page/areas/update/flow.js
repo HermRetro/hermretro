@@ -3,7 +3,7 @@
 import { host } from '#sdk'
 import { ID, STUDIO_PROFILE } from '#core/ids.js'
 import { requestRoute, routeProfile, routingVisit, studioTarget } from '#core/routing.js'
-import { checkOffer } from './offer.js'
+import { activationTarget, checkOffer } from './offer.js'
 import { RPC_STATUS, RPC_STUDIO_PROFILE } from '#core/rpc.js'
 
 export const UPDATE_STEPS = ['Downloading and checking the new version', 'Loading it into the hermretro profile', 'Checking activation']
@@ -203,12 +203,14 @@ export async function loadIntoStudio({ install, studio, busy, confirmInstallIdle
 // The studio may own a different installation. Never toggle it to activate this one.
 export async function checkInstallation(install, studio, root) {
   const targets = studio && studio.profile !== install.profile ? [install, studio] : [install]
-  await Promise.all(targets.map(async target => {
+  const processes = await Promise.all(targets.map(async target => {
     const status = await requestOn(target, RPC_STATUS, { sync: false, activation_only: true }, 15_000)
     if (!status?.ok || status.plugin?.root !== root || status.plugin.installed_in?.profile !== install.profile) {
       throw new Error('Check the HermRetro installation for each profile in Hermes Market.')
     }
+    return [target.profile, status.process]
   }))
+  return Object.fromEntries(processes)
 }
 
 export async function runUpdate({
@@ -217,6 +219,7 @@ export async function runUpdate({
   options = {},
   version,
   expected,
+  latest,
   root,
   owner,
   pending,
@@ -231,11 +234,13 @@ export async function runUpdate({
   checkTries = 5
 }) {
   let checked
+  let processes = pending?.processes
   try {
     if (pending?.root && pending.root !== root) throw new Error('The HermRetro installation changed.')
     checked = await checkOffer(install, version, expected, pending)
     if (root && !checked.changed && (checked.offer || checked.reload)) {
-      await checkInstallation(install, studio, root)
+      const current = await checkInstallation(install, studio, root)
+      processes ??= current
     }
   } catch (error) {
     return { kind: pending ? 'partial' : 'failed', error: String(error.message ?? error) }
@@ -273,7 +278,7 @@ export async function runUpdate({
   if (checked.reload) {
     result = { ok: true, restart_required: checked.restart }
   } else {
-    if (mark({ root, offer: checked.offer, from: version }) === false) return { kind: 'failed', error: 'Could not save update progress.' }
+    if (mark({ root, processes, offer: checked.offer, expected: latest, from: version }) === false) return { kind: 'failed', error: 'Could not save update progress.' }
 
     const refuse = outcome => {
       if (!pending) {
@@ -322,14 +327,11 @@ export async function runUpdate({
       return refuse({ kind: 'failed', error: result?.error ?? 'The update did not finish.' })
     }
 
-    if (result.unchanged && pending) {
-      return { kind: 'partial', error: 'Hermes could not confirm the earlier installation.' }
-    }
     if (result.unchanged) {
       return refuse({ kind: 'current' })
     }
 
-    if (mark({ root, offer: checked.offer, from: version, confirmed: true, restart: activationProblem(result), sha: result.sha }) === false) {
+    if (mark({ root, processes, offer: checked.offer, expected: latest, from: version, confirmed: true, restart: activationProblem(result), sha: result.sha }) === false) {
       return { kind: 'partial', error: 'Could not save update progress.' }
     }
   }
@@ -353,8 +355,9 @@ export async function runUpdate({
   onStep(2)
   const offer = checked.offer ?? pending?.offer
   const restart = gateways.length > 0
-  remember({ result: 'updated', restart, gateways, at: Date.now(),
-    sha: result.sha ?? pending?.sha ?? offer?.revision, expected: offer?.latest, source: offer?.source })
+  const target = checked.external ? { external: true, expected: checked.external }
+    : activationTarget(offer, result.sha ?? pending?.sha, pending ? pending.expected : latest)
+  remember({ result: 'updated', restart, gateways, processes, at: Date.now(), ...target })
 
   return { kind: 'updated', restart }
 }

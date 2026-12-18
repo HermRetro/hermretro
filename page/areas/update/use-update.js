@@ -1,4 +1,4 @@
-import { belongs, saveActivation, useNotices } from './notices.js'
+import { pendingKey, saveActivation, useNotices } from './notices.js'
 import { offerFor, readPlugin, sameOffer } from './offer.js'
 import { host, useEffect, useQuery, useQueryClient, useRef, useState } from '#sdk'
 import { remember, stored } from '#shared/storage.js'
@@ -7,7 +7,7 @@ import { callBackend } from '#core/backend.js'
 import { ID, PLUGINS_HREF, STUDIO_PROFILE } from '#core/ids.js'
 import { RPC_RELEASES } from '#core/rpc.js'
 import { routingVisit } from '#core/routing.js'
-import { busyChats, busySentence, checkInstallation, installTarget, runReload, runUpdate, studioReloadTarget, UPDATE_PENDING } from './flow.js'
+import { busyChats, busySentence, checkInstallation, installTarget, runReload, runUpdate, studioReloadTarget } from './flow.js'
 import { canRestart, restartHere } from './activation.js'
 import { setUpdating } from './lock.js'
 import { isNewer, releasesBetween, stable } from './versions.js'
@@ -36,6 +36,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   const version = status.data?.plugin?.version ?? null
   const owner = routingVisit()
   const scope = { connectionId: owner.connectionId ?? 'local', profile }
+  const progress = pendingKey(ctx, scope)
   const offerKey = [ID, 'plugin-update', profile, scope.connectionId]
   const check = useQuery({
     queryKey: offerKey,
@@ -102,9 +103,9 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   const blockedFor = verb => (installing ? installingSentence(verb) : installError || (chats.length ? busySentence(chats, verb) : null))
   const blocked = blockedFor('update')
 
-  const start = async (attempt = { options: {}, offer, owner, profile }) => {
+  const start = async (attempt = { options: {}, offer, latest, owner, profile }) => {
     if (busy.current || !target) return
-    const pending = stored(ctx, UPDATE_PENDING)
+    const pending = stored(ctx, progress)
     const resume = Boolean(pending)
     const { options } = attempt
     if (attempt.owner !== routingVisit() || attempt.profile !== profile || (!resume && !sameOffer(attempt.offer, offer))) {
@@ -113,11 +114,6 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
       return
     }
     show()
-    if (!belongs(pending, scope)) {
-      setState({ phase: 'failed', step: 0, error: 'Another Hermes installation has an unfinished update.' })
-      return
-    }
-
     if (blocked) {
       // A build or the toolchain install finishes by itself: the update waits for it. An install error does not.
       if (!installError) {
@@ -148,6 +144,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
         studio,
         options,
         expected: attempt.offer,
+        latest: attempt.latest,
         root: status.data?.plugin?.root,
         owner,
         pending,
@@ -156,11 +153,11 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
         confirmInstallIdle,
         onStep: step => setState(current => ({ ...current, step })),
         onWaiting: waiting => setState(current => ({ ...current, waiting })),
-        mark: data => remember(ctx, UPDATE_PENDING, { ...scope, ...data, at: Date.now() }),
-        refused: () => remember(ctx, UPDATE_PENDING, null),
+        mark: data => remember(ctx, progress, { ...scope, ...data, at: Date.now() }),
+        refused: () => remember(ctx, progress, null),
         remember: result => {
           marker = { ...result, from: pending?.from ?? version, root: status.data?.plugin?.root }
-          if (saveActivation(ctx, scope, marker)) remember(ctx, UPDATE_PENDING, null)
+          if (saveActivation(ctx, scope, marker)) remember(ctx, progress, null)
         }
       })
     } finally {
@@ -178,10 +175,10 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     void queryClient.invalidateQueries({ queryKey: [ID] })
     // Installed but not finished (now or by an earlier run): what is left is shown as a half-done update, never as
     // "nothing was changed".
-    const half = outcome.kind === 'partial' || (stored(ctx, UPDATE_PENDING) && ['failed', 'blocked'].includes(outcome.kind))
+    const half = outcome.kind === 'partial' || (stored(ctx, progress) && ['failed', 'blocked'].includes(outcome.kind))
 
     if (half) {
-      remember(ctx, UPDATE_PENDING, { ...stored(ctx, UPDATE_PENDING), at: Date.now(), error: outcome.error ?? null })
+      remember(ctx, progress, { ...stored(ctx, progress), at: Date.now(), error: outcome.error ?? null })
       setState({ phase: 'partial', step: 0, error: outcome.error ?? null })
     } else if (outcome.kind === 'updated') {
       setState({ phase: 'verify', step: 2, marker })
@@ -307,10 +304,10 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
       if (restarted) {
         void queryClient.invalidateQueries({ queryKey: [ID] })
         // Even a successful SDK reply can precede a fresh status from the replacement process.
-        setState({ phase: 'verify', step: 2, marker: state.marker })
-      } else setState(state)
+        setState(current => ({ phase: 'verify', step: 2, marker: current.marker }))
+      } else setState(current => ({ ...current, restarting: false }))
     } catch (error) {
-      if (owner === routingVisit()) setState({ ...state, restartError: String(error.message ?? error) })
+      if (owner === routingVisit()) setState(current => ({ ...current, restarting: false, restartError: String(error.message ?? error) }))
     } finally {
       busy.current = false
       setUpdating(false)
@@ -339,7 +336,14 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     queueable: !installError,
     waiting: state.waiting ?? null,
     error: state.error ?? null,
-    uncertain: phase === 'partial' && !state.reloadOnly && !stored(ctx, UPDATE_PENDING)?.confirmed,
+    discard: () => {
+      if (busy.current || owner !== routingVisit() || !initializedHere || !settled || stored(ctx, progress)?.confirmed) return
+      if (!remember(ctx, progress, null)) return
+      hide()
+      setState({ phase: 'idle', step: 0 })
+      void queryClient.invalidateQueries({ queryKey: offerKey })
+    },
+    uncertain: phase === 'partial' && !state.reloadOnly && !stored(ctx, progress)?.confirmed,
     review: state.review ?? null,
     version: current,
     latest,

@@ -70,6 +70,7 @@ async function readPlan(target) {
 /** Every call goes to the Hermes connection the app is on as the dialog opens, never one a page reached earlier. A
  *  profile the status says is there but that cannot be reached is an error, never read as "none". */
 async function readContext() {
+  const owner = routingVisit()
   const here = connectionOf({ route: null })
   const ambient = appProfile()
   const found = await statusOn(here, ambient)
@@ -128,6 +129,7 @@ async function readContext() {
   const holdsPlugin = Boolean(installedIn?.linked) || installedIn?.profile === STUDIO_PROFILE
 
   return {
+    owner,
     here,
     // The profile the app is on: the restart (which goes to the app's own gateway) checks it is still there.
     ambient,
