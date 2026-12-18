@@ -35,6 +35,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   result = { ok: true, unchanged: true, revision }
   await clock.fire()
   assert.deepEqual(revisions, [undefined, revision])
+  const key = scenario.queries.find(query => query.key === 'discoverList').queryKey
+  assert.equal(scenario.queryClient.getQueryState(key).status, 'success')
   assert.deepEqual(titles(), ['Sky'])
   result = { ok: true, games: [game, { ...game, id: '2', title: 'Sky II' }, { ...game, id: '3', title: 'Land' }] }
   await clock.fire()
