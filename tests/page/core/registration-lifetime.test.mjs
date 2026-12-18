@@ -275,6 +275,36 @@ test('live replacement keeps pending timers, in-flight replies and the next prom
   assert.equal(requests.length, 2)
 })
 
+test('switching gateways during preparation never forwards the stored ID to the new gateway', async t => {
+  const ready = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const calls = []
+  scenario.appProfile = 'hermretro'
+  scenario.connectionId = 'first'
+  scenario.byMethod['plugin.hermretro.build'] = () => { started.resolve(); return ready.promise }
+  scenario.byMethod['session.resume'] = params => { calls.push(params); return { session_id: 'fresh' } }
+  t.after(() => {
+    scenario.appProfile = scenario.connectionId = undefined
+    scenario.byMethod['plugin.hermretro.build'] = { ok: true }
+    delete scenario.byMethod['session.resume']
+    BUILD_CHATS.set({})
+    buildRuntime.delete('fresh')
+  })
+  const opening = openBuildChat('pending')
+  await started.promise
+  scenario.connectionId = 'second'
+  ready.resolve({ ok: true })
+  await opening
+  assert.deepEqual(calls, [])
+  const chat = BUILD_CHATS.get().pending
+  assert.equal(chat.opening, false)
+  assert.equal(chat.missing, false)
+  assert.match(chat.failure, /connection changed/)
+  scenario.connectionId = 'first'
+  await openBuildChat('pending')
+  assert.equal(BUILD_CHATS.get().pending.runtime, 'fresh')
+})
+
 for (const stage of ['retain', 'prepare', 'resume', 'rejected resume']) {
   test('disposing during ' + stage + ' abandons the initial open before the next studio can be polled', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
