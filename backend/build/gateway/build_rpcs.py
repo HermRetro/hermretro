@@ -14,7 +14,7 @@ logger = host.logger
 def rpc_build(ctx):
     """The Build page's game ↔ conversation binding. Params use ``stored`` (a stored session id), never
     ``session_id``: the gateway would authorize that as a live session and refuse the whole call.
-      {action: "prepare"}                        wait out an active Hermes plugin install before session creation
+      {action: "prepare"}                        wait out an active Hermes plugin install before session creation or resume
       {action: "start", stored, name?, plan?}     a New Game conversation, before its project exists
       {action: "bind", game, stored, replace?}    give a game its conversation (replace: the removed one's id)
       {action: "cancel", stored}                  forget a New Game conversation that made nothing

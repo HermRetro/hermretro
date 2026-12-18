@@ -2,7 +2,7 @@ import { host } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
 import { studioTarget } from '#core/routing.js'
 import { isUpdating, UPDATING_MESSAGE } from '#areas/update/index.js'
-import { prepareBuildChat } from './binding.js'
+import { prepareBuildChat, waitForPlugins } from './binding.js'
 import { attachmentLine } from './attachments.js'
 import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
@@ -16,9 +16,7 @@ import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, ne
 export async function openBuildChat(stored, game) {
   const known = BUILD_CHATS.get()[stored]
 
-  if (known?.runtime || known?.opening) {
-    return
-  }
+  if (known?.runtime || known?.opening) return
 
   game ??= known?.game
   // A stored id can be opened again while the old connection is still answering.
@@ -30,6 +28,8 @@ export async function openBuildChat(stored, game) {
     await retainChatRoute()
     if (!active()) return
 
+    await waitForPlugins()
+    if (!active()) return
     const result = await chatRequest('session.resume', { session_id: stored, display_projection: true }, 60_000)
     if (!active()) return
     const runtime = result?.session_id

@@ -497,8 +497,20 @@ await runScenarios([
       check('first submission rejected', () => assert.match(first.node.textContent, /Submission rejected/))
       await first.close()
       runtime = 'rt-after'
+      const resumeCount = () => scenario.calls.filter(([, method]) => method === 'session.resume').length
+      const beforeRetry = resumeCount()
+      scenario.byMethod['plugin.hermretro.build'] = () => ({ ok: false, code: 'INSTALLING', error: 'Still installing' })
       const second = await start()
+      check('a busy installer leaves the saved conversation available for retry', () => {
+        assert.equal(resumeCount(), beforeRetry)
+        assert.match(second.node.textContent, /Could not open this conversation/)
+        assert.equal(submissions.length, 1)
+      })
+      scenario.byMethod['plugin.hermretro.build'] = () => ({ ok: true })
+      await click('Try again', second.node)
+      await settle()
       check('reopened session has the same failed message', () => {
+        assert.equal(resumeCount(), beforeRetry + 1)
         assert.match(second.node.textContent, /retry this text/)
         assert.match(second.node.textContent, /Submission rejected/)
         assert.equal(submissions.length, 1)

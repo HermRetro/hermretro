@@ -208,7 +208,7 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 a job changes it (it is not removed).
 Each public pending record has `storedId`, `name` (up to 120 characters or null), `createdAt`
 (finite seconds or null), `exists`, and `stages` (as a game's `stages`, null unless it is a Plan first one).
-The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating a session.
+The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
 The start also records on the pending record the `kind` of game the conversation makes, read once from Custom games
 (`flag_custom_games`, or `HERMRETRO_FLAGS=custom_games`): `gbdk`, a game written in C, while it is on, else `gbstudio`;

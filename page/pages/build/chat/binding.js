@@ -23,7 +23,7 @@ export async function prepareBuildChat(catalog) {
   }
 }
 
-async function waitForPlugins() {
+export async function waitForPlugins() {
   // Allow time for the gateway to rediscover this RPC as well as the 30 s installer wait.
   const answer = await callStudioOnly(RPC_BUILD, { action: 'prepare' }, 45_000)
   if (answer?.ok === true) return answer.waited === true
