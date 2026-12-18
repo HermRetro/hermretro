@@ -10,6 +10,11 @@ also works manually. A refresh sends the cached revision and reuses the list whe
 Shelf scans share one revision across all pages. Installation and merged submission status request one listing.
 Unchanged pending statuses back off up to four minutes. After 15 minutes a merged but absent version is Not live.
 
+The grid requests compact cards and groups visible uncached covers in batches of up to eight when
+supported. Opening a card loads one full listing. Text search loads the full catalogue once per
+revision for local description matching. Older gateways and Workers can still supply full lists and
+individual covers.
+
 Search the public catalogue, filter by genre and sort the static covers by title, creator or genre.
 Search accepts the displayed @creator handle. Show more adds 20 results at a time.
 The detail shows the cartridge, creator, version, description, screenshots and changes.
@@ -18,4 +23,5 @@ Only verified ROMs and covers are installed. Hardware remains a separate action 
 
 - **Tabs, events and slots** — none.
 - **Tests** — `tests/page/pages/discover/page-discover.test.mjs` for browsing, routing and installation,
+  `tests/page/pages/discover/page-discover-cards.test.mjs` for lazy detail, search and cover batching,
   `tests/page/app/options/page-options.test.mjs` for Labs and `tests/backend/install/test_discover.py` for the gateway.

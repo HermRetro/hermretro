@@ -50,7 +50,11 @@ something, `warning`. Each failure is `{ ok: false, code, error }`, and the page
   so a gateway still running the old account retry logic rejects these requests. Source can have no ROM. An explicit `reviewedMode` permits a change of contents.
 - **Discover** starts off. Remote actions and update checks require the effective `discover` flag.
   Existing games keep local play, saves and Go back with it off. The page uses `game_install` with `action: discoverList` → `{ok, games, revision?}`.
-  An optional `since` revision can return `{ok, unchanged: true, revision}` on a match. It uses `discoverAsset` with `{id, sha256}`
+  An optional `since` revision can return `{ok, unchanged: true, revision}` on a match.
+  Request `cards: true` for compact listings. A compact response includes `cards: true` and `batchCovers`.
+  `discoverDetail` with `{id}` returns `{ok, game}`. When advertised, `discoverCovers` with
+  `{files: [{id, sha256}, …]}` returns `{ok, images}` (one to eight base64 strings or nulls in order).
+  It uses `discoverAsset` with `{id, sha256}`
   → `{ok, base64}` for images and `discoverPreview` with the repository id and ROM SHA-256 → a Game-only review.
   These reads need no request id. Confirmation uses the normal reviewed job. [Discover](../../../../backend/install/README.md#discover)
   describes source tracking and updates. A save confirmation uses the existing `needsChoice` job with

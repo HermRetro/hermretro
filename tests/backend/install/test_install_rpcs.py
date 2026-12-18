@@ -124,7 +124,7 @@ class Rpcs(unittest.TestCase):
         source = discover.source("123").record()
         identifier, _ = make_installed_game(self.home)
         with mock.patch.object(discover, "_read") as read:
-            for action in ("discoverList", "discoverAsset", "discoverPreview"):
+            for action in ("discoverList", "discoverDetail", "discoverCovers", "discoverAsset", "discoverPreview"):
                 with self.subTest(action):
                     answer = self.call("game_install", {"action": action, "id": "123", "sha256": "a" * 64})
                     self.assertEqual(answer["code"], "FLAG_OFF")
@@ -148,7 +148,7 @@ class Rpcs(unittest.TestCase):
             with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
                 self.assertEqual(self.call("game_install", {"action": "discoverList"}), {"ok": True, "games": []})
             self.assertEqual(self.call("game_install", {"action": "discoverList"})["code"], "FLAG_OFF")
-            browse.assert_called_once_with(None)
+            browse.assert_called_once_with(None, cards=False)
 
     def test_an_install_runs_as_a_job_the_page_follows(self):
         def install(source, commit, *, step, **options):
