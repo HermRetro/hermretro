@@ -1,4 +1,5 @@
-import { useMaintenance } from './maintenance.js'
+import { belongs, useNotices } from './notices.js'
+import { offerFor, readPlugin, sameOffer } from './offer.js'
 import { host, useEffect, useQuery, useQueryClient, useRef, useState } from '#sdk'
 import { remember, stored } from '#shared/storage.js'
 import { LINKS } from '#shared/ui/links.js'
@@ -6,37 +7,15 @@ import { callBackend } from '#core/backend.js'
 import { ID, PLUGINS_HREF, STUDIO_PROFILE } from '#core/ids.js'
 import { RPC_RELEASES } from '#core/rpc.js'
 import { routingVisit } from '#core/routing.js'
-import { busyChats, busySentence, installTarget, pluginRow, requestOn, runReload, runUpdate, studioReloadTarget, UPDATE_MARKER, UPDATE_PENDING } from './flow.js'
+import { busyChats, busySentence, installTarget, runReload, runUpdate, studioReloadTarget, UPDATE_MARKER, UPDATE_PENDING } from './flow.js'
 import { setUpdating } from './lock.js'
-import { releasesBetween } from './versions.js'
+import { isNewer, releasesBetween, stable } from './versions.js'
 
 // Hermes checks for plugin updates about once a day; reading its answer is cheap but not free (every plugin's row).
 // The releases (and their notes) are read from GitHub on the same clock.
 const CHECK_EVERY_MS = 30 * 60_000
-// A marker older than this is from an update whose page never came back: not worth announcing.
-const MARKER_FRESH_MS = 15 * 60_000
 const BUSY_EVERY_MS = 5_000
 const installingSentence = verb => `The game tools are being installed. You can ${verb} when that finishes.`
-// The new version whose corner card was put away (Later, or a click beside it): `{ version, target }`, the release and
-// Hermes's update target it was known by; the card does not come back for either.
-const SEEN = 'updateLater'
-
-function pendingUpdate(ctx) {
-  const pending = stored(ctx, UPDATE_PENDING)
-
-  return pending && typeof pending === 'object' ? pending : null
-}
-
-function takeMarker(ctx) {
-  const marker = stored(ctx, UPDATE_MARKER)
-
-  if (marker) {
-    remember(ctx, UPDATE_MARKER, null)
-  }
-
-  return marker && Date.now() - Number(marker.at ?? 0) < MARKER_FRESH_MS ? marker : null
-}
-
 function queuedSentence(chats, installing) {
   if (installing) {
     return 'The game tools are being installed. The update starts as soon as that finishes.'
@@ -52,17 +31,19 @@ const RESTART_ADVICE = { hermes: 'Restart Hermes', app: 'Quit and reopen Hermes'
 
 /** While the toolchain installs or a chat in the hermretro profile builds, an update waits (`queued`): it must never
  *  swap the plugin under a build. */
-export function usePluginUpdate({ ctx, status, running, installing = false, installError = null, confirmInstallIdle, maintain }) {
+export function usePluginUpdate({ ctx, status, running, installing = false, installError = null, confirmInstallIdle }) {
   const queryClient = useQueryClient()
   const installedIn = status.data?.plugin?.installed_in ?? null
   const profile = installedIn && !installedIn.linked ? (installedIn.profile ?? null) : null
   const version = status.data?.plugin?.version ?? null
+  const owner = routingVisit()
+  const scope = { connectionId: owner.connectionId ?? 'local', profile }
   const check = useQuery({
-    queryKey: [ID, 'plugin-update', profile],
+    queryKey: [ID, 'plugin-update', profile, scope.connectionId],
     queryFn: async () => {
-      const target = await installTarget(installedIn)
+      const target = await installTarget(installedIn, owner)
 
-      return target ? { target, row: pluginRow(await requestOn(target, 'plugins.manage', { action: 'list' }, 60_000)) } : { target: null, row: null }
+      return target ? { target, row: await readPlugin(target) } : { target: null, row: null }
     },
     enabled: running && Boolean(profile),
     refetchInterval: CHECK_EVERY_MS,
@@ -70,30 +51,28 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     refetchOnWindowFocus: false,
     retry: false
   })
+  const [state, setState] = useState({ phase: 'idle', step: 0 })
+  const stale = Boolean(status.data?.restart_needed)
+  const target = check.data?.target ?? null
+  const row = check.data?.row ?? null
+  const offer = running && profile && target && !stale && !check.isError ? offerFor(row, version) : null
+  const tags = Boolean(offer && !offer.latest)
   const releases = useQuery({
-    queryKey: [ID, 'releases'],
-    queryFn: async () => (await callBackend(RPC_RELEASES, {}, 30_000)).data,
-    enabled: running && Boolean(profile),
+    queryKey: [ID, 'releases', tags],
+    queryFn: async () => (await callBackend(RPC_RELEASES, { tags: tags }, 30_000)).data,
+    enabled: running && Boolean(profile) && (Boolean(offer) || state.phase === 'done'),
     refetchInterval: CHECK_EVERY_MS,
     staleTime: CHECK_EVERY_MS / 2,
     refetchOnWindowFocus: false,
     retry: false
   })
-  const [state, setState] = useState(() => {
-    const marker = takeMarker(ctx)
-
-    if (marker) {
-      return { phase: marker.restart ? 'restart' : 'done', step: 0, announce: Boolean(marker.restart), restartFor: 'hermes', from: marker.from ?? null }
-    }
-
-    const pending = pendingUpdate(ctx)
-
-    return pending ? { phase: 'partial', step: 0, error: pending.error ?? null } : { phase: 'idle', step: 0 }
+  const published = releases.data?.ok ? releases.data.releases : []
+  const latest = offer?.latest ?? (tags ? stable(published.find(item => item.sha === offer.revision)?.version) : null)
+  const ready = Boolean(offer) && (!latest || isNewer(latest, version))
+  const notes = releasesBetween(published, version, latest)
+  const { open, setOpen, later, show, hide } = useNotices({
+    ctx, scope, running, version, stale, state, setState, offer: ready ? offer : null, latest
   })
-  // The page that loads after an update opens the dialog on how it went.
-  const [open, setOpen] = useState(() => state.phase === 'done')
-  const [seen, setSeen] = useState(() => stored(ctx, SEEN))
-  const stale = Boolean(status.data?.restart_needed)
   const busy = useRef(false)
   // The outside update this page is loading or loaded (`tried`), and the busy check a build refused it after (`after`):
   // it is tried again only on a newer idle answer, never in a loop.
@@ -105,22 +84,13 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     if (state.announce) {
       host.notify({ kind: 'warning', message: `hermretro was updated. ${RESTART_ADVICE.hermes} to finish loading it.` })
     }
-  }, [])
+  }, [state.announce])
 
-  const row = check.data?.row ?? null
-  const target = check.data?.target ?? null
-  const published = releases.data?.ok ? releases.data.releases : []
-  const notes = releasesBetween(published, version)
-  const latest = notes[0]?.version ?? null
-  // A published release counts only for an install Hermes would update (not one pinned to a commit).
-  const ready = Boolean(target) && (row?.update_available === true || (notes.length > 0 && Boolean(row) && !row.pinned_sha))
-  const updateTarget = row?.update_target ?? null
-  const putAway = Boolean(seen && ((latest && seen.version === latest) || (updateTarget && seen.target === updateTarget) || (!latest && !updateTarget && seen.version === null)))
   // Files on disk newer than what Hermes runs, in a copy Hermes installed (a linked checkout has the dev loop).
   const outside = running && stale && Boolean(installedIn) && !installedIn.linked
-  const needsBusyPoll = (ready && state.phase === 'idle' && (!putAway || open || Boolean(state.queued) || Boolean(status.data?.auto_update))) || state.phase === 'partial' || outside
+  const needsBusyPoll = (ready && state.phase === 'idle' && (open || Boolean(state.queued))) || state.phase === 'partial' || outside
   const building = useQuery({
-    queryKey: [ID, 'update-busy'],
+    queryKey: [ID, 'update-busy', scope.connectionId],
     queryFn: async () => busyChats(await studioReloadTarget(studioExists)),
     enabled: running && needsBusyPoll,
     refetchInterval: BUSY_EVERY_MS,
@@ -137,28 +107,26 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
   const blockedFor = verb => (installing ? installingSentence(verb) : installError || (chats.length ? busySentence(chats, verb) : null))
   const blocked = blockedFor('update')
 
-  const maintenanceFinished = useMaintenance({ maintain, running, ready, revision: updateTarget ?? latest, blocked, busy, phase: state.phase,
-    enabled: !stale && status.data?.auto_update && !installedIn?.linked && !row?.pinned_sha && Array.isArray(building.data),
-    sampledAt: building.dataUpdatedAt, confirmInstallIdle, queryClient })
-
-  const later = () => {
-    const value = { version: latest, target: updateTarget }
-
-    setSeen(value)
-    remember(ctx, SEEN, value)
-  }
-
-  const start = async (options = {}) => {
-    if (busy.current || !target) {
+  const start = async (attempt = { options: {}, offer, owner, profile }) => {
+    if (busy.current || !target) return
+    const pending = stored(ctx, UPDATE_PENDING)
+    const resume = Boolean(pending)
+    const { options } = attempt
+    if (attempt.owner !== routingVisit() || attempt.profile !== profile || (!resume && !sameOffer(attempt.offer, offer))) {
+      setState({ phase: 'idle', step: 0 })
+      hide()
       return
     }
-
-    setOpen(true)
+    show()
+    if (!belongs(pending, scope)) {
+      setState({ phase: 'failed', step: 0, error: 'Another Hermes installation has an unfinished update.' })
+      return
+    }
 
     if (blocked) {
       // A build or the toolchain install finishes by itself: the update waits for it. An install error does not.
       if (!installError) {
-        setState(current => ({ ...current, queued: options }))
+        setState(current => ({ ...current, queued: attempt }))
       }
 
       return
@@ -168,7 +136,6 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     setUpdating(true)
     setState({ phase: 'updating', step: 0 })
 
-    const resume = Boolean(pendingUpdate(ctx))
     let outcome
 
     try {
@@ -184,16 +151,19 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
         install: target,
         studio,
         options,
-        resume,
+        expected: attempt.offer,
+        owner,
+        pending,
+        version,
         busy: () => busyChats(studio),
         confirmInstallIdle,
         onStep: step => setState(current => ({ ...current, step })),
         onWaiting: waiting => setState(current => ({ ...current, waiting })),
-        installed: () => remember(ctx, UPDATE_PENDING, { at: Date.now(), error: null }),
+        mark: data => remember(ctx, UPDATE_PENDING, { ...scope, ...data, at: Date.now() }),
         refused: () => remember(ctx, UPDATE_PENDING, null),
         remember: marker => {
           remember(ctx, UPDATE_PENDING, null)
-          remember(ctx, UPDATE_MARKER, { ...marker, from: version })
+          remember(ctx, UPDATE_MARKER, { ...marker, ...scope, from: pending?.from ?? version })
         }
       })
     } finally {
@@ -204,17 +174,16 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     void queryClient.invalidateQueries({ queryKey: [ID] })
     // Installed but not finished (now or by an earlier run): what is left is shown as a half-done update, never as
     // "nothing was changed".
-    const half = outcome.kind === 'partial' || (pendingUpdate(ctx) && ['failed', 'blocked'].includes(outcome.kind))
+    const half = outcome.kind === 'partial' || (stored(ctx, UPDATE_PENDING) && ['failed', 'blocked'].includes(outcome.kind))
 
     if (half) {
-      remember(ctx, UPDATE_PENDING, { at: Date.now(), error: outcome.error ?? null })
+      remember(ctx, UPDATE_PENDING, { ...stored(ctx, UPDATE_PENDING), at: Date.now(), error: outcome.error ?? null })
       setState({ phase: 'partial', step: 0, error: outcome.error ?? null })
     } else if (outcome.kind === 'updated') {
       // The app reloads this page with its new copy; until then (or when it cannot), say where things stand.
       setState({ phase: outcome.restart || !outcome.pageRefreshed ? 'restart' : 'done', step: 2, restartFor: outcome.restart ? 'hermes' : 'app', from: version })
     } else if (outcome.kind === 'current') {
       setState({ phase: 'idle', step: 0 })
-      setOpen(false)
       later()
       host.notify({ kind: 'success', message: 'hermretro is already up to date.' })
     } else if (outcome.kind === 'busy') {
@@ -223,12 +192,12 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
         phase: resume ? 'partial' : 'idle',
         step: 0,
         error: resume ? (current.error ?? null) : null,
-        queued: resume ? false : options,
+        queued: resume ? false : attempt,
         raced: outcome.chats,
         racedAt: building.dataUpdatedAt ?? 0
       }))
     } else if (outcome.kind === 'review') {
-      setState({ phase: 'review', step: 0, review: outcome })
+      setState({ phase: 'review', step: 0, review: outcome, attempt })
     } else {
       setState({ phase: 'failed', step: 0, error: outcome.error })
     }
@@ -254,7 +223,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
         outcome = { kind: 'failed', error: `Could not reach the hermretro profile (${String(error?.message ?? error)})` }
       }
 
-      const install = await installTarget(installedIn)
+      const install = await installTarget(installedIn, owner)
 
       // Installed into another profile than hermretro: its settings come from there, so that profile must be reached.
       if (!outcome && !install && profile && profile !== STUDIO_PROFILE) {
@@ -267,7 +236,7 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
         busy: () => busyChats(studio),
         confirmInstallIdle,
         // The app may reload this page before runReload answers.
-        loadedNow: () => remember(ctx, UPDATE_MARKER, { result: 'updated', restart: false, at: Date.now(), from: version })
+        loadedNow: () => remember(ctx, UPDATE_MARKER, { ...scope, result: 'updated', external: true, restart: false, at: Date.now(), from: version })
       })
     } finally {
       busy.current = false
@@ -307,21 +276,24 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
       auto.current = { ...auto.current, tried: true }
       void reload()
     }
-  }, [canLoad, maintenanceFinished])
+  }, [canLoad])
 
   useEffect(() => {
-    if (state.queued && state.phase === 'idle' && !blocked && !busy.current) {
+    if (state.queued && !sameOffer(state.queued.offer, offer)) {
+      setState({ phase: 'idle', step: 0 })
+      hide()
+    } else if (state.queued && state.phase === 'idle' && !blocked && !busy.current) {
       void start(state.queued)
     }
-  }, [state.queued, state.phase, blocked])
+  }, [state.queued, state.phase, blocked, offer?.revision, offer?.source, offer?.latest])
 
   const phase = state.phase
-  const finished = () => setState(current => (current.phase === 'done' ? { phase: 'idle', step: 0 } : current))
 
   return {
     visible: phase !== 'idle' || ready,
     ready,
-    card: ready && phase === 'idle' && !state.queued && !open && !putAway,
+    external: state.external,
+    from: state.from,
     checked: Boolean(row),
     linked: Boolean(installedIn?.linked),
     phase,
@@ -339,21 +311,14 @@ export function usePluginUpdate({ ctx, status, running, installing = false, inst
     installedNotes: state.from ? releasesBetween(published, state.from, version) : published.filter(release => release.version === version),
     restartAdvice: RESTART_ADVICE[state.restartFor] ?? RESTART_ADVICE.hermes,
     open,
-    setOpen: value => {
-      setOpen(value)
-
-      if (!value) {
-        finished()
-      }
-    },
+    setOpen,
     start: () => void start(),
     finish: () => void (state.reloadOnly ? reload() : start()),
-    agree: () => void start(state.review?.retry ?? {}),
+    agree: () => void start({ ...state.attempt, options: state.review.retry }),
     cancel: () => {
       setState({ phase: 'idle', step: 0 })
-      setOpen(false)
+      later()
     },
-    later,
     whatsNew: () => void ctx.os?.openExternal?.(LINKS.releases),
     openPlugins: () => host.navigate(PLUGINS_HREF)
   }

@@ -3,13 +3,13 @@
 import { host } from '#sdk'
 import { ID, STUDIO_PROFILE } from '#core/ids.js'
 import { requestRoute, routeProfile, routingVisit, studioTarget } from '#core/routing.js'
+import { checkOffer } from './offer.js'
 import { RPC_STUDIO_PROFILE } from '#core/rpc.js'
 
 export const UPDATE_STEPS = ['Downloading and checking the new version', 'Loading it into the hermretro profile', 'Refreshing this page']
 // Remembered across the page's own reload (the last step), so the new page can say how it went.
 export const UPDATE_MARKER = 'update'
-// Hermes installed the new version but the rest (the hermretro profile, the page) did not finish: { at, error }. Kept
-// until a run finishes, so Finish update resumes it even though Hermes now answers "unchanged".
+// The in-flight request, then the confirmed install. A lost reply needs verification before resuming.
 export const UPDATE_PENDING = 'updatePending'
 const UPDATE_TIMEOUT_MS = 300_000
 
@@ -17,33 +17,22 @@ export function requestOn(target, method, params, timeoutMs) {
   return requestRoute(target.route, method, params, timeoutMs)
 }
 
-export async function installTarget(installedIn) {
+export async function installTarget(installedIn, owner) {
   const profile = installedIn?.linked ? null : (installedIn?.profile ?? null)
 
   if (!profile) {
     return null
   }
 
-  let active = null
-
-  try {
-    active = host.state.profile?.get?.() ?? null
-  } catch {
-    active = null
-  }
-
-  if (profile === active) {
-    return { route: null, profile }
-  }
-
+  const connection = owner.connectionId ?? 'local'
   if (typeof host.profileRoutes !== 'function' || typeof host.requestProfile !== 'function') {
     return null
   }
 
   const routes = (await host.profileRoutes().catch(() => [])) ?? []
-  const route = routes.find(candidate => routeProfile(candidate) === profile)
+  const route = routes.find(candidate => routeProfile(candidate) === profile && (candidate.connectionId ?? 'local') === connection)
 
-  return route ? { route, profile } : null
+  return route && owner === routingVisit() ? { route, profile } : null
 }
 
 /** `exists` turns a profile that cannot be found into an error, and a failed lookup always rejects: neither is read as
@@ -100,12 +89,6 @@ export function busySentence(chats, verb = 'update') {
   return chats.length === 1
     ? `A game is being built in ${names}. You can ${verb} when it finishes.`
     : `Games are being built in ${chats.length} chats (${names}${chats.length > 2 ? '…' : ''}). You can ${verb} when they finish.`
-}
-
-export function pluginRow(list) {
-  const rows = Array.isArray(list?.plugins) ? list.plugins : []
-
-  return rows.find(row => row?.name === ID || row?.key === ID) ?? null
 }
 
 /** The page's copy of itself is refreshed only by the app: the same call Hermes Market > Plugins makes after an
@@ -225,17 +208,28 @@ export async function runUpdate({
   install,
   studio,
   options = {},
-  resume = false,
+  version,
+  expected,
+  owner,
+  pending,
   busy = async () => [],
   confirmInstallIdle,
   onStep = () => {},
   onWaiting = () => {},
-  installed = () => {},
+  mark = () => {},
   refused = () => {},
   remember = () => {},
   waitMs = 2_000,
   checkTries = 5
 }) {
+  let checked
+  try {
+    checked = await checkOffer(install, version, expected, pending)
+  } catch (error) {
+    return { kind: pending ? 'partial' : 'failed', error: String(error.message ?? error) }
+  }
+  if (!checked.reload && !checked.offer) return { kind: 'current' }
+
   let building
 
   try {
@@ -254,63 +248,72 @@ export async function runUpdate({
     return { kind: 'failed', error: installError }
   }
 
+  if (owner && owner !== routingVisit()) return { kind: 'failed', error: 'The active Hermes profile changed.' }
   onStep(0)
 
   // Remembered before Hermes is asked: an answer lost on the way (a timeout, a dropped connection) may follow an
   // install, so it is treated as unfinished; Hermes's definite refusals below forget it again.
-  installed()
+  let result
+  if (checked.reload) {
+    result = { ok: true, restart_required: checked.restart }
+  } else {
+    mark({ offer: checked.offer, from: version })
 
-  const refuse = outcome => {
-    if (!resume) {
-      refused()
+    const refuse = outcome => {
+      if (!pending) {
+        refused()
+      }
+
+      return outcome
     }
 
-    return outcome
-  }
+    try {
+      result = await requestOn(install, 'plugins.manage', { action: 'update', name: ID, ...options }, UPDATE_TIMEOUT_MS)
+    } catch (error) {
+      const message = String(error?.message ?? error ?? 'The update did not finish.')
 
-  let result
+      // Hermes's own refusal is a JSON-RPC error with a code (4021 for a failed pull): nothing changed. Without a code
+      // the answer was lost on the way (a timeout, a dropped connection), after which the files may be new.
+      return typeof error?.code === 'number'
+        ? refuse({ kind: 'failed', error: message })
+        : { kind: 'partial', error: `Hermes's answer was lost (${message}), so the update may not have finished` }
+    }
 
-  try {
-    result = await requestOn(install, 'plugins.manage', { action: 'update', name: ID, ...options }, UPDATE_TIMEOUT_MS)
-  } catch (error) {
-    const message = String(error?.message ?? error ?? 'The update did not finish.')
+    if (result?.scan_blocked) {
+      const findings = Array.isArray(result.scan_findings) ? result.scan_findings : []
 
-    // Hermes's own refusal is a JSON-RPC error with a code (4021 for a failed pull): nothing changed. Without a code
-    // the answer was lost on the way (a timeout, a dropped connection), after which the files may be new.
-    return typeof error?.code === 'number'
-      ? refuse({ kind: 'failed', error: message })
-      : { kind: 'partial', error: `Hermes's answer was lost (${message}), so the update may not have finished` }
-  }
+      return refuse(
+        result.scan_verdict === 'caution' && !options.force
+          ? { kind: 'review', findings, lines: [], retry: { ...options, force: true } }
+          : { kind: 'blocked', error: `Hermes's security check stopped this version (${result.scan_verdict ?? 'blocked'}).` }
+      )
+    }
 
-  if (result?.scan_blocked) {
-    const findings = Array.isArray(result.scan_findings) ? result.scan_findings : []
+    if (result?.consent_required) {
+      return refuse(
+        options.accept_capabilities
+          ? { kind: 'failed', error: result.error ?? 'Hermes did not apply the update.' }
+          : {
+              kind: 'review',
+              findings: [],
+              lines: Array.isArray(result.delta_lines) ? result.delta_lines : [],
+              retry: { ...options, accept_capabilities: true }
+            }
+      )
+    }
 
-    return refuse(
-      result.scan_verdict === 'caution' && !options.force
-        ? { kind: 'review', findings, lines: [], retry: { ...options, force: true } }
-        : { kind: 'blocked', error: `Hermes's security check stopped this version (${result.scan_verdict ?? 'blocked'}).` }
-    )
-  }
+    if (!result?.ok) {
+      return refuse({ kind: 'failed', error: result?.error ?? 'The update did not finish.' })
+    }
 
-  if (result?.consent_required) {
-    return refuse(
-      options.accept_capabilities
-        ? { kind: 'failed', error: result.error ?? 'Hermes did not apply the update.' }
-        : {
-            kind: 'review',
-            findings: [],
-            lines: Array.isArray(result.delta_lines) ? result.delta_lines : [],
-            retry: { ...options, accept_capabilities: true }
-          }
-    )
-  }
+    if (result.unchanged && pending) {
+      return { kind: 'partial', error: 'Hermes could not confirm the earlier installation.' }
+    }
+    if (result.unchanged) {
+      return refuse({ kind: 'current' })
+    }
 
-  if (!result?.ok) {
-    return refuse({ kind: 'failed', error: result?.error ?? 'The update did not finish.' })
-  }
-
-  if (result.unchanged && !resume) {
-    return refuse({ kind: 'current' })
+    mark({ offer: checked.offer, from: version, confirmed: true, restart: Boolean(result.restart_required) })
   }
 
   let restart = Boolean(result.restart_required)

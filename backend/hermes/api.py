@@ -32,7 +32,7 @@ from .api_chats import (  # noqa: F401 - re-exported
 # class's method.
 USED = (
     ("hermes_cli.default_plugins", "wait_out_other_pass"),
-    ("hermes_cli.plugins_cmd_update", "dashboard_update_user_plugin"),
+    ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
     ("plugins.plugin_storage", "plugin_data_dir"),
     ("tools.vision_tools", "_should_use_native_vision_fast_path"),  # private: no public helper yet
     ("hermes_constants", "get_default_hermes_root"),
@@ -168,22 +168,11 @@ def wait_for_plugin_install() -> tuple[bool, bool]:
     return ready, waited
 
 
-def update_studio_plugin(owner, name):
-    from hermes_cli.plugins_cmd_update import dashboard_update_user_plugin
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+def follows_catalog(root: Path) -> bool:
+    """Only the installing profile can distinguish a reviewed pin from a user's --ref override."""
+    from hermes_cli.plugins_cmd_catalog import catalog_install_record
 
-    token = set_hermes_home_override(str(owner))
-    try:
-        result = dashboard_update_user_plugin(name, unattended=True)
-    finally:
-        reset_hermes_home_override(token)
-    if result.get("held"):
-        return "held"
-    if result.get("scan_blocked") or result.get("consent_required"):
-        return "review"
-    if not result.get("ok"):
-        raise ValueError("The plugin update did not finish")
-    return "current" if result.get("unchanged") else "updated"
+    return bool((catalog_install_record(root) or {}).get("pin"))
 
 
 def seed_profile_config(staging: Path, defaults: dict) -> bool:

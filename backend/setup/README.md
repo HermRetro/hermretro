@@ -8,7 +8,7 @@ exposes them to the page.
 - The studio uses Hermes’s own provider configuration. Setup can finish without any models.
 - `reset/parts.py` plans and clears the selected data. `reset/rpcs.py` handles the page's reset requests.
   `broker_stop.py` stops the broker before removal and `downloads.py` removes downloads.
-- `releases.py` reads the published releases for the update card and `page_art.py` supplies the pictures in `art/`.
+- `releases.py` reads the published releases for the update dialog and `page_art.py` supplies the pictures in `art/`.
 
 Shared provisioning, runtime copies, install progress and recovery, and first-run storage live in `backend/toolchain/`.
 

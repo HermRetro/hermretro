@@ -142,8 +142,9 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.install'] = () => scenario.install.data
       scenario.byMethod['session.active_list'] = () => ({ sessions: [] })
       let finish
-      scenario.byMethod['plugins.manage'] = params => (params.action === 'update' ? new Promise(resolve => { finish = resolve }) : { ok: true })
+      scenario.byMethod['plugins.manage'] = params => params.action === 'list' ? { plugins: [scenario['plugin-update'].data.row] } : (params.action === 'update' ? new Promise(resolve => { finish = resolve }) : { ok: true })
       const updating = await mount(page)
+      await click('Later', updating.node.querySelector('.cs-upd-scrim'))
       await settle(100)
       await click('Builds', updating.node.querySelector('.cs-b-head')); await settle(30)
       check('an exact stored call enables the earlier build’s Restore before updating', () => {

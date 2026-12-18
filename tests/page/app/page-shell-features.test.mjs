@@ -95,7 +95,6 @@ await runScenarios([
     body: async ({ act, scenario, answered, complete, doctor, installAnswer, render, settle, check }) => {
       const studio = localStudioRoute(scenario)
       const updates = []
-      const reply = Promise.withResolvers()
       const disable = Promise.withResolvers()
       const toggles = []
       scenario.appProfile = 'hermretro'
@@ -109,7 +108,7 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.first_run'] = params => {
         if (params.action === 'maintain') {
           updates.push(params)
-          return reply.promise
+          throw new Error("Unexpected background install")
         }
         return scenario.firstRun
       }
@@ -134,28 +133,16 @@ await runScenarios([
       scenario['update-busy'] = { ...answered([]), dataUpdatedAt: 2 }
       await render()
       await settle()
-      check('idle maintenance is scoped to the verified studio and offered revision', () => {
-        assert.equal(updates.length, 1)
-        assert.equal(updates[0].snapshot, 'studio-snapshot')
-        assert.equal(updates[0].revision, 'new-version')
-      })
-      scenario['update-busy'] = { ...answered([]), dataUpdatedAt: 3 }
-      await render()
-      await settle()
-      check('the same revision is applied once', () => assert.equal(updates.length, 1))
+      check('HermRetro never silently installs a plugin when idle', () => assert.equal(updates.length, 0))
       scenario.status = answered({ ...scenario.status.data, restart_needed: true })
-      scenario['plugin-update'] = update({ ...row, update_target: 'newer-version' })
       await render()
-      await settle()
-      assert.deepEqual(toggles, [], 'the existing maintenance request still holds the lock')
-      reply.reject(new Error('Update acknowledgement lost'))
       await settle()
       assert.deepEqual(toggles, [false])
       await act(async () => { scenario.connectionId = 'another-source'; scenario.appProfile = 'work' })
       await act(async () => disable.resolve({ ok: true }))
       await settle()
       check('activation of the downloaded update takes priority over another advertised version', () => {
-        assert.equal(updates.length, 1)
+        assert.equal(updates.length, 0)
         assert.deepEqual(toggles, [false, true])
         assert.equal(scenario.calls.filter(call => call[0] === 'requestProfile' && call[1] === studio.profile && call[2] === 'plugins.manage').length, 2)
         assert.ok(!scenario.calls.some(call => call[0] === 'request' && call[1] === 'plugins.manage'))

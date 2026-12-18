@@ -1,7 +1,7 @@
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
 import { restoreWorkspace, studioWorkspace } from '#core/workspace.js'
 import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#core/returning.js'
-import { busyChats } from '#areas/update/index.js'
+
 import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#core/rpc.js'
 import { bindingCurrent, readFirstRun, requestAt, restartNeeded } from './route.js'
@@ -56,11 +56,6 @@ export function useFirstRun(ctx) {
     const binding = live.current
     if (!binding || binding.owner !== owner) throw new Error('Reconnect to the current studio.')
     const { session, operation, snapshot: identity } = binding.data
-    if (action === 'maintain') {
-      if (!binding.data.studio_route || !binding.data.completed || (await busyChats(binding)).length) {
-        throw Object.assign(new Error('The studio is in use.'), { code: 'STUDIO_BUSY' })
-      }
-    }
     return requestAt(binding, RPC_FIRST_RUN, { session, operation, snapshot: identity, ...args, action }, timeout)
   }, [owner])
   const stale = useCallback(async () => {

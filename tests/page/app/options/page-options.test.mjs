@@ -523,7 +523,7 @@ await runScenarios([
     name: 'page-options-labs',
     body: async ({ act, dom, scenario, buildScenario, render, click, check, answered, complete, settle }) => {
       const SETTING = 'plugin.hermretro.plugin_setting'
-      const SETTINGS = { auto_update: true, hardware_enabled: false, live_player: true, image_generation: true, flag_benchmark: false, flag_custom_games: false, flag_discover: false }
+      const SETTINGS = { hardware_enabled: false, live_player: true, image_generation: true, flag_benchmark: false, flag_custom_games: false, flag_discover: false }
       buildScenario({ selected: 'new' })
       const withStatus = extra => { scenario.status = answered({ ...complete, hardware_enabled: false, ...extra }) }
       const OFF = { flag_benchmark: false, flag_custom_games: false, flag_discover: false }

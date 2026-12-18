@@ -29,7 +29,7 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
   let updated = false
   let named = { exists: true, ours: true, installed: true }
   scenario.byMethod['plugin.hermretro.status'] = () => ({ ok: true, plugin: { version, installed_in: installedIn }, profile: { studio: named } })
-  scenario.byMethod['plugins.manage'] = params => { log.push(`update:${params.action}`); return updated ? { ok: true } : { ok: true, unchanged: true } }
+  scenario.byMethod['plugins.manage'] = params => { if (params.action === 'list') return { plugins: [{ name: 'hermretro', update_available: true, update_target: 'abc' }] }; log.push(`update:${params.action}`); return updated ? { ok: true } : { ok: true, unchanged: true } }
   scenario.byMethod['plugin.hermretro.studio_profile'] = () => ({ ok: true })
   scenario.byMethod['plugin.hermretro.reset_plan'] = () => plan
   scenario.requestProfileHook = (route, method, params) => {
@@ -167,7 +167,7 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
   check('closing it forgets the summary', () => { assert.equal(scenario.storage.resetDone ?? null, null) })
   updated = false; version = '1.2.3'
 
-  log.length = 0; scenario.storage.updatePending = { at: 1, error: 'the hermretro profile did not reload' }
+  log.length = 0; scenario.storage.updatePending = { at: 1, confirmed: true, error: 'the hermretro profile did not reload' }
   await open(); await pick('Studio profile', 'Keep'); await confirm()
   check('an update that installed but did not finish loading is finished, not read as up to date', () => {
     assert.equal(scenario.storage.resetDone.update.kind, 'updated')

@@ -178,7 +178,7 @@ await runScenarios([
       scenario.doctor = answered(doctor(['cli']))
       scenario['plugin-update'] = answered({
         target: { route: null, profile: 'default' },
-        row: { name: 'hermretro', update_available: true }
+        row: { name: 'hermretro', update_available: true, update_target: 'abc' }
       })
       await render()
       const scrim = () => dom.window.document.querySelector('.cs-upd-scrim')
@@ -189,12 +189,12 @@ await runScenarios([
       })
       const mutations = []
       scenario.byMethod['session.active_list'] = () => ({ sessions: [] })
-      scenario.byMethod['plugins.manage'] = params => { mutations.push(params.action); return { ok: true } }
+      scenario.byMethod['plugins.manage'] = params => { if (params.action === 'list') return { plugins: [scenario['plugin-update'].data.row] }; mutations.push(params.action); return { ok: true } }
       scenario.byMethod['plugin.hermretro.studio_profile'] = () => { mutations.push('studio_profile'); return { ok: true } }
 
       const retained = { ...idle, install: { state: 'failed', elsewhere: false, worker_left: true } }
       await poll(retained)
-      await toggleChip()
+      if (!scrim()) await toggleChip()
       check('a failed install with a live worker blocks Start, and Update waits for it', () => {
         assert.match(scrim().textContent, /The game tools are being installed\. You can update when that finishes/)
       })

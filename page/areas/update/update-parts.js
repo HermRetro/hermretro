@@ -1,13 +1,15 @@
+import { Sunset } from './highlights.jsx'
 import { Button, Codicon, jsx, jsxs } from '#sdk'
 
-export function UpdateHead({ title, accent = null, from = null, to = null, onClose = null }) {
+export function UpdateHead({ title, accent = null, from = null, to = null, onClose = null, art = false }) {
   return jsxs('div', {
-    className: 'cs-upd-head',
+    className: art ? 'cs-upd-head cs-upd-sunset' : 'cs-upd-head',
     children: [
+      art && jsx(Sunset, {}, 'art'),
       jsx('p', { className: 'cs-eyebrow', children: 'hermretro' }),
       jsxs('h2', { className: 'cs-word', children: [title, accent ? jsx('span', { children: ` ${accent}` }) : null] }),
       from && to
-        ? jsxs('div', { className: 'cs-upd-ver', children: [from, jsx(Codicon, { name: 'arrow-right', size: 12 }), jsx('b', { children: to })] })
+        ? jsxs('div', { className: 'cs-upd-ver', children: ['v' + from, jsx(Codicon, { name: 'arrow-right', size: 12 }), jsx('b', { children: 'v' + to })] })
         : null,
       onClose ? jsx('button', { 'aria-label': 'Close', className: 'cs-upd-x', onClick: onClose, type: 'button', children: jsx(Codicon, { name: 'close', size: 16 }) }) : null
     ]

@@ -67,9 +67,9 @@ export function StudioNav({ pages, nav, onGo, onRefresh, options, progress = nul
         className: 'cs-top-end',
         children: [
           progress,
+          !progress && update ? jsx(UpdateChip, { update }) : null,
           !progress && jsx('button', { type: 'button', className: 'cs-refresh', title: 'Check studio connection', onClick: onRefresh,
             children: jsxs('span', { children: [jsx(Codicon, { name: 'refresh', size: 14 }), jsx('span', { className: 'cs-sr', children: 'Check studio connection' })] }) }),
-          !progress && update ? jsx(UpdateChip, { update }) : null,
           !progress && jsx(SettingsButton, { onToggle: options.toggle, open: Boolean(options.menu) })
         ]
       }),

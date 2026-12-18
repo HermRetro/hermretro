@@ -156,9 +156,13 @@ reads) in this profile and the one hermretro was installed into, never through a
 reset requires exclusive access (`backend/system/locks.py`). The lock lives outside the removal set.
 An active writer makes this part return `GAME_BUSY`. The shared game library has its own reset under `games`.
 
-## `releases` — no params
+## `releases` — params `{ tags? }`
 
-hermretro's published releases, for the page's update card and dialog: GitHub's releases of the repository, stable and
+The installing profile answers `status({ catalog_only: true })` with `{ ok: true, follows_catalog }`.
+For tracked Git, `tags: true` adds each release's matching tag commit as `sha`, or null.
+Each GitHub list is bounded to five pages of 100 entries. Release data never authorizes an update.
+
+hermretro's published releases for the update dialog: GitHub's releases of the repository, stable and
 published ones only (no drafts, no `-rc` tags), newest first. Each one's `notes` come from its generated notes (the
 squash-merged pull request titles): `feat` lines are `new`, `fix` lines `fixed`, without the `type(scope): ` prefix
 and the author; other types and the `dev`, `ci`, `test`, `tests`, `docs` and `release` scopes are left out. An answer

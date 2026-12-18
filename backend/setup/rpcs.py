@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 
 from ..broker import BrokerNotRunning, BrokerUnavailable, OtherCopyBusy
-from ..hermes import host
+from ..hermes import api, host
 from ..hermes.declare import rpc
 from ..system import engine_check, fingerprint, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
@@ -77,6 +77,8 @@ def rpc_first_run(ctx):
 def rpc_status(ctx):
     def status(params, **_kwargs):
         try:
+            if (params or {}).get("catalog_only") is True:
+                return {"ok": True, "follows_catalog": api.follows_catalog(paths.PLUGIN_ROOT)}
             restart = (
                 fingerprint.code_fingerprint() != LOADED_FINGERPRINT or paths.engine_identity() != paths.ENGINE_IDENTITY
             )
@@ -359,7 +361,7 @@ def rpc_remove_tools(ctx):
 @rpc("releases")
 def rpc_releases(ctx):
     def answer(params, **_kwargs):
-        return releases.latest()
+        return releases.latest(include_tags=(params or {}).get("tags") is True)
 
     return answer
 

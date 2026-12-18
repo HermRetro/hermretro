@@ -16,15 +16,18 @@ Build, or on the page the user last chose (a remembered page that no longer exis
 | Games | **Shelf** with cartridge actions and a More menu |
 | Emulator | ModRetro's **real player**, always: the game picked on the Games page, else the demo cartridge |
 
-At its end, the header shows an update chip (`page/areas/update/`) only
-while a newer hermretro exists, while an update runs, or just after one. A newer version is one Hermes's own daily
-check found (`plugins.manage list` in the profile named by status `plugin.installed_in`) or a published release newer
-than the installed version (the `releases` RPC, GitHub's releases with each one's New and Fixed notes, asked every
-30 minutes; not for a linked checkout, nor for an install Hermes pinned to a commit, `pinned_sha`). Once per version a corner card (`update-card.js`) shows what the new
-versions changed, with Later and Update; Later, Escape or a click anywhere else puts it away for that version
-(storage `updateLater`: the release and Hermes's update target it was known by) and the chip stays. The chip, and the card's Update, open the full dialog
-(`update-dialog.js`, a modal: focus moves in and stays, Escape or a click beside it closes it except while updating),
-which runs the update: Hermes's
+The **Update ready** indicator to the left of Refresh opens the Highlights dialog.
+The page asks `plugins.manage list` on the installing profile and connection every 30 minutes.
+Only a Hermes offer counts. A catalog update uses the reviewed pin and catalog version.
+The owner's `status` with `catalog_only` distinguishes a reviewed pin from an explicit override.
+For tracked Git the page looks up the offered commit among the repository's stable tags.
+GitHub supplies notes only. The dialog caps them at the offered version and leaves them out if unknown.
+Any key, Later or a click outside dismisses the notice. The page stores the dismissed target
+and last running version per connection and installing profile. A first visit establishes a baseline.
+A subsequent increase opens What’s new once. Hermes alone schedules and applies automatic updates.
+For an explicit Update the page rechecks the offered source and target, including after a queue or review.
+The Git target is cached and the actual pull can advance further. The completion notes use the loaded version.
+The page calls
 `plugins.manage update` in that profile (a caution scan or a widened plugin is shown and needs "Install anyway"; a
 dangerous verdict is never offered), then the `studio_profile` RPC there, then `plugins.manage toggle` off and on in
 the hermretro profile (Hermes reloads only the profile that ran the update), then the app's
@@ -42,8 +45,8 @@ the hermretro profile) checks the update lock in its handler and greys its contr
 or a hermretro profile the status reports but the app cannot reach, stops the update before anything changes, and a
 failed profile-settings step leaves it unfinished. Each yes given to Hermes (caution scan,
 widened plugin) is kept for the next try. An update Hermes installed whose later steps failed is remembered
-(`updatePending`) and shown as "Finish update", which runs the remaining steps even though Hermes then answers
-"unchanged"; it never says "nothing was changed". An update made outside the page (status `restart_needed`: a
+(`updatePending`) and shown as "Finish update", which resumes the reload after confirmation.
+A lost reply requires evidence of the new version or a retry of that same offer. An update made outside the page (status `restart_needed`: a
 terminal, Hermes Market > Plugins) is loaded by itself, once per update, as soon as nothing is being built (a build the live check finds is
 retried only on a newer check): the same steps from `studio_profile` on, shown by the chip; the marker is written only
 once Hermes runs the new code; a linked checkout is left to the dev loop.

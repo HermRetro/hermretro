@@ -9,7 +9,7 @@ from ..hermes import api as hermes_api, host
 from ..system import file_identity, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import first_run_store as store, progress, recovery
-from . import maintenance
+
 from .profile import first_run_profile, profile_publication, studio_profile
 
 
@@ -219,13 +219,7 @@ def handler(ctx, doctor, ensure_broker):
     def first_run(params, **_kwargs):
         try:
             args = params or {}
-            action = args.get("action", "status")
-            if action == "maintain" and not ctx.get_config("auto_update", True):
-                return {"ok": True, "result": "disabled"}
-            if action == "status":
-                return _handle(route, args, doctor, ensure_broker)
-            with maintenance.claim(update=action == "maintain"):
-                return _handle(route, args, doctor, ensure_broker)
+            return _handle(route, args, doctor, ensure_broker)
         except (store.FirstRunError, studio_profile.StudioProfileError) as error:
             return {"ok": False, "code": error.code, "error": str(error)}
         except Exception:  # the page must distinguish an unavailable gateway from a fresh install
@@ -268,10 +262,6 @@ def _handle(route, params, doctor, ensure_broker):
         raise store.FirstRunError("SETUP_CHANGED", "This setup belongs to another Hermes installation.")
     if action == "status":
         return _view(route, target, profile, record)
-    if action == "maintain":
-        if route != (str(target), profile["profile"]) or not _served_copy(target):
-            raise store.FirstRunError("STUDIO_REQUIRED", "Reconnect to the current studio.")
-        return maintenance.update(target, profile, params)
     if action == "begin":
         return _begin(route, target, params)
     if action == "repair_profile":

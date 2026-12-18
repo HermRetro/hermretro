@@ -1,6 +1,6 @@
 import { Button, Codicon, jsx, jsxs, useEffect, useRef } from '#sdk'
 import { UPDATE_STEPS } from './flow.js'
-import { ReleaseNotes } from './release-notes.js'
+import { Highlights } from './highlights.jsx'
 import { Fill, UpdateButton, UpdateFoot, UpdateHead, WaitLine } from './update-parts.js'
 
 function Steps({ step, waiting }) {
@@ -105,8 +105,10 @@ function content(update, close) {
       ]
     case 'done':
       return [
-        jsx(UpdateHead, { title: 'You’re on', accent: update.version, onClose: close }, 'h'),
-        jsx(ReleaseNotes, { releases: update.installedNotes }, 'n'),
+        jsx(UpdateHead, update.external
+          ? { title: 'What’s', accent: 'new', from: update.from, to: update.version, onClose: close, art: true }
+          : { title: 'You’re on', accent: update.version, onClose: close, art: true }, 'h'),
+        jsx(Highlights, { releases: update.installedNotes }, 'n'),
         jsx(
           UpdateFoot,
           {
@@ -121,8 +123,8 @@ function content(update, close) {
       ]
     default:
       return [
-        jsx(UpdateHead, { title: 'A new version', accent: 'is ready', onClose: close, ...versions }, 'h'),
-        jsx(ReleaseNotes, { releases: update.notes }, 'n'),
+        jsx(UpdateHead, { title: 'Update', accent: 'available', art: true, onClose: close, ...versions }, 'h'),
+        jsx(Highlights, { releases: update.notes }, 'n'),
         update.notes.length ? null : jsxs(Button, { className: 'cs-upd-link', onClick: update.whatsNew, size: 'sm', variant: 'link', children: ["What's new", jsx(Codicon, { name: 'link-external', size: 12 })] }, 'new'),
         jsx(WaitLine, { text: update.blocked }, 'w'),
         jsx(
@@ -140,10 +142,11 @@ function content(update, close) {
   }
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'summary, button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 export function UpdateDialog({ update }) {
   const { open, phase, setOpen } = update
+  const passive = (phase === 'idle' && !update.queued) || phase === 'done'
   const closable = phase !== 'updating'
   const close = () => setOpen(false)
   const box = useRef(null)
@@ -194,7 +197,9 @@ export function UpdateDialog({ update }) {
     }
 
     const escape = event => {
-      if (event.key === 'Escape') {
+      if (passive || event.key === 'Escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
         setOpen(false)
       }
     }
@@ -202,7 +207,7 @@ export function UpdateDialog({ update }) {
     window.addEventListener('keydown', escape, true)
 
     return () => window.removeEventListener('keydown', escape, true)
-  }, [shown, closable])
+  })
 
   if (!shown) {
     return null
@@ -210,8 +215,9 @@ export function UpdateDialog({ update }) {
 
   return jsx('div', {
     className: 'cs-upd-scrim',
-    onPointerDown: event => {
+    onClick: event => {
       if (closable && event.target === event.currentTarget) {
+        event.stopPropagation()
         close()
       }
     },

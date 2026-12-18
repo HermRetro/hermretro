@@ -385,7 +385,7 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.install'] = () => scenario.install.data
       scenario.byMethod['session.active_list'] = () => ({ sessions: [] })
       let finishUpdate
-      scenario.byMethod['plugins.manage'] = params => (params.action === 'update' ? new Promise(resolve => { finishUpdate = resolve }) : { ok: true })
+      scenario.byMethod['plugins.manage'] = params => params.action === 'list' ? { plugins: [scenario['plugin-update'].data.row] } : (params.action === 'update' ? new Promise(resolve => { finishUpdate = resolve }) : { ok: true })
       await interrupted.rerender()
       await click('Update ready', interrupted.node); await click('Update', interrupted.node.ownerDocument.querySelector('.cs-upd-dlg')); await settle()
       const lostContinue = () => [...interrupted.node.querySelector('.cs-b-card.warn').querySelectorAll('button')].find(node => node.textContent === 'Continue')
