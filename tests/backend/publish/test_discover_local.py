@@ -102,12 +102,17 @@ class DiscoverLocal(PublishBase):
         self.assertIsNone(local._entry_problem(data))
 
     def require_node(self):
+        installed = os.environ.get("HERMRETRO_TEST_PLAYER_ROOT")
+        if not installed:
+            self.skipTest("Real player tests run with the prepared toolchain")
+        self.enterContext(patch.dict(os.environ, GB_STUDIO_SETUP_ROOT=installed))
+        self.assertTrue(local.player_runtime.prepare_demo())
         if not local.node_discovery.find_node()["ok"]:
             self.skipTest("Node.js 22 or newer is not installed")
 
     def test_real_bundled_player_samples_input_and_ignores_project_code_and_saves(self):
         self.require_node()
-        data = (local.paths.PLUGIN_ROOT / "engine/examples/hello-color/hello-color.gbc").read_bytes()
+        data = local.player_runtime.demo()
         self.rom.write_bytes(data)
         (self.root / "build/web/js/binjgb.js").write_text("throw Error('project player loaded')")
         self.rom.with_suffix(".sav").write_bytes(b"private")
@@ -260,13 +265,14 @@ class DiscoverLocal(PublishBase):
         data = self.rom.read_bytes()
         runtime = {"ok": True, "path": "/bin/node", "version": "24.0.0"}
         with (
+            patch.object(local.player_runtime, "runtime", return_value=b"module"),
             patch.object(local.node_discovery, "find_node", return_value=runtime),
             patch.object(local.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"partial")) as run,
         ):
             self.assertEqual(local._probe(data)[0], "unavailable")
         (command,) = run.call_args.args
         options = run.call_args.kwargs
-        self.assertEqual(options["input"], data)
+        self.assertEqual(options["input"], b"module" + data)
         self.assertEqual(options["cwd"], local.paths.PLUGIN_ROOT)
         self.assertEqual(options["env"], {})
         self.assertEqual(options["timeout"], 5)

@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 a52f3fd7ad4ff0782fc623f9318d6c777d5a8dd6d22d2f3cc5f9afacbd9efc0d
- * body: sha256 9c9effd6afaabde840252c08bfdd71da9407477d5a60d941fdb07d5c5411faf8
+ * sources: sha256 e32c3b4113af1b182c14ff6bd079ce25d6185a7fd4f9b9dcfecfb576b096989d
+ * body: sha256 d00c9275866a4d6f4b2068ccd40b7f0d41e16fd453e2676127509a99b2c1e018
  */
 var Jk=Object.defineProperty;var s=(e,t)=>Jk(e,"name",{value:t,configurable:!0});import{atom as he,Button as q,Codicon as O,CopyButton as el,Dialog as xt,DialogContent as yt,DialogFooter as It,DialogHeader as ht,DialogTitle as gt,host as z,Input as tl,ListRow as wm,MessageTextContent as ki,
 PALETTE_AREA as vm,randomUuid as Jn,ROUTES_AREA as km,SandboxedFrame as Am,ScrollArea as Sm,SegmentedControl as Em,SIDEBAR_NAV_AREA as Cm,Tip as Dt,ToolsetConfigPanel as Km,useQuery as ve,useQueryClient as Ge,
@@ -770,9 +770,10 @@ approve:s(async()=>{let{task:w,download:E,enable:N}=d;if(!w.submitted){w.submitt
 installed!==!0)throw new Error("Could not verify the Chromatic software.")}if(N&&(await at(w.target,ol,{key:"hardware_enabled",value:!0})).settings?.hardware_enabled!==!0)throw new Error("Chromatic ha\
 rdware tools are off.");x(w)}catch(C){y(w,C)}}},"approve"),cancel:s(()=>{d.task.submitted||g(d.task)},"cancel"),download:d.download,enable:d.enable},"setup");return{start:A,pending:p,dialog:v}}s(Zr,"u\
 seDeviceSetup");function ap({ctx:e,flow:t}){let n=oe(jt),r=n==="setup",o=I(null);_(()=>{n===null&&Lt("setup")},[n]),_(()=>()=>gn("setup"),[]);let i=ve({queryKey:[W,"setup-demo",t.binding.owner.id,t.binding.revision,t.
-data.session],queryFn:s(()=>t.read(Dn,{id:Mt},3e4),"queryFn"),enabled:r&&t.state!=="offline",staleTime:1/0,gcTime:0,retry:!1}),l=r?i.data?.url??null:null,c=Gn({ctx:e,frameRef:o,frameKey:l,visible:r});
-return r?i.isError?a(En,{game:vo,player:i,onRefresh:i.refetch,refreshing:i.isFetching}):a(Cn,{ctx:e,game:vo,visible:!0,frameKey:l,frameRef:o,player:i,ready:c.frame.ready}):a(dr,{onBring:s(()=>Lt("setu\
-p"),"onBring"),where:"Playing beside the chat"})}s(ap,"SetupDemo");function sa({binding:e}){let t=e?.route?.connectionId??nn(),n=fe(()=>({profile:Ne,connectionId:t}),[t]);return!e?.data.completed||!e.data.studio_route||!nt(e)?null:a(Km,{toolset:"image_gen",profile:n},
+data.session],queryFn:s(()=>t.read(Dn,{id:Mt,preparing:t.state==="installing"},3e4),"queryFn"),enabled:r&&t.state!=="offline",staleTime:1/0,gcTime:0,retry:!1});_(()=>{if(!r||!i.data?.pending||i.isFetching||
+i.isError||t.retry||t.state!=="ready"&&t.state!=="installing")return;let d=setTimeout(()=>i.refetch(),t.state==="ready"?0:600);return()=>clearTimeout(d)},[r,i.data?.pending,i.dataUpdatedAt,i.isFetching,
+i.isError,i.refetch,t.state,t.retry]);let l=r?i.data?.url??null:null,c=Gn({ctx:e,frameRef:o,frameKey:l,visible:r});return r?i.isError||i.data?.error?a(En,{game:vo,player:i,onRefresh:i.refetch,refreshing:i.
+isFetching}):a(Cn,{ctx:e,game:vo,visible:!0,frameKey:l,frameRef:o,player:i,ready:c.frame.ready}):a(dr,{onBring:s(()=>Lt("setup"),"onBring"),where:"Playing beside the chat"})}s(ap,"SetupDemo");function sa({binding:e}){let t=e?.route?.connectionId??nn(),n=fe(()=>({profile:Ne,connectionId:t}),[t]);return!e?.data.completed||!e.data.studio_route||!nt(e)?null:a(Km,{toolset:"image_gen",profile:n},
 t)}s(sa,"ImageSettings");var lp={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1};function jl(e,t,n){let r=[...t?.querySelectorAll(n)??[]].filter(l=>!l.disabled),o=r.indexOf(e.target),i=e.key==="Home"?r[0]:e.key==="End"?r.at(
 -1):lp[e.key]&&r.length?r[(o+lp[e.key]+r.length)%r.length]:null;return i?(e.preventDefault(),i.focus(),i):null}s(jl,"moveFocus");function ia(e,t,n,r,o){return{"data-key":e[n],tabIndex:(e.includes(t)?e[n]===
 t:n===0)?0:-1,onKeyDown:s(i=>{let l=lp[i.key];if(!l||o)return;i.preventDefault();let c=e[(n+l+e.length)%e.length];r(c),i.currentTarget.parentElement?.querySelector(`[data-key="${c}"]`)?.focus?.()},"on\

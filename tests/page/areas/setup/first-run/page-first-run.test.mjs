@@ -201,6 +201,7 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.install'] = () => ({ ok: true, install: { state: done ? 'done' : paused ? 'cancelled' : 'running', run_id: 'one', fraction: .25 } })
       scenario.byMethod['plugin.hermretro.player'] = params => {
         opened.push(params)
+        if (opened.length === 1) return { ok: true, pending: true }
         return { ok: true, demo: true, url: 'http://127.0.0.1:1234/demo' }
       }
       const doc = dom.window.document
@@ -209,9 +210,15 @@ await runScenarios([
       await typeInto(doc.querySelector('.cs-b-new textarea'), 'Moon maze')
       await click('Emulator')
       await settle(60)
+      check('a demo opened before the runtime is ready waits without a broken player', () => {
+        assert.ok(!doc.querySelector('iframe'))
+        assert.deepEqual(opened, [{ id: 'demo', preparing: true }])
+      })
+      await clock.fire()
+      await settle(60)
       const frame = doc.querySelector('iframe')
-      check('the installing route opens only the bundled demo on demand', () => {
-        assert.deepEqual(opened, [{ id: 'demo' }])
+      check('the installing route opens the demo automatically when ready', () => {
+        assert.equal(opened.length, 2)
         assert.ok(frame?.title.includes('Hello Color'))
         assert.ok(!scenario.calls.some(call => call.includes('plugin.hermretro.games')))
       })
@@ -231,7 +238,7 @@ await runScenarios([
       check('setup can finish without interrupting play', () => {
         shows('Open New Game')
         assert.ok(doc.querySelector('iframe') === frame, 'preserved demo frame')
-        assert.equal(opened.length, 1)
+        assert.equal(opened.length, 2)
       })
       timeout = true
       await clock.fire()
@@ -244,7 +251,7 @@ await runScenarios([
       check('recovery keeps the same player and restores the handoff', () => {
         shows('Open New Game')
         assert.ok(doc.querySelector('iframe') === frame, 'demo survived recovery')
-        assert.equal(opened.length, 1)
+        assert.equal(opened.length, 2)
       })
       await click('Open New Game')
       await settle()

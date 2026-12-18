@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..toolchain import player_runtime
 from .. import game
 from ..hermes import host
 from ..hermes.declare import rpc
@@ -36,6 +37,10 @@ def rpc_player(ctx):
         try:
             identifier = str((params or {}).get("id") or "") or frame.DEMO_ID
             if frame.is_demo(identifier):
+                if not player_runtime.prepare_demo():
+                    if (params or {}).get("preparing"):
+                        return {"ok": True, "pending": True}
+                    raise frame.PlayerError("The demo is unavailable. Check setup.")
                 build = frame.demo_build()
                 srv = player_server.get_server(host.game_root)
                 return {

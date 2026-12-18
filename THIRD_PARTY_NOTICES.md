@@ -51,17 +51,20 @@ hermretro downloads the binaries instead of shipping them.
 
 ## GB Studio compiler
 
-`engine/third-party/gb-studio/gb-studio-4.3.2.tar.gz` contains the command-line build of
+`engine/third-party/gb-studio/4.3.2/source/` contains the command-line build of
 [GB Studio](https://github.com/chrismaltby/gb-studio/tree/ccb891b2670134ba8237416772eea4ed09d34e1e)
 and [GBVM](https://github.com/chrismaltby/gbvm/tree/bd6f41cc5e05cbe6601dcc7f8e2db89bed527fe3).
-Their MIT licences are in `LICENSE` and `appData/engine/gbvm/LICENSE` inside the archive.
+Their MIT licences are in `LICENSE` and `appData/engine/gbvm/LICENSE` under that directory.
 `BUILD.json` records source hashes and changes to build metadata and save signatures.
 `NOTICES.txt` carries the bundled libraries' notices. The Electron entry module retains
-its licence in `node_modules/electron/LICENSE`. No Electron executable is included.
+its licence in `shims/electron/LICENSE`. No Electron executable is included.
 
 ## Installed separately, not bundled
 
 The engine's setup downloads these from their official sources when the user asks for it:
+the Binjgb runtime and music template from GB Studio, GBT Player and hUGEDriver from GBVM,
+[QuickJS 0.31.0](https://www.npmjs.com/package/@jitl/quickjs-singlefile-cjs-release-sync/v/0.31.0)
+and [hash-wasm 4.12.0](https://www.npmjs.com/package/hash-wasm/v/4.12.0) (licences in the compiler notices),
 GBDK 4.5.0, PyBoy 2.7.0 (LGPL-3.0-only), Pillow, a managed Python and, optionally, the GB Studio desktop editor.
 
 ## Trademarks

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SetupIoError } from "./setup-io.mjs";
 
@@ -139,7 +140,41 @@ export const SOURCE_RELEASES = Object.freeze({
   },
 });
 
+const manifest = readFileSync(new URL("../third-party/gb-studio/4.3.2/manifest.json", import.meta.url));
+if (
+  createHash("sha256").update(manifest).digest("hex") !==
+  "46ae9c168126ad763fdd5c484bbf90ef8d406b25047a9abb765a274d7d09f628"
+)
+  throw new SetupIoError("CHECKSUM_MISMATCH", "The compiler manifest has changed.");
+const { files, downloads } = JSON.parse(manifest);
+export const COMPILER_FILES = Object.freeze(files);
+export const COMPILER_DOWNLOADS = Object.freeze(
+  [
+    ...downloads,
+    {
+      url: "https://registry.npmjs.org/@jitl/quickjs-singlefile-cjs-release-sync/-/quickjs-singlefile-cjs-release-sync-0.31.0.tgz",
+      archive: "quickjs-singlefile-cjs-release-sync-0.31.0.tgz",
+      bytes: 953213,
+      sha256: "34a6e6e26037de2cacf1642d21bf2773cc36bdf63d96f7dbcf8e92f9f3bd9239",
+      member: "package/dist/index.js",
+      path: "out/cli/quickjs.cjs",
+      fileSha256: "316de78f03ac6e8f42f60b9bc9b6761ab5618d30660b10635d292f3da1091d35",
+      fileBytes: 712805,
+    },
+    {
+      url: "https://registry.npmjs.org/hash-wasm/-/hash-wasm-4.12.0.tgz",
+      archive: "hash-wasm-4.12.0.tgz",
+      bytes: 530236,
+      sha256: "1db32a125fb46177932ec8ac438d3cd8214ebdfaccb5d6611b657d88eb586f92",
+      member: "package/dist/index.umd.js",
+      path: "out/cli/hash-wasm.cjs",
+      fileSha256: "4c623029dcde56c12ae2dc290f90e616cfeb4734e23575bb08c01cdeac3acbe3",
+      fileBytes: 283696,
+    },
+  ].map(Object.freeze),
+);
 const archives = [
+  ...COMPILER_DOWNLOADS,
   ...Object.values(NODE_RELEASES),
   ...Object.values(UV_RELEASES),
   ...Object.values(GBDK_RELEASES),
@@ -176,11 +211,5 @@ export function downloadRedirect(source, current, location) {
 
 export function bundledCompiler(target, buildFromSource) {
   if (buildFromSource || !SUPPORTED_SETUP_PLATFORMS.includes(target)) return undefined;
-  return {
-    source: "Bundled GB Studio CLI and GBVM",
-    version: DEPENDENCY_CATALOG.cli.installVersion,
-    archive: "gb-studio-4.3.2.tar.gz",
-    bytes: 2814200,
-    sha256: "0e83b9930af958820aa28de139c7d0446baecfbc93803c88ed42f5ad753f9ad7",
-  };
+  return { version: DEPENDENCY_CATALOG.cli.installVersion, downloads: COMPILER_DOWNLOADS };
 }

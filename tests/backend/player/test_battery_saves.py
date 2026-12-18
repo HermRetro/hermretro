@@ -15,6 +15,9 @@ SAVE = bytes(range(256)) * 32
 
 class BatterySaves(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.base = isolated_home(self).base
         self.root = make_export(self.base)
         self.gid = games.Registry(paths.library_dir()).upsert(str(self.root))["id"]

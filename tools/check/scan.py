@@ -20,6 +20,11 @@ from tools.plugin_guard import scan_plugin
 if sys.platform == "linux":
     sys.path.insert(0, str(Path(sys.argv[1]) / "scripts" / "ci"))
     from catalog_validate_pinned_entries import EntryRejected, _check_self_updater
+    sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
+    from scan_plugin_payloads import scan as scan_payloads
+    problems = scan_payloads(Path(sys.argv[2]))
+    if problems:
+        sys.exit("Marketplace payload check failed: " + ", ".join(problems))
     # The upstream checker treats a failed grep like an empty result. Prove it can detect a match.
     (Path(sys.argv[3]) / "updater.mjs").write_text("fetch('releases/latest'); writeFile(path, data)", encoding="utf-8")
     try:
@@ -96,6 +101,11 @@ def check_scan(args) -> str:
             shutil.copy2(ROOT / name, destination, follow_symlinks=False)
         result = run_scan(source, target)
     if result.returncode:
+        if "Marketplace payload check failed" in result.stderr:
+            raise AssertionError(
+                tail(result.stderr)
+                + "\nFIX: remove executable payloads and verify setup downloads against catalog rule 17"
+            )
         if "Marketplace self-updater check failed" in result.stderr:
             raise AssertionError(
                 tail(result.stderr)
@@ -112,5 +122,5 @@ def check_scan(args) -> str:
             + '\nFIX: reword or remove those lines (see rule 3 in AGENTS.md#rules-that-protect-users); medium findings are fine'
         )
     verify_probes(report["probes"])
-    catalog = ", Marketplace self-updater check passed" if sys.platform == "linux" else ""
+    catalog = ", Marketplace self-updater check passed, payload check passed" if sys.platform == "linux" else ""
     return f"safe ({report['findings']} minor notes, credential probes passed{catalog})"

@@ -39,7 +39,39 @@ const PROFILE = {
     ["appData/wasm/binjgb/binjgb.wasm", 98840, "69aa17be45fec5fde585af4f39ed850b5d64107ec094a6482f316fef2fe7c945"],
   ].map(([path, bytes, sha256]) => ({ path, bytes, sha256 })),
 };
-const COMPILER_SHA256 = PROFILE.files[0].sha256;
+const SOURCE_PROFILE = {
+  id: "gb-studio-4.3.2-source",
+  files: [
+    ...[
+      {
+        path: "out/cli/gb-studio-cli.js",
+        bytes: 2478850,
+        sha256: "bbd58bf91c00f5fb23bc723ab5610ff960ba23cb28877d2ee741ddcad901b64b",
+      },
+      {
+        path: "out/cli/buildWorker.js",
+        bytes: 2942087,
+        sha256: "b12b4181ab1a91f1bfc2a075335d78118465fab8cf1d31e4966891159250a316",
+      },
+      {
+        path: "out/cli/quickjs.cjs",
+        bytes: 712805,
+        sha256: "316de78f03ac6e8f42f60b9bc9b6761ab5618d30660b10635d292f3da1091d35",
+      },
+      {
+        path: "out/cli/hash-wasm.cjs",
+        bytes: 283696,
+        sha256: "4c623029dcde56c12ae2dc290f90e616cfeb4734e23575bb08c01cdeac3acbe3",
+      },
+    ],
+    ...PROFILE.files.slice(2),
+  ],
+};
+async function reviewed(root, toolchainRoot) {
+  // The earlier compiler has no external modules. Observe each layout independently.
+  const current = await observeReviewedCompiler(root, [SOURCE_PROFILE], toolchainRoot);
+  return current.profileId ? current : observeReviewedCompiler(root, [PROFILE], toolchainRoot);
+}
 const CONTROLS = {
   Up: ["ArrowUp", "w"],
   Down: ["ArrowDown", "s"],
@@ -167,7 +199,7 @@ export async function prepareDirectPlayer(before, projectPath, outputPath, toolc
   if (!ROM.test(romPath) || descriptor.includes("/") || !descriptor.endsWith(".gbsproj")) return null;
   const presentation = await directPlayerSettings(before.root, projectPath);
   if (!presentation) return null;
-  const compiler = await observeReviewedCompiler(before.root, [PROFILE], toolchainRoot);
+  const compiler = await reviewed(before.root, toolchainRoot);
   if (!compiler.profileId) return null;
   return { before, descriptor, romPath, presentation, compiler };
 }
@@ -184,11 +216,11 @@ export async function directPlayerReceipt(prepared, result, toolchainRoot) {
     result.rom.path !== result.outputPath
   )
     return null;
-  const after = await observeReviewedCompiler(before.root, [PROFILE], toolchainRoot);
+  const after = await reviewed(before.root, toolchainRoot);
   if (compiler.fingerprint !== after.fingerprint || compiler.profileId !== after.profileId) return null;
   return {
-    profile: PROFILE.id,
-    cliSha256: COMPILER_SHA256,
+    profile: compiler.profileId,
+    cliSha256: (compiler.profileId === PROFILE.id ? PROFILE : SOURCE_PROFILE).files[0].sha256,
     sourceRevision: before.revision,
     descriptor,
     romPath,

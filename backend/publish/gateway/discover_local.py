@@ -14,6 +14,7 @@ from collections import OrderedDict
 from concurrent.futures import Future
 from pathlib import Path
 
+from ...toolchain import player_runtime
 from ...build import pipeline
 from ...game import cartridge, game_card, game_id, layout, shelf_reads
 from ...hermes import host
@@ -43,6 +44,9 @@ def _png(frame):
 
 
 def _probe(data):
+    wasm = player_runtime.runtime()
+    if wasm is None:
+        return "unavailable", "Local emulator unavailable. Verify gameplay in review.", ()
     runtime = node_discovery.find_node()
     if not runtime["ok"]:
         raise OSError("Node unavailable")
@@ -59,7 +63,7 @@ def _probe(data):
             "--max-old-space-size=64",
             str(script),
         ],
-        input=data,
+        input=wasm + data,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         timeout=5,

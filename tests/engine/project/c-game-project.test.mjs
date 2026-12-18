@@ -1,5 +1,6 @@
+import { rom as testRom } from "../test-rom.mjs";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, realpath, rm } from "node:fs/promises";
+import { writeFile, cp, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +14,7 @@ import { projectFiles } from "../support.mjs";
 
 const EXAMPLES = fileURLToPath(new URL("../../../engine/examples/", import.meta.url));
 const TEMPLATE = path.join(EXAMPLES, "c");
-const HELLO_ROM = path.join(EXAMPLES, "hello-color", "hello-color.gbc");
+
 
 async function temporaryFolder(t) {
   const folder = await realpath(await mkdtemp(path.join(tmpdir(), "hermretro-c-game-")));
@@ -137,7 +138,7 @@ test("every way to GB Studio data refuses a C game with C_GAME, and no project i
 
 test("the tools that need no GB Studio data work with a C game selected", async (t) => {
   const { root, call } = await selectedCGame(t);
-  await cp(HELLO_ROM, path.join(root, "hello.gbc"));
+  await writeFile(path.join(root, "hello.gbc"),testRom());
   const status = await call("session_status");
   assert.deepEqual([status.format, status.projectRoot], ["c", root]);
   assert.equal((await call("project_discover")).format, "c");

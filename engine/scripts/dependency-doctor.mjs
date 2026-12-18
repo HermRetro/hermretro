@@ -1,10 +1,11 @@
+import { verifyCompilerDownloads } from "./setup-package.mjs";
 import { constants } from "node:fs";
 import { access, lstat, open, opendir, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { DEPENDENCY_CATALOG, NODE_RELEASES, SUPPORTED_SETUP_PLATFORMS } from "./dependency-catalog.mjs";
+import { COMPILER_FILES, DEPENDENCY_CATALOG, NODE_RELEASES, SUPPORTED_SETUP_PLATFORMS } from "./dependency-catalog.mjs";
 import { boundPythonVersion, emulatorReceipt } from "./python-runtime.mjs";
 import { CLI_SAVE_SIGNATURE_PATCH } from "./setup-compiler.mjs";
 import { runSetupCommand, setupSha256File } from "./setup-io.mjs";
@@ -441,6 +442,17 @@ async function detectCli(result, context) {
     );
     // Setup rebuilds a CLI compiled before the repeatable save signature; a desktop application's CLI is used as it is.
     if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root)[0].directory)) {
+      if (
+        (await setupSha256File(result.path, MAX_CLI_WORKER_BYTES)).sha256 === COMPILER_FILES["out/cli/gb-studio-cli.js"]
+      ) {
+        await verifyCompilerDownloads(cliRoot);
+        const workerPath = path.join(cliRoot, "out/cli/buildWorker.js");
+        await regular(workerPath, root);
+        if (
+          (await setupSha256File(workerPath, MAX_CLI_WORKER_BYTES)).sha256 !== COMPILER_FILES["out/cli/buildWorker.js"]
+        )
+          throw new Error("The installed compiler worker has changed.");
+      }
       const worker = await boundedText(
         path.join(cliRoot, ...CLI_SAVE_SIGNATURE_PATCH.worker.split("/")),
         root,

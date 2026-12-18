@@ -30,3 +30,24 @@ def multipart(fields):
         body += f"--{boundary}\r\nContent-Disposition: {disposition}\r\n".encode()
         body += (f"Content-Type: {kind}\r\n" if kind else "").encode() + b"\r\n" + value + b"\r\n"
     return body + f"--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
+
+
+def player_fixture(test):
+    """Serve synthetic bytes without a network or SDK in the unit suite."""
+    from unittest.mock import patch
+    from hashlib import sha256
+    from backend.toolchain import player_runtime
+    from tests.support import make_rom
+
+    wasm, rom = b"\0asm\1\0\0\0", make_rom()
+    test.enterContext(
+        patch.multiple(
+            player_runtime,
+            runtime=lambda: wasm,
+            demo=lambda: rom,
+            prepare_demo=lambda: True,
+            WASM_SHA=sha256(wasm).hexdigest(),
+            ROM_SHA=sha256(rom).hexdigest(),
+        )
+    )
+    return wasm, rom

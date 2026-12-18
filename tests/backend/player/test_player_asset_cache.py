@@ -14,6 +14,9 @@ from tests.support import isolated_home
 
 class PlayerAssetCache(unittest.TestCase):
     def setUp(self):
+        from tests.backend.player.http_client import player_fixture
+
+        self.wasm, self.demo_bytes = player_fixture(self)
         self.home = isolated_home(self)
         self.root = make_export(self.home.base)
         self.web = self.root / "build/web"

@@ -7,6 +7,12 @@ verdict is `safe`; CI runs it on every pull request, and nightly against the new
 Hermes (the default, `~/.hermes/hermes-agent`) it runs in the Python of the package environment that Hermes recorded,
 which it only reads: it never starts Hermes, so it repairs and installs nothing.
 
+## Marketplace executable payload check
+
+On Linux the scan also runs Hermes's rule 17 scanner on the complete staged file set. Keep the
+compiler source package readable. Setup downloads runtime dependencies from pinned upstream URLs.
+The compiler tests check source hashes and reject embedded WebAssembly in generated JavaScript.
+
 ## Marketplace self-updater check
 
 On Linux, `python tools/check.py scan` also runs the Hermes catalog's rule 3 check against the same shipped

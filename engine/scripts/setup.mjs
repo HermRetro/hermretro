@@ -194,6 +194,43 @@ async function atomicJson(filename, value) {
   await rename(temporary, filename);
 }
 
+// Only a matching, owned, ready receipt is a rollback point. The backup name is derived
+// from the active intent, never a path supplied by the journal. Replaying is idempotent
+// if the process was interrupted between either rename and the receipt commit.
+async function restoreCompiler(root, receiptPath, target, current) {
+  const prior = current?.previous;
+  if (!prior) return current;
+  if (
+    current.owner !== OWNER ||
+    current.id !== "cli" ||
+    current.destination !== target ||
+    current.ownedDestination !== true ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(current.runId) ||
+    prior.owner !== OWNER ||
+    prior.id !== "cli" ||
+    prior.destination !== target ||
+    prior.ownedDestination !== true ||
+    prior.status !== "ready" ||
+    prior.previous ||
+    current.status === "ready"
+  )
+    throw new Error("Invalid compiler rollback record.");
+  const preserved = path.join(root, "quarantine", "cli-" + current.runId);
+  const failed = path.join(root, "quarantine", "failed-cli-" + current.runId);
+  await noLinks(preserved);
+  await noLinks(target);
+  if (await info(preserved)) {
+    if (await info(target)) {
+      if (await info(failed)) throw new Error("Compiler recovery destination occupied.");
+      await rename(target, failed);
+    }
+    await rename(preserved, target);
+  }
+  if (!(await info(target))) throw new Error("Previous compiler missing during recovery.");
+  await atomicJson(receiptPath, prior);
+  return prior;
+}
+
 async function ownRoot(root, packageRoot, boundToolchainRoot) {
   let validation = await validateSetupRoot(root, packageRoot, boundToolchainRoot);
   if (!validation.exists) {
@@ -287,7 +324,7 @@ function sourcesFor(id, target, buildFromSource, brokerPython) {
   if (id === "gbdk") return [GBDK_RELEASES[target]].filter(Boolean);
   if (id === "cli") {
     const bundled = bundledCompiler(target, buildFromSource);
-    return bundled ? [bundled] : Object.values(SOURCE_RELEASES);
+    return bundled ? bundled.downloads : Object.values(SOURCE_RELEASES);
   }
   if (id === "uv") return [UV_RELEASES[target]].filter(Boolean);
   return [
@@ -637,6 +674,7 @@ export async function applySetup(options = {}) {
         try {
           await noLinks(targets[id]);
           prior = await jsonFile(receiptPath);
+          if (id === "cli") prior = await restoreCompiler(root, receiptPath, targets.cli, prior);
           // Rosetta installs used the same receipt name for a different uv directory.
           // Preserve that record under the setup lock. It grants no rights over native uv.
           if (
@@ -732,6 +770,7 @@ export async function applySetup(options = {}) {
             ownedDestination: true,
             status: "installing",
           };
+          if (id === "cli" && occupied && prior?.status === "ready") intent.previous = prior;
           await atomicJson(receiptPath, intent);
           Object.assign(entry, { status: "installing", stageRoot });
           // Persist the attempt before touching any prefix, including retries that are later paused.
@@ -796,7 +835,7 @@ export async function applySetup(options = {}) {
             onProgress(event) {
               onProgress(event);
               if (entry.status !== "installing") return;
-              if (event.phase === "download-complete") entry.archiveBytes = event.bytes;
+              if (event.phase === "download-complete") entry.archiveBytes = (entry.archiveBytes ?? 0) + event.bytes;
               const { phase, bytes, total, rate } = event;
               const stage = {
                 "extract-start": "extracting",
@@ -855,6 +894,8 @@ export async function applySetup(options = {}) {
             await rename(prepared.preparedPath, targets[id]);
           }
           const primarySha256 = verifiedHost ?? (await verifyPrepared(prepared));
+          checkSetupAbort(signal);
+          delete intent.previous;
           const receipt = {
             ...intent,
             status: "ready",
@@ -888,13 +929,15 @@ export async function applySetup(options = {}) {
           }
           if (entry.error.execution?.exitObserved === false) run.unsafeToRetry = true;
           const current = await jsonFile(receiptPath).catch(() => undefined);
-          if (current?.runId === runId)
+          if (id === "cli" && current?.runId === runId && current.previous && !run.unsafeToRetry) {
+            await restoreCompiler(root, receiptPath, targets.cli, current);
+          } else if (current?.runId === runId && current.status !== "ready")
             await atomicJson(receiptPath, { ...current, status: entry.status, error: entry.error });
           await persist();
         }
       }
     }
-    // A fresh bundle can be unpacked while GBDK downloads. The CLI owns its
+    // A fresh compiler can be assembled while GBDK downloads. The CLI owns its
     // normal stage and receipt, but attachment waits for the committed GBDK probe.
     const parallelBuild =
       !options.installComponent &&

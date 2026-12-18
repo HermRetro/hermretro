@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from ..toolchain import player_runtime
 from .. import game, library
 from ..system import paths
 from . import skins
@@ -53,7 +54,6 @@ from .frame import (
     PlayerError,
     annotations_dir,
     build_for,
-    demo_rom,
     demo_web_dir,
     device_colors,
     direct_build,
@@ -467,8 +467,8 @@ class _Handler(GuestRoutes):
     def _export_file(self, root: Path, rel: str, identifier: str = "", *, direct: dict | None = None):
         if is_demo(identifier):
             if rel == DEMO_ROM_PATH:
-                rom = demo_rom()
-                return self._asset_file(rom) if rom else self._text(404, "Not found.")
+                rom = player_runtime.demo()
+                return self._asset(rom, MIME[".gbc"]) if rom else self._text(404, "Not found.")
             web = demo_web_dir().resolve()
         elif direct is not None:
             if rel == SHELL_CONFIG:
@@ -502,7 +502,15 @@ class _Handler(GuestRoutes):
         """A file of the annotation mount: the engine's player modules, a skin, or the runtime of the player folder
         ``web()`` names."""
         if re.fullmatch(r"binjgb-[a-f0-9]{64}\.wasm", name):
-            wasm = export_file(web().resolve(), "js/binjgb.wasm")
+            directory = web().resolve()
+            if directory == demo_web_dir().resolve():
+                body = player_runtime.runtime()
+                return (
+                    self._verified_asset(body, MIME[".wasm"], player_runtime.WASM_SHA, immutable=True)
+                    if body and name[7:71] == player_runtime.WASM_SHA
+                    else self._text(404, "Not found.")
+                )
+            wasm = export_file(directory, "js/binjgb.wasm")
             return self._asset_file(wasm, name[7:71]) if wasm else self._text(404, "Not found.")
         versioned = ANNOTATION_VERSION.fullmatch(name)
         version, name = versioned.groups() if versioned else (None, name)

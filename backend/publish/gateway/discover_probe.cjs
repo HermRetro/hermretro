@@ -5,11 +5,12 @@ globalThis.emulator = { serialCallback() {} }
 const frameBytes = 160 * 144 * 4
 
 async function sample() {
+  const input = fs.readFileSync(0)
   const core = await init({
-    wasmBinary: fs.readFileSync(__dirname + '/../../../player/web/js/binjgb.wasm'),
+    wasmBinary: input.subarray(0, 98840),
     print() {}, printErr() {},
   })
-  const data = fs.readFileSync(0)
+  const data = input.subarray(98840)
   if (data.length < 32768 || data.length > (8 << 20)) throw Error('Invalid cartridge size')
   const ptr = core._malloc(data.length)
   if (!ptr) throw Error('ROM allocation failed')

@@ -165,6 +165,18 @@ def tool_identity(*, build_only=False) -> dict:
     artifacts = [
         *(root / "receipts" / f"{name}.json" for name in receipts),
         local / "vendor/gb-studio/out/cli/gb-studio-cli.js",
+        *(
+            local / "vendor/gb-studio" / name
+            for name in (
+                "out/cli/buildWorker.js",
+                "out/cli/quickjs.cjs",
+                "out/cli/hash-wasm.cjs",
+                "appData/wasm/binjgb/binjgb.wasm",
+                "appData/music/template.uge",
+                "appData/engine/gbvm/lib/gbt_player.lib",
+                "appData/engine/gbvm/lib/hUGEDriver.lib",
+            )
+        ),
         local / "gbdk/bin/lcc",
         local / "gbdk/include/gbdk/version.h",
     ]
