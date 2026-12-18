@@ -10,7 +10,7 @@ from pathlib import Path
 
 from check.common import ROOT, Skip, shipped_files, short_tmp, tail
 from check.credentials import probe_sources, verify_probes
-from check.rule9 import check_surfaces
+from check.rule9 import check_surfaces, public_candidates, reviewed_imports
 
 SCAN = """
 import json, sys
@@ -25,6 +25,14 @@ if sys.platform == "linux":
     root = Path(sys.argv[2])
     surfaces = {"overrides": core_override_findings(root), "imports": private_import_findings(root),
                 "attributes": private_attribute_findings(root)}
+    # Only the promotion notice is advisory. The upstream private findings above remain mandatory.
+    try:
+        from hermes_cli.plugin_validate_private_imports import is_public_import
+        public = [key for key, args in json.loads(sys.argv[4]).items() if is_public_import(*args)]
+        if public:
+            surfaces["public"] = public
+    except Exception:
+        surfaces["public_check_failed"] = True
     # Hermes omits tests from plugin warnings. Check the integration fixtures separately
     # with the same upstream classifier, retaining each original repo-relative path.
     integration = root / "tests/integration"
@@ -98,7 +106,9 @@ def run_scan(source: Path, target: Path) -> subprocess.CompletedProcess:
             for name, source_bytes in probe_sources().items():
                 (Path(tmp) / name).write_bytes(source_bytes)
             return subprocess.run(
-                [python, "-I", "-c", SCAN, str(source), str(target), tmp], text=True, capture_output=True
+                [python, "-I", "-c", SCAN, str(source), str(target), tmp, json.dumps(reviewed_imports())],
+                text=True,
+                capture_output=True,
             )
     except OSError as error:
         raise AssertionError(
@@ -146,6 +156,7 @@ def check_scan(args) -> str:
     catalog = (
         ", Marketplace self-updater check passed, payload check passed, Desktop SDK check passed, "
         + check_surfaces(report["surfaces"])
+        + public_candidates(source, report["surfaces"].get("public", []))
         if sys.platform == "linux"
         else ""
     )

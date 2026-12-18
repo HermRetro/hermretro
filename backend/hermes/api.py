@@ -33,7 +33,6 @@ from .api_chats import (  # noqa: F401 - re-exported
 # class's method.
 BENCHMARK = (
     ("hermes_cli.gateway_client", "connect_gateway"),
-    ("hermes_cli.gateway_client", "GatewayClientError"),
     ("hermes_cli.gateway_client", "GatewayRPCError"),
     ("hermes_cli.fallback_config", "get_fallback_chain"),
     ("hermes_cli.config_effective", "load_user_config_effective"),
@@ -50,7 +49,6 @@ USED = (
     ("hermes_constants", "PROFILE_ID_RE"),
     ("hermes_constants", "named_profile_home"),
     ("hermes_cli.config", "read_user_config_raw"),
-    ("hermes_cli.config_backend", "write_config_key"),
     ("hermes_constants", "set_hermes_home_override"),
     ("hermes_constants", "reset_hermes_home_override"),
     ("hermes_cli.config", "DEFAULT_SOUL_MD"),
@@ -98,7 +96,7 @@ def tool_results_take_images() -> bool:
     try:
         from tools.vision_tools import _should_use_native_vision_fast_path
 
-        return bool(_should_use_native_vision_fast_path())
+        return _should_use_native_vision_fast_path() is True
     except Exception:  # any failure means the route takes no images
         return False
 
@@ -164,12 +162,24 @@ def read_profile_config(profile_home: Path) -> dict:
     return read_user_config_raw(profile_home / "config.yaml")
 
 
+class ConfigWriterUnavailable(ImportError):
+    """No write has been attempted. Staged setup may use the CLI."""
+
+
+def _config_writer():
+    try:
+        from hermes_cli.config_backend import write_config_keys
+    except ImportError as error:
+        raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.") from error
+    if not callable(write_config_keys):
+        raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.")
+    return write_config_keys
+
+
 def write_profile_config_key(profile_home: Path, key: str, value) -> None:
     """None removes it. Hermes reads the file afresh and changes only that key, keeping its comments; a config.yaml that
     is a link is written through to its target."""
-    from hermes_cli.config_backend import write_config_key
-
-    write_config_key(profile_home / "config.yaml", key, value)
+    _config_writer()(profile_home / "config.yaml", {key: value})
 
 
 def wait_for_plugin_install() -> tuple[bool, bool]:
@@ -211,14 +221,14 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
     try:
         from hermes_cli import managed_scope
         from hermes_cli.config import get_config_backend
-        from hermes_cli.config_backend import write_config_keys
 
+        write = _config_writer()
         backend = get_config_backend()
         if any(managed_scope.is_key_managed(key) or backend.locked(staging, key) for key in defaults):
             return False
     except (ImportError, AttributeError):
         return False
-    write_config_keys(config, defaults)
+    write(config, defaults)
     return True
 
 
@@ -278,10 +288,11 @@ def profile_tombstone(profile_home: Path) -> Path:
 def notify_profile_created(profile_home: Path) -> None:
     try:
         from hermes_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
-    except ImportError:
+
+        notify_multiplexer_profiles_changed(profile_home.name)
+    except Exception:
         # The studio is already published. The gateway also rescans profiles periodically.
-        return
-    notify_multiplexer_profiles_changed(profile_home.name)
+        pass
 
 
 def broadcast(event: str, payload: dict) -> None:
@@ -335,7 +346,7 @@ def on_gateway(profile_home: Path, work):
     """Run ``await work(client)`` on a connection to ``profile_home``'s gateway and answer its result. On a thread of
     its own with its own event loop (a plugin RPC may be answered on Hermes's loop), in that profile's Hermes home."""
     try:
-        from hermes_cli.gateway_client import GatewayClientError, GatewayRPCError, connect_gateway
+        from hermes_cli.gateway_client import GatewayRPCError, connect_gateway
         from hermes_constants import reset_hermes_home_override, set_hermes_home_override
     except ImportError as error:
         raise GatewayError("Hermes gateway support is unavailable.") from error
@@ -355,8 +366,6 @@ def on_gateway(profile_home: Path, work):
         except GatewayRPCError as error:
             kind = GatewayRefused if str(error) in _REFUSED_BEFORE_COMMIT else GatewayError
             outcome["error"] = kind(f"{type(error).__name__}: {error}"[:300])
-        except (GatewayClientError, OSError, TimeoutError) as error:
-            outcome["error"] = GatewayError(f"{type(error).__name__}: {error}"[:300])
         except Exception as error:  # a transport's own errors (WebSocket) are not importable here
             outcome["error"] = GatewayError(f"{type(error).__name__}: {error}"[:300])
         finally:

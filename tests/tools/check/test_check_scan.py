@@ -125,7 +125,8 @@ def desktop_surface_hits(root, findings=None):
         )
         (self.source / "hermes_cli/plugin_validate_private_imports.py").write_text(
             'def private_import_findings(root): return [root.name + " import"]\n'
-            'def private_attribute_findings(root): return [root.name + " attribute"]'
+            'def private_attribute_findings(root): return [root.name + " attribute"]\n'
+            'def is_public_import(module, name): return False'
         )
         done = scan.run_scan(self.source, self.target)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -133,6 +134,26 @@ def desktop_surface_hits(root, findings=None):
             json.loads(done.stdout)["surfaces"],
             {"overrides": ["plugin override"], "imports": ["plugin import"], "attributes": ["plugin attribute"]},
         )
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux install scan")
+    def test_public_promotions_are_advisory_and_deduplicated(self):
+        (self.source / "recorded").write_text(str(self.environment()))
+        classifier = self.source / "hermes_cli/plugin_validate_private_imports.py"
+        classifier.write_text(
+            classifier.read_text()
+            + (
+                "\ndef is_public_import(module, name):\n"
+                "    return module == 'hermes_cli.gateway_client' and name in ('', 'connect_gateway')\n"
+            )
+        )
+        done = scan.run_scan(self.source, self.target)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        report = json.loads(done.stdout)["surfaces"]
+        self.assertEqual(report["public"], ["hermes_cli.gateway_client", "hermes_cli.gateway_client.connect_gateway"])
+        self.assertIn("now public", scan.check_surfaces(report))
+        report["imports"].append("backend/hermes/api.py:10 hermes_cli.gateway_client.unreviewed")
+        with self.assertRaisesRegex(AssertionError, "unreviewed private"):
+            scan.check_surfaces(report)
 
     def test_an_installed_hermes_is_scanned_in_its_recorded_environment(self):
         environment = self.environment()
@@ -168,6 +189,26 @@ class Rule9(unittest.TestCase):
     def check(self, *, overrides=(), imports=(), attributes=()):
         return scan.check_surfaces({"overrides": overrides, "imports": imports, "attributes": attributes})
 
+    def test_public_alternatives_in_other_modules_or_with_new_names_are_only_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "hermes_cli/data/plugin_api.json"
+            path.parent.mkdir(parents=True)
+            exports = [
+                "hermes_cli.config_effective:load_root_config",
+                "hermes_cli.gateway_client:connect_gateway",
+                "hermes_cli.managed_scope:is_key_managed",
+                "hermes_cli.profiles:create_staged",
+                "sdk:is_key_managed",
+                "sdk:should_use_native_vision_fast_path",
+                "sdk:unrelated",
+            ]
+            path.write_text(json.dumps({"groups": [{"entries": exports}]}))
+            notice = scan.public_candidates(root, ["hermes_cli.gateway_client.connect_gateway"])
+            self.assertEqual(notice, ". Review possible public replacements: " + ", ".join(exports[2:-1]))
+            path.write_text("invalid")
+            self.assertIn("unavailable", scan.public_candidates(root, []))
+
     def test_core_rebinding_always_fails(self):
         with self.assertRaisesRegex(AssertionError, "core override: .*backend/hermes/api.py:10"):
             self.check(overrides=["method (backend/hermes/api.py:10)"])
@@ -186,6 +227,8 @@ class Rule9(unittest.TestCase):
         known = "backend/hermes/api.py:119 hermes_cli.profiles.seed_profile_skills"
         for site in (
             "backend/hermes/api.py:120 hermes_cli.profiles.new_name",
+            "backend/hermes/api.py:120 hermes_cli.config_backend.write_config_key",
+            "backend/hermes/api.py:120 hermes_cli.gateway_client.GatewayClientError",
             "backend/hermes/api.py:120 hermes_yaml",
             "tests/integration/hermes/discovery_check.py:120 hermes_cli.profiles.seed_profile_skills",
             "backend/hermes/api.py:120 hermes_cli.profiles.seed_profile_skills",

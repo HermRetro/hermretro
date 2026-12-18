@@ -53,6 +53,8 @@ class StudioFixture(unittest.TestCase):
         "terminal.cwd": str,
         "auxiliary.background_review.enabled": json.loads,
         "curator.enabled": json.loads,
+        "memory.memory_enabled": json.loads,
+        "memory.user_profile_enabled": json.loads,
     }
 
     def run_command(self, target, *args):

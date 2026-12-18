@@ -267,7 +267,15 @@ class TheTools(SessionCase):
         class RpcError(ClientError):
             pass
 
-        answers = iter(["invalid_params", "storage_unavailable"])
+        answers = iter(
+            [
+                RpcError("invalid_params"),
+                RpcError("storage_unavailable"),
+                ClientError("offline"),
+                TimeoutError(),
+                OSError(),
+            ]
+        )
 
         class Connection:
             async def __aenter__(self):
@@ -277,19 +285,22 @@ class TheTools(SessionCase):
                 return False
 
         async def work(_client):
-            raise RpcError(next(answers))
+            raise next(answers)
 
-        client = SimpleNamespace(GatewayClientError=ClientError, GatewayRPCError=RpcError, connect_gateway=Connection)
+        client = SimpleNamespace(GatewayRPCError=RpcError, connect_gateway=Connection)
         constants = SimpleNamespace(
-            set_hermes_home_override=lambda _home: 1, reset_hermes_home_override=lambda _t: None
+            set_hermes_home_override=mock.Mock(return_value=1), reset_hermes_home_override=mock.Mock()
         )
         modules = {"hermes_cli": SimpleNamespace(), "hermes_cli.gateway_client": client, "hermes_constants": constants}
         with mock.patch.dict(sys.modules, modules), mock.patch.dict(os.environ, {"HERMES_TUI_GATEWAY_URL": ""}):
             with self.assertRaises(hermes_api.GatewayRefused):
                 hermes_api.on_gateway(Path("/home"), work)
-            with self.assertRaises(hermes_api.GatewayError) as unknown:
-                hermes_api.on_gateway(Path("/home"), work)
-        self.assertNotIsInstance(unknown.exception, hermes_api.GatewayRefused)
+            for kind in ("RpcError", "ClientError", "TimeoutError", "OSError"):
+                with self.assertRaisesRegex(hermes_api.GatewayError, kind) as unknown:
+                    hermes_api.on_gateway(Path("/home"), work)
+                self.assertNotIsInstance(unknown.exception, hermes_api.GatewayRefused)
+        self.assertEqual(constants.set_hermes_home_override.call_args_list, [mock.call("/home")] * 5)
+        self.assertEqual(constants.reset_hermes_home_override.call_args_list, [mock.call(1)] * 5)
 
     def test_the_cli_install_asks_no_approval_in_a_runs_chat(self):
         pins = {"version": "1.0", "package": {"bytes": 1, "url": "https://example.invalid/cli"}}
