@@ -62,6 +62,11 @@ def desktop_surface_hits(root, findings=None):
     return ["private markup"] if findings and (Path(root) / "private.js").exists() else []
 """,
             ),
+            ("hermes_cli/plugin_validate_core_override.py", "def core_override_findings(root): return []"),
+            (
+                "hermes_cli/plugin_validate_private_imports.py",
+                "def private_import_findings(root): return []\ndef private_attribute_findings(root): return []",
+            ),
             ("pm/environments.py", ENVIRONMENTS),
             # Starting Hermes can repair or update the install: the scan never does.
             ("hermes_bootstrap.py", "raise SystemExit('the scan started Hermes')\n"),
@@ -99,6 +104,23 @@ def desktop_surface_hits(root, findings=None):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("Marketplace Desktop SDK check failed: private markup", done.stderr)
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux install scan")
+    def test_isolated_scan_collects_all_three_reports(self):
+        (self.source / "recorded").write_text(str(self.environment()))
+        (self.source / "hermes_cli/plugin_validate_core_override.py").write_text(
+            'def core_override_findings(root): return [root.name + " override"]'
+        )
+        (self.source / "hermes_cli/plugin_validate_private_imports.py").write_text(
+            'def private_import_findings(root): return [root.name + " import"]\n'
+            'def private_attribute_findings(root): return [root.name + " attribute"]'
+        )
+        done = scan.run_scan(self.source, self.target)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(
+            json.loads(done.stdout)["surfaces"],
+            {"overrides": ["plugin override"], "imports": ["plugin import"], "attributes": ["plugin attribute"]},
+        )
+
     def test_an_installed_hermes_is_scanned_in_its_recorded_environment(self):
         environment = self.environment()
         (self.source / "recorded").write_text(str(environment), encoding="utf-8")
@@ -127,3 +149,37 @@ def desktop_surface_hits(root, findings=None):
         (self.source / "recorded").write_text("broken", encoding="utf-8")
         with self.assertRaisesRegex(AssertionError, r"cannot read dependency environment\nFIX: "):
             scan.scanner_python(self.source)
+
+
+class Rule9(unittest.TestCase):
+    def check(self, *, overrides=(), imports=(), attributes=()):
+        return scan.check_surfaces({"overrides": overrides, "imports": imports, "attributes": attributes})
+
+    def test_core_rebinding_always_fails(self):
+        with self.assertRaisesRegex(AssertionError, "core override: .*backend/hermes/api.py:10"):
+            self.check(overrides=["method (backend/hermes/api.py:10)"])
+
+    def test_line_moves_and_newly_public_names_are_allowed(self):
+        summary = self.check(
+            imports=[
+                "backend/hermes/api.py:500 hermes_cli.profiles.get_profile_dir",
+                "tools/ci/discovery_check.py:21 hermes_yaml",
+            ],
+            attributes=["tools/ci/discovery_check.py:99 manager._discover_and_load_inner"],
+        )
+        self.assertIn("1 runtime, 2 tooling", summary)
+
+    def test_new_moved_or_repeated_dependencies_need_review(self):
+        known = "backend/hermes/api.py:119 hermes_cli.profiles.get_profile_dir"
+        for site in (
+            "backend/hermes/api.py:120 hermes_cli.profiles.new_name",
+            "backend/hermes/api.py:120 hermes_yaml",
+            "tools/ci/discovery_check.py:120 hermes_cli.profiles.get_profile_dir",
+            "backend/hermes/api.py:120 hermes_cli.profiles.get_profile_dir",
+            "unexpected format",
+        ):
+            with self.subTest(site=site), self.assertRaises(AssertionError) as caught:
+                self.check(imports=[known, site])
+            self.assertIn(site, str(caught.exception))
+        with self.assertRaisesRegex(AssertionError, "manager._discover"):
+            self.check(attributes=["backend/hermes/api.py:47 manager._discover_and_load_inner"])

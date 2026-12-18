@@ -79,7 +79,9 @@ def rpc_status(ctx):
     def status(params, **_kwargs):
         try:
             if (params or {}).get("catalog_only") is True:
-                return {"ok": True, "follows_catalog": api.follows_catalog(paths.PLUGIN_ROOT)}
+                root = paths.PLUGIN_ROOT.resolve()
+                owner = root.parent.name == "plugins" and root.parent.parent == host.profile_home().resolve()
+                return {"ok": True, "follows_catalog": owner and api.follows_catalog(root)}
             restart = (
                 fingerprint.code_fingerprint() != LOADED_FINGERPRINT or paths.engine_identity() != paths.ENGINE_IDENTITY
             )

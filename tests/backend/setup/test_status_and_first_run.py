@@ -55,6 +55,19 @@ class DoctorReadiness(HomeCase):
 
 
 class UpdatedOnDisk(HomeCase):
+    def test_only_the_installing_home_can_confirm_catalog_provenance(self):
+        owner = hermes_host.profile_home()
+        installed = owner / "plugins" / "hermretro"
+        status = setup_rpcs.rpc_status(CTX)
+        with (
+            mock.patch.object(paths, "PLUGIN_ROOT", installed),
+            mock.patch.object(setup_rpcs.api, "follows_catalog", return_value=True) as lookup,
+        ):
+            self.assertTrue(status({"catalog_only": True})["follows_catalog"])
+            with mock.patch.object(hermes_host, "profile_home", return_value=owner / "profiles" / "other"):
+                self.assertEqual(status({"catalog_only": True}), {"ok": True, "follows_catalog": False})
+            lookup.assert_called_once_with(installed.resolve())
+
     def test_restart_only_checks_both_identities_without_profile_or_tool_discovery(self):
         status = setup_rpcs.rpc_status(CTX)
         params = {"sync": False, "restart_only": True}

@@ -51,14 +51,19 @@ class StudioFixture(unittest.TestCase):
         "compression.threshold_tokens": int,
         "agent.disabled_toolsets": str,  # Hermes keeps the JSON text it was given
         "terminal.cwd": str,
+        "auxiliary.background_review.enabled": json.loads,
+        "curator.enabled": json.loads,
     }
 
     def run_command(self, target, *args):
         self.commands.append((target, args))
         if args[:2] == ("config", "set") and args[2] in self.KEPT_SETTINGS:
-            section, key = args[2].split(".")
             config = self.read_config(target)
-            config.setdefault(section, {})[key] = self.KEPT_SETTINGS[args[2]](args[3])
+            section = config
+            *parts, key = args[2].split(".")
+            for part in parts:
+                section = section.setdefault(part, {})
+            section[key] = self.KEPT_SETTINGS[args[2]](args[3])
             (target / "config.yaml").write_text(json.dumps(config))
 
     def finish(self, *, create=False, run=None):

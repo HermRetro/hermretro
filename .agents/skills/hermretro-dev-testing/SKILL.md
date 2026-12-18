@@ -15,5 +15,5 @@ Read CI with
 - [references/testing.md](references/testing.md): every check and what it proves, CI tiers, the Hermes names check,
   the clean install and update checks, the benchmark (`python tools/dev bench`), where tests live, adding, moving
   and splitting tests, the rules for tests, looking at the page.
-- [references/install-scanner.md](references/install-scanner.md): what trips the scanner every install runs, and how
+- [references/install-scanner.md](references/install-scanner.md): the Marketplace checks, the rule 9 inventory and how
   to write about a trigger without quoting it.

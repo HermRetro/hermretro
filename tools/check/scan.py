@@ -10,6 +10,7 @@ from pathlib import Path
 
 from check.common import ROOT, Skip, shipped_files, short_tmp, tail
 from check.credentials import probe_sources, verify_probes
+from check.rule9 import check_surfaces
 
 SCAN = """
 import json, sys
@@ -17,7 +18,13 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from tools.plugin_guard import scan_plugin
 # Hermes's catalog job uses GNU grep and xargs. Its default arguments apply no repository exceptions.
+surfaces = None
 if sys.platform == "linux":
+    from hermes_cli.plugin_validate_core_override import core_override_findings
+    from hermes_cli.plugin_validate_private_imports import private_attribute_findings, private_import_findings
+    root = Path(sys.argv[2])
+    surfaces = {"overrides": core_override_findings(root), "imports": private_import_findings(root),
+                "attributes": private_attribute_findings(root)}
     sys.path.insert(0, str(Path(sys.argv[1]) / "scripts" / "ci"))
     from catalog_validate_pinned_entries import EntryRejected, _check_self_updater
     sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
@@ -46,7 +53,7 @@ bad = [{"severity": f.severity, "id": f.pattern_id, "file": f.file, "line": geta
        for f in result.findings if f.severity in ("high", "critical")]
 probes = scan_plugin(Path(sys.argv[3]))
 flagged = [(f.file, f.pattern_id, f.severity) for f in probes.findings if f.severity in ("high", "critical")]
-print(json.dumps({"verdict": result.verdict, "findings": len(result.findings), "bad": bad, "probes": flagged}))
+print(json.dumps({"verdict": result.verdict, "findings": len(result.findings), "bad": bad, "probes": flagged, "surfaces": surfaces}))
 """
 
 
@@ -131,7 +138,8 @@ def check_scan(args) -> str:
         )
     verify_probes(report["probes"])
     catalog = (
-        ", Marketplace self-updater check passed, payload check passed, Desktop SDK check passed"
+        ", Marketplace self-updater check passed, payload check passed, Desktop SDK check passed, "
+        + check_surfaces(report["surfaces"])
         if sys.platform == "linux"
         else ""
     )

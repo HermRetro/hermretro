@@ -27,6 +27,19 @@ class StudioAccounts(unittest.TestCase):
             api.prepare_profile(staging, description="test", soul="test")
         bootstrap.assert_called_once_with(staging, None, seed_model=False)
 
+    @unittest.skipUnless(importlib.util.find_spec("hermes_cli"), "requires the Hermes runtime")
+    def test_public_config_exports_work_on_an_unpublished_studio(self):
+        from backend.setup.profile import studio_settings
+
+        staging = self.home / "hermes" / "profiles" / ".studio"
+        staging.parent.mkdir(parents=True)
+        api.prepare_profile(staging, description="test", soul="test")
+        self.assertTrue(api.default_soul())
+        defaults = studio_settings.first_defaults(api.read_profile_config(staging), self.home / "workspace")
+        self.assertTrue(api.seed_profile_config(staging, defaults))
+        studio_settings.refresh_memory(staging)
+        studio_settings.verify_defaults(staging, defaults)
+
     def test_provider_settings_belong_to_hermes(self):
         root = Path(__file__).resolve().parents[3]
         image = (root / "page/areas/setup/first-run/image.js").read_text()

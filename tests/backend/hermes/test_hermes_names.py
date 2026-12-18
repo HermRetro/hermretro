@@ -23,6 +23,39 @@ class HermesNames(unittest.TestCase):
             ):
                 self.assertEqual(api.wait_for_plugin_install(), (ready, busy))
 
+    def test_install_readiness_must_be_explicit(self):
+        with mock.patch.dict(sys.modules, {"hermes_cli.default_plugins": None}):
+            with self.assertRaisesRegex(RuntimeError, "readiness"):
+                api.wait_for_plugin_install()
+        module = types.SimpleNamespace(wait_out_other_pass=lambda *_args, **_kwargs: "unknown")
+        with mock.patch.dict(sys.modules, {"hermes_cli.default_plugins": module}):
+            self.assertEqual(api.wait_for_plugin_install(), (False, False))
+
+    def test_catalog_detection_requires_a_reviewed_pin(self):
+        read = mock.Mock()
+        module = types.SimpleNamespace(catalog_install_record=read)
+        with mock.patch.dict(sys.modules, {"hermes_cli.plugins_cmd_catalog": module}):
+            for pin in (None, "", 1, "manual", "z" * 40, "a" * 39):
+                read.return_value = {"pin": pin}
+                self.assertFalse(api.follows_catalog("installed"))
+            read.return_value = {"pin": "a" * 40, "sha": "b" * 40}
+            self.assertTrue(api.follows_catalog("installed"))  # annotated tag
+            read.side_effect = OSError("unavailable")
+            self.assertFalse(api.follows_catalog("installed"))
+
+    def test_optional_integrations_fail_independently(self):
+        modules = {
+            "tools.vision_tools": None,
+            "hermes_cli.plugins_cmd_catalog": None,
+            "hermes_cli.config": types.SimpleNamespace(DEFAULT_SOUL_MD="template"),
+        }
+        with mock.patch.dict(sys.modules, modules):
+            self.assertFalse(api.tool_results_take_images())
+            self.assertFalse(api.follows_catalog("installed"))
+            self.assertEqual(api.default_soul(), b"template")
+        with mock.patch.dict(sys.modules, {"hermes_cli.config": None}):
+            self.assertIsNone(api.default_soul())
+
     def test_a_missing_name_in_the_plain_list_is_reported(self):
         names = (("hermes_yaml", "safe_load"), ("hermes_yaml", "gone"))
         module = types.SimpleNamespace(safe_load=print)
