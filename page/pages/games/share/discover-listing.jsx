@@ -137,6 +137,10 @@ export function DiscoverListing({ editor }) {
       <Screenshots editor={editor} />
       <Checks local={local} recheck={recheck} />
       <Rights checked={listing.rights} onChange={rights => edit({ rights })} />
+      <label className="cs-share-check">
+        <input type="checkbox" checked={listing.mirror} onChange={event => edit({ mirror: event.target.checked })} />
+        Allow Discover to temporarily store this release’s ROM, artwork and license for reliable delivery only while listed. No AI training.
+      </label>
     </div> : null}
   </section>
 }
@@ -157,6 +161,7 @@ export function DiscoverPreview({ listing, report }) {
       </div>
     </div>
     <div className="cs-share-feedback">{listing.description}</div>
+    {listing.mirror ? <strong>Temporary Discover hosting enabled</strong> : null}
     <div className="cs-share-shots">
       {screenshots.map((shot, i) => <img key={i} alt={'Screenshot ' + (i + 1)} src={png(shot)} />)}
     </div>

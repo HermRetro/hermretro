@@ -37,7 +37,9 @@ def manifest(copy, names):
     return [{"path": name, "size": (copy / name).stat().st_size, "sha256": file_sha256(copy / name)} for name in names]
 
 
-def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | None = None, *, discover=None) -> dict:
+def prepare(
+    root: Path, copy: Path, entry: dict, source: bool, written: dict | None = None, *, discover=None, repo=None
+) -> dict:
     problems, sources = publish_copy.snapshot(root, copy, source=source)
     result = {"problems": problems, "warnings": [], "manifest": [], "source": source, "rom": None}
     result["sources"] = sources
@@ -104,9 +106,14 @@ def prepare(root: Path, copy: Path, entry: dict, source: bool, written: dict | N
     names = release.files(copy, source=source)
     if discover is not None and written and not problems:
         try:
+            discover_listing.check_license(copy)
             card["coverSha256"] = discover_listing.stage_cover(copy)
             game_files.write_text(copy / "game.json", game_card.card_text(card))
-            names.extend(discover_listing.stage(root, copy, result["rom"], discover, written["notes"]))
+            names.extend(
+                discover_listing.stage(
+                    root, copy, result["rom"], discover, written["notes"], repo=repo, version=written["version"]
+                )
+            )
             names.sort()
         except JobError as error:
             problems.append(finding(error.code, "", error.message))

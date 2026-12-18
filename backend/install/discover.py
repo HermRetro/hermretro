@@ -21,7 +21,9 @@ from ..game import PNG_MAGIC, cartridge, game_card, layout
 from . import install_git
 from .install_source import DISCOVER_ID, Source, SourceError
 
-__all__ = ["lookup"]
+__all__ = ["lookup", "valid_license", "MAX_LICENSE"]
+
+MAX_LICENSE = 65536
 
 ORIGIN = "https://discover.hermretro.com"
 MAX_CATALOGUE = 8 * 1024 * 1024
@@ -262,11 +264,22 @@ def card(entry: dict) -> dict:
     }
 
 
+def valid_license(data: bytes) -> bool:
+    try:
+        return len(data) <= MAX_LICENSE and b"\0" not in data and bool(data.decode("utf-8-sig").strip())
+    except UnicodeDecodeError:
+        return False
+
+
 def download(entry: dict, folder: Path) -> dict:
     game = card(entry)
     rom = _download(entry["id"], game["romSha256"], cartridge.MAX_ROM_BYTES)
     cover = _download(entry["id"], game["coverSha256"], game_card.MAX_COVER_BYTES)
+    notice = _read(f"/licenses/{entry['id']}/{entry['commit']}", MAX_LICENSE)
+    if not valid_license(notice):
+        raise SourceError("DISCOVER_INVALID", "Discover returned an invalid LICENSE.")
     (folder / "build").mkdir(parents=True)
+    (folder / "LICENSE").write_bytes(notice)
     (folder / game["rom"]).write_bytes(rom)
     (folder / game_card.COVER_FILE).write_bytes(cover)
     (folder / game_card.CARD_FILE).write_text(game_card.card_text(game), encoding="utf-8")
