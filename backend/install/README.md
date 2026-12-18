@@ -39,7 +39,9 @@ revision in place of the games when nothing changed.
 `discoverAsset` looks up an image by repository `id` and `sha256`, and `discoverPreview` takes that id and the
 listed ROM's `sha256` and returns a Game-only review. The gateway fetches only from discover.hermretro.com, with
 no redirects or account access. ROMs and artwork are size-limited and checked against their listed SHA-256.
-The Worker serves the original LICENSE by repository id and approved commit. New installs and updates
+Deploy the Worker endpoint `/licenses/<id>/<commit>` before releasing this client. It must serve the
+original LICENSE with `X-License-SHA256` set to the lowercase hexadecimal SHA-256 of its bytes.
+The id and commit must match the currently approved release. New installs and updates
 require nonempty UTF-8 text up to 64 KiB and preserve its bytes through staging and rollback.
 `discover.py` constructs the card from the listing. The stable game identity is derived from the numeric repository id.
 
