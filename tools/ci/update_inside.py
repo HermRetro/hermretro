@@ -131,16 +131,16 @@ def _settle_default_plugins() -> dict:
 
 def _keep_the_old_code() -> dict:
     """It must keep the broker the new version's drive started, not shut it down for its own each time."""
-    status = rpc("status")  # loads the plugin
+    root = rpc("status").get("plugin", {}).get("root")  # loads the plugin
     rpc("doctor")  # what the page calls, with the old broker, so its code is loaded too
-    root = status.get("plugin", {}).get("root")
     player = Path(root) / "player/web/js/binjgb.wasm" if root else None
     bundled_player = player and player.is_file()
     print(READY, flush=True)
     if sys.stdin.readline().strip() != GO:  # the caller updates the plugin folder and runs the new drive first
         raise SystemExit("the check ended before the old gateway's turn")
     if bundled_player and not player.exists():
-        if not rpc("status", {"sync": False, "restart_only": True}).get("restart_needed"):
+        loaded = rpc("status", {"sync": False, "restart_only": True})
+        if not loaded.get("restart_needed"):
             raise SystemExit("the old gateway must signal a reload before opening a game or demo")
     try:
         rpc("doctor")
@@ -203,7 +203,7 @@ def answering_broker() -> tuple[int | None, str]:
 
 
 def _use_the_plugin(phase: str, out: Path) -> dict:
-    status = rpc("status")  # loads the plugin
+    rpc("status")  # loads the plugin
     result: dict = {"problems": []}
     paths, client_module, fingerprint = module("paths"), module("client"), module("fingerprint")
     if phase == "old":

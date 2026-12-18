@@ -117,12 +117,16 @@ test(
     const app = path.join(context.toolchainRoot, ".local/apps/GB Studio.app/Contents/Resources/app");
     const executable = path.join(app, "out/cli/gb-studio-cli.js");
     // An existing app without Binjgb can use just the verified player cache.
-    await ensurePlayerRuntime(executable, context);
     const runtime = bundledCompiler(host).downloads.find((pin) => pin.archive === "binjgb.wasm");
+    const lookup = t.mock.fn(context.io.downloadArchive);
+    await ensurePlayerRuntime(executable, context, lookup);
+    assert.equal(lookup.mock.callCount(), 1);
+    assert.deepEqual(lookup.mock.calls[0].arguments, [runtime, context, { maximumBytes: runtime.bytes }]);
     const cache = path.join(context.setupRoot, "downloads", runtime.sha256 + "-" + runtime.archive);
     await mkdir(path.dirname(path.join(app, runtime.path)), { recursive: true });
     await rename(cache, path.join(app, runtime.path));
-    await ensurePlayerRuntime(executable, context);
+    await ensurePlayerRuntime(executable, context, lookup);
+    assert.equal(lookup.mock.callCount(), 1);
     await assert.rejects(readFile(cache), { code: "ENOENT" });
     await writeFile(path.join(installed, "out/cli/hash-wasm.cjs"), "broken");
     await assert.rejects(verifyCompilerDownloads(installed), { code: "CHECKSUM_MISMATCH" });

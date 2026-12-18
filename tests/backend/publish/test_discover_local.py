@@ -106,8 +106,18 @@ class DiscoverLocal(PublishBase):
         node = local.node_discovery.find_node()
         if not node["ok"]:
             self.skipTest("Node.js 22 or newer is not installed")
-        script = Path(local.__file__).with_name("discover_probe.cjs")
-        for data in (make_rom(), b"HRP1" + bytes(98840) + make_rom()):
+        # Let the loader announce any attempt to instantiate bytes, even if the bytes
+        # would also have failed WebAssembly validation in a real player.
+        import tempfile
+
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        script = scratch / "backend/publish/gateway/discover_probe.cjs"
+        script.parent.mkdir(parents=True)
+        script.write_bytes(Path(local.__file__).with_name(script.name).read_bytes())
+        loader = scratch / "player/web/js/binjgb.js"
+        loader.parent.mkdir(parents=True)
+        loader.write_text("module.exports = () => process.exit(42)")
+        for data in (make_rom(256 * 1024), b"HRP1" + bytes(98840) + make_rom()):
             result = subprocess.run([node["path"], str(script)], input=data, capture_output=True, timeout=5)
             self.assertEqual(result.returncode, 1)
             self.assertEqual(result.stdout, b"")

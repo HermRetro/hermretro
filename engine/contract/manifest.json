@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 739,
  "symlink_count": 0,
- "total_bytes": 38922107,
+ "total_bytes": 38922128,
  "suffix_counts": {
   ".js": 424,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "3eac8d382dbe6d22ed13c6f4ec7371b993025548dcd6b15691f793a6d7dca7ba",
+ "aggregate_sha256": "72f9a645ec2f230c00101e46848b4bd88696de01ded71effa02344704beddc4a",
  "entries": [
   {
    "path": "LICENSE",
@@ -653,9 +653,9 @@
   {
    "path": "scripts/setup-package.mjs",
    "type": "file",
-   "size": 4482,
+   "size": 4503,
    "mode": "0o644",
-   "sha256": "c97238c7ae235cb0ad65ad3b1f51d1b5e9bafafa29dfefabb00fb0f2fb3c3802"
+   "sha256": "a1b73161850acb1177d0dcb35b4249f9a8ba9a7b9aa90e17e9e82137fed8b1e6"
   },
   {
    "path": "scripts/setup-python.mjs",

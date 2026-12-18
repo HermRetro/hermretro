@@ -8,7 +8,7 @@ from pathlib import Path
 from ..hermes import api as hermes_api, host
 from ..system import file_identity, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
-from ..toolchain import first_run_store as store, progress, recovery
+from ..toolchain import first_run_store as store, player_runtime, progress, recovery
 
 from .profile import first_run_profile, profile_publication, studio_profile
 
@@ -204,7 +204,11 @@ def _verified(report, *, build_only=False):
         raise store.FirstRunError("VERIFY_UNAVAILABLE", "The game tool check was incomplete.")
     if any(components[i].get("status") == "unknown" for i in ("node", "runtime", *probes)):
         raise store.FirstRunError("VERIFY_UNAVAILABLE", "The game tool check was inconclusive.")
-    return all(ready[task] for task in tasks) and all(components[i].get("probe") == "pass" for i in probes)
+    return (
+        all(ready[task] for task in tasks)
+        and all(components[i].get("probe") == "pass" for i in probes)
+        and player_runtime.runtime() is not None
+    )
 
 
 def handler(ctx, doctor, ensure_broker):

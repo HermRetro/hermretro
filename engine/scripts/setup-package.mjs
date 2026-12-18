@@ -44,14 +44,14 @@ async function verify(root, pin) {
 }
 
 // An existing application CLI need not contain the version of Binjgb the player uses.
-export async function ensurePlayerRuntime(executable, context) {
+export async function ensurePlayerRuntime(executable, context, download = downloadArchive) {
   const pin = COMPILER_DOWNLOADS.find((item) => item.archive === "binjgb.wasm");
   const app = path.resolve(path.dirname(executable), "../..");
   try {
     await verify(app, pin);
   } catch {
     checkSetupAbort(context.signal);
-    await downloadArchive(pin, context, { maximumBytes: pin.bytes });
+    await download(pin, context, { maximumBytes: pin.bytes });
   }
 }
 

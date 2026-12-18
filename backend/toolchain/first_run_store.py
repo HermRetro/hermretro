@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ..system import file_identity, paths, safe_io
+from . import player_runtime
 
 __all__ = [
     "FirstRunError",
@@ -171,12 +172,12 @@ def tool_identity(*, build_only=False) -> dict:
                 "out/cli/buildWorker.js",
                 "out/cli/quickjs.cjs",
                 "out/cli/hash-wasm.cjs",
-                "appData/wasm/binjgb/binjgb.wasm",
                 "appData/music/template.uge",
                 "appData/engine/gbvm/lib/gbt_player.lib",
                 "appData/engine/gbvm/lib/hUGEDriver.lib",
             )
         ),
+        *player_runtime.candidates(root),
         local / "gbdk/bin/lcc",
         local / "gbdk/include/gbdk/version.h",
     ]
