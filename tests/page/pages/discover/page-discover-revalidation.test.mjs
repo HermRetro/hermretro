@@ -55,7 +55,7 @@ async function searchAfterError(env) {
   assert.equal(reads, 4)
 }
 
-async function refreshDuringPreview(env, changed) {
+async function refreshDuringPreview(env, outcome) {
   const { act, check, click, dom, holdTimers, settle, until } = env
   const doc = dom.window.document
   const clock = holdTimers(30_000)
@@ -76,16 +76,24 @@ async function refreshDuringPreview(env, changed) {
   })
   await click('Flight')
   await until('detail ready', () => doc.querySelector('.cs-dis-game'))
-  await click('Add to Games')
+  const failed = outcome === 'DISCOVER_UNAVAILABLE' || outcome === 'NOT_LISTED'
+  if (!failed) await click('Add to Games')
   const verifying = () => /Verifying/.test(doc.querySelector('.cs-dis').textContent)
-  assert.ok(verifying())
+  if (!failed) assert.ok(verifying())
   catalogue = { ...cards, revision: 'd'.repeat(64) }
   listing = detail.promise
   await clock.fire()
+  if (failed) await click('Add to Games')
   assert.ok(verifying(), 'keep the pending preview while the listing reloads')
-  await act(async () => detail.resolve({ ok: true, game: changed ? { ...game, commit: 'f'.repeat(40), version: '2.0.0' } : game }))
+  const updated = outcome === 'changed' ? { ...game, commit: 'f'.repeat(40), version: '2.0.0' } : game
+  await act(async () => detail.resolve(failed ? { ok: false, code: outcome, error: outcome } : { ok: true, game: updated }))
   await settle()
-  if (changed) {
+  if (outcome === 'DISCOVER_UNAVAILABLE') {
+    assert.ok(verifying(), 'a transient detail error must not discard verification')
+  } else if (outcome === 'NOT_LISTED') {
+    assert.match(doc.querySelector('.cs-dis [role=alert]').textContent, /NOT_LISTED/)
+    assert.ok(!doc.querySelector('.cs-dis-game'))
+  } else if (outcome === 'changed') {
     assert.match(doc.querySelector('.cs-dis-game').textContent, /2\.0\.0/)
   } else {
     catalogue = full
@@ -100,13 +108,22 @@ async function refreshDuringPreview(env, changed) {
     title: game.title, modes: { game: { ok: true } }, alreadyInstalled: []
   }))
   await settle()
-  check(changed ? 'a changed release retires verification' : 'unrelated refreshes preserve one install', () => {
-    assert.deepEqual(installs.map(p => p.commit), changed ? [] : [game.commit])
+  const retired = outcome === 'changed' || outcome === 'NOT_LISTED'
+  check('install after detail refresh (' + outcome + ')', () => {
+    assert.deepEqual(installs.map(p => p.commit), retired ? [] : [game.commit])
   })
+  if (outcome === 'DISCOVER_UNAVAILABLE') {
+    listing = { ok: true, game: { ...game, description: 'Recovered' } }
+    catalogue = { ok: true, unchanged: true, revision: catalogue.revision }
+    await clock.fire()
+    await until('an unchanged poll retries the unavailable listing', () => doc.querySelector('.cs-dis-game')?.textContent.includes('Recovered'))
+    assert.equal(installs.length, 1)
+  }
 }
 
 await runScenarios([
-  { name: 'same-release', liveQueries, body: env => refreshDuringPreview(env, false) },
-  { name: 'changed-release', liveQueries, body: env => refreshDuringPreview(env, true) },
+  ...['same', 'changed', 'DISCOVER_UNAVAILABLE', 'NOT_LISTED'].map(outcome => ({
+    name: 'detail-' + outcome, liveQueries, body: env => refreshDuringPreview(env, outcome)
+  })),
   { name: 'search-after-error', liveQueries, body: searchAfterError }
 ])

@@ -42,6 +42,13 @@ export function useCatalogue(viaProfile, searching) {
 
   async function refetch(options) {
     const result = await query.refetch(options)
+    // An unchanged catalogue does not remount a detail that failed to refresh.
+    if (!result.isError && result.data === query.data) {
+      void client.invalidateQueries({
+        queryKey: [ID, 'discoverDetail', viaProfile],
+        predicate: item => item.isActive() && item.state.error?.code === 'DISCOVER_UNAVAILABLE'
+      })
+    }
     // React Query shares unchanged results. Keep an explicit refresh immediate.
     const base = result.isError || result.data === query.data ? Math.min(poll.base * 2, 240_000) : 30_000
     setPoll({ base, delay: jitter(base) })

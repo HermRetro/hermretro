@@ -1,4 +1,4 @@
-import { Button, Codicon, useEffect, useQuery, useRef, useState } from '#sdk'
+import { Button, Codicon, useEffect, useLayoutEffect, useQuery, useRef, useState } from '#sdk'
 import { ID } from '#core/ids.js'
 import { Working } from '#shared/ui/working.js'
 import { CartridgeButton } from '#areas/games/index.js'
@@ -82,19 +82,26 @@ export function ListingDetail({ entry, snapshot, shell, jobs, back }) {
   const listing = useQuery({
     queryKey: [ID, 'discoverDetail', shell.viaProfile, id, snapshot.revision],
     enabled: Boolean(snapshot.cards),
-    initialData: snapshot.cards ? undefined : entry,
-    // The parent keys this observer by profile and game. Keep the same release
-    // mounted during an unrelated revision change so verification can finish.
-    placeholderData: previous => previous,
     queryFn: async () => {
       const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverDetail', id }, 30_000)
-      if (!answer?.ok || answer.game?.id !== id) throw new Error(answer?.error || 'Could not load this game.')
+        .catch(error => ({ code: 'DISCOVER_UNAVAILABLE', error: error.message }))
+      if (!answer?.ok || answer.game?.id !== id) {
+        throw Object.assign(new Error(answer?.error || 'Could not load this game.'), { code: answer?.code })
+      }
       return answer.game
     },
     staleTime: Infinity,
     retry: false
   })
-  const game = snapshot.cards ? listing.data : entry
+  // The parent keys this component by profile and game. An unrelated revision
+  // or a temporary outage must not retire an independently verified install.
+  const [previous, setPrevious] = useState(null)
+  const current = snapshot.cards ? listing.data : entry
+  const retain = snapshot.cards && (listing.isPending || listing.error?.code === 'DISCOVER_UNAVAILABLE')
+  const game = retain ? previous : current
+  useLayoutEffect(() => {
+    if (!retain) setPrevious(current ?? null)
+  }, [retain, current])
   if (game) return <GameDetail key={game.commit} game={game} shell={shell} jobs={jobs} back={back}/>
   return <>
     <button type="button" className="cs-dis-back" onClick={back}>
