@@ -250,6 +250,9 @@ def reviewed(source: install_source.Source, workspace: Path, commit: str, *, wai
     folder, at = kept
     card, problems = install_check.read_card(folder)
     if source.discover_id:
+        # A preview cached by an older plugin can lack the creator's notice.
+        if not (folder / "LICENSE").is_file():
+            return None
         confirm_discover(source, commit, card)
         at = time.time()
     return None if problems else Fetched(folder, source, commit, card, at)

@@ -70,6 +70,15 @@ With Discover enabled the studio can include a listing in the existing GitHub sh
 again. The reviewed manifest includes only those images and the generated listing alongside
 the normal public payload. A current playable ROM is required even for a source release.
 
+Hosting is a separate, optional choice for each release. Only `mirror: true` adds a
+`discover-delivery-v1` grant to the reviewed `discover/listing.json` in the creator’s
+repository. It identifies the repository, version and hashes of the ROM, cover, selected
+screenshots and original LICENSE. Discover may temporarily store those files only to deliver
+that listing, never for training or other reuse. Legacy listings, rights confirmation and
+retries grant no new permission. Publish and submit an update to change the choice.
+Use Report to request removal of a live listing. Unlisting stops delivery and triggers
+deletion of hosted files. It cannot recall downloads or remove the creator's GitHub files.
+
 The studio confirms Publish & submit with `submit: true` and the review key. The job
 requires a reviewed listing with rights confirmed, then submits the exact commit using
 the publishing account. Its result keeps the publication and the separate `submission`

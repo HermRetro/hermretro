@@ -10,6 +10,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 from ...game import PNG_MAGIC, file_sha256, game_cover, layout, thumbnails
+from ...install import discover as catalogue
 from ...library.gateway import JobError
 from .. import publish_github
 from . import discover_local, publish_scan
@@ -155,9 +156,26 @@ def picker_image(encoded):
     return base64.b64encode(_screenshot(encoded)).decode("ascii")
 
 
-def stage(root, copy, rom, draft, changes):
+def check_license(copy):
+    path = copy / "LICENSE"
+    require(
+        path.stat().st_size <= catalogue.MAX_LICENSE and catalogue.valid_license(path.read_bytes()),
+        "Use a nonempty UTF-8 LICENSE up to 64 KiB for Discover.",
+    )
+
+
+def _grant(repo, version, hashes):
+    return {"purpose": "discover-delivery-v1", "repository": repo.lower(), "version": version, "files": hashes}
+
+
+def _encoded(metadata):
+    return (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def stage(root, copy, rom, draft, changes, *, repo=None, version=None):
     check_rights(draft)
-    require(draft.keys() == {"title", "description", "genre", "screenshots", "rights"})
+    require(draft.keys() - {"mirror"} == {"title", "description", "genre", "screenshots", "rights"})
+    require(type(draft.get("mirror", False)) is bool)
     metadata = _metadata(draft, changes)
     shots = draft.get("screenshots")
     require(isinstance(shots, list) and 1 <= len(shots) <= len(SHOTS), "Choose one to three screenshots.")
@@ -176,10 +194,14 @@ def stage(root, copy, rom, draft, changes):
         raise JobError("DISCOVER", "The game changed. Run the Discover checks again.")
     require(report["romSha256"] == digest, "The game changed. Run the Discover checks again.")
     (copy / "discover").mkdir()
-    (copy / LISTING).write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     paths = SHOTS[: len(shots)]
     for path, shot in zip(paths, shots, strict=True):
         (copy / path).write_bytes(images[shot])
+    if draft.get("mirror"):
+        require(publish_github.valid_repo(repo) and version)
+        hashes = {name: file_sha256(copy / name) for name in [rom, game_cover.COVER_FILE, *paths, "LICENSE"]}
+        metadata["mirror"] = _grant(repo, version, hashes)
+    (copy / LISTING).write_bytes(_encoded(metadata))
     return [LISTING, *paths]
 
 
@@ -192,9 +214,15 @@ def preview(copy, files):
     return {"cover": encoded(game_cover.COVER_FILE), "screenshots": [encoded(path) for path in SHOTS if path in files]}
 
 
-def changed(record, manifest):
+def changed(record, manifest, copy=None):
     previous = record.get("files") or {}
     current = {item["path"]: item["sha256"] for item in manifest}
+    if copy and LISTING in current:
+        metadata = json.loads((copy / LISTING).read_bytes())
+        if "mirror" in metadata:
+            # A proposed version bump alone is not a listing edit.
+            metadata["mirror"]["version"] = record["version"]
+            current[LISTING] = hashlib.sha256(_encoded(metadata)).hexdigest()
     return any(previous.get(path) != current.get(path) for path in (game_cover.COVER_FILE, LISTING, *SHOTS))
 
 
@@ -230,7 +258,7 @@ def published(account, record):
         data = json.loads(raw)
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise JobError("DISCOVER", "Check the published Discover listing.")
-    require(isinstance(data, dict) and data == _metadata(data, data.get("changelog")))
+    require(isinstance(data, dict))
 
     def asset(path):
         digest = files.get(path)
@@ -240,6 +268,10 @@ def published(account, record):
     roms = [name for name in layout.GAME_ROMS if name in files]
     shots = [name for name in SHOTS if name in files]
     require(len(roms) == 1 and shots and tuple(shots) == SHOTS[: len(shots)])
+    if "mirror" in data:
+        hashes = {name: asset(name)["sha256"] for name in [*roms, game_cover.COVER_FILE, *shots, "LICENSE"]}
+        require(data.pop("mirror") == _grant(repo, version, hashes))
+    require(data == _metadata(data, data.get("changelog")))
     return {
         "id": str(record["repoId"]),
         "repository": repo,

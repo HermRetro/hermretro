@@ -60,6 +60,7 @@ async function openShare(h, previous = null, { discover = true, build = false, s
     },
     panel, find, press, game, calls, responses, primary: () => find('.cs-share-primary'),
     enable: () => toggle('.cs-share-opt input'), rights: () => toggle('.cs-share-check:not(.cs-share-opt) input'),
+    mirror: () => toggle('.cs-share-form .cs-share-check:last-child input'),
     shot: n => toggle('.cs-share-shots button:nth-child(' + n + ')')
   }
 }
@@ -149,16 +150,20 @@ await runScenarios([
     name: 'page-games-share-discover-toggle',
     body: async h => {
       const { act, check, typeInto } = h
-      const { panel, find, calls, press, responses, setDiscover, enable, rights, primary } = await openShare(h, published)
+      const { panel, find, calls, press, responses, setDiscover, enable, rights, mirror, primary } = await openShare(h, published)
       const status = Promise.withResolvers()
       responses.discoverStatus = status.promise
       await press('Refresh')
       await enable()
+      assert.equal(find('.cs-share-form .cs-share-check:last-child input').checked, false)
+      await mirror()
       await typeInto(find('[aria-label=Title]'), 'My draft')
       await rights()
       await typeInto(find('[aria-label=Changelog]'), 'New level')
       await press('Preview listing')
       assert.match(panel.textContent, /Publish & submit/)
+      assert.equal(calls.at(-1).discover.mirror, true)
+      assert.match(panel.textContent, /Temporary Discover hosting enabled/)
       await setDiscover(false)
       check('disabling Discover retires the listing review without losing the ordinary changelog', () => {
         assert.doesNotMatch(panel.textContent, /Discover|My draft|Publish & submit/)
@@ -177,6 +182,7 @@ await runScenarios([
       assert.equal(find('[aria-label=Title]').value, listing.title)
       assert.equal(find('.cs-share-form .cs-share-check input').checked, false)
       await rights()
+      assert.equal(find('.cs-share-form .cs-share-check:last-child input').checked, false)
       const review = Promise.withResolvers()
       responses.review = review.promise
       await press('Preview listing')
