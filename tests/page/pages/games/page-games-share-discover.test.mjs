@@ -98,6 +98,107 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-share-discover-rename',
+    body: async h => {
+      const clock = h.holdTimers(30_000)
+      Object.defineProperty(h.dom.window.document, 'visibilityState', { value: 'visible' })
+      const { calls, responses, find, press } = await openShare(h, published)
+      responses.discoverStatus = { ok: false, code: 'REPO_RENAMED', error: 'GitHub knows ada/drift as ada/race.' }
+      await clock.fire()
+      const count = calls.length
+      await clock.fire()
+      h.check('a confirmed rename retires stale status and withdrawal until a manual refresh', () => {
+        assert.match(find('.cs-share-status').textContent, /Status unavailable/)
+        assert.match(find('.cs-share-status [role=alert]').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|In review/)
+        assert.equal(calls.length, count)
+      })
+      responses.discoverStatus = submitted
+      await press('Refresh')
+      assert.match(find('.cs-share-status').textContent, /In review/)
+    }
+  },
+  {
+    name: 'page-games-share-discover-rename-actions',
+    body: async h => {
+      const { find, press, responses, enable } = await openShare(h, published)
+      const renamed = { ok: false, code: 'REPO_RENAMED', error: 'GitHub knows ada/drift as ada/race.' }
+      const cleared = () => {
+        assert.match(find('.cs-share-status').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|In review/)
+      }
+      responses.discoverWithdraw = renamed
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      h.check('withdrawal detects a rename before the next refresh', cleared)
+      await press('Refresh')
+      assert.match(find('.cs-share-status').textContent, /In review/)
+      responses.discoverGallery = renamed
+      await enable()
+      h.check('gallery verification retires the stale submission while editing', cleared)
+    }
+  },
+  {
+    name: 'page-games-share-discover-rename-overlap',
+    body: async h => {
+      const clock = h.holdTimers(30_000)
+      Object.defineProperty(h.dom.window.document, 'visibilityState', { value: 'visible' })
+      const { find, press, responses, enable } = await openShare(h, published)
+      const renamed = { ok: false, code: 'REPO_RENAMED', error: 'GitHub knows ada/drift as ada/race.' }
+      const check = Promise.withResolvers()
+      responses.discoverStatus = check.promise
+      await clock.fire()
+      responses.discoverWithdraw = { ok: false, error: 'Try again' }
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      await h.act(async () => check.resolve(renamed))
+      assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|In review/)
+      responses.discoverStatus = { ...submitted, status: 'changesRequested' }
+      await press('Refresh')
+      const late = Promise.withResolvers()
+      responses.discoverGallery = late.promise
+      await press('Edit listing')
+      await enable()
+      await h.act(async () => late.resolve(renamed))
+      h.check('closing the editor cannot hide a confirmed rename', () => {
+        assert.match(find('.cs-share-status').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|Changes requested/)
+      })
+      await press('Refresh')
+      const older = Promise.withResolvers()
+      responses.discoverGallery = older.promise
+      await press('Edit listing')
+      await enable()
+      await press('Refresh')
+      await h.act(async () => older.resolve(renamed))
+      assert.match(find('.cs-share-status').textContent, /Changes requested/)
+    }
+  },
+  {
+    name: 'page-games-share-discover-rename-withdrawing',
+    body: async h => {
+      const status = { ...submitted, status: 'changesRequested' }
+      const { find, press, responses } = await openShare(h, published, { status })
+      const gallery = Promise.withResolvers()
+      const withdrawal = Promise.withResolvers()
+      responses.discoverGallery = gallery.promise
+      responses.discoverWithdraw = withdrawal.promise
+      await press('Edit listing')
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      await h.act(async () => gallery.resolve({ ok: false, code: 'REPO_RENAMED', error: 'Renamed to ada/race.' }))
+      assert.equal(find('.cs-share-status button').disabled, true)
+      await h.act(async () => withdrawal.resolve({ ok: false, error: 'Timeout' }))
+      h.check('a failed withdrawal cannot replace a rename confirmed while it was pending', () => {
+        assert.match(find('.cs-share-status').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|Timeout|Changes requested/)
+        assert.equal(find('.cs-share-status button').disabled, false)
+      })
+      await press('Refresh')
+      assert.match(find('.cs-share-status').textContent, /Changes requested/)
+    }
+  },
+  {
     name: 'page-games-share-discover-auto',
     body: async h => {
       const clock = h.holdTimers(30_000)

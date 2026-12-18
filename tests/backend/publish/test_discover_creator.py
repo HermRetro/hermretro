@@ -69,6 +69,19 @@ class DiscoverPublish(PublishBase):
         self.assertFalse(release.unpublished_changes(self.root))
         return record
 
+    def test_renamed_repository_stops_status_without_following_a_reused_name(self):
+        self.upload()
+        self.github_repo(full_name="pixel-maker/Renamed")
+        renamed = self.fixture["api"][f"repos/{REPO}"]
+        self.assertEqual(self.creator("Status")["code"], "REPO_RENAMED")
+        self.fixture["api"]["repositories/77"] = renamed
+        self.github_repo(number=88)
+        self.assertEqual(self.creator("Status")["code"], "REPO_RENAMED")
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.assertFalse(self.api.writes)
+        self.github_repo(status=403)
+        self.assertNotEqual(self.creator("Status")["code"], "REPO_RENAMED")
+
     def test_disabled_blocks_creator_actions_before_reading_a_game_or_contacting_github(self):
         self.settings["flag_discover"] = False
         with mock.patch.object(share_rpcs, "game_root") as read:
