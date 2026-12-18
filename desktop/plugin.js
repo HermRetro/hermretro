@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 babb047de8eba18bb9d7600bc71424dfee5ea7dda545c9f94bd47bb8be313879
- * body: sha256 d1a275f679f2ba511a6d799064b1fdbcad64e06c39789cd33e49ebc57353b097
+ * sources: sha256 07fbf01c17f228c3d086ece253cfe23a62cdb6d2970241779ca8a6fed156bc54
+ * body: sha256 88c04621e6ed7ab635dd24e5eecb9410ea588cb8c87da68d2020d82ccb604dc8
  */
 var Zk=Object.defineProperty;var s=(e,t)=>Zk(e,"name",{value:t,configurable:!0});import{atom as he,Button as j,Codicon as D,CopyButton as tl,Dialog as bt,DialogContent as xt,DialogFooter as Dt,DialogHeader as mt,DialogTitle as ht,host as F,Input as nl,ListRow as vm,MessageTextContent as ki,
 PALETTE_AREA as km,randomUuid as Jn,ROUTES_AREA as Am,SandboxedFrame as Sm,ScrollArea as PB,SegmentedControl as Em,SIDEBAR_NAV_AREA as Cm,Tip as Ot,ToolsetConfigPanel as Km,useQuery as ye,useQueryClient as Le,
@@ -1817,21 +1817,21 @@ source,commit:x.commit,mode:v,title:x.title,identity:x.id,...re?{holder:re.id,re
 s(Xe,"start");async function Ye(){if(!me||G)return n();if(it(Y))try{let fe=await be(Gt,{action:"cancel",requestId:Y.id,game:Y.game});fe?.ok?n():K({message:Hx(fe)})}catch(fe){K({message:tt(fe,"cancel d\
 ownload")})}}s(Ye,"cancel");function ne(fe){Ce(),d(fe)}s(ne,"tab");function xe(fe){Ce(),m(fe)}s(xe,"change");function Fe(){n(),ae?i(Q.id):Xt(e,{id:Q.id,source:!0})}s(Fe,"finish");function Ie(){let fe=o.
 find(wt=>wt.id===Q.id)??{...x,id:Q.id};O(fe),Je({build:fe})}s(Ie,"build");let De=C?.message||Y?.error?.error,rt=/^(ssh:\/\/|[^/]+@)/.test(p.trim()),kt=A&&E!==null&&E<100?"Importing "+E+"%":"Reading…";
-return a(bt,{open:!0,onOpenChange:fe=>{fe||n()},children:f(xt,{className:"cs-share cs-download",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",onCloseAutoFocus:fe=>{t.opener?.isConnected&&
-(fe.preventDefault(),t.opener.focus())},children:[a(mt,{children:a(ht,{children:le})}),f("div",{className:"cs-share-body",children:[!Se&&!G&&f("div",{className:"dl-sources",children:[f("button",{disabled:me,
-"aria-pressed":u,onClick:()=>ne("local"),children:[a(D,{name:"folder-opened",size:16}),"Import from computer"]}),f("button",{disabled:me,"aria-pressed":c==="github",onClick:()=>ne("github"),children:[
-a(D,{name:"github",size:16}),"Download from GitHub"]})]}),G?q?a(Wx,{game:G,approval:q}):null:Se?a(qx,{answer:x,mode:v,result:Q}):x?a(jx,{answer:x,mode:v,setMode:k,edit:Ce,account:h,busy:me}):c!=="gith\
-ub"?A?null:a(Dx,{compact:!c,select:fe=>{d("local"),Je({selection:fe})}}):f("div",{className:"dl-link-entry",children:[a("h3",{children:"Game link"}),f("div",{className:"dl-origin",children:[a(D,{name:"\
-link",size:15}),a("input",{"aria-label":"Game link",placeholder:"https://github.com/owner/game",spellCheck:!1,value:p,onChange:fe=>xe(fe.target.value),onKeyDown:fe=>{fe.key==="Enter"&&p.trim()&&!A&&Je()}}),
-p?a("button",{"aria-label":"Clear link",onClick:()=>xe(""),children:a(D,{name:"close",size:15})}):null]}),f("div",{className:"dl-yes dl-access",children:[a(D,{name:"shield",size:15}),rt?"SSH":h?"@"+h:
-"No GitHub account access"]}),b?f("div",{className:"cs-share-row",children:[a("span",{children:"GitHub account"}),a("div",{className:"dl-buttons",children:b.map(fe=>f("button",{className:"dl-browse",onClick:()=>Je(
-{access:fe}),children:["@",fe]},fe))})]}):null]}),A&&(u||G)?a("p",{role:"status",children:kt}):null,te&&!me?a("p",{role:"status",children:co(te)}):null,De?a("p",{role:"alert",children:De}):null]}),f("\
-div",{className:"cs-share-actions",children:[a("button",{disabled:me&&!it(Y),onClick:Ye,children:Se?"Done":G?me?"Close":"Not now":"Cancel"}),me&&!G?a("button",{onClick:n,children:"Hide"}):null,G?a(Ca,
-{icon:"tools",disabled:!q||me,onClick:()=>Xe(),children:me?"Building…":"Allow build"}):Se?f("div",{className:"dl-buttons",children:[ae?null:f("button",{onClick:Ie,children:[a(D,{name:"tools",size:15}),
-"Build ROM"]}),a(Ca,{icon:ae?"play":"folder-opened",onClick:Fe,children:ae?"Play":"Open project"})]}):L?a(Ca,{icon:"refresh",onClick:()=>u?Ce():Je(),children:u?"Choose again":"Preview again"}):x?a(Ca,
-{icon:"cloud-download",disabled:de||ve||!x.modes[v]?.ok,onClick:()=>Xe(),children:me?co(Y):pe}):c==="github"?f("div",{className:"dl-buttons",children:[C?.code==="GITHUB_ACCESS"?a("button",{onClick:()=>Je(
-{chooseAccount:!0}),children:"Use GitHub account"}):null,a(Ca,{icon:"arrow-right",disabled:A||!p.trim(),onClick:()=>Je(),children:A?kt:"Preview"})]}):null]}),x?.conflict?a(Gx,{conflict:x.conflict,mode:B?
-v:null,onChoose:Xe,onClose:()=>z(!1)}):null]})})}s(Yx,"DownloadDialog");var oC=[["keep_mine","Keep mine"],["take_theirs","Take theirs"],["keep_both","Keep both"]];function sC(e,t,n){let r=t.expect?.baseline??{},o=e?uo(n,e):null;return!e||it(o)&&o.id!==t.id||e.install?.commit!==
+return a(bt,{open:!0,onOpenChange:fe=>{fe||n()},children:f(xt,{className:"cs-share-modal cs-share cs-download",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-modal cs-share-overlay",onCloseAutoFocus:fe=>{
+t.opener?.isConnected&&(fe.preventDefault(),t.opener.focus())},children:[a(mt,{className:"cs-share-header",children:a(ht,{className:"cs-share-heading",children:le})}),f("div",{className:"cs-share-body",
+children:[!Se&&!G&&f("div",{className:"dl-sources",children:[f("button",{disabled:me,"aria-pressed":u,onClick:()=>ne("local"),children:[a(D,{name:"folder-opened",size:16}),"Import from computer"]}),f(
+"button",{disabled:me,"aria-pressed":c==="github",onClick:()=>ne("github"),children:[a(D,{name:"github",size:16}),"Download from GitHub"]})]}),G?q?a(Wx,{game:G,approval:q}):null:Se?a(qx,{answer:x,mode:v,
+result:Q}):x?a(jx,{answer:x,mode:v,setMode:k,edit:Ce,account:h,busy:me}):c!=="github"?A?null:a(Dx,{compact:!c,select:fe=>{d("local"),Je({selection:fe})}}):f("div",{className:"dl-link-entry",children:[
+a("h3",{children:"Game link"}),f("div",{className:"dl-origin",children:[a(D,{name:"link",size:15}),a("input",{"aria-label":"Game link",placeholder:"https://github.com/owner/game",spellCheck:!1,value:p,
+onChange:fe=>xe(fe.target.value),onKeyDown:fe=>{fe.key==="Enter"&&p.trim()&&!A&&Je()}}),p?a("button",{"aria-label":"Clear link",onClick:()=>xe(""),children:a(D,{name:"close",size:15})}):null]}),f("div",
+{className:"dl-yes dl-access",children:[a(D,{name:"shield",size:15}),rt?"SSH":h?"@"+h:"No GitHub account access"]}),b?f("div",{className:"cs-share-row",children:[a("span",{children:"GitHub account"}),
+a("div",{className:"dl-buttons",children:b.map(fe=>f("button",{className:"dl-browse",onClick:()=>Je({access:fe}),children:["@",fe]},fe))})]}):null]}),A&&(u||G)?a("p",{role:"status",children:kt}):null,
+te&&!me?a("p",{role:"status",children:co(te)}):null,De?a("p",{role:"alert",children:De}):null]}),f("div",{className:"cs-share-actions",children:[a("button",{disabled:me&&!it(Y),onClick:Ye,children:Se?
+"Done":G?me?"Close":"Not now":"Cancel"}),me&&!G?a("button",{onClick:n,children:"Hide"}):null,G?a(Ca,{icon:"tools",disabled:!q||me,onClick:()=>Xe(),children:me?"Building…":"Allow build"}):Se?f("div",
+{className:"dl-buttons",children:[ae?null:f("button",{onClick:Ie,children:[a(D,{name:"tools",size:15}),"Build ROM"]}),a(Ca,{icon:ae?"play":"folder-opened",onClick:Fe,children:ae?"Play":"Open project"})]}):
+L?a(Ca,{icon:"refresh",onClick:()=>u?Ce():Je(),children:u?"Choose again":"Preview again"}):x?a(Ca,{icon:"cloud-download",disabled:de||ve||!x.modes[v]?.ok,onClick:()=>Xe(),children:me?co(Y):pe}):c==="g\
+ithub"?f("div",{className:"dl-buttons",children:[C?.code==="GITHUB_ACCESS"?a("button",{onClick:()=>Je({chooseAccount:!0}),children:"Use GitHub account"}):null,a(Ca,{icon:"arrow-right",disabled:A||!p.trim(),
+onClick:()=>Je(),children:A?kt:"Preview"})]}):null]}),x?.conflict?a(Gx,{conflict:x.conflict,mode:B?v:null,onChoose:Xe,onClose:()=>z(!1)}):null]})})}s(Yx,"DownloadDialog");var oC=[["keep_mine","Keep mine"],["take_theirs","Take theirs"],["keep_both","Keep both"]];function sC(e,t,n){let r=t.expect?.baseline??{},o=e?uo(n,e):null;return!e||it(o)&&o.id!==t.id||e.install?.commit!==
 r.commit||e.install?.mode!==r.mode}s(sC,"changedSince");var iC={layout:"The cartridge save layout may have changed. Saves may be incompatible.",compatibility:"Your save may not work with this update.",
 restore:"Go back and replace your current save with the previous save?",clear:"Go back to the version without a save?"};function aC(e){if(!e?.saveWarning)return oC;let t=e.previous?"Go back":"Update a\
 nyway";return[["keep_mine","Cancel"],["take_theirs",e.baseline.edited?t+" and replace edits":t],...e.baseline.edited?[["keep_both","Keep both"]]:[]]}s(aC,"choices");function lC(e,t){return e?.saveWarning&&
@@ -1980,8 +1980,8 @@ $,"contributionFiles",t?.id,n],queryFn:s(()=>be(Ao,{id:t.id,local:!0}),"queryFn"
 ok)return{};let g=h.pulls.filter(v=>v.state==="open"),b=h.events.slice(h.events.findIndex(v=>v.id===h.ack)+1),y=b.some(v=>v.kind==="comment"&&g.some(k=>k.number===v.number)),x={game:t,ctx:e,data:h,unread:b,
 busy:r||h.draft?.session&&h.draft.session!==n,refresh:i},S=t.id+":"+n;return{header:t.install?f(qe,{children:[f(j,{size:"sm",variant:"ghost",onClick:()=>d(t.id),"aria-label":"Contributions",children:[
 a(D,{name:"git-pull-request",size:14}),g.length?g.length+" open":h.pulls.some(v=>v.state==="merged")?"History":"Contributions",y||g.some(gC)||h.error?a("span",{className:"cs-pr-dot"}):null]}),a(bt,{open:u,
-onOpenChange:v=>d(v?t.id:null),children:u?f(xt,{className:"cs-share",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-overlay",children:[a(mt,{children:a(ht,{children:"Contributions"})}),a(ty,
-{...x,modal:!0,local:m},S)]}):null})]}):null,inline:a(ty,{...x},S)}}s(oy,"useContributions");var sy="buildDrafts",Zs=new Map;function cf(e,t,n){return JSON.stringify(t?[e.workspace,"chat",t]:[e.workspace,"game",n?.id,n?.gameIdentity])}s(cf,"key");function iy(e){let t=We(e,sy);return Array.isArray(
+onOpenChange:v=>d(v?t.id:null),children:u?f(xt,{className:"cs-share-modal cs-share",bodyClassName:"cs-share-inner",overlayClassName:"cs-share-modal cs-share-overlay",children:[a(mt,{className:"cs-shar\
+e-header",children:a(ht,{className:"cs-share-heading",children:"Contributions"})}),a(ty,{...x,modal:!0,local:m},S)]}):null})]}):null,inline:a(ty,{...x},S)}}s(oy,"useContributions");var sy="buildDrafts",Zs=new Map;function cf(e,t,n){return JSON.stringify(t?[e.workspace,"chat",t]:[e.workspace,"game",n?.id,n?.gameIdentity])}s(cf,"key");function iy(e){let t=We(e,sy);return Array.isArray(
 t)?t.filter(n=>typeof n?.key=="string"&&typeof n.text=="string"):[]}s(iy,"history");function ay(e,t,n){if(!e.workspace||!t.persistent)return;let r=iy(e).filter(i=>i.key!==t.key&&i.key!==n),{text:o}=t.
 value.get();o&&o.length<=32768&&r.unshift({key:t.key,text:o}),Me(e,sy,r.slice(0,20))}s(ay,"save");function ly(e,t,n,r){let o=cf(e,t,n),i=Zs.get(o);i&&(Zs.delete(o),i.key=cf(e,r),i.persistent=!0,Zs.set(
 i.key,i),ay(e,i,o))}s(ly,"bindDraft");function kC(e,t,n){let r=cf(e,t,n);if(!Zs.has(r)){let o=!!(t||n?.gameIdentity),i=e.workspace&&o&&iy(e).find(l=>l.key===r);Zs.set(r,{key:r,persistent:o,value:he({text:i?.

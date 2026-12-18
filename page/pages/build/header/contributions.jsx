@@ -267,8 +267,8 @@ export function useContributions(ctx, game, stored, busy) {
         {notice || open.some(attention) || data.error ? <span className="cs-pr-dot" /> : null}
       </Button>
       <Dialog open={modal} onOpenChange={value => setShown(value ? game.id : null)}>
-        {modal ? <DialogContent className="cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-overlay">
-          <DialogHeader><DialogTitle>Contributions</DialogTitle></DialogHeader>
+        {modal ? <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay">
+          <DialogHeader className="cs-share-header"><DialogTitle className="cs-share-heading">Contributions</DialogTitle></DialogHeader>
           <Contributions key={key} {...props} modal local={local} />
         </DialogContent> : null}
       </Dialog>
