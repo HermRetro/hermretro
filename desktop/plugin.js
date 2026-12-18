@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 a52f3fd7ad4ff0782fc623f9318d6c777d5a8dd6d22d2f3cc5f9afacbd9efc0d
- * body: sha256 9c9effd6afaabde840252c08bfdd71da9407477d5a60d941fdb07d5c5411faf8
+ * sources: sha256 6fed7dc84d4abfaa31f56285b60d64b111e7d5dfa4ebe589c09bfe85295b8c9d
+ * body: sha256 a919b1aba1774f8806e1bdc7eb04e341261cf6a3cd6301c55fa0d8b9d2af0f2a
  */
 var Jk=Object.defineProperty;var s=(e,t)=>Jk(e,"name",{value:t,configurable:!0});import{atom as he,Button as q,Codicon as O,CopyButton as el,Dialog as xt,DialogContent as yt,DialogFooter as It,DialogHeader as ht,DialogTitle as gt,host as z,Input as tl,ListRow as wm,MessageTextContent as ki,
 PALETTE_AREA as vm,randomUuid as Jn,ROUTES_AREA as km,SandboxedFrame as Am,ScrollArea as Sm,SegmentedControl as Em,SIDEBAR_NAV_AREA as Cm,Tip as Dt,ToolsetConfigPanel as Km,useQuery as ve,useQueryClient as Ge,
@@ -1345,23 +1345,23 @@ d.length+t.length;return f("nav",{"aria-label":"Your games",className:"cs-b-shel
 a(Go,{game:p.game,label:`${p.title}, ${p.sub}`,note:cE(p.game),onClick:s(()=>n(p.key),"onClick"),title:p.title}),f("span",{className:"cap",children:[a("b",{title:p.title,children:p.title}),f("small",{
 children:[Lp(p.state),p.sub]})]})]},p.key)),u?f("div",{className:"cs-b-shelf-cart all",children:[a("button",{"aria-label":`All games: ${u} more`,className:"cs-b-shelf-more",onClick:s(()=>r(c.length>d.
 length?"menu":"library"),"onClick"),type:"button",children:`+${u}`}),f("span",{className:"cap",children:[a("b",{children:"All games"}),a("small",{children:t.length?"With your library":"Being worked on"})]})]},
-"all"):null]})}s(nx,"CartShelf");var zp=Bt(new Set),Wn=s(e=>Ze(zp).has(e),"useFlag");var xc=["Action","Adventure","Arcade","Platformer","Puzzle","Racing","RPG","Sports","Strategy","Other"];async function Up(e,t,n){try{let r=await we(Ao,{action:e,game:t,...n},12e4);return r?.ok?r:{error:r?.
-error||"Discover is unavailable. Try again."}}catch(r){return{error:tt(r,"reach Discover")}}}s(Up,"discover");function uE(e,t,n){let[r,o]=R(null),[i,l]=R(0);_(()=>{if(!n)return;let d=!0;return Up("dis\
-coverGallery",e,{account:t,commit:n}).then(u=>{if(!d)return;let p=u.commit===n&&u.screenshots?.length;o(p?u:{error:"Could not load published screenshots."})}),()=>{d=!1}},[e,t,n,i]);function c(){o(null),
-l(d=>d+1)}return s(c,"retry"),pe(()=>{o(null)},[e,t,n]),{gallery:r,loading:!!n&&!r,retry:c}}s(uE,"useGallery");function rx(e,t,n,r,o){let[i,l]=R(!1),c=t?.github?.login,d=t?.published?.commit,u=o&&i&&!!c,
-p=t?.card||e.card,m=u&&t.hasGallery,{gallery:h,loading:g,retry:b}=uE(e.id,c,m?d:null),y=h?.listing||(n.commit&&n.commit!==d?null:n.listing),[x,A]=R(!1),[k,S]=R({}),[v,w]=R(null),E=e.rom?.sha256,N=v?.build===
-E?v?.answer:null,[C,K]=R(0),M=I(null);pe(()=>{c&&(M.current?.account!==c||M.current.commit!==d)&&(S({}),A(!1),M.current={account:c,commit:d})},[c,d]),pe(()=>{o||(i&&r(),l(!1),S({}),w(null),A(!1))},[o]),
-_(()=>{if(!u)return;let j=!0;return Up("discoverCheck",e.id).then(H=>{j&&w({build:E,answer:H})}),()=>{j=!1}},[u,C,e.id,E]);function F(j){r(),S(H=>({...H,...j}))}s(F,"edit");function B(j){l(j),w(null),
-F({rights:!1})}s(B,"toggle");function P(){r(),w(null),K(j=>j+1)}s(P,"recheck");let T=[...new Set([...h?.screenshots||[],...N?.screenshots||[]])],U=d?h?.screenshots||[]:T.slice(0,1),G={title:k.title??(y?.
-title||p?.title||e.displayTitle||e.title||N?.title||""),description:k.description??(y?.description||p?.description||N?.description||p?.tagline||""),genre:k.genre??(y?.genre||p?.genres?.find(j=>xc.includes(
-j))||"Other"),screenshots:k.screenshots??U,rights:k.rights||!1},D=!g&&!x&&N?.ok&&!N.checks.some(j=>j.status==="failed")&&G.title.trim()&&G.title.length<=64&&G.description.trim()&&G.description.length<=
-500&&xc.includes(G.genre)&&G.screenshots.length&&G.screenshots.length<=3&&G.rights;return{enabled:u,toggle:B,reading:x,setReading:A,edit:F,captured:T,local:N,recheck:P,listing:G,ready:D,loading:g,galleryError:!k.
-screenshots&&h?.error,retry:b}}s(rx,"useListing");function yc(e,t,n,r){let[o,i]=R(()=>r?.error?{...r,failed:"discoverSubmit"}:r||{}),l=!!r,c=I(0),d=I(null);function u(){if(d.current)return d.current;let h=p(
-"discoverStatus",{},!0).finally(()=>{d.current===h&&(d.current=null)});return d.current=h,h}s(u,"checkStatus");async function p(h,g,b=!1){let y=++c.current;b||i(A=>h==="discoverSubmit"?{busy:h,listing:g.
-commit===n?A.listing:null}:{...A,busy:h,error:null,backoff:0});let x=await Up(h,e,{account:t,...g});if(y===c.current){if(b&&(x.error||x.status===o.status&&x.number===o.number)){i(A=>({...x.error?A:{...x,
-listing:x.listing||A.listing},backoff:Math.min(3,(A.backoff||0)+1)}));return}i(A=>x.error?{...A,busy:null,error:x.error,failed:h}:{...x,listing:x.listing||A.listing})}}s(p,"run");let m=s(()=>p("discov\
-erStatus"),"refresh");return _(()=>(l||(i({}),t&&n&&m()),()=>{c.current+=1,d.current=null}),[e,t,n,l]),{...o,refresh:m,checkStatus:u,submit:s(h=>p("discoverSubmit",{rights:!0,...h?{commit:h}:{}}),"sub\
-mit"),withdraw:s(()=>p("discoverWithdraw",{number:o.number}),"withdraw")}}s(yc,"useSubmission");var pE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",unavailable:"Checks unavailable",rejected:"Rejec\
+"all"):null]})}s(nx,"CartShelf");var zp=Bt(new Set),Wn=s(e=>Ze(zp).has(e),"useFlag");var xc=["Action","Adventure","Arcade","Platformer","Puzzle","Racing","RPG","Sports","Strategy","Other"];async function Up(e,t,n){try{let r=await we(Ao,{action:e,game:t,...n},12e4);return r?.ok?r:{code:r?.
+code,error:r?.error||"Discover is unavailable. Try again."}}catch(r){return{error:tt(r,"reach Discover")}}}s(Up,"discover");function uE(e,t,n){let[r,o]=R(null),[i,l]=R(0);_(()=>{if(!n)return;let d=!0;
+return Up("discoverGallery",e,{account:t,commit:n}).then(u=>{if(!d)return;let p=u.commit===n&&u.screenshots?.length;o(p?u:{error:"Could not load published screenshots."})}),()=>{d=!1}},[e,t,n,i]);function c(){
+o(null),l(d=>d+1)}return s(c,"retry"),pe(()=>{o(null)},[e,t,n]),{gallery:r,loading:!!n&&!r,retry:c}}s(uE,"useGallery");function rx(e,t,n,r,o){let[i,l]=R(!1),c=t?.github?.login,d=t?.published?.commit,u=o&&
+i&&!!c,p=t?.card||e.card,m=u&&t.hasGallery,{gallery:h,loading:g,retry:b}=uE(e.id,c,m?d:null),y=h?.listing||(n.commit&&n.commit!==d?null:n.listing),[x,A]=R(!1),[k,S]=R({}),[v,w]=R(null),E=e.rom?.sha256,
+N=v?.build===E?v?.answer:null,[C,K]=R(0),M=I(null);pe(()=>{c&&(M.current?.account!==c||M.current.commit!==d)&&(S({}),A(!1),M.current={account:c,commit:d})},[c,d]),pe(()=>{o||(i&&r(),l(!1),S({}),w(null),
+A(!1))},[o]),_(()=>{if(!u)return;let j=!0;return Up("discoverCheck",e.id).then(H=>{j&&w({build:E,answer:H})}),()=>{j=!1}},[u,C,e.id,E]);function F(j){r(),S(H=>({...H,...j}))}s(F,"edit");function B(j){
+l(j),w(null),F({rights:!1})}s(B,"toggle");function P(){r(),w(null),K(j=>j+1)}s(P,"recheck");let T=[...new Set([...h?.screenshots||[],...N?.screenshots||[]])],U=d?h?.screenshots||[]:T.slice(0,1),G={title:k.
+title??(y?.title||p?.title||e.displayTitle||e.title||N?.title||""),description:k.description??(y?.description||p?.description||N?.description||p?.tagline||""),genre:k.genre??(y?.genre||p?.genres?.find(
+j=>xc.includes(j))||"Other"),screenshots:k.screenshots??U,rights:k.rights||!1},D=!g&&!x&&N?.ok&&!N.checks.some(j=>j.status==="failed")&&G.title.trim()&&G.title.length<=64&&G.description.trim()&&G.description.
+length<=500&&xc.includes(G.genre)&&G.screenshots.length&&G.screenshots.length<=3&&G.rights;return{enabled:u,toggle:B,reading:x,setReading:A,edit:F,captured:T,local:N,recheck:P,listing:G,ready:D,loading:g,
+galleryError:!k.screenshots&&h?.error,retry:b}}s(rx,"useListing");function yc(e,t,n,r){let[o,i]=R(()=>r?.error?{...r,failed:"discoverSubmit"}:r||{}),l=!!r,c=I(0),d=I(null);function u(){if(d.current)return d.
+current;let h=p("discoverStatus",{},!0).finally(()=>{d.current===h&&(d.current=null)});return d.current=h,h}s(u,"checkStatus");async function p(h,g,b=!1){let y=++c.current;b||i(A=>h==="discoverSubmit"?
+{busy:h,listing:g.commit===n?A.listing:null}:{...A,busy:h,error:null,backoff:0});let x=await Up(h,e,{account:t,...g});if(y===c.current){if(h==="discoverStatus"&&x.code==="REPO_RENAMED"){i({error:x.error});
+return}if(b&&(x.error||x.status===o.status&&x.number===o.number)){i(A=>({...x.error?A:{...x,listing:x.listing||A.listing},backoff:Math.min(3,(A.backoff||0)+1)}));return}i(A=>x.error?{...A,busy:null,error:x.
+error,failed:h}:{...x,listing:x.listing||A.listing})}}s(p,"run");let m=s(()=>p("discoverStatus"),"refresh");return _(()=>(l||(i({}),t&&n&&m()),()=>{c.current+=1,d.current=null}),[e,t,n,l]),{...o,refresh:m,
+checkStatus:u,submit:s(h=>p("discoverSubmit",{rights:!0,...h?{commit:h}:{}}),"submit"),withdraw:s(()=>p("discoverWithdraw",{number:o.number}),"withdraw")}}s(yc,"useSubmission");var pE={awaitingApproval:"Awaiting check approval",checking:"Checking",inReview:"In review",changesRequested:"Changes requested",failed:"Checks failed",unavailable:"Checks unavailable",rejected:"Rejec\
 ted",withdrawn:"Withdrawn",publishing:"Publishing",notLive:"Not live",live:"Live",none:"Not submitted"};function jp({checked:e,onChange:t}){return f("label",{className:"cs-share-check",children:[a("in\
 put",{type:"checkbox",checked:e,onChange:n=>t(n.target.checked)}),"I have the rights to share this game and its artwork."]})}s(jp,"Rights");function wc({ctx:e,submission:t,version:n,editing:r,justPublished:o,
 commit:i,onEdit:l}){let[c,d]=R(null),[u,p]=R(!1),{status:m,error:h,busy:g,number:b,feedback:y,url:x,listing:A,failed:k}=t,S=["checking","inReview","publishing","awaitingApproval"].includes(m),v=!!b&&[

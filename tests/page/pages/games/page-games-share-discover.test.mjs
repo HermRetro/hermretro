@@ -97,6 +97,27 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-share-discover-rename',
+    body: async h => {
+      const clock = h.holdTimers(30_000)
+      Object.defineProperty(h.dom.window.document, 'visibilityState', { value: 'visible' })
+      const { calls, responses, find, press } = await openShare(h, published)
+      responses.discoverStatus = { ok: false, code: 'REPO_RENAMED', error: 'GitHub knows ada/drift as ada/race.' }
+      await clock.fire()
+      const count = calls.length
+      await clock.fire()
+      h.check('a confirmed rename retires stale status and withdrawal until a manual refresh', () => {
+        assert.match(find('.cs-share-status').textContent, /Status unavailable/)
+        assert.match(find('.cs-share-status [role=alert]').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|In review/)
+        assert.equal(calls.length, count)
+      })
+      responses.discoverStatus = submitted
+      await press('Refresh')
+      assert.match(find('.cs-share-status').textContent, /In review/)
+    }
+  },
+  {
     name: 'page-games-share-discover-auto',
     body: async h => {
       const clock = h.holdTimers(30_000)

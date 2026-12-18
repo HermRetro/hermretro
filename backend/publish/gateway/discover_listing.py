@@ -202,17 +202,18 @@ def verify_owner(account, record):
     repo, number = record.get("repo"), record.get("repoId")
     require(publish_github.valid_repo(repo) and type(number) is int and 0 < number < 10**20)
     require(repo.split("/")[0].lower() == account.login.lower(), "Choose the account that owns this game.")
-    found = publish_github.repository(account, repo)
+    found = publish_github.repository(account, repo, expected_id=number)
     require(
         found.get("state") == "found"
         and found["public"]
         and found["canPush"]
         and found["id"] == number
-        and found["fullName"].lower() == repo.lower()
         and found["ownerType"] == "User"
         and found["owner"].lower() == account.login.lower(),
         "Check that this account still owns the public game repository.",
     )
+    if found["fullName"].lower() != repo.lower():
+        raise JobError("REPO_RENAMED", f"GitHub knows {repo} as {found['fullName']}.")
 
 
 def published(account, record):

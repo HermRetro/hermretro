@@ -7,7 +7,7 @@ export const GENRES = ['Action', 'Adventure', 'Arcade', 'Platformer', 'Puzzle', 
 async function discover(action, game, options) {
   try {
     const reply = await callStudioOnly(RPC_GAME_SHARE, { action, game, ...options }, 120_000)
-    return reply?.ok ? reply : { error: reply?.error || 'Discover is unavailable. Try again.' }
+    return reply?.ok ? reply : { code: reply?.code, error: reply?.error || 'Discover is unavailable. Try again.' }
   } catch (reason) {
     return { error: studioError(reason, 'reach Discover') }
   }
@@ -145,6 +145,10 @@ export function useSubmission(game, account, published, initial) {
       : { ...old, busy: action, error: null, backoff: 0 })
     const reply = await discover(action, game, { account, ...params })
     if (current !== sequence.current) return
+    if (action === 'discoverStatus' && reply.code === 'REPO_RENAMED') {
+      setState({ error: reply.error })
+      return
+    }
     if (background && (reply.error || (reply.status === state.status && reply.number === state.number))) {
       setState(old => ({
         ...(reply.error ? old : { ...reply, listing: reply.listing || old.listing }),
