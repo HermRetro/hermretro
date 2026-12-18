@@ -1,4 +1,5 @@
 import { Codicon, useState } from '#sdk'
+import { useVisibleRefresh } from '#shared/ui/time.js'
 import { ExternalLink } from '#shared/ui/links.js'
 
 const LABELS = {
@@ -19,7 +20,11 @@ export function DiscoverStatus({ ctx, submission, version, editing, justPublishe
   const [confirm, setConfirm] = useState(null)
   const [rights, setRights] = useState(false)
   const { status, error, busy, number, feedback, url, listing, failed } = submission
+  const watching = ['checking', 'inReview', 'publishing', 'awaitingApproval'].includes(status)
   const pending = !!number && ['awaitingApproval', 'checking', 'inReview', 'changesRequested', 'failed', 'unavailable', 'none'].includes(status)
+  const withdrawing = pending && confirm === number
+  const canCheck = !error || failed === 'discoverStatus'
+  useVisibleRefresh(watching && !busy && !withdrawing && canCheck && !editing, 30_000, submission.checkStatus)
   const retry = failed === 'discoverSubmit'
   const canEdit = !editing && status === 'changesRequested'
   const canSubmit = !editing && (listing || justPublished) && ['none', 'withdrawn', 'failed', 'unavailable', 'rejected'].includes(status)
@@ -43,7 +48,7 @@ export function DiscoverStatus({ ctx, submission, version, editing, justPublishe
     </div>
     {feedback ? <div className="cs-share-feedback">{feedback}</div> : null}
     {error ? <div role="alert">{error}</div> : null}
-    {!busy && confirm === 'withdraw' ? <div className="cs-share-bar">
+    {!busy && withdrawing ? <div className="cs-share-bar">
       <strong>Withdraw submission #{number}?</strong>
       <button type="button" onClick={() => choose(null)}>Keep submission</button>
       <button type="button" onClick={() => { choose(null); void submission.withdraw() }}>Confirm withdrawal</button>
@@ -58,7 +63,7 @@ export function DiscoverStatus({ ctx, submission, version, editing, justPublishe
       {canEdit ? <button type="button" onClick={onEdit}>Edit listing</button> :
         retry ? <button type="button" onClick={() => void submission.submit(commit)}>Retry submission</button> :
         canSubmit ? <button type="button" onClick={() => choose('submit')}>{label} v{version}</button> : null}
-      {pending ? <button type="button" onClick={() => choose('withdraw')}>Withdraw</button> : null}
+      {pending ? <button type="button" onClick={() => choose(number)}>Withdraw</button> : null}
     </div> : null}
   </section>
 }

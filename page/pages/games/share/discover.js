@@ -126,15 +126,25 @@ export function useSubmission(game, account, published, initial) {
   const [state, setState] = useState(() => initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {})
   const fromJob = !!initial
   const sequence = useRef(0)
+  // The status panel can unmount during upload review. Keep the read with the release.
+  const checking = useRef(null)
+  function checkStatus() {
+    if (checking.current) return checking.current
+    const check = run('discoverStatus', {}, true).finally(() => {
+      if (checking.current === check) checking.current = null
+    })
+    checking.current = check
+    return check
+  }
 
-  async function run(action, params) {
+  async function run(action, params, background = false) {
     const current = ++sequence.current
     // A new submission must never display the prior version's status or withdrawal action.
-    setState(old => action === 'discoverSubmit'
+    if (!background) setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
       : { ...old, busy: action, error: null })
     const reply = await discover(action, game, { account, ...params })
-    if (current !== sequence.current) return
+    if (current !== sequence.current || (background && reply.error)) return
     setState(old => reply.error
       ? { ...old, busy: null, error: reply.error, failed: action }
       : { ...reply, listing: reply.listing || old.listing })
@@ -146,11 +156,14 @@ export function useSubmission(game, account, published, initial) {
       setState({})
       if (account && published) void refresh()
     }
-    return () => { sequence.current += 1 }
+    return () => {
+      sequence.current += 1
+      checking.current = null
+    }
   }, [game, account, published, fromJob])
 
   return {
-    ...state, refresh,
+    ...state, refresh, checkStatus,
     submit: commit => run('discoverSubmit', { rights: true, ...(commit ? { commit } : {}) }),
     withdraw: () => run('discoverWithdraw', { number: state.number })
   }

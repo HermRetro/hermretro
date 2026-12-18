@@ -66,6 +66,66 @@ async function openShare(h, previous = null, { discover = true, build = false, s
 
 await runScenarios([
   {
+    name: 'page-games-share-discover-paused',
+    body: async h => {
+      const clock = h.holdTimers(30_000)
+      const { window } = h.dom
+      Object.defineProperty(window.document, 'visibilityState', { value: 'visible' })
+      const { calls, responses, find, press } = await openShare(h, published)
+      const pending = Promise.withResolvers()
+      responses.discoverStatus = pending.promise
+      await clock.fire()
+      await h.typeInto(find('[aria-label=Changelog]'), 'New track')
+      await press('Review upload')
+      await press('Back')
+      const count = calls.length
+      await h.act(async () => window.dispatchEvent(new window.Event('focus')))
+      assert.equal(calls.length, count)
+      await press('Withdraw')
+      await press('Keep submission')
+      await h.act(async () => window.dispatchEvent(new window.Event('focus')))
+      await clock.fire()
+      assert.equal(calls.length, count)
+      await press('Withdraw')
+      await h.act(async () => pending.resolve({ ...submitted, number: 43 }))
+      h.check('a late check cannot transfer confirmation to a different submission', () => {
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Confirm withdrawal/)
+      })
+      responses.discoverStatus = { ...submitted, number: 43, status: 'live' }
+      await clock.fire()
+      assert.match(find('.cs-share-status').textContent, /Live/)
+    }
+  },
+  {
+    name: 'page-games-share-discover-auto',
+    body: async h => {
+      const clock = h.holdTimers(30_000)
+      Object.defineProperty(h.dom.window.document, 'visibilityState', { value: 'visible' })
+      const { calls, responses, find, press } = await openShare(h, published)
+      const status = () => find('.cs-share-status [role=status]').textContent
+      responses.discoverStatus = { ...submitted, status: 'publishing' }
+      await clock.fire()
+      assert.equal(status(), 'Discover · Publishing')
+      responses.discoverStatus = { ok: false, error: 'Try again' }
+      await clock.fire()
+      assert.equal(status(), 'Discover · Publishing')
+      await press('Refresh')
+      assert.match(find('.cs-share-status').textContent, /Try again/)
+      responses.discoverStatus = { ...submitted, status: 'live' }
+      await clock.fire()
+      const count = calls.length
+      await clock.fire()
+      h.check('pending submissions follow publication and stop checking once live', () => {
+        assert.equal(status(), 'Discover · Live')
+        assert.equal(calls.length, count)
+        assert.deepEqual(calls.filter(item => item.action.startsWith('discover')).map(item => item.action),
+          Array(5).fill('discoverStatus'))
+      })
+      await press('Refresh')
+      assert.equal(calls.length, count + 1)
+    }
+  },
+  {
     name: 'page-games-share-discover-off',
     body: async h => {
       const { check, typeInto } = h

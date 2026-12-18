@@ -108,3 +108,44 @@ export function Elapsed({ since }) {
 
   return since ? clock(now - since) : ''
 }
+
+// Keep one read in flight across focus, visibility and timer events. Schedule the next
+// check from completion so a slow connection never builds up a queue of requests.
+export function useVisibleRefresh(active, every, refresh) {
+  const latest = useRef(refresh)
+  const reading = useRef(false)
+  latest.current = refresh
+  useEffect(() => {
+    if (!active) return
+    let disposed = false
+    let timer
+    function schedule() {
+      clearTimeout(timer)
+      if (!disposed && document.visibilityState !== 'hidden') timer = setTimeout(check, every)
+    }
+    async function check() {
+      clearTimeout(timer)
+      if (disposed || document.visibilityState === 'hidden') return
+      if (reading.current) {
+        schedule()
+        return
+      }
+      reading.current = true
+      try {
+        await latest.current()
+      } finally {
+        reading.current = false
+        schedule()
+      }
+    }
+    schedule()
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [active, every])
+}
