@@ -96,11 +96,13 @@ export function ListingDetail({ entry, snapshot, shell, jobs, back }) {
   // The parent keys this component by profile and game. An unrelated revision
   // or a temporary outage must not retire an independently verified install.
   const [previous, setPrevious] = useState(null)
-  const current = snapshot.cards ? listing.data : entry
+  // A refetch error can carry stale data, even for an explicit delisting.
+  const detail = listing.isSuccess ? listing.data : null
+  const current = snapshot.cards ? detail : entry
   const retain = snapshot.cards && (listing.isPending || listing.error?.code === 'DISCOVER_UNAVAILABLE')
   const game = retain ? previous : current
   useLayoutEffect(() => {
-    if (!retain) setPrevious(current ?? null)
+    if (!retain) setPrevious(current)
   }, [retain, current])
   if (game) return <GameDetail key={game.commit} game={game} shell={shell} jobs={jobs} back={back}/>
   return <>
