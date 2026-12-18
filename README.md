@@ -19,7 +19,7 @@ Hermes 1.0 or later · Linux (x64 or arm64) · macOS (Apple Silicon)
    ```
 
 3. Open **HermRetro** in the sidebar and select **Setup HermRetro**.
-4. Set up a provider in **Manage in Hermes**, or select **Skip for now** to play the demo.
+4. Set up a provider in **Manage in Hermes**, then return to HermRetro, choose a model and select **Use for new games**. To play the demo without a model, select **Skip for now**.
 
 <details>
 <summary><strong>Install from the terminal</strong></summary>
@@ -41,7 +41,8 @@ If HermRetro is missing from the sidebar, turn it on under **Hermes Market → P
 
 Review the download and storage estimates before starting setup. Setup creates the studio profile
 and installs the game tools. Use **Refresh models** to load available models, then choose a default
-model and reasoning level. You can play **Hello Color** in **Emulator** or draft a game in **Build**
+model and reasoning level. Select **Use for new games** to save your choice.
+You can play **Hello Color** in **Emulator** or draft a game in **Build**
 while the tools install. Sending unlocks after verification. Image generation is in plugin settings.
 
 ### What to expect
@@ -91,7 +92,7 @@ hermretro's own folder (below).
 
 ![Starting a game in HermRetro](.github/readme/build.png)
 
-**Build** Describe your game. Start building right away or review a plan first.
+**Build** Describe your game. Approve a short list before building or review the game in stages.
 
 <table>
   <tr>
@@ -354,7 +355,8 @@ The acceptance run writes its evidence to `notes/evidence/` (git-ignored, like e
 
 ## Contributing
 
-Start from `dev`. Read the [contributing guide](.github/CONTRIBUTING.md) before opening a pull request.
+Start from `dev`. For development, [link a checkout](#link-a-development-checkout) instead of installing the plugin.
+Read the [contributing guide](.github/CONTRIBUTING.md) before opening a pull request.
 [Report a bug](https://github.com/HermRetro/hermretro/issues) or [report a security issue privately](.github/SECURITY.md).
 
 [MIT licence](LICENSE) for HermRetro’s own code. See [third-party notices](THIRD_PARTY_NOTICES.md) for the engine and device tools.
