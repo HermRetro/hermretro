@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from '#sdk'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { RPC_GAME_SHARE } from '#core/rpc.js'
 
@@ -13,7 +13,7 @@ async function discover(action, game, options) {
   }
 }
 
-function useGallery(game, account, commit) {
+function useGallery(game, account, commit, onRename) {
   const [gallery, setGallery] = useState(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -21,11 +21,12 @@ function useGallery(game, account, commit) {
     let active = true
     void discover('discoverGallery', game, { account, commit }).then(answer => {
       if (!active) return
+      if (answer.code === 'REPO_RENAMED') onRename(answer.error)
       const ok = answer.commit === commit && answer.screenshots?.length
       setGallery(ok ? answer : { error: 'Could not load published screenshots.' })
     })
     return () => { active = false }
-  }, [game, account, commit, attempt])
+  }, [game, account, commit, attempt, onRename])
 
   function retry() {
     setGallery(null)
@@ -43,7 +44,7 @@ export function useListing(game, report, submission, invalidate, available) {
   const enabled = available && selected && !!account
   const card = report?.card || game.card
   const restore = enabled && report.hasGallery
-  const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null)
+  const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null, submission.onRename)
   const previous = gallery?.listing || (submission.commit && submission.commit !== commit ? null : submission.listing)
   const [reading, setReading] = useState(false)
   const [fields, setFields] = useState({})
@@ -123,11 +124,21 @@ export function useListing(game, report, submission, invalidate, available) {
 // Only read status for an existing release. A reviewed publication and an explicit retry
 // are the only paths that can submit. Ignore replies from a previous account.
 export function useSubmission(game, account, published, initial) {
-  const [state, setState] = useState(() => initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {})
+  const [state, setState] = useState(() => {
+    if (initial?.code === 'REPO_RENAMED') return { error: initial.error }
+    return initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {}
+  })
   const fromJob = !!initial
   const sequence = useRef(0)
   // The status panel can unmount during upload review. Keep the read with the release.
   const checking = useRef(null)
+  const onRename = useCallback(error => {
+    // A gallery read can also confirm the rename while a status check is in flight.
+    sequence.current += 1
+    checking.current = null
+    setState({ error })
+  }, [])
+
   function checkStatus() {
     if (checking.current) return checking.current
     const check = run('discoverStatus', {}, true).finally(() => {
@@ -145,10 +156,7 @@ export function useSubmission(game, account, published, initial) {
       : { ...old, busy: action, error: null, backoff: 0 })
     const reply = await discover(action, game, { account, ...params })
     if (current !== sequence.current) return
-    if (action === 'discoverStatus' && reply.code === 'REPO_RENAMED') {
-      setState({ error: reply.error })
-      return
-    }
+    if (reply.code === 'REPO_RENAMED') return onRename(reply.error)
     if (background && (reply.error || (reply.status === state.status && reply.number === state.number))) {
       setState(old => ({
         ...(reply.error ? old : { ...reply, listing: reply.listing || old.listing }),
@@ -174,7 +182,7 @@ export function useSubmission(game, account, published, initial) {
   }, [game, account, published, fromJob])
 
   return {
-    ...state, refresh, checkStatus,
+    ...state, refresh, checkStatus, onRename,
     submit: commit => run('discoverSubmit', { rights: true, ...(commit ? { commit } : {}) }),
     withdraw: () => run('discoverWithdraw', { number: state.number })
   }

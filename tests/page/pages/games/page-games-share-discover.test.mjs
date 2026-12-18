@@ -118,6 +118,26 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-share-discover-rename-actions',
+    body: async h => {
+      const { find, press, responses, enable } = await openShare(h, published)
+      const renamed = { ok: false, code: 'REPO_RENAMED', error: 'GitHub knows ada/drift as ada/race.' }
+      const cleared = () => {
+        assert.match(find('.cs-share-status').textContent, /ada\/race/)
+        assert.doesNotMatch(find('.cs-share-status').textContent, /Withdraw|In review/)
+      }
+      responses.discoverWithdraw = renamed
+      await press('Withdraw')
+      await press('Confirm withdrawal')
+      h.check('withdrawal detects a rename before the next refresh', cleared)
+      await press('Refresh')
+      assert.match(find('.cs-share-status').textContent, /In review/)
+      responses.discoverGallery = renamed
+      await enable()
+      h.check('gallery verification retires the stale submission while editing', cleared)
+    }
+  },
+  {
     name: 'page-games-share-discover-auto',
     body: async h => {
       const clock = h.holdTimers(30_000)
