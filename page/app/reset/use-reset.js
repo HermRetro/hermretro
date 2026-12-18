@@ -2,10 +2,10 @@ import { toolsChanged } from '#core/returning.js'
 import { host, useEffect, useQueryClient, useState } from '#sdk'
 import { describeRequestError, DOCTOR_QUERY } from '#core/backend.js'
 import { STUDIO_PROFILE } from '#core/ids.js'
-import { routeProfile } from '#core/routing.js'
+import { routeProfile, routingVisit } from '#core/routing.js'
 import { RPC_RESET_PLAN, RPC_STATUS } from '#core/rpc.js'
-import { refreshDesktopHalf, requestOn, setUpdating } from '#areas/update/index.js'
-import { appProfile, connectionOf, DEFAULT_CHOICES, forgetReset, offeredParts, pendingReset, resetSteps, runReset, settleChoices } from './reset-steps.js'
+import { busyChats, busySentence, requestOn, setUpdating } from '#areas/update/index.js'
+import { appProfile, connectionOf, DEFAULT_CHOICES, forgetReset, installIdle, offeredParts, pendingReset, resetSteps, runReset, settleChoices } from './reset-steps.js'
 
 const NO_PROFILE = 'No studio profile'
 const NOT_OURS = 'Not made by hermretro'
@@ -70,6 +70,7 @@ async function readPlan(target) {
 /** Every call goes to the Hermes connection the app is on as the dialog opens, never one a page reached earlier. A
  *  profile the status says is there but that cannot be reached is an error, never read as "none". */
 async function readContext() {
+  const owner = routingVisit()
   const here = connectionOf({ route: null })
   const ambient = appProfile()
   const found = await statusOn(here, ambient)
@@ -128,12 +129,14 @@ async function readContext() {
   const holdsPlugin = Boolean(installedIn?.linked) || installedIn?.profile === STUDIO_PROFILE
 
   return {
+    owner,
     here,
     // The profile the app is on: the restart (which goes to the app's own gateway) checks it is still there.
     ambient,
     target,
     studio,
     install,
+    root: status.plugin?.root,
     version: status.plugin?.version ?? null,
     parts: plan.parts,
     locked: {
@@ -256,10 +259,18 @@ export function useReset(ctx) {
         throw new Error('Hermes is on another connection now.')
       }
 
+      const owner = routingVisit()
+      const target = await profileOn(ambient, here)
+      if (!target) throw new Error('The gateway is unavailable.')
+      const chats = await busyChats(target)
+      if (chats.length) throw new Error(busySentence(chats, 'restart'))
+      const blocked = await installIdle(target)
+      if (blocked) throw new Error(blocked)
+      if (owner !== routingVisit()) throw new Error('The active Hermes profile changed.')
+
       // False when the user said no to Hermes's question, or the restart failed: the done screen stays to try again.
-      if ((await host.restartGateway()) !== false) {
+      if ((await host.restartGateway()) === true) {
         forgetReset(ctx)
-        await refreshDesktopHalf()
       }
     } catch (error) {
       host.notify({ kind: 'error', message: `The gateway did not restart: ${String(error?.message ?? error)}` })

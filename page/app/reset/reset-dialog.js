@@ -125,7 +125,7 @@ function Steps({ reset }) {
 function versionLine(update, from, to) {
   switch (update?.kind) {
     case 'updated':
-      return update.restart ? 'Updated. Restart Hermes to finish.' : to && from && to !== from ? `${from} → ${to}` : 'Updated'
+      return update.restart ? 'Installed. Restart the gateway to finish.' : to && from && to !== from ? `${from} → ${to}` : 'Installed'
     case 'current':
       return from ? `${from}, up to date` : 'Up to date'
     case 'review':
@@ -193,7 +193,7 @@ function footer(reset) {
     case 'done':
       return [
         cancel,
-        jsx(Button, { disabled: !reset.canRestart || reset.restarting, onClick: reset.restart, size: 'sm', variant: 'default', children: reset.restarting ? 'Restarting…' : 'Reload & restart gateway' }, 'restart')
+        jsx(Button, { disabled: !reset.canRestart || reset.restarting, onClick: reset.restart, size: 'sm', variant: 'default', children: reset.restarting ? 'Restarting…' : 'Restart gateway' }, 'restart')
       ]
     default:
       return [cancel]

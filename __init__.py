@@ -4,6 +4,9 @@ the broker and engine workers start lazily on the first tool call.
 
 from __future__ import annotations
 
+import json
+from functools import wraps
+
 # Linux and macOS only. Checked before the rest of the backend is imported (it uses POSIX-only modules), so
 # Windows gets one plain sentence in `hermes plugins list` instead of an import error. backend.system.host_os is
 # stdlib-only.
@@ -37,18 +40,40 @@ def register(ctx):
 
 
 def _register_agent(ctx, declared):
-    for tool in declared.tools:
-        ctx.register_tool(
-            name=tool.name,
-            toolset=contracts.TOOLSET,
-            schema=tool.schema,
-            handler=tool.handler_for(ctx),
-            emoji=tool.emoji,
-            check_fn=tool.check_fn,
-        )
-    for name, path in declared.skills:
-        ctx.register_skill(name, path, description=prompt.SKILL_DESCRIPTIONS.get(name, ""))
+    # Hermes unloads in reverse order. Keep the guards installed until the last tool is gone.
     for name in declared.hook_names():
         ctx.register_hook(name, declared.hook(name, ctx))
+    for tool in declared.tools:
+        _register_tool(ctx, tool)
+    for name, path in declared.skills:
+        ctx.register_skill(name, path, description=prompt.SKILL_DESCRIPTIONS.get(name, ""))
     for name, text, options in declared.sections:
         ctx.register_system_prompt_section(name, text, **options)
+
+
+def _register_tool(ctx, tool):
+    handler = tool.handler_for(ctx)
+    registration = None
+
+    @wraps(handler)
+    def guarded(*args, **kwargs):
+        # A caller can still hold the old handler after Hermes has disposed its registration.
+        if registration is not None and not registration.active:
+            return json.dumps(
+                {
+                    "error": "HermRetro reloaded before the tool ran.",
+                    "code": "TOOL_CHANGED",
+                    "dispatched": False,
+                    "nextStep": "Stop. A new call requires a fresh check of the tool and its approvals.",
+                }
+            )
+        return handler(*args, **kwargs)
+
+    registration = ctx.register_tool(
+        name=tool.name,
+        toolset=contracts.TOOLSET,
+        schema=tool.schema,
+        handler=guarded,
+        emoji=tool.emoji,
+        check_fn=tool.check_fn,
+    )

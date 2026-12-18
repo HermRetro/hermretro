@@ -5,7 +5,7 @@ const CHIP = {
   updating: ['accent', 'Updating'],
   review: ['warn', 'Needs a look'],
   failed: ['bad', 'Update failed'],
-  restart: ['warn', 'Restart to finish'],
+  restart: ['warn', 'Finish update'],
   partial: ['bad', 'Finish update'],
   done: ['good', 'Updated']
 }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import time
 
 from ..broker import BrokerNotRunning, BrokerUnavailable, OtherCopyBusy
@@ -13,7 +14,7 @@ from ..toolchain import (
     provision,
     recovery,
 )
-from . import downloads, first_run, page_art, releases
+from . import desktop, downloads, first_run, page_art, releases
 from .profile import studio_profile
 from .broker_stop import broker_stopped
 
@@ -84,19 +85,25 @@ def rpc_status(ctx):
             )
             if (params or {}).get("restart_only") is True:
                 return {"ok": True, "restart_needed": restart}
+            plugin = {
+                "id": paths.PLUGIN_ID,
+                "version": paths.PLUGIN_VERSION,
+                "installed_in": studio_profile.installed_in(),
+                "root": str(paths.PLUGIN_ROOT.resolve()),
+                "home": str(paths.hermretro_home()),
+            }
+            identity = {
+                "ok": True,
+                "plugin": plugin,
+                "restart_needed": restart,
+                "desktop_build": desktop.desktop_build(paths.PLUGIN_ROOT),
+                "process": os.getpid(),
+            }
+            if (params or {}).get("activation_only") is True:
+                return identity
             node = node_discovery.find_node()
             answer = {
-                "ok": True,
-                "plugin": {
-                    "id": paths.PLUGIN_ID,
-                    "version": paths.PLUGIN_VERSION,
-                    # The profile Hermes installed this copy into: updates run there.
-                    "installed_in": studio_profile.installed_in(),
-                    # The folder this process loaded the plugin from: with restart_needed, whether it runs what a
-                    # profile loads now.
-                    "root": str(paths.PLUGIN_ROOT),
-                    "home": str(paths.hermretro_home()),
-                },
+                **identity,
                 "platform": _platform_report(),
                 "node": {
                     "found": node["found"],
@@ -111,8 +118,6 @@ def rpc_status(ctx):
                 "flags": flags.enabled(ctx.get_config),
                 "env_flags": sorted(flags.from_environment()),
                 "profile": studio_profile.describe(host.profile_home()),
-                # The files changed since it loaded them, or it loaded them across a change to the engine.
-                "restart_needed": restart,
             }
             return answer
         except Exception as error:

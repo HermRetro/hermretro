@@ -28,8 +28,10 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
   let version = '1.2.3'
   let updated = false
   let named = { exists: true, ours: true, installed: true }
-  scenario.byMethod['plugin.hermretro.status'] = () => ({ ok: true, plugin: { version, installed_in: installedIn }, profile: { studio: named } })
-  scenario.byMethod['plugins.manage'] = params => { if (params.action === 'list') return { plugins: [{ name: 'hermretro', update_available: true, update_target: 'abc' }] }; log.push(`update:${params.action}`); return updated ? { ok: true } : { ok: true, unchanged: true } }
+  scenario.byMethod['plugin.hermretro.status'] = () => ({ ok: true, process: 41, plugin: { version, installed_in: installedIn, root: '/plugins/hermretro' }, profile: { studio: named } })
+  scenario.byMethod['plugins.manage'] = params => { if (params.action === 'list') return { plugins: [{ name: 'hermretro', update_available: true, update_target: 'abc' }] }; log.push(`update:${params.action}`); return updated ? { ok: true, restart_required: updated === 'restart' } : { ok: true, unchanged: true } }
+  scenario.byMethod['session.active_list'] = () => ({ sessions: active })
+  scenario.byMethod['plugin.hermretro.install'] = () => ({ ok: true, install: { state: 'idle' } })
   scenario.byMethod['plugin.hermretro.studio_profile'] = () => ({ ok: true })
   scenario.byMethod['plugin.hermretro.reset_plan'] = () => plan
   scenario.requestProfileHook = (route, method, params) => {
@@ -47,6 +49,7 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
       if (!named.installed) throw Object.assign(new Error('unknown method'), { code: -32601 })
       return { ...scenario.byMethod['plugin.hermretro.status'](), profile: { is_studio: true } }
     }
+    if (method === 'plugin.hermretro.install') return scenario.byMethod[method]()
     if (method === 'plugin.hermretro.reset_plan') return plan
     if (method === 'plugin.hermretro.reset') { log.push(params.part); return { ok: true, removed_bytes: 1e6 } }
     if (method === 'session.active_list') return { sessions: active }
@@ -125,15 +128,19 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     assert.match(said(), /KeptGames, Studio profile/)
     assert.match(said(), /Version1\.2\.3, up to date/)
   })
+  active = [{ status: 'working', title: 'Busy session' }]
+  await click('Restart gateway', dialog()); await settle()
+  check('reset skips restart if a session started afterward', () => assert.ok(!scenario.calls.some(call => call[0] === 'restartGateway')))
+  active = []
   scenario.restartAnswer = false
-  await click('Reload & restart gateway', dialog()); await settle()
+  await click('Restart gateway', dialog()); await settle()
   check('a restart the user says no to keeps the done screen and its summary', () => {
     assert.ok(scenario.calls.some(call => call[0] === 'restartGateway'))
     assert.match(said(), /hermretro is reset/)
     assert.equal(typeof scenario.storage.resetDone, 'object'); assert.ok(scenario.storage.resetDone)
   })
   scenario.restartAnswer = true
-  await click('Reload & restart gateway', dialog()); await settle()
+  await click('Restart gateway', dialog()); await settle()
   check('a restart that goes ahead forgets the summary', () => { assert.equal(scenario.storage.resetDone ?? null, null) })
   await click('Close', dialog())
 
@@ -165,6 +172,15 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
   })
   await click('Close', dialog())
   check('closing it forgets the summary', () => { assert.equal(scenario.storage.resetDone ?? null, null) })
+  updated = 'restart'
+  await open(); await pick('Studio profile', 'Keep'); await confirm()
+  check('a reset saves the pre-restart gateway process before offering Restart gateway', () => {
+    const receipt = scenario.storage['update["local","default"]']
+    assert.equal(receipt.processes.default, 41)
+    assert.deepEqual(receipt.gateways, ['default'])
+    assert.match(said(), /Restart the gateway to finish/)
+  })
+  await click('Close', dialog())
   updated = false; version = '1.2.3'
 
   log.length = 0; scenario.storage.updatePending = { at: 1, confirmed: true, error: 'the hermretro profile did not reload' }
@@ -208,17 +224,32 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     return step(route, method, params)
   }
   await confirm()
-  check('the app switching profile partway moves nothing: every call keeps its own route, the update too', () => {
-    assert.deepEqual(log, ['stop', 'history', 'logs', 'chats', 'settings', 'toolchain', 'update:update'])
+  check('switching profile keeps reset on its original routes and prevents a new update', () => {
+    assert.deepEqual(log, ['stop', 'history', 'logs', 'chats', 'settings', 'toolchain'])
     assert.ok(scenario.calls.some(call => call[0] === 'requestProfile' && call[1] === 'default' && call[2] === 'plugins.manage'))
     assert.ok(!scenario.calls.some(call => call[0] === 'request' && call[1] === 'plugins.manage'), 'never through the app\'s own connection')
-    assert.match(said(), /hermretro is reset/)
+    assert.match(said(), /The active Hermes profile changed/)
   })
   scenario.requestProfileHook = step
-  await click('Reload & restart gateway', dialog()); await settle()
+  await click('Restart gateway', dialog()); await settle()
   check('the restart is refused once the app is on another profile than the reset ran on', () => {
     assert.equal(scenario.calls.filter(call => call[0] === 'restartGateway').length, restarts)
   })
+  scenario.appProfile = undefined
+  await click('Close', dialog())
+
+  log.length = 0
+  await open()
+  scenario.requestProfileHook = (route, method, params) => {
+    if (method === 'plugin.hermretro.reset' && params.part === 'stop') scenario.appProfile = 'work'
+    return step(route, method, params)
+  }
+  await confirm()
+  check('deleting a different studio never adopts an unrelated profile switch for update', () => {
+    assert.ok(log.includes('links@default')); assert.ok(!log.includes('update:update'))
+    assert.match(said(), /The active Hermes profile changed/)
+  })
+  scenario.requestProfileHook = step
   scenario.appProfile = undefined
   await click('Close', dialog())
 
@@ -354,8 +385,8 @@ await runScenario(async ({ act, answered, complete, doctor, dom, host, scenario,
     assert.equal(formerGames, null)
   })
   scenario.restartAnswer = false
-  await click('Reload & restart gateway', dialog()); await settle()
-  check('and Reload & restart gateway still restarts it there', () => {
+  await click('Restart gateway', dialog()); await settle()
+  check('and Restart gateway still restarts it there', () => {
     assert.equal(scenario.calls.filter(call => call[0] === 'restartGateway').length, before + 1)
   })
   await click('Close', dialog())

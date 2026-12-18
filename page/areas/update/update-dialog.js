@@ -97,14 +97,37 @@ function content(update, close) {
           'b'
         ),
         jsx(WaitLine, { text: update.blocked }, 'w'),
-        jsx(UpdateFoot, { children: [plugins, jsx(Fill, {}, 'fill'), jsx(Button, { disabled: !update.canFinish || Boolean(update.blocked), onClick: update.finish, size: 'sm', variant: 'default', children: 'Finish update' }, 'finish')] }, 'f')
+        jsx(UpdateFoot, { children: [
+          plugins,
+          jsx(Fill, {}, 'fill'),
+          update.uncertain && jsx(Button, { disabled: !update.canFinish, onClick: update.discard, size: 'sm', variant: 'ghost', children: 'Dismiss request' }, 'discard'),
+          jsx(Button, { disabled: !update.canFinish || Boolean(update.blocked), onClick: update.finish, size: 'sm', variant: 'default', children: 'Finish update' }, 'finish')
+        ] }, 'f')
       ]
-    case 'restart':
+    case 'restart': {
+      const desktop = update.restartFor === 'app'
+      const gateway = update.restartFor === 'hermes'
+      const message = desktop
+        ? 'Select “Reload desktop plugins” in the command palette, or quit and reopen Hermes Desktop.'
+        : gateway ? `Restart the ${update.gateway} gateway to finish loading HermRetro.`
+          : 'Check the installed version and Desktop copy in Hermes Market → Plugins.'
+      const action = desktop && update.commands
+        ? jsx(Button, { onClick: update.commands, size: 'sm', variant: 'default', children: 'Open commands' }, 'commands')
+        : gateway && update.restart
+          ? jsx(Button, { onClick: update.restart, disabled: update.restarting || Boolean(update.blocked), size: 'sm', variant: 'default', children: 'Restart gateway' }, 'gateway')
+          : plugins
       return [
-        jsx(UpdateHead, { title: 'Almost done', onClose: close }, 'h'),
-        jsx('div', { className: 'cs-upd-body', children: p(`The new version is installed. ${update.restartAdvice} to finish loading it; until then hermretro keeps working.`) }, 'b'),
-        jsx(UpdateFoot, { children: [jsx(Fill, {}, 'fill'), jsx(Button, { onClick: close, size: 'sm', variant: 'default', children: 'Got it' }, 'ok')] }, 'f')
+        jsx(UpdateHead, { title: 'Update installed', onClose: close }, 'h'),
+        jsx('div', { className: 'cs-upd-body', children: p(message) }, 'b'),
+        jsx(WaitLine, { text: update.restartError || (gateway && update.blocked) }, 'w'),
+        jsx(UpdateFoot, { children: [
+          jsx(Button, { onClick: close, size: 'sm', variant: 'ghost', children: 'Later' }, 'later'),
+          jsx(Fill, {}, 'fill'),
+          !desktop && jsx(Button, { onClick: update.recheck, disabled: update.restarting, size: 'sm', variant: 'ghost', children: 'Check again' }, 'check'),
+          action
+        ] }, 'f')
       ]
+    }
     case 'done':
       return [
         jsx(UpdateHead, update.external

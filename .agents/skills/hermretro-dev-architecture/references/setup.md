@@ -56,7 +56,11 @@ ambiguous endpoint requires a new choice before sending. Hermes handles accounts
 `finish_models` takes the displayed session, operation and snapshot. It settles the optional choice even
 when no models are available. Older pending image steps settle on read. An interrupted import is never
 resumed. The legacy ownership marker remains part of adoption and repair checks.
-## `status` — params `{ sync?: boolean, restart_only?: boolean, catalog_only?: boolean }`
+## `status` — params `{ sync?: boolean, restart_only?: boolean, catalog_only?: boolean, activation_only?: boolean }`
+
+With `activation_only: true` the response contains `ok`, `plugin`, `restart_needed`, the server's process ID
+(`process`) and the installed page's `desktop_build` (esbuild version and source hash, null if unavailable).
+The full response includes these too. Compare both profiles and the executing bundle before announcing completion.
 
 With `restart_only: true` the response contains just `ok` and `restart_needed`. Both the loaded
 fingerprint and engine identity are checked. Older gateways receive `sync: false` alongside it.

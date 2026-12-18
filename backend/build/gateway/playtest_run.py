@@ -149,7 +149,7 @@ def _run_one(root: Path, call: Call, save: Save, rom: Path, binding: dict, recor
         arguments["recording"] = {"outputPath": str(Path(root).resolve() / RUNS / name), "maxBytes": reserve}
         arguments["finishRecording"] = True
     response = call("emulator_replay", arguments)
-    if response.get("denied") or not (response.get("ok") or response.get("dispatched")):
+    if response.get("denied") or (not response.get("ok") and response.get("dispatched") is False):
         raise Refused(playtest.engine_answer(response)[2])
     result, structured, error = playtest.engine_answer(response)
     if error:

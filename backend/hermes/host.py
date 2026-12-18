@@ -97,7 +97,7 @@ def _deliver(response: dict, name: str, context: str | None = None, extra: dict 
     try:
         plain = results.encode(response, name, None, False, context, extra)  # the same, without saving images
         payload = json.loads(plain) if isinstance(plain, str) else None
-        if isinstance(payload, dict):
+        if response.get("ok") and isinstance(payload, dict):
             payload["deliveryProblem"] = (
                 "The tool ran. Its images could not be saved or attached "
                 f"({problem}); the rest of the result is complete."
@@ -106,7 +106,9 @@ def _deliver(response: dict, name: str, context: str | None = None, extra: dict 
         return plain
     except Exception:
         logger.exception("Chromatic tool %s: plain delivery failed too", name)
-        if response.get("denied") or not (response.get("ok") or response.get("dispatched")):
+        if not response.get("ok") and not response.get("denied") and response.get("dispatched") is not False:
+            return results.unknown_outcome(response, name)
+        if not response.get("ok"):
             return json.dumps(
                 {
                     "error": f"hermretro could not report why this call did not run ({problem}).",
@@ -247,7 +249,11 @@ def engine_call(tool: str, args: dict, kwargs: dict, policy: dict | None = None)
             if automatic:
                 paths.games_dir(create=True)
                 args = {**args, "destinationPath": contracts.default_destination(args.get("name"))}
-            response = client.call(owner, tool, args, origin=origin, policy=policy or {})
+            try:
+                response = client.call(owner, tool, args, origin=origin, policy=policy or {})
+            except (BrokerUnavailable, ValueError) as error:
+                # The request may have reached the engine even if the reply was lost or malformed.
+                return {"ok": False, "dispatched": None, "error": str(error)}, None
             # Two chats making games of the same name can both pick the same free folder; the
             # engine refuses the second, which then takes the next free number.
             if not (automatic and _destination_taken(response)):

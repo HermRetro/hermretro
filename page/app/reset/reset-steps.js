@@ -2,8 +2,9 @@
 import { host } from '#sdk'
 import { STUDIO_PROFILE } from '#core/ids.js'
 import { forgetDeletedStudio, routingVisit } from '#core/routing.js'
-import { RPC_RESET } from '#core/rpc.js'
-import { busyChats, busySentence, requestOn, runUpdate, UPDATE_MARKER, UPDATE_PENDING } from '#areas/update/index.js'
+import { installBlock } from '#areas/setup/index.js'
+import { RPC_INSTALL, RPC_RESET } from '#core/rpc.js'
+import { busyChats, busySentence, pendingKey, requestOn, runUpdate, saveActivation, UPDATE_PENDING } from '#areas/update/index.js'
 import { remember, stored } from '#shared/storage.js'
 
 export const RESET_PARTS = [
@@ -136,8 +137,16 @@ function sameInstall(pending, install) {
   return !pending.profile || (pending.profile === install.profile && pending.connectionId === connectionOf(install))
 }
 
-export async function runReset({ ctx, choices, here, ambient, target, studio, install, version, parts, onStep = () => {} }) {
-  const owner = routingVisit()
+export async function installIdle(target) {
+  try {
+    return installBlock(await requestOn(target, RPC_INSTALL, { action: 'status' }, 15_000))
+  } catch {
+    return installBlock(null)
+  }
+}
+
+export async function runReset({ ctx, choices, here, ambient, target, studio, install, root, version, parts, owner, onStep = () => {} }) {
+  let updateOwner = owner
   const steps = resetSteps(choices)
   const gone = new Set()
   const kept = () => offeredParts(parts).filter(part => !gone.has(part.id)).map(part => part.label)
@@ -165,7 +174,12 @@ export async function runReset({ ctx, choices, here, ambient, target, studio, in
       } else if (BACKEND_PARTS.includes(step.id)) {
         summary.deleted += await backendPart(target, step.id)
       } else if (step.id === 'profile') {
+        const before = routingVisit()
         await deleteStudioProfile(studio, owner)
+        const after = routingVisit()
+        // Deleting the active studio moves this window to default. No other visit inherits permission.
+        if (before === owner && owner.profile === STUDIO_PROFILE && after.profile === 'default' &&
+          after.connectionId === owner.connectionId && after.id === owner.id + 1) updateOwner = after
         // Gone from here on, whatever happens next: the summary says so even if what follows fails.
         gone.add('profile').add('chats').add('history').add('settings')
         summary.kept = kept()
@@ -182,35 +196,36 @@ export async function runReset({ ctx, choices, here, ambient, target, studio, in
       } else if (install) {
         // An earlier update that installed but did not finish loading is finished, never read as up to date; one left
         // unfinished on another Hermes is not this one's to finish or to forget.
-        const pending = stored(ctx, UPDATE_PENDING)
+        const scope = { profile: install.profile, connectionId: here }
+        const progress = pendingKey(ctx, scope)
+        const pending = stored(ctx, progress)
+        const legacy = stored(ctx, UPDATE_PENDING)
 
-        if (pending && !sameInstall(pending, install)) {
+        if (legacy && !sameInstall(legacy, install)) {
           throw new Error('Another hermretro update is unfinished. Finish it on the hermretro page first.')
         }
 
-        const mark = data => remember(ctx, UPDATE_PENDING, { at: Date.now(), ...data, connectionId: connectionOf(install), profile: install.profile })
+        const mark = data => remember(ctx, progress, { at: Date.now(), ...data, connectionId: connectionOf(install), profile: install.profile })
 
         // The page the app loads after an update shows the done screen from this.
         remember(ctx, RESET_MARKER, summary)
         summary.update = await runUpdate({
           install,
-          pending, version,
-          studio: profileGone ? null : studio,
+          pending, version, root, owner: updateOwner,
+          studio: !profileGone && studio ? { ...studio, owner: updateOwner } : null,
           busy: () => busyChats(profileGone ? null : studio),
-          // The stop step was refused while the toolchain installed, and the update lock (held from the start of the
-          // reset) keeps Setup from starting one since.
-          confirmInstallIdle: async () => null,
+          // A second window can start installing tools after the stop step.
+          confirmInstallIdle: () => installIdle(profileGone ? install : studio ?? install),
           mark,
-          refused: () => remember(ctx, UPDATE_PENDING, null),
+          refused: () => remember(ctx, progress, null),
           remember: marker => {
-            remember(ctx, UPDATE_PENDING, null)
-            remember(ctx, UPDATE_MARKER, { ...marker, from: version, profile: install.profile, connectionId: here })
+            if (saveActivation(ctx, scope, { ...marker, root, from: version })) remember(ctx, progress, null)
             remember(ctx, RESET_MARKER, { ...summary, update: { kind: 'updated', restart: marker.restart } })
           }
         })
 
         if (summary.update.kind === 'partial') {
-          mark({ ...stored(ctx, UPDATE_PENDING), error: summary.update.error ?? null })
+          mark({ ...stored(ctx, progress), error: summary.update.error ?? null })
         }
       }
     } catch (error) {

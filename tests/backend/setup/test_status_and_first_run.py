@@ -65,6 +65,19 @@ class UpdatedOnDisk(HomeCase):
             with mock.patch.object(paths, "ENGINE_IDENTITY", "old"):
                 self.assertTrue(status(params)["restart_needed"])
 
+    def test_activation_reads_the_page_stamp_without_starting_the_toolchain(self):
+        status = setup_rpcs.rpc_status(CTX)
+        with mock.patch.object(setup_rpcs.node_discovery, "find_node", side_effect=AssertionError):
+            identity = status({"activation_only": True})
+            self.assertTrue(identity["ok"])
+            self.assertFalse(identity["restart_needed"])
+            self.assertEqual(identity["process"], os.getpid())
+            self.assertRegex(identity["desktop_build"], r"^\d+\.\d+\.\d+:[a-f0-9]{64}$")
+            bundle = (paths.PLUGIN_ROOT / "desktop" / "plugin.js").read_text()
+            self.assertIn(identity["desktop_build"], bundle)
+            self.assertNotIn("__HERMRETRO_DESKTOP_BUILD__", bundle)
+            self.assertIsNone(setup_rpcs.desktop.desktop_build(paths.PLUGIN_ROOT / "missing"))
+
     def test_status_says_when_hermes_must_restart(self):
         status = setup_rpcs.rpc_status(CTX)
         self.assertFalse(status({})["restart_needed"])
