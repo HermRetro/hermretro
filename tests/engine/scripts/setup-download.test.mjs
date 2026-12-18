@@ -22,7 +22,8 @@ async function fixture(t, prefix) {
   const controller = new AbortController();
   function run(reply,options={}) {
     return downloadArchive(release,{setupRoot,signal:controller.signal,onProgress:event=>events.push(event)},{
-      backoffMs:0, fetchImpl:async(url,{headers})=>{
+      backoffMs:0, fetchImpl:async(url,{headers,redirect})=>{
+        assert.equal(redirect,"manual");
         requests.push(headers.Range);
         return reply(requests.length,url);
       },...options
@@ -170,8 +171,14 @@ test("GitHub's asset hosts are unavailable to registry and source downloads", as
   const setupRoot = await realpath(await mkdtemp(path.join(tmpdir(), "redirect-")));
   t.after(() => rm(setupRoot, { recursive: true, force: true }));
   for (const entry of [SOURCE_RELEASES.cli, SOURCE_RELEASES.yarn, NODE_RELEASES["linux-x64"]]) {
-    const fetchImpl = async () => redirect("https://release-assets.githubusercontent.com/file");
+    const requested = [];
+    const fetchImpl = async (url, options) => {
+      assert.equal(options.redirect, "manual");
+      requested.push(url.href);
+      return redirect("https://release-assets.githubusercontent.com/file");
+    };
     await assert.rejects(downloadArchive(entry, { setupRoot }, { fetchImpl }), refused);
+    assert.deepEqual(requested, [entry.url]);
   }
 });
 
