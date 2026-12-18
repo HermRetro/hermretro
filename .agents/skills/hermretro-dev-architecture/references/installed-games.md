@@ -8,8 +8,8 @@ Off by default. The `hardware_enabled` setting gates `chromatic_device`, `chroma
 `chromatic_play`, `chromatic_flash` and the optional `chromatic_device_capture`. Hermes offers
 the last tool only with a verified HermRetro Recorder installation.
 Developer Mode activation always stays in the official ModRetro Updater.
-Chat requests for setup, play, flash and capture use a fresh Hermes approval key on every call,
-even when an engine request ID repeats.
+Chat requests for setup, play and flash use a fresh Hermes approval key on every call, even when
+an engine request ID repeats. For capture, this applies to `connect` and `start_recording`.
 Each hardware action goes through Hermes's approval prompt (`pre_tool_call`, `backend/hermes/hooks.py`), or, for the
 Games page's Install on Chromatic, through hermretro's own confirm dialog, every time (`device_install`, below): a
 single-use confirmation bound to the profile, the game as reviewed, its ROM's SHA-256 and size, the session and the

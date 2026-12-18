@@ -49,6 +49,7 @@ class SingleFlight(unittest.TestCase):
             gate.set()
             first.join(60)
             second.join(60)
+        self.assertEqual(len(commands), 7, "the full repair ran")
         self.assertEqual(commands.count(("plugins", "enable", "hermretro")), 1)
         self.assertEqual(len(commands), len(set(commands)), "the hermes commands ran once")
         self.assertEqual(sorted(bool(answer.get("shared")) for answer in answers), [False, True])
