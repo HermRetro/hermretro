@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from '#sdk'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { RPC_GAME_SHARE } from '#core/rpc.js'
 
@@ -7,25 +7,25 @@ export const GENRES = ['Action', 'Adventure', 'Arcade', 'Platformer', 'Puzzle', 
 async function discover(action, game, options) {
   try {
     const reply = await callStudioOnly(RPC_GAME_SHARE, { action, game, ...options }, 120_000)
-    return reply?.ok ? reply : { error: reply?.error || 'Discover is unavailable. Try again.' }
+    return reply?.ok ? reply : { code: reply?.code, error: reply?.error || 'Discover is unavailable. Try again.' }
   } catch (reason) {
     return { error: studioError(reason, 'reach Discover') }
   }
 }
 
-function useGallery(game, account, commit) {
+function useGallery(game, account, commit, verify) {
   const [gallery, setGallery] = useState(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!commit) return
     let active = true
-    void discover('discoverGallery', game, { account, commit }).then(answer => {
+    void verify('discoverGallery', { account, commit }).then(answer => {
       if (!active) return
-      const ok = answer.commit === commit && answer.screenshots?.length
+      const ok = answer?.commit === commit && answer.screenshots?.length
       setGallery(ok ? answer : { error: 'Could not load published screenshots.' })
     })
     return () => { active = false }
-  }, [game, account, commit, attempt])
+  }, [game, account, commit, attempt, verify])
 
   function retry() {
     setGallery(null)
@@ -43,7 +43,7 @@ export function useListing(game, report, submission, invalidate, available) {
   const enabled = available && selected && !!account
   const card = report?.card || game.card
   const restore = enabled && report.hasGallery
-  const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null)
+  const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null, submission.verify)
   const previous = gallery?.listing || (submission.commit && submission.commit !== commit ? null : submission.listing)
   const [reading, setReading] = useState(false)
   const [fields, setFields] = useState({})
@@ -125,11 +125,39 @@ export function useListing(game, report, submission, invalidate, available) {
 // Only read status for an existing release. A reviewed publication and an explicit retry
 // are the only paths that can submit. Ignore replies from a previous account.
 export function useSubmission(game, account, published, initial) {
-  const [state, setState] = useState(() => initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {})
+  const [state, setState] = useState(() => {
+    if (initial?.code === 'REPO_RENAMED') return { error: initial.error }
+    return initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {}
+  })
   const fromJob = !!initial
   const sequence = useRef(0)
   // The status panel can unmount during upload review. Keep the read with the release.
   const checking = useRef(null)
+  // A gallery or background read can confirm a rename even after its UI closed.
+  // Compare successful ownership checks in request order, separately from UI actions.
+  const release = useRef(null)
+  useLayoutEffect(() => {
+    release.current = { started: 0, verified: 0, renamed: 0 }
+    return () => { release.current = null }
+  }, [game, account, published, fromJob])
+
+  const verify = useCallback(async (action, params) => {
+    const scope = release.current
+    const id = ++scope.started
+    const priorRename = scope.renamed
+    const reply = await discover(action, game, params)
+    if (scope !== release.current) return null
+    if (reply.code === 'REPO_RENAMED' && id > scope.verified) {
+      scope.renamed = id
+      checking.current = null
+      setState(old => ({ error: reply.error, busy: old.busy }))
+    }
+    if (reply.ok || reply.code === 'REPO_RENAMED') scope.verified = Math.max(scope.verified, id)
+    // An overlapping failure cannot replace the canonical name with a network error.
+    if (id < scope.renamed || (!reply.ok && scope.renamed !== priorRename)) return null
+    return reply
+  }, [game])
+
   function checkStatus() {
     if (checking.current) return checking.current
     const check = run('discoverStatus', {}, true).finally(() => {
@@ -145,8 +173,12 @@ export function useSubmission(game, account, published, initial) {
     if (!background) setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
       : { ...old, busy: action, error: null, backoff: 0 })
-    const reply = await discover(action, game, { account, ...params })
+    const reply = await verify(action, { account, ...params })
     if (current !== sequence.current) return
+    if (!reply || reply.code === 'REPO_RENAMED') {
+      if (!background) setState(old => ({ ...old, busy: null }))
+      return
+    }
     if (background && (reply.error || (reply.status === state.status && reply.number === state.number))) {
       setState(old => ({
         ...(reply.error ? old : { ...reply, listing: reply.listing || old.listing }),
@@ -172,7 +204,7 @@ export function useSubmission(game, account, published, initial) {
   }, [game, account, published, fromJob])
 
   return {
-    ...state, refresh, checkStatus,
+    ...state, refresh, checkStatus, verify,
     submit: commit => run('discoverSubmit', { rights: true, ...(commit ? { commit } : {}) }),
     withdraw: () => run('discoverWithdraw', { number: state.number })
   }
