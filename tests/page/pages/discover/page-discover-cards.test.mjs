@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict'
 import { runScenario } from '../../harness.mjs'
 
-await runScenario(async ({ answered, buildScenario, check, click, dom, render, scenario, settle, tab, typeInto, until }) => {
+await runScenario(async ({ act, answered, buildScenario, check, click, dom, render, scenario, settle, tab, typeInto, until }) => {
   buildScenario()
   scenario.status.data.flags = ['discover']
   scenario.games = answered({ ok: true, games: [] })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
   const doc = dom.window.document
+  let reveal
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { this.callback = callback }
+    observe(target) {
+      const show = () => this.callback([{ target, isIntersecting: true }])
+      if (target.dataset.game === '20') reveal = show
+      else show()
+    }
+    unobserve() {}
+    disconnect() {}
+  }
   const cards = Array.from({ length: 21 }, (_, i) => ({
     id: String(i + 1), title: 'Race ' + String(i).padStart(2, '0'), genre: 'Racing',
     repository: 'pilot/race-' + i, cover: { sha256: String(i).padStart(64, '0') }
@@ -36,10 +47,15 @@ await runScenario(async ({ answered, buildScenario, check, click, dom, render, s
   await render()
   await tab('Discover')
   const images = () => doc.querySelectorAll('.cs-dis-cover img').length
-  await until('all visible covers', () => images() === 20)
+  await until('visible covers', () => images() === 19)
+  assert.ok(doc.querySelector('.cs-dis-cover[data-game="20"]'))
+  assert.ok(!reads('discoverCovers').flatMap(p => p.files).some(file => file.id === '20'))
+  await act(async () => reveal())
+  await until('revealed cover', () => images() === 20)
+  assert.deepEqual(reads('discoverCovers').at(-1).files.map(file => file.id), ['20'])
   check('only visible misses are batched and only a failed slot retries', () => {
     assert.equal(reads('discoverList')[0].cards, true)
-    assert.deepEqual(reads('discoverCovers').map(p => p.files.length), [8, 8, 4])
+    assert.deepEqual(reads('discoverCovers').map(p => p.files.length), [8, 8, 3, 1])
     assert.deepEqual(reads('discoverAsset').map(p => p.id), ['2'])
     assert.equal(reads('discoverDetail').length, 0)
   })
@@ -55,7 +71,7 @@ await runScenario(async ({ answered, buildScenario, check, click, dom, render, s
   await click('Refresh')
   await settle()
   assert.equal(reads('discoverList').at(-1).since, revision)
-  assert.equal(reads('discoverCovers').length, 3)
+  assert.equal(reads('discoverCovers').length, 4)
   assert.equal(reads('discoverAsset').length, 1)
   const search = text => typeInto(doc.querySelector('.cs-dis input'), text)
   await search('moon')

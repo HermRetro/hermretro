@@ -77,9 +77,15 @@ function AddGame({ game, shell, jobs }) {
   </>
 }
 
-export function ListingDetail({ id, revision, shell, jobs, back }) {
+export function ListingDetail({ entry, snapshot, shell, jobs, back }) {
+  const { id } = entry
   const listing = useQuery({
-    queryKey: [ID, 'discoverDetail', shell.viaProfile, id, revision],
+    queryKey: [ID, 'discoverDetail', shell.viaProfile, id, snapshot.revision],
+    enabled: Boolean(snapshot.cards),
+    initialData: snapshot.cards ? undefined : entry,
+    // The parent keys this observer by profile and game. Keep the same release
+    // mounted during an unrelated revision change so verification can finish.
+    placeholderData: previous => previous,
     queryFn: async () => {
       const answer = await callStudioOnly(RPC_GAME_INSTALL, { action: 'discoverDetail', id }, 30_000)
       if (!answer?.ok || answer.game?.id !== id) throw new Error(answer?.error || 'Could not load this game.')
@@ -88,7 +94,8 @@ export function ListingDetail({ id, revision, shell, jobs, back }) {
     staleTime: Infinity,
     retry: false
   })
-  if (listing.data) return <GameDetail key={listing.data.commit} game={listing.data} shell={shell} jobs={jobs} back={back}/>
+  const game = snapshot.cards ? listing.data : entry
+  if (game) return <GameDetail key={game.commit} game={game} shell={shell} jobs={jobs} back={back}/>
   return <>
     <button type="button" className="cs-dis-back" onClick={back}>
       <Codicon name="arrow-left" size={16}/>Discover
@@ -97,7 +104,7 @@ export function ListingDetail({ id, revision, shell, jobs, back }) {
   </>
 }
 
-export function GameDetail({ game, shell, jobs, back }) {
+function GameDetail({ game, shell, jobs, back }) {
   const { viaProfile } = shell
   const cover = useImage(viaProfile, game.id, game.cover.sha256)
   const header = useRef(null)

@@ -224,7 +224,9 @@ class Discover(DiscoverFixture):
             [dict(key, id="1,2")],
             [dict(key, sha256="a/b")],
         ):
-            self.assertEqual(self.call("discoverCovers", files=invalid)["code"], "BAD_PARAMS")
+            with self.assertRaises(install_source.SourceError) as error:
+                discover.covers(invalid)
+            self.assertEqual(error.exception.code, "BAD_PARAMS")
         self.open.assert_not_called()
 
     def test_catalogue_deadline_stops_trickling_response(self):

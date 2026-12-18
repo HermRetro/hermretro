@@ -5,7 +5,7 @@ import { Working } from '#shared/ui/working.js'
 import { ChoiceDialog, useJobs } from '#pages/games/index.js'
 import { results, useCatalogue, useImage } from './catalogue.js'
 import { coverLoader } from './covers.js'
-import { GameDetail, ListingDetail } from './game-detail.jsx'
+import { ListingDetail } from './game-detail.jsx'
 
 const BATCH = 20
 
@@ -80,9 +80,9 @@ export function DiscoverPage({ shell }) {
   }
 
   return <section className="cs-dis">
-    {chosen && catalogue.data.cards ?
-      <ListingDetail id={chosen.id} revision={catalogue.data.revision} shell={shell} jobs={jobs} back={() => select(null)}/> :
-      chosen ? <GameDetail key={chosen.commit} game={chosen} shell={shell} jobs={jobs} back={() => select(null)}/> :
+    {chosen ?
+      <ListingDetail key={JSON.stringify([viaProfile, chosen.id])} entry={chosen} snapshot={catalogue.data}
+        shell={shell} jobs={jobs} back={() => select(null)}/> :
       <>
         <PageHead title="Discover">
           <Button size="sm" variant="outline" disabled={catalogue.isFetching} onClick={() => void refresh()}>
@@ -105,6 +105,7 @@ export function DiscoverPage({ shell }) {
         {catalogue.isError && (!catalogue.data || manualError || catalogue.needsDescriptions) ?
           <p role="alert" className="cs-error">{catalogue.error?.message || 'Could not load Discover.'}</p> : null}
         {catalogue.isError && !catalogue.data ? null : loading ? <Working quiet>Loading games…</Working> :
+          !found.length && catalogue.needsDescriptions ? null :
           !found.length ? <p role="status">{games.length ? 'No matching games' : 'No games yet'}</p> :
           <div ref={grid} className="cs-dis-grid">
             {found.slice(0, limit).map(game => <Cover key={game.id} game={game} viaProfile={viaProfile} open={open}

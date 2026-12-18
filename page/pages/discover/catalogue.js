@@ -1,4 +1,4 @@
-import { useEffect, useQuery, useQueryClient, useState } from '#sdk'
+import { useEffect, useQuery, useQueryClient, useRef, useState } from '#sdk'
 import { useVisibleRefresh } from '#shared/ui/time.js'
 import { callStudioOnly } from '#core/backend.js'
 import { ID } from '#core/ids.js'
@@ -28,10 +28,17 @@ export function useCatalogue(viaProfile, searching) {
     retry: false
   })
   const needsDescriptions = searching && query.data?.cards && query.data.games.length > 0
-  const { refetch: read, isFetching, isError } = query
+  // An earlier polling error says nothing about the first description read.
+  // Try once per search and card snapshot, then leave retries to Refresh or the timer.
+  const attempted = useRef(null)
+  const { refetch: read, isFetching, data } = query
   useEffect(() => {
-    if (needsDescriptions && !isFetching && !isError) void read({ cancelRefetch: false })
-  }, [needsDescriptions, isFetching, isError, read])
+    if (!needsDescriptions) attempted.current = null
+    else if (!isFetching && attempted.current !== data) {
+      attempted.current = data
+      void read({ cancelRefetch: false })
+    }
+  }, [needsDescriptions, isFetching, data, read])
 
   async function refetch(options) {
     const result = await query.refetch(options)
