@@ -44,6 +44,22 @@ test("the server names itself and lists exactly the pinned tools, field by field
   }
 });
 
+test("ROM inspection without a workspace explains how to recover either project kind", async (t) => {
+  const client = await connected(t, { workspaceRoot: "", projectRoot: "" });
+  const refused = await client.callTool({ name: "rom_inspect", arguments: { romPath: "build/game.gbc" } });
+  assert.equal(refused.isError, true);
+  const { code, error } = refused.structuredContent;
+  assert.equal(code, "PROJECT_SELECTION_REQUIRED");
+  assert.match(error, /chromatic_session_status/);
+  assert.match(error, /chromatic_project_select/);
+  assert.match(error, /absolute/);
+  assert.match(error, /\.gbsproj/);
+  assert.match(error, /gbdk\.json/);
+  assert.match(error, /ROM-only/);
+  assert.doesNotMatch(error, /GB_STUDIO_WORKSPACE_ROOT/);
+  assert.equal(JSON.parse(refused.content[0].text).error, error);
+});
+
 test("a project outside the server's workspace is refused, naming the refused path", async (t) => {
   const project = await copyStarter(t);
   const outside = await realpath(await mkdtemp(path.join(tmpdir(), "hermretro-engine-outside-")));
