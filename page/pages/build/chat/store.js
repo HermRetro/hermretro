@@ -22,7 +22,8 @@ export function injectBuildDraft(stored, text) {
 // `opening` (being attached) and `unsettled` (attached and idle, its history not drawn until its answers are in).
 export const BUILD_CHATS = atom({})
 
-export const buildChatIdle = chat => Boolean(chat?.runtime && !chat.busy && !chat.opening && !chat.queued?.length && !chat.outbox?.rows.length && !chat.lost?.length)
+export const nextReply = chat => chat?.outbox?.rows.find(row => !row.uncertain)
+export const buildChatIdle = chat => Boolean(chat?.runtime && !chat.busy && !chat.opening && !chat.queued?.length && !nextReply(chat) && !chat.delivering && !chat.lost?.length)
 // Games opening their first or replacement thread. Keep the guard when leaving the Build page.
 export const BUILD_STARTING = atom(new Set())
 // Runtime session id (what events carry) → stored session id.

@@ -85,7 +85,7 @@ export function watchBuildChats(ctx) {
     releaseBuildChats()
   })
 
-  registration.add(watchQueue(ctx))
+  registration.add(watchQueue())
   if (!listen) return
 
   for (const type of BUILD_EVENTS) {

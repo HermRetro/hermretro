@@ -109,5 +109,60 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   await click('Try again', rows()[0])
   await settle()
   assert.equal(submitted.at(-1).text, 'Slow down')
+  await send('Already delivered')
+  await click('Send now', rows()[0])
+  await settle()
+  await click('Dismiss', rows()[0])
+  check('an unconfirmed correction can be cleared without sending it again', () => {
+    assert.equal(saved(), null)
+    assert.equal(submitted.length, 4)
+    assert.deepEqual(queued(), [])
+  })
+
+  const path = frog.projectRoot + '/assets/sprites/frog.png'
+  scenario.byMethod['plugin.hermretro.assets'] = () => ({ ok: true, assets: [{ name: 'Frog sprite', path, kind: 'sprite' }] })
+  await act(async () => view.node.querySelector('button[aria-label="Mention an asset"]').click())
+  await settle()
+  await act(async () => view.node.querySelector('.cs-b-mention-row').click())
+  await click('Send', view.node.querySelector('.cs-b-comp'))
+  await settle()
+  check('an attachment-only reply shows its saved chip', () => {
+    assert.match(rows()[0].querySelector('.cs-b-chip').textContent, /Frog sprite/)
+    assert.equal(saved()[0].text, '')
+  })
+
+  const lost = { admission_id: 'lost', status: 'unknown' }
+  pending = [lost]
+  await event('session.info', { pending, running: false })
+  await send('After the frog')
+  check('a reply typed while paused stays behind the earlier local message', () => {
+    assert.deepEqual(queued(), ['', 'After the frog'])
+    assert.deepEqual(saved().map(item => item.text), ['', 'After the frog'])
+    assert.equal(submitted.length, 4)
+  })
+  const normal = scenario.byMethod['prompt.submit']
+  scenario.byMethod['prompt.resolve_unknown'] = () => { pending = []; return { status: 'terminal' } }
+  scenario.byMethod['prompt.submit'] = params => { submitted.push(params); throw new Error('Connection lost') }
+  await click('Continue', view.node.querySelector('.cs-b-card.warn'))
+  await settle()
+  check('a failed automatic send pauses the queue and keeps the full reply', () => {
+    assert.equal(submitted.length, 5)
+    assert.deepEqual(queued(), ['', 'After the frog'])
+    assert.equal(saved()[0].attachments[0].path, path)
+    assert.equal(saved()[0].retry, true)
+    assert.equal(view.node.querySelectorAll('.cs-b-user.queued button').length, 1)
+  })
+  scenario.byMethod['prompt.submit'] = normal
+  await click('Try again', rows()[0])
+  await settle()
+  check('retry reuses the exact submission and the second reply waits', () => {
+    assert.equal(submitted.length, 6)
+    assert.deepEqual(submitted[5], submitted[4])
+    assert.equal(submitted[5].text, 'About ' + path + ':\n')
+    assert.deepEqual(queued(), ['After the frog'])
+  })
+  await event('message.complete')
+  await settle()
+  assert.equal(submitted.at(-1).text, 'After the frog')
   await view.close()
 })

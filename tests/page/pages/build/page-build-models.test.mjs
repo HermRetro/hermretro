@@ -117,6 +117,25 @@ await runScenarios([
         const labels = [...conversation.node.querySelectorAll('.cs-b-who')].map(node => node.textContent)
         assert.deepEqual(labels, ['GPT-6.1 Sol · Max'], 'only where the model changed: the first message on a model has nothing to compare with')
       })
+      const queuedSubmits = []
+      scenario.byMethod['prompt.submit'] = params => { queuedSubmits.push(params.text); return { ok: true } }
+      scenario.byMethod['config.set'] = () => { throw new Error('Model unavailable') }
+      await act(async () => emit({ type: 'message.start', session_id: 'rt-of-st-old', payload: { turn_id: 'third' } }))
+      await act(async () => chip().click())
+      await click('High', pop())
+      await key('keydown', 'Escape')
+      await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'add a third boss')
+      await click('Send', conversation.node.querySelector('.cs-b-comp'))
+      await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Third turn.' } }))
+      await settle()
+      check('a failed held model change pauses delivery instead of using the previous settings', () => {
+        assert.deepEqual(queuedSubmits, [])
+        assert.match(conversation.node.querySelector('.cs-b-user.queued').textContent, /Try again/)
+      })
+      await click('Try again', conversation.node.querySelector('.cs-b-user.queued'))
+      await settle()
+      assert.deepEqual(queuedSubmits, ['add a third boss'])
+      await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Done.' } }))
       // A model that asks before it is used (cost).
       let asked = 0
       scenario.byMethod['config.set'] = params => {

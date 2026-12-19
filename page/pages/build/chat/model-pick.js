@@ -1,6 +1,7 @@
 import { host } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
 import { FAST_PROVIDERS, hasFastMode, modelChoice, requireDraftRoute } from '#areas/models/index.js'
+import { pauseQueue } from './queue.js'
 import { withInfo } from './steps.js'
 import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 
@@ -93,6 +94,7 @@ export async function applyBuildPick(stored, { confirmed = false } = {}) {
     const { message } = describeRequestError(error)
 
     failedAt.set(stored, Date.now())
+    pauseQueue(stored)
     patchChat(stored, current => {
       const { heldPick: _held, applyingPick: _applying, pickConfirm: _confirm, ...rest } = current
 

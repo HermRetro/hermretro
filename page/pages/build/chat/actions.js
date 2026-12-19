@@ -8,10 +8,11 @@ import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
 import { historyItems } from './history.js'
 import { answered, answersSoon, historyAnswers } from './history-answers.js'
+import { failedDelivery } from './queue.js'
 import { closeThought, endTurn, lostTurns, queuedTurns } from './reducer.js'
 import { APPROVAL_LABELS, schedulePromptCheck } from './requests.js'
 import { withInfo } from './steps.js'
-import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, patchChat, retainChatRoute } from './store.js'
+import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, nextReply, patchChat, retainChatRoute } from './store.js'
 
 export async function openBuildChat(stored, game) {
   const known = BUILD_CHATS.get()[stored]
@@ -140,7 +141,7 @@ export async function createBuildChat(title, pick, catalog) {
 
 /** True once the transcript owns the message, even if it must offer a retry; with `mustLand`, once Hermes accepted
  *  it. */
-export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, submission = newId(), onAccepted } = {}) {
+export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, queuedReply = null, onAccepted } = {}) {
   // An update is swapping and reloading the plugin: no new turn starts until it is done.
   if (isUpdating()) {
     host.notify({ kind: 'warning', message: UPDATING_MESSAGE })
@@ -179,7 +180,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     kind: 'user',
     text: shown,
     at: now,
-    submission,
+    submission: queuedReply?.submission ?? newId(),
     followup: Boolean(chat?.busy),
     ...(assetChange ? { assetChange } : {}),
     ...(chat?.info?.model ? { model: chat.info.model, effort: chat.info.effort ?? '' } : {}),
@@ -199,6 +200,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   onAccepted?.()
 
   function failed(message) {
+    if (queuedReply) return failedDelivery(stored, queuedReply, message)
     // The player retains editable feedback and records results only after a successful send.
     const error = { kind: 'error', text: message }
     if (!retryInPlayer) error.resend = { text, shown, attachments }
@@ -229,22 +231,20 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     // `submission_id` makes a retried submit the same admission (the canonical gateway requires one).
     const named = messageWithAttachments(text, attachments)
 
-    const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: submission, text: named })
+    const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: user.submission, text: named })
 
-    // Sent while the agent worked, and Hermes queued it for after this turn (an attachment, or the
-    // user's busy-input setting): it waits under the conversation until its turn starts. Hermes also
-    // answers "queued" when it puts a message through the gateway's queue with nothing ahead of it (a
-    // New Game's first message): that one starts at once, so it stays in the conversation.
+    // Only a submit behind another turn waits. Hermes also answers "queued" for a New Game's
+    // first message, which starts at once.
     if (behindTurn && (reply?.status === 'queued' || reply?.status === 'streaming')) {
       patchChat(stored, current => {
-        const index = current.items.findIndex(item => item.submission === submission)
+        const index = current.items.findIndex(item => item.submission === user.submission)
 
         if (index === -1) {
           return current
         }
 
         const item = { ...current.items[index], followup: false }
-        const items = current.items.filter(entry => entry.submission !== submission)
+        const items = current.items.filter(entry => entry.submission !== user.submission)
 
         if (reply.status === 'queued') {
           return { ...current, items, queued: [...(current.queued ?? []), item] }
@@ -321,7 +321,7 @@ export async function resumeBuildChat(stored) {
 
     patchChat(stored, current => ({ ...current, lost: [], resuming: false }))
 
-    if (!waiting && !chat.outbox?.rows.length) {
+    if (!waiting && !nextReply(chat)) {
       await sendBuildChat(stored, 'Your last turn was cut off when Hermes restarted. Continue where you left off.', 'Continue')
     }
   } catch (error) {
