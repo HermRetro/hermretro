@@ -20,7 +20,7 @@ emulator does not install to a device: the Studio's **Install on Chromatic** is 
 button, with hermretro's own confirm dialog and no chat. In a chat, the agent uses
 `chromatic_flash` as described below.
 
-Open your game with `chromatic_web_preview`. **Install on Chromatic** appears beneath the
+Only for a user already operating the engine preview, these are the user’s steps. Never open its URL or operate the panel for them. **Install on Chromatic** appears beneath the
 player and keyboard controls. Device checks start when you open that panel,
 so browser play does not need access to the device status files. A saved pending
 request still recovers its original status without repeating the operation.
@@ -238,10 +238,8 @@ workspace. It returns its canonical path, `sizeBytes`, SHA-256, cartridge header
 and validation status. Build results include the same ROM metadata. These fields
 identify the file; they do not establish who made it.
 
-A standalone ROM does not need a dummy native game project. Configure
-`GB_STUDIO_WORKSPACE_ROOT` to its containing workspace before starting the server.
-For GB Studio authoring, use `chromatic_project_select` with the intended `.gbsproj` path.
-`chromatic_session_status` shows the current authorization; all paths must remain inside it.
+Check `chromatic_session_status` in the game's own chat. For a ROM-only installation use the
+verified cartridge. Keep the studio's authorization intact. Stop if the requested ROM is outside it.
 
 A ROM Hermes compiled from game project source counts as homebrew; an extra emulator
 check is not needed for provenance. That does not make a known third-party
@@ -349,8 +347,7 @@ After a successful vendor write, the manual checks are the intended title and
 starting scene, controls and one representative route, and expected audio. Record
 any slowdown, flicker, input delay, or missing sound against that ROM digest and device.
 
-The Chromatic device tools do not inject buttons, capture cartridge gameplay,
-or measure hardware FPS.
+Discovery, setup, streaming and flashing cannot inject buttons, capture cartridge gameplay or measure hardware FPS.
 Write verification and the user's boot/play/audio observations remain separate.
 
 Discovery, setup, flashing, and live play still require their normal explicit scope. A mocked

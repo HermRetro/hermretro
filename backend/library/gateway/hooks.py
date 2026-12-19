@@ -4,14 +4,21 @@ from ... import runs
 from ...hermes import host, workflow
 from .. import bindings
 from ...build import plan_stages
-from . import file_guard
+from . import file_guard, studio_commands
 
 
 def guard_game_record(tool_name=None, args=None, conversation_id=None, session_id=None, **_kwargs):
-    if tool_name not in file_guard.FILE_WRITE_TOOLS or not isinstance(args, dict):
+    if not isinstance(args, dict):
         return None
-    ids = [str(value) for value in (conversation_id, session_id) if value]
-    message = file_guard.refusal(args, host.registry(), host.profile_identity(), ids)
+    if tool_name == "terminal":
+        message = studio_commands.terminal_refusal(args.get("command"))
+    elif tool_name in ("read_file", "search_files"):
+        message = studio_commands.read_refusal(args)
+    elif tool_name in file_guard.FILE_WRITE_TOOLS:
+        ids = [str(value) for value in (conversation_id, session_id) if value]
+        message = file_guard.refusal(args, host.registry(), host.profile_identity(), ids)
+    else:
+        return None
     return {"action": "block", "message": message} if message else None
 
 

@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 0225c753011c4b29417119c5084e26776376711d3133ece6aec53774832b1bd2
- * body: sha256 6378dcbdac36590c455e50d3c6fa3c821fd1e95b3afd46245c03032ff45e4b88
+ * sources: sha256 1b5b4642b63c3a9f716cd5f31ab83d54ebce24c4368b93071038c39ee86b541f
+ * body: sha256 f0785d1f62007a053d2e6d1e4ab5082fd323a03caef9a93b5e852bcb5778034e
  */
 var zA=Object.defineProperty;var s=(e,t)=>zA(e,"name",{value:t,configurable:!0});import{atom as ye,Button as j,Codicon as O,CopyButton as dl,Dialog as xt,DialogContent as yt,DialogFooter as Gt,DialogHeader as mt,DialogTitle as ht,host as L,Input as ul,ListRow as jm,MessageTextContent as Ti,
 PALETTE_AREA as qm,randomUuid as ir,ROUTES_AREA as Wm,SandboxedFrame as Hm,ScrollArea as kM,SegmentedControl as $m,SIDEBAR_NAV_AREA as Ym,Tip as Lt,ToolsetConfigPanel as Vm,useQuery as ke,useQueryClient as Ue,
@@ -242,8 +242,8 @@ e,n);return[t,r,o]}s(gr,"useVisibleGameImage");function Yo({game:e,...t}){let[n,
 onClick:d,className:u=""}){let p=e?.thumb,m=e?.cover,h=D(!1);return h.current||=n,f("button",{"aria-label":i??r,className:u?`cs-cart ${u}`:"cs-cart",disabled:l,onClick:d,ref:t,type:"button",children:[
 a("span",{className:"slot",children:p?a("img",{alt:m?`${r} cover art`:`${r} title screen`,className:h.current?"late":void 0,draggable:!1,src:p}):f("span",{className:"ph",children:[r,o&&!n?a("small",{children:o},
 "note"):null]})},"slot"),p&&!m?f("span",{className:"nocover",children:[a(O,{name:"sparkle",size:9}),"No cover"]},"nocover"):null,c?a("span",{className:"hov",children:a("span",{children:a(O,{name:"play",
-size:22})})},"hov"):null]})}s(jt,"CartridgeButton");var Gu=s(e=>`"${e.title}"${e.projectRoot?` (${e.projectRoot})`:""}`,"gameLabel");function Ds(e){return`Build ${Gu(e)} and its playable web player, so I can play it on the Emulator page of hermretro.`}
-s(Ds,"buildPrompt");function Lu({enabled:e,returning:t,showingGames:n,usingShelf:r,gamesProfile:o,metadataScope:i,readMetadata:l,selectedId:c}){let d=t?[$,"games",t.profile,t.scope,t.key]:[$,"games",o,i],u=pt(),p=s((K,C)=>t?
+size:22})})},"hov"):null]})}s(jt,"CartridgeButton");var Gu=s(e=>`"${e.title}"${e.projectRoot?` (${e.projectRoot})`:""}`,"gameLabel");function Ds(e){return`Build ${Gu(e)}, playtest its ROM and show me the game in the HermRetro emulator.`}s(Ds,"buildProm\
+pt");function Lu({enabled:e,returning:t,showingGames:n,usingShelf:r,gamesProfile:o,metadataScope:i,readMetadata:l,selectedId:c}){let d=t?[$,"games",t.profile,t.scope,t.key]:[$,"games",o,i],u=pt(),p=s((K,C)=>t?
 Fo(K,()=>t.current(u),()=>C(t.request)):l(K,C),"read"),m=JSON.stringify(d),[h,g]=R(null);h&&e&&(h.scope!==m||h.id!==c)&&g(null);let x=s(K=>({enabled:(e||!!t)&&K,refetchInterval:K?C=>t&&C.state?.data&&
 !C.state.error?Oo:3e4:!1,refetchOnWindowFocus:K,staleTime:2e3,retry:!1}),"rules"),y=ke({...x(n),queryKey:[...d,"catalog"],queryFn:s(K=>p(K,C=>gu(C,{catalog:!0})),"queryFn")}),b=ke({...x(r&&!n),queryKey:d,
 queryFn:s(K=>p(K,gu),"queryFn"),placeholderData:s(()=>y.data,"placeholderData")}),E=!y.data&&b.data?{...y,data:b.data}:y,v=Array.isArray(b.data?.games)?b.data.games:[],A=(b.data??y.data)?.demo,k={...Mo,
@@ -598,7 +598,7 @@ waitMs:b,checkTries:E});if(!M.ok)return{kind:"partial",error:M.error};M.reloaded
 d?d.expected:i);return y({result:"updated",restart:P,gateways:C,processes:A,at:Date.now(),...U}),{kind:"updated",restart:P}}s(ua,"runUpdate");async function pa({install:e,studio:t,root:n,busy:r=s(async()=>[],
 "busy"),confirmInstallIdle:o,loadedNow:i=s(()=>{},"loadedNow"),onWaiting:l,waitMs:c,checkTries:d}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whether a game is being bu\
 ilt (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let p=await mb({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:c,checkTries:d});return p.ok?p.reloaded?
-(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ae,process:p.process}:{kind:"failed",error:p.error}}s(pa,"runReload");var bp="0.28.2:0225c753011c4b29417119c5084e26776376711d3133ece6aec53774832b1bd2";async function hb(e,t,n){let r=pe(),o=await Zo(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ae,process:p.process}:{kind:"failed",error:p.error}}s(pa,"runReload");var bp="0.28.2:1b5b4642b63c3a9f716cd5f31ab83d54ebce24c4368b93071038c39ee86b541f";async function hb(e,t,n){let r=pe(),o=await Zo(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 Ae?await Zo({profile:Ae},r):null;if(n&&e.profile!==Ae&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[c,d,u]=await Promise.all([Jl(o),i&&Jl(i),l&&da(o)]);if(r!==pe())throw new Error(
 "The Hermes profile changed.");let p=[[c,e.profile]];if(i&&p.push([d,Ae]),l){if(!u)return{restartFor:"manager"};if(mp(t,u)){let g=pb(t,u);return g?{replacement:g}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),h={...t.processes};for(let[g,x]of p){let y=g?.plugin;if(!g?.

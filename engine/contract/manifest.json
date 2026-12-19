@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 739,
  "symlink_count": 0,
- "total_bytes": 38922153,
+ "total_bytes": 38922311,
  "suffix_counts": {
   ".js": 424,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "07c31fdff99e77fb29e40171a5b44abb20e8b300e0149b6db54b350abc6a5e93",
+ "aggregate_sha256": "bdfdef420dc48634500aa168291746dd85bf970ffc267ae7fcc146572d3d7c80",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1874082,
+   "size": 1874161,
    "mode": "0o644",
-   "sha256": "62d478c3b845af7ba574dcf7331863fb58623a2622612d4f513b8d00e0a3b94b"
+   "sha256": "77a43a1abdc66ec8cfa1caad56ce6298ef441483836d63fee9b975c2aa078b65"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1542,9 +1542,9 @@
   {
    "path": "src/entry.js",
    "type": "file",
-   "size": 11030,
+   "size": 11053,
    "mode": "0o644",
-   "sha256": "5d1ad606849d51a62bd38b521d8c68471244895469e9ee0504c7123dc2b49720"
+   "sha256": "9cca60de2f95f5f95c91bd1caab2787f1059e45b55d09f5e8adea6301093601e"
   },
   {
    "path": "src/events/event-catalog.js",
@@ -2060,9 +2060,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 11416,
+   "size": 11472,
    "mode": "0o644",
-   "sha256": "2ef841efcbeaa66340857c914cf25ee91cb7d01a4504b09b893e0353059f59bf"
+   "sha256": "71ceb8f29a375e25c54df9c00b297ff03c6de5d1ea480db2c9710f0dbda7bc6b"
   },
   {
    "path": "src/tool-domains/chromatic.js",

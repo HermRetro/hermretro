@@ -11,9 +11,9 @@ from ..library import bindings
 SYSTEM_PROMPT_SECTION = (
     "Use chromatic_* for Game Boy, one project per chat. Never batch local tools in tool_call. "
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
-    "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or card id, gameVersion and rom. "
-    "Use script files, never python -c or heredocs. Never change skills unless asked. "
-    "Reuse context, skills and schemas. Load only essentials, including after compaction. "
+    "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or game.json. Use chromatic_game_info. "
+    "Use script files, never python -c, heredocs or recursive rm. Never change skills unless asked. "
+    "Reuse context and schemas. Load only essentials after compaction. "
     "If Hermes explicitly reports chromatic_* unknown or missing before execution, tool_search its exact name. "
     "Retry once only on exact match. Report unresolved failures. Never replay after timeout, denial or uncertain execution. "
     "Answer questions without changing the game. Respect review stops and approvals. "
@@ -39,12 +39,13 @@ GAME_RULES = (
 )
 C_GAME_RULES = (
     f"{DEVELOPMENT['gbdk']} Use hermretro:c-game-development. "
-    "Write src/ and gbdk.json directly. Build only with chromatic_rom_build and playtest only with hermretro."
+    "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath."
 )
 KIND_RULES = {"gbdk": C_GAME_RULES, "gbstudio": GAME_RULES}
 
 BUILD_THE_LIST = (
-    "After approval save the list to docs/game/FIRST-BUILD.md, build everything agreed and check every item."
+    "After approval create the project first. Save the list at <projectRoot>/docs/game/FIRST-BUILD.md "
+    "using the returned absolute root. Build everything agreed and check every item."
 )
 BUILD_START = (
     "Mode: Build It. Discuss the idea in chat. Propose a short list of gameplay, controls, scope, art and "
@@ -54,7 +55,7 @@ BUILD_CONTINUE = (
     "Mode: Build It. Discuss and revise the list in chat. Create nothing until the user approves it. " + BUILD_THE_LIST
 )
 BUILD_BOUND = (
-    "Mode: Build It. Finish the approved scope in docs/game/FIRST-BUILD.md. If missing, recover the approved "
+    "Mode: Build It. Finish the approved scope in <projectRoot>/docs/game/FIRST-BUILD.md. If missing, recover the approved "
     "list from chat or ask for approval, then save it."
 )
 EDIT_GAME = (
@@ -63,7 +64,8 @@ EDIT_GAME = (
 )
 
 PLAN_START = (
-    "Mode: Plan. Stage: brief. Use only hermretro:game-planning and its review guide until approval. Ask unresolved questions with chromatic_plan_ask "
+    "Mode: Plan. Stage: brief. Use hermretro:game-planning and its review guide. "
+    "Consult hermretro:game-design for mechanics. Defer authoring until approval. Ask unresolved questions with chromatic_plan_ask "
     "or show the brief with chromatic_plan_review and stop. Create no project until they approve the brief on the Build page."
 )
 PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan first. "

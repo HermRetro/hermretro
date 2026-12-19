@@ -74,7 +74,7 @@ PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
         "Show the current Plan stage for user approval. End your turn after this call. Use brief "
-        "for brief, three options for style, title or cover, one option per other level for levels (none if "
+        "for brief, three options for style, title or cover, up to 12 labelled maps for levels (group levels as needed, none if "
         "no others), tuning for level and no payload for art. Wait for the user's decision on the Build "
         "page."
     ),
@@ -119,7 +119,7 @@ PLAN_REVIEW_TOOL = {
                     "details": {
                         "type": "array",
                         "maxItems": 12,
-                        "description": "The rest, one named line each: every level, how it is won, what is left out.",
+                        "description": "Cover all levels, win conditions and exclusions in up to 12 lines. Group related levels.",
                         "items": {
                             "type": "object",
                             "properties": {
@@ -158,7 +158,7 @@ PLAN_REVIEW_TOOL = {
 
 PLAN_PROGRESS_TOOL = {
     "name": "chromatic_plan_progress",
-    "description": "Track tasks after all Plan stages are approved. Update at build start and as tasks finish.",
+    "description": "Track tasks after all Plan stages are approved. Group work into up to 12 tasks. Update at build start and as tasks finish.",
     "parameters": {
         "type": "object",
         "properties": {

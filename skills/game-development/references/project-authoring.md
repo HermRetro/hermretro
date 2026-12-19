@@ -50,7 +50,7 @@ overwrites an existing destination, even an empty one:
 chromatic_project_create {"name":"My Game","template":"starter","select":true}
 ```
 
-The minimal `starter` is the only template. Creation authorizes only the created project, not its parent or
+Standard uses `starter` here. Full Custom uses [the C template](../../c-game-development/SKILL.md). Creation authorizes only the created project, not its parent or
 siblings, and leaves it unselected unless `select: true` is given. Unselected project operations fail with
 `PROJECT_SELECTION_REQUIRED`. What is authorized, relative paths inside a workspace and selecting the bundled
 starter (`allowStarter: true`) are in [project selection](project-selection.md).

@@ -10,7 +10,9 @@ import re
 from pathlib import Path
 
 from ..registry_store import RegistryError
+from ... import runs
 from ...game import layout, ownership
+from . import studio_commands
 
 FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
 _BEGIN = re.compile(r"^\*\*\*\s*Begin\s+Patch\s*$")
@@ -58,12 +60,27 @@ def _places(named):
             {ownership.entry_path(path), ownership.entry_path(path, spelling=False)}
             if entry
             else {
+                ownership.entry_path(path),  # Keep a managed name even when the file itself is a link.
                 ownership.engine_path(path),
                 Path(os.path.realpath(path)),
             }
         )
         for where in sorted(readings):
             yield entry, where
+
+
+def _project_refusal(where: Path, root: Path | None) -> str | None:
+    if studio_commands.resource(where.name):
+        return studio_commands.RESOURCE
+    # The owner was matched by directory identity. Its spelling can differ on macOS.
+    parts = where.parts[len(root.parts) :] if root else ()
+    if where.name.lower() == "first-build.md" and (
+        parts != ("docs", "game", "FIRST-BUILD.md") or not root or not ownership.editable(root)
+    ):
+        return "After approval create the project first. Save the list at <projectRoot>/docs/game/FIRST-BUILD.md using the returned absolute root."
+    if parts and parts[0].lower() in ("build", "license", "game.json"):
+        return "Leave build/, LICENSE and game.json to the studio. Use chromatic_game_info for card changes and chromatic_rom_build for builds."
+    return None
 
 
 def refusal(args: dict, registry, profile: str, ids) -> str | None:
@@ -88,6 +105,8 @@ def refusal(args: dict, registry, profile: str, ids) -> str | None:
     records = ownership.identities(ownership.record_dirs(index))
     kind, bound = registry.binding_for(profile, ids, snapshot=data)
     mine = bound.get("id") if kind == "game" and isinstance(bound, dict) else None
+    destination = runs.destination(ids) if not mine else None
+    run_index = ownership.identities([destination]) if destination else {}
     for entry, where in _places(named):
         if any(part.lower() == layout.STATE_DIR for part in where.parts) or ownership.owner_in(records, where):
             return (
@@ -96,12 +115,16 @@ def refusal(args: dict, registry, profile: str, ids) -> str | None:
             )
         found = ownership.owner_in(index, where.parent if entry else where)
         if found is None:
+            if reason := _project_refusal(where, ownership.owner_in(run_index, where)):
+                return reason
             continue
         identifier, game, root = found
         title = game.get("title") or root.name
         if not ownership.editable(root):
             return f"\"{title}\" ({root}) was installed without its source, so its files are not edited. Nothing was changed."
         if identifier == mine:
+            if reason := _project_refusal(where, root):
+                return reason
             continue
         again = f"To work on \"{title}\", tell the user to open it on the hermretro Build page and continue there."
         if mine is not None:

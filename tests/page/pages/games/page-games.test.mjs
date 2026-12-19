@@ -492,6 +492,25 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-build-rom',
+    body: async ({ answered, buildScenario, check, click, mount, page, scenario, settle }) => {
+      buildScenario()
+      scenario.storage.page = 'games'
+      const game = frogPost({ kind: 'gbdk', session: null, state: 'unbuilt', rom: null, webExport: false })
+      scenario.games = answered({ games: [game], device: { hardwareEnabled: false, skipped: true } })
+      const shelf = await mount(page)
+      await settle()
+      await click('Build', shelf.node.querySelector('.cs-gcard .cs-split'))
+      await settle()
+      check('Build requests a tested cartridge for Full Custom', () => {
+        const prompt = shelf.node.querySelector('textarea[aria-label="Message Hermes"]').value
+        assert.match(prompt, /Frog Post.*playtest its ROM/)
+        assert.doesNotMatch(prompt, /web player|web export/i)
+      })
+      await shelf.close()
+    }
+  },
+  {
     name: 'page-games-cover-art',
     body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle }) => {
       buildScenario()

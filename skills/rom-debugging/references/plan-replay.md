@@ -90,8 +90,8 @@ way on the same ROM: for such a check, report first, then present. A build
 counts only when hermretro recorded what it was built from: rebuild after a
 file changed while it ran. After each `chromatic_rom_build` that left results
 on an earlier ROM, its `testPlan` names them (`staleResults`, and `notRun` for
-bound checks never replayed): run `chromatic_playtest {}` next. It names the
-checks no recording is bound to as `unbound`: play them recorded, note each
+bound checks never replayed): run `chromatic_playtest {}` next. The build summary omits unbound F1. Check the plan and full playtest results for it.
+For other `unbound` checks, play them recorded, note each
 one's `recordingSpan.sessionId`, `branchId` and `toActionIndex` where it
 passes, and bind each recording's checks in one call, so the next rebuild
 replays them.

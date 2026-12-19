@@ -42,6 +42,8 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
     `.hermretro/plan/`, named by its SHA-256, so a review shows what it showed when it was handed over.
   - `chromatic_plan_progress { tasks: [{ name, state: "done" | "now" | "next" }] }` (one to twelve) →
     `{ ok, tasks }` (their count), replacing `tasks`. `NOT_BUILDING` until every stage is approved.
+- Group large plans into up to 12 brief details, 12 labelled sheets of level maps and 12 progress tasks.
+  Keep each level in the backlog. File writes and terminal commands wait while a review is held.
 - The user's next message clears `held`, `questions` and `shown` (`pre_llm_call`, `plan_stages.answered`): a
   message without an approval withdraws the review, and the agent shows the stage again. Only the page approves:
   `build` `{action: "approve", game | stored, stage, review, pick?, rest?}` → `{ok, stages}` (the game object's
@@ -54,8 +56,8 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   cannot be read), `picked` (`{stage: index}`) and `tasks`; null without an open session, and in a profile other than
   the session's own (the `games` RPC gives such a game no `stages` either).
 - `pre_tool_call` blocks the tools in `plan_stages.WAITS_FOR` in the bound conversation while a stage is left to
-  approve: all of them while `held` (the authoring tools, `chromatic_game_info`, and Hermes's `write_file` and
-  `patch`); `chromatic_project_create` and `chromatic_project_create_blank` until `brief`
+  approve: all of them while `held` (the authoring tools, `chromatic_game_info`, and Hermes's `write_file`,
+  `patch` and `terminal`); `chromatic_project_create` and `chromatic_project_create_blank` until `brief`
   is approved; `chromatic_build_report` until every stage is. The order of the later stages is the agent's
   guidance, not a refusal (a build changes no source, so it is never held: a refused build would read as a failed
   one on the Build page).

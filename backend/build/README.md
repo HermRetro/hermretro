@@ -21,7 +21,7 @@ in `gateway/`.
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Plan first
   game's planning session, its questions, its current review stage and the build's tasks; `gateway/plan_cards.py`
   checks each stage's card).
-- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds a Plan first game's tools while its session waits for the user,
+- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds authoring, file writes and terminal calls while a Plan first session waits for the user,
   project creation until the brief is approved and the build report until every stage is
   (`backend/build/plan_stages.py`).
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card

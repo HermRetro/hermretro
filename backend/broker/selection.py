@@ -23,7 +23,7 @@ OTHER_KIND = {
     ),
     "gbdk": (
         "MADE_IN_C",
-        'Full Custom uses standalone C with GBDK. Create the project with chromatic_project_create, template "c". '
+        'Full Custom uses a C project with GBDK. Create the project with chromatic_project_create, template "c". '
         "Keep the game in C if a build fails. Nothing was changed.",
     ),
 }

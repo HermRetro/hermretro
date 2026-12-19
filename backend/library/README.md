@@ -26,7 +26,11 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
   matched by file-system identity (`backend/game/ownership.py`); `..` is read both by spelling and through links; a
   patch is read with Hermes's V4A grammar, a delete or move by its directory entry. Relative and `~` paths are refused
   (Hermes reads them against the chat's own working folder, which is not plugin API), and so is every write while
-  `games.json` cannot be read. A terminal command is not parsed, so a shell command is not checked.
+  `games.json` cannot be read. The game root's `build/`, `LICENSE` and `game.json` are managed.
+  Write `FIRST-BUILD.md` only at the bound project's `docs/game/` after creation. A benchmark uses its run destination.
+  The hook checks direct GB Studio resource paths in file tools, including reads, and common literal terminal
+  commands for raw resources, inline Python, heredocs and recursive removal. These checks guide agents.
+  They do not confine shell access, expand variables or inspect script contents.
 - Events emitted: `library.build_reported` (`game`: the game's id, `None` when the chat has no project; `assets`: the
   images the card shows, which assets keeps), `library.game_moved` (an installed game's edited copy moved to its own
   folder, Keep both; `old`, `new`: its library ids), `library.game_deleted` (Delete removed a game or its source; `id`,
@@ -38,7 +42,7 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
 The library owns game operations, RPCs, tools and the `library.*` events. `backend.library` exports the registry
 (`Registry`, and `reset_places`: the library's thumbnails, saves and update cache, for the factory
 reset), what the broker observes (`SELECTORS`), the Build binding (`bindings`, with its own `__all__`, `BindingError`,
-`public_session`) and `started_kind` (the kind a New Game or a Benchmark batch starts: `gbdk` with Custom games on).
+`public_session`) and `started_kind` (the kind a New Game or a Benchmark batch starts: `gbdk` with Full Custom selected).
 `backend.library.gateway` exports what the features above it use: the studio RPC helpers (`answered`,
 `answered_with_ctx`, `bad`, `broadcast`, `game_param`, `game_root`, `registered_root`, `request_id`, `started`), the
 errors (`DeleteError`, `InstallError`, `JobError`), `game_context`, and the modules `announce`, `delete_rpcs`,
@@ -92,8 +96,8 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   A game without its source (`ownership.chat_allowed`) gets no `session` and no `chat`: `bind` refuses it
   (`NO_SOURCE`), the claims and the chat link take nothing for it; a binding an earlier hermretro made stays, hidden.
 - `presentations`: the last 100 presentations, oldest first: `{gameId, t, note, title, sessionId, conversationId, profile, unfinished?}`.
-- `pending`: pending builds, the Build page's New Game conversations whose project does not exist yet, stored id → `{storedId, profile, createdAt, name, plan, kind, stages?}` (`kind`: `gbdk` when Custom games was on at the start, else `gbstudio`, as for a record without it; `bindings.kind` decides it by `bindings.kind_of`, as a benchmark batch's is decided, `bindings.new_game_kind` reads it; `stages`: a Plan first conversation's planning session, which moves to the game its first project becomes; the newest `games.MAX_PENDING` are kept). Written by the `build` RPC's `start` (`Registry.build_start`) and removed by its `cancel` (`Registry.build_cancel`) or when the conversation's first project claims it (`claim_pending`).
-- `chatKinds`: the kind of game a studio chat with no game and no pending record makes, stored id → `{storedId, profile, createdAt, kind, aliases}`: read from Custom games on its first turn (`Registry.chat_kind`, from `pre_llm_call`; never for a benchmark run's chat or a subagent's) and kept, so the switch turned over later changes nothing for that chat; `aliases` as a `session`'s (`note_alias` adds the conversation id and later session ids). The broker reads it (`Registry.kept_kind`) to refuse a creator of the other kind. The newest `games.MAX_CHAT_KINDS` are kept; the factory reset drops those of deleted chats and keeps the others when it deletes Games (`Registry.forget_games`). Absent from registries written before it.
+- `pending`: pending builds, the Build page's New Game conversations whose project does not exist yet, stored id → `{storedId, profile, createdAt, name, plan, kind, stages?}` (`kind`: `gbdk` when Full Custom was selected at the start, else `gbstudio`, as for a record without it; `bindings.kind` decides it by `bindings.kind_of`, as a benchmark batch's is decided, `bindings.new_game_kind` reads it; `stages`: a Plan first conversation's planning session, which moves to the game its first project becomes; the newest `games.MAX_PENDING` are kept). Written by the `build` RPC's `start` (`Registry.build_start`) and removed by its `cancel` (`Registry.build_cancel`) or when the conversation's first project claims it (`claim_pending`).
+- `chatKinds`: the kind of game a studio chat with no game and no pending record makes, stored id → `{storedId, profile, createdAt, kind, aliases}`: read from Game development on its first turn (`Registry.chat_kind`, from `pre_llm_call`; never for a benchmark run's chat or a subagent's) and kept, so the switch turned over later changes nothing for that chat; `aliases` as a `session`'s (`note_alias` adds the conversation id and later session ids). The broker reads it (`Registry.kept_kind`) to refuse a creator of the other kind. The newest `games.MAX_CHAT_KINDS` are kept; the factory reset drops those of deleted chats and keeps the others when it deletes Games (`Registry.forget_games`). Absent from registries written before it.
 
 `Registry.load()["games"]` holds raw entries, including games whose folders are gone. The registry key determines
 the game id used by the shelf, chat bindings, and thumbnails. The `games` RPC reads one snapshot for seeding,
