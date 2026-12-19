@@ -11,6 +11,7 @@ SECTIONS = (("hermretro.guide", workflow.SYSTEM_PROMPT_SECTION, {"position": "af
 # Hermes indexes the description passed at registration. Keep it in the fingerprinted backend so a linked
 # checkout changing only a label still signals a reload. The registration test checks every entry page.
 SKILL_DESCRIPTIONS = {
+    "from-scratch": "Write a standalone game in C with GBDK from scratch.",
     "c-game-development": "Build and edit C games using GBDK and gbdk.json.",
     "deployment": "Discover, stream and flash a Chromatic.",
     "game-design": "Design mechanics, controls, levels and progression.",

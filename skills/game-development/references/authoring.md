@@ -7,7 +7,7 @@ cards with `skill_view("hermretro:game-development", file_path="references/tools
   [events and dialogue](tools/scripts.md), [settings and variables](tools/variables-and-settings.md)
 - [Collision and tilemaps](tools/collision-and-tilemaps.md), [sound and music](tools/sound.md),
   [build](tools/build.md)
-- [Check PNGs, import and preview scenes](tools/art.md), [reduce and convert to C](tools/conversion.md),
+- [Check PNGs, import and preview scenes](tools/art.md), [reduce finished pictures](tools/conversion.md),
   [asset metadata](tools/assets.md), [sprites](tools/sprites.md), [palettes](tools/palettes.md)
 - [Emulator](tools/emulator.md), [recordings and tests](tools/recordings.md),
   [planning, delivery and publishing](tools/handing-over.md),

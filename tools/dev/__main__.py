@@ -389,7 +389,7 @@ def cmd_bench(args) -> int:
     with bench.no_pictures(hermes.STUDIO) as plugin_home:
         if repair and plugin_home.resolve() != bench.paths.hermretro_home().resolve():
             raise bench.BenchError("The studio uses another HermRetro home. Use its home for the repair trial.")
-        folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, kind)
+        folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, kind, plugin_home=plugin_home)
     if repair:
         return bench_repair.score(folder)
     try:

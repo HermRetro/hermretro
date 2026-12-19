@@ -111,6 +111,13 @@ class EitherKind(unittest.TestCase):
                 exported = json.loads(Path(report.export(batch)["path"]).read_text())
                 self.assertEqual([run["result"]["kind"] for run in exported["runs"]], [kind])
 
+    def test_kept_hermretro_game_retains_its_engine_and_c_format(self):
+        made = batch_of("hermretro", "c" * 16)
+        batch, folder = made["id"], made["runs"][0]["folder"]
+        self.end(folder, c_game, batch)
+        kept = library.Registry(paths.library_dir()).get(results.keep(batch, folder)["game"])
+        self.assertEqual((kept["engine"], kept["kind"]), ("hermretro", "gbdk"))
+
     def test_each_kind_is_kept_as_a_game_of_its_kind(self):
         registry = library.Registry(paths.library_dir())
         for kind, folder in self.folders.items():
@@ -153,7 +160,7 @@ class OldBatch(unittest.TestCase):
         self.home = isolated_home(self).home
         made = batches.create("a" * 16, {"name": None, "text": "Make a game."}, [OPUS, SOL], "high", 300, "gbdk")
         self.id, (self.made, self.none) = made["id"], (run["folder"] for run in made["runs"])
-        batches.update(self.id, lambda body: body.pop("kind"))
+        batches.update(self.id, lambda body: (body.pop("kind"), body.pop("engine")))
         game = gb_studio_game(batches.game_path(self.id, self.made).parent)
         for folder, made_game in ((self.made, True), (self.none, False)):
             batches.write_run(

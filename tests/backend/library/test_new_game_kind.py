@@ -40,7 +40,7 @@ def new_context(name: str | None, start: str, kind: str) -> str:
 
 
 def game_context(title: str, root: Path, guidance: str, rules: str) -> str:
-    engine = "GBDK" if rules == workflow.C_GAME_RULES else "GB Studio"
+    engine = "From Scratch" if rules == workflow.C_GAME_RULES else "ModRetro"
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engine}. Do not create or open another project. '
         + rules
@@ -121,7 +121,7 @@ class SwitchOff(Context):
         record = self.start(False)
         for case_name, case in new_game_cases().items():
             told = self.told(record, case)
-            self.assertIn("Standard.", told, case_name)
+            self.assertIn("ModRetro.", told, case_name)
             self.assertIn("custom C scene", told, case_name)
             self.assertIn("Never simplify gameplay", told, case_name)
             if case[2] == workflow.PLAN_START:
@@ -135,7 +135,7 @@ class SwitchOff(Context):
         self.assertIs(workflow.KIND_RULES["gbstudio"], workflow.GAME_RULES)
 
     def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
-        record = {key: value for key, value in self.start(True).items() if key != "kind"}
+        record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine")}
         for case_name, case in new_game_cases().items():
             with self.subTest(case=case_name):
                 self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbstudio"))
@@ -150,15 +150,15 @@ class SwitchOn(Context):
                 with self.subTest(name=name, case=case_name):
                     told = self.told(record, case)
                     self.assertEqual(told, new_context(name, case[2], "gbdk"))
-                    self.assertIn("Full Custom.", told)
+                    self.assertIn("From Scratch.", told)
                     self.assertIn("standalone GBDK project", told)
                     self.assertNotIn("custom C scene", told)
                     if case[2] == workflow.PLAN_START:
                         self.assertNotIn("hermretro:c-game-development", told)
                         self.assertNotIn("chromatic_project_create", told)
-                        self.assertIn("Engine: GBDK", told)
+                        self.assertIn("Engine: From Scratch", told)
                     else:
-                        self.assertIn("hermretro:c-game-development", told)
+                        self.assertIn("hermretro:from-scratch", told)
                     for word in GB_STUDIO_CREATORS:
                         self.assertNotIn(word, told)
                     self.assertEqual(foreign("gbdk", told), [])
@@ -168,12 +168,14 @@ class SwitchOn(Context):
         for stage in set(STAGES).union(plan_stages.GUIDED):
             self.assertIn(f"| `{stage}` |", review)
             self.assertIn(f"Stage: {stage}.", workflow.stage_guidance(stage))
-        art = next(line for line in review.splitlines() if line.startswith("| `art` |"))
-        self.assertIn("`chromatic_asset_import` for GB Studio", art)
-        self.assertRegex(art, "For C .*chromatic_graphics_to_c")
-        levels = next(line for line in review.splitlines() if line.startswith("| `levels` |"))
-        self.assertIn("`chromatic_graphics_preview_scene` for GB Studio", levels)
-        self.assertIn("For C capture the running level or draw its map as a PNG", levels)
+        for tool in ("chromatic_asset_import", "chromatic_graphics_preview_scene", "chromatic_graphics_to_c"):
+            self.assertNotIn(tool, review)
+        studio = (ROOT / "skills/game-development/references/tools/handing-over.md").read_text()
+        self.assertIn("chromatic_asset_import", studio)
+        self.assertIn("chromatic_graphics_preview_scene", studio)
+        graphics = (ROOT / "skills/pixel-art/references/c-graphics.md").read_text()
+        self.assertIn("chromatic_graphics_to_c", graphics)
+        self.assertIn("capture the running level or draw its map as a PNG", graphics)
 
     def test_the_environment_turns_it_on(self):
         with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}):

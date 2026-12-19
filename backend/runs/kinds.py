@@ -4,13 +4,18 @@ run's kind)."""
 
 from __future__ import annotations
 
+from ..system import engines
+
 __all__ = ["game_kind", "made_in"]
 
-KINDS = ("gbdk", "gbstudio")
+KINDS = tuple(engines.FORMATS)
 
 
 def made_in(batch: dict) -> str:
-    return "gbdk" if batch.get("kind") == "gbdk" else "gbstudio"
+    engine = engines.recorded(batch)
+    if engine is None:
+        raise ValueError("Unknown benchmark engine")
+    return engine
 
 
 def game_kind(result: dict) -> str | None:

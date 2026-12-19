@@ -89,7 +89,9 @@ class ContractTests(unittest.TestCase):
     def test_scene_apply_takes_its_operations_inline_or_from_a_file(self):
         schema = next(s for s in registered_schemas() if s["name"] == "chromatic_scene_apply")["parameters"]
         self.assertEqual(schema["properties"]["operationsPath"]["type"], "string")
-        self.assertIn("cache/scratch", schema["properties"]["operationsPath"]["description"])
+        description = schema["properties"]["operationsPath"]["description"]
+        self.assertIn("scratch/ops.json", description)
+        self.assertNotIn("cache/scratch", description)
         for args in ({"sceneId": "s", "operations": []}, {"sceneId": "s", "operationsPath": "ops.json"}):
             self.assertTrue(self.holds(schema, args), args)
         for args in ({"sceneId": "s"}, {"sceneId": "s", "operations": [], "operationsPath": "ops.json"}):

@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import bench
-from backend.system import paths
+from backend.system import engines, paths
 from bench import evidence as bench_evidence
 from tools.check import dev_toolchain
 
@@ -54,6 +54,7 @@ def seed_workshop(game: Path) -> None:
 
 
 def prepare(folder: Path, kind: str) -> list[Path]:
+    engine, kind = kind, engines.FORMATS[kind]
     brief = BRIEFS[kind]
     game = folder.resolve() / "game"
     if kind == "gbdk":
@@ -64,7 +65,7 @@ def prepare(folder: Path, kind: str) -> list[Path]:
         shutil.copytree(EXAMPLES / "starter", game)
         seed_workshop(game)
         project = game / "project.gbsproj"
-    prompt = folder / f"repair-{kind}.txt"
+    prompt = folder / f"repair-{engine}.txt"
     prompt.write_text(
         f"Select my existing project at {project} with chromatic_project_select. {brief} "
         "Playtest the original, find and fix any defects, then verify the result in the emulator. "
@@ -101,7 +102,7 @@ def score(folder: Path) -> int:
     """Score the game's current compiled behavior. Discovery and a repeat with the same inputs need evidence."""
     record = bench.run_record(folder)
     kind = record.get("kind")
-    name = f"repair-{kind}"
+    name = f"repair-{engines.recorded(record)}"
     if kind not in BRIEFS or list(record.get("games", {})) != [name]:
         raise bench.BenchError(f"{folder} is not a repair trial")
     entry = record["games"][name]
@@ -123,7 +124,7 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Prepare a repair trial without a model or gateway.")
-    parser.add_argument("kind", choices=BRIEFS)
+    parser.add_argument("kind", choices=engines.FORMATS)
     parser.add_argument("folder", type=Path, help="a new folder for the prompt and editable game")
     args = parser.parse_args()
     args.folder.mkdir(parents=True)

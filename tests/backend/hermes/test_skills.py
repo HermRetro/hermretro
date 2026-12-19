@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from backend.features import FEATURES
-from backend.hermes import declare
+from backend.hermes import declare, scope
+from backend.system import engines
 from tests.acceptance.studio import schema_problem
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -87,12 +88,14 @@ class SkillsTest(unittest.TestCase):
                     continue
                 self.assertIn(name, tools, f"{path.relative_to(ROOT)} names unknown tool {name}")
 
-    def test_shared_recovery_covers_both_project_kinds(self):
+    def test_recovery_guidance_matches_the_selected_engine(self):
         pages = SKILLS / "game-development/references"
         for name in ("project-selection", "recovery", "tools/project", "tools/handing-over"):
             text = (pages / f"{name}.md").read_text()
-            for descriptor in (".gbsproj", "gbdk.json"):
-                self.assertIn(descriptor, text, name)
+            self.assertIn(".gbsproj", text, name)
+            self.assertNotIn("gbdk.json", text, name)
+        for guide in ("from-scratch", "c-game-development"):
+            self.assertIn("gbdk.json", (SKILLS / guide / "SKILL.md").read_text())
         for path in markdown_files():
             text = " ".join(path.read_text().split())
             self.assertNotIn("only template", text, path)
@@ -185,6 +188,16 @@ class SkillsTest(unittest.TestCase):
                             problems.append(where + " (anchor)")
         self.assertEqual(problems, [])
 
+        def available(engine, page):
+            skill, *path = page.relative_to(SKILLS).parts
+            return scope.skill_allowed(engine, {"name": f"hermretro:{skill}", "file_path": "/".join(path)})
+
+        for engine in engines.FORMATS:
+            for page, targets in links.items():
+                if available(engine, page):
+                    for target in targets:
+                        self.assertTrue(available(engine, target), f"{engine}: {page} links to blocked {target}")
+
         # Even a pair of pages linking to one another needs a route from an entry page.
         pending = list(SKILLS.glob("*/SKILL.md"))
         seen = set()
@@ -230,7 +243,7 @@ class UploadingSkillTest(unittest.TestCase):
 
 
 class ToolGuideTest(unittest.TestCase):
-    """The game-development skill is the agent's guide to every tool: a new tool cannot ship without its card."""
+    """Across the authoring guides, a new tool cannot ship without its card."""
 
     GUIDE = SKILLS / "game-development"
 
@@ -242,12 +255,13 @@ class ToolGuideTest(unittest.TestCase):
             self.assertNotRegex(
                 page.read_text(), r"(?i)chromatic_device_capture|emulation / device|device capture|USB audio", str(page)
             )
-        return plugin_tools() - conditional
+        return plugin_tools() - conditional - {"chromatic_project_discover"}
 
     def cards(self) -> dict[str, list[tuple[str, str]]]:
         """Each tool's cards: the page each is on and its body, up to the next heading."""
         found: dict[str, list[tuple[str, str]]] = {}
-        for page in sorted((self.GUIDE / "references" / "tools").glob("*.md")):
+        studio = sorted((self.GUIDE / "references" / "tools").glob("*.md"))
+        for page in [*studio, SKILLS / "pixel-art/references/c-graphics.md"]:
             for name, body in re.findall(r"^## `(chromatic_\w+)`$\n(.*?)(?=^#|\Z)", page.read_text(), re.M | re.S):
                 found.setdefault(name, []).append((page.name, body))
         return found
@@ -314,6 +328,9 @@ class ToolGuideTest(unittest.TestCase):
             re.M,
         )
         listed = [(name, page) for tools, page in rows for name in re.findall(r"`(chromatic_\w+)`", tools)]
+        for skill in ("from-scratch", "c-game-development"):
+            self.assertIn("](../pixel-art/references/c-graphics.md)", (SKILLS / skill / "SKILL.md").read_text())
+        listed.append(("chromatic_graphics_to_c", "c-graphics.md"))
         pages = {name: {page for page, _ in found} for name, found in self.cards().items()}
         self.assertEqual(
             sorted(self.permanent_tools() - {name for name, _ in listed}), [], "a tool missing from the map"

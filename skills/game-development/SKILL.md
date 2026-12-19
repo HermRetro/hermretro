@@ -6,15 +6,15 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, gb-studio, authoring]
-    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:game-planning, hermretro:c-game-development, hermretro:pixel-art, hermretro:rom-debugging, hermretro:deployment, hermretro:setup]
+    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:game-planning, hermretro:pixel-art, hermretro:rom-debugging, hermretro:deployment, hermretro:setup]
 ---
 
 # Build a GB Studio game
 
-Use for `.gbsproj` projects. For `gbdk.json` use [C development](../c-game-development/SKILL.md).
-Follow the active approval stage and keep the selected project.
+ModRetro uses `.gbsproj`. Respect the current approval stage.
+See [asset import](references/tools/art.md) and hermretro:pixel-art for artwork.
 
-In Standard, preserve the requested mechanics. Prefer native scenes and events where they fit.
+Preserve the requested mechanics. Prefer native scenes and events where they fit.
 Use a [local extension](references/extensions-and-build.md) for gaps. For precise timing, motion or
 rendering beyond built-in scenes, implement a [custom C scene](references/custom-scene-types.md)
 under `plugins/` in this project. Playtest that mechanic in the ROM. Engine ejection requires authorization.

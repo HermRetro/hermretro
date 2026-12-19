@@ -6,17 +6,17 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, gbdk, c, authoring]
-    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:game-development, hermretro:pixel-art, hermretro:rom-debugging, hermretro:game-planning, hermretro:deployment]
+    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:pixel-art, hermretro:rom-debugging, hermretro:game-planning, hermretro:deployment]
 ---
 
 # Develop a GBDK game
 
-Full Custom games use a complete C project with GBDK (`gbdk.json`). Keep the selected project and respect its current review stage.
+HermRetro games use a complete C project with GBDK (`gbdk.json`). Keep the selected project and respect its current review stage.
 For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
 
 - Recover settings and source names with `chromatic_project_inspect {"summary":true}`. Check `truncated`.
 - For edits read the relevant source and patch it directly. Skip GB Studio scene and actor tools.
-- Write C and headers in `src/`, data under `assets/`, helpers in `scratch/`. Use absolute paths from
+- Write C and headers in `src/`, data under `assets/`, helpers in `scratch/`. Run Python helpers with `chromatic_project_script`. Use absolute paths from
   `projectRoot`. Leave generated files alone.
 - Start with [the playable loop and reusable pieces](references/starting.md), [sample game](references/pieces.md)
   or [frame timing, input and collision](references/game-loop.md).
@@ -31,3 +31,5 @@ For an approved new game use `chromatic_project_create {"name":"Lantern Moth","t
 Use hermretro:game-design for mechanics, hermretro:rom-debugging to test and hermretro:game-delivery
 for handover. Read individual pages with
 `skill_view("hermretro:c-game-development", file_path="references/game-loop.md")`.
+
+For runtime artwork read [C graphics](../pixel-art/references/c-graphics.md) with hermretro:pixel-art.

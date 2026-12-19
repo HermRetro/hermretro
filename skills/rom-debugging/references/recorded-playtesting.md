@@ -1,7 +1,7 @@
 # Recordings, checkpoints, and clips
 
 The hermretro plugin can retain recordings,
-checkpoints, and clips from real play. Use [stepped playtesting](stepped-playtesting.md)
+checkpoints, and clips from real play. Use [stepped playtesting](play.md)
 for the edit → build → play → diagnose → fix → retest loop. This reference covers
 optional retained evidence and same-build checkpoints; it does not introduce
 another playing path.

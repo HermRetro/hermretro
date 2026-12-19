@@ -651,11 +651,12 @@ class CommandTest(CliFixture):
             mock.patch.object(bench, "current_gateway"),
             mock.patch.object(bench, "no_other_copy_games"),  # it would ask this machine's real broker
             mock.patch.object(bench.hermes, "plugin_rpc", return_value={"ok": True, "plugin": {"home": str(folder)}}),
-            mock.patch.object(bench, "run", return_value=folder),
+            mock.patch.object(bench, "run", return_value=folder) as run,
             mock.patch.object(bench, "reports", side_effect=sqlite3.OperationalError("no such column")),
             redirect_stderr(error),
         ):
             self.assertEqual(self.cli.main(["bench", "run"]), 1)
+        self.assertEqual(run.call_args.kwargs["plugin_home"], folder)
         self.assertIn(f"no such column; the run is kept in {folder}", error.getvalue())
 
     def test_a_folder_that_is_not_a_run(self):

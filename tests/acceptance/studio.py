@@ -105,6 +105,11 @@ class Studio:
         self.calls = 0
         self.outcomes: list[tuple[str, str]] = []
 
+    def first_turn(self, engine: str):
+        """Plain studio chats capture the engine before their first tool call."""
+        self.ctx.settings["new_game_engine"] = engine
+        self.ctx.hooks["pre_llm_call"](session_id=self.chat["session_id"], is_first_turn=True)
+
     def call(self, name: str, args: dict | None = None) -> dict:
         if name not in self.ctx.tools:
             raise ToolFailure(name, "UNKNOWN_TOOL", "not registered in the studio profile")

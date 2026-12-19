@@ -155,6 +155,7 @@ TOOLS = [
     "chromatic_flash",
     "chromatic_play",
     "chromatic_studio_device_cli",
+    "chromatic_project_script",
     "chromatic_present_game",
     "chromatic_game_info",
     "chromatic_playtest",
@@ -170,27 +171,30 @@ HOOKS = [
     (
         "pre_tool_call",
         [
+            ("guard_engine", False),
             ("make_pre_tool_call", True),
             ("make_pre_tool_call", True),
             ("approve_device_cli_install", False),
             ("guard_game_record", False),
+            ("guard_patch", False),
             ("guard_plan_stage", False),
             ("approve_publish", False),
         ],
     ),
-    ("subagent_start", [("on_subagent_start", False), ("child_started", False)]),
-    ("subagent_stop", [("on_subagent_stop", False), ("child_stopped", False)]),
-    ("post_compaction", [("compacted", False), ("follow_rotation", False)]),
-    ("pre_llm_call", [("make_chat_context", True), ("build_context", False)]),
-    ("post_llm_call", [("keep_delivered_images", False)]),
     (
         "post_tool_call",
         [
+            ("remember", False),
             ("keep_inspected_images", False),
             ("snapshot_after_build", False),
             ("record_tool_call", False),
         ],
     ),
+    ("subagent_start", [("on_subagent_start", False), ("child_started", False)]),
+    ("subagent_stop", [("on_subagent_stop", False), ("child_stopped", False)]),
+    ("post_compaction", [("rotate", False), ("compacted", False), ("follow_rotation", False)]),
+    ("pre_llm_call", [("make_chat_context", True), ("build_context", False)]),
+    ("post_llm_call", [("keep_delivered_images", False)]),
 ]
 
 STUDIO_START = [
@@ -206,6 +210,7 @@ SECTIONS = ["hermretro.guide"]
 SKILLS = [
     "c-game-development",
     "deployment",
+    "from-scratch",
     "game-delivery",
     "game-design",
     "game-development",

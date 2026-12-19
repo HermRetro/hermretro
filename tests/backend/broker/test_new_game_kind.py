@@ -32,8 +32,8 @@ CREATORS = {
 OTHER = {"gbdk": "gbstudio", "gbstudio": "gbdk"}
 SWITCH = {"gbdk": True, "gbstudio": False}
 REFUSAL = {
-    "gbdk": ("MADE_IN_C", "Full Custom uses a C project with GBDK", "Keep the game in C if a build fails"),
-    "gbstudio": ("CUSTOM_GAMES_OFF", "Standard uses GB Studio", "Use a local engine plugin for custom C scenes"),
+    "gbdk": ("MADE_IN_C", "From Scratch uses a C project with GBDK", "Keep the game in C if a build fails"),
+    "gbstudio": ("CUSTOM_GAMES_OFF", "ModRetro uses GB Studio", "Use a local engine plugin for custom C scenes"),
 }
 EDITS = {"gbdk": ("graphics_to_c", {"sourcePath": "assets/title.png"}), "gbstudio": ("settings_update", {})}
 
@@ -133,6 +133,17 @@ class NewGameKind(BrokerCase):
         self.assertEqual(kind, "game")
         self.assertEqual(game_kind(Path(entry["projectRoot"])), made_in)
         self.assertTrue(self.call(chat, "rom_build")["ok"], "and builds it")
+
+    def test_studio_dispatch_checks_the_engine_before_starting_a_worker(self):
+        self.settings["new_game_engine"] = "hermretro"
+        chat = self.start(False)
+        self.assertEqual(self.binding(chat)[1]["engine"], "hermretro")
+        with self.assertRaises(Denied) as denied:
+            self.broker.call(
+                {"conversation": chat, "tool": "scene_create", "origin": {"studio": True}, "arguments": {}}
+            )
+        self.assertEqual(denied.exception.code, "ENGINE_MISMATCH")
+        self.assertFalse(self.engines)
 
     def test_the_start_records_the_kind_the_switch_says(self):
         for made_in, on in SWITCH.items():

@@ -125,16 +125,17 @@ class Context(unittest.TestCase):
         sent = driver.sent({"prompt": {"text": "Make a game."}, "kind": "gbdk"})
         self.assertEqual(sent, C_SENT)
         self.assertTrue(sent.startswith(PREFIX + " "))
-        for words in ('chromatic_project_create, template "c"', "hermretro:c-game-development", C_GAME_RULES):
+        for words in ('chromatic_project_create, template "c"', "hermretro:from-scratch", C_GAME_RULES):
             self.assertIn(words, sent)
         self.assertEqual(foreign("gbdk", sent), [])
         self.assertIn("do not ask questions or wait for approval", ON_ITS_OWN)
 
-    def test_a_kind_that_is_not_one_is_gb_studio(self):
+    def test_an_unknown_kind_cannot_author_a_game(self):
         for kind in ("rust", None, 2, "GBDK"):
             with self.subTest(kind=kind):
                 batch = {"prompt": {"text": "Make a game."}, "kind": kind}
-                self.assertEqual((kinds.made_in(batch), driver.sent(batch)), ("gbstudio", SENT))
+                with self.assertRaises(ValueError):
+                    driver.sent(batch)
 
 
 class OldBatch(unittest.TestCase):
@@ -144,7 +145,7 @@ class OldBatch(unittest.TestCase):
         self.home = isolated_home(self).home
         made = batches.create("a" * 16, {"name": None, "text": "Make a game."}, [OPUS], "high", 300, "gbdk")
         self.id, self.folder = made["id"], made["runs"][0]["folder"]
-        batches.update(self.id, lambda body: body.pop("kind"))
+        batches.update(self.id, lambda body: (body.pop("kind"), body.pop("engine")))
         batches.set_active(self.id, "bench-chat", self.folder)
 
     def test_it_reads_as_gb_studio_everywhere(self):

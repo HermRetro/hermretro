@@ -45,7 +45,7 @@ class PlanSession(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         self.registry = hermes_host.registry()
-        self.build = build_rpcs.rpc_build(mock.Mock())
+        self.build = build_rpcs.rpc_build(mock.Mock(get_config=lambda _key, default: default))
         started = self.build({"action": "start", "stored": CHAT, "plan": True})
         self.assertTrue(started["ok"], started)
         self.root = None

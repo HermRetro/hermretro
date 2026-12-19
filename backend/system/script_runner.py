@@ -1,0 +1,108 @@
+"""Run an offline Python helper against a disposable directory. No host-shell fallback."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from . import host_os
+
+OUTPUT_LIMIT = 16 * 1024
+# Set hard limits in the child, never preexec_fn in the threaded gateway.
+_BOOT = """
+import os, resource, runpy, sys
+for key, limit in [(resource.RLIMIT_CPU, 20), (resource.RLIMIT_FSIZE, 16 << 20),
+                   (resource.RLIMIT_NOFILE, 64), (resource.RLIMIT_CORE, 0)]:
+    resource.setrlimit(key, (limit, limit))
+if sys.platform == 'linux':
+    resource.setrlimit(resource.RLIMIT_AS, (512 << 20, 512 << 20))
+    resource.setrlimit(resource.RLIMIT_NPROC, (0, 0))
+packages = sys.argv.pop(1)
+if packages:
+    sys.path.append(packages)
+sys.argv = sys.argv[1:]
+sys.path[:0] = [os.path.dirname(os.path.abspath(sys.argv[0])), os.getcwd()]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def _linux(work: Path, python: Path, runtime: list[Path]) -> list[str]:
+    launcher = Path("/usr/bin/bwrap")
+    if not launcher.is_file():
+        raise OSError("Install bubblewrap to run isolated project scripts on Linux.")
+    command = [str(launcher), "--die-with-parent", "--unshare-all", "--new-session", "--cap-drop", "ALL"]
+    for path in (Path("/usr/lib"), Path("/usr/lib64"), Path("/lib"), Path("/lib64"), python, *runtime):
+        if path.exists():
+            command.extend(["--ro-bind", str(path), str(path)])
+    return [*command, "--dev", "/dev", "--bind", str(work), "/work", "--chdir", "/work", "--"]
+
+
+def _mac_python(python: Path, prefix: Path, runtime: list[Path]) -> Path:
+    # Framework builds launch Python.app from a stub in bin/. Run the interpreter
+    # directly and expose its shared library without granting the rest of bin/.
+    app = prefix / "Resources/Python.app/Contents/MacOS/Python"
+    library = prefix / "Python"
+    if app.is_file() and library.is_file():
+        runtime.extend([library.resolve(), prefix / "Resources/Python.app"])
+        return app.resolve()
+    return python
+
+
+def _mac(work: Path, python: Path, runtime: list[Path]) -> list[str]:
+    launcher = Path("/usr/bin/sandbox-exec")
+    if not launcher.is_file():
+        raise OSError("The macOS sandbox is unavailable.")
+    # Parameters are literal paths; no user-supplied string becomes profile syntax.
+    command = [str(launcher)]
+    rules = [
+        "(version 1)",
+        "(deny default)",
+        "(allow sysctl-read)",
+        # dyld probes the root directory during startup. A literal rule excludes its descendants.
+        '(allow file-read* (literal "/"))',
+        '(allow process-exec (literal (param "PYTHON")))',
+        '(allow file-read* file-map-executable (subpath "/System") (subpath "/usr/lib") (literal "/dev/urandom") (literal "/dev/null"))',
+        '(allow file-read* file-write* (subpath (param "WORK")))',
+    ]
+    command.extend(["-D", f"WORK={work}", "-D", f"PYTHON={python}"])
+    for n, path in enumerate([python, *runtime]):
+        command.extend(["-D", f"LIB{n}={path}"])
+        rules.append(f'(allow file-read* file-map-executable (subpath (param "LIB{n}")))')
+    return [*command, "-p", "\n".join(rules)]
+
+
+def run(work: Path, script: str, args: list[str]) -> tuple[int, str]:
+    work = work.resolve(strict=True)
+    python = Path(sys.executable).resolve(strict=True)
+    runtime = [Path(sys.base_prefix, "lib").resolve()]
+    packages = ""
+    if (spec := importlib.util.find_spec("PIL")) and spec.origin:
+        package = Path(spec.origin).resolve().parent
+        packages = str(package.parent)
+        for path in (package, package.parent / "pillow.libs"):
+            if path.exists() and not path.is_relative_to(runtime[0]):
+                runtime.append(path)
+    if host_os.LINUX:
+        command = _linux(work, python, runtime)
+    elif host_os.MACOS:
+        python = _mac_python(python, Path(sys.base_prefix).resolve(), runtime)
+        command = _mac(work, python, runtime)
+    else:
+        raise OSError("Unsupported script sandbox.")
+    command.extend([str(python), "-ISB", "-c", _BOOT, packages, script, *args])
+    with tempfile.TemporaryFile() as output:
+        result = subprocess.run(
+            command,
+            cwd=work,
+            env={"LANG": "C.UTF-8", "HOME": ".", "TMPDIR": "."},
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            timeout=30,
+            close_fds=True,
+        )
+        output.seek(0)
+        return result.returncode, output.read(OUTPUT_LIMIT).decode("utf-8", errors="replace")

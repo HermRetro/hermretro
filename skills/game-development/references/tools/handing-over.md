@@ -7,6 +7,8 @@ hermretro's own tools: they read the game's files and the library, never call th
 work before its project exists. Each runs only in the main conversation (`PARENT_ONLY` from a delegated subagent)
 and only on this chat's own game (`GAME_CHAT_ONLY`, `ONE_GAME_PER_CONVERSATION` for another one).
 
+For Guided reviews import artwork with `chromatic_asset_import` and render level maps with `chromatic_graphics_preview_scene`.
+
 ## `chromatic_game_info`
 
 Reads or fills in the game card: `game.json` (title, tagline, description and the optional fields) and `cover.png`
@@ -38,8 +40,8 @@ user after a build: this is how the game reaches them.
   the copy was not refreshed); do what its `nextStep` says, usually `chromatic_rom_build`. `PLAYTEST_FIRST`: a bound
   test-plan check or a planned F1 has not passed on this ROM. Follow `reasons` and `nextStep`.
   `GAME_INFO_INCOMPLETE`: benchmarks require the complete card. Supply the missing fields, including any
-  missing cover, with `chromatic_game_info` and present again. `LAYOUT`: check the game’s `.gbsproj` and `project/` for Standard or
-  `gbdk.json` and `src/` for Full Custom, plus a readable `game.json` for either. Preserve the selected kind and never edit `game.json` directly or anything in
+  missing cover, with `chromatic_game_info` and present again. `LAYOUT`: check the game’s `.gbsproj` and `project/` and a readable
+  `game.json`. Preserve the selected kind and never edit `game.json` directly or anything in
   `.hermretro/`.
 - **Example:** `chromatic_present_game {"note": "Try the locked gate with only two seeds."}`
 - **More:** [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed),

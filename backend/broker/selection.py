@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from .. import game, library, runs
-from ..system import paths
+from ..system import engines, paths
 from ..system.safe_io import same_folder as _same_folder
 from .engine import EngineError, EngineProcess
 from .lane import WRITE_PATH_KEYS, Denied, Lane, canonical_descriptor, confirmed_selection
@@ -17,13 +17,17 @@ from .lane import WRITE_PATH_KEYS, Denied, Lane, canonical_descriptor, confirmed
 OTHER_KIND = {
     "gbstudio": (
         "CUSTOM_GAMES_OFF",
-        "Standard uses GB Studio. Create the project with "
+        "ModRetro uses GB Studio. Create the project with "
         'chromatic_project_create_blank or chromatic_project_create, template "starter". '
         "Use a local engine plugin for custom C scenes. Nothing was changed.",
     ),
+    "hermretro": (
+        "MADE_IN_C",
+        'HermRetro uses C with GBDK. Use chromatic_project_create, template "c". Nothing was changed.',
+    ),
     "gbdk": (
         "MADE_IN_C",
-        'Full Custom uses a C project with GBDK. Create the project with chromatic_project_create, template "c". '
+        'From Scratch uses a C project with GBDK. Create the project with chromatic_project_create, template "c". '
         "Keep the game in C if a build fails. Nothing was changed.",
     ),
 }
@@ -100,6 +104,10 @@ class SelectionGuard:
         refused = runs.selection_refusal(ids, target)
         if refused is not None:
             raise Denied(*refused)
+        if tool == "project_select" and target and kind is None:
+            engine = self._made_in(profile, ids, kind, bound)
+            if engine and not library.compatible_engine(Path(target), engine):
+                raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         if kind == "game":
             mine = os.path.realpath(bound["projectRoot"])
             title = bound.get("title") or os.path.basename(mine)
@@ -122,7 +130,7 @@ class SelectionGuard:
             )
         if tool != "project_select":
             made_in = self._made_in(profile, ids, kind, bound)
-            if made_in and made_in != _created_kind(tool, arguments):
+            if made_in and engines.FORMATS[made_in] != _created_kind(tool, arguments):
                 raise Denied(*OTHER_KIND[made_in])
             holder = self._project_holding(target) if target else None
             if holder is not None:

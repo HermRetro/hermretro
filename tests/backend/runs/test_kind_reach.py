@@ -24,9 +24,9 @@ class Reach(SessionCase):
     def each_kind(self):
         for kind, recorded in (("gbdk", "gbdk"), ("gbstudio", "gbstudio"), ("gbstudio", None)):
             with self.subTest(kind=kind, recorded=recorded):
-                batches.update(self.batch, lambda body, recorded=recorded: body.update(kind=recorded))
+                batches.update(self.batch, lambda body, recorded=recorded: body.update(kind=recorded, engine=recorded))
                 if recorded is None:
-                    batches.update(self.batch, lambda body: body.pop("kind"))
+                    batches.update(self.batch, lambda body: (body.pop("kind"), body.pop("engine")))
                 self.assertEqual(runs.made_in(["bench-chat"]), kind)
                 shutil.rmtree(self.game, ignore_errors=True)
                 self.assertTrue(os.path.samefile(MAKERS[kind](self.game.parent), self.game))

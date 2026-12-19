@@ -6,7 +6,7 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, github, publish, upload, export, share]
-    related_skills: [hermretro:game-development]
+    related_skills: [hermretro:game-delivery]
 ---
 
 # Share a game

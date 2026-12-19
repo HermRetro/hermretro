@@ -1,10 +1,5 @@
 # Prompting Image Generation for recoverable pixel grids
 
-**C project**. Use the drawing guidance here for source pixels only. Skip the GB Studio selection,
-inventory, palette and import steps. Keep a source in `art/`, place the runtime PNG in `assets/`,
-analyze it with `kind:"sprite"` or `kind:"background"` and no `colorMode`, then reconvert and check
-the running game as in [C art](../../c-game-development/references/art.md).
-
 Use this route for a **new static sprite** when Image Generation should design
 it and a deterministic process should recover individual native pixels. There
 are two generation steps: make a coarse ungridded design, then rebuild it on an
@@ -20,15 +15,14 @@ step. The guides are extraction aids, never part of the sprite.
 - Choose the facing, an approximate occupied footprint, important identity cues,
   and three high-contrast artwork colors. A simple control may fit 20 × 28;
   the more complex fox used about 26 × 29. These are examples, not limits.
-- For edits to already-authored pixels, go to [manual authoring and native
-  tools](#other-routes) instead. For motion, use the separate [animation
+- For edits to already-authored pixels, use native pixels. For motion, use the separate [animation
   route](prompting-grid-animation.md).
 
 ## Prompt recipes
 
 Before step 1, inspect `image_generate`. Continue only when it supports editing the blank grid
 and accepting a separate reference image in that same call, in the order below. A single image or
-style reference is insufficient. If uncertain, use [native pixels](native-pixel-tools.md) without
+style reference is insufficient. If uncertain, use native pixels without
 a paid trial. Keep both outputs and prompts when using this route.
 The tested [blank 32 × 32 chart](../assets/keyed-grid-32x32.png)
 is 1024 × 1024: origin `(32,32)`, 30-source-pixel pitch, 33 pure-black guides
@@ -96,57 +90,6 @@ a guide, split a square, add tiny marks, or blend colors.
   If the chart has the wrong count, record it. Separately cropping only wholly
   empty border cells or adding empty padding may preserve a target-sized sprite;
   never resize or remove occupied cells, or call that an exact generated chart.
-- Chart swatches are **Image Generation source colors**, not guaranteed GB
-  Studio source colors. The tested navy differs from native darkest `#071821`;
-  chart magenta `#FF00FF` is not the conventional sprite marker `#65FF00`.
-  Map explicitly to the project's three visible native shades plus its alpha or
-  chromakey convention; see [sprite import rules](hardware-and-imports.md#sprites).
-  A 32 × 32 recovery is not the built-in 16 × 16 `static` import profile; use a
-  verified compatible template or preserve the candidate pending native setup.
-
-### Run the grid diagnostic
-
-The bundled [grid diagnostic](../scripts/evaluate-grid.mjs) is a local helper,
-not an MCP tool. For an unscaled edit of the supplied 1024 × 1024 template, run
-from the plugin root with a new output directory:
-
-```sh
-node skills/pixel-art/scripts/evaluate-grid.mjs /absolute/path/chart.png \
-  --out /absolute/path/new-review-directory --name sprite \
-  --cells 32 --grid 32,32,30,30 --guide black \
-  --palette 'transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf' \
-  --transparent transparent
-```
-
-Use the actual input dimensions and declared colors; scale the origin and pitch
-with the image if Image Generation changed its resolution. In hermretro,
-set `GB_STUDIO_RUNTIME_ROOT` for this command to `<roots.setupRoot>/toolchain/.local/vendor/gb-studio`
-using `chromatic_toolchain_doctor`'s absolute setup root
-(present once the `build` component is installed) so the helper can resolve `pngjs`.
-`--help` works before that runtime is configured. Batch inputs need distinct
-output names; existing outputs are preserved and cause an error. Optional
-`--phase-search` and `--pitch-search` bounds must be finite and nonnegative,
-and cannot exceed the largest dimension of the source image or selected crop.
-Searches also have a 25,000-candidate budget per axis; correct the expected grid
-or narrow the search bounds if that budget is exceeded.
-
-Inspect `sprite.json`, the source-size `sprite-strict-overlay.png`, and the
-native `sprite-strict-majority.png`. The helper writes candidate PNGs even for
-failed or incomplete grids. A zero exit status only means analysis completed.
-Use the JSON's `strict.status`, acquired-cell count, flagged coordinates, source
-palette/alpha measurements, and visual review to decide whether recovery is
-usable. Preserve raw flags and separately record any manual adjudication.
-
-Two 32 × 32 fox reconstructions from one design required manual review and
-differed in 11 native cells. That experiment established useful prompts and
-failure checks, not general reliability or native project/runtime acceptance.
-
-## Other routes
-
-- **Manual or native authoring:** use [native pixel tools](native-pixel-tools.md)
-  for explicit PNG/cel edits and compatible import; the plugin's sprite tools
-  edit metadata and do not provide a general pixel painter. Use [editable pixel
-  sources](authoring-and-interchange.md#aseprite) when working in an editor.
-- **Animation:** see [motion reference and native frame authoring](prompting-grid-animation.md).
-- **Environments or ordinary bitmap conversion:** use [authoring and
-  interchange](authoring-and-interchange.md#generated-images-to-native-assets).
+- Map chart swatches to three visible shades and transparency for each sprite palette.
+  Follow the active engine guide for import and test the result in motion.
+  For animated work see [native frame authoring](prompting-grid-animation.md).

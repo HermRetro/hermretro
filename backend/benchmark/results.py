@@ -208,7 +208,14 @@ def _keep(batch: str, folder: str) -> dict:
         title = result["game"].get("title")
         title = title if isinstance(title, str) else None
         # Named by its run, so a keep whose note was not written finds its own copy again, and no other game.
-        kept = keep_project(game, where, title, record.get("lastBuild"), _origin(batch, folder))["id"]
+        kept = keep_project(
+            game,
+            where,
+            title,
+            record.get("lastBuild"),
+            _origin(batch, folder),
+            engine=kinds.made_in(batches.record(batch)),
+        )["id"]
     except (KeepError, install.SwapError) as error:
         raise store.StoreError(error.code, str(error)) from error
     finally:

@@ -5,7 +5,7 @@
 Use the managed emulator on Linux or macOS. For missing dependencies see [setup](../../setup/SKILL.md).
 `chromatic_toolchain_doctor` checks metadata. Its `emulator-import` probe checks imports.
 Verify play with the actual ROM. Only use authorized homebrew or licensed ROMs.
-Use [C debugging](../../c-game-development/references/playing-and-faults.md) for symbol inspection.
+Check [player selection](player.md) before presenting a build.
 Web exports and source debugging below are for GB Studio only.
 
 ## Official browser play
@@ -206,3 +206,35 @@ Animation changes can alter hashes without a functional regression.
 - [PyBoy upstream README and API](https://github.com/Baekalfen/PyBoy)
 - [GB Studio native build and web export documentation](https://www.gbstudio.dev/docs/build/)
 - [Pan Docs Game Boy hardware reference](https://gbdev.io/pandocs/)
+
+## GB Studio graphics diagnostics
+
+GB Studio uses `mono`, `mixed` and `color` for the ROM targets `dmg`, `gbc` and `gbc-only` respectively.
+
+`chromatic_graphics_analyze` checks a concrete PNG. Supply its actual asset kind and
+project color mode; evaluate exact fixed-shade unique tile identities,
+applicable flip-aware deduplication, palette violations, and visible-viewport
+budgets. Palette-independent normalized tile similarity is only a heuristic and
+must not collapse genuinely different encoded shade patterns.
+
+`chromatic_graphics_analyze_scene` resolves the selected scene's actual background and
+sprite references, configured palette slots, palette indices truly consumed by
+decoded background tiles, background tile usage, stored sprite metadata totals,
+and bounded static authored OAM estimates. Sprite totals preserve raw `numTiles`
+metadata, not compiled allocations. Their comparison with a nominal 8×16-pair
+range is not normalized for 8×8 or mixed sprite modes. An over-range warning or
+negative estimated remaining capacity does not prove overflow: compiler
+removal/reuse and dynamic reservations require compiled evidence. Check the
+build before reducing art; do not rewrite metadata to conceal the warning.
+
+Project-global palette resource counts are not limited to eight; simultaneous
+background and object palette tables
+are each separately limited to eight. Keep authored OAM estimates distinct from
+genuine runtime OAM returned by `chromatic_emulator_inspect`.
+
+- Successful build reports `DEPRECATED_EVENT`: the named GB Studio event still
+  compiles; replace it with a current event when convenient. It does not hide
+  failures: check the exit status, `diagnostics` and the actual generated cartridge.
+- A dialogue or sprite preview looks correct but gameplay differs: distinguish a
+  static `chromatic_dialogue_preview`, `chromatic_graphics_preview_scene`, or `chromatic_sprite_preview` from
+  a genuine `chromatic_emulator_observe` framebuffer or `chromatic_emulator_step` sample.

@@ -114,9 +114,9 @@ class PublishApproval(unittest.TestCase):
         self.assertIn("version: 0.1.0", self.ask({"action": "push", "changes": "More.", "bump": "minor"})["message"])
         self.assertIn("pixel-maker/Space-Game", self.ask({"action": "push", "changes": "More."})["message"])
 
-    def test_check_does_not_ask_and_another_chats_push_still_asks(self):
+    def test_check_does_not_ask_and_an_unbound_chat_cannot_push(self):
         self.assertIsNone(self.ask({"action": "check"}))
         answer = registered_hook("pre_tool_call", _Ctx(False))(
             tool_name="chromatic_game_publish", args={"action": "push"}, conversation_id="other"
         )
-        self.assertEqual(answer["action"], "approve")
+        self.assertEqual(answer["action"], "block")

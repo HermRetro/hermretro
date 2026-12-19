@@ -105,14 +105,14 @@ class CGameSkillTest(unittest.TestCase):
             commands = [code for code in shown if SHELL.match(code) and re.search(r"<[^<>\s]+>", code)]
             self.assertEqual(commands, [], page.name)
 
-    def test_the_game_skills_send_a_c_game_here(self):
-        guide = text(SKILLS / "game-development" / "SKILL.md")
-        self.assertIn("hermretro:c-game-development", guide.split("\n---\n", 1)[0])
-        self.assertIn("](../c-game-development/SKILL.md)", guide)
-        for card in ("project.md", "build.md", "art.md", "emulator.md"):
-            self.assertIn(
-                "../../../c-game-development/", text(SKILLS / "game-development" / "references" / "tools" / card)
-            )
+    def test_each_engine_guide_stays_in_its_own_workflow(self):
+        for skill in ("game-development", "from-scratch"):
+            guide = text(SKILLS / skill / "SKILL.md")
+            self.assertNotIn("c-game-development", guide)
+            self.assertNotIn("templates/pieces", guide)
+        guide = text(SKILLS / "c-game-development" / "SKILL.md")
+        self.assertIn("references/pieces.md", guide)
+        self.assertIn("chromatic_graphics_to_c", guide)
 
 
 if __name__ == "__main__":

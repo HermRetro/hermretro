@@ -1,0 +1,68 @@
+"""Project paths accepted by studio file tools and by the script staging area."""
+
+from __future__ import annotations
+
+import os
+import stat
+from pathlib import Path
+
+from ..game import descriptors, ownership
+from ..system import engines
+
+__all__ = ["allowed", "searchable"]
+
+PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
+MANAGED = frozenset({"build", "license", "game.json"})
+SCRIPT_FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs", "plugins"})
+
+
+def ordinary(path: Path, *, directory=False) -> bool:
+    info = path.lstat()
+    return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+
+
+def allowed(root: Path, engine: str, value: str, *, write=False, directory=False, entry=False) -> bool:
+    """Reject ambiguous paths, linked entries, devices, nested games and managed writes."""
+    if not isinstance(value, str) or not value or "\0" in value or not root.is_absolute():
+        return False
+    path = Path(value)
+    if not path.is_relative_to(root) or ".." in path.parts or path == root or root.resolve() != root:
+        return False
+    parts = path.relative_to(root).parts
+    top = parts[0].lower()
+    if any(part.lower() in PRIVATE or part.startswith(".") for part in parts):
+        return False
+    if write and (top in MANAGED or not ownership.editable(root)):
+        return False
+    if engine != engines.MODRETRO and top in ("plugins", "project"):
+        return False
+    if path.suffix.lower() in (".gbsproj", ".gbsres"):
+        return False
+    if path.name.lower() == "gbdk.json" and (
+        engine == engines.MODRETRO or entry or len(parts) != 1 or path.name not in descriptors.project_entries(root)[0]
+    ):
+        return False
+    here = root
+    for index, part in enumerate(parts):
+        here /= part
+        is_dir = index < len(parts) - 1 or directory
+        try:
+            if not ordinary(here, directory=is_dir):
+                return False
+        except FileNotFoundError:
+            return write
+        if is_dir and descriptors.project_entries(here)[0]:
+            return False
+    return True
+
+
+def searchable(root: Path, engine: str, value: str) -> bool:
+    folder = Path(value)
+    if not allowed(root, engine, value, directory=True):
+        return False
+    # Native search may recurse. Refuse a tree containing a link or another project's data.
+    for parent, dirs, files in os.walk(folder):
+        for name in dirs + files:
+            if not allowed(root, engine, str(Path(parent, name)), directory=name in dirs):
+                return False
+    return True

@@ -1,9 +1,10 @@
 """The game library: its registry, the shelf and the Build binding. The Games page, the game tools, game workers and
 Delete are its Hermes side, gateway/."""
 
-from . import bindings
+from . import bindings, workspace
+from .access import resolve as engine_access
+from .access import compatible as compatible_engine
 from .bindings import BindingError
-from .bindings import kind_of as started_kind
 from .games import Registry, reset_places
 from .observe import SELECTORS
 from .shelf import public_session
@@ -13,9 +14,11 @@ __all__ = [
     "Registry",
     "SELECTORS",
     "bindings",
+    "workspace",
+    "engine_access",
+    "compatible_engine",
     "public_session",
     "reset_places",
-    "started_kind",
 ]
 
 # What the library tells other features (backend/system/events.py); payloads are keyword arguments.

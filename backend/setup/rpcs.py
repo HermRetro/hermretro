@@ -6,7 +6,7 @@ import time
 from ..broker import BrokerNotRunning, BrokerUnavailable, OtherCopyBusy
 from ..hermes import api, host
 from ..hermes.declare import rpc
-from ..system import engine_check, fingerprint, flags, host_os, node_discovery, paths
+from ..system import engine_check, engines, fingerprint, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import (
     prepared_copies,
@@ -27,8 +27,10 @@ PLUGIN_SETTING_DEFAULTS = {
 }
 
 
-def _plugin_settings(ctx) -> dict[str, bool]:
-    return {key: bool(ctx.get_config(key, default)) for key, default in PLUGIN_SETTING_DEFAULTS.items()}
+def _plugin_settings(ctx) -> dict:
+    settings = {key: bool(ctx.get_config(key, default)) for key, default in PLUGIN_SETTING_DEFAULTS.items()}
+    settings[engines.SETTING] = engines.selected(ctx.get_config)
+    return settings
 
 
 # host's helpers are looked up at call time, so one patch of host.<name> reaches every module.
@@ -136,9 +138,12 @@ def rpc_plugin_setting(ctx):
         key, value = params.get("key"), params.get("value")
         if ctx.profile_name != STUDIO_PROFILE:
             return {"ok": False, "code": "NOT_STUDIO", "error": "hermretro's settings change in the hermretro profile."}
-        if not isinstance(key, str) or key not in PLUGIN_SETTING_DEFAULTS:
+        if key == engines.SETTING:
+            if not isinstance(value, str) or value not in engines.FORMATS:
+                return {"ok": False, "code": "BAD_VALUE", "error": "Choose a supported engine."}
+        elif not isinstance(key, str) or key not in PLUGIN_SETTING_DEFAULTS:
             return {"ok": False, "code": "UNKNOWN_SETTING", "error": f"{key!r} is not one of hermretro's settings."}
-        if not isinstance(value, bool):
+        elif not isinstance(value, bool):
             return {"ok": False, "code": "BAD_VALUE", "error": "value is true or false."}
         try:
             ctx.set_config(key, value)

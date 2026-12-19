@@ -24,7 +24,7 @@ from typing import NamedTuple
 sys.path.append(str(Path(__file__).resolve().parents[3]))
 
 import local_hermes as hermes
-from backend.library import started_kind
+from backend.system import engines
 from backend.system import paths
 from bench import chat as bench_chat
 from bench import evidence as bench_evidence
@@ -159,10 +159,14 @@ def prepare_studio(profile: str) -> str:
     if ready.get("ok") is not True:
         raise BenchError("Hermes did not confirm the studio is ready. Try again.")
     try:
-        switched = hermes.plugin_rpc(profile, "status", {"sync": False}).get("flags")
+        status = hermes.plugin_rpc(profile, "status", {"sync": False})
     except hermes.GatewayError as error:
         raise BenchError(f"{error}: restart Hermes, then run again") from error
-    return started_kind(switched if isinstance(switched, list) else [])
+    selected = status.get(engines.SETTING)
+    if selected in engines.FORMATS:
+        return selected
+    switched = status.get("flags")
+    return engines.SCRATCH if isinstance(switched, list) and "custom_games" in switched else engines.MODRETRO
 
 
 def run(
@@ -172,13 +176,16 @@ def run(
     runs: Path,
     checkout: Path | None,
     kind: str,
+    *,
+    plugin_home: Path | None = None,
 ) -> Path:
     cwd, why = bench_chat.workspace(profile, home, checkout)
     if why:
         print(why, flush=True)
     folder = runs / time.strftime("%Y%m%d-%H%M%S")
     folder.mkdir(parents=True)
-    if callable(prompts):  # A repair prompt names the project in its own new run folder.
+    repairing = callable(prompts)
+    if repairing:  # A repair prompt names the project in its own new run folder.
         prompts = prompts(folder, kind)
     record = {
         "started": time.time(),
@@ -188,7 +195,7 @@ def run(
         "commit": commit_of(checkout),
         "cwd": str(cwd),
         "reasoning": bench_chat.REASONING,
-        "kind": kind,
+        **engines.snapshot(kind),
         "games": {},
     }
     cwd.mkdir(parents=True, exist_ok=True)
@@ -196,11 +203,16 @@ def run(
     # Stopped with SIGTERM too (a background job's stop), the chats go with it.
     stopped = signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     try:
-        for prompt in prompts:
+        # Prepare all chats before launching clients, so the timed runs still start together.
+        sessions = [
+            bench_chat.prepare_session(profile, home, cwd, kind, folder if repairing else None, plugin_home=plugin_home)
+            for _ in prompts
+        ]
+        for prompt, session in zip(prompts, sessions, strict=True):
             log = folder / f"{prompt.stem}.log"
             with log.open("wb") as out:
                 child = subprocess.Popen(
-                    bench_chat.command(prompt, profile),
+                    bench_chat.command(prompt, profile, session),
                     cwd=cwd,
                     stdin=subprocess.DEVNULL,
                     stdout=out,
@@ -214,7 +226,7 @@ def run(
                 "started": time.time(),
                 "exit": None,
                 "ended": None,
-                "session": None,
+                "session": session,
             }
             write_record(folder, record)
         print(f"running {len(children)} games on {checkout or 'an installed copy'}: {folder}", flush=True)
@@ -224,7 +236,7 @@ def run(
             child.wait()
             with lock:
                 game = record["games"][name]
-                game.update(exit=child.returncode, ended=time.time(), session=logged_session(folder / game["log"]))
+                game.update(exit=child.returncode, ended=time.time())
                 write_record(folder, record)
                 print(f"{name}: exited {child.returncode}, session {game['session'] or 'not printed'}", flush=True)
 
@@ -577,7 +589,7 @@ def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | Non
                 game.code,
                 logged.get(game.session),
                 bench_evidence.Trial(folder.resolve() / "game")
-                if folder and name in ("repair-gbdk", "repair-gbstudio")
+                if folder and name in ("repair-gbdk", "repair-gbstudio", "repair-hermretro")
                 else None,
             )
             if game.session

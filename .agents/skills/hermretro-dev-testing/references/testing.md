@@ -491,7 +491,9 @@ exercises startup separately.
 ### Controlled repair trial
 
 `python tools/dev bench repair` starts **one real model chat** on a fresh copy of a small prototype.
-It uses the same checkout, studio profile, gateway checks, Game development setting and picture lock as
+It registers the copy with its chosen engine, creates a gateway session, and calls Build to bind the two
+before submitting the prompt with `--resume`. A failed binding stops the trial before a model call.
+It uses the same checkout, studio profile, gateway checks, Engine setting and picture lock as
 `bench run` below. Selecting the copy registers it in that profile's library. The lock pauses image
 generation for other studio chats during the trial. Use a separate development home and gateway for
 isolation. The trial keeps its prompt, game and chat log in `notes/bench-repair/<time>/`. It never runs
@@ -531,12 +533,13 @@ after `python tools/dev setup`. This uses no account.
 
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
 each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
-chat --query-file <prompt> --oneshot -Q --reasoning high`), on the checkout that profile loads (`python tools/dev
-live`). Each prompt goes as written. Choose Standard or Full Custom under Settings → Labs → Game development before
-starting the benchmark. Like any studio chat without a game, each chat keeps the engine selected on its first turn.
+chat --query-file <prompt> --oneshot -Q --reasoning high --resume <session>`), on the checkout that profile loads (`python tools/dev
+live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch under Settings → Labs → Engine before
+starting the benchmark. The launcher creates the sessions and pins the run's engine for each before sending any prompt.
 It receives the corresponding creation and authoring rules, and the broker refuses the other engine
 (`make_chat_context`, `backend/library/gateway/hooks.py`). At startup, `run` reads the gateway's `status` and
-records the engine as `kind` in `run.json`.
+records both `engine` (the workflow) and `kind` (the project format) in `run.json`. HermRetro and From Scratch
+share `kind: gbdk` and use `engine: hermretro` and `engine: gbdk` respectively.
 Each chat starts in the profile's own working folder (its `terminal.cwd`), as a studio chat does: started in a
 checkout, Hermes would read the checkout's contributor guide and git state into its system prompt. When that is not
 set, not a folder or in a checkout of hermretro (any worktree of it), the chats start in `<profile home>/workspace` and `run` says why.
@@ -611,8 +614,8 @@ changes. Compare the same route with native contact sheets and fewer intermediat
 
 `python tools/dev bench compare` sets a run (`--run <folder>`, default the newest) beside an earlier one
 (`--against <folder>`, default the newest finished run that started before it in the same folder, by `run.json`'s
-start, and made exactly its games), each named with the kind its games were asked in (`C` or `GB Studio`; a run
-from before `run.json` recorded `kind` is `GB Studio`): for each game both made, every measure of the report in each run and its
+start, and made exactly its games), each named with the selected engine (`GB Studio`, `HermRetro` or `C` for From Scratch).
+Older runs use the saved format, defaulting to `GB Studio` without one. For each game both made, compare every measure of the report in each run and its
 change, both sessions and the error codes whose count changed, then the games that got clearly worse. With no such
 run it says so; name one with `--against`. A named run of other games is compared too, with `workload differs`: the
 games of a run share the machine and the subscription, so another set changes every chat's time and errors. It exits

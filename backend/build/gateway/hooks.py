@@ -6,6 +6,8 @@ from .. import plan_stages
 
 def guard_plan_stage(tool_name=None, conversation_id=None, session_id=None, **_kwargs):
     ids = [str(value) for value in (conversation_id, session_id) if value]
+    if host.is_child(session_id):
+        ids = [host.parent_session(session_id)]
     if tool_name not in plan_stages.WAITS_FOR or not ids:
         return None
     profile = host.profile_identity()

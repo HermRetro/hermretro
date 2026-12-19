@@ -128,7 +128,10 @@ def reload(root: Path, profile: str) -> dict:
 
 
 def plugin_rpc(profile: str, name: str, params: dict | None = None) -> dict:
-    method = f"plugin.{PLUGIN}.{name}"
+    return gateway_rpc(profile, f"plugin.{PLUGIN}.{name}", params)
+
+
+def gateway_rpc(profile: str, method: str, params: dict) -> dict:
     try:
         done = subprocess.run(
             ["node", str(GATEWAY_RPC), profile, method, json.dumps(params or {})],

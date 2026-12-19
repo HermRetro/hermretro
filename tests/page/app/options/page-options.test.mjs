@@ -531,10 +531,10 @@ await runScenarios([
     name: 'page-options-labs',
     body: async ({ act, dom, scenario, buildScenario, render, click, check, answered, complete, settle }) => {
       const SETTING = 'plugin.hermretro.plugin_setting'
-      const SETTINGS = { hardware_enabled: false, live_player: true, image_generation: true, flag_benchmark: false, flag_custom_games: false, flag_discover: false }
+      const SETTINGS = { hardware_enabled: false, live_player: true, image_generation: true, flag_benchmark: false, new_game_engine: 'gbstudio', flag_discover: false }
       buildScenario({ selected: 'new' })
       const withStatus = extra => { scenario.status = answered({ ...complete, hardware_enabled: false, ...extra }) }
-      const OFF = { flag_benchmark: false, flag_custom_games: false, flag_discover: false }
+      const OFF = { flag_benchmark: false, new_game_engine: 'gbstudio', flag_discover: false }
       withStatus(OFF)
       await render()
 
@@ -551,7 +551,7 @@ await runScenarios([
       await act(async () => { doc.querySelector('.cs-opt-gear').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       await click('Labs', doc.querySelector('.cs-opt-tabs'))
       check('Labs shows the development mode and page switches from the status', () => {
-        assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: Off', 'Show Benchmark: Off'])
+        assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: Off', 'Show Benchmark: Off'])
         assert.equal(arrows(), 6)
         assert.deepEqual(hints(), ['↑↓Move', '←→Change', 'EscBack'])
         assert.ok(!pages().includes('Benchmark'))
@@ -560,14 +560,14 @@ await runScenarios([
       scenario.status = { isPending: true, isFetching: true, data: undefined }
       await render()
       check('with no status yet the rows show nothing and cannot change', () => {
-        assert.deepEqual(rows(), ['Game development: ', 'Show Discover: ', 'Show Benchmark: '])
+        assert.deepEqual(rows(), ['Engine: ', 'Show Discover: ', 'Show Benchmark: '])
         assert.equal(arrows(), 0)
       })
 
       withStatus({})
       await render()
       check('a status without the settings leaves the rows unchangeable too', () => {
-        assert.deepEqual(rows(), ['Game development: ', 'Show Discover: ', 'Show Benchmark: '])
+        assert.deepEqual(rows(), ['Engine: ', 'Show Discover: ', 'Show Benchmark: '])
         assert.equal(arrows(), 0)
       })
 
@@ -580,7 +580,7 @@ await runScenarios([
         await press('ArrowRight')
         check(`a flag the environment turns on shows On and cannot be switched here, saved ${saved ? 'On' : 'Off'}`, () => {
           assert.equal(doc.querySelector('.cs-opt-row.on b').textContent, 'Show Benchmark')
-          assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: Off', 'Show Benchmark: On'])
+          assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: Off', 'Show Benchmark: On'])
           assert.equal(arrows(), 4)
           assert.ok(!doc.querySelector('[aria-label="Next Show Benchmark"]'), 'no arrow on the locked row')
           assert.ok(!(SETTING in scenario.paramsByMethod))
@@ -588,17 +588,17 @@ await runScenarios([
 
         withStatus({ ...OFF, flag_custom_games: saved, flags: ['custom_games'], env_flags: ['custom_games'] })
         await render()
-        check(`the environment locks Full Custom, saved ${saved ? 'On' : 'Off'}`, () => {
-          assert.deepEqual(rows(), ['Game development: Full Custom', 'Show Discover: Off', 'Show Benchmark: Off'])
+        check(`the environment locks From Scratch, saved ${saved ? 'On' : 'Off'}`, () => {
+          assert.deepEqual(rows(), ['Engine: From Scratch', 'Show Discover: Off', 'Show Benchmark: Off'])
           assert.equal(arrows(), 4)
-          assert.ok(!doc.querySelector('[aria-label="Next Game development"]'), 'no arrow on the locked row')
+          assert.ok(!doc.querySelector('[aria-label="Next Engine"]'), 'no arrow on the locked row')
           assert.ok(!(SETTING in scenario.paramsByMethod))
         })
 
         withStatus({ ...OFF, flag_discover: saved, flags: ['discover'], env_flags: ['discover'] })
         await render()
         check(`Discover forced on is visible and locked, saved ${saved ? 'On' : 'Off'}`, () => {
-          assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: On', 'Show Benchmark: Off'])
+          assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: On', 'Show Benchmark: Off'])
           assert.equal(arrows(), 4)
           assert.ok(!doc.querySelector('[aria-label="Next Show Discover"]'))
           assert.ok(pages().includes('Discover'))
@@ -612,9 +612,9 @@ await runScenarios([
       await press('ArrowUp')
       await press('ArrowUp')
       await press('ArrowRight')
-      check('with all switches locked there is nothing to change, and the arrow key on Game development changes nothing', () => {
-        assert.equal(doc.querySelector('.cs-opt-row.on b').textContent, 'Game development')
-        assert.deepEqual(rows(), ['Game development: Full Custom', 'Show Discover: On', 'Show Benchmark: On'])
+      check('with all switches locked there is nothing to change, and the arrow key on Engine changes nothing', () => {
+        assert.equal(doc.querySelector('.cs-opt-row.on b').textContent, 'Engine')
+        assert.deepEqual(rows(), ['Engine: From Scratch', 'Show Discover: On', 'Show Benchmark: On'])
         assert.equal(arrows(), 0)
         assert.deepEqual(hints(), ['↑↓Move', 'EscBack'])
         assert.ok(!(SETTING in scenario.paramsByMethod))
@@ -623,31 +623,39 @@ await runScenarios([
       withStatus(OFF)
       await render()
 
-      scenario.byMethod[SETTING] = { ok: true, settings: { ...SETTINGS, flag_custom_games: true } }
-      const custom = doc.querySelector('[aria-label="Next Game development"]')
+      scenario.byMethod[SETTING] = { ok: true, settings: { ...SETTINGS, new_game_engine: 'hermretro' } }
+      const custom = doc.querySelector('[aria-label="Next Engine"]')
       custom.focus()
       await act(async () => { custom.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       await settle()
-      check('choosing Full Custom writes its setting and shows the answer', () => {
-        assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'flag_custom_games', value: true })
-        assert.deepEqual(rows(), ['Game development: Full Custom', 'Show Discover: Off', 'Show Benchmark: Off'])
+      check('choosing HermRetro writes its setting and shows the answer', () => {
+        assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'new_game_engine', value: 'hermretro' })
+        assert.deepEqual(rows(), ['Engine: HermRetro', 'Show Discover: Off', 'Show Benchmark: Off'])
         assert.deepEqual(scenario.notices, [])
       })
 
       const navWithout = pages()
-      scenario.status = answered({ ...complete, hardware_enabled: false, ...OFF, flag_custom_games: true, flags: ['custom_games'] })
+      scenario.status = answered({ ...complete, hardware_enabled: false, ...OFF, new_game_engine: 'hermretro', flags: ['custom_games'] })
       await render()
-      check('Full Custom changes nothing else on the page', () => {
+      check('HermRetro changes nothing else on the page', () => {
         assert.deepEqual(pages(), navWithout)
         assert.ok(!pages().includes('Benchmark'))
       })
 
-      scenario.byMethod[SETTING] = { ok: true, settings: SETTINGS }
-      await act(async () => doc.querySelector('[aria-label="Previous Game development"]').click())
+      scenario.byMethod[SETTING] = { ok: true, settings: { ...SETTINGS, new_game_engine: 'gbdk' } }
+      await act(async () => doc.querySelector('[aria-label="Next Engine"]').click())
       await settle()
-      check('switching back to Standard saves false', () => {
-        assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'flag_custom_games', value: false })
-        assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: Off', 'Show Benchmark: Off'])
+      check('choosing From Scratch saves a distinct engine', () => {
+        assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'new_game_engine', value: 'gbdk' })
+        assert.deepEqual(rows(), ['Engine: From Scratch', 'Show Discover: Off', 'Show Benchmark: Off'])
+      })
+
+      scenario.byMethod[SETTING] = { ok: true, settings: SETTINGS }
+      await act(async () => doc.querySelector('[aria-label="Next Engine"]').click())
+      await settle()
+      check('switching back to ModRetro saves its engine', () => {
+        assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'new_game_engine', value: 'gbstudio' })
+        assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: Off', 'Show Benchmark: Off'])
       })
 
       withStatus(OFF)
@@ -658,7 +666,7 @@ await runScenarios([
       await settle()
       check('the saved Discover switch waits for effective flags before showing the page', () => {
         assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'flag_discover', value: true })
-        assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: On', 'Show Benchmark: Off'])
+        assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: On', 'Show Benchmark: Off'])
         assert.deepEqual(scenario.invalidated.at(-1), ['hermretro', 'status'])
         assert.ok(!pages().includes('Discover'))
       })
@@ -680,7 +688,7 @@ await runScenarios([
       await settle()
       check('a click on its value writes the setting, shows the answer and asks for the status again', () => {
         assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'flag_benchmark', value: true })
-        assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: Off', 'Show Benchmark: On'])
+        assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: Off', 'Show Benchmark: On'])
         assert.deepEqual(scenario.invalidated.at(-1), ['hermretro', 'status'])
         assert.deepEqual(scenario.notices, [])
       })
@@ -689,7 +697,7 @@ await runScenarios([
       await render()
       check('a status answer listing the flag puts the Benchmark page in the nav', () => {
         assert.ok(pages().includes('Benchmark'))
-        assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: Off', 'Show Benchmark: On'])
+        assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: Off', 'Show Benchmark: On'])
       })
 
       scenario.byMethod[SETTING] = { ok: false, code: 'NOT_STUDIO', error: 'Not here.' }
@@ -698,14 +706,14 @@ await runScenarios([
         assert.ok(doc.querySelector('.cs-opt-box').contains(doc.activeElement))
         assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'flag_benchmark', value: false })
         assert.deepEqual(scenario.notices, [{ kind: 'error', message: 'Not here.' }])
-        assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: Off', 'Show Benchmark: On'])
+        assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: Off', 'Show Benchmark: On'])
       })
 
       scenario.byMethod[SETTING] = () => { throw new Error('socket closed') }
       await press('ArrowLeft')
       check('a failed call is a notice too', () => {
         assert.deepEqual(scenario.notices.at(-1), { kind: 'error', message: 'socket closed' })
-        assert.deepEqual(rows(), ['Game development: Standard', 'Show Discover: Off', 'Show Benchmark: On'])
+        assert.deepEqual(rows(), ['Engine: ModRetro', 'Show Discover: Off', 'Show Benchmark: On'])
       })
     }
   }

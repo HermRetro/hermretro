@@ -51,7 +51,7 @@ The five tabs are:
 - **Player** shows Screen scale for Screen only, Device skin and Open skins folder for Chromatic, and the Playtest panel preference for both. The newest game with a picture supplies the preview. Only the Chromatic view requests the demo player for its skins.
 - **Chromatic** has Allow hardware tools, the verified Device software download, the Firmware & activation guide and HermRetro Recorder.
 - **Studio** has the background and its preview, Allow image generation, Hermes image settings when enabled, Studio version and Tools & reset. That screen holds checks, repairs, Remove downloaded tools and Factory reset. Reset uses the studio page's `#app/reset/use-reset.js` with typed confirmation. Its progress and result stay up when the menu closes.
-- **Labs** has Game development for new games (Standard uses GB Studio with optional local plugins, Full Custom uses standalone C with GBDK, backed by `flag_custom_games`), Show Discover and Show Benchmark.
+- **Labs** has Engine for new games (ModRetro, HermRetro, From Scratch, saved as `new_game_engine`), Show Discover and Show Benchmark.
 
 ## Add a setting
 
@@ -85,8 +85,8 @@ by itself (as the Model screen does after a choice); `back` closes only that scr
   the row's `choose` writes it.
 - **In Hermes:** `useHermesSetting({ studio, setting, label, forcedOn, heading, choices })` with the setting's key from
   `plugin.yaml`. It reads the status answer and writes with `plugin_setting`, then reads the status again; it shows
-  no value and cannot change while the status has none. Pass boolean choices for a named pair such as Game development.
-  For flags enabled by the environment, `forcedOn` locks the control to its true value (On or Full Custom).
+  no value and cannot change while the status has none. Use string choices for Engine.
+  For flags enabled by the environment, `forcedOn` locks the control to On. For Engine, `forcedValue` locks From Scratch when the environment sets `custom_games`.
 
 ## Tests
 

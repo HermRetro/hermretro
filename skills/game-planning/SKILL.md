@@ -6,7 +6,7 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, planning, game-design]
-    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:game-development, hermretro:c-game-development, hermretro:pixel-art, hermretro:rom-debugging]
+    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:pixel-art, hermretro:rom-debugging]
 ---
 
 # Plan a game together

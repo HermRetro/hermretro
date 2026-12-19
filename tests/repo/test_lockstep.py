@@ -150,7 +150,7 @@ class LockStep(unittest.TestCase):
                     with self.assertRaisesRegex(SystemExit, f"RPC_{name.upper()} already exported"):
                         generator.declared(root)
 
-    def test_the_manifest_declares_exactly_the_tools_and_hooks_registered(self):
+    def test_the_manifest_declares_exactly_the_tools_hooks_and_middleware_registered(self):
         manifest = read("plugin.yaml")
         # Every entry, whatever its form: an unregistered one in the list must fail as much as a missing one.
         listed = manifest_list(manifest, "provides_tools")
@@ -162,6 +162,8 @@ class LockStep(unittest.TestCase):
         self.assertEqual(
             set(manifest_list(manifest, "provides_hooks")), set(self.calls["hook"]), "plugin.yaml provides_hooks"
         )
+
+        self.assertEqual(set(manifest_list(manifest, "provides_middleware")), set(self.calls["middleware"]))
 
     def test_a_manifest_entry_in_another_form_is_refused_not_skipped(self):
         for entry in ("- unregistered-tool", '- "unregistered_tool"', "-  spaced", "- name # a note"):

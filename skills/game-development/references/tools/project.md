@@ -14,6 +14,14 @@ active. It grants no access and changes nothing.
 - **Example:** `chromatic_session_status {}`
 - **More:** [project selection](../project-selection.md).
 
+## `chromatic_project_script`
+
+Run an offline Python helper from `scratch/` or `art/`. Use relative paths from the game root inside
+the script. Only new and changed editable source and artwork files come back after success.
+If the platform sandbox is unavailable, edit the game with the project tools.
+
+- **Example:** `chromatic_project_script {"script":"art/draw.py"}`
+
 ## `chromatic_project_create_blank`
 
 Creates a new project with one empty `Start` scene and minimal resources (no actors, triggers or scripts), set to
@@ -33,8 +41,7 @@ the game type and colour mode you choose. Needs no compiler or emulator.
 Creates a new project as a copy of the bundled `starter` template, which itself is never changed: a colour game
 with one top-down `Start` scene, its background, a player sprite and a font. It keeps the starter's own settings; `chromatic_project_create_blank` sets the game type and colour mode.
 
-- **Use it:** to start a new game from the starter. Then `chromatic_project_inspect`. `"template": "c"` makes a
-  game written in C instead, which [making a game in C](../../../c-game-development/SKILL.md) takes from there.
+- **Use it:** to start a new game from the starter. Then `chromatic_project_inspect`.
 - **Refusals:** the same as `chromatic_project_create_blank`.
 - **Example:** `chromatic_project_create {"name": "Tabby Meadow", "template": "starter", "select": true}`
 - **More:** [create a project](../project-selection.md#create-a-project).
@@ -45,7 +52,7 @@ Selects the project to inspect and edit. Selection authorizes only that project'
 
 - **Use it:** rarely in hermretro: a game's conversation already has its game selected, and a project you create
   with `select: true` is selected for you. Close an active emulator first. `projectPath`: the absolute path of the
-  `.gbsproj` file (Standard), `gbdk.json` (Full Custom) or the unambiguous project folder.
+  `.gbsproj` file or the unambiguous project folder.
 - **Refusals:** `GAME_CHAT_ONLY`: that project is a hermretro game with its own conversation; tell the user to open
   it on the hermretro Build page and continue there. `ONE_GAME_PER_CONVERSATION`: this conversation belongs to
   another game. `NEW_GAME_ONLY`: a New Game conversation opens no existing project; create the new one.
@@ -55,16 +62,6 @@ Selects the project to inspect and edit. Selection authorizes only that project'
 - **Example:** `chromatic_project_select {"projectPath": "/absolute/path/to/games/Tabby Meadow/project.gbsproj"}`
 - **More:** [select an existing project](../project-selection.md#select-an-existing-project),
   [one project per chat](../project-selection.md#one-project-per-chat).
-
-## `chromatic_project_discover`
-
-Reads the selected project's identity (paths, format), or finds a project at a path inside the authorized workspace
-without selecting it.
-
-- **Use it:** to confirm which project is selected. It never selects or authorizes anything.
-- **Refusals:** `PROJECT_SELECTION_REQUIRED`: nothing is selected or authorized yet.
-- **Example:** `chromatic_project_discover {}`
-- **More:** [one project per chat](../project-selection.md#one-project-per-chat).
 
 ## `chromatic_project_inspect`
 

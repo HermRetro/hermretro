@@ -6,7 +6,7 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, gb-studio, setup]
-    related_skills: [hermretro:game-development, hermretro:c-game-development, hermretro:rom-debugging, hermretro:deployment]
+    related_skills: [hermretro:rom-debugging, hermretro:deployment]
 ---
 
 # Prepare game dependencies
@@ -17,7 +17,7 @@ Hermretro supports Linux and macOS. Node.js 22 or newer normally comes with Herm
 
 ## Install only missing dependencies
 
-Read the first failure. Check [project selection](../game-development/references/project-selection.md)
+Read the first failure. Check the selected project
 and code diagnostics first. Run `chromatic_toolchain_doctor {}` for passive diagnostics.
 Before preparing or repairing anything follow [dependencies and probes](references/dependencies.md)
 and [setup troubleshooting](references/setup.md). Use only the requested task's missing components.

@@ -6,13 +6,14 @@ from pathlib import Path
 
 from ..build import plan_stages
 from ..game import project
+from ..system import engines
 from ..library import bindings
 
 SYSTEM_PROMPT_SECTION = (
     "Use chromatic_* for Game Boy, one project per chat. Never batch local tools in tool_call. "
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
     "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or game.json. Use chromatic_game_info. "
-    "Use script files, never python -c, heredocs or recursive rm. Never change skills unless asked. "
+    "Run Python script files from scratch/ or art/ with chromatic_project_script. No terminal. Never change skills unless asked. "
     "Reuse context and schemas. Load only essentials after compaction. "
     "If Hermes explicitly reports chromatic_* unknown or missing before execution, tool_search its exact name. "
     "Retry once only on exact match. Report unresolved failures. Never replay after timeout, denial or uncertain execution. "
@@ -23,14 +24,15 @@ SYSTEM_PROMPT_SECTION = (
     "Only the user presses Install on Chromatic."
 )
 
-ENGINE = {"gbstudio": "GB Studio", "gbdk": "GBDK"}
+ENGINE = engines.NAMES
 DEVELOPMENT = {
     "gbstudio": (
-        "Standard. Plan around the requested mechanics. Use built-in events where they fit. "
+        "ModRetro. Plan around the requested mechanics. Use built-in events where they fit. "
         "When they fall short, plan a project-local extension, including a custom C scene for frame-by-frame "
         "control. Never simplify gameplay to fit built-in scenes."
     ),
-    "gbdk": "Full Custom. This game is written in C as a standalone GBDK project.",
+    "hermretro": "HermRetro. Use editable C pieces from hermretro:c-game-development when useful.",
+    "gbdk": "From Scratch. This game is written in C as a standalone GBDK project.",
 }
 GAME_RULES = (
     f"{DEVELOPMENT['gbstudio']} Use hermretro:game-development. "
@@ -38,10 +40,15 @@ GAME_RULES = (
     "Import assets with chromatic_asset_import. Build and playtest only with hermretro."
 )
 C_GAME_RULES = (
-    f"{DEVELOPMENT['gbdk']} Use hermretro:c-game-development. "
+    f"{DEVELOPMENT['gbdk']} Use hermretro:from-scratch. "
     "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath."
 )
-KIND_RULES = {"gbdk": C_GAME_RULES, "gbstudio": GAME_RULES}
+KIND_RULES = {
+    "gbdk": C_GAME_RULES,
+    "gbstudio": GAME_RULES,
+    "hermretro": DEVELOPMENT["hermretro"]
+    + " Write src/ and gbdk.json directly. Build only with chromatic_rom_build {}. Omit sourcePath.",
+}
 
 BUILD_THE_LIST = (
     "After approval create the project first. Save the list at <projectRoot>/docs/game/FIRST-BUILD.md "
@@ -187,7 +194,10 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         )
     root = bound.get("projectRoot")
     title = bound.get("title") or Path(root or "").name
-    engine = "gbdk" if root and project.written_in_c(Path(root)) else "gbstudio"
+    kind_on_disk = (project.game_kind(Path(root)) if root else None) or bound.get("kind", "gbstudio")
+    engine = engines.recorded({**bound, "kind": kind_on_disk})
+    if engine is None:
+        return "[hermretro] Engine and project disagree. Stop authoring and check the project."
     if current:
         guidance = (wait or stage_guidance(current)) + choices(stages, root)
     elif stages and stages["finishedAt"] and not stages["closed"] and not plan_stages.delivered(bound, stages):

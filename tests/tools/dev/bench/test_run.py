@@ -166,7 +166,9 @@ class NoPicturesTest(unittest.TestCase):
             mock.patch.object(cli, "TOP", checkout),
             mock.patch.object(bench.hermes, "stale_plugin", return_value=None),
             mock.patch.object(bench, "no_other_copy_games"),
-            mock.patch.object(bench, "run", side_effect=lambda *_: seen.append(self.generates()) or self.root),
+            mock.patch.object(
+                bench, "run", side_effect=lambda *_, **kwargs: seen.append(self.generates()) or self.root
+            ),
             mock.patch.object(bench, "reports", return_value={}),
             mock.patch.object(bench, "table", return_value=""),
             redirect_stdout(io.StringIO()),
@@ -218,6 +220,7 @@ class StudioKind(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()) as error,
         ):
+            pictures.return_value.__enter__.return_value = bench.paths.hermretro_home()
             code = cli.main(["bench", "run", "bolt"])
         calls = [mock.call("hermretro", "build", {"action": "prepare"})]
         if ready:
@@ -274,6 +277,14 @@ class RunTest(unittest.TestCase):
         folder = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         self.folder = folder
+        isolated_home(self)
+        self.enterContext(
+            mock.patch.object(
+                bench.hermes,
+                "gateway_rpc",
+                side_effect=[{"stored_session_id": "local-1-works"}, {"stored_session_id": "local-2-fails"}],
+            )
+        )
         bin_ = folder / "bin"
         bin_.mkdir()
         hermes = bin_ / "hermes"
@@ -310,13 +321,15 @@ class RunTest(unittest.TestCase):
         record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
         works, fails = record["games"]["1-works"], record["games"]["2-fails"]
         self.assertEqual((works["exit"], works["session"]), (0, "local-1-works"))
-        self.assertEqual((fails["exit"], fails["session"]), (3, None))
+        self.assertEqual((fails["exit"], fails["session"]), (3, "local-2-fails"))
         self.assertEqual((works["prompt"], record["kind"]), ("Make 1-works.\n", "gbstudio"))
         self.assertEqual(record["home"], str((self.folder / "home").resolve()))
         self.assertLessEqual(works["started"], works["ended"])
         log = (folder / "1-works.log").read_text(encoding="utf-8").splitlines()
         prompt = self.prompts[0]
-        self.assertEqual(log[0], f"-p hermretro chat --query-file {prompt} --oneshot -Q --reasoning high")
+        self.assertEqual(
+            log[0], f"-p hermretro chat --query-file {prompt} --oneshot -Q --reasoning high --resume local-1-works"
+        )
         # Each chat starts in the profile's working folder, as a studio chat does, not in the checkout: with no
         # terminal.cwd set, the studio's own.
         self.assertEqual(Path(log[1]).resolve(), (self.folder / "home" / "workspace").resolve())
@@ -333,7 +346,20 @@ class RunTest(unittest.TestCase):
             with self.subTest(prompt=prompt.stem):
                 self.assertEqual(record["games"][prompt.stem]["prompt"], f"Make {prompt.stem}.\n")
                 log = (folder / f"{prompt.stem}.log").read_text(encoding="utf-8").splitlines()
-                self.assertEqual(log[0], f"-p hermretro chat --query-file {prompt} --oneshot -Q --reasoning high")
+                self.assertEqual(
+                    log[0],
+                    f"-p hermretro chat --query-file {prompt} --oneshot -Q --reasoning high --resume local-{prompt.stem}",
+                )
+
+    def test_session_keeps_the_run_engine_even_when_the_default_changes_before_the_first_turn(self):
+        home = self.folder / "home"
+        gateway_home = self.folder / "gateway-data"
+        session = bench_chat.prepare_session("hermretro", home, self.folder, "hermretro", plugin_home=gateway_home)
+        identity = str(home / "plugin-data/hermretro")
+        self.assertIsNone(bench_chat.library.Registry(bench.paths.library_dir()).kept_kind(identity, [session]))
+        registry = bench_chat.library.Registry(gateway_home / "library")
+        self.assertEqual(registry.chat_kind(identity, session, lambda: "gbdk"), "hermretro")
+        self.assertEqual(registry.chat_kind(identity, "another", lambda: "gbdk"), "gbdk")
 
     def test_the_chats_start_in_the_profiles_working_folder(self):
         home, checkout, games = self.folder / "home", self.folder / "checkout", self.folder / "games"
