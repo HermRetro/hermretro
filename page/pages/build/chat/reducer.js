@@ -183,7 +183,7 @@ export function reduceChat(chat, event) {
   // A missed compaction finish can also be followed by events that don't normally change activity.
   const resumed = event.type === 'message.interim' || event.type === 'reasoning.available'
   const ended = event.type === 'session.info' && payload.running === false
-  if (chat.activity === 'compacting' && (resumed || ended)) chat = withActivity(chat, 'thinking')
+  if (chat.activity === 'compacting' && (resumed || ended)) chat = touched(withActivity(chat, 'thinking'), now)
 
   switch (event.type) {
     case 'message.start': {

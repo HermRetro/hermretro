@@ -466,6 +466,15 @@ await (async () => {
     }
   })
 
+  test('an interim reply after a missed compaction finish starts the quiet timer again', () => {
+    const chat = stream(['message.start', {}], ['status.update', { kind: 'compacting' }])
+    const lastEventAt = Date.now() - 60_000
+    const resumed = reduceChat({ ...chat, lastEventAt }, { type: 'message.interim', payload: { text: 'Back' } })
+
+    assert.equal(resumed.activity, 'thinking')
+    assert.ok(resumed.lastEventAt > lastEventAt)
+  })
+
   test('the composer skips a second compaction headline but keeps warnings and requests', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server')
     const { jsx } = await import('react/jsx-runtime')
