@@ -34,7 +34,7 @@ import { PlanView } from '#pages/build/plan/plan-view.js'
 const TURN_PAGE = 40
 const atEnd = element => element.scrollHeight - element.scrollTop - element.clientHeight < 64
 
-export function Transcript({ ctx, chat, contributions, stored, game, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
+export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
   const plan = useContext(PlanView)
   const items = chat?.items ?? []
   const busy = Boolean(chat?.busy)
@@ -302,6 +302,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
                   chatBusy: busy,
                   compacting: busy && index === lastIndex && chat.activity === 'compacting',
                   ctx,
+                  hardwareOn,
                   game: index === latestBuild ? game : null,
                   isLast: index === lastIndex,
                   helpers: helpers.get(turn.key) ?? null,
@@ -330,12 +331,15 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
             chat?.lost?.length && !busy ? jsx(LostTurnCard, { chat, stored }, 'lost') : null,
             // A playable game whose conversation has not built it (it was built elsewhere): play it here, once the
             // agent is not working.
-            latestBuild === -1 && (playerOpen || canPlayInBuild(game)) && turns.length && !busy
-              ? jsx('div', {
+            latestBuild < first && (playerOpen || canPlayInBuild(game)) && turns.length && !busy
+              ? jsxs('div', {
                   className: 'cs-b-her',
-                  children: playerOpen
+                  children: [
+                    jsx(PlayCard, { ctx, game, hardwareOn, onPlay }),
+                    playerOpen
                     ? jsx(InlinePlayer, { delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
-                    : jsx(PlayCard, { game, onPlay, state: 'ready' })
+                    : null
+                  ]
                 })
               : null,
             plan.tail

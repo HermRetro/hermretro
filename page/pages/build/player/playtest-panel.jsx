@@ -1,5 +1,4 @@
 import { Codicon, host, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
-import { watchSize } from '#shared/ui/watch-size.js'
 import { usePlaytest } from './use-playtest.js'
 import { promptFor } from './feedback.js'
 import { Pin } from './pin-editor.jsx'
@@ -49,7 +48,7 @@ function CheckList({ items, choose }) {
 }
 
 export function PlaytestPanel(props) {
-  const { bridge, ready, build, report, note, onPin, open, setOpen, frameRef, enabled } = props
+  const { bridge, ready, build, report, onPin, open, setOpen, frameRef, enabled } = props
   const { answers, drafts, items, pending, update, send, sending } = usePlaytest(props)
   const [page, setPage] = useState('question')
   const [chosen, setChosen] = useState(null)
@@ -57,7 +56,6 @@ export function PlaytestPanel(props) {
   const originalIssue = useRef(null)
   const [capturing, setCapturing] = useState(false)
   const input = useRef(null)
-  const panel = useRef(null)
   const unanswered = pending.filter(entry => !drafts.get(entry.key)?.text.trim())
   const item = chosen ?? unanswered[0] ?? pending[0] ?? issue
   const general = item === issue
@@ -142,25 +140,12 @@ export function PlaytestPanel(props) {
     }
   }
 
-  useEffect(() => {
-    if (!open || !panel.current) return undefined
-    const element = panel.current
-    const player = element.closest('.cs-ip')
-    const transcript = element.closest('.cs-b-tx')
-    let previousHeight = player.offsetHeight
-    return watchSize(entries => {
-      const growth = player.offsetHeight - previousHeight
-      previousHeight = player.offsetHeight
-      // Only a growing game can push the replies down. On shrink, the transcript
-      // already keeps later turns in place. Check visibility before the growth.
-      if (!entries.some(entry => entry.target === element)) {
-        if (growth <= 0) return
-        const panelRect = element.getBoundingClientRect()
-        const viewport = transcript.getBoundingClientRect()
-        if (panelRect.top - growth >= viewport.bottom || panelRect.bottom - growth <= viewport.top) return
-      }
-      element.scrollIntoView?.({ block: 'nearest' })
-    }, element, player)
+  useLayoutEffect(() => {
+    if (open === 'issue') reportIssue()
+    if (open === 'checks') {
+      setPage('list')
+      setOpen(true)
+    }
   }, [open])
 
   const showingInput = general || draft.choice === 'Other' || draft.addNote || draft.image || editing
@@ -172,15 +157,7 @@ export function PlaytestPanel(props) {
     <Codicon name="note" size={14} /> Review ({count})
   </button> : null
 
-  if (!open) return <div className="cs-pt-footer">
-    <button type="button" className="cs-b-pm-btn" aria-label="Playtest" onClick={() => select(null)}>
-      <Codicon name="checklist" size={14} />Playtest{unanswered.length ? <span className="cs-pt-badge">{unanswered.length}</span> : null}
-    </button>
-    {note ? <span className="cs-pt-note" title={note}>{note}</span> : null}
-    <span className="cs-grow" />
-    {reviewButton}
-    <button type="button" className="cs-ip-btn" disabled={busy} onClick={reportIssue}><Codicon name="flag" size={14} />Report issue</button>
-  </div>
+  if (!open) return reviewButton
 
   const back = () => {
     if (unanswered.length) select(unanswered[0])
@@ -192,19 +169,21 @@ export function PlaytestPanel(props) {
     if (count === 1) select(answer.item ?? issue)
   }
 
-  return <fieldset ref={panel} className="cs-pt-panel" disabled={busy} aria-label="Playtest">
+  return <fieldset className="cs-pt-panel" disabled={busy} aria-label="Playtest">
     <div className="cs-pc-heading">
-      <Codicon name="checklist" size={15} />
-      <b>{review ? 'Review feedback' : list ? 'All checks' : general ? 'Report issue' : 'Playtest'}</b>
+      <b>{review ? 'Review feedback' : list ? 'All checks' : general ? 'Report issue' : 'Questions'}</b>
       {review && build ? <span className="cs-b-bn">Build #{build}</span> : null}
-      {!list && !review && index >= 0 ? <span className="cs-pt-progress">{index + 1} / {pending.length}</span> : null}
       <span className="cs-grow" />
+      {!list && !review && index >= 0 ? <span className="cs-pt-progress">{index + 1} / {pending.length}</span> : null}
       <button type="button" className="cs-ip-btn" aria-label="Back to free play" onClick={() => setOpen(false)}><Codicon name="chevron-right" size={14} /></button>
     </div>
     {review ? <Review answers={answers} edit={entry => select(entry, true)} remove={remove} send={submit} enabled={enabled} back={back} />
       : list ? <CheckList items={items} choose={entry => select(entry)} />
       : <>
         {!general ? <>
+          {index >= 0 ? <div className="cs-pt-meter" aria-hidden="true">
+            {pending.map((entry, i) => <i className={i === index || drafts.get(entry.key)?.text ? 'on' : ''} key={entry.key} />)}
+          </div> : null}
           <div className="cs-pt-question">{prompt.text}</div>
           <div className="cs-pt-options">
             {[...prompt.replies, 'Other'].map((label, i) =>
@@ -215,6 +194,17 @@ export function PlaytestPanel(props) {
             )}
           </div>
         </> : null}
+        <div className="cs-pt-row">
+          <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => void capture(true)}>
+            <Codicon name="location" size={14} />{draft.pin ? 'Edit pin' : 'Pinpoint'}
+          </button>
+          {!draft.image ? <button type="button" className="cs-ip-btn" disabled={!ready} aria-label="Attach frame" onClick={() => void capture(false)}>
+            <Codicon name="device-camera" size={14} />Attach frame
+          </button> : null}
+          {!showingInput && draft.choice ? <button type="button" className="cs-ip-btn" onClick={() => change({ addNote: true })}>
+            <Codicon name="note" size={14} />Add note
+          </button> : null}
+        </div>
         {showingInput ? <div className="cs-pt-entry">
           <Thumbnail answer={draft} />
           <textarea ref={input} aria-label="Playtest feedback" maxLength={1000} placeholder="What happened?" rows={2}
@@ -229,28 +219,17 @@ export function PlaytestPanel(props) {
               : <button type="button" className="cs-ip-btn" onClick={next}>Skip</button>}
           <span className="cs-grow" />
           {!general || draft.text.trim() ? <button type="button" className="cs-b-pm-btn go" disabled={!draft.text.trim()} onClick={next}>
-            {following || !draft.text.trim() ? 'Next' : 'Review'}
-          </button> : null}
-        </div>
-        <div className="cs-pt-row">
-          <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => void capture(true)}>
-            <Codicon name="location" size={14} />{draft.pin ? 'Edit pin' : 'Pinpoint'}
-          </button>
-          {!draft.image ? <button type="button" className="cs-ip-btn" disabled={!ready} aria-label="Attach frame" onClick={() => void capture(false)}>
-            <Codicon name="device-camera" size={14} />
-          </button> : null}
-          {!showingInput && draft.choice ? <button type="button" className="cs-ip-btn" onClick={() => change({ addNote: true })}>
-            <Codicon name="note" size={14} />Add note
+            {following || !draft.text.trim() ? 'Next' : 'Review'}<Codicon name="arrow-right" size={14} />
           </button> : null}
         </div>
       </>}
-    {!review && !general && !list ? <div className="cs-pt-row">
-      <button type="button" className="cs-b-link" onClick={() => setPage('list')}>All checks ({items.length})</button>
+    {!review && (!general || list) ? <div className="cs-pt-row cs-pt-bottom">
+      {!list ? <button type="button" className="cs-b-link" onClick={() => setPage('list')}>All checks ({items.length})</button> : null}
       {reviewButton}
+      <span className="cs-grow" />
+      <button type="button" className="cs-ip-btn cs-pt-issue" onClick={reportIssue}>
+        <Codicon name="flag" size={14} />Report issue
+      </button>
     </div> : null}
-    {list && reviewButton}
-    {!review && (!general || list) ? <button type="button" className="cs-ip-btn cs-pt-issue" onClick={reportIssue}>
-      <Codicon name="flag" size={14} />Report issue
-    </button> : null}
   </fieldset>
 }

@@ -58,25 +58,25 @@ await runScenarios([
       assert.match(ip().querySelector('.cs-pc').textContent, /FlyD-pad.*FlapA buttonZB buttonXPauseStartEnter/)
       await press('Game controls')
       const resize = async width => {
-        Object.defineProperty(ip(), 'clientWidth', { configurable: true, value: width })
+        dom.window.innerWidth = width
         await act(async () => { dom.window.dispatchEvent(new dom.window.Event('resize')) })
       }
-      Object.defineProperty(ip().closest('.cs-b-tx'), 'clientHeight', { configurable: true, value: 830 })
+      dom.window.innerHeight = 830
       await resize(880)
       await act(async () => { post({ cs: 'state', controls: { start: [' '] } }) })
       await act(async () => { post({ cs: 'keys', keys: ['Space'] }) })
-      check('game controls and the question flank the same player', () => {
-        const rows = [...ip().querySelectorAll('.cs-ip-body > .cs-pc .cs-pc-row')]
+      check('game controls sit under the game with questions beside it', () => {
+        const rows = [...ip().querySelectorAll('.cs-ip-game > .cs-pc .cs-pc-row')]
         assert.deepEqual(rows.map(row => row.querySelector('.cs-pc-name').textContent), ['Fly', 'Flap', 'Pause'])
         assert.equal(rows[2].textContent, 'PauseSpace')
         assert.equal(ip().querySelector('kbd.held')?.textContent, 'Space')
-        assert.ok(ip().querySelector('.cs-pc + .cs-ip-game + .cs-ip-feedback .cs-pt-panel'))
+        assert.ok(ip().querySelector('.cs-ip-game + .cs-ip-feedback .cs-pt-panel'))
         assert.equal(ip().querySelector('.cs-ip-fit').style.width, '480px')
       })
-      await press('Hide controls')
-      assert.ok(!ip().querySelector('.cs-pc'))
+      await press('Free play')
+      assert.ok(!ip().querySelector('.cs-pt-panel'))
+      await press('Play Test')
       assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Can you hear the wings?')
-      await press('Show controls')
       await resize(480)
       check('narrow Playtest wraps both panels below the same live frame', () => {
         assert.match(ip().querySelector('.narrow .cs-pc').textContent, /Fly.*FlapZPauseSpace/)
@@ -87,8 +87,8 @@ await runScenarios([
       await press('Skip')
       await press('Skip')
       await press('Skip')
-      assert.ok(ip().querySelector('.cs-pt-footer'))
-      await press('Playtest')
+      assert.ok(!ip().querySelector('.cs-pt-panel'))
+      await press('Play Test')
       assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Can you hear the wings?')
       await press('Too quiet')
       assert.ok(!ip().querySelector('textarea'))
@@ -120,6 +120,7 @@ await runScenarios([
       await press('Review')
       await press('Remove Landing')
       await press('Back to free play')
+      await press('More')
       await press('Report issue')
       await typeInto(ip().querySelector('textarea'), 'The bird is stuck')
       await press('Remove frame')
@@ -204,10 +205,12 @@ await runScenarios([
         assert.match(controls, /SteerLeft \/ Right.*Up \/ Down.*AccelerateA buttonU/)
         assert.doesNotMatch(controls, /Move|buttonZ/)
       })
+      await press('.cs-ip [aria-label="More"]')
       await click('Report issue', ip())
       await typeInto(ip().querySelector('textarea'), 'First draft')
       await press('[aria-label="Back to free play"]')
-      await press('[aria-label="Playtest"]')
+      await press('.cs-ip [aria-label="More"]')
+      await click('Report issue', ip())
       await typeInto(ip().querySelector('textarea'), 'Discard me')
       await click('Cancel', ip())
       await click('Review (1)', ip())
@@ -220,12 +223,15 @@ await runScenarios([
       check('Cancel after removing the last issue leaves it removed', () => {
         assert.doesNotMatch(ip().textContent, /Review/)
       })
+      await press('.cs-ip [aria-label="More"]')
       await click('Report issue', ip())
       assert.equal(ip().querySelector('textarea').value, '')
       await typeInto(ip().querySelector('textarea'), 'Engine cuts out')
       await press('.cs-pt-panel .go')
       await press('.cs-pt-panel .go')
       await settle(100)
+      if (!ip()) await press('.cs-b-pc-go')
+      await settle()
       check('a failed first submission has one retry owner', () => {
         assert.match(view.node.textContent, /Unavailable/)
         assert.doesNotMatch(view.node.textContent, /Try again/)

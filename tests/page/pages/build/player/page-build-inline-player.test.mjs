@@ -49,7 +49,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await settle()
   check('Play opens the real player right in the conversation', () => {
     assert.match(inlineFrame()?.getAttribute('src') ?? '', /tok\/fff666fff666\/index\.html/)
-    assert.ok(conversation.node.querySelector('.cs-b-turn .cs-ip') && !conversation.node.querySelector('.cs-b-bc .cs-ip'), 'it plays under the build line'); assert.ok(!framePlay())
+    assert.ok(conversation.node.querySelector('dialog.cs-ip[open]')); assert.ok(framePlay())
   })
   const playingFrame = inlineFrame()
   scenario.games = answered({ games: [{ ...frog, webExport: false, web: null, session: { storedId: 'st-old' } }] })
@@ -69,7 +69,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Press A to jump.' } }) })
   await settle()
-  check('a reply without a presentation brings the manually opened player back', () => assert.ok(inlineFrame()))
+  check('a reply leaves the popup closed', () => assert.ok(!inlineFrame()))
+  await act(async () => { framePlay().click() })
   scenario.games = answered({ games: [{ ...frog, webExport: false, web: null, session: { storedId: 'st-old' } }] })
   await conversation.rerender()
   assert.ok(inlineFrame(), 'the stale direct frame is still running')
@@ -85,7 +86,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   showConversation('st-old')
   await conversation.rerender()
-  assert.ok(inlineFrame(), 'a playable build can honor the remembered Play request')
+  assert.ok(!inlineFrame())
+  await act(async () => { framePlay().click() })
 
   const comet = frogPost({ id: 'aaa111aaa111', title: 'Comet Drift' })
   const frogPlayer = scenario.player
@@ -177,7 +179,9 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Snowing.' } }) })
   await settle()
-  check('when the queue finishes the newest build opens in its reply, with the agent\'s note; the older one is one line', () => {
+  assert.ok(!inlineFrame())
+  await act(async () => { framePlay().click() })
+  check('when the queue finishes the newest build can open in its reply, with the agent\'s note; the older one is one line', () => {
     assert.ok(inlineFrame()); assert.match(conversation.node.querySelector('.cs-ip').textContent, /Try the rain/)
     const turnsNow = [...conversation.node.querySelectorAll('.cs-b-turn')]
     assert.ok(turnsNow.at(-2).querySelector('.cs-ip'), turnsNow.map(node => node.textContent.slice(0, 60)).join(' | '))
@@ -194,6 +198,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Here it is.' } }) })
   await settle()
   await clock.fire()
+  assert.ok(!inlineFrame())
+  await act(async () => { framePlay().click() })
   assert.match(conversation.node.querySelector('.cs-ip')?.textContent ?? '', /Walk left to see the snow/)
   await closeGame()
   check('a presentation without a build keeps what the agent said to try beside the resting game', () => {
@@ -217,17 +223,17 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.equal(ip().querySelector('.cs-ip-screen').dataset.view, 'screen')
   })
   const initialFrame = ip().querySelector('iframe')
-  assert.ok(!controls.node.querySelector('.cs-b-next-steps'))
+  assert.ok(controls.node.querySelector('.cs-b-next-steps'))
   await click('Details', controls.node)
-  check('playing moves suggestions into Details without replacing the game', () => {
-    assert.deepEqual([...controls.node.querySelectorAll('.cs-b-bc-details .cs-b-next-steps button')].map(node => node.textContent), ['Flap while idle', 'Fly faster'])
+  check('playing leaves suggestions in the transcript without replacing the game', () => {
+    assert.deepEqual([...controls.node.querySelectorAll('.cs-b-next-steps button')].map(node => node.textContent), ['Flap while idle', 'Fly faster'])
     assert.ok(ip().querySelector('iframe') === initialFrame)
   })
   await click('Details', controls.node)
   check('free play has a compact toolbar, keyboard reference and one pending check', () => {
     for (const label of ['Close the game', 'More', 'Mute', 'Pause']) assert.ok(ip().querySelector(`.cs-ip-bar button[aria-label="${label}"]`), label)
     assert.ok(!ip().querySelector('.cs-ip-pop'))
-    assert.equal(ip().querySelector('.cs-pt-badge').textContent, '1')
+    assert.equal(ipPlay.textContent, 'Play Test')
     assert.ok(!ip().querySelector('.cs-pt-panel'))
     assert.match(ip().querySelector('.cs-pc').textContent, /A buttonZB buttonXStartEnterSelectP/)
   })
@@ -238,69 +244,28 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   assert.match(ip().querySelector('.cs-ip-pop').textContent, /AnnotateScreenshotAsk HermRetro/)
   assert.deepEqual([...ip().querySelectorAll('[role=menuitemradio]')].map(node => [node.textContent, node.getAttribute('aria-checked')]), [['Fit', 'true'], ['2×', 'false'], ['3×', 'false'], ['4×', 'false']])
   await act(async () => { ip().querySelector('[aria-label="More"]').click() })
-  let notifyPanel
-  globalThis.ResizeObserver = class {
-    constructor(callback) { this.callback = callback }
-    observe(node) { if (node.matches('.cs-pt-panel')) notifyPanel = this.callback }
-    disconnect() {}
-  }
-  await act(async () => { ip().querySelector('[aria-label="Playtest"]').click() })
-  delete globalThis.ResizeObserver
+  await click('Play Test', ip())
   check('Playtest opens on the untested item, with simple replies for an older report', () => {
     assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Sound')
     assert.deepEqual([...ip().querySelectorAll('.cs-b-sugg-chip')].map(node => node.textContent), ['Works', 'Something’s wrong', 'Other'])
   })
-  // jsdom has no layout. Supply the measured chat, toolbar and reply sizes, then resize the chat.
-  const transcript = ip().closest('.cs-b-tx')
   const fit = ip().querySelector('.cs-ip-fit')
   const resize = async (width, height) => {
-    Object.defineProperty(ip(), 'clientWidth', { configurable: true, value: width })
-    Object.defineProperty(transcript, 'clientHeight', { configurable: true, value: height })
+    dom.window.innerWidth = width
+    dom.window.innerHeight = height
     await act(async () => { dom.window.dispatchEvent(new dom.window.Event('resize')) })
   }
-  Object.defineProperty(ip(), 'offsetHeight', { configurable: true, value: 685 })
-  Object.defineProperty(ip().querySelector('.cs-ip-game'), 'offsetHeight', { configurable: true, value: 464 })
   await resize(1120, 920)
-  check('Playtest fits a 4× game beside the PC controls with room for replies', () => {
+  check('a 4× screen fits next to the questions with the keys below', () => {
     assert.equal(fit.style.width, '640px')
     assert.equal(fit.style.height, '576px')
-    assert.ok(ip().querySelector('.cs-ip-body .cs-pc'))
+    assert.ok(ip().querySelector('.cs-ip-game .cs-pc'))
   })
-  const reply = ip().parentElement
-  reply.getBoundingClientRect = () => ({ bottom: 82 })
-  await resize(1120, 920)
-  assert.equal(fit.style.height, '432px', 'two rows of suggestions below the game leave the toolbar visible')
-  delete reply.getBoundingClientRect
-  await resize(1120, 800)
-  assert.equal(fit.style.height, '432px', 'a shorter chat leaves room for the question')
+  await resize(1120, 760)
+  assert.equal(fit.style.height, '432px')
   await resize(896, 920)
-  assert.equal(fit.style.width, '480px', 'the controls still have their own space in a narrower chat')
-  check('only a growing game follows previously visible replies', () => {
-    const panel = ip().querySelector('.cs-pt-panel')
-    let scrolls = 0
-    panel.scrollIntoView = () => { scrolls++ }
-    transcript.getBoundingClientRect = () => ({ top: 0, bottom: 920 })
-    const grow = top => {
-      Object.defineProperty(ip(), 'offsetHeight', { configurable: true, value: 541 })
-      notifyPanel([{ target: panel }])
-      scrolls = 0
-      Object.defineProperty(ip(), 'offsetHeight', { configurable: true, value: 829 })
-      panel.getBoundingClientRect = () => ({ top: top + 288, bottom: top + 288 + 181 })
-      notifyPanel([{ target: ip() }])
-      return scrolls
-    }
-    assert.equal(grow(710), 1, 'the larger game pushed all replies below the composer')
-    assert.equal(grow(960), 0, 'the reader was already above the player')
-    assert.equal(grow(-420), 0, 'the reader was already below the player')
-    // Fit drops from 4× to 3×. The transcript has already kept the later turn in place.
-    Object.defineProperty(ip(), 'offsetHeight', { configurable: true, value: 685 })
-    panel.getBoundingClientRect = () => ({ top: -211, bottom: -30 })
-    notifyPanel([{ target: ip() }])
-    assert.equal(scrolls, 0, 'shrinking the game above a later turn preserves the reading position')
-    delete transcript.getBoundingClientRect
-    delete panel.getBoundingClientRect
-    delete panel.scrollIntoView
-  })
+  assert.equal(fit.style.width, '480px')
+  assert.equal(ip().querySelector('iframe'), initialFrame)
   await click('All checks (3)', ip())
   check('all checks remain accessible without checkboxes', () => {
     assert.deepEqual([...ip().querySelectorAll('.cs-pt-check')].map(node => node.textContent), ['Sound', 'Robin faces where it flies', 'Camera follows'])
@@ -331,7 +296,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await options('Next')
   check('Closed in Settings folds the panel', () => {
     assert.equal(scenario.storage.inlinePlayer.panel, false)
-    assert.ok(ip().querySelector('[aria-label="Playtest"]'))
+    assert.ok(ip().querySelector('.cs-ip-modes button[aria-pressed="false"]'))
   })
   scenario.optionSkins = answered({ ok: true, url: 'http://127.0.0.1:4567/tok/demo/index.html', skins: [...skins, { id: 'mine', name: 'Mine', swatch: '#123456' }], skin: 'hermes-midnight' })
   const finishShown = () => ip().querySelector('.cs-ip-bar button[aria-label="Chromatic finish"] .cs-ip-lbl')?.textContent

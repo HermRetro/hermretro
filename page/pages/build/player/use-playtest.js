@@ -1,4 +1,4 @@
-import { atom, host, useEffect, useMemo, useRef, useState, useValue } from '#sdk'
+import { atom, host, useEffect, useRef, useState, useValue } from '#sdk'
 import { saveCapture } from '#areas/player/index.js'
 import { checklist, withReport, withTick } from './checks.js'
 import { messageFor } from './feedback.js'
@@ -50,6 +50,11 @@ function remember(ctx, gameId, build, answers) {
   ctx.storage.set(KEY, Object.fromEntries([...others.slice(-(KEPT_GAMES - 1)), [gameId, saved]]))
 }
 
+export function playtestChecks(ctx, gameId, build, report) {
+  const items = checklist(report, build, build ? readAll(ctx)[gameId] : {})
+  return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
+}
+
 export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canUseBackend, frameRef }) {
   const [session] = useState(() => sessionFor(sessionKey))
   const { entries, sending } = useValue(session)
@@ -59,9 +64,7 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
     return () => { mounted.current = false }
   }, [])
   const answers = entries.map(([, value]) => value).filter(value => value.text.trim())
-  const saved = readAll(ctx)[game.id]
-  const items = useMemo(() => checklist(report, build, build ? saved : {}), [report, build, saved])
-  const pending = items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state))
+  const { items, pending } = playtestChecks(ctx, game.id, build, report)
   const update = (key, answer) => {
     const state = session.get()
     if (state.sending) return

@@ -8,60 +8,35 @@ import { CMD, SCREEN_H } from '#shared/player/protocol.js'
 import { AnnotateBar, AnnotatePanel } from './annotate-panel.js'
 import { sendMarks, useAnnotate } from './annotate.js'
 import { ControlBar } from './control-bar.js'
-import { playtestKey } from './use-playtest.js'
+import { playtestChecks, playtestKey } from './use-playtest.js'
 import { PlaytestPanel } from './playtest-panel.jsx'
 import { PinEditor } from './pin-editor.jsx'
 import { PcControls } from './pc-controls.jsx'
 import { askAboutMoment } from './report-flow.js'
 import { playerSize } from '#shared/player/scale.js'
 import { PlanView } from '#pages/build/plan/plan-view.js'
-import { watchSize } from '#shared/ui/watch-size.js'
 
-const PANEL_WIDTH = 300
-const ASIDE_WIDTH = 220
-const MIN_SIDE = 168
-const MAX_SIDE = 216
-const STAGE_PAD = 16
-const TRANSCRIPT_PADDING = 22 + 18 // .cs-b-col
-const BAR_HEIGHT = 40
-const HEIGHT_SHARE = 0.74
-
-function useRoom(ref, testing, view) {
-  const [room, setRoom] = useState({ width: 0, height: SCREEN_H, viewport: 0 })
-
+function usePopupSize(view, scale, panel, full) {
+  const measure = () => ({ width: window.innerWidth - 40, height: window.innerHeight - 40 })
+  const [room, setRoom] = useState(measure)
   useLayoutEffect(() => {
-    const element = ref.current
-    const reply = element?.parentElement
-    const transcript = element?.closest('.cs-b-tx')
-    const body = element?.querySelector('.cs-ip-game')
-    if (!reply || !transcript || !body) return undefined
+    const resize = () => setRoom(measure())
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
 
-    const measure = () => {
-      let height = Math.round(window.innerHeight * (testing ? 0.38 : HEIGHT_SHARE))
-      if (testing && view === 'screen') {
-        // Leave the toolbar, replies and transcript margins visible. Keep the compact size
-        // when a long feedback form would otherwise squeeze the game down to one step.
-        const outside = element.offsetHeight - body.offsetHeight
-        // The transcript follows the end of the reply, including any rows of suggestions.
-        const below = Math.max(0, reply.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom)
-        const available = transcript.clientHeight - below - outside - 2 * STAGE_PAD - BAR_HEIGHT - TRANSCRIPT_PADDING
-        const compact = Math.min(height, 2 * SCREEN_H)
-        height = Math.max(compact, Math.min(available, 4 * SCREEN_H))
-      }
-      setRoom({ width: element.clientWidth, height, viewport: transcript.clientHeight })
-    }
-    const stop = watchSize(measure, element, body, reply, transcript)
-
-    window.addEventListener('resize', measure)
-    measure()
-
-    return () => {
-      stop?.()
-      window.removeEventListener('resize', measure)
-    }
-  }, [testing, view])
-
-  return room
+  // Leave room for the toolbar, key strip and stage margins. Fit the screen
+  // independently of the length of the current question or list of checks.
+  const rail = panel ? Math.min(400, Math.max(300, Math.round(room.width * 0.32))) : 0
+  const narrow = panel && room.width < rail + 380
+  const width = room.width - (narrow ? 0 : rail)
+  const box = full ? { width: screen.width, height: screen.height } : {
+    width: Math.max(160, width - 48),
+    height: Math.max(SCREEN_H, room.height - 168 - (narrow ? 240 : 0))
+  }
+  const size = playerSize(view, scale, box)
+  const stage = Math.min(width, Math.max(560, size.width + 64))
+  return { size, narrow, rail, width: stage + (narrow ? 0 : rail) }
 }
 
 function useFullScreen(ref) {
@@ -84,7 +59,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const live = owner === surface
   const canOpenPlayer = useContext(PlayerRouteConfirmed)
 
-  // Opening it is the user's (or the agent's) explicit "play now": it takes the game from the Emulator
+  // Opening it is the user's explicit "play now": it takes the game from the Emulator
   // page, not from a tab beside the chat, which offers "Bring it here" instead.
   useEffect(() => {
     if (owner === null || owner === 'page') {
@@ -135,48 +110,43 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const bridge = usePlayerBridge({ ctx, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin })
   const annotate = useAnnotate(bridge)
   const { aside } = useContext(PlanView)
-  const hasChecks = Boolean(report?.checks?.length || report?.untested?.length || report?.tested?.length)
+  const { items, pending } = playtestChecks(ctx, game.id, build?.n, report)
+  const hasChecks = pending.length > 0
   const [panelOpen, setPanelOpen] = useState(() => !aside && prefs.panel && hasChecks)
-  const [keysOpen, setKeysOpen] = useState(true)
   const [sending, setSending] = useState(false)
   const testing = Boolean(player.data?.url && live && panelOpen && !pin && !annotate.active)
-  const room = useRoom(rootRef, testing, prefs.view)
   const full = useFullScreen(screenRef)
   const beside = Boolean(aside) && !annotate.active && !panelOpen
-  // Reserve both rails before choosing a whole-number scale. Keep the same frame
-  // mounted when the rails wrap below it or either one folds.
-  const rail = Math.max(MIN_SIDE, Math.min(MAX_SIDE, Math.floor(room.width * 0.2)))
-  const left = annotate.active ? 0 : beside ? ASIDE_WIDTH : keysOpen ? rail : 0
-  const right = annotate.active ? PANEL_WIDTH : testing ? rail : 0
-  const narrow = room.width < left + right + 320 + 2 * STAGE_PAD
+  const { size, narrow, rail, width } = usePopupSize(prefs.view, prefs.scale, testing || beside || annotate.active, full)
   const sessionKey = playtestKey(target, game.id, stored, build?.n, player.data?.buildId ?? player.data?.romSha256)
   const chosenPanel = useRef(prefs.panel)
 
   useEffect(() => {
     if (chosenPanel.current !== prefs.panel) {
       chosenPanel.current = prefs.panel
-      setPanelOpen(prefs.panel)
+      setPanelOpen(hasChecks && prefs.panel)
     }
-  }, [prefs.panel])
+  }, [hasChecks, prefs.panel])
 
   useEffect(() => setMark(null), [frameId, sessionKey])
 
-  // While annotating, Esc on the page ends it too (inside the frame the engine handles it).
+  // The native top layer escapes the scrolling, masked conversation and keeps
+  // keyboard focus inside the player. Cancel must wait for the battery save.
+  useLayoutEffect(() => {
+    const dialog = rootRef.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
   useEffect(() => {
-    if (!annotate.active) {
-      return undefined
-    }
+    rootRef.current?.querySelector('.cs-ip-game')?.focus({ preventScroll: true })
+  }, [frameId])
 
-    const escape = event => {
-      if (event.key === 'Escape' && !event.target?.closest?.('textarea, input')) {
-        annotate.cancel()
-      }
-    }
-
-    window.addEventListener('keydown', escape)
-
-    return () => window.removeEventListener('keydown', escape)
-  }, [annotate.active])
+  const cancel = event => {
+    event.preventDefault()
+    if (pin) setMark(null)
+    else if (annotate.active) annotate.cancel()
+    else onClose()
+  }
 
   // Each frame loads in the view chosen when it loads; later changes go through commands, so the game
   // keeps running.
@@ -216,18 +186,6 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     }
   }, [ready, prefs.view, finish])
 
-  const side = narrow ? 0 : left + right
-  const availableHeight = room.viewport - TRANSCRIPT_PADDING - 2 * STAGE_PAD - BAR_HEIGHT
-  const box = full
-    ? { width: screen.width, height: screen.height }
-    : { width: Math.max(160, room.width - side - 2 * STAGE_PAD), height: Math.max(SCREEN_H, room.height) }
-  const size = playerSize(prefs.view, prefs.scale, box)
-  useEffect(() => {
-    if (beside) {
-      rootRef.current?.scrollIntoView?.({ block: 'end' })
-    }
-  }, [beside, size.height])
-
   const actions = {
     onAsk: () => void askAboutMoment({ bridge, game, stored, canUseBackend }),
     onAnnotate: annotate.start,
@@ -249,15 +207,14 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     }
   }
 
-  const keys = keysOpen && !annotate.active ? jsx(PcControls, {
+  const keys = !annotate.active ? jsx(PcControls, {
     controls: game.card?.controls, bindings: bridge.frame.buttons, frameRef,
-    active: ready && !pin && !bridge.frame.paused, onHide: () => setKeysOpen(false)
+    active: ready && !pin && !bridge.frame.paused
   }, frameKey) : null
-  const controls = beside ? jsxs('div', { className: 'cs-ip-aside', children: [keys, aside] }) : keys
 
   const feedback = player.data?.url && jsx(PlaytestPanel, {
     bridge, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
-    game, note, onSend, open: panelOpen, ready, report, sessionKey, setOpen: setPanelOpen,
+    game, onSend, open: panelOpen, ready, report, sessionKey, setOpen: setPanelOpen,
     onPin: capture => setMark({ ...capture, frame: frameId })
   }, sessionKey)
 
@@ -265,10 +222,15 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     ? jsx(AnnotateBar, { busy: sending, count: annotate.marks.length, onCancel: annotate.cancel, onDone: () => void done(), title: game.title })
     : jsx(ControlBar, {
         ...actions,
+        game,
+        note,
+        modes: live && hasChecks && !pin,
+        panelOpen,
+        setPanelOpen,
+        hasList: items.length > 0,
         fits: size.fits,
         finish,
         frame: bridge.frame,
-        onShowKeys: keysOpen ? null : () => setKeysOpen(true),
         onClose,
         onFull: () => void screenRef.current?.requestFullscreen?.()?.catch?.(() => {}),
         onMore: id => (id === 'restart' ? bridge.press('restart') : bridge.press('record-video')),
@@ -300,24 +262,21 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
       })
     : jsx(PlayerAway, { onBring: () => claimLive(surface), where: 'Playing beside the chat' })
 
-  return jsxs('div', {
+  return jsxs('dialog', {
+    onCancel: cancel,
+    style: { width: `${width}px`, '--cs-ip-rail': `${rail}px` },
     'aria-label': `Play ${game.title}`,
     className: `cs-ip${narrow ? ' narrow' : ''}${testing ? ' testing' : ''}`,
     ref: rootRef,
     children: [
-      annotate.active ? bar : null,
+      pin ? null : bar,
       jsxs('div', {
         className: 'cs-ip-body',
-        style: {
-          '--cs-ip-rail': `${rail}px`,
-          '--cs-ip-height': `${size.height}px`,
-          '--cs-ip-below': `${Math.max(180, availableHeight - size.height)}px`
-        },
         children: [
-          controls,
-          jsxs('div', { className: 'cs-ip-game', children: [stage, pin || annotate.active ? null : bar] }),
+          jsxs('div', { className: 'cs-ip-game', tabIndex: -1, children: [stage, keys] }),
+          beside ? jsx('div', { className: 'cs-ip-aside', children: aside }) : null,
           annotate.active ? jsx(AnnotatePanel, { annotate, layout: narrow ? 'tabs' : 'side' }) : null,
-          jsx('div', { className: 'cs-ip-feedback', hidden: Boolean(pin || annotate.active || !live || !feedback), children: feedback })
+          jsx('div', { className: 'cs-ip-feedback', hidden: Boolean(pin || annotate.active || !live), children: feedback })
         ]
       })
     ]

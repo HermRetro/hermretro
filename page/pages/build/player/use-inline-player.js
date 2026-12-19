@@ -18,6 +18,11 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
   useEffect(() => { void capture() }, [capture, fromHistory])
 
   useEffect(() => {
+    // Starting a turn dismisses the popup. A presentation refreshes the launch card
+    // but only a click can take the live game from another surface.
+    if (chat?.busy && state.get().openFor === gameId) {
+      state.set({ ...state.get(), openFor: null })
+    }
     if (!gameId || chat?.busy || chat?.opening) {
       return
     }
@@ -29,7 +34,7 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
       ? typeof selectedAt === 'number' && event.t > selectedAt
       : !fromHistory && selectedAt !== undefined
     if (current.since === since && unseen && (newConversation || afterSelection)) {
-      state.set({ ...current, openFor: gameId, seen: presentations })
+      state.set({ ...current, seen: presentations })
       // The shelf can still describe the project before its first build or before a revision.
       onLibraryChanged()
     }
