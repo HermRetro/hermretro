@@ -381,6 +381,60 @@ await (async () => {
     assert.deepEqual(stream(['reasoning.available', { text: 'late' }]).items, [], 'outside a turn it is nothing')
   })
 
+  test('resuming a compacted turn shows only the conversation and keeps the original tool result', () => {
+    const request = 'What does [CONTEXT COMPACTION — REFERENCE ONLY] mean?'
+    const summary = '[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below.'
+    const rows = [
+      { role: 'user', row_id: 1, content: request },
+      { role: 'assistant', row_id: 2, tool_calls: [{ id: 'a', name: 'read_file', args: { path: 'map.c' } }] },
+      { role: 'user', row_id: 3, content: summary },
+      { role: 'tool', row_id: 4, tool_call_id: 'a', timestamp: 4, content: '{"ok":true}' },
+      { role: 'assistant', row_id: 5, content: summary },
+      { role: 'assistant', row_id: 6, content: 'Done.' }
+    ]
+    const display = [
+      { role: 'user', row_id: 1, text: request },
+      { role: 'tool', name: 'read_file', tool_call_id: 'a' },
+      { role: 'assistant', row_id: 6, text: 'Done.' }
+    ]
+    const items = historyItems(rows, false, display)
+
+    assert.deepEqual(shape(items), [['user', request], ['read_file'], ['assistant', 'Done.'], ['end', 'complete']])
+    assert.deepEqual(items[1].tools[0].resultCall, { id: 'a', timestamp: 4 })
+    assert.deepEqual(shape(historyItems(rows.slice(0, 3), true, display.slice(0, 1))), [['user', request], ['read_file']])
+  })
+
+  test('a request stored alongside a summary shows only its own words, even in a formerly hidden wrapper', () => {
+    const row = { role: 'user', row_id: 7, content: 'Summary and the current request' }
+    const display = [{ role: 'user', row_id: 7, text: 'Approved' }]
+
+    for (const message of [row, { ...row, display_kind: 'hidden' }]) {
+      assert.deepEqual(shape(historyItems([message], false, display)), [['user', 'Approved']])
+    }
+    assert.deepEqual(historyItems([row], false, []), [])
+    assert.deepEqual(historyItems([{ role: 'assistant', row_id: 8, display_kind: 'hidden', tool_calls: [{ name: 'read_file' }] }], false, []), [])
+    assert.deepEqual(shape(historyItems([row])), [['user', row.content]])
+    assert.deepEqual(shape(historyItems([{ role: 'user', content: 'Unnumbered' }], false, [])), [['user', 'Unnumbered']])
+  })
+
+  test('a projected caption keeps the user’s words without the image data Hermes inlines for full chat', () => {
+    const url = 'data:image/png;base64,b2xkIGJ5dGVz'
+    const caption = 'Keep the original sprite.'
+    const display = [{ role: 'user', row_id: 7, text: caption + '\n' + url }]
+
+    for (const image of [{ type: 'image_url', image_url: { url } }, { type: 'input_image', image_url: url }]) {
+      const content = [{ type: 'text', text: 'Summary and caption' }, image]
+
+      assert.deepEqual(shape(historyItems([{ role: 'user', row_id: 7, content }], false, display)), [['user', caption]])
+    }
+    const typed = 'The data I pasted is\n' + url + '\n@image:/tmp/sprite.png'
+    const content = [{ type: 'text', text: typed }, { type: 'image_url', image_url: { url } }]
+
+    for (const text of [typed, typed + '\n' + url]) {
+      assert.deepEqual(shape(historyItems([{ role: 'user', row_id: 7, content }], false, [{ row_id: 7, text }])), [['user', typed]])
+    }
+  })
+
   test('a stored assistant row’s reasoning comes back as a thought before its words and its steps', () => {
     const items = historyItems([
       { role: 'user', text: 'make a bird', timestamp: 100 },
