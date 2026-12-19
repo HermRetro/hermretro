@@ -32,8 +32,8 @@ CREATORS = {
 OTHER = {"gbdk": "gbstudio", "gbstudio": "gbdk"}
 SWITCH = {"gbdk": True, "gbstudio": False}
 REFUSAL = {
-    "gbdk": ("MADE_IN_C", "fix the C rather than start a GB Studio project"),
-    "gbstudio": ("CUSTOM_GAMES_OFF", "Custom games is off for this game, so it is made in GB Studio"),
+    "gbdk": ("MADE_IN_C", "Full Custom uses standalone C with GBDK"),
+    "gbstudio": ("CUSTOM_GAMES_OFF", "Use a local engine plugin for custom C scenes"),
 }
 EDITS = {"gbdk": ("graphics_to_c", {"sourcePath": "assets/title.png"}), "gbstudio": ("settings_update", {})}
 

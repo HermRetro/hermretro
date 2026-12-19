@@ -17,13 +17,14 @@ from .lane import WRITE_PATH_KEYS, Denied, Lane, canonical_descriptor, confirmed
 OTHER_KIND = {
     "gbstudio": (
         "CUSTOM_GAMES_OFF",
-        "Custom games is off for this game, so it is made in GB Studio: create its project with "
-        'chromatic_project_create_blank or chromatic_project_create, template "starter". Nothing was changed.',
+        "Standard uses GB Studio. Create the project with "
+        'chromatic_project_create_blank or chromatic_project_create, template "starter". '
+        "Use a local engine plugin for custom C scenes. Nothing was changed.",
     ),
     "gbdk": (
         "MADE_IN_C",
-        'This game is made in C: create its project with chromatic_project_create, template "c". When C hits a wall, '
-        "fix the C rather than start a GB Studio project. Nothing was changed.",
+        'Full Custom uses standalone C with GBDK. Create the project with chromatic_project_create, template "c". '
+        "Keep the game in C if a build fails. Nothing was changed.",
     ),
 }
 

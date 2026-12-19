@@ -14,11 +14,16 @@ metadata:
 Use for `.gbsproj` projects. For `gbdk.json` use [C development](../c-game-development/SKILL.md).
 Follow the active approval stage and keep the selected project.
 
+In Standard, preserve the requested mechanics. Prefer native scenes and events where they fit.
+Use a [local extension](references/extensions-and-build.md) for gaps. For precise timing, motion or
+rendering beyond built-in scenes, implement a [custom C scene](references/custom-scene-types.md)
+under `plugins/` in this project. Playtest that mechanic in the ROM. Engine ejection requires authorization.
+
 - For an approved new game use `chromatic_project_create {"name":"Lantern","template":"starter","select":true}`
   or `chromatic_project_create_blank`. Inspect the project with `chromatic_project_inspect {}`.
 - For edits, use `chromatic_project_inventory` to find unknown IDs. Inspect just the resource you
   need, then use its editor. For instance, pair `chromatic_script_inspect` with `chromatic_script_edit`.
-- Read and edit project resources only with the chromatic tools. Use current revisions. Inspect again on conflict.
+- Read and edit `.gbsproj` and `.gbsres` only with the chromatic tools. Use current revisions. Inspect again on conflict.
   Never write under `build/`. Keep PNG sources in `art/` and import art and audio with `chromatic_asset_import`.
 - See [authoring and common errors](references/authoring.md), the [tool map](references/tool-map.md),
   [scenes](references/tools/scenes.md), [events](references/event-cookbook.md) and [genre guides](references/authoring-index.md).
