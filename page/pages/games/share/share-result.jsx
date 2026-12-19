@@ -13,13 +13,15 @@ function SubmissionResult({ ctx, game, result, record, onEdit }) {
 export function ShareResult({ ctx, result, close, game, onEdit, transfer }) {
   const record = result.settled || result
   return <div className="cs-share-result">
-    {!transfer && <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Published' : 'Exported'}</h3>}
+    {!transfer && <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Uploaded' : 'Exported'}</h3>}
+    {record.visibility && <strong>{record.visibility === 'private' ? 'Private repository' : 'Public repository'}</strong>}
     <code>{record.path || record.repo} · v{record.version}</code>
     {result.submission ? <SubmissionResult {...{ ctx, game, result, record, onEdit }} /> : null}
     <div className="cs-share-actions">
       {record.url ? <ExternalLink ctx={ctx} href={record.url}>Open on GitHub</ExternalLink> :
         <Button variant="outline" onClick={() => void revealOrCopy(ctx, record.path, 'Export path copied.')}>Show in folder</Button>}
       {record.url ? <Button variant="outline" onClick={() => void ctx.os.writeClipboard(record.url)}>Copy link</Button> : null}
+      {record.url && record.visibility === 'public' && !result.submission && <Button variant="outline" onClick={onEdit}>Continue to Publish</Button>}
       <Button onClick={close}>Done</Button>
     </div>
   </div>

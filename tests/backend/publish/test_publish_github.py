@@ -114,6 +114,20 @@ class Identity(PublishBase):
             publish_git.remote_refs("https://github.com/example/project.git", account)
         self.assertTrue(all(call["args"][-1] == "user" for call in self.gh_calls()))
 
+    def test_private_creation_checks_the_returned_visibility(self):
+        account = publish_github.identity()
+        created = {"databaseId": 77, "nameWithOwner": REPO, "visibility": "PRIVATE", "owner": {"id": account.node_id}}
+        response = {"data": {"createRepository": {"repository": created}}}
+        with (
+            mock.patch.object(publish_github, "_viewer", return_value=account),
+            mock.patch.object(publish_github, "_api", return_value=(200, {}, response)) as api,
+        ):
+            self.assertEqual(publish_github.create(account, REPO, private=True), 77)
+            self.assertEqual(api.call_args.kwargs["body"]["variables"]["input"]["visibility"], "PRIVATE")
+            created["visibility"] = "PUBLIC"
+            with self.assertRaises(publish_github.GitHubError):
+                publish_github.create(account, REPO, private=True)
+
     def test_creation_binds_owner_in_the_mutation(self):
         account = publish_github.identity()
         created = {"databaseId": 77, "nameWithOwner": REPO, "visibility": "PUBLIC", "owner": {"id": account.node_id}}

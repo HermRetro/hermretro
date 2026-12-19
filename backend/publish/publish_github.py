@@ -173,11 +173,13 @@ def repository(account: Identity, repo: str, *, expected_id=None) -> dict:
         "canPush": permissions.get("push") is True,
         "owner": login,
         "ownerType": kind,
+        "private": data.get("private") is True and data.get("visibility", "private") == "private",
         "public": data.get("private") is False and data.get("visibility", "public") == "public",
     }
 
 
-def create(account: Identity, repo: str) -> int:
+def create(account: Identity, repo: str, *, private=False) -> int:
+    visibility = "PRIVATE" if private else "PUBLIC"
     if not valid_repo(repo) or repo.split("/")[0].lower() != account.login.lower():
         raise GitHubError("OTHER_ACCOUNT", "Choose your own repository.")
     if not isinstance(account.node_id, str) or not account.node_id:
@@ -187,7 +189,7 @@ def create(account: Identity, repo: str) -> int:
         "query": """mutation($input: CreateRepositoryInput!) {
           createRepository(input: $input) { repository { databaseId nameWithOwner visibility owner { id } } }
         }""",
-        "variables": {"input": {"ownerId": account.node_id, "name": repo.split("/")[1], "visibility": "PUBLIC"}},
+        "variables": {"input": {"ownerId": account.node_id, "name": repo.split("/")[1], "visibility": visibility}},
     }
     status, _, data = _api(checked_cli(account), "graphql", account.managed, method="POST", body=body)
     try:
@@ -197,7 +199,7 @@ def create(account: Identity, repo: str) -> int:
             and not data.get("errors")
             and _positive(created["databaseId"])
             and created["owner"]["id"] == account.node_id
-            and created["visibility"] == "PUBLIC"
+            and created["visibility"] == visibility
             and created["nameWithOwner"].lower() == repo.lower()
         ):
             return created["databaseId"]

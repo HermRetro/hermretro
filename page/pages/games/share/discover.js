@@ -37,7 +37,7 @@ function useGallery(game, account, commit, verify) {
   return { gallery, loading: !!commit && !gallery, retry }
 }
 
-export function useListing(game, report, submission, invalidate, available, reviewed) {
+export function useListing(game, report, submission, invalidate, available, reviewed, resume) {
   const hosting = useFlag('discover_hosting')
   const [selected, setSelected] = useState(false)
   const account = report?.github?.login
@@ -46,16 +46,16 @@ export function useListing(game, report, submission, invalidate, available, revi
   const card = report?.card || game.card
   const restore = enabled && report.hasGallery
   const { gallery, loading, retry } = useGallery(game.id, account, restore ? commit : null, submission.verify)
-  const previous = gallery?.listing || (submission.commit && submission.commit !== commit ? null : submission.listing)
+  const previous = gallery?.listing || submission.live || (submission.commit && submission.commit !== commit ? null : submission.listing)
   const [reading, setReading] = useState(false)
-  const [fields, setFields] = useState({})
+  const [fields, setFields] = useState(() => resume?.fields || {})
   const [check, setCheck] = useState(null)
   const build = game.rom?.sha256
   const local = check?.build === build ? check?.answer : null
   const [revision, setRevision] = useState(0)
 
   // Export temporarily has no GitHub report. Keep edits only for the same publication.
-  const owner = useRef(null)
+  const owner = useRef(resume?.owner || null)
   useLayoutEffect(() => {
     if (!account) return
     if (owner.current?.account !== account || owner.current.commit !== commit) {
@@ -93,7 +93,8 @@ export function useListing(game, report, submission, invalidate, available, revi
     if (available && !hosting && (fields.mirror || reviewed?.mirror)) edit({ mirror: false })
   }, [available, hosting, fields.mirror, reviewed?.mirror])
 
-  function toggle(next) {
+  function toggle(next, reset = false) {
+    if (reset) setFields({})
     setSelected(next)
     setCheck(null)
     edit({ rights: false, mirror: false })
@@ -123,7 +124,7 @@ export function useListing(game, report, submission, invalidate, available, revi
     listing.screenshots.length && listing.screenshots.length <= 3 && listing.rights
 
   return {
-    enabled, hosting, toggle, reading, setReading, edit, captured, local, recheck, listing, ready,
+    draft: { fields: { ...fields, rights: false, mirror: false }, owner: owner.current }, enabled, hosting, toggle, reading, setReading, edit, captured, local, recheck, listing, ready,
     loading, galleryError: !fields.screenshots && gallery?.error, retry
   }
 }
@@ -179,7 +180,7 @@ export function useSubmission(game, account, published, initial) {
     if (!background) setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
       : { ...old, busy: action, error: null, backoff: 0 })
-    const reply = await verify(action, { account, ...params })
+    const reply = await verify(action, { account, ...(action === 'discoverStatus' ? { includeLive: true } : {}), ...params })
     if (current !== sequence.current) return
     if (!reply || reply.code === 'REPO_RENAMED') {
       if (!background) setState(old => ({ ...old, busy: null }))
