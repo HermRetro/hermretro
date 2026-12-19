@@ -222,6 +222,10 @@ class PlanStatesTest(unittest.TestCase):
         self.assertNotIn("chromatic_project_create", tools)
         self.assertNotIn("chromatic_plan_review", tools)
 
+    def test_saved_brief_in_context_does_not_repeat_project_creation(self):
+        calls = self.calls('Approved: brief={"summary":"The pond"}. Approved: style (Dusk).')
+        self.assertEqual([call["args"].get("stage") for call in calls], ["art"])
+
     def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
         self.assertEqual(self.covers("Approved: presentation (Ripples, The letter)."), ["plan-cover-letter.png"])
         self.assertEqual(self.covers("Approved: presentation (Ripples, The leap)."), ["plan-cover-leap.png"])

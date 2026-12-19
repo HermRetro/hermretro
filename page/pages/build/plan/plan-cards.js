@@ -109,7 +109,7 @@ function Picture({ stage, option }) {
   if (!option.image) return jsx('span', { children: 'Preview unavailable' })
   return stage === 'cover'
     ? jsx(CartridgeButton, { disabled: true, image: { cover: option.image, thumb: option.image }, label: option.name, title: option.name })
-    : jsx('img', { alt: option.name, src: option.image })
+    : jsx('img', { alt: option.name, src: option.image, style: stage === 'levels' ? undefined : { aspectRatio: '160 / 144', objectFit: 'contain' } })
 }
 
 export function OptionsCard({ stage, options, pick, onPick, inline }) {
@@ -265,12 +265,27 @@ export function StageCard({ plan, game, pick, onPick, notes, since }) {
     : null
 }
 
-export function PlanTail({ children }) {
+export function PlanTail({ children, follow }) {
   const tail = useRef(null)
 
   useEffect(() => {
-    tail.current?.scrollIntoView?.({ block: 'end' })
-  }, [])
+    const card = tail.current
+    const chat = card?.closest('.cs-b-tx')
+    if (!follow || !chat || typeof ResizeObserver !== 'function') {
+      card?.scrollIntoView?.({ block: 'end' })
+      return undefined
+    }
+    // Follow a new card as pictures and project assets arrive, until the reader scrolls away.
+    let height = card.offsetHeight
+    chat.scrollTop = chat.scrollHeight
+    const observer = new ResizeObserver(() => {
+      const previousBottom = card.getBoundingClientRect().top + height
+      height = card.offsetHeight
+      if (previousBottom <= chat.getBoundingClientRect().bottom + 2) chat.scrollTop = chat.scrollHeight
+    })
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [follow])
 
   return jsx('div', { className: 'cs-b-pm-tail', ref: tail, children })
 }

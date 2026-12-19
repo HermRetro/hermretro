@@ -218,15 +218,20 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   const side = narrow ? 0 : left + right
   const availableHeight = room.viewport - TRANSCRIPT_PADDING - 2 * STAGE_PAD - BAR_HEIGHT
+  // Leave room for feedback and approval alongside the first playable review.
+  const height = guided && !testing ? Math.min(room.height, availableHeight - 136) : room.height
   const box = full
     ? { width: screen.width, height: screen.height }
-    : { width: Math.max(160, room.width - side - 2 * STAGE_PAD), height: Math.max(SCREEN_H, room.height) }
+    : { width: Math.max(160, room.width - side - 2 * STAGE_PAD), height: Math.max(SCREEN_H, height) }
   const size = playerSize(prefs.view, prefs.scale, box)
   useEffect(() => {
-    if (beside) {
+    if (guided && !testing && ready) {
+      const chat = rootRef.current?.closest('.cs-b-tx')
+      if (chat) chat.scrollTop = chat.scrollHeight
+    } else if (beside && !guided) {
       rootRef.current?.scrollIntoView?.({ block: 'end' })
     }
-  }, [beside, size.height])
+  }, [beside, guided, ready, testing, size.height])
 
   const actions = {
     onAsk: () => void askAboutMoment({ bridge, game, stored, canUseBackend }),
@@ -302,7 +307,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   return jsxs('div', {
     'aria-label': `Play ${game.title}`,
-    className: `cs-ip${narrow ? ' narrow' : ''}${testing ? ' testing' : ''}`,
+    className: `cs-ip${guided ? ' cs-gd-player' : ''}${narrow ? ' narrow' : ''}${testing ? ' testing' : ''}`,
     ref: rootRef,
     children: [
       annotate.active ? bar : null,

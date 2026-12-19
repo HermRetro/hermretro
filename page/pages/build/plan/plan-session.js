@@ -217,6 +217,6 @@ export function usePlanSession({
       onDecisions: guided && reviewing && plan.approved.length ? () => setDecisions(!decisions) : null
     }),
     quiet: !work,
-    view: { aside, guided: guided && reviewing && shown === 'level', tail: tail ? jsx(PlanTail, { children: tail }, revision) : null }
+    view: { aside, guided: guided && reviewing && shown === 'level', tail: tail ? jsx(PlanTail, { children: tail, follow: guided }, plan.delivered ? revision + ':ready' : revision) : null }
   }
 }

@@ -7,13 +7,13 @@ import { AssetPopup } from '#pages/build/viewer/asset-popup.js'
 import { OpenAsset } from '#pages/build/viewer/stage.js'
 import { canPlayInBuild } from '#pages/build/player/play-card.js'
 
-export function Card({ label, title, children, actions }) {
+export function Card({ label, title, children, actions, compact = false }) {
   return (
-    <section className="cs-gd-review">
-      <header>
+    <section aria-label={compact ? title : undefined} className={'cs-gd-review' + (compact ? ' cs-gd-playing' : '')}>
+      {!compact && <header>
         <div className="cs-gd-meta">{label}</div>
         <h2>{title}</h2>
-      </header>
+      </header>}
       {children}
       {actions && <footer className="cs-b-pm-review">{actions}</footer>}
     </section>
@@ -172,7 +172,7 @@ export function GuidedReview({
   const art = stage === 'art'
   const level = stage === 'level'
   const card = plan.cards[stage]
-  const sounds = Object.keys(card.sounds ?? {})
+  const sounds = Object.keys(soundNames).filter(kind => card.sounds?.[kind]?.length)
   const choices = presentation ? ['title', 'cover'] : stage === 'style' ? ['style'] : []
   const pick = presentation ? picks : (picks.style ?? null)
   const ready = choices.every(k => picks[k] != null) && sounds.every(k => audio[k] != null)
@@ -297,6 +297,7 @@ export function GuidedReview({
   return (
     <Card
       label={label}
+      compact={level && playing}
       title={title}
       actions={
         noted ? (

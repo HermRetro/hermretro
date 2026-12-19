@@ -428,7 +428,7 @@
       ]
     },
     {
-      "match": "Approved: brief",
+      "match": "Approved: brief.",
       "steps": [
         "setup-project",
         {
