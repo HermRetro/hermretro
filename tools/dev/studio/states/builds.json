@@ -5,7 +5,7 @@
   "steps": [
     "say Make the robot brighter. --timeout 900",
     "say Add calm background music. --timeout 900",
-    "wait A brighter robot",
+    "wait Here it is.",
     "wait Ask HermRetro to fix it"
   ],
   "scripts": [

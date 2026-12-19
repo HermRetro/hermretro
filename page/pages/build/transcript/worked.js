@@ -131,6 +131,8 @@ export function Worked({ parts, live, compacting = false, startedAt, endedAt, st
       trace.inert = !shown
     }
   }, [shown])
+  const reported = !live && parts.report && status === 'complete'
+  const compact = reported && !shown
   const count = parts.steps.length
   const freshFrom = live ? Date.now() - 4_000 : null
   const icon = live
@@ -176,12 +178,12 @@ export function Worked({ parts, live, compacting = false, startedAt, endedAt, st
             children: [
               jsx('span', { className: `cs-b-ico ${status ?? ''}`, children: icon }),
               headline ? jsx('b', { children: headline }) : null,
-              stepCount ? jsx('span', { children: stepCount }) : null,
-              live ? jsx('span', { className: 'cs-b-dur', children: jsx(Elapsed, { since: startedAt }) }) : took ? jsx('span', { className: 'cs-b-dur', children: took }) : null,
+              compact ? jsx('span', { children: 'Activity' }) : stepCount ? jsx('span', { children: stepCount }) : null,
+              live ? jsx('span', { className: 'cs-b-dur', children: jsx(Elapsed, { since: startedAt }) }) : took && !compact ? jsx('span', { className: 'cs-b-dur', children: took }) : null,
               jsx(Codicon, { name: shown ? 'chevron-down' : 'chevron-right', size: 12 })
             ]
           }),
-          made.length && !shown
+          made.length && (reported ? shown : !shown)
             ? jsxs('button', {
                 'aria-label': `See the ${made.length === 1 ? 'picture' : `${made.length} pictures`} this made`,
                 className: 'cs-b-wk-assets',

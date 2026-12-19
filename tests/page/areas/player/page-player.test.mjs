@@ -594,14 +594,14 @@ await runScenarios([
         ])
       })
       inlinePosts.length = 0
-      const screenshot = inline.closest('.cs-ip').querySelector('button[aria-label^="Screenshot"]')
+      const more = inline.closest('.cs-ip').querySelector('button[aria-label="More"]')
       await act(async () => {
-        screenshot.focus()
-        screenshot.dispatchEvent(keyboard('keydown', 'ArrowUp'))
-        screenshot.dispatchEvent(keyboard('keyup', 'ArrowUp'))
+        more.focus()
+        more.dispatchEvent(keyboard('keydown', 'ArrowUp'))
+        more.dispatchEvent(keyboard('keyup', 'ArrowUp'))
       })
       check('game keys still reach the frame with focus on a gated player button', () => {
-        assert.ok(dom.window.document.activeElement === screenshot)
+        assert.ok(dom.window.document.activeElement === more)
         assert.deepEqual(inlinePosts.map(message => [message.type, message.key, message.down]), [
           ['key', 'ArrowUp', true], ['key', 'ArrowUp', false]
         ])

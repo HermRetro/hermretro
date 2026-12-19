@@ -193,21 +193,20 @@ export function PlaytestPanel(props) {
   }
 
   return <fieldset ref={panel} className="cs-pt-panel" disabled={busy} aria-label="Playtest">
-    <div className="cs-b-pm-review">
+    <div className="cs-pc-heading">
+      <Codicon name="checklist" size={15} />
       <b>{review ? 'Review feedback' : list ? 'All checks' : general ? 'Report issue' : 'Playtest'}</b>
       {review && build ? <span className="cs-b-bn">Build #{build}</span> : null}
-      {!list && !review && index >= 0 ? <span className="cs-pt-progress">{index + 1} of {pending.length}</span> : null}
+      {!list && !review && index >= 0 ? <span className="cs-pt-progress">{index + 1} / {pending.length}</span> : null}
       <span className="cs-grow" />
-      {!review && !list && items.length ? <button type="button" className="cs-b-link" onClick={() => setPage('list')}>All checks ({items.length})</button> : null}
-      {review ? null : reviewButton}
-      <button type="button" className="cs-ip-btn" aria-label="Back to free play" onClick={() => setOpen(false)}><Codicon name="chevron-down" size={14} /></button>
+      <button type="button" className="cs-ip-btn" aria-label="Back to free play" onClick={() => setOpen(false)}><Codicon name="chevron-right" size={14} /></button>
     </div>
     {review ? <Review answers={answers} edit={entry => select(entry, true)} remove={remove} send={submit} enabled={enabled} back={back} />
       : list ? <CheckList items={items} choose={entry => select(entry)} />
       : <>
         {!general ? <>
           <div className="cs-pt-question">{prompt.text}</div>
-          <div className="cs-pt-row">
+          <div className="cs-pt-options">
             {[...prompt.replies, 'Other'].map((label, i) =>
               <button key={label} type="button" className="cs-b-sugg-chip" aria-pressed={draft.choice === label}
                 onClick={() => change({ choice: label, outcome: label === 'Other' ? null : i === 0 ? 'works' : 'issue' })}>
@@ -225,6 +224,15 @@ export function PlaytestPanel(props) {
           </button> : null}
         </div> : null}
         <div className="cs-pt-row">
+          {general ? <button type="button" className="cs-ip-btn" onClick={cancelIssue}>Cancel</button>
+            : draft.text ? <button type="button" className="cs-ip-btn" onClick={() => update(item.key, null)}>Clear</button>
+              : <button type="button" className="cs-ip-btn" onClick={next}>Skip</button>}
+          <span className="cs-grow" />
+          {!general || draft.text.trim() ? <button type="button" className="cs-b-pm-btn go" disabled={!draft.text.trim()} onClick={next}>
+            {following || !draft.text.trim() ? 'Next' : 'Review'}
+          </button> : null}
+        </div>
+        <div className="cs-pt-row">
           <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => void capture(true)}>
             <Codicon name="location" size={14} />{draft.pin ? 'Edit pin' : 'Pinpoint'}
           </button>
@@ -234,14 +242,15 @@ export function PlaytestPanel(props) {
           {!showingInput && draft.choice ? <button type="button" className="cs-ip-btn" onClick={() => change({ addNote: true })}>
             <Codicon name="note" size={14} />Add note
           </button> : null}
-          <span className="cs-grow" />
-          {general ? <button type="button" className="cs-ip-btn" onClick={cancelIssue}>Cancel</button>
-            : draft.text ? <button type="button" className="cs-ip-btn" onClick={() => update(item.key, null)}>Clear</button>
-              : <button type="button" className="cs-ip-btn" onClick={next}>Skip</button>}
-          {draft.text.trim() ? <button type="button" className="cs-b-pm-btn go" onClick={next}>
-            {following ? 'Save & next' : 'Review'}<Codicon name="arrow-right" size={14} />
-          </button> : null}
         </div>
       </>}
+    {!review && !general && !list ? <div className="cs-pt-row">
+      <button type="button" className="cs-b-link" onClick={() => setPage('list')}>All checks ({items.length})</button>
+      {reviewButton}
+    </div> : null}
+    {list && reviewButton}
+    {!review && (!general || list) ? <button type="button" className="cs-ip-btn cs-pt-issue" onClick={reportIssue}>
+      <Codicon name="flag" size={14} />Report issue
+    </button> : null}
   </fieldset>
 }
