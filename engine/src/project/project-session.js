@@ -69,7 +69,9 @@ export class ProjectSession {
     if (root === undefined) {
       throw new GameStudioProjectError(
         "PROJECT_SELECTION_REQUIRED",
-        "No project or workspace is authorized. For a native game project, call project_select with its absolute .gbsproj path. For a standalone ROM or C source, configure GB_STUDIO_WORKSPACE_ROOT to its containing workspace before starting this server. session_status shows the current authorization.",
+        "No project or workspace is authorized. Check session_status (chromatic_session_status in Hermes). " +
+          "For a source project, call project_select (chromatic_project_select in Hermes) with the absolute path to the current game's .gbsproj (Standard) or gbdk.json (Full Custom). " +
+          "The host supplies the workspace for standalone files and ROM-only installs. Do not select a ROM as a project or change workspace settings.",
       );
     }
     const canonical = canonicalDirectory(root, "The operation root");
