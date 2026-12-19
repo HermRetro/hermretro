@@ -11,7 +11,7 @@ metadata:
 
 # Plan a game together
 
-Use the selected engine and current mode. Never create a project to answer a question.
+Keep the selected engine. Never create projects for questions.
 Use hermretro:game-design for mechanics and progression in either mode.
 Before proposing scope, identify mechanics that need custom code. Preserve the requested gameplay
 and plan within the selected engine.
@@ -34,7 +34,7 @@ Only after brief approval or in an unattended run, follow [planning documents](r
 After approvals or Skip the rest, maintain `chromatic_plan_progress`, finish the entire brief and use
 hermretro:game-delivery.
 
-- **Build It**. Agree a short list in chat without looking up build tools. Save it after approval to `docs/game/FIRST-BUILD.md`.
+- **Build It**. Agree a short list without looking up build tools. After approval create the project first. Save `<projectRoot>/docs/game/FIRST-BUILD.md` using its absolute path.
   Skip staged reviews and the full planning documents.
 - **Existing games**. Keep existing checks current. For a proposed change, wait for approval before implementing it.
 - **Unattended**. Only when explicitly instructed that nobody will answer, decide the design, mark the brief

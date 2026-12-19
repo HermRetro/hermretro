@@ -43,7 +43,7 @@ schemas needed next. For sibling references use their skill name and a path insi
 4. Keep sources in `art/` mirroring `assets/`. Analyze before `chromatic_asset_import`.
    Keep helpers in `scratch/`.
    Follow [studio conventions](studio.md) for starter cleanup, files and previews.
-   Never edit `build/`. If a tool cannot express a change, explain the gap.
+   Never edit `build/`. When events fall short use a [local extension](extensions-and-build.md). Report any remaining blocker.
 
 ## Refusals any writing tool can give
 

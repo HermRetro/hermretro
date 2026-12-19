@@ -103,7 +103,7 @@ export function registerBuildTools(server, context) {
     {
       title: "Build an actual Game Boy ROM",
       description:
-        "Compile a GB Studio or GBDK project into a ROM. For standalone C give only sourcePath. GBDK builds all .c and .s under src/ with assets/ includes and writes symbols beside the ROM. Bank, RAM or stack overlap fails without replacing outputs. Check diagnostics and warnings. GB Studio builds capture source debug artifacts. Pass outputPath to rom_inspect or emulator_run.",
+        "Compile a GB Studio or GBDK project into a ROM. For a selected project including gbdk.json omit sourcePath. Use sourcePath only for a single C file. GBDK builds all .c and .s under src/ with assets/ includes and writes symbols beside the ROM. Bank, RAM or stack overlap fails without replacing outputs. Check diagnostics and warnings. GB Studio builds capture source debug artifacts. Pass outputPath to rom_inspect or emulator_run.",
       inputSchema: z
         .object({
           projectPath: boundedPath
@@ -114,12 +114,12 @@ export function registerBuildTools(server, context) {
           sourcePath: boundedPath
             .optional()
             .describe(
-              "Standalone .c source inside the authorized workspace; incompatible with projectPath and debug artifact capture.",
+              "Standalone .c source for a single-file experiment inside the authorized workspace. Incompatible with projectPath and debug artifact capture.",
             ),
           outputPath: boundedPath
             .optional()
             .describe(
-              "Optional .gb or .gbc output, relative to the selected project for project builds (a .gbc for a C game, build/game.gbc by default) or to the authorized workspace for standalone C.",
+              "Optional .gb or .gbc output, relative to the selected project for project builds (a .gbc for a C game, build/game.gbc by default) or to the authorized workspace for a single C file.",
             ),
           colorMode: z
             .enum(["dmg", "gbc", "gbc-only"])
@@ -156,7 +156,7 @@ export function registerBuildTools(server, context) {
     {
       title: "Inspect a real cartridge ROM",
       description:
-        "Inspect a ROM's header, size and SHA-256 before testing or hardware use. Standalone .gb or .gbc files must be in an authorized workspace (GB_STUDIO_WORKSPACE_ROOT). Read its exact size and SHA-256, cartridge header, title, color support, mapper, ROM/RAM capacities, Nintendo logo, checksums, and validation status. Use the returned path, sizeBytes, and sha256 to bind Chromatic play or flash to this exact ROM.",
+        "Inspect a ROM's header, size and SHA-256 before testing or hardware use. Use the authorized game folder for .gb or .gbc files. Read its exact size and SHA-256, cartridge header, title, color support, mapper, ROM/RAM capacities, Nintendo logo, checksums, and validation status. Use the returned path, sizeBytes, and sha256 to bind Chromatic play or flash to this exact ROM.",
       inputSchema: z
         .object({
           romPath: boundedPath.describe(

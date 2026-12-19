@@ -134,9 +134,19 @@ class OneWorkflow(unittest.TestCase):
         later = self.context("pending", {"name": "Robin"}, first=False)
         self.assertIn("Create nothing until the user approves", later)
         for context in (first, later):
-            self.assertIn("docs/game/FIRST-BUILD.md", context)
+            self.assertLess(
+                context.index("create the project first"), context.index("<projectRoot>/docs/game/FIRST-BUILD.md")
+            )
             self.assertIn("check every item", context)
             self.assertNotIn("chromatic_plan_", context)
+
+    def test_planning_consults_design_without_starting_authoring(self):
+        for kind in workflow.KIND_RULES:
+            note = workflow.context("pending", {"plan": True, "kind": kind, "stages": {"approved": []}}, "p")
+            self.assertIn("hermretro:game-design", note)
+            self.assertIn("hermretro:game-planning", note)
+            self.assertNotIn("chromatic_project_create", note)
+            self.assertNotIn("Use only hermretro:game-planning", note)
 
     def test_a_planned_game_builds_its_whole_brief(self):
         self.assertIn("finish the whole brief", workflow.PLAN_BUILD)

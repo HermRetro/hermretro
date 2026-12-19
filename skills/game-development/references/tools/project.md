@@ -45,13 +45,13 @@ Selects the project to inspect and edit. Selection authorizes only that project'
 
 - **Use it:** rarely in hermretro: a game's conversation already has its game selected, and a project you create
   with `select: true` is selected for you. Close an active emulator first. `projectPath`: the absolute path of the
-  `.gbsproj` file or the project folder.
+  `.gbsproj` file (Standard), `gbdk.json` (Full Custom) or the unambiguous project folder.
 - **Refusals:** `GAME_CHAT_ONLY`: that project is a hermretro game with its own conversation; tell the user to open
   it on the hermretro Build page and continue there. `ONE_GAME_PER_CONVERSATION`: this conversation belongs to
   another game. `NEW_GAME_ONLY`: a New Game conversation opens no existing project; create the new one.
   `EMULATOR_ACTIVE`: close the emulator with `chromatic_emulator_close`, then select. `PROJECT_BUSY`: a write or
   build is still running; let it finish. `PROJECT_NOT_FOUND`, `AMBIGUOUS_PROJECT` (several `.gbsproj` files in the
-  folder): give the exact `.gbsproj` path.
+  folder): give the exact project file for the selected kind.
 - **Example:** `chromatic_project_select {"projectPath": "/absolute/path/to/games/Tabby Meadow/project.gbsproj"}`
 - **More:** [select an existing project](../project-selection.md#select-an-existing-project),
   [one project per chat](../project-selection.md#one-project-per-chat).

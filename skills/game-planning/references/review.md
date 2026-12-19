@@ -22,6 +22,9 @@ only ([their cards](../../game-development/references/tools/handing-over.md)).
    and sound, Left out. `by` is `user` for what they said, `agent` for what
    you decided and `open` for what is still undecided.
 
+For a large game group related levels in up to 12 brief details and up to 12 progress tasks.
+Keep every level and win condition in the approved scope and the project's backlog.
+
 Before showing the brief, check how the selected engine can deliver the controls, timing and visuals.
 In Standard, identify where GB Studio events suffice and where a local plugin or custom C scene is needed.
 In Full Custom, plan the game loop and mechanics in C with GBDK. Keep this assessment internal.
@@ -44,7 +47,7 @@ your turn with no build report.
 | `title` | The title screen built three ways with the approved art, each captured from the running game | `options`: the captures |
 | `cover` | Three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours, distinct from the title and existing assets | `options`: the covers. Set the approved one with `chromatic_game_info` |
 | `level` | The first level, complete: final art, controls, hazards, its way out. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `tuning`: the numbers that set its feel (speed, clock, counts), each `{name, value}` |
-| `levels` | A layout of every other level, rendered with `chromatic_graphics_preview_scene` for GB Studio. For C capture the running level or draw its map as a PNG | `options`: one picture per level; an empty list when the game has one level |
+| `levels` | A layout of every other level, rendered with `chromatic_graphics_preview_scene` for GB Studio. For C capture the running level or draw its map as a PNG | `options`: one map per remaining level, up to 12 images. For more levels group maps into labelled sheets covering every level. Use an empty list for a single level |
 
 Each option is `{name, note, image}`: `note` one line on what sets it apart,
 `image` a PNG of up to 512 KB that is a file in the project or the frame file
@@ -55,11 +58,10 @@ a tool result's `images` listed (a leading `MEDIA:` is accepted).
   approval arrives as their message, "Approved: style (Dusk).", naming the
   stage and the option picked. Carry on with what they picked. "Skip the rest" approves every remaining stage at
   once: build the game without further reviews.
-- **A message without an approval withdraws the review.** Make what it asks
-  and show the stage again, even when it only asked a question. A note left on assets in the `art` stage arrives as such a
+- **A message without an approval withdraws the review.** Answer questions without editing. Make only requested changes and show the stage again. A note left on assets in the `art` stage arrives as such a
   message, naming the assets.
 - **While the user has not answered**, your questions or a shown stage, the
-  tools that change the game refuse (the file tools too), and the build report refuses until every
+  tools that change the game refuse (including file writes and terminal commands), and the build report refuses until every
   stage is approved. Never work around a refusal with another tool or by
   writing project files yourself.
 

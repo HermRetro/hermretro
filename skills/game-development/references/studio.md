@@ -18,7 +18,7 @@
   script file in the game's own `scratch/` folder, made after the project and named for its job
   (`scratch/door-collision.py`): another conversation of the same game uses the same folder. `scratch/` stays on
   this machine and out of builds, publishes and build history.
-- The terminal refuses `python -c`, a heredoc into an interpreter and `rm -r`: write a script file and run it, and
+- Never use `python -c`, heredocs and recursive `rm`. The studio checks common literal commands. Write a script file and run it, and
   delete files one by one. To learn whether a module such as Pillow is there, run a script file that imports it.
 - Pass absolute paths to `write_file` and `patch`; inside a file kept in the game, refer to the game's other files
   by paths relative to it.
