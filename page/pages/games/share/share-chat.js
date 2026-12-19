@@ -8,16 +8,23 @@ const handoff = atom(null)
 
 function clean(value) {
   return String(value ?? '').replace(/[\r\n\t]/g, ' ')
-    .replace(/(?:\/home\/|\/Users\/|[A-Z]:\\Users\\)[^\s]+/gi, '[local path]')
-    .replace(/(?:gh[pousr]_|github_pat_|sk-)[\w-]+/gi, '[redacted]')
+    .replace(/(?:[a-z]:)?[\\/]*\b(?:home|users)[\\/]+[^\s]+/gi, '[local path]')
+    .replace(/(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-|AKIA|ASIA|AIza)[\w.-]+/gi, '[redacted]')
+    .replace(/(?:password|passwd|passphrase|secret|token|credential|private_key|api[_-]?key)["']?\s*[:=]\s*\S+/gi, '[redacted]')
+}
+
+// A normalized README target can repeat text that the privacy scan flagged elsewhere.
+function description(item) {
+  if (item.code === 'SECRET') return 'Possible secret. Remove from shared files without revealing its value.'
+  if (item.code === 'README_LINK') return 'Fix the README link to a file missing from the package.'
+  return clean(item.message)
 }
 
 function section(title, rows) {
   if (!rows.length) return ''
   return '\n\n' + title + '\n' + rows.map(item => {
     const location = [item.path, item.line && 'Line ' + item.line].filter(Boolean).map(clean).join(' · ')
-    const message = item.code === 'SECRET' ? 'Possible secret. Remove from shared files without revealing its value.' : clean(item.message)
-    return '• ' + [clean(item.code || item.name), location, message].filter(Boolean).join(' — ')
+    return '• ' + [clean(item.code || item.name), location, description(item)].filter(Boolean).join(' — ')
   }).join('\n')
 }
 

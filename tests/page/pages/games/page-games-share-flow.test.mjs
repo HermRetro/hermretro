@@ -14,7 +14,7 @@ async function open(h, busy = false) {
   const calls = []
   const report = { ok: false, manifest: [{ path: 'README.md', size: 123 }], version: '1.0.0',
     blocking: [{ code: 'SECRET', path: 'README.md', line: 12, message: 'Secret value is sensitive-example' }],
-    warnings: [{ code: 'README_LINK', path: 'README.md', line: 23, message: 'Missing art/race.png' }],
+    warnings: [{ code: 'README_LINK', path: 'README.md', line: 23, message: 'Missing home/secret-owner/private.png' }],
     github: { signedIn: true, id: 2, login: 'ada' }, licenses: ['MIT'], licence: 'MIT',
     repo: { name: 'ada/comet', state: 'missing', visibility: 'public' }, card: game.card }
   scenario.byMethod['session.resume'] = () => ({ session_id: 'runtime-comet', running: busy, messages: [] })
@@ -22,11 +22,13 @@ async function open(h, busy = false) {
   scenario.byMethod['plugin.hermretro.game_share_setup'] = () => ({ ok: true, git: true, gh: true, accounts: ['ada'] })
   scenario.byMethod['plugin.hermretro.game_share'] = params => {
     calls.push(params)
+    if (params.repo === 'ada/bad repo') return { code: 'INVALID_ARGUMENTS', error: 'Invalid repository name' }
+    if (params.action === 'discoverCheck') return { ok: true, checks: [], screenshots: [] }
     if (params.action === 'changeVisibility') {
       report.repo.visibility = params.visibility
       return { ok: true }
     }
-    if (params.action === 'discoverStatus') return { ok: true, status: 'live', live: { title: 'Drift', version: '0.9.0', commit: 'old' } }
+    if (params.action === 'discoverStatus') return report.submission || { ok: true, status: 'live', live: { title: 'Drift', version: '0.9.0', commit: 'old' } }
     return { ...report }
   }
   await mount(page)
@@ -52,6 +54,7 @@ await runScenarios([
       await press('GitHub')
       assert.equal(calls.at(-1).repo, 'ada/comet-race')
       await h.typeInto(panel().querySelector('[aria-label="Release notes"]'), 'New lap')
+      report.warnings.push({ code: 'LINK', path: 'home/private-user/test', message: 'Missing xoxb-example-value' })
       await press('Review upload')
       assert.match(panel().textContent, /Upload blocked/)
       await h.act(async () => panel().querySelector('[data-tone=warning] summary').click())
@@ -61,8 +64,8 @@ await runScenarios([
         assert.equal(messages.length, 1)
         assert.equal(messages[0].session_id, 'runtime-comet')
         assert.match(messages[0].text, /SECRET.*README.md.*Line 12/)
-        assert.match(messages[0].text, /README_LINK.*Line 23.*art\/race.png/)
-        assert.doesNotMatch(messages[0].text, /sensitive-example/)
+        assert.match(messages[0].text, /README_LINK.*Line 23.*README link/)
+        assert.doesNotMatch(messages[0].text, /sensitive-example|secret-owner|private-user|example-value/)
       })
       Object.assign(report, { ok: true, review: 'ready', warnings: [], blocking: [] })
       await press('Return to checks', doc.querySelector('.cs-b-head'))
@@ -71,6 +74,95 @@ await runScenarios([
       await press('Back')
       assert.equal(panel().querySelector('[aria-label="Release notes"]').value, 'New lap')
       assert.equal(calls.some(item => item.action === 'confirm'), false)
+    }
+  },
+  {
+    name: 'share-invalid-draft',
+    body: async h => {
+      const { panel, press, calls } = await open(h)
+      await press('GitHub')
+      await press('I Accept')
+      const field = label => panel().querySelector('[aria-label="' + label + '"]')
+      await h.typeInto(field('Release notes'), 'A lap')
+      await h.typeInto(field('Repository'), 'bad repo')
+      await press('Export')
+      await press('GitHub')
+      h.check('an invalid repository stays editable after a tab change', () => {
+        assert.match(panel().textContent, /Invalid repository name/)
+        assert.equal(field('Repository').value, 'bad repo')
+        assert.equal(field('Release notes').value, 'A lap')
+      })
+      await h.typeInto(field('Repository'), 'ok')
+      await press('Review upload')
+      assert.equal(calls.at(-1).repo, 'ada/ok')
+    }
+  },
+  {
+    name: 'share-older-gateway',
+    body: async h => {
+      const { report, panel, press, calls } = await open(h)
+      Object.assign(report, { published: { version: '1.0.0', repo: 'ada/comet', source: true, commit: 'abc' },
+        repo: { name: 'ada/comet', state: 'occupied' }, blocking: [], warnings: [], version: '1.0.1' })
+      await press('GitHub')
+      await press('I Accept')
+      await press('Prepare update')
+      await h.typeInto(panel().querySelector('[aria-label="Release notes"]'), 'A lap')
+      report.review = 'old'
+      await press('Review upload')
+      h.check('an older server cannot show a local badge or confirm an upload without visibility', () => {
+        assert.match(panel().textContent, /Visibility unknown.*Update the studio/)
+        assert.doesNotMatch(panel().textContent, /This computer|Upload v1\.0\.1/)
+        assert.equal(calls.some(call => call.action === 'confirm'), false)
+      })
+    }
+  },
+  {
+    name: 'share-preserve-zip',
+    body: async h => {
+      const { report, panel, calls, press, doc, messages } = await open(h)
+      await press('ZIP')
+      await h.typeInto(panel().querySelector('input[aria-label="Destination"]'), '/games')
+      await h.typeInto(panel().querySelector('[aria-label="File name"]'), 'comet-src')
+      report.warnings = [{ code: 'ROM_OMITTED', message: 'No ROM' }]
+      await press('Review export')
+      await press('Fix in Chat')
+      await h.until('fix delivered', () => messages.length)
+      await press('Return to checks', doc.querySelector('.cs-b-head'))
+      await press('Back')
+      h.check('a restored ZIP export keeps its destination and name while the ROM is missing', () => {
+        assert.equal(calls.at(-1).format, 'zip')
+        assert.match(panel().textContent, /\/games\/comet-src\.zip/)
+      })
+    }
+  },
+  {
+    name: 'share-publish-recheck',
+    body: async h => {
+      const { report, panel, calls, messages, press } = await open(h)
+      Object.assign(report, { published: { version: '1.0.0', repo: 'ada/comet', source: true, commit: 'abc' },
+        repo: { name: 'ada/comet', state: 'occupied', visibility: 'public' }, warnings: [],
+        blocking: [{ code: 'NO_README', message: 'Missing README' }],
+        submission: { ok: true, status: 'failed', feedback: 'Cover image failed verification.' } })
+      await press('Publish')
+      await press('I Accept')
+      await press('Edit listing')
+      await press('1 error · 1 warning')
+      assert.match(panel().textContent, /Missing README/)
+      report.blocking = [{ code: 'NO_CHANGES', message: 'Nothing changed' }]
+      await press('Recheck')
+      h.check('rechecking refreshes the package and listing and drops preliminary no-change blockers', () => {
+        assert.equal(calls.filter(item => item.action === 'discoverCheck').length, 2)
+        assert.equal(calls.filter(item => item.action === 'review' && item.kind === 'publish').length, 2)
+        assert.doesNotMatch(panel().textContent, /Missing README|Nothing changed/)
+        assert.match(panel().textContent, /Cover image failed verification/)
+      })
+      await press('Fix in Chat')
+      await h.until('fix delivered', () => messages.length)
+      h.check('Discover feedback alone is actionable from the editor', () => {
+        assert.match(messages[0].text, /Cover image failed verification/)
+        assert.doesNotMatch(messages[0].text, /NO_README|NO_CHANGES/)
+        assert.equal(calls.some(call => ['discoverSubmit','confirm'].includes(call.action)), false)
+      })
     }
   },
   {

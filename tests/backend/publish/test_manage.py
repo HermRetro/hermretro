@@ -81,6 +81,28 @@ class Management(PublishBase):
             self.assertTrue(self.rpc(params)["ok"])
             patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "private"})
 
+    def test_making_public_rechecks_default_branch_and_remote_commit(self):
+        self.github_repo(private=True)
+        self.confirm(self.review(visibility="private"))
+        params = {
+            **self.params,
+            "action": "changeVisibility",
+            "visibility": "public",
+            "repoId": 77,
+            "accountId": ACCOUNT["id"],
+            "commit": release.published(self.root)["commit"],
+        }
+        with mock.patch.object(
+            publish_github, "request", return_value=({"id": 77, "visibility": "public"}, None)
+        ) as patch:
+            self.github_repo(private=True, branch="other")
+            self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
+            self.github_repo(private=True)
+            self.assertTrue(self.rpc(params)["ok"])
+            self.push_from_elsewhere()
+            self.assertEqual(self.rpc(params)["code"], "REMOTE_MOVED")
+            patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "public"})
+
     def test_card_save_is_local_and_checks_for_concurrent_edits(self):
         self.github_repo()
         self.publish()

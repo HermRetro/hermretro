@@ -44,6 +44,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const [checks, showChecks] = useState(!!resume)
   const [accepted, setAccepted] = useState(resume?.accepted || {})
   const [resumeListing] = useState(resume?.listing)
+  const initialExport = useRef(!resume)
 
   const jobs = useJobs(ctx, 'share', [game])
   const started = useStarted(ctx)
@@ -85,7 +86,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const editor = useListing(game, report, submission, () => invalidate(true), discoverOn, reviewed, resumeListing)
   const listing = available && editor.enabled ? editor.listing : null
   useEffect(() => {
-    if (available && !editor.enabled && ['listing', 'shots'].includes(screen)) editor.toggle(true)
+    if (available && !editor.enabled && ['listing', 'shots'].includes(screen)) {
+      editor.toggle(true)
+      if (checks) showChecks(true)
+    }
   }, [available, screen])
 
   useEffect(() => {
@@ -108,7 +112,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     }
   }, [request, job, started, installing])
 
-  async function review(final) {
+  async function review(final, recheckListing = false) {
     if (final && publish && !listing) return
     const current = ++seq.current
     setPending('review')
@@ -124,8 +128,8 @@ function SharePanel({ ctx, game, close, opener, resume }) {
           return
         }
       }
-      const discover = final && listing ? { ...listing, title: listing.title.trim(), description: listing.description.trim() } : null
-      const answer = await callStudioOnly(RPC_GAME_SHARE, {
+      const discover = (final || recheckListing) && listing ? { ...listing, title: listing.title.trim(), description: listing.description.trim() } : null
+      const params = {
         id: game.id, kind: rpcKind, action: 'review', mode: draft.mode,
         ...(!github ? { name: draft.name, destination: draft.destination, format: draft.format } : {
           account: draft.account || account || undefined, bump: draft.bump,
@@ -133,8 +137,17 @@ function SharePanel({ ctx, game, close, opener, resume }) {
           ...(draft.repo !== undefined && !record ? { repo: (draft.account || account) + '/' + draft.repo } : {}),
           license: draft.license, copyright: draft.copyright, changes: draft.changes, ...(discover ? { discover, publishedCommit: record.commit } : {})
         })
-      }, discover ? 120_000 : undefined)
+      }
+      let answer = await callStudioOnly(RPC_GAME_SHARE, params, discover ? 120_000 : undefined)
       if (current !== seq.current) return
+      if (github && !final && !report && answer?.code === 'INVALID_ARGUMENTS') {
+        // Reload the form's defaults independently of the editable draft.
+        const { id, kind, action, mode, account, visibility } = params
+        setError(answer.error)
+        answer = await callStudioOnly(RPC_GAME_SHARE, { id, kind, action, mode, account, visibility })
+        if (current !== seq.current) return
+        showChecks(false)
+      }
       if (!answer || answer.error) {
         setError(answer?.error || 'Could not review the game.')
         setReport(old => old && { ...old, review: null })
@@ -143,14 +156,19 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       // A failed snapshot returns a null path before checking the ROM. Keep the last known result.
       const omitted = answer.warnings?.some(item => item.code === 'ROM_OMITTED')
       const unfit = answer.blocking?.some(item => ['NO_ROM', 'ROM_OLD', 'ROM_UNFIT', 'ROM_SHA_STALE'].includes(item.code))
-      if (draft.visibility === 'private' && github && !answer.published && answer.review && answer.repo?.visibility !== 'private') {
-        setReport(old => old && { ...old, review: null })
-        throw new Error('GitHub did not confirm private visibility. Check the studio version.')
+      if (github && answer.review && (!['public','private'].includes(answer.repo?.visibility) ||
+          (params.visibility !== 'current' && params.visibility !== answer.repo.visibility))) {
+        setReport({ ...answer, review: null, visibilityUnconfirmed: true })
+        setConfirmed(false)
+        showChecks(false)
+        setError('GitHub did not confirm visibility. Update the studio and check again.')
+        return
       }
       if (answer.rom) setHasRom(true)
       else if (omitted || unfit) setHasRom(false)
       // A fast shelf read may not know which files are current. Only adjust the initial export.
-      if (!github && !revision && !final && draft.mode === 'source') {
+      if (!github && initialExport.current && !final && draft.mode === 'source') {
+        initialExport.current = false
         const noSource = answer.blocking?.some(item => item.code === 'NO_SOURCE')
         if (noSource || (draft.format === 'zip' && omitted)) {
           setDraft(noSource ? { mode: 'game', format: 'zip' } : { mode: 'source', format: 'folder' })
@@ -166,7 +184,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
         refresh()
         return
       }
-      setReport(answer)
+      setReport({ ...answer, listingChecked: !!discover })
       if (final && (!github || account && answer.github?.signedIn)) showChecks(!checks || !answer.review)
       setReviewed(final && answer.review ? discover : null)
       setConfirmed(Boolean(final && answer.review && (!editor.enabled || discover)))
@@ -195,11 +213,12 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     setPending(current => current === 'review' ? null : current)
     setError('')
     setConfirmed(false)
-    setReport(old => old && { ...old, review: null, ...(!keepFiles && { blocking: [], warnings: [], manifest: null, removed: [] }) })
+    setReport(old => old && { ...old, review: null, listingChecked: false, ...(!keepFiles && { blocking: [], warnings: [], manifest: null, removed: [] }) })
   }
 
   function change(key, value) {
     if (pending === 'save') return
+    initialExport.current = false
     if (key === 'account') {
       editor.toggle(false)
       setReport(null)
@@ -221,6 +240,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   function tab(next) {
     if (next === kind || pending === 'save') return
+    initialExport.current = false
     seq.current += 1
     setPending(null)
     setError('')
@@ -308,7 +328,11 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   function fix(findings, name) {
     close()
-    requestFix(ctx, game, { kind, draft: { ...draft, account: account || draft.account }, screen, accepted, listing: editor.draft }, findings, name)
+    const state = result ? {
+      kind: 'discover', screen: 'home', accepted,
+      draft: { account: result.account, mode: result.mode || draft.mode, format: draft.format }
+    } : { kind, draft: { ...draft, account: account || draft.account }, screen, accepted, listing: editor.draft }
+    requestFix(ctx, game, state, findings, name)
   }
 
   function edit(next) {
@@ -325,7 +349,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   const publishing = waiting || pending === 'confirm'
   const transfer = !installing && (publishing || (result && !result.settled))
-  const outcome = result && <ShareResult transfer={transfer} onEdit={editPublished} ctx={ctx} result={result} close={close} game={game.id} />
+  const outcome = result && <ShareResult transfer={transfer} onEdit={editPublished} ctx={ctx} result={result} close={close} game={game} fix={fix} />
   function back() {
     setConfirmed(false)
     showChecks(false)

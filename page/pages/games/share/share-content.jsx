@@ -29,11 +29,8 @@ export function ShareContent({ ctx, game, report, pending, error, confirmed, fix
   const needsSetup = github && setup && (!setup.gh || !setup.git || needsSignIn)
   const accounts = [...new Set([account, ...(setup?.accounts || [])].filter(Boolean))]
   const blocking = (report?.blocking || []).filter(item => !(needsSetup && setupProblem(item)) &&
-    !(item.code === 'NO_CHANGES' && !checks && (publish || screen === 'home')))
-  if (publish && !listing && submission.status === 'failed') {
-    blocking.push({ name: 'Discover verification', message: submission.feedback || 'Check the submission on GitHub.' })
-  }
-  const findings = issues({ ...report, blocking }, listing && editor.local)
+    !(item.code === 'NO_CHANGES' && (publish ? !report.listingChecked : !checks && screen === 'home')))
+  const findings = issues({ ...report, blocking }, listing && editor.local, publish && submission, !!listing)
   const fixButton = findings.count && canFix(game) ? <FixButton fix={() => fix(findings, name)} primary={!!findings.errors.length && checks} disabled={busy} /> : null
   const files = <FileReview report={report} findings={findings} checks={() => showChecks(true)} />
   const problems = <>{blocking.map((item, i) => <div key={i} role="alert">{item.message}</div>)}{files}</>
@@ -47,18 +44,19 @@ export function ShareContent({ ctx, game, report, pending, error, confirmed, fix
     browse={ctx.os?.pickOpenPath ? browse : null} sourceLabel={hasRom ? 'Game + Source' : 'Source only'} />
 
   const checking = pending === 'review'
-  const fail = error && <div role="alert">{error}</div>
-  const summary = <Summary game={game} report={report} visibility={github ? visibility : null} />
+  const fail = error && <div role="alert">{error}
+    {report?.visibilityUnconfirmed && <button type="button" disabled={busy} onClick={refresh}>Check again</button>}
+  </div>
+  const summary = <Summary game={game} report={report} visibility={github ? account && visibility : 'local'} />
   const submitBusy = ['discoverSubmit', 'discoverWithdraw'].includes(submission.busy)
   const disabled = busy || submitBusy || (github && account && (!draft.changes?.trim() || (publish && (!listing || !editor.ready))))
   const start = () => void review(true)
   const recheck = () => {
-    if (publish && !listing) {
+    if (publish) {
+      if (listing) editor.recheck()
       void submission.refresh()
-      back()
-    } else if (listing) {
-      editor.recheck()
-      back()
+      void review(false, !!(listing && editor.ready))
+      if (checks) showChecks(true)
     } else void review(!!(github && draft.changes?.trim()))
   }
   const status = publish && record && <DiscoverStatus key={account} ctx={ctx} submission={submission}
@@ -121,7 +119,7 @@ export function ShareContent({ ctx, game, report, pending, error, confirmed, fix
         {needsSetup && <GithubSetup ctx={ctx} setup={setup} install={begin} refresh={signedIn} />}
       </> : <>
         {status}
-        {listing && <DiscoverListing editor={editor} shots={screen === 'shots'} />}
+        {listing && <DiscoverListing editor={{ ...editor, recheck }} shots={screen === 'shots'} />}
         {form}
       </>}
       {fail}{warning}{removed}{problems}

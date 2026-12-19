@@ -833,6 +833,10 @@ await runScenarios([
         ['publishing', 'Publishing'], ['notLive', 'Not live'], ['live', 'Live']]) {
         responses.discoverStatus = { ...submitted, status }
         await press('Refresh')
+        if (status === 'failed') check('failed verification offers a fix on the upload result', () => {
+          assert.match(panel.textContent, /Fix in Chat/)
+          assert.equal(calls.some(item => item.action === 'discoverSubmit'), false)
+        })
         if (status === 'unavailable') check('outages allow retry or withdrawal', () => {
           assert.match(panel.textContent, /Retry checks/)
           assert.match(panel.textContent, /Withdraw/)

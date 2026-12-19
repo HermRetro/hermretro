@@ -87,7 +87,7 @@ retries grant no new permission. Publish and submit an update to change the choi
 Use Report to request removal of a live listing. Unlisting stops delivery and triggers
 deletion of hosted files. It cannot recall downloads or remove the creator's GitHub files.
 
-The studio confirms Publish & submit with `submit: true` and the review key. The job
+The studio confirms Upload & submit with `submit: true` and the review key. The job
 requires a reviewed listing with rights confirmed, then submits the exact commit using
 the publishing account. Its result keeps the publication and the separate `submission`
 outcome even when the creator leaves Games. Ordinary Share confirmations only publish.

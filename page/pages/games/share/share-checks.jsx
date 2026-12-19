@@ -8,11 +8,16 @@ const labels = {
   LICENSE_CONFLICT: 'License conflict', PLUGIN_CODE: 'Plugin code included', EXISTS: 'Name already taken'
 }
 
-export function issues(report, local) {
+export function issues(report, local, submission, editing) {
   const checks = local?.checks || []
   const errors = [...(report?.blocking || []), ...checks.filter(item => item.status === 'failed')]
   if (local?.error) errors.push({ name: 'Game check', message: local.error })
   const warnings = [...(report?.warnings || []), ...checks.filter(item => item.status === 'warning')]
+  if (submission?.status === 'failed') {
+    // Failure of the last submission must not prevent a corrected version.
+    const target = editing ? warnings : errors
+    target.push({ name: 'Previous Discover verification', message: submission.feedback || 'Check the submission on GitHub.' })
+  }
   const passed = checks.filter(item => item.status === 'passed').map(item => item.name)
   if (report?.manifest?.length) {
     passed.push('File manifest')

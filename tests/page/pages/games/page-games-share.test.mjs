@@ -115,7 +115,7 @@ await runScenarios([
           review:!signedOut && (!upload || params.changes) ? 'pinned' : null, name:'comet', destination:'/Downloads',
           warnings:removingSource ? [{code:'PUBLIC_HISTORY',message:'Earlier source remains public in Git history.'}] : warnings,
           removed:removingSource ? manifest.slice(1).map(file => file.path) : [],
-          github:signedOut ? {signedIn:false} : {signedIn:true,login:'ada'}, repo:{name:'ada/comet',state:published ? 'occupied' : 'missing'},
+          github:signedOut ? {signedIn:false} : {signedIn:true,login:'ada'}, repo:{name:'ada/comet',state:published ? 'occupied' : 'missing',visibility:'public'},
           licenses:['MIT'], licence:'MIT', copyright:'Ada'
         }
       }

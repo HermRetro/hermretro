@@ -3,20 +3,26 @@ import { useFlag } from '#core/feature-flags.js'
 import { ExternalLink, revealOrCopy } from '#shared/ui/links.js'
 import { useSubmission } from './discover.js'
 import { DiscoverStatus } from './discover-status.jsx'
+import { canFix } from './share-chat.js'
+import { FixButton, issues } from './share-checks.jsx'
 
-function SubmissionResult({ ctx, game, result, record, onEdit }) {
-  const submission = useSubmission(game, result.account, result.commit, result.submission)
+function SubmissionResult({ ctx, game, result, record, onEdit, fix }) {
+  const submission = useSubmission(game.id, result.account, result.commit, result.submission)
   if (!useFlag('discover')) return null
-  return <DiscoverStatus ctx={ctx} submission={submission} version={record.version} commit={record.commit} onEdit={onEdit} justPublished />
+  const findings = issues(null, null, submission)
+  return <>
+    <DiscoverStatus ctx={ctx} submission={submission} version={record.version} commit={record.commit} onEdit={onEdit} justPublished />
+    {!!findings.count && canFix(game) && <FixButton fix={() => fix(findings, 'Publish')} disabled={!!submission.busy} />}
+  </>
 }
 
-export function ShareResult({ ctx, result, close, game, onEdit, transfer }) {
+export function ShareResult({ ctx, result, close, game, onEdit, transfer, fix }) {
   const record = result.settled || result
   return <div className="cs-share-result">
     {!transfer && <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Uploaded' : 'Exported'}</h3>}
     {record.visibility && <strong>{record.visibility === 'private' ? 'Private repository' : 'Public repository'}</strong>}
     <code>{record.path || record.repo} · v{record.version}</code>
-    {result.submission ? <SubmissionResult {...{ ctx, game, result, record, onEdit }} /> : null}
+    {result.submission ? <SubmissionResult {...{ ctx, game, result, record, onEdit, fix }} /> : null}
     <div className="cs-share-actions">
       {record.url ? <ExternalLink ctx={ctx} href={record.url}>Open on GitHub</ExternalLink> :
         <Button variant="outline" onClick={() => void revealOrCopy(ctx, record.path, 'Export path copied.')}>Show in folder</Button>}

@@ -3,7 +3,7 @@
 from ...game import game_card, layout, release
 from ...library.gateway import JobError
 from .. import publish_github
-from . import publish_game, reviews
+from . import publish_game, publish_git, reviews
 
 
 def change_visibility(record, params):
@@ -32,6 +32,13 @@ def change_visibility(record, params):
         and found.get("private" if target == "public" else "public")
     ):
         raise JobError("REVIEW_CHANGED", "The repository, account or visibility changed. Review again.")
+    if target == "public":
+        branch = record.get("branch")
+        if not branch or found.get("defaultBranch") != branch:
+            raise JobError("BRANCH_CHANGED", "The default branch changed. Check the repository on GitHub.")
+        refs = publish_git.remote_refs(publish_git.remote_url(name), account)
+        if not record.get("commit") or refs.get(f"refs/heads/{branch}") != record["commit"]:
+            raise JobError("REMOTE_MOVED", "The branch changed since the last upload. Check it on GitHub.")
     # Address the immutable repository ID, never a replacement at the old name.
     updated, _ = publish_github.request(account, f"repositories/{number}", method="PATCH", body={"visibility": target})
     if not isinstance(updated, dict) or updated.get("id") != number or updated.get("visibility") != target:
@@ -78,5 +85,5 @@ def handle(root, entry, params):
             return save_card(root, params)
         try:
             return change_visibility(record, params)
-        except publish_github.GitHubError as error:
+        except (publish_github.GitHubError, publish_git.PublishGitError) as error:
             raise JobError(error.code, error.message) from error

@@ -38,6 +38,7 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
   const back = () => go('home')
   const isPrivate = report.repo.visibility === 'private'
   const target = isPrivate ? 'public' : 'private'
+  const changedBranch = isPrivate && report.blocking?.some(item => ['BRANCH_CHANGED','REMOTE_MOVED'].includes(item.code))
   const url = 'https://github.com/' + record.repo
   const changes = report.changed?.length || 0
   const current = report.blocking?.some(item => item.code === 'NO_CHANGES')
@@ -68,7 +69,8 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
       {screen === 'settings' && <>
         <Row name="Repository"><ExternalLink ctx={ctx} href={url}>{record.repo}</ExternalLink></Row>
         <Row name="Branch"><code>{record.branch}</code></Row>
-        {report.repo.visibility && <Action label="Change visibility" hint={report.repo.visibility} click={() => go('visibility')} icon={isPrivate ? 'lock' : 'globe'} />}
+        {changedBranch ? <div role="alert">The remote branch changed. Check it on GitHub before making this repository public.</div> :
+          report.repo.visibility && <Action label="Change visibility" hint={report.repo.visibility} click={() => go('visibility')} icon={isPrivate ? 'lock' : 'globe'} />}
       </>}
       {screen === 'visibility' ? <>
         <Note title={'Make repository ' + target + '?'} icon={isPrivate ? 'globe' : 'lock'} tone="warning">
@@ -99,6 +101,7 @@ export function PublishMenu({ ctx, report, game, submission, edit, close, alerts
       <Row name="GitHub"><code>v{record.version}</code></Row>
       {live && <Row name="Live on Discover"><code>v{live.version}</code></Row>}
       <DiscoverStatus ctx={ctx} submission={submission} version={record.version} commit={record.commit} onEdit={() => edit('listing')} />
+      {alerts}
     </> : <>
       <Note title={shown.title} icon="rocket"><code>{shown.genre} · v{shown.version || record.version}</code><p>{shown.description}</p></Note>
       {view === 'live' && <details><summary>Request removal</summary>

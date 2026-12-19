@@ -45,7 +45,7 @@ not sent) and `emulator.presented` (plays the presented game in its conversation
 with `shell.go('build', game.id)`.
 
 **Slots:** declares `build.gameActions` for the selected game's header. Games contributes Share there. Its Fix in Chat uses the active conversation sender and normal reply queue without editing the composer.
-Its GitHub tab follows the same Discover setting as Share on Games.
+Its Publish tab follows the same Discover setting as Share on Games.
 
 **Exposes** (`index.js`): `isBuildSession(runtimeId)` and `buildShowing()`, for the Emulator page's tab beside the chat.
 (Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#core/tool-results.js`.)

@@ -76,9 +76,10 @@ export function Summary({ game, report, visibility, manage, discover }) {
       {record && <div><code>{discover ? 'HermRetro Discover · @' + report.github.login : record.repo}</code></div>}
       <code>{info.filter(Boolean).join(' · ')}</code>
     </div>
-    {visibility ? <strong data-tone={privateRepo ? 'warning' : undefined}><Codicon name={privateRepo ? 'lock' : 'globe'} size={14} />
-      {privateRepo ? 'Private' : 'Public'} repository</strong> :
-      <strong className="cs-share-ok"><Codicon name="device-desktop" size={14} />This computer</strong>}
+    {visibility === 'local' ? <strong className="cs-share-ok"><Codicon name="device-desktop" size={14} />This computer</strong> :
+      visibility === 'public' || privateRepo ? <strong data-tone={privateRepo ? 'warning' : undefined}><Codicon name={privateRepo ? 'lock' : 'globe'} size={14} />
+        {privateRepo ? 'Private' : 'Public'} repository</strong> :
+        <strong><Codicon name="github" size={14} />Visibility unknown</strong>}
   </div>
 }
 
@@ -152,7 +153,7 @@ export function ShareForm({ report, draft, accounts, change, browse, sourceLabel
     <div className="cs-share-grid">
       {accounts.length > 1 && !confirmed ? field('Account','account',login,accounts) : <Row name="Account"><code>@{login}</code></Row>}
       {record || confirmed ? <Row name="Repository"><code>{report.repo.name}</code></Row> : field('Repository','repo',repo)}
-      {record || confirmed ? <Row name="Visibility"><code>{visibility}</code></Row> :
+      {record || confirmed ? <Row name="Visibility"><code>{visibility || 'Unknown'}</code></Row> :
         <Row name="Visibility"><Choices label="Visibility" choices={[[ 'public','Public','globe'],['private','Private','lock']]} value={visibility} change={v => change('visibility',v)} /></Row>}
       {contents}
       {field('License','license',report.licence,report.licenses)}
