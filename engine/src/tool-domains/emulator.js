@@ -8,6 +8,7 @@ import { changeSession, closeSession, readOnly, replaceSession } from "./annotat
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
 import { utf16Prefix } from "../shared/values.js";
+import { resolveStepScene } from "../debug/step-watch.js";
 import { readCSymbol } from "../debug/c-symbols.js";
 
 // Two instances: the SDK writes a schema used twice in a tool as a $ref, and the pinned contract has each in full.
@@ -313,7 +314,7 @@ export function registerEmulatorTools(server, context) {
     }
     let state;
     try {
-      state = await emulator.inspectSource({
+      state = await emulator.inspectReplay({
         includeScene: expect.scene !== undefined,
         referenceLimit: 0,
         ...(names.length ? { variableNames: names } : { variableIds: [] }),
@@ -322,12 +323,18 @@ export function registerEmulatorTools(server, context) {
       return judged(error instanceof Error ? error.message : String(error));
     }
     const observed = {};
+    let unreadable;
     if (expect.scene !== undefined) {
       observed.scene = state.scene?.name ?? null;
-      if (expect.scene !== state.scene?.name && expect.scene !== state.scene?.symbol)
-        problems.push(
-          `The replay ended in scene ${JSON.stringify(observed.scene)}, not ${JSON.stringify(expect.scene)}.`,
-        );
+      try {
+        const target = resolveStepScene(state.scenes, expect.scene);
+        if (target.id !== state.scene?.id) {
+          const actual = observed.scene === expect.scene ? state.scene.symbol : observed.scene;
+          problems.push(`The replay ended in scene ${JSON.stringify(actual)}, not ${JSON.stringify(expect.scene)}.`);
+        }
+      } catch (error) {
+        unreadable = error instanceof Error ? error.message : String(error);
+      }
     }
     if (names.length) {
       if (state.variables.length !== names.length)
@@ -340,7 +347,7 @@ export function registerEmulatorTools(server, context) {
           problems.push(`${name} is ${variable.value} where the replay ended, not ${expect.variables[name]}.`);
       });
     }
-    return judged(undefined, observed);
+    return judged(unreadable, observed);
   }
   function compactObservation(observation) {
     return {

@@ -319,6 +319,13 @@ export class EmulatorSession {
     return (await this.#sourceDebug()).inspect(reads, input);
   }
 
+  async inspectReplay(input) {
+    // The paused read validates the ROM and source. Resolve selectors against that same build.
+    const context = await this.#sourceDebug();
+    const { scene, variables } = await context.inspect(this.#service, input);
+    return { scene, variables, scenes: input.includeScene ? context.watchSymbols().scenes : undefined };
+  }
+
   async stepWatch(request) {
     return compileStepWatch(request, await this.stepSymbols());
   }
