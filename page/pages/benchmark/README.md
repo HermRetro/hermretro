@@ -2,6 +2,15 @@
 
 Behind the `benchmark` flag (`page/app/flags.js`): out of the nav until the status answer lists it.
 
+**Compare engines** is opt-in for each setup visit. Pick a brief from `setup/briefs.js`, edit it or use
+any prompt. Run shows four chats per model. The original lineup goes to the driver on launch and Run
+again. Switching modes changes the retry key. A comparison leaves the studio engine setting alone.
+
+`batches/trial-tables.js` groups repeats by exact brief text, effort, turn limit, provider and model.
+Each column is one condition. Medians include all attempts that reported the value, including failures.
+A fraction gives the contributing sample size when some measurements are missing. An empty sample is
+a dash. Ordinary batches keep their separate model averages.
+
 **Shows:** the setup over the `platformer` background (`jsx(Background, { id: 'platformer' })`, `page/backgrounds/`),
 with its own padding and no footer (`pad: 'flush'`). Under the title, centred, one glass box at most 780px wide with
 what a benchmark is set up with (`setup/setup.js`): the prompt (`setup/prompt-box.js`: the saved prompts' menu, then the text) and

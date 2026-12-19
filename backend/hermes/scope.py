@@ -22,7 +22,11 @@ def current(session_id=None, conversation_id=None):
     return library.engine_access(host.registry(), host.profile_identity(), ids)
 
 
-def skill_allowed(engine, args):
+def visible(engine, name, components):
+    return engines.visible(engine, name) and (components or not name.startswith("chromatic_component_"))
+
+
+def skill_allowed(engine, args, components=True):
     name = args.get("name")
     if not isinstance(name, str) or not engines.guide(engine, name):
         return False
@@ -34,6 +38,13 @@ def skill_allowed(engine, args):
     target = (folder / file).resolve()
     if not target.is_relative_to(folder):
         return False
+    if not components and skill == "c-game-development":
+        relative = target.relative_to(folder).as_posix().casefold()
+        if relative != "skill.md" and relative not in {
+            f"references/{name}.md"
+            for name in ("game-loop", "art", "banks-and-saves", "building", "cartridge", "playing-and-faults", "sound")
+        }:
+            return False
     page = (skill, target.name.casefold())
     if page in {("pixel-art", "c-graphics.md"), ("rom-debugging", "c-checks.md")}:
         return engine in (engines.SCRATCH, engines.HERMRETRO)
@@ -46,13 +57,15 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         name in ("write_file", "patch", "chromatic_project_script") or name.startswith("chromatic_component_")
     ):
         return False
-    if not engines.visible(engine, name):
+    if not visible(engine, name, access.components):
         return False
     if name == "skill_view":
-        return skill_allowed(engine, args)
+        return skill_allowed(engine, args, access.components)
     if name == "tool_describe":
         names = args.get("names")
-        return isinstance(names, list) and all(isinstance(n, str) and engines.visible(engine, n) for n in names)
+        return isinstance(names, list) and all(
+            isinstance(n, str) and visible(engine, n, access.components) for n in names
+        )
     if name == "tool_call":
         calls = args.get("calls")
         if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):

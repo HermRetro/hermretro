@@ -43,11 +43,19 @@ C_GAME_RULES = (
     f"{DEVELOPMENT['gbdk']} Use hermretro:from-scratch. "
     "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath."
 )
+
+
+def rules(engine, components=True):
+    if engine == engines.HERMRETRO and not components:
+        return "HermRetro. Use hermretro:c-game-development. Write original C without the component library. " + C_BUILD
+    return KIND_RULES[engine]
+
+
+C_BUILD = "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {}. Omit sourcePath."
 KIND_RULES = {
     "gbdk": C_GAME_RULES,
     "gbstudio": GAME_RULES,
-    "hermretro": DEVELOPMENT["hermretro"]
-    + " Write src/ and gbdk.json directly. Build only with chromatic_rom_build {}. Omit sourcePath.",
+    "hermretro": DEVELOPMENT["hermretro"] + " " + C_BUILD,
 }
 
 BUILD_THE_LIST = (

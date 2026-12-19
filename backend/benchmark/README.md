@@ -63,6 +63,23 @@ The rules `backend/runs/store.py` keeps:
   lineups at most; 24 models in the setup or a lineup, each once, and a lineup has at least one; a provider is 1 to
   100 printable characters and a model 1 to 200. Past a limit a request is refused (`INVALID`), nothing is cut short.
 
+## Engine comparisons
+
+With `trial: true`, `backend/runs/trials.py` expands the original lineup once. Each model gets four fresh
+chats with identical prompt text, effort and turn limit. The request id and lineup position rotate the
+starting engine. A retry keeps the same id, order and folders. Run again uses a new id.
+
+A version 2 batch saves `trial` and `models`. Its runs carry `engine`, `kind` (project format) and
+`condition` (`gbstudio`, `hermretro`, `gbdk` or `hermretro_no_components`). The last condition keeps
+HermRetro's C workflow with component tools, templates and library instructions excluded. Like every
+benchmark chat, it cannot use personal components. The session's folder selects the workflow for
+discovery, execution, delegation, recovery and Keep. Invalid plans fail closed while a session is active.
+Keeping the game retains its engine. The control applies only during the benchmark.
+
+Trial results include compact activity measurements when available. Technical view and exports read the
+full event detail. Comparison and export preserve the lineup and each condition. The single-engine
+version 1 shape below remains the default.
+
 ## Batches
 
 `backend/runs/batches.py` keeps the files, `driver.py` runs a batch and builds what each run's chat is sent, `backend/runs/sessions.py` says
@@ -95,7 +112,7 @@ part.
     A batch is `running`, `finished`, `stopped` or
     `interrupted`; a run `waiting`, `running`, `finished`, `incomplete`, `failed`, `stopped`, `not_run` or `interrupted`.
   - `export.json`: the batch written out for the owner (below), replaced by each export.
-  - One folder per model, `NN-<slug>` (the place and at most 60 ASCII characters of the provider and model; the pair
+  - One folder per run, `NN-<slug>` (the place and at most 60 ASCII characters of the provider and model; the pair
     itself is in the records):
     - `prompt.txt`: the text submitted: the batch's prompt, a blank line, then `ON_ITS_OWN`
       (`backend/hermes/workflow.py`), which tells the model to make the whole game without asking (nobody answers).
@@ -107,7 +124,7 @@ part.
       and provider as served, `tokens`, `calls`, `cost { usd, status }`; `tools { name: count }` and `tool_errors`
       counted from `events.jsonl`; `game { folder, title, rom }`, the game found by the library's rule for a project
       file of either kind (`game.game_project_file`: its `.gbsproj`, else its `gbdk.json`), and `kind` beside the
-      cost: the batch's kind when the run made a game, null when it made none. A value Hermes did not report is
+      cost: the run's engine when it made a game, null when it made none. A value Hermes did not report is
       `null`, never zero; `recorded: false` marks a run that ended without a receipt's result.
     - `events.jsonl` keeps `{ at, id, tool, status, seconds, facts? }` per tool call. Optional facts hold the
       activity, text length estimate, outcome flags, ROM digests and fingerprints for matching repeats,
@@ -253,7 +270,7 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
     with `call` answers that call whole.
   - One answer holds the messages from `from` (0 first) that fit in 256,000 characters, at least one, and `next`
     says where the next answer starts (null at the end): the page reads them in turn.
-- `benchmark_compare` answers two to eight batches as `benchmark_run` would, each with `kind`, the kind it made its
+- `benchmark_compare` answers two to eight batches as `benchmark_run` would, each single-engine batch with `kind`, the engine it made its
   games in (`kinds.made_in`); the page works out each model's numbers across the batches of one kind.
 - `benchmark_export` writes `export.json` into the batch's folder: the prompt, engine, settings and for each run its optional metrics,
   numbers and its game's kind, its tools, the rating and its steps (the batch read once). No transcript and no session id is in it, a

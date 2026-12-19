@@ -163,7 +163,7 @@ class Components(unittest.TestCase):
         self.assertTrue((other / "src/input.c").is_file())
         with (
             patch.object(runs, "destination", return_value=str(self.game)),
-            patch.object(runs, "made_in", return_value="hermretro"),
+            patch.object(runs, "workflow", return_value=("hermretro", True)),
         ):
             self.assertNotIn("jump", self.call("search", query="jump")["matches"])
             self.call("inspect", name="jump", ok=False)

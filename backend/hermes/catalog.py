@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
 
 from ..system import engines
 from . import scope, prompt
 
 
-def _engine(session_id, conversation_id=None):
+def _policy(session_id, conversation_id=None):
     try:
-        return scope.current(session_id, conversation_id).engine
+        access = scope.current(session_id, conversation_id)
+        return access.engine, access.components
     except Exception:
-        return None
+        return None, False
 
 
 def _guide_index(text, engine):
@@ -104,22 +106,22 @@ def _c_checks(name, result, fields):
             field.update(properties={"variableNames": names}, required=["variableNames"], description=description)
 
 
-def _tools(tools, engine):
+def _tools(tools, engine, components):
     for tool in tools:
         if not isinstance(tool, dict):
             continue
         function = tool.get("function", tool)
         name = function.get("name") if isinstance(function, dict) else None
-        if isinstance(name, str) and engines.visible(engine, name):
+        if isinstance(name, str) and scope.visible(engine, name, components):
             item = _schema(name, function, engine)
             yield {**tool, "function": item} if "function" in tool else item
 
 
 def request(request, session_id=None, conversation_id=None, **_kwargs):
-    engine = _engine(session_id, conversation_id)
+    engine, components = _policy(session_id, conversation_id)
     filtered = dict(request)
     if isinstance(request.get("tools"), list):
-        filtered["tools"] = list(_tools(request["tools"], engine))
+        filtered["tools"] = list(_tools(request["tools"], engine, components))
     for key in ("instructions", "system"):
         if key in request:
             filtered[key] = _system(request[key], engine)
@@ -134,10 +136,49 @@ def request(request, session_id=None, conversation_id=None, **_kwargs):
     return {"request": filtered}
 
 
+def _control_guide(args, next_call, engine):
+    """Keep the shared C references. Never serve the template tree or its installation instructions."""
+    refused = json.dumps({"error": engines.REFUSAL})
+    if not scope.skill_allowed(engine, args, False):
+        return refused
+    raw = next_call(args)
+    try:
+        guide = json.loads(raw)
+        if isinstance(guide.get("linked_files"), dict):
+            links = guide["linked_files"].get("references", [])
+            guide["linked_files"] = {
+                "references": [
+                    path for path in links if scope.skill_allowed(engine, {**args, "file_path": path}, False)
+                ]
+            }
+        if isinstance(guide.get("content"), str):
+            content = "".join(
+                line
+                for line in guide["content"].splitlines(keepends=True)
+                if not any(
+                    page in line
+                    for page in (
+                        "references/components.md",
+                        "references/starting.md",
+                        "references/pieces.md",
+                        "chromatic_component_",
+                    )
+                )
+            )
+            content = content.replace("  or [frame timing,", "- [Frame timing,")
+            guide["content"] = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
+        return json.dumps(guide, ensure_ascii=False)
+    except (ValueError, TypeError, AttributeError):
+        return refused
+
+
 def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, **_kwargs):
-    if tool_name not in ("tool_search", "tool_describe", "skills_list"):
+    guide = tool_name == "skill_view" and isinstance(args, dict) and args.get("name") == "hermretro:c-game-development"
+    if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
         return next_call(args)
-    engine = _engine(session_id, conversation_id)
+    engine, components = _policy(session_id, conversation_id)
+    if guide:
+        return next_call(args) if components else _control_guide(args, next_call, engine)
     if tool_name == "skills_list":
         return json.dumps(
             {
@@ -154,14 +195,16 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
         if not isinstance(result.get("tools"), dict):
             return json.dumps({"error": engines.REFUSAL})
         tools = {
-            key: _schema(key, value, engine) for key, value in result["tools"].items() if engines.visible(engine, key)
+            key: _schema(key, value, engine)
+            for key, value in result["tools"].items()
+            if scope.visible(engine, key, components)
         }
         answer = {"tools": tools}
         if tool_name == "tool_search":
             answer["results"] = []
             for row in result.get("results", []):
                 matches = [name for name in row.get("matches", []) if name in tools]
-                loaded = [name for name in row.get("loaded", []) if engines.visible(engine, name)]
+                loaded = [name for name in row.get("loaded", []) if scope.visible(engine, name, components)]
                 answer["results"].append({"query": row["query"], "matches": matches, "loaded": loaded})
         return json.dumps(answer)
     except (TypeError, KeyError, AttributeError, ValueError):

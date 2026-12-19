@@ -5,6 +5,7 @@ import { RPC_BENCHMARK_COMPARE } from '#core/rpc.js'
 import { Working } from '#shared/ui/working.js'
 import { batchDate, batchTitle, count, DASH, MADE_IN, METRICS } from '#pages/benchmark/numbers.js'
 import { runLabels, RunName } from '#pages/benchmark/run-cart.js'
+import { TrialTables } from './trial-tables.js'
 
 const mean = values => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 const isNumber = value => typeof value === 'number' && Number.isFinite(value)
@@ -13,6 +14,10 @@ export function modelRows(batches) {
   const rows = new Map()
 
   for (const batch of batches) {
+    if (batch.trial) {
+      continue
+    }
+
     for (const run of batch.runs) {
       const model = JSON.stringify([run.provider, run.model])
       const key = JSON.stringify([run.provider, run.model, batch.kind])
@@ -47,7 +52,7 @@ export function CompareView({ target, store, ids, catalog, marks, onBack }) {
     refetchOnWindowFocus: false,
     retry: 1
   })
-  const batches = useMemo(() => (read.data?.ok ? read.data.batches.map(batch => ({ ...batch, kind: batch.kind ?? 'gbstudio' })) : null), [read.data])
+  const batches = useMemo(() => (read.data?.ok ? read.data.batches.map(batch => batch.trial ? batch : { ...batch, kind: batch.kind ?? 'gbstudio' }) : null), [read.data])
   const rows = useMemo(() => modelRows(batches ?? []), [batches])
   const labels = useMemo(() => runLabels([...new Map(rows.map(row => [row.run.folder, row.run])).values()], catalog), [rows, catalog])
   const problem = read.data?.error || read.error?.message
@@ -63,9 +68,10 @@ export function CompareView({ target, store, ids, catalog, marks, onBack }) {
       back,
       jsx('ul', {
         className: 'cs-bm-compared',
-        children: batches.map(batch => jsxs('li', { children: [jsx('b', { children: batchTitle(batch) }), jsx('span', { className: 'cs-bm-note', children: batchDate(batch) }), jsx('span', { className: 'cs-bm-note', children: MADE_IN[batch.kind] })] }, batch.id))
+        children: batches.map(batch => jsxs('li', { children: [jsx('b', { children: batchTitle(batch) }), jsx('span', { className: 'cs-bm-note', children: batchDate(batch) }), jsx('span', { className: 'cs-bm-note', children: batch.trial ? 'Engine comparison' : MADE_IN[batch.kind] })] }, batch.id))
       }),
-      jsx('div', {
+      jsx(TrialTables, { batches }),
+      rows.length ? jsx('div', {
         className: 'cs-bm-scroll',
         children: jsxs('table', {
           className: 'cs-bm-tools cs-bm-models',
@@ -91,7 +97,7 @@ export function CompareView({ target, store, ids, catalog, marks, onBack }) {
             })
           ]
         })
-      })
+      }) : null
     ]
   })
 }

@@ -12,8 +12,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from ..system import engines
-from . import deletions, store
+from . import deletions, store, trials
 from .store import StoreError
 
 __all__ = [
@@ -76,7 +75,6 @@ PROMPT = "prompt.txt"
 GAME = "game"
 VERSION = 1
 MAX_BATCHES = 200
-MAX_SLUG = 60
 MAX_EVENT_BYTES = 2_000
 RUN_FOLDER = re.compile(r"\d\d-[a-z0-9-]{1,60}")
 ENDED = ("finished", "incomplete", "failed", "stopped", "not_run", "interrupted")
@@ -85,11 +83,6 @@ _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 def _unknown() -> StoreError:
     return StoreError("BATCH_UNKNOWN", "That benchmark batch is not here.")
-
-
-def slug(place: int, provider: str, model: str) -> str:
-    words = re.sub(r"[^a-z0-9]+", "-", f"{provider}-{model}".lower()).strip("-")[:MAX_SLUG].strip("-")
-    return f"{place:02d}-{words or 'model'}"
 
 
 def sub(parent: int, name: str, *, create: bool = False) -> int:
@@ -167,13 +160,19 @@ def take_run_lock() -> int | None:
 
 
 def _valid_batch(body) -> dict:
-    if not store.versioned(body, VERSION) or body["version"] != VERSION or not isinstance(body.get("runs"), list):
+    if not store.versioned(body, trials.VERSION) or not isinstance(body.get("runs"), list):
         raise store.unavailable()
+    trials.validate(body)
     return body
 
 
-def create(request: str, prompt: dict, models: list[dict], effort: str, turns: int, kind: str = "gbstudio") -> dict:
+def create(
+    request: str, prompt: dict, models: list[dict], effort: str, turns: int, kind: str = "gbstudio", *, trial=False
+) -> dict:
     """The caller holds the run lock."""
+    planned = trials.plan(request, models, kind, trial)
+    for run in planned["runs"]:
+        run["state"] = "waiting"
     started = time.time()
     stamp = time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(started))
     with store.locked(change=True) as home:
@@ -203,17 +202,7 @@ def create(request: str, prompt: dict, models: list[dict], effort: str, turns: i
                 "prompt": prompt,
                 "effort": effort,
                 "turns": turns,
-                **engines.snapshot(kind),
-                "runs": [
-                    {
-                        "place": place,
-                        "folder": slug(place, pair["provider"], pair["model"]),
-                        "provider": pair["provider"],
-                        "model": pair["model"],
-                        "state": "waiting",
-                    }
-                    for place, pair in enumerate(models, start=1)
-                ],
+                **planned,
             }
             fd = sub(parent, identifier)
             try:
