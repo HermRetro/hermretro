@@ -161,7 +161,7 @@ await runScenarios([
       await open()
       assert.equal(ip().querySelector('.cs-pt-progress').textContent, '1 / 1')
       await press('Works')
-      await act(async () => { ip().dispatchEvent(new dom.window.Event('cancel', { cancelable: true })) })
+      await act(async () => { ip().querySelector('.cs-pt-options button').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
       await settle()
       assert.ok(!ip())
       await open()

@@ -266,6 +266,12 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   return jsxs('dialog', {
     onCancel: cancel,
+    // Desktop can consume Escape before the browser dispatches a dialog cancel.
+    onKeyDown: event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
+      event.stopPropagation()
+      cancel(event)
+    },
     style: { width: `${width}px`, '--cs-ip-rail': `${rail}px` },
     'aria-label': `Play ${game.title}`,
     className: `cs-ip${narrow ? ' narrow' : ''}${testing ? ' testing' : ''}`,
