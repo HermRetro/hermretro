@@ -1,19 +1,19 @@
 {
-  "shows": "a Plan first game at its style review: three options, the plan panel filled in",
+  "shows": "a Guided game at its style review: three options, the plan panel filled in",
   "from": "new-game",
   "saved": true,
   "steps": [
     "click '[data-mode=\"plan\"]'",
     "type A frog delivers letters across a pond --into '[aria-label=\"Your game idea\"]'",
-    "click Start planning",
+    "click Start Guided mode",
     "wait Question 1 of 2 --timeout 120",
     "click Decide for me",
     "click Decide for me",
     "wait Here is the brief. --timeout 120",
-    "wait Skip the rest --timeout 30",
-    "click Approve",
+    "wait Finish for me --timeout 30",
+    "click Approve brief",
     "wait Three looks for the pond. --timeout 300",
-    "wait Skip the rest --timeout 30"
+    "wait Finish for me --timeout 30"
   ],
   "parts": {
     "setup-project": [
@@ -276,40 +276,6 @@
       ]
     },
     {
-      "match": "Approved: cover (The letter). Skip the rest of the reviews",
-      "steps": [
-        "cover-letter",
-        "start-round-2",
-        "build-round-2",
-        "finish"
-      ]
-    },
-    {
-      "match": "Approved: cover (The round). Skip the rest of the reviews",
-      "steps": [
-        "cover-round",
-        "start-round-2",
-        "build-round-2",
-        "finish"
-      ]
-    },
-    {
-      "match": "Approved: first level. Skip the rest of the reviews",
-      "steps": [
-        "start-round-2",
-        "build-round-2",
-        "finish"
-      ]
-    },
-    {
-      "match": "Approved: levels. Skip the rest of the reviews",
-      "steps": [
-        "start-round-2",
-        "build-round-2",
-        "finish"
-      ]
-    },
-    {
       "match": "Skip the rest of the reviews",
       "steps": [
         "cover-default",
@@ -338,6 +304,27 @@
                     "text": "A frog delivers letters across a pond",
                     "by": "user"
                   }
+                ],
+                "choices": [
+                  [
+                    {
+                      "name": "Hop between pads"
+                    },
+                    {
+                      "name": "Swim freely"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Herons"
+                    },
+                    {
+                      "name": "A ticking clock"
+                    },
+                    {
+                      "name": "Fast currents"
+                    }
+                  ]
                 ]
               }
             }
@@ -441,7 +428,7 @@
       ]
     },
     {
-      "match": "Approved: brief",
+      "match": "Approved: brief.",
       "steps": [
         "setup-project",
         {
@@ -485,7 +472,24 @@
             {
               "tool": "chromatic_plan_review",
               "args": {
-                "stage": "art"
+                "stage": "art",
+                "music": [
+                  {
+                    "name": "Pond song",
+                    "notes": "G4:2 C5:2 E5:1 G5:1 E5:2"
+                  },
+                  {
+                    "name": "Dusk",
+                    "notes": "A3:4 E4:2 C4:2 B3:4"
+                  }
+                ],
+                "effects": [
+                  {
+                    "name": "Hop",
+                    "notes": "C4:1 G4:1 C5:1",
+                    "ticksPerRow": 3
+                  }
+                ]
               }
             }
           ]
@@ -498,91 +502,6 @@
     {
       "match": "Approved: art",
       "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_review",
-              "args": {
-                "stage": "title",
-                "options": [
-                  {
-                    "name": "Postmark",
-                    "note": "The name on a stamp",
-                    "image": "art/plan-title-postmark.png"
-                  },
-                  {
-                    "name": "Ripples",
-                    "note": "The name in the water",
-                    "image": "art/plan-title-ripples.png"
-                  },
-                  {
-                    "name": "Night post",
-                    "note": "The name under the moon",
-                    "image": "art/plan-title-night.png"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "say": "Three title screens."
-        }
-      ]
-    },
-    {
-      "match": "Approved: title",
-      "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_review",
-              "args": {
-                "stage": "cover",
-                "options": [
-                  {
-                    "name": "The leap",
-                    "note": "Frog mid-hop",
-                    "image": "art/plan-cover-leap.png"
-                  },
-                  {
-                    "name": "The round",
-                    "note": "The whole pond",
-                    "image": "art/plan-cover-round.png"
-                  },
-                  {
-                    "name": "The letter",
-                    "note": "One sealed letter",
-                    "image": "art/plan-cover-letter.png"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "say": "Three covers."
-        }
-      ]
-    },
-    {
-      "match": "Approved: cover (The letter)",
-      "steps": [
-        "cover-letter",
-        "round-1"
-      ]
-    },
-    {
-      "match": "Approved: cover (The round)",
-      "steps": [
-        "cover-round",
-        "round-1"
-      ]
-    },
-    {
-      "match": "Approved: cover",
-      "steps": [
-        "cover-default",
         "round-1"
       ]
     },
@@ -619,6 +538,239 @@
     {
       "match": "Approved: levels",
       "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "presentation",
+                "title": [
+                  {
+                    "name": "Postmark",
+                    "note": "The name on a stamp",
+                    "image": "art/plan-title-postmark.png"
+                  },
+                  {
+                    "name": "Ripples",
+                    "note": "The name in the water",
+                    "image": "art/plan-title-ripples.png"
+                  },
+                  {
+                    "name": "Night post",
+                    "note": "The name under the moon",
+                    "image": "art/plan-title-night.png"
+                  }
+                ],
+                "cover": [
+                  {
+                    "name": "The leap",
+                    "note": "Frog mid-hop",
+                    "image": "art/plan-cover-leap.png"
+                  },
+                  {
+                    "name": "The round",
+                    "note": "The whole pond",
+                    "image": "art/plan-cover-round.png"
+                  },
+                  {
+                    "name": "The letter",
+                    "note": "One sealed letter",
+                    "image": "art/plan-cover-letter.png"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Three title screens and three covers."
+        }
+      ]
+    },
+    {
+      "match": ", The letter).",
+      "steps": [
+        "cover-letter",
+        "start-round-2",
+        {
+          "think": "Round 2 next.",
+          "say": "Building round 2.",
+          "hold": true,
+          "call": [
+            {
+              "tool": "chromatic_rom_build",
+              "args": {}
+            }
+          ]
+        },
+        "finish"
+      ]
+    },
+    {
+      "match": ", The round).",
+      "steps": [
+        "cover-round",
+        "start-round-2",
+        {
+          "think": "Round 2 next.",
+          "say": "Building round 2.",
+          "hold": true,
+          "call": [
+            {
+              "tool": "chromatic_rom_build",
+              "args": {}
+            }
+          ]
+        },
+        "finish"
+      ]
+    },
+    {
+      "match": "Approved: presentation",
+      "steps": [
+        "cover-default",
+        "start-round-2",
+        {
+          "think": "Round 2 next.",
+          "say": "Building round 2.",
+          "hold": true,
+          "call": [
+            {
+              "tool": "chromatic_rom_build",
+              "args": {}
+            }
+          ]
+        },
+        "finish"
+      ]
+    },
+    {
+      "match": "Decide the style for me",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "art",
+                "music": [
+                  {
+                    "name": "Pond song",
+                    "notes": "G4:2 C5:2 E5:1 G5:1 E5:2"
+                  },
+                  {
+                    "name": "Dusk",
+                    "notes": "A3:4 E4:2 C4:2 B3:4"
+                  }
+                ],
+                "effects": [
+                  {
+                    "name": "Hop",
+                    "notes": "C4:1 G4:1 C5:1",
+                    "ticksPerRow": 3
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "The art is in."
+        }
+      ]
+    },
+    {
+      "match": "Decide the art for me",
+      "steps": [
+        "round-1"
+      ]
+    },
+    {
+      "match": "Decide the first level for me",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "levels",
+                "options": [
+                  {
+                    "name": "Round 2",
+                    "note": "The reeds",
+                    "image": "art/plan-level-reeds.png"
+                  },
+                  {
+                    "name": "Round 3",
+                    "note": "The far bank",
+                    "image": "art/plan-level-bank.png"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "The other two rounds."
+        }
+      ]
+    },
+    {
+      "match": "Decide the levels for me",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "presentation",
+                "title": [
+                  {
+                    "name": "Postmark",
+                    "note": "The name on a stamp",
+                    "image": "art/plan-title-postmark.png"
+                  },
+                  {
+                    "name": "Ripples",
+                    "note": "The name in the water",
+                    "image": "art/plan-title-ripples.png"
+                  },
+                  {
+                    "name": "Night post",
+                    "note": "The name under the moon",
+                    "image": "art/plan-title-night.png"
+                  }
+                ],
+                "cover": [
+                  {
+                    "name": "The leap",
+                    "note": "Frog mid-hop",
+                    "image": "art/plan-cover-leap.png"
+                  },
+                  {
+                    "name": "The round",
+                    "note": "The whole pond",
+                    "image": "art/plan-cover-round.png"
+                  },
+                  {
+                    "name": "The letter",
+                    "note": "One sealed letter",
+                    "image": "art/plan-cover-letter.png"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Three title screens and three covers."
+        }
+      ]
+    },
+    {
+      "match": "Decide the presentation for me",
+      "steps": [
+        "cover-default",
         "start-round-2",
         {
           "think": "Round 2 next.",

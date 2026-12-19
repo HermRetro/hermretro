@@ -19,8 +19,10 @@ def rpc_build(ctx):
       {action: "bind", game, stored, replace?}    give a game its conversation (replace: the removed one's id)
       {action: "cancel", stored}                  forget a New Game conversation that made nothing
       {action: "unbind", game, stored}            stop editing: the game lets go of its conversation
-      {action: "plan", game | stored}             a Plan first game's planning session, with its cards
-      {action: "approve", game | stored, stage, review, pick?, rest?}   the user approves the review shown to them"""
+      {action: "plan", game | stored}             a Guided session, with its cards
+      {action: "approve", game?, stored, stage, review, pick?, rest?, delegate?, skip?, audio?}   settle a review
+      {action: "preferences", game?, stored, review, skip}   save later review choices during the brief
+      {action: "revisit", game?, stored, stage, review}   reopen an earlier Guided decision"""
 
     def build(params, **_kwargs):
         params = params if isinstance(params, dict) else {}
@@ -51,16 +53,26 @@ def rpc_build(ctx):
                 return {"ok": True, "cancelled": registry.build_cancel(stored, here)}
             if action == "unbind":
                 return {"ok": True, "unbound": registry.unbind(str(params.get("game") or ""), stored, here)}
-            if action in ("plan", "approve"):
+            if action in ("plan", "approve", "revisit", "preferences"):
                 game = params.get("game")
                 find = bindings.plan_in(here, game=str(game)) if game else bindings.plan_in(here, ids=[str(stored)])
                 if action == "plan":
                     return {"ok": True, "plan": plan_cards.detail(find(registry.load()))}
+                if action == "preferences":
+                    stages = plan_stages.preferences(registry, find, params.get("review"), stored, params.get("skip"))
+                    return {"ok": True, "stages": plan_stages.public({"stages": stages})}
+                if action == "revisit":
+                    stages = plan_stages.revisit(registry, find, params.get("stage"), params.get("review"), stored)
+                    return {"ok": True, "stages": plan_stages.public({"stages": stages})}
                 stages = plan_stages.approve(
                     registry,
                     find,
                     params.get("stage"),
                     params.get("review"),
+                    stored=stored,
+                    skip=params.get("skip"),
+                    delegate=params.get("delegate") is True,
+                    audio=params.get("audio"),
                     rest=params.get("rest") is True,
                     pick=params.get("pick"),
                 )

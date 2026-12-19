@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 from functools import lru_cache
 import json
 import os
@@ -174,6 +175,7 @@ def _image_answer(real: Path, root: Path, mime: str, data: bytes, modified_at: f
         "modifiedAt": modified_at,
         "earlier": earlier,
         "versionId": version,
+        "digest": hashlib.sha256(data).hexdigest(),
         "dataUrl": f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}",
     }
 
@@ -290,7 +292,9 @@ def rpc_asset_restore(ctx):
             real, root = found
             if _is_frames(root):
                 return {"ok": False, "code": "INVALID", "error": "Playtest frames are not restored."}
-            versions = _restore_version(real, root, wanted)
+            if "guided" in params and not isinstance(params["guided"], dict):
+                raise RestoreConflict("This art review is no longer current.")
+            versions = _restore_version(real, root, wanted, guided=params.get("guided"))
             if versions is None:
                 return {"ok": False, "code": "MISSING", "error": "That version is no longer kept."}
             return {"ok": True, "path": str(real), "versions": versions}

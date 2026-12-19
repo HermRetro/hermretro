@@ -124,7 +124,7 @@ export function PlaytestPanel(props) {
   }
   const reportIssue = () => {
     select(issue)
-    if (ready && !drafts.get(null)?.image) void capture(false, issue)
+    if (ready && (props.guided || !drafts.get(null)?.image)) void capture(Boolean(props.guided), issue)
   }
   const cancelIssue = () => {
     update(null, originalIssue.current)

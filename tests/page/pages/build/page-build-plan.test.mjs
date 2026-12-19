@@ -5,6 +5,166 @@ import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-build-guided',
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
+      holdTimers()
+      const STAGES = ['brief', 'style', 'art', 'level', 'levels', 'presentation']
+      const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
+      const session = fields => ({ all: STAGES, guided: true, delegated: [], audio: {}, approved: [], shown: null, review: 0, questions: [], building: false, sheet: [], cards: {}, picked: {}, tasks: [], ...fields })
+      const history = () => [
+        { role: 'user', content: 'a frog delivers the post', timestamp: 1000 },
+        { role: 'assistant', reasoning: 'A pond needs lily pads.', content: 'Three looks for the pond.', timestamp: 1010 }
+      ]
+      buildScenario({ selected: 'fff666fff666' })
+      const game = fields => answered({ games: [frogPost({ session: { storedId: 'st-frog' }, ...fields })], device: { hardwareEnabled: false, skipped: true } })
+      const calls = []
+      const sent = []
+
+      const options = ['Dusk', 'Noon', 'Night'].map(name => ({ name, image: PIXEL }))
+      const brief = { title: 'Frog Post', summary: 'Deliver letters.', plays: ['Hop'], details: [], controls: [] }
+      let plan = session({ review: 1, questions: ['How?', 'Where?'], choices: [[{ name: 'Hop' }], []] })
+      scenario.games = game({ stages: plan })
+      scenario.byMethod['session.resume'] = () => ({ session_id: 'rt-frog', running: false, messages: history() })
+      scenario.byMethod['prompt.submit'] = params => { sent.push(params.text); return { ok: true } }
+      scenario.byMethod['plugin.hermretro.build'] = params => {
+        calls.push(params)
+        if (params.action === 'preferences') plan = { ...plan, delegated: params.skip, review: plan.review + 1 }
+        return params.action === 'plan' ? { ok: true, plan } : { ok: true }
+      }
+      const view = await mount(page)
+      const find = selector => view.node.querySelector(selector)
+      const card = () => find('.cs-gd-review')
+      const press = async text => { await click(text, card()); await settle() }
+      const choose = async selector => {
+        await act(async () => find(selector).dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })))
+        await settle()
+      }
+      const reply = async next => {
+        plan = session({ review: plan.review + 1, ...next })
+        scenario.games = game({ stages: plan })
+        await act(async () => emit({ type: 'message.complete', session_id: 'rt-frog', payload: { text: 'Done.' } }))
+        await settle(50)
+      }
+      const approval = () => calls.findLast(call => call.action === 'approve')
+      await settle(50)
+      check('Guided questions leave the composer available', () => {
+        assert.ok(card())
+        assert.ok(find('.cs-b-comp textarea'))
+        assert.equal(find('.cs-gd-review .go').disabled, true)
+      })
+      await choose('.cs-gd-answers button')
+      await press('Next')
+      await typeInto(find('.cs-gd-answers textarea'), 'Pond')
+      await press('Back')
+      await press('Next')
+      await press('Send')
+      check('answers survive going back', () => assert.equal(sent.at(-1), 'How?\nHop\n\nWhere?\nPond'))
+      await reply({ shown: 'brief', cards: { brief } })
+      await press('Reviews')
+      await choose('.cs-gd-toggle button:last-child')
+      await press('Save choices')
+      check('saving review preferences does not approve the brief', () => {
+        const saved = calls.findLast(call => call.action === 'preferences')
+        assert.deepEqual(saved.skip, ['style'])
+        assert.equal(saved.stored, 'st-frog')
+        assert.equal(approval(), undefined)
+      })
+      await press('Reviews')
+      check('the saved choice is restored', () => assert.equal(find('.cs-gd-toggle button:last-child').getAttribute('aria-pressed'), 'true'))
+      await press('Cancel')
+      await press('Approve brief')
+      check('brief approval uses the conversation and the revision reloaded after saving', () => {
+        assert.equal(approval().stored, 'st-frog')
+        assert.equal(approval().review, plan.review)
+        assert.equal(approval().review, calls.findLast(call => call.action === 'preferences').review + 1)
+      })
+      const pond = { name: 'Pond', path: '/home/u/games/FrogPost/assets/backgrounds/pond.png', kind: 'background', modifiedAt: 1 }
+      const restores = []
+      scenario.byMethod['plugin.hermretro.assets'] = () => ({ ok: true, assets: [pond] })
+      let live = '2'
+      scenario.byMethod['plugin.hermretro.asset'] = ({ version }) => ({ ok: true, ...pond, versionId: version ?? live, digest: 'shown', dataUrl: PIXEL })
+      scenario.byMethod['plugin.hermretro.asset_info'] = () => ({ ok: true, ...pond, versions: [{ id: '1' }, { id: live, current: true }] })
+      scenario.byMethod['plugin.hermretro.asset_restore'] = params => {
+        restores.push(params)
+        if (params.guided.current !== live) return { ok: false, code: 'CONFLICT', error: 'The image changed.' }
+        return { ok: true, path: pond.path }
+      }
+      await reply({ shown: 'art', approved: ['brief'], delegated: ['style'], cards: { brief, art: { sounds: {
+        music: [{ name: 'Dawn', notes: 'C4:1', ticksPerRow: 8 }]
+      } } } })
+      await click('Decisions', view.node)
+      await press('Revisit')
+      await press('Cancel')
+      await press('Back')
+      await choose('.cs-b-pm-rail button:nth-child(3)')
+      find('.cs-b-pm-art-scroll').scrollTop = 90
+      await choose('.cs-b-pm-tile')
+      const viewer = () => find('.cs-gd-viewer')
+      check('art opens inline and keeps the composer', () => {
+        assert.ok(viewer())
+        assert.ok(!find('[aria-modal="true"]'))
+        assert.ok(find('.cs-b-comp textarea'))
+      })
+      await click('Compare', viewer())
+      await settle()
+      await click('Keep revision', viewer())
+      check('keeping the revision preserves the art filter and scroll position', () => {
+        assert.equal(restores.length, 0)
+        assert.match(find('.cs-b-pm-rail .on').textContent, /Backgrounds/)
+        assert.equal(find('.cs-b-pm-art-scroll').scrollTop, 90)
+      })
+      await settle()
+      await choose('.cs-b-pm-tile')
+      await click('Compare', viewer())
+      await settle()
+      live = '3'
+      await click('Keep original', viewer())
+      await settle()
+      check('a conflict refreshes the comparison and leaves the choice to the player', () => {
+        assert.match(scenario.notices.at(-1).message, /image changed/)
+        assert.match(viewer().textContent, /Keep original/)
+        assert.equal(restores.length, 1)
+      })
+      await click('Keep original', viewer())
+      await settle()
+      check('keeping the original restores the previous version of this piece', () => {
+        assert.equal(restores[1].guided.current, '3')
+        assert.equal(restores[0].version, '1')
+        assert.equal(restores[0].path, pond.path)
+        assert.deepEqual(restores[0].guided, { game: 'fff666fff666', stored: 'st-frog', review: plan.review, current: '2', digest: 'shown' })
+        assert.ok(!viewer())
+      })
+      await press('Music')
+      await press('No music')
+      await press('Finish for me')
+      check('finishing asks inline before delegating', () => {
+        assert.match(card().textContent, /HermRetro decidesPlaytestLevelsPresentation/)
+        assert.ok(!find('[role="dialog"]'))
+      })
+      await press('Cancel')
+      await press('Approve')
+      check('silence survives cancelling the confirmation', () => {
+        assert.deepEqual(approval().audio, { music: 'off' })
+        assert.equal(approval().skip, undefined)
+      })
+      await reply({ shown: 'presentation', approved: ['brief'], cards: { brief, presentation: { title: options, cover: options } } })
+      await choose('.cs-b-pm-shot:nth-child(2)')
+      await press('Choose cover')
+      await choose('.cs-b-pm-shot:nth-child(3)')
+      await press('Approve both')
+      check('title and cover are approved together', () => {
+        assert.deepEqual(approval().pick, { title: 1, cover: 2 })
+        assert.equal(sent.at(-1), 'Approved: presentation (title #2 Noon, cover #3 Night).')
+      })
+      await reply({ building: true, cards: { brief }, tasks: [{ name: 'Ending', state: 'failed' }] })
+      await press('Fix and retry')
+      check('retry requests a fix in chat', () => assert.match(sent.at(-1), /Fix the failed build/))
+      await reply({ building: true, delivered: true, cards: { brief }, tasks: [{ name: 'Ending', state: 'done' }] })
+      check('delivery shows the game', () => assert.match(card().textContent, /Show in Games/))
+      await view.close()
+    }
+  },
+  {
     name: 'page-build-plan',
     body: async ({ act, answered, buildScenario, check, click, dom, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
       holdTimers()
@@ -33,7 +193,7 @@ await runScenarios([
 
       const view = await mount(page)
       await settle(50)
-      check('a saved Plan chat waits for the plugin install before resume', () => {
+      check('a saved Guided session chat waits for the plugin install before resume', () => {
         assert.equal(calls.filter(call => call.action === 'prepare').length, 1)
         assert.equal(scenario.paramsByMethod['session.resume'], undefined)
       })
@@ -47,7 +207,7 @@ await runScenarios([
         await settle(50)
       }
 
-      check('a planning game shows its steps, with the questions step current', () => {
+      check('a Guided game shows its steps, with the questions step current', () => {
         assert.deepEqual(calls.find(call => call.action === 'plan'), { action: 'plan', game: 'fff666fff666' })
         const steps = [...find('.cs-b-pm-track').children]
         assert.deepEqual(steps.map(step => step.textContent), ['Questions', 'Brief', 'Style', 'Art', 'Title', 'Cover', 'First level', 'Levels', 'Build'])

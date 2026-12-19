@@ -15,10 +15,14 @@ export const PLAN_STEPS = [
   ['levels', 'Levels'],
   ['build', 'Build']
 ]
-export const STAGE_NAMES = Object.fromEntries(PLAN_STEPS)
+export const STAGE_NAMES = { ...Object.fromEntries(PLAN_STEPS), presentation: 'Presentation' }
 export const PICKED_STAGES = ['style', 'title', 'cover']
 export const APPROVED = 'Approved: '
-const APPROVAL = new RegExp(`^${APPROVED}(${PLAN_STEPS.slice(1, -1).map(([, name]) => name.toLowerCase()).join('|')})( \\(.*\\))?\\.( Skip the rest of the reviews and build the game\\.)?$`)
+const APPROVAL = new RegExp(
+  `^${APPROVED}(presentation|${PLAN_STEPS.slice(1, -1)
+    .map(([, name]) => name.toLowerCase())
+    .join('|')})( \\(.*\\))?\\.( Skip the rest of the reviews and build the game\\.)?$`
+)
 
 export const isApproval = text => APPROVAL.test(text)
 
@@ -27,32 +31,52 @@ function planStep(plan) {
     return 'build'
   }
 
-  const open = plan.all.find(stage => !plan.approved.includes(stage))
+  const open = plan.all.find(stage => !plan.approved.includes(stage) && !plan.delegated?.includes(stage))
 
   return open === 'brief' && plan.shown !== 'brief' ? 'questions' : open
 }
 
-const pickedOption = (plan, stage) => plan.cards[stage]?.options?.[plan.picked[stage]] ?? null
+export const selectedOption = (plan, stage) =>
+  plan.picked?.presentation?.[stage] != null
+    ? plan.cards.presentation?.[stage]?.[plan.picked.presentation[stage]]
+    : (plan.cards[stage]?.options?.[plan.picked?.[stage]] ?? null)
 
-export function PlanTrack({ plan, work, onWork }) {
-  const now = PLAN_STEPS.findIndex(([id]) => id === planStep(plan))
+export function PlanTrack({ plan, work, onWork, decisions, onDecisions, onSheet }) {
+  const steps = plan.guided
+    ? ['questions', ...plan.all, 'build']
+        .filter(k => !plan.delegated.includes(k) && !(k === 'levels' && plan.approved.includes(k) && !plan.cards.levels?.options.length))
+        .map(k => [k, k === 'level' ? 'Playtest' : STAGE_NAMES[k]])
+    : PLAN_STEPS
+  const now = steps.findIndex(([id]) => id === planStep(plan))
 
   return jsxs('div', {
     className: 'cs-b-pm-head',
     children: [
-      jsx('span', { className: 'cs-b-pm-tag', children: 'Planning' }),
+      jsx('span', { className: 'cs-b-pm-tag', children: 'Guided' }),
       jsx('ol', {
-        'aria-label': 'Planning steps',
+        'aria-label': 'Guided steps',
         className: 'cs-b-pm-track',
-        children: PLAN_STEPS.map(([id, name], index) =>
-          jsxs('li', {
-            'aria-current': index === now ? 'step' : undefined,
-            className: index < now ? 'done' : index === now ? 'now' : '',
-            children: [index < now ? jsx(Codicon, { name: 'check', size: 10 }) : jsx('i', {}), name]
-          }, id)
+        children: steps.map(([id, name], index) =>
+          jsxs(
+            'li',
+            {
+              'aria-current': index === now ? 'step' : undefined,
+              className: index < now ? 'done' : index === now ? 'now' : '',
+              children: [index < now ? jsx(Codicon, { name: 'check', size: 10 }) : jsx('i', {}), name]
+            },
+            id
+          )
         )
       }),
-      jsx('button', { 'aria-pressed': work, className: 'cs-b-pm-quiet', onClick: onWork, type: 'button', children: work ? 'Hide work' : 'Show work' })
+      onDecisions ? jsx('button', { className: 'cs-b-pm-quiet', onClick: onDecisions, 'aria-pressed': decisions, children: 'Decisions' }) : null,
+      jsx('button', { className: 'cs-b-pm-quiet cs-gd-sheet-toggle', onClick: onSheet, children: 'The plan' }),
+      jsx('button', {
+        'aria-pressed': work,
+        className: 'cs-b-pm-quiet',
+        onClick: onWork,
+        type: 'button',
+        children: work ? 'Hide work' : 'Show work'
+      })
     ]
   })
 }
@@ -67,31 +91,45 @@ function sections(lines) {
   return [...found]
 }
 
-export function PlanSheet({ plan }) {
-  const picks = PICKED_STAGES.map(stage => [stage, plan.approved.includes(stage) ? pickedOption(plan, stage) : null]).filter(([, option]) => option?.image)
+export function PlanSheet({ plan, open }) {
+  const picks = PICKED_STAGES.map(stage => [stage, selectedOption(plan, stage)]).filter(([, option]) => option?.image)
 
   return jsxs('aside', {
     'aria-label': 'The plan',
-    className: 'cs-b-pm-sheet',
+    className: 'cs-b-pm-sheet' + (open ? ' open' : ''),
     children: [
       jsx('h3', { children: 'The plan' }),
       ...sections(plan.sheet).map(([name, lines]) =>
-        jsxs('div', {
-          className: 'cs-b-pm-sec',
-          children: [jsx('span', { className: 'cs-b-pm-eyebrow', children: name }), ...lines.map((line, index) => jsx('p', { className: line.by, children: line.text }, index))]
-        }, name)
+        jsxs(
+          'div',
+          {
+            className: 'cs-b-pm-sec',
+            children: [
+              jsx('span', { className: 'cs-b-pm-eyebrow', children: name }),
+              ...lines.map((line, index) => jsx('p', { className: line.by, children: line.text }, index))
+            ]
+          },
+          name
+        )
       ),
       ...picks.map(([stage, option]) =>
-        jsxs('div', {
-          className: 'cs-b-pm-sec',
-          children: [
-            jsx('span', { className: 'cs-b-pm-eyebrow', children: STAGE_NAMES[stage] }),
-            jsx('img', { alt: option.name, src: option.image }),
-            jsx('p', { className: 'user', children: option.name })
-          ]
-        }, stage)
+        jsxs(
+          'div',
+          {
+            className: 'cs-b-pm-sec',
+            children: [
+              jsx('span', { className: 'cs-b-pm-eyebrow', children: STAGE_NAMES[stage] }),
+              jsx('img', { alt: option.name, src: option.image }),
+              jsx('p', { className: 'user', children: option.name })
+            ]
+          },
+          stage
+        )
       ),
-      jsxs('div', { className: 'cs-b-pm-key', children: [jsx('span', { children: 'From you' }), jsx('span', { children: `Decided by ${AGENT}` })] })
+      jsxs('div', {
+        className: 'cs-b-pm-key',
+        children: [jsx('span', { children: 'From you' }), jsx('span', { children: `Decided by ${AGENT}` })]
+      })
     ]
   })
 }

@@ -1,5 +1,5 @@
 {
-  "shows": "a planning turn under way (ends with `studio release`)",
+  "shows": "a Guided turn under way (ends with `studio release`)",
   "from": "plan",
   "steps": [
     "say Make the dusk one warmer. --no-wait",

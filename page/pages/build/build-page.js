@@ -29,7 +29,7 @@ import { useBuildConversation } from './chat/use-build-conversation.js'
 import { AssetPopup } from './viewer/asset-popup.js'
 import { OpenAsset } from './viewer/stage.js'
 
-export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false }) {
+export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSelect, pendingGames, localPending, changePending, loaded, libraryError, unavailable = [], onLibraryChanged, playerVisit, hardwareOn = false, backendReady = true, updating = false }) {
   const helperPanel = useValue(BUILD_HELPER_PANEL)
   const [helperWidth, setHelperWidth] = useHelperWidth(ctx)
   // A turn to scroll to (the Builds menu's Show).
@@ -65,7 +65,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
     selected,
     title
   })
-  const plan = usePlanSession({ chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send: text => send(text) })
+  const plan = usePlanSession({ builds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send: text => send(text) })
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
   const header =
     selected === 'new'
