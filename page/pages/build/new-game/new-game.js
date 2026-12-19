@@ -5,7 +5,7 @@ import { newGameDraft } from './new-game-draft.js'
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [
   { id: 'build', title: 'Build it', text: 'Approve a short list before the project is created.', ends: 'Ends with a game you can play' },
-  { id: 'plan', title: 'Plan first', text: 'Answer a few questions, then approve each part as it is made.', ends: 'Ends with a game you can play' }
+  { id: 'plan', title: 'Guided', text: 'Answer a few questions, then approve each part as it is made.', ends: 'Ends with a game you can play' }
 ]
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
@@ -101,11 +101,11 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
               picker,
               jsx('span', { className: 'cs-grow' }),
               jsx('button', {
-                'aria-label': mode === 'plan' ? 'Start planning' : 'Start building',
+                'aria-label': mode === 'plan' ? 'Start Guided mode' : 'Start building',
                 className: 'cs-b-send',
                 disabled: !onStart || !modelReady || busy || updating || !idea.trim(),
                 onClick: () => void start(),
-                title: !onStart ? 'Installing game tools' : updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start planning' : 'Start building',
+                title: !onStart ? 'Installing game tools' : updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start Guided mode' : 'Start building',
                 type: 'button',
                 children: [jsx(Codicon, { name: 'arrow-up', size: 14 }, 'icon'), jsx('span', { className: 'cs-sr', children: busy ? 'Starting…' : 'Start' }, 'label')]
               })

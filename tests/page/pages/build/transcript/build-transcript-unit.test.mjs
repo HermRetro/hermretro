@@ -316,6 +316,7 @@ await (async () => {
     }
 
     assert.equal(built('Approved: cover (The leap).'), 'Build 1')
+    assert.equal(built('Approved: presentation (title #2 Noon, cover #3 Night).'), 'Build 1')
     assert.equal(built('Make the frog faster'), 'Make the frog faster')
     assert.equal(built('Approved: style (Dusk). Skip the rest of the reviews and build the game.'), 'Build 1')
     assert.equal(built('Approved: add the dash'), 'Approved: add the dash')

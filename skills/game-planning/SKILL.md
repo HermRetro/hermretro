@@ -16,22 +16,22 @@ Use hermretro:game-design for mechanics and progression in either mode.
 Before proposing scope, identify mechanics that need custom code. Preserve the requested gameplay
 and plan within the selected engine.
 
-## Planning session
+## Guided session
 
-In Plan first, open [review instructions](references/review.md) with
+In Guided, open [review instructions](references/review.md) with
 `skill_view("hermretro:game-planning", file_path="references/review.md")`.
-Before brief approval, look up only the next Plan tool. Ask unresolved questions with
+Before brief approval, look up only the next Guided tool. Ask unresolved questions with
 `chromatic_plan_ask` or show the brief with `chromatic_plan_review`. Keep the plan panel current.
-End the turn after each question set or `chromatic_plan_review`. Only the user approves on the Build page.
+End the turn after each question set or review card. Follow `nextStep` for empty layouts. Only the user approves on the Build page.
 
 Create nothing until brief approval. Then create one project, record the approved scope and work on the
-current stage only. Preserve selected art and tuning. Use hermretro:pixel-art for artwork.
+current stage and preceding delegated work. Preserve selected art and tuning. Use hermretro:pixel-art for artwork.
 Only the first level review presents an unfinished game. Never submit a report during review.
 
 ## Workflow
 
 Only after brief approval or in an unattended run, follow [planning documents](references/documents.md) for the brief, backlog, decisions and test plan.
-After approvals or Skip the rest, maintain `chromatic_plan_progress`, finish the entire brief and use
+After approvals or Finish for me, maintain `chromatic_plan_progress`, finish the entire brief and use
 hermretro:game-delivery.
 
 - **Build It**. Agree a short list without looking up build tools. After approval create the project first. Save `<projectRoot>/docs/game/FIRST-BUILD.md` using its absolute path.

@@ -1,4 +1,4 @@
-"""A Plan first game started with Custom games on is planned as every game is: its planning session holds a C game's
+"""A Guided game started with Custom games on is planned as every game is: its Guided session holds a C game's
 writing tools as it holds GB Studio's."""
 
 import unittest

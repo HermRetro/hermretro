@@ -126,7 +126,7 @@ export function PlaytestPanel(props) {
   }
   const reportIssue = () => {
     select(issue)
-    if (ready && !drafts.get(null)?.image) void capture(false, issue)
+    if (ready && (props.guided || !drafts.get(null)?.image)) void capture(Boolean(props.guided), issue)
   }
   const cancelIssue = () => {
     update(null, originalIssue.current)
@@ -179,7 +179,8 @@ export function PlaytestPanel(props) {
     {note ? <span className="cs-pt-note" title={note}>{note}</span> : null}
     <span className="cs-grow" />
     {reviewButton}
-    <button type="button" className="cs-ip-btn" disabled={busy} onClick={reportIssue}><Codicon name="flag" size={14} />Report issue</button>
+    {props.guided && <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => bridge.press('restart')}>Restart</button>}
+    <button type="button" className="cs-ip-btn" disabled={busy} onClick={reportIssue}><Codicon name="flag" size={14} />{props.guided ? 'Pin feedback' : 'Report issue'}</button>
   </div>
 
   const back = () => {

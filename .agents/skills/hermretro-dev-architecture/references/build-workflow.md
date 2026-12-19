@@ -8,49 +8,59 @@ The studio's `build` RPC accepts `{action: "prepare"}` before `session.create` a
 after any active Hermes default plugin installation finishes. `INSTALLING` means the 30-second wait expired.
 New chats keep the draft on failure and request the catalog again after a wait. Saved chats retain their model. Preparation creates no binding.
 
-## Planning session (`chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`)
+## Guided session (`chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`)
 
-A game started with Plan first (`build` `start` with `plan: true`) is planned with its user in a session
-(`backend/build/plan_stages.py`): the agent's questions, then seven review stages in order, `brief`, `style`,
-`art`, `title`, `cover`, `level` (the first level, playable) and `levels` (the other levels' layouts). Every Plan
-first game has all seven; Build it has none. The session is `stages = {profile, approved, shown, review, held, closed, finishedAt,
+A game started with Guided (`build` `start` with `plan: true`) is planned with its user in a session
+(`backend/build/plan_stages.py`): questions, then `brief`, `style`, `art`, `level` (playable),
+`levels` (other layouts, automatically advanced when empty) and `presentation` (title and cover together).
+Older sessions without `guided: true` use separate title and cover reviews before the first level.
+The session is `stages = {profile, guided, delegated, audio, choices, approved, shown, review, held, closed, finishedAt,
 questions, sheet, cards, picked, tasks}` in `games.json`: on the pending record (`pending[stored].stages`) until
 the conversation creates its project, then on the game (`games[id].stages`, `plan_stages.carry`).
 
 - The Build conversation's context names the current stage and approved choices each turn (`workflow.PLAN_START`,
-  `workflow.stage_guidance`); the planning skill’s `references/review.md` describes the work. Once every stage is approved,
+  `workflow.stage_guidance`); the planning skill’s `references/review.md` describes the work. Once all reviews are complete,
   `workflow.PLAN_BUILD` guides the remaining work.
 - The three tools run in the main conversation only (`PARENT_ONLY`), on the session this conversation is bound to
   (`NO_PLAN` when it has none or it has closed), and are not steps in the Build page's step list. Ask and review
   take an optional `plan`, the plan panel's lines `[{ section, text, by: "user" | "agent" | "open" }]` (up to 30),
   which replaces `sheet`. A malformed argument is `INVALID`. Each call records the conversation's live session id
   (`note_alias`), so the user's next turn finds the session after a compaction.
-  - `chromatic_plan_ask { questions, plan? }` (one to five questions of up to 300 characters) →
-    `{ ok, asked, nextStep }`, with `questions` set, `shown` cleared and `held` true. `NO_STAGE` when every stage
+  - `chromatic_plan_ask { questions, choices?, plan? }` (one to five questions of up to 300 characters) →
+    `{ ok, asked, nextStep }`, with `review` incremented, `questions` and optional choice groups set, `shown` cleared and `held` true. `NO_STAGE` when every stage
     is approved.
-  - `chromatic_plan_review { stage, brief? | options? | tuning?, plan? }` hands the current stage to the user:
+  - `chromatic_plan_review { stage, brief?, options?, tuning?, title?, cover?, music?, effects?, plan? }` hands the current stage to the user:
     `{ ok, stage, nextStep }`, with the stage's card stored in `cards`, `shown` set, `review` raised by one,
     `questions` cleared and `held` true. `WRONG_STAGE` (not the current one), `NO_STAGE` (none left). The card (`plan_cards.card`): `brief` is
     `brief { title, summary, plays[], controls[{ action, button }], details[{ name, text }] }` (`button` one of
     `plan_stages.BUTTONS`; at least one control); `style`, `title` and `cover` are `options` (exactly three
-    `{ name, note?, image }`), `levels` none to twelve; `level` is `tuning [{ name, value }]` (up to eight); `art`
-    has none. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
+    `{ name, note?, image }`), `levels` requires an explicit list of zero to twelve options; `level` is `tuning [{ name, value }]` (up to eight); `art`
+    can include up to three previews each for music and effects. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
     to (`<data dir>/frames`), with or without a leading `MEDIA:`; a `cover` option also passes the game card's
     cover check (`check_cover`) and is no unchanged copy of a game image (`copied_asset`), and the three of a
     picked stage are three different pictures (compared as pixels at the screen's size, so a rescaled or
     re-encoded copy is the same picture). Nothing is saved for a call that is refused. The card keeps a copy of each picture in the project's
     `.hermretro/plan/`, named by its SHA-256, so a review shows what it showed when it was handed over.
-  - `chromatic_plan_progress { tasks: [{ name, state: "done" | "now" | "next" }] }` (one to twelve) →
-    `{ ok, tasks }` (their count), replacing `tasks`. `NOT_BUILDING` until every stage is approved.
+  - `chromatic_plan_progress { tasks: [{ name, state: "done" | "now" | "next" | "failed" }] }` (one to twelve) →
+    `{ ok, tasks }` (their count), replacing `tasks`. `NOT_BUILDING` until all reviews are complete.
 - Group large plans into up to 12 brief details, 12 labelled sheets of level maps and 12 progress tasks.
   Keep each level in the backlog. File writes and terminal commands wait while a review is held.
 - The user's next message clears `held`, `questions` and `shown` (`pre_llm_call`, `plan_stages.answered`): a
   message without an approval withdraws the review, and the agent shows the stage again. Only the page approves:
-  `build` `{action: "approve", game | stored, stage, review, pick?, rest?}` → `{ok, stages}` (the game object's
+  `build` `{action: "approve", game?, stored, stage, review, pick?, rest?, skip?, audio?, delegate?}` → `{ok, stages}` (the game object's
   `stages`). `STALE` unless `stage` is both shown and current and `review` is the shown review's number; `NO_PICK`
   when `style`, `title` or `cover` gets no `pick` that is the index of an option (kept in `picked`); `NO_PLAN`,
   also from a profile other than the one that started the session (`stages.profile`, kept through Stop editing
-  and a new conversation). `rest` approves every remaining stage too.
+  and a new conversation).
+  Guided mutations check the bound conversation under the registry lock. During a held brief,
+  `build` with `{action: "preferences", game?, stored, review, skip}` saves the choices and increments
+  the revision without approving the brief. Art restores check the held review, conversation, game
+  and displayed version and digest under the writer and registry locks.
+  `skip` delegates specific later
+  reviews, `delegate` delegates the current one after the brief and `rest` delegates all remaining stages.
+  Presentation records the option number and name per tab. Only Guided sessions require sound choices, stored as an index or `off` per group.
+  `revisit` takes the same target and revision with a previously approved stage. It reopens the card
+  and invalidates downstream decisions, tasks and completion without reverting project files.
 - The page reads the session with `build` `{action: "plan", game | stored}` → `{ok, plan}`: `plan_cards.detail`,
   the game object's `stages` plus `sheet`, `cards` (each option's `image` as a PNG data URL, or null when the file
   cannot be read), `picked` (`{stage: index}`) and `tasks`; null without an open session, and in a profile other than
@@ -58,13 +68,13 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
 - `pre_tool_call` blocks the tools in `plan_stages.WAITS_FOR` in the bound conversation while a stage is left to
   approve: all of them while `held` (the authoring tools, `chromatic_game_info`, and Hermes's `write_file`,
   `patch` and `terminal`); `chromatic_project_create` and `chromatic_project_create_blank` until `brief`
-  is approved; `chromatic_build_report` until every stage is. The order of the later stages is the agent's
+  is approved; `chromatic_build_report` until the sequence is complete. The order of the later stages is the agent's
   guidance, not a refusal (a build changes no source, so it is never held: a refused build would read as a failed
   one on the Build page).
-- Once the last stage is approved (`finishedAt`), the conversation is guided to build the rest
+- Once reviews are complete (`finishedAt`), the conversation is guided to build the rest
   (`workflow.PLAN_BUILD`) until the game is presented as finished (`plan_stages.delivered`: a presentation after
   `finishedAt` with no `unfinished`). The user's first message after that presentation closes the session
-  (`closed`): `stages` is null from then on. A pending Plan first conversation from before sessions (`plan` with
+  (`closed`): `stages` is null from then on. A pending Guided conversation from before sessions (`plan` with
   no `stages`) keeps the Build it guidance.
 
 ## The build card (`chromatic_build_report`)

@@ -26,6 +26,19 @@ class Helpers(unittest.TestCase):
     def helper(self, path="scratch/draw.py", session="owner"):
         return json.loads(project_script.handle({"script": path}, session_id=session))
 
+    def test_framework_python_needs_its_library_and_app_without_other_executables(self):
+        prefix = self.home.base / "Python.framework/Versions/3.14"
+        stub = prefix / "bin/python"
+        runtime = [prefix / "lib"]
+        self.assertEqual(script_runner._mac_python(stub, prefix, runtime), stub)
+        app = prefix / "Resources/Python.app/Contents/MacOS/Python"
+        app.parent.mkdir(parents=True)
+        app.touch()
+        (prefix / "Python").touch()
+        self.assertEqual(script_runner._mac_python(stub, prefix, runtime), app)
+        self.assertIn(prefix / "Python", runtime)
+        self.assertFalse(any(stub.is_relative_to(path) for path in runtime))
+
     def test_missing_sandbox_never_runs_on_host(self):
         with (
             patch.object(script_runner, "_linux", side_effect=OSError("unavailable")),
@@ -83,7 +96,12 @@ class Helpers(unittest.TestCase):
         self.script.write_text(f"""import os, socket
 from pathlib import Path
 assert not os.environ.get('HERMRETRO_TEST_SENTINEL')
-assert not Path({str(secret)!r}).is_file()
+try:
+    Path({str(secret)!r}).read_bytes()
+except (FileNotFoundError, PermissionError):
+    pass
+else:
+    raise AssertionError("host file")
 assert not Path("gbdk.json").exists()
 assert not Path(".hermretro").exists()
 try:

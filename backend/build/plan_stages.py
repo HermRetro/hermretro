@@ -5,10 +5,11 @@ import time
 __all__ = ["answered", "begin", "carry", "delivered", "open_stage", "own", "owned", "public", "refusal"]
 
 STAGES = ("brief", "style", "art", "title", "cover", "level", "levels")
+GUIDED = ("brief", "style", "art", "level", "levels", "presentation")
 PICKED = ("style", "title", "cover")
 BUTTONS = ("D-pad", "Up", "Down", "Left", "Right", "A", "B", "Start", "Select")
 WRITERS = ("user", "agent", "open")
-TASK_STATES = ("done", "now", "next")
+TASK_STATES = ("done", "now", "next", "failed")
 
 _AUTHORING = (
     "asset_import",
@@ -54,7 +55,7 @@ WAITS_FOR = {
     "patch": (),
     "terminal": (),
     "chromatic_project_script": (),
-    "chromatic_build_report": STAGES,
+    "chromatic_build_report": (*STAGES, "presentation"),
 }
 
 
@@ -65,7 +66,7 @@ class StageError(Exception):
 
 
 def begin(record: dict, profile: str | None) -> None:
-    record["stages"] = {"approved": [], "profile": profile}
+    record["stages"] = {"approved": [], "profile": profile, "guided": True}
 
 
 def own(bound, profile: str | None) -> dict | None:
@@ -87,10 +88,18 @@ def state(bound) -> dict | None:
     if not isinstance(record, dict) or not isinstance(record.get("approved"), list):
         return None
     finished = record.get("finishedAt")
+    sequence = order(record)
+    delegated = record.get("delegated")
+    audio = record.get("audio")
+
     return {
+        "guided": record.get("guided") is True,
+        "delegated": [stage for stage in sequence[1:] if isinstance(delegated, list) and stage in delegated],
+        "audio": audio if isinstance(audio, dict) else {},
+        "choices": record.get("choices") if isinstance(record.get("choices"), list) else [],
         "profile": record.get("profile") if isinstance(record.get("profile"), str) else None,
-        "approved": [stage for stage in STAGES if stage in record["approved"]],
-        "shown": record.get("shown") if record.get("shown") in STAGES else None,
+        "approved": [stage for stage in sequence if stage in record["approved"]],
+        "shown": record.get("shown") if record.get("shown") in sequence else None,
         "review": record.get("review") if isinstance(record.get("review"), int) else 0,
         "held": record.get("held") is True,
         "closed": record.get("closed") is True,
@@ -103,8 +112,23 @@ def state(bound) -> dict | None:
     }
 
 
+def order(plan: dict) -> tuple[str, ...]:
+    return GUIDED if plan.get("guided") is True else STAGES
+
+
 def open_stage(plan: dict | None) -> str | None:
-    return next((stage for stage in STAGES if stage not in plan["approved"]), None) if plan else None
+    return (
+        next(
+            (
+                stage
+                for stage in order(plan)
+                if stage not in plan["approved"] and stage not in plan.get("delegated", [])
+            ),
+            None,
+        )
+        if plan
+        else None
+    )
 
 
 def public(bound) -> dict | None:
@@ -112,7 +136,9 @@ def public(bound) -> dict | None:
     if plan is None or plan["closed"]:
         return None
     return {
-        "all": list(STAGES),
+        "all": list(order(plan)),
+        "guided": plan["guided"],
+        "delegated": plan["delegated"],
         "approved": plan["approved"],
         "shown": plan["shown"],
         "review": plan["review"],
@@ -149,14 +175,14 @@ def _change(registry, find, change, *, bound: bool = False) -> dict:
         found = find(data)
         plan = state(found)
         if plan is None or plan["closed"]:
-            raise StageError("NO_PLAN", "This game has no planning session.")
+            raise StageError("NO_PLAN", "This game has no Guided session.")
         change(plan, found) if bound else change(plan)
         found["stages"] = plan
         registry.save(data)
         return plan
 
 
-def ask(registry, find, questions, sheet) -> dict:
+def ask(registry, find, questions, sheet, choices=None) -> dict:
     asked = _strings(questions, 5, 300)
     if not asked or len(asked) != len(questions):
         raise StageError("INVALID", "questions is one to five questions, each up to 300 characters.")
@@ -164,8 +190,8 @@ def ask(registry, find, questions, sheet) -> dict:
 
     def change(plan):
         if open_stage(plan) is None:
-            raise StageError("NO_STAGE", "Every stage is approved: there is nothing left to ask about.")
-        plan.update(questions=asked, held=True, shown=None)
+            raise StageError("NO_STAGE", "All reviews are complete: there is nothing left to ask about.")
+        plan.update(questions=asked, choices=choices or [], held=True, shown=None, review=plan["review"] + 1)
         _note(plan, noted)
 
     return _change(registry, find, change)
@@ -174,25 +200,29 @@ def ask(registry, find, questions, sheet) -> dict:
 def _current(plan: dict, stage) -> None:
     current = open_stage(plan)
     if current is None:
-        raise StageError("NO_STAGE", "Every stage is approved: there is nothing left to review.")
+        raise StageError("NO_STAGE", "All reviews are complete: there is nothing left to review.")
     if stage != current:
         raise StageError("WRONG_STAGE", f"The stage to show now is {current}.")
 
 
-def expect(registry, find, stage) -> None:
+def expect(registry, find, stage, sheet):
     plan = state(find(registry.load()))
     if plan is None or plan["closed"]:
-        raise StageError("NO_PLAN", "This game has no planning session.")
+        raise StageError("NO_PLAN", "This game has no Guided session.")
     _current(plan, stage)
+    return _sheet(sheet)
 
 
-def show(registry, find, stage, card: dict, sheet) -> dict:
-    noted = _sheet(sheet)
+def show(registry, find, stage, card: dict, noted) -> dict:
 
     def change(plan):
         _current(plan, stage)
-        plan["cards"] = {**plan["cards"], stage: card}
-        plan.update(shown=stage, review=plan["review"] + 1, held=True, questions=[])
+        plan["cards"][stage] = {} if stage == "art" and not plan["guided"] else card
+        plan.update(shown=stage, review=plan["review"] + 1, held=True, questions=[], choices=[])
+        if plan["guided"] and stage == "levels" and not card["options"]:
+            plan.update(shown=None, held=False)
+            plan["approved"].append(stage)
+            _finish(plan)
         _note(plan, noted)
 
     return _change(registry, find, change)
@@ -200,28 +230,107 @@ def show(registry, find, stage, card: dict, sheet) -> dict:
 
 def answered(registry, find) -> None:
     def change(plan, bound):
-        plan.update(held=False, questions=[], shown=None)
+        plan.update(held=False, questions=[], choices=[], shown=None)
         if delivered(bound, plan):
             plan["closed"] = True
 
     _change(registry, find, change, bound=True)
 
 
-def approve(registry, find, stage, review, *, rest: bool = False, pick=None) -> dict:
-    def change(plan):
-        if stage != plan["shown"] or stage != open_stage(plan) or review != plan["review"]:
-            raise StageError("STALE", "That review is not the one waiting for you.")
-        options = plan["cards"].get(stage, {}).get("options") or []
-        if stage in PICKED:
-            if not isinstance(pick, int) or isinstance(pick, bool) or not 0 <= pick < len(options):
-                raise StageError("NO_PICK", "Pick one of the options first.")
-            plan["picked"] = {**plan["picked"], stage: pick}
-        plan["approved"] = list(STAGES) if rest else [*plan["approved"], stage]
-        plan.update(shown=None, held=False)
-        if open_stage(plan) is None:
-            plan["finishedAt"] = time.time()
+def _finish(plan):
+    if open_stage(plan) is None:
+        plan["finishedAt"] = time.time()
 
-    return _change(registry, find, change)
+
+def _pick(options, pick):
+    if type(pick) is not int or not 0 <= pick < len(options):
+        raise StageError("NO_PICK", "Pick one of the options first.")
+    return pick
+
+
+def _guard(plan, review, stored, bound):
+    if type(review) is not int or review != plan["review"]:
+        raise StageError("STALE", "That review is no longer current.")
+    if plan["guided"]:
+        session = bound.get("session") or bound
+        if not stored or session.get("storedId") != stored:
+            raise StageError("STALE", "The conversation changed.")
+
+
+def _delegate(plan, later, skip):
+    if not plan["guided"] or not isinstance(skip, list) or any(k not in later for k in skip):
+        raise StageError("INVALID", "Only later reviews may be delegated.")
+    plan["delegated"] = [k for k in plan["delegated"] if k not in later] + [k for k in later if k in skip]
+
+
+def preferences(registry, find, review, stored, skip):
+    def change(plan, bound):
+        _guard(plan, review, stored, bound)
+        if not plan["held"] or plan["shown"] != "brief" or open_stage(plan) != "brief":
+            raise StageError("STALE", "That brief is no longer waiting for you.")
+        _delegate(plan, GUIDED[1:], skip)
+        plan["review"] += 1
+
+    return _change(registry, find, change, bound=True)
+
+
+def revisit(registry, find, stage, review, stored):
+    def change(plan, bound):
+        _guard(plan, review, stored, bound)
+        if not plan["guided"] or stage not in plan["approved"] or not plan["shown"] or not plan["held"]:
+            raise StageError("STALE", "Choose an earlier decision during a review.")
+        card = plan["cards"].get(stage)
+        if not card or stage == "levels" and not card.get("options"):
+            raise StageError("INVALID", "This stage has no saved review.")
+        before = GUIDED[: GUIDED.index(stage)]
+        plan["approved"] = [key for key in before if key in plan["approved"]]
+        plan["delegated"] = [key for key in before if key in plan["delegated"]]
+        plan["cards"] = {k: v for k, v in plan["cards"].items() if k in before or k == stage}
+        plan["picked"] = {k: v for k, v in plan["picked"].items() if k in before}
+        if "art" not in before:
+            plan["audio"] = {}
+        plan.update(shown=stage, review=review + 1, tasks=[], finishedAt=None, sheet=[], questions=[], choices=[])
+
+    return _change(registry, find, change, bound=True)
+
+
+def approve(
+    registry, find, stage, review, *, rest=False, pick=None, stored=None, delegate=False, skip=None, audio=None
+):
+    def change(plan, bound):
+        _guard(plan, review, stored, bound)
+        if not stage or stage != plan["shown"] or stage != open_stage(plan) or not plan["held"]:
+            raise StageError("STALE", "That review is not the one waiting for you.")
+        sequence = order(plan)
+        later = sequence[sequence.index(stage) + 1 :]
+        if skip is not None:
+            _delegate(plan, later, skip)
+        card = plan["cards"][stage]
+        if delegate:
+            if not plan["guided"] or stage == "brief":
+                raise StageError("INVALID", "The brief requires approval.")
+            plan["delegated"].append(stage)
+        else:
+            if stage in PICKED:
+                plan["picked"][stage] = _pick(card["options"], pick)
+            if stage == "presentation":
+                indices = pick if isinstance(pick, dict) else {}
+                plan["picked"][stage] = {k: _pick(card[k], indices.get(k)) for k in ("title", "cover")}
+            if plan["guided"] and stage == "art" and card.get("sounds"):
+                selected = audio if isinstance(audio, dict) else {}
+                for kind, options in card["sounds"].items():
+                    choice = selected.get(kind)
+                    plan["audio"][kind] = "off" if choice == "off" else _pick(options, choice)
+            plan["approved"].append(stage)
+        if rest:
+            if plan["guided"]:
+                plan["delegated"] = [key for key in sequence if key not in plan["approved"]]
+            else:
+                plan["approved"] = list(sequence)
+        plan.update(shown=None, held=False)
+        _finish(plan)
+
+    return _change(registry, find, change, bound=True)
 
 
 def progress(registry, find, tasks) -> dict:
@@ -231,7 +340,7 @@ def progress(registry, find, tasks) -> dict:
 
     def change(plan):
         if open_stage(plan) is not None:
-            raise StageError("NOT_BUILDING", "The build's tasks are listed once every stage is approved.")
+            raise StageError("NOT_BUILDING", "The build's tasks are listed once all reviews are complete.")
         plan["tasks"] = listed
 
     return _change(registry, find, change)

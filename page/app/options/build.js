@@ -4,7 +4,7 @@ import { effortLabel, effortLevels, fixedEffort, modelTitle, useNewChatModel, us
 import { useHermesSetting } from './hermes-setting.js'
 import { actionRow, choiceRow, infoRow, itemRow, screenRow, toggleRow } from './rows.js'
 
-const START = [{ id: false, label: 'Build now' }, { id: true, label: 'Plan first' }]
+const START = [{ id: false, label: 'Build now' }, { id: true, label: 'Guided' }]
 
 function efforts(caps) {
   const levels = effortLevels(caps).map(([id, label]) => ({ id, label }))

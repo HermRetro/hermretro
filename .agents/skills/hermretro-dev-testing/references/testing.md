@@ -448,10 +448,10 @@ These jobs also run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_
 Changes under `tests/integration/` select the full Hermes checks and release rehearsal.
 Run the same command locally with the matching Hermes Python. Two processes
 share a temporary Studio profile with lazy installs off. The first loads this checkout, checks exact search and
-description for every regular tool, and checks concurrent chats with different toolsets. It calls Plan review
+description for every regular tool, and checks concurrent chats with different toolsets. It calls Guided review
 during a forced plugin reload, when Hermes may temporarily withdraw the tool. Only the explicit unknown-name
 error before any review permits one exact lookup and retry. A second process reopens the saved chat and asks
-for a later stage. The Plan handler must reject it with `WRONG_STAGE`. The check requires one pending brief,
+for a later stage. The Guided handler must reject it with `WRONG_STAGE`. The check requires one pending brief,
 no approval and the full catalog after reload and restart. It needs no model or device.
 
 ## The clean install and update checks

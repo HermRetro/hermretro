@@ -319,7 +319,7 @@ await runScenarios([
       await render()
       await settle()
       await typeInto(field(), idea)
-      await click('Plan first')
+      await click('Guided')
       await key('keydown', 'Enter', field())
       check('after Skip early Build hides the previous studio’s model, saves the draft and cannot submit', () => {
         hides('Example 1')

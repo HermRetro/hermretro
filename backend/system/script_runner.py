@@ -40,6 +40,17 @@ def _linux(work: Path, python: Path, runtime: list[Path]) -> list[str]:
     return [*command, "--dev", "/dev", "--bind", str(work), "/work", "--chdir", "/work", "--"]
 
 
+def _mac_python(python: Path, prefix: Path, runtime: list[Path]) -> Path:
+    # Framework builds launch Python.app from a stub in bin/. Run the interpreter
+    # directly and expose its shared library without granting the rest of bin/.
+    app = prefix / "Resources/Python.app/Contents/MacOS/Python"
+    library = prefix / "Python"
+    if app.is_file() and library.is_file():
+        runtime.extend([library.resolve(), prefix / "Resources/Python.app"])
+        return app.resolve()
+    return python
+
+
 def _mac(work: Path, python: Path, runtime: list[Path]) -> list[str]:
     launcher = Path("/usr/bin/sandbox-exec")
     if not launcher.is_file():
@@ -75,6 +86,7 @@ def run(work: Path, script: str, args: list[str]) -> tuple[int, str]:
     if host_os.LINUX:
         command = _linux(work, python, runtime)
     elif host_os.MACOS:
+        python = _mac_python(python, Path(sys.base_prefix).resolve(), runtime)
         command = _mac(work, python, runtime)
     else:
         raise OSError("Unsupported script sandbox.")

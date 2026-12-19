@@ -156,9 +156,9 @@ class EngineScope(unittest.TestCase):
         for chat in ("three", "two"):
             allowed = chat == "three"
             self.assertEqual(self.allowed(chat, "chromatic_game_info", cover=cover.as_uri()), allowed)
-            self.assertEqual(
-                self.allowed(chat, "chromatic_plan_review", options=[{"image": f"MEDIA:{cover}"}]), allowed
-            )
+            for group in ("options", "title", "cover"):
+                pictures = {group: [{"image": f"MEDIA:{cover}"}]}
+                self.assertEqual(self.allowed(chat, "chromatic_plan_review", **pictures), allowed)
         folder = self.custom / "artifacts" / "record"
         folder.mkdir(parents=True)
         self.assertTrue(self.allowed("three", "chromatic_emulator_replay", recordingPath=str(folder)))

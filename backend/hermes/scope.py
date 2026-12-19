@@ -102,10 +102,11 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         if not access.root or source.startswith("~") or not local_image(str(access.root / source)):
             return False
     if tool == "plan_review":
-        for option in args.get("options", []):
-            source = option["image"].removeprefix("MEDIA:").strip()
-            if not source or not access.root or not local_image(str(access.root / source)):
-                return False
+        for group in ("options", "title", "cover"):
+            for option in args.get(group, []):
+                source = option["image"].removeprefix("MEDIA:").strip()
+                if not source or not access.root or not local_image(str(access.root / source)):
+                    return False
     if args.get("project") is not None and (not access.root or Path(args["project"]) != access.root):
         return False
     if tool in ("project_create", "project_create_blank"):

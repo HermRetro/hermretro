@@ -77,7 +77,7 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 - The label shows the game card's cover art when it has one ([The game card (`game.json` + `cover.png`)](../../hermretro-dev-architecture/references/game-data.md#the-game-card-gamejson--coverpng)), else the captured title screen.
 - A game without a complete card offers **Make cover art** (or Finish card) in its menu, which opens that game on Build with the request in its message box, not sent.
 - **New game** (header and faded Blank cartridge, or the action in the empty or unreadable library) opens Build's
-  New Game form with **Build it** and **Plan first**. Navigation alone does not start a chat.
+  New Game form with **Build it** and **Guided**. Navigation alone does not start a chat.
 - The empty library keeps the Chromatic status strip.
 - **Add game** opens a centered dialog on Games, including in the empty library. GitHub previews start anonymously.
   After a refusal the user can choose a signed-in account. Import accepts a ZIP, folder or Game Boy ROM through the picker or a drop on the dialog or library.

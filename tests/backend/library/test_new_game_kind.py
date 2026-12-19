@@ -58,9 +58,9 @@ def new_game_cases() -> dict[str, tuple[dict, bool, str]]:
     cases = {
         "build it, first turn": ({"plan": False}, True, workflow.BUILD_START),
         "build it, later turn": ({"plan": False}, False, workflow.BUILD_CONTINUE),
-        "plan first, first turn": ({"plan": True, "stages": {"approved": []}}, True, workflow.PLAN_START),
-        "plan first, later turn": ({"plan": True, "stages": {"approved": []}}, False, workflow.PLAN_START),
-        "plan first, every stage approved": (
+        "guided, first turn": ({"plan": True, "stages": {"approved": []}}, True, workflow.PLAN_START),
+        "guided, later turn": ({"plan": True, "stages": {"approved": []}}, False, workflow.PLAN_START),
+        "guided, every stage approved": (
             {"plan": True, "stages": {"approved": list(STAGES)}},
             False,
             workflow.PLAN_PROJECT + workflow.PLAN_BUILD + " Approved: " + ", ".join(STAGES) + ".",
@@ -69,7 +69,7 @@ def new_game_cases() -> dict[str, tuple[dict, bool, str]]:
     for index, stage in enumerate(STAGES[1:], 1):
         approved = list(STAGES[:index])
         guidance = workflow.PLAN_PROJECT + review_context(approved, stage)
-        cases[f"plan first, {stage} review"] = (
+        cases[f"guided, {stage} review"] = (
             {"plan": True, "stages": {"approved": approved}},
             False,
             guidance,
@@ -165,7 +165,7 @@ class SwitchOn(Context):
 
     def test_stage_procedures_live_in_the_review_reference(self):
         review = (ROOT / "skills/game-planning/references/review.md").read_text()
-        for stage in STAGES:
+        for stage in set(STAGES).union(plan_stages.GUIDED):
             self.assertIn(f"| `{stage}` |", review)
             self.assertIn(f"Stage: {stage}.", workflow.stage_guidance(stage))
         art = next(line for line in review.splitlines() if line.startswith("| `art` |"))
