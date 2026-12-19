@@ -230,7 +230,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     draftFocus,
     preparing: preparing ? flow.data : null,
     setupModel: flow.setupModel,
-    ctx: preparing || page === 'build' ? buildCtx : ctx,
+    ctx: preparing || page === 'build' || page === 'games' ? buildCtx : ctx,
     page,
     go,
     refresh,

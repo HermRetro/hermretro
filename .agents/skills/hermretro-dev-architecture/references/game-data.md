@@ -13,6 +13,14 @@ The studio schedules GitHub reads for open PRs, with due times, leases and retri
 It reconciles interrupted submissions against the journaled branch and commit. Monitoring never posts, launches
 a model turn or changes the installed game. Merged entries stay in History. A reviewed sync uses the install swap.
 
+## Studio sharing (`game_share`)
+
+The studio reviews GitHub uploads with `visibility` set to public, private or current. The reply includes
+`repo.visibility`, `added`, `cardRevision` and `genres`. A Publish review includes the listing and
+`publishedCommit`. Discover status with `includeLive` also reads the current catalogue entry.
+After upload, `saveCard` takes the commit, card revision and changed fields. `changeVisibility`
+takes the commit, account, accountId, repo, repoId and the opposite visibility. Neither uploads a game.
+
 ## Publishing to GitHub (`chromatic_game_publish`)
 
 The main conversation of a registered game can preview and export offline, or check and publish to a public

@@ -19,11 +19,15 @@ async function readScreenshot(file) {
   return encoded
 }
 
-function Screenshots({ editor }) {
+function Screenshots({ editor, focus }) {
   const input = useRef(null)
   const [error, setError] = useState('')
   const { captured, listing: { screenshots }, edit, reading } = editor
   const options = [...new Set([...captured, ...screenshots])]
+
+  useEffect(() => {
+    if (focus && !editor.loading) input.current?.parentElement?.scrollIntoView?.({ block: 'center' })
+  }, [focus, editor.loading])
 
   async function add(event) {
     const files = [...event.target.files]
@@ -103,21 +107,17 @@ function Checks({ local, recheck }) {
   </div>
 }
 
-export function DiscoverListing({ editor }) {
-  const { enabled, toggle, listing, edit, local, recheck } = editor
+export function DiscoverListing({ editor, shots }) {
+  const { enabled, listing, edit, local, recheck } = editor
   const section = useRef(null)
   useEffect(() => {
-    if (enabled) {
+    if (enabled && !shots) {
       section.current?.scrollIntoView?.({ block: 'start' })
       section.current?.querySelector('[aria-label=Title]')?.focus({ preventScroll: true })
     }
   }, [enabled])
 
   return <section className="cs-share-listing" ref={section}>
-    <label className="cs-share-check cs-share-opt">
-      <input type="checkbox" checked={enabled} onChange={event => toggle(event.target.checked)} />
-      Submit to Discover
-    </label>
     {enabled ? <div className="cs-share-form">
       <div className="cs-share-fields">
         <label>Title
@@ -134,7 +134,7 @@ export function DiscoverListing({ editor }) {
       </label>
       {listing.title.length > 64 ? <div role="alert">Shorten the title to 64 characters.</div> : null}
       {listing.description.length > 500 ? <div role="alert">Shorten the description to 500 characters.</div> : null}
-      <Screenshots editor={editor} />
+      <Screenshots editor={editor} focus={shots} />
       <Checks local={local} recheck={recheck} />
       <Rights checked={listing.rights} onChange={rights => edit({ rights })} />
       {editor.hosting && <label className="cs-share-check">

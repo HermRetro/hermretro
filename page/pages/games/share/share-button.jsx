@@ -1,16 +1,20 @@
-import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useEffect, useRef, useState } from '#sdk'
+import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useQueryClient, useEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { useFlag } from '#core/feature-flags.js'
-import { ShareCartridge, ShareTransfer } from './share-transfer.jsx'
+import { ShareTransfer } from './share-transfer.jsx'
 import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 import { ShareResult } from './share-result.jsx'
 import { running, startJob, useJobs, useStarted } from '#pages/games/install/use-jobs.js'
 import { useListing, useSubmission } from './discover.js'
-import { DiscoverListing, DiscoverPreview } from './discover-listing.jsx'
-import { DiscoverStatus } from './discover-status.jsx'
-import { GithubSetup } from './github-setup.jsx'
+import { ID } from '#core/ids.js'
+import { workspaceKey } from '#core/workspace.js'
+import { stored, remember } from '#shared/storage.js'
+import { clearFix, requestFix, useFix } from './share-chat.js'
+import { Choices } from './share-views.jsx'
+import { ShareContent, setupProblem } from './share-content.jsx'
 
-export function ShareButton({ ctx, game, busy, shelf = false }) {
+export function ShareButton({ ctx, game, busy, shelf = false, conversation }) {
+  const resume = useFix(ctx, game, conversation)
   const [open, setOpen] = useState(false)
   const opener = useRef(null)
   if (!game || game.install || game.imported) return null
@@ -20,94 +24,43 @@ export function ShareButton({ ctx, game, busy, shelf = false }) {
     setOpen(true)
   }
 
-  const label = <><Codicon name="link-external" size={shelf ? 14 : 13} />Share</>
+  const label = <><Codicon name="link-external" size={shelf ? 14 : 13} />{resume ? 'Return to checks' : 'Share'}</>
   return (
     <>
       {shelf
         ? <button className="secondary" type="button" disabled={busy} onClick={show}>{label}</button>
         : <Button variant="outline" size="sm" disabled={busy} onClick={show}>{label}</Button>}
       {open && <Dialog open={open} onOpenChange={setOpen}>
-        <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} close={() => setOpen(false)} />
+        <SharePanel opener={opener} key={game.id} ctx={ctx} game={game} resume={resume} close={() => setOpen(false)} />
       </Dialog>}
     </>
   )
 }
 
-function size(bytes) {
-  return bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'
-}
+function SharePanel({ ctx, game, close, opener, resume }) {
+  const client = useQueryClient()
+  useEffect(() => clearFix(resume), [])
+  const [screen, go] = useState(resume?.screen || 'home')
+  const [checks, showChecks] = useState(!!resume)
+  const [accepted, setAccepted] = useState(resume?.accepted || {})
+  const [resumeListing] = useState(resume?.listing)
+  const initialExport = useRef(!resume)
 
-function Choices({ label, choices, value, change }) {
-  return <div className="cs-share-options" role="group" aria-label={label}>
-    {choices.map(([key, text, icon]) => <button type="button" key={key} aria-pressed={key === value} onClick={() => change(key)}>
-      {icon ? <Codicon name={icon} size={14} /> : null}{text}
-    </button>)}
-  </div>
-}
-
-function Row({ name, children }) {
-  return <div className="cs-share-row"><span>{name}</span>{children}</div>
-}
-
-function GameSummary({ game, report, github }) {
-  const files = report?.manifest
-  const title = game.displayTitle || game.title
-  const info = [
-    report?.version && 'v' + report.version,
-    files && files.length + (files.length === 1 ? ' file' : ' files'),
-    files && size(files.reduce((sum, file) => sum + file.size, 0))
-  ]
-  return <div className="cs-share-game">
-    <ShareCartridge game={game} />
-    <div className="cs-share-title"><h3>{title}</h3><code>{info.filter(Boolean).join(' · ')}</code></div>
-    {github ? <strong><Codicon name="globe" size={14} />Public repository</strong> :
-      <strong className="cs-share-ok"><Codicon name="shield" size={14} />No GitHub access</strong>}
-  </div>
-}
-
-function setupProblem(item) {
-  return item.code === 'GH_MISSING' || item.code === 'GH_SIGNED_OUT'
-}
-
-function ReviewDetails({ files, changed, warnings }) {
-  const [open, setOpen] = useState(null)
-  const details = useRef(null)
-  const changedPaths = open === 'files' && changed ? new Set(changed) : null
-
-  useEffect(() => {
-    if (open) details.current?.scrollIntoView?.({ block: 'start' })
-  }, [open])
-
-  function toggle(key) {
-    setOpen(old => old === key ? null : key)
-  }
-
-  return <div className="cs-share-details" ref={details}>
-    <div className="cs-share-review">
-      {files ? <button type="button" aria-expanded={open === 'files'} onClick={() => toggle('files')}>
-        <Codicon name="file" size={14} />Review files ({files.length})
-      </button> : null}
-      {warnings.length ? <button type="button" className="cs-share-warn" aria-expanded={open === 'warnings'} onClick={() => toggle('warnings')}>
-        <Codicon name="warning" size={14} />{warnings.length} {warnings.length === 1 ? 'warning' : 'warnings'}
-      </button> : null}
-    </div>
-    {open === 'files' ? files?.map(file => <Row key={file.path} name={file.path}>
-      <code>{changedPaths?.has(file.path) ? 'Changed · ' : ''}{size(file.size)}</code>
-    </Row>) : null}
-    {open === 'warnings' ? warnings.map((item, i) => <div key={i} className="cs-share-warn">{item.message}</div>) : null}
-  </div>
-}
-
-function SharePanel({ ctx, game, close, opener }) {
   const jobs = useJobs(ctx, 'share', [game])
   const started = useStarted(ctx)
   const [request, setRequest] = useState(() => Object.keys(started || {}).find(id => started[id].params.id === game.id && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(started[id].method)))
   const job = jobs[request]
   const [progress, setProgress] = useState(() => started?.[request]?.progress)
-  const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : 'export'))
-  const github = kind === 'publish'
+  const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : resume?.kind || 'export'))
+  const github = kind !== 'export'
+  const publish = kind === 'discover'
+  const rpcKind = github ? 'publish' : 'export'
+  const discoverOn = useFlag('discover')
+  const introKey = workspaceKey(ctx, 'shareIntro.' + kind)
+  const acceptedHere = accepted[kind] || stored(ctx, introKey, false)
+  const intro = github && !publish && !acceptedHere
   const [hasRom, setHasRom] = useState(() => ['ready', 'unchecked'].includes(game.state))
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft] = useState(() => resume?.draft || ({
     mode: game.source === false ? 'game' : 'source',
     format: hasRom ? 'zip' : 'folder'
   }))
@@ -117,7 +70,6 @@ function SharePanel({ ctx, game, close, opener }) {
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null)
-  const busy = pending !== null
   const [revision, setRevision] = useState(0)
   const [reviewed, setReviewed] = useState(null)
   const seq = useRef(0)
@@ -127,18 +79,27 @@ function SharePanel({ ctx, game, close, opener }) {
   const result = job?.result && !installing ? job.result : report?.settled ? report : null
 
   const account = github && report?.github?.signedIn ? report.github.login : null
-  const discoverOn = useFlag('discover')
-  const submission = useSubmission(game.id, discoverOn && !result ? account : null, report?.published?.commit)
-  const editor = useListing(game, report, submission, invalidate, discoverOn, reviewed)
-  const listing = account && editor.enabled ? editor.listing : null
+  const record = github && report?.published
+  const visibility = record ? report?.repo?.visibility : draft.visibility || 'public'
+  const available = publish && discoverOn && account && record && visibility === 'public' && acceptedHere && !result
+  const submission = useSubmission(game.id, available ? account : null, record?.commit)
+  const editor = useListing(game, report, submission, () => invalidate(true), discoverOn, reviewed, resumeListing)
+  const listing = available && editor.enabled ? editor.listing : null
+  useEffect(() => {
+    if (available && !editor.enabled && ['listing', 'shots'].includes(screen)) {
+      editor.toggle(true)
+      if (checks) showChecks(true)
+    }
+  }, [available, screen])
 
   useEffect(() => {
     if (job?.state === 'failed') {
+      showChecks(false)
       setReviewed(null)
       setError(job.error?.error || 'Try again.')
       setRequest(null)
       setConfirmed(false)
-      setReport(old => reviewed && old ? { ...old, review: null } : null)
+      setReport(old => old && { ...old, review: null })
     } else if (installing && job?.state === 'succeeded') {
       setRequest(null)
       refresh()
@@ -151,7 +112,8 @@ function SharePanel({ ctx, game, close, opener }) {
     }
   }, [request, job, started, installing])
 
-  async function review(final) {
+  async function review(final, recheckListing = false) {
+    if (final && publish && !listing) return
     const current = ++seq.current
     setPending('review')
     setError('')
@@ -166,11 +128,26 @@ function SharePanel({ ctx, game, close, opener }) {
           return
         }
       }
-      const discover = final && listing ? { ...listing, title: listing.title.trim(), description: listing.description.trim() } : null
-      const answer = await callStudioOnly(RPC_GAME_SHARE, {
-        ...draft, id: game.id, kind, action: 'review', ...(discover ? { account, discover } : {})
-      }, discover ? 120_000 : undefined)
+      const discover = (final || recheckListing) && listing ? { ...listing, title: listing.title.trim(), description: listing.description.trim() } : null
+      const params = {
+        id: game.id, kind: rpcKind, action: 'review', mode: draft.mode,
+        ...(!github ? { name: draft.name, destination: draft.destination, format: draft.format } : {
+          account: draft.account || account || undefined, bump: draft.bump,
+          visibility: discover ? 'public' : record ? visibility : draft.visibility || 'current',
+          ...(draft.repo !== undefined && !record ? { repo: (draft.account || account) + '/' + draft.repo } : {}),
+          license: draft.license, copyright: draft.copyright, changes: draft.changes, ...(discover ? { discover, publishedCommit: record.commit } : {})
+        })
+      }
+      let answer = await callStudioOnly(RPC_GAME_SHARE, params, discover ? 120_000 : undefined)
       if (current !== seq.current) return
+      if (github && !final && !report && answer?.code === 'INVALID_ARGUMENTS') {
+        // Reload the form's defaults independently of the editable draft.
+        const { id, kind, action, mode, account, visibility } = params
+        setError(answer.error)
+        answer = await callStudioOnly(RPC_GAME_SHARE, { id, kind, action, mode, account, visibility })
+        if (current !== seq.current) return
+        showChecks(false)
+      }
       if (!answer || answer.error) {
         setError(answer?.error || 'Could not review the game.')
         setReport(old => old && { ...old, review: null })
@@ -179,10 +156,19 @@ function SharePanel({ ctx, game, close, opener }) {
       // A failed snapshot returns a null path before checking the ROM. Keep the last known result.
       const omitted = answer.warnings?.some(item => item.code === 'ROM_OMITTED')
       const unfit = answer.blocking?.some(item => ['NO_ROM', 'ROM_OLD', 'ROM_UNFIT', 'ROM_SHA_STALE'].includes(item.code))
+      if (github && answer.review && (!['public','private'].includes(answer.repo?.visibility) ||
+          (params.visibility !== 'current' && params.visibility !== answer.repo.visibility))) {
+        setReport({ ...answer, review: null, visibilityUnconfirmed: true })
+        setConfirmed(false)
+        showChecks(false)
+        setError('GitHub did not confirm visibility. Update the studio and check again.')
+        return
+      }
       if (answer.rom) setHasRom(true)
       else if (omitted || unfit) setHasRom(false)
       // A fast shelf read may not know which files are current. Only adjust the initial export.
-      if (!github && !revision && !final && draft.mode === 'source') {
+      if (!github && initialExport.current && !final && draft.mode === 'source') {
+        initialExport.current = false
         const noSource = answer.blocking?.some(item => item.code === 'NO_SOURCE')
         if (noSource || (draft.format === 'zip' && omitted)) {
           setDraft(noSource ? { mode: 'game', format: 'zip' } : { mode: 'source', format: 'folder' })
@@ -193,7 +179,13 @@ function SharePanel({ ctx, game, close, opener }) {
       // Only a definite account result can replace the sign-in panel.
       if (github && answer.blocking?.some(setupProblem)) setNeedsSignIn(true)
       else if (github && answer.github?.signedIn) setNeedsSignIn(false)
-      setReport(answer)
+      if (github && answer.published && !final && !record && !draft.modeChosen && draft.mode !== (answer.published.source ? 'source' : 'game')) {
+        setDraft(old => ({ ...old, mode: answer.published.source ? 'source' : 'game' }))
+        refresh()
+        return
+      }
+      setReport({ ...answer, listingChecked: !!discover })
+      if (final && (!github || account && answer.github?.signedIn)) showChecks(!checks || !answer.review)
       setReviewed(final && answer.review ? discover : null)
       setConfirmed(Boolean(final && answer.review && (!editor.enabled || discover)))
     } catch (reason) {
@@ -204,26 +196,40 @@ function SharePanel({ ctx, game, close, opener }) {
   }
 
   useEffect(() => {
-    if (!request) void review(false)
+    if (publish && !discoverOn && !request && pending !== 'confirm') {
+      setReport(null)
+      go('home')
+      showChecks(false)
+      setPending(null)
+    }
+    if (!request && !intro && (!publish || discoverOn)) void review(false)
     return () => { seq.current += 1 }
-  }, [kind, revision])
+  }, [kind, revision, intro, publish && discoverOn])
 
-  function invalidate() {
+  function invalidate(keepFiles = false) {
     seq.current += 1
+    showChecks(false)
     setReviewed(null)
     setPending(current => current === 'review' ? null : current)
     setError('')
     setConfirmed(false)
-    setReport(old => old && { ...old, review: null, blocking: [], warnings: [], manifest: null, removed: [] })
+    setReport(old => old && { ...old, review: null, listingChecked: false, ...(!keepFiles && { blocking: [], warnings: [], manifest: null, removed: [] }) })
   }
 
   function change(key, value) {
+    if (pending === 'save') return
+    initialExport.current = false
     if (key === 'account') {
       editor.toggle(false)
       setReport(null)
     } else invalidate()
-    setDraft(old => ({ ...old, [key]: value, ...(key === 'account' ? { repo: undefined, copyright: undefined } : {}) }))
-    if (['mode', 'format', 'account', 'bump'].includes(key)) refresh()
+    setDraft(old => ({
+      ...old, [key]: value,
+      ...(key === 'repo' && { account }),
+      ...(key === 'mode' && { modeChosen: true }),
+      ...(key === 'account' && { repo: undefined, copyright: undefined })
+    }))
+    if (['mode', 'format', 'account', 'bump', 'visibility'].includes(key)) refresh()
   }
 
   function signedIn() {
@@ -233,7 +239,13 @@ function SharePanel({ ctx, game, close, opener }) {
   }
 
   function tab(next) {
-    if (next === kind) return
+    if (next === kind || pending === 'save') return
+    initialExport.current = false
+    seq.current += 1
+    setPending(null)
+    setError('')
+    showChecks(false)
+    go('home')
     if (editor.enabled) editor.toggle(false)
     setReviewed(null)
     setReport(null)
@@ -244,25 +256,30 @@ function SharePanel({ ctx, game, close, opener }) {
   }
 
   async function begin(action) {
-    if (reviewed && !discoverOn) return
+    if (reviewed && !discoverOn || action === 'confirm' && publish && !reviewed) return
     setPending(action)
     setError('')
     const setupJob = action !== 'confirm'
     const details = setupJob ? null : github ? { create: report.repo?.state === 'missing', submit: !!reviewed } : { format: report.format }
     setProgress(details)
     const reply = await startJob(ctx, setupJob ? RPC_GAME_SHARE_SETUP : RPC_GAME_SHARE,
-      setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review, ...(reviewed ? { submit: true } : {}) }, details)
+      setupJob ? { action, id: game.id } : { action, id: game.id, kind: rpcKind, review: report.review, ...(reviewed ? { submit: true } : {}) }, details)
     setPending(null)
     if (reply.error) {
       setReviewed(null)
       setError(reply.error)
       setConfirmed(false)
-      setReport(old => reviewed && old ? { ...old, review: null } : null)
+      setReport(old => old && { ...old, review: null })
     } else setRequest(reply.job?.id || reply.requestId)
   }
 
   function editPublished() {
-    editor.toggle(true)
+    editor.toggle(false, true)
+    setKind('discover')
+    go('listing')
+    setReviewed(null)
+    showChecks(false)
+    setConfirmed(false)
     setRequest(null)
     setReport(null)
     setDraft({
@@ -286,40 +303,42 @@ function SharePanel({ ctx, game, close, opener }) {
     if (picked) change('destination', picked)
   }
 
-  function field(label, key, initial, options) {
-    const value = (confirmed && key !== 'bump' ? initial : draft[key]) ?? initial ?? ''
-    const required = key === 'changes' && needsChanges
-    return <Row name={required ? label + ' *' : label}>
-      {key === 'destination' && ctx.os?.pickOpenPath ?
-        <div className="cs-share-path">
-          <input aria-label={label} value={value} onChange={event => change(key,event.target.value)} />
-          <button type="button" onClick={() => void browse()}><Codicon name="folder" size={14} />Browse</button>
-        </div> : confirmed ? <strong>{value}</strong> : options ?
-        <select aria-label={label} value={value} onChange={event => change(key, event.target.value)}>
-          {options.map(item => <option key={item} value={item}>{item}</option>)}
-        </select> :
-        <input aria-label={label} value={value} required={required} maxLength={key === 'changes' ? 300 : undefined} onChange={event => change(key, event.target.value)} />}
-    </Row>
+  async function save(params) {
+    setPending('save')
+    setError('')
+    try {
+      const answer = await callStudioOnly(RPC_GAME_SHARE, { ...params, id: game.id, commit: record.commit })
+      if (!answer?.ok) throw new Error(answer?.error || 'Check the latest upload and try again.')
+      if (params.action === 'saveCard') void client.invalidateQueries({ queryKey: [ID, 'games'] })
+      setDraft(old => ({ ...old, account, visibility: undefined, copyright: undefined, license: undefined }))
+      setReport(null)
+      go('home')
+      refresh()
+    } catch (reason) {
+      setError(studioError(reason, 'save changes'))
+    } finally {
+      setPending(null)
+    }
   }
 
-  const files = report?.manifest
-  const sourceLabel = hasRom ? 'Game + Source' : 'Source only'
-  const accounts = [...new Set([report?.github?.login, ...(setup?.accounts || [])].filter(Boolean))]
-  const blocking = report?.blocking || []
-  const needsSetup = github && setup && (!setup.gh || !setup.git || needsSignIn)
-  const problems = needsSetup ? blocking.filter(item => !setupProblem(item)) : blocking
-  const history = report?.warnings?.find(item => item.code === 'PUBLIC_HISTORY')
-  const warnings = (report?.warnings || []).filter(item => item.code !== 'PUBLIC_HISTORY')
-  const publishLabel = report?.repo?.state === 'missing' ? 'Create & publish' : report?.published ? 'Publish update' : 'Publish'
-  const exportLabel = draft.format === 'zip' ? 'Export ZIP' : 'Export folder'
-  const canSend = report?.review && (!github || confirmed) && (!reviewed || discoverOn)
-  const reviewing = github && account && !confirmed
-  const needsChanges = !!reviewing && (!listing || !!report.published)
-  const disabled = busy || (needsChanges && !draft.changes?.trim()) || (reviewing && listing && !editor.ready) ||
-    (github && discoverOn && ['discoverSubmit', 'discoverWithdraw'].includes(submission.busy))
-  const publishing = waiting || pending === 'confirm'
-  const transfer = !installing && (publishing || (result && !result.settled))
-  const outcome = result && <ShareResult transfer={transfer} onEdit={editPublished} ctx={ctx} result={result} close={close} game={game.id} />
+  function accept(skip) {
+    if (skip) remember(ctx, introKey, true)
+    setAccepted(old => ({ ...old, [kind]: true }))
+  }
+
+  function fix(findings, name) {
+    close()
+    const state = result ? {
+      kind: 'discover', screen: 'home', accepted,
+      draft: { account: result.account, mode: result.mode || draft.mode, format: draft.format }
+    } : { kind, draft: { ...draft, account: account || draft.account }, screen, accepted, listing: editor.draft }
+    requestFix(ctx, game, state, findings, name)
+  }
+
+  function edit(next) {
+    editor.toggle(next !== 'home')
+    go(next)
+  }
 
   function restoreFocus(event) {
     if (opener.current?.isConnected) {
@@ -328,68 +347,25 @@ function SharePanel({ ctx, game, close, opener }) {
     }
   }
 
+  const publishing = waiting || pending === 'confirm'
+  const transfer = !installing && (publishing || (result && !result.settled))
+  const outcome = result && <ShareResult transfer={transfer} onEdit={editPublished} ctx={ctx} result={result} close={close} game={game} fix={fix} />
+  function back() {
+    setConfirmed(false)
+    showChecks(false)
+    setReviewed(null)
+  }
+
+  const navigation = { kind, screen, go, close, tab, checks, showChecks, back, accept, acceptedHere }
+  const upload = { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, refresh, begin, review, save }
+  const discover = { discoverOn, editor, listing, submission, reviewed, edit }
   return <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay" onCloseAutoFocus={restoreFocus}>
     <DialogHeader className="cs-share-header">
       <DialogTitle className="cs-share-heading">Share game</DialogTitle>
-      {!result && !publishing ? <>
-        <Choices label="Destination" value={kind} change={tab} choices={[[ 'export','Export','desktop-download'],['publish','GitHub','github']]} />
-        <span>{github ? 'Publish your files to a public repository using GitHub CLI.' : 'Save your game as a folder or ZIP file without uploading it.'}</span>
-      </> : null}
+      {!result && !publishing && <Choices label="Destination" value={kind} change={tab} choices={[[ 'export','Export','desktop-download'],['publish','GitHub','github'],['discover','Publish','rocket']]} />}
     </DialogHeader>
-    {transfer ? <ShareTransfer game={game} github={github} job={job} progress={progress} cancel={cancel} error={error}>
-      {outcome}
-    </ShareTransfer> : result ? outcome : publishing ?
-      <div className="cs-share-result" role="status">{!job ? 'Connecting…' : job.step === 'starting' ? 'Starting…' : 'Installing…'}</div> :
-      <>
-        <div className="cs-share-body" key={kind + confirmed}>
-          <GameSummary game={game} report={report} github={github} />
-          <Row name="Contents">{confirmed ? <strong>{draft.mode === 'source' ? sourceLabel : 'Game only'}</strong> :
-            <Choices label="Contents" value={draft.mode} change={value => change('mode',value)} choices={[['source',sourceLabel],['game','Game only']]} />}</Row>
-          {files ? <Row name="ROM"><code>{report.rom || 'Not included'}</code></Row> : null}
-          {!github ? <>
-            <Row name="Format"><Choices label="Format" value={draft.format} change={value => change('format',value)} choices={[[ 'folder','Folder'],['zip','ZIP']]} /></Row>
-            {field('Destination','destination',report?.destination)}
-            {field('Name','name',report?.name)}
-          </> : needsSetup ?
-            <>
-              {setup.git && setup.gh && accounts.length ? <Row name="Account">
-                <select aria-label="Account" value="" onChange={event => change('account', event.target.value)}>
-                  <option value="" disabled>Choose account</option>
-                  {accounts.map(login => <option key={login} value={login}>{login}</option>)}
-                </select>
-              </Row> : null}
-              <GithubSetup ctx={ctx} setup={setup} install={begin} refresh={signedIn} />
-            </> :
-            report?.github?.signedIn ? <>
-              {accounts.length > 1 && !confirmed ? field('Account','account',report.github.login,accounts) : <Row name="Account">@{report.github.login}</Row>}
-              {report.published || confirmed ? <Row name="Repository"><code>{report.repo.name}</code></Row> : field('Repository','repo',report.repo.name)}
-              {field('License','license',report.licence,report.licenses)}
-              {field('Copyright','copyright',report.copyright)}
-              {report.published ? field('Version bump','bump','patch',['patch','minor','major']) : null}
-              {field('Changelog','changes',report.changes || draft.changes)}
-              {discoverOn && !confirmed && report.published ? <DiscoverStatus key={account} ctx={ctx} submission={submission}
-                version={report.published.version} commit={report.published.commit} editing={editor.enabled} onEdit={() => editor.toggle(true)} /> : null}
-              {discoverOn && (confirmed ? reviewed && <DiscoverPreview listing={reviewed} report={report} /> :
-                <DiscoverListing editor={editor} />)}
-              {report.published ? <details><summary>Publish history</summary>
-                {[report.published,...(report.published.history || [])].map(item => <Row key={item.commit} name={'v' + item.version}><code>{item.commit.slice(0,8)} · {item.source ? 'Source' : 'Game only'}</code></Row>)}
-              </details> : null}
-            </> : null}
-          {error ? <div role="alert">{error}</div> : null}
-          {problems.map((item, i) => <div key={i} role="alert">{item.message}</div>)}
-          {history ? <div className="cs-share-warn">{history.message}</div> : null}
-          {report?.removed?.length ? <details open><summary>Removed from this version ({report.removed.length})</summary>{report.removed.map(name => <div key={name}>{name}</div>)}</details> : null}
-          {files || warnings.length ? <ReviewDetails files={files} changed={github && report.changed} warnings={warnings} /> : null}
-        </div>
-        <div className="cs-share-actions">
-          <button type="button" onClick={confirmed ? () => setConfirmed(false) : close}>{confirmed ? 'Back' : 'Cancel'}</button>
-          {needsSetup ? <button type="button" disabled={busy} onClick={refresh}>Check again</button> :
-            <button type="button" className="cs-share-primary" disabled={!!disabled} onClick={() => canSend ? void begin('confirm') : void review(true)}>
-              <Codicon name={github ? 'cloud-upload' : 'desktop-download'} size={15} />
-              {busy ? 'Checking…' : canSend ? (reviewed ? 'Publish & submit' : github ? publishLabel : exportLabel) :
-                listing ? 'Preview listing' : github ? 'Review upload' : 'Review export'}
-            </button>}
-        </div>
-      </>}
+    {transfer ? <ShareTransfer game={game} github={github} job={job} progress={progress} cancel={cancel} error={error}>{outcome}</ShareTransfer> :
+      result ? outcome : publishing ? <div className="cs-share-result" role="status">{!job ? 'Connecting…' : job.step === 'starting' ? 'Starting…' : 'Installing…'}</div> :
+      <ShareContent {...{ ctx, game, report, pending, error, confirmed, fix, navigation, upload, discover }} />}
   </DialogContent>
 }
