@@ -66,6 +66,13 @@ provides_tools:
   - chromatic_studio_device_cli
   - chromatic_present_game
   - chromatic_game_info
+  - chromatic_component_search
+  - chromatic_component_inspect
+  - chromatic_component_add
+  - chromatic_component_list
+  - chromatic_component_validate
+  - chromatic_component_remove
+  - chromatic_component_save
   - chromatic_project_script
   - chromatic_playtest
   - chromatic_build_report

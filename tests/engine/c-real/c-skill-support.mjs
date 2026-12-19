@@ -89,3 +89,14 @@ export function colours(png, left, top, width, height) {
   }
   return found;
 }
+
+/** Build a game from independent source pairs and run it from power-on. */
+export async function playPieces(t, names, program) {
+  const studio = await cStudio(t);
+  await studio.writeAll({
+    ...(await pieces(...names)),
+    "src/main.c": harness({ includes: names.map((name) => name + ".h"), ...program }),
+  });
+  await studio.run(await studio.build());
+  return studio;
+}

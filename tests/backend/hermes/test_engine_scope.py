@@ -240,7 +240,7 @@ class EngineScope(unittest.TestCase):
         self.assertTrue(self.allowed("trial", "chromatic_project_select", projectPath=str(game / "gbdk.json")))
         self.assertFalse(self.allowed("trial", "chromatic_project_select", projectPath=str(self.custom)))
 
-    def test_c_schemas_remove_scene_and_variable_assertions(self):
+    def test_c_schemas_offer_only_variable_assertions(self):
         tools = [
             contracts.hermes_schema(t)
             for t in contracts.agent_tools()
@@ -254,16 +254,25 @@ class EngineScope(unittest.TestCase):
             if "route" in fields:
                 item = fields["route"]["items"]["properties"]
                 self.assertIn("inputs", item)
-                self.assertNotIn("expect", item)
-                self.assertNotIn("until", item)
+                self.assertEqual(set(item["expect"]["properties"]), {"variables"})
+                self.assertEqual(item["until"]["required"], ["variable"])
+                self.assertNotIn("scene", fields["until"]["items"]["properties"])
+                for name in ("watch", "debug"):
+                    self.assertEqual(set(fields[name]["properties"]), {"variableNames"})
             else:
                 groups = [fields]
                 if "bindings" in fields:
                     groups.append(fields["bindings"]["items"]["properties"])
                 for group in groups:
                     checks = group["expect"]["properties"]
-                    self.assertEqual(set(checks), {"frames"})
-                    self.assertEqual(checks["frames"]["enum"], ["match"])
+                    self.assertEqual(set(checks), {"frames", "variables"})
+
+    def test_components_are_exclusive_but_c_checks_are_shared(self):
+        for session in ("one", "two", "three"):
+            for tool in engines.COMPONENTS:
+                self.assertEqual(self.allowed(session, "chromatic_" + tool), session == "three")
+            self.assertTrue(self.allowed(session, "chromatic_emulator_step", until=[{"variable": "hp", "equals": 0}]))
+            self.assertEqual(self.allowed(session, "chromatic_emulator_step", watch={"scene": True}), session == "one")
 
     def test_denial_wins_even_after_an_approval(self):
         callback = declare.chain([lambda: {"action": "approve"}, lambda: {"action": "block", "message": "denied"}])

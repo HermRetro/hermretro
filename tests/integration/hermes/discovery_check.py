@@ -73,11 +73,12 @@ class Discovery(unittest.TestCase):
             offered = {tool["function"]["name"] for tool in payload["tools"]}
             self.assertEqual("chromatic_graphics_to_c" in offered, session != CHAT)
             self.assertEqual("chromatic_scene_create" in offered, session == CHAT)
+            self.assertEqual("chromatic_component_add" in offered, session == "hermretro")
             self.assertNotIn("chromatic_project_discover", offered)
             for name in sorted(offered - visible):
                 self.exact(name, session)
             visible.update(offered)
-            for name in ("chromatic_graphics_to_c", "chromatic_scene_create"):
+            for name in ("chromatic_graphics_to_c", "chromatic_scene_create", "chromatic_component_save"):
                 self.assertEqual(
                     name in self.lookup("tool_search", {"queries": [name]}, session)["tools"], name in offered
                 )

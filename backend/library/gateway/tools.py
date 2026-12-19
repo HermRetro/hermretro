@@ -10,7 +10,7 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...build import pipeline
 from .. import games as library
-from . import project_script
+from . import component_tools, project_script
 from ...game import freshness, game_card, layout, layout_check, licence, organization, play
 from ...game import direct_play
 from ...hermes.tool_args import tool_error, tool_project
@@ -349,6 +349,7 @@ def game_info_handler(args: dict, **kwargs) -> str:
 
 
 TOOLS = (
+    *component_tools.TOOLS,
     Tool(project_script.SCHEMA, project_script.handle),
     Tool(PRESENT_TOOL, present_game_handler, step_words=("Handing you the game", "Handed you the game")),
     Tool(GAME_INFO_TOOL, game_info_handler, step_words=("Writing the game card", "Wrote the game card")),
