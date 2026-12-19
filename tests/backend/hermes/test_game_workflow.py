@@ -25,6 +25,7 @@ class OneWorkflow(unittest.TestCase):
         self.assertLessEqual(len(text.split()), 150)
         self.assertLessEqual(len(text), 2000)
         for rule in (
+            "Never batch local tools in tool_call",
             "Keep that kind even when blocked",
             "Only an explicitly unattended run",
             "after compaction",

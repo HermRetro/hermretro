@@ -9,16 +9,16 @@ from ..game import project
 from ..library import bindings
 
 SYSTEM_PROMPT_SECTION = (
-    "Use chromatic_* tools for Game Boy games, one project per chat. "
+    "Use chromatic_* for Game Boy, one project per chat. Never batch local tools in tool_call. "
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
     "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or card id, gameVersion and rom. "
     "Use script files, never python -c or heredocs. Never change skills unless asked. "
     "Reuse context, skills and schemas. Load only essentials, including after compaction. "
-    "If Hermes explicitly reports a chromatic_* name unknown or missing before execution, tool_search its exact name. "
+    "If Hermes explicitly reports chromatic_* unknown or missing before execution, tool_search its exact name. "
     "Retry once only on exact match. Report unresolved failures. Never replay after timeout, denial or uncertain execution. "
     "Answer questions without changing the game. Respect review stops and approvals. "
     "Only an explicitly unattended run may self-approve designs. Finish agreed work, playtest the latest ROM "
-    "with hermretro:rom-debugging and deliver via hermretro:game-delivery. "
+    "(hermretro:rom-debugging) and deliver (hermretro:game-delivery). "
     "Never publish or operate hardware without a specific request and approval each time. "
     "Only the user presses Install on Chromatic."
 )

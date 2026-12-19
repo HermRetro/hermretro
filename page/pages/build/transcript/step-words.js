@@ -132,7 +132,7 @@ const STEP_WORDS = {
 }
 
 // Plumbing the user does not need to see as steps.
-export const HIDDEN_STEPS = new Set(['tool_describe', 'tool_search', 'todo', 'memory', 'skill_manage', 'skills_list', 'session_search', 'tool_call', 'session_status'])
+const HIDDEN_STEPS = new Set(['tool_describe', 'tool_search', 'todo', 'memory', 'skill_manage', 'skills_list', 'session_search', 'tool_call', 'session_status'])
 for (const [name, words] of Object.entries(TOOL_WORDS)) {
   if (words === null) HIDDEN_STEPS.add(name)
 }
@@ -140,6 +140,24 @@ export const BUILD_STEPS = new Set(['rom_build', 'web_build', 'web_preview', 'pr
 export const IMAGE_FILE = /\.(png|gif|jpe?g|webp)$/i
 
 export const shortTool = name => String(name ?? '').replace(/^chromatic_/, '')
+
+// A rejected batch gives every member the same failure. Show it on the first visible member.
+// Each result has its own identity, even if Hermes reuses the call ID or error text.
+export function stepFilter(hasCard = false) {
+  const failures = new Set()
+
+  return tool => {
+    const short = shortTool(tool.name)
+
+    if (HIDDEN_STEPS.has(short) || (short === 'clarify' && hasCard) || failures.has(tool.failureId)) {
+      return false
+    }
+    if (tool.failureId) {
+      failures.add(tool.failureId)
+    }
+    return true
+  }
+}
 
 export function stepWords(tool) {
   const short = shortTool(tool.name)
