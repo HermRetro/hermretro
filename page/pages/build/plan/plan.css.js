@@ -95,9 +95,11 @@ button.cs-b-pm-shot { cursor: pointer; }
 .cs-b-pm-jobs li em { font: 600 10px/1 ${MONO}; font-style: normal; letter-spacing: .1em; text-transform: uppercase; }
 .cs-b-pm-jobs li.done em, .cs-b-pm-jobs li.done .codicon { color: var(--ui-green); }
 .cs-b-pm-jobs li.now em { color: var(--ui-accent); }
-.cs-b-pm-ready { display: grid; gap: 18px; grid-template-columns: 170px 1fr; }
-.cs-b-pm-ready > div { display: flex; flex-direction: column; gap: 14px; }
-.cs-b-pm-ready .cs-cart { pointer-events: none; }
+.cs-b-pm-ready { align-items: center; border-radius: 5px; flex-flow: row wrap; gap: 16px; padding: 12px 18px 12px 12px; width: 100%; }
+.cs-b-pm-ready > .cs-grow { display: grid; flex: 1 1 160px; gap: 8px; overflow-wrap: anywhere; }
+.cs-b-pm-ready .cs-b-pm-row { flex-wrap: wrap; margin-left: auto; }
+.cs-b-pm-ready .cs-b-pc-go { align-items: center; border-radius: 5px; display: inline-flex; gap: 7px; padding: 10px 16px; }
+.cs-b-pm-ready .cs-cart { flex: none; pointer-events: none; width: 80px; }
 @media (max-width: 1100px) { .cs-b-pm-sheet { display: none; } }
 @container (max-width: 900px) { .cs-b-pm-track li:not(.now) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cs-b-pm-spin, .cs-b-pm-bar i.on, .cs-b-pm-pop { animation: none; } }

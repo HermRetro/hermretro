@@ -87,6 +87,10 @@ async function loadScenario({ work, deps, sdkSource, pluginSource }, index, live
     console.error(error); process.exitCode = 1; globalThis.__pageErrors = (globalThis.__pageErrors ?? 0) + 1
   })
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { virtualConsole })
+  // jsdom has a dialog element but no top layer.
+  const dialog = dom.window.HTMLDialogElement.prototype
+  dialog.showModal ??= function () { this.open = true }
+  dialog.close ??= function () { this.open = false }
   globalThis.window = dom.window; globalThis.document = dom.window.document
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   globalThis.__pageErrors = 0

@@ -182,8 +182,6 @@ export function usePlanSession({
       notes,
       setNotes,
       since,
-      playing,
-      onPlay,
       send,
       decisions,
       closeDecisions: () => setDecisions(false),

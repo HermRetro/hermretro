@@ -1,10 +1,13 @@
 // A question belongs to a test-plan ID or the exact untested line. Old build cards still work.
-export function promptFor(item, report) {
-  const question = report?.questions?.find(entry => {
+export function questionFor(item, report) {
+  return report?.questions?.find(entry => {
     const name = entry.check.toLowerCase()
     return item.key === name || item.key === '#' + name
   })
+}
 
+export function promptFor(item, report) {
+  const question = questionFor(item, report)
   return {
     text: question?.question ?? item.text,
     replies: question ? [question.works, ...question.issues] : ['Works', 'Something’s wrong']

@@ -13,6 +13,7 @@ export const TRANSCRIPT_CSS = `
 .cs-b-txwrap { display: flex; flex: 1; flex-direction: column; min-height: 0; position: relative; }
 .cs-b-tx { flex: 1; -webkit-mask-image: linear-gradient(transparent, black 18px); mask-image: linear-gradient(transparent, black 18px); min-height: 0; overflow-anchor: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .cs-b-chat { --cs-b-width: 56rem; }
+.cs-b-chat:not(.cs-b-attract) { --cs-b-width: 75rem; }
 .cs-b-col { box-sizing: border-box; display: flex; flex-direction: column; margin: 0 auto; max-width: calc(var(--cs-b-width) + 2 * clamp(14px, 3cqi, 28px)); padding: 22px clamp(14px, 3cqi, 28px) 18px; width: 100%; }
 .cs-b-earlier { display: flex; justify-content: center; }
 .cs-b-turn { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -27,7 +28,7 @@ export const TRANSCRIPT_CSS = `
 .cs-b-qlabel button:disabled { cursor: default; opacity: .6; }
 .cs-b-her { animation: cs-b-in .2s ease-out; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cs-b-who { color: var(--ui-text-quaternary); font-size: 11.5px; }
-.cs-b-agent { color: var(--ui-text-primary); line-height: 1.65; min-width: 0; overflow-wrap: anywhere; }
+.cs-b-agent { max-width: 65rem; color: var(--ui-text-primary); line-height: 1.65; min-width: 0; overflow-wrap: anywhere; }
 /* Hermes Desktop turns selection off for its whole window and back on only in its own chat: the words here are the
    user's to copy too. Buttons inside stay unselectable (Desktop's own rule on them). */
 .cs-b-user, .cs-b-agent, .cs-b-card p, .cs-b-qt { -webkit-user-select: text; user-select: text; }

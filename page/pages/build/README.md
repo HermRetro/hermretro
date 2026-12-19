@@ -1,8 +1,8 @@
 # Build
 
 **Shows:** one game, one conversation with the agent (`build-page.js`): the game switcher, the Builds menu and
-Contributions in the header (`header/`), the transcript (`transcript/`), the message box (`composer/`), the game playing
-inside the reply (`player/`), the art popup (`viewer/`), the image cache (`assets/`), a helper's chat beside the
+Contributions in the header (`header/`), the transcript (`transcript/`), the message box (`composer/`), the player popup
+launched from the reply (`player/`), the art popup (`viewer/`), the image cache (`assets/`), a helper's chat beside the
 conversation (`helper-panel/`) and the `platformer` background behind New Game (`page/backgrounds/platformer/`, shown with `jsx(Background, { id: 'platformer' })`) with the shelf of games being worked on standing on its floor (`new-game/cart-shelf.js`) and the form as frosted glass over it (`new-game/`, styled in `build.css.js`). `chat/` holds the conversations, the gateway events,
 the actions and the hook that ties the selected game to its conversation (`chat/use-build-conversation.js`). While the hermretro profile is missing it shows `studio-needed.js` instead (the choice is the page's
 `Page`, `build-entry.js`). Descriptor: `index.js` (padding `build`, no footer, its stylesheet last). Its games are the `games` RPC's game
@@ -20,7 +20,7 @@ and model against a new studio catalog before creating the session. Opening or r
 conversation also waits before resuming it, keeping its existing model. Attached chats and status checks
 skip the wait. This cannot prevent a manual reload or a new install that starts after the check.
 
-`player/use-inline-player.js` opens the player when the selected game has a new presentation and its
+`player/use-inline-player.js` refreshes the launch card when the selected game has a new presentation and its
 conversation is idle. A New Game conversation can receive its first presentation before the library lists
 its game. The shell keeps pending presentations and the open or closed player choice through a backend
 reconnect. Switching games closes the player and skips earlier presentations, including delayed lookup
@@ -29,9 +29,9 @@ live and saved presentations with that time. A new conversation keeps its own pr
 acknowledgement and project binding, including when the time lookup fails. Leaving Build ends the visit.
 The transcript and empty conversation each place the player in their own layout.
 Reported turns fold the work into Activity. Details holds build metadata, counts and evidence.
-Failed or blocked checks and unfinished builds stay visible. The player places game controls to the
-left and guided feedback to the right, below the screen when space is tight. Folding either side
-leaves the same frame running. The Playtest setting defaults to open for reports with checks.
+Failed or blocked checks and unfinished builds stay visible. The cartridge’s Play Test button opens the player with questions to the right or below a narrow screen.
+With no questions left it shows Play. Controls sit below the game. Switching between Play Test and
+Free play keeps the same frame running. The Playtest setting can start the popup in Free play.
 For a current, playing build with no shelf artwork, the inline player shares the Emulator's title screen
 capture. To save a frame, the playing turn's completed presentation must match the game and timestamp
 on the shelf and any live or recovered presentation. Requested previews, unfinished reports, status
@@ -41,7 +41,7 @@ project cover and publishing checks untouched.
 **Tabs:** none (its areas are subfolders, not tabs).
 
 **Events:** emits none. Listens to `games.coverRequested` (queues the cover draft in the game's message box,
-not sent) and `emulator.presented` (plays the presented game in its conversation). The Games cover action separately opens the game
+not sent) and `emulator.presented` (refreshes the presented game in its conversation). The Games cover action separately opens the game
 with `shell.go('build', game.id)`.
 
 **Slots:** declares `build.gameActions` for the selected game's header. Games contributes Share there. Its Fix in Chat uses the active conversation sender and normal reply queue without editing the composer.
@@ -168,7 +168,7 @@ gains a step) and approves with its `approve` action, then sends `Approved: <sta
 
 `PlanView` (`plan/plan-view.js`) is the context the transcript and the player read. `PlanQuiet` hides each finished turn's
 Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and `aside` (the first level's tuning) puts
-the in-chat player's controls and that card beside a smaller screen. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
+that card beside the game in the popup. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
 
 Sessions predating grouped presentation keep their original review sequence and composer controls.
 New Guided reviews use `plan/guided.css.js` and keep the chat composer available. The Art card opens

@@ -27,14 +27,14 @@ import { findHelper, helperGroups } from './helpers/helper-groups.js'
 import { HelperProviders, useHelperProviders } from './helpers/helper-provider.js'
 import { firstSend, placeLimit, readingPlace, returnToPlace, settleEntries, trackScrollPlace } from './reading-place.js'
 import { TurnMemo } from './turn-view.js'
-import { buildHistory, deriveTurns, turnBuilt } from './turns.js'
+import { buildHistory, deriveTurns, playtestFor, turnBuilt } from './turns.js'
 import { FOLD } from './worked.js'
 import { PlanView } from '#pages/build/plan/plan-view.js'
 
 const TURN_PAGE = 40
 const atEnd = element => element.scrollHeight - element.scrollTop - element.clientHeight < 64
 
-export function Transcript({ ctx, chat, contributions, stored, game, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
+export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
   const plan = useContext(PlanView)
   const items = chat?.items ?? []
   const busy = Boolean(chat?.busy)
@@ -248,6 +248,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
     return -1
   }, [turns])
   const first = Math.max(0, turns.length - limit)
+  const playtest = useMemo(() => playtestFor(turns, builds, latestBuild), [latestBuild, turns, builds])
   const lastIndex = turns.length - 1
   // The model each turn's message went to before it: a reply names its model when that changed.
   const modelBefore = useMemo(() => {
@@ -302,11 +303,12 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
                   chatBusy: busy,
                   compacting: busy && index === lastIndex && chat.activity === 'compacting',
                   ctx,
+                  hardwareOn,
                   game: index === latestBuild ? game : null,
                   isLast: index === lastIndex,
                   helpers: helpers.get(turn.key) ?? null,
                   pickedHelper: helpers.get(turn.key)?.helpers.includes(pickedHelper) ? pickedHelper : null,
-                  latestBuild: index === latestBuild,
+                  playtest: index === latestBuild ? playtest : null,
                   live: busy && index === lastIndex,
                   turnStartedAt: busy && index === lastIndex ? (chat?.turnStartedAt ?? null) : null,
                   previousModel: modelBefore[index] ?? null,
@@ -330,12 +332,15 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
             chat?.lost?.length && !busy ? jsx(LostTurnCard, { chat, stored }, 'lost') : null,
             // A playable game whose conversation has not built it (it was built elsewhere): play it here, once the
             // agent is not working.
-            latestBuild === -1 && (playerOpen || canPlayInBuild(game)) && turns.length && !busy
-              ? jsx('div', {
+            latestBuild < first && (playerOpen || canPlayInBuild(game)) && turns.length && !busy
+              ? jsxs('div', {
                   className: 'cs-b-her',
-                  children: playerOpen
-                    ? jsx(InlinePlayer, { delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
-                    : jsx(PlayCard, { game, onPlay, state: 'ready' })
+                  children: [
+                    jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay }),
+                    playerOpen
+                    ? jsx(InlinePlayer, { ...playtest, delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
+                    : null
+                  ]
                 })
               : null,
             plan.tail

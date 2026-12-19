@@ -34,8 +34,9 @@ function UserMessage({ user, notice = null, stored }) {
   })
 }
 
-function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel = null, chatBusy, latestBuild, build = null, game, root, ctx, stored, playerOpen, onPlay, onClosePlayer, onFrame, onOpenAsset, onSend, isLast, helpers = null, pickedHelper = null }) {
+function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel = null, chatBusy, playtest, build = null, game, hardwareOn, root, ctx, stored, playerOpen, onPlay, onClosePlayer, onFrame, onOpenAsset, onSend, isLast, helpers = null, pickedHelper = null }) {
   // A spawn whose helpers show in the turn's group is not a step as well.
+  const latestBuild = Boolean(playtest)
   const group = helpers?.helpers ?? []
   const parts = withoutHelperSteps(turnParts(turn, root), helpers?.stepIds ?? [])
   // The agent waits on its helpers (their spawn still runs, or its turn is over): say so, with Stop.
@@ -92,27 +93,21 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
   if (latestBuild && game) {
     if (chatBusy) {
       playLabel = carded ? jsx('span', { children: `Playable again when ${AGENT} finishes` }) : null
-    } else if (inlinePlaying) {
-      play = jsx(InlinePlayer, {
-        onSend, build, ctx, game, note: parts.note, onClose: onClosePlayer, onFrame, report, stored,
-        delivery: parts.unfinished ? null : parts.delivery
-      }, `player:${game.id}`)
     } else if (canPlayInBuild(game)) {
-      play = jsx(PlayCard, { compact: true, game, onPlay, state: 'ready' })
+      play = jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay })
     } else {
-      play = jsx(PlayCard, { compact: true, game, state: 'unplayable' })
+      play = jsx(PlayCard, { game, state: 'unplayable' })
     }
   }
 
   const nextSteps = isLast && !chatBusy && !live ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
-  const resting = inlinePlaying || carded || primary ? null : play
+  const resting = carded || primary ? null : play
   const card = carded || primary
     ? jsx(BuildCard, {
         art,
         primary,
         replay,
-        play: inlinePlaying ? null : play,
-        nextSteps: inlinePlaying ? nextSteps : null,
+        play,
         at: agentAt,
         build,
         chatBusy,
@@ -155,7 +150,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
               // The words that close the reply come after the work that led to them.
               ...outro,
               card,
-              inlinePlaying ? play : null,
+
               // A turn that only showed the game: what the agent said to try sits beside its picture.
               resting && parts.note
                 ? jsxs('div', {
@@ -202,7 +197,11 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                     ]
                   })
                 : null,
-              inlinePlaying ? null : nextSteps
+              nextSteps,
+              inlinePlaying ? jsx(InlinePlayer, {
+                ...playtest, onSend, ctx, game, note: parts.note, onClose: onClosePlayer, onFrame, stored,
+                delivery: parts.unfinished ? null : parts.delivery
+              }, `player:${game.id}`) : null
             ]
           })
         : null
@@ -226,15 +225,16 @@ export const TurnMemo = memo(
     previous.previousModel?.model === next.previousModel?.model &&
     previous.previousModel?.effort === next.previousModel?.effort &&
     previous.chatBusy === next.chatBusy &&
-    previous.latestBuild === next.latestBuild &&
+    previous.playtest === next.playtest &&
     previous.build === next.build &&
     previous.isLast === next.isLast &&
     previous.playerOpen === next.playerOpen &&
+    previous.hardwareOn === next.hardwareOn &&
     previous.root === next.root &&
     previous.stored === next.stored &&
     previous.helpers === next.helpers &&
     previous.pickedHelper === next.pickedHelper &&
-    (!next.latestBuild || previous.game === next.game) &&
+    (!next.playtest || previous.game === next.game) &&
     previous.onFrame === next.onFrame &&
     previous.onOpenAsset === next.onOpenAsset
 )

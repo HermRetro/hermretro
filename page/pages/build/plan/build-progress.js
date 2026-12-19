@@ -1,7 +1,5 @@
 import { Codicon, jsx, jsxs } from '#sdk'
-import { Slot } from '#core/slots.js'
-import { Cartridge } from '#areas/games/index.js'
-import { canPlayInBuild } from '#pages/build/player/play-card.js'
+import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
 import { stepWords } from '#pages/build/transcript/step-words.js'
 
 const WORDS = { done: 'Done', now: 'Building', next: 'Next' }
@@ -13,34 +11,12 @@ export function doing(chat) {
   return running ? stepWords(running)[0] : chat?.activity === 'writing' ? 'Writing' : 'Thinking'
 }
 
-function Ready({ ctx, game, hardwareOn, onPlay }) {
-  return jsxs('div', {
-    className: 'cs-b-pm-card cs-b-pm-ready',
-    children: [
-      jsx(Cartridge, { disabled: true, game, label: game.title, title: game.title }),
-      jsxs('div', {
-        children: [
-          jsx('h3', { children: `${game.title} is ready` }),
-          jsx('span', { className: 'cs-grow' }),
-          jsxs('div', {
-            className: 'cs-b-pm-row',
-            children: [
-              canPlayInBuild(game) ? jsx('button', { className: 'cs-b-pm-btn go', onClick: onPlay, type: 'button', children: 'Play' }) : null,
-              jsx(Slot, { name: 'emulator.barActions', props: { ctx, game, hardwareOn } })
-            ]
-          })
-        ]
-      })
-    ]
-  })
-}
-
-export function BuildProgress({ plan, chat, busy, ctx, game, hardwareOn, onPlay }) {
+export function BuildProgress({ plan, chat, busy, ctx, game, hardwareOn }) {
   const tasks = plan.tasks
   const done = tasks.filter(task => task.state === 'done').length
 
   if (!busy && game && tasks.length && done === tasks.length) {
-    return jsx(Ready, { ctx, game, hardwareOn, onPlay })
+    return canPlayInBuild(game) ? null : jsx(PlayCard, { ctx, game, hardwareOn })
   }
 
   return jsxs('div', {

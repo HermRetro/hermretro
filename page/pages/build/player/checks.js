@@ -3,6 +3,7 @@
 // first). A test-plan check is the same item on every build, whatever its words or result. Ticks
 // are the user's own and are kept per game and build. A check the user reported as wrong comes back
 // on the next build as "fixed, check it again" until it is ticked. Pure; no React, no storage.
+import { questionFor } from './feedback.js'
 import { checkLine } from '#pages/build/chat/report.js'
 
 /** Builds kept per game; older ticks are dropped. */
@@ -15,10 +16,15 @@ const ORDER = { failed: 0, untested: 1, review: 1, todo: 2 }
 
 function reportChecks(report) {
   const lines = (list, state) => (list ?? []).map(text => ({ key: keyOf(text), text, state }))
-  const planned = (report?.checks ?? []).map(check => ({ key: `#${keyOf(check.id)}`, text: checkLine(check), state: STATE_OF_RESULT[check.result] ?? 'untested' }))
+  const planned = (report?.checks ?? []).map(check => {
+    const key = `#${keyOf(check.id)}`
+    const state = STATE_OF_RESULT[check.result] ?? 'untested'
+    const asked = state === 'todo' && questionFor({ key }, report)
+    return { key, text: checkLine(check), state: asked ? 'review' : state }
+  })
   const seen = new Set()
 
-  return [...lines(report?.untested, 'untested'), ...lines(report?.tested, 'todo'), ...planned]
+  return [...lines(report?.untested, 'untested'), ...planned, ...lines(report?.tested, 'todo')]
     .filter(item => item.key && !seen.has(item.key) && seen.add(item.key))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state])
 }
@@ -28,6 +34,7 @@ const emptyBuild = () => ({ ticks: {}, reported: {} })
 
 export function checklist(report, n, saved = {}) {
   const own = saved[n] ?? emptyBuild()
+  const status = (key, fallback) => own.ticks[key] ? 'done' : own.reported[key] ? 'reported' : own.notes?.[key] ? 'noted' : fallback
   const items = []
   const keys = new Set()
 
@@ -43,7 +50,7 @@ export function checklist(report, n, saved = {}) {
 
       if (!settled && !keys.has(key)) {
         keys.add(key)
-        items.push({ key, text, state: own.ticks[key] ? 'done' : own.reported[key] ? 'reported' : 'fixed', from: Number(from) })
+        items.push({ key, text, state: status(key, 'fixed'), from: Number(from) })
       }
     }
   }
@@ -55,7 +62,7 @@ export function checklist(report, n, saved = {}) {
 
     keys.add(check.key)
 
-    const state = own.ticks[check.key] ? 'done' : own.reported[check.key] ? 'reported' : check.state
+    const state = status(check.key, check.state)
 
     items.push({ key: check.key, text: check.text, state })
   }
@@ -82,7 +89,13 @@ export function withReport(saved, n, key, text) {
 
   delete ticks[key]
 
-  return trim({ ...saved, [n]: { ticks, reported: { ...own.reported, [key]: text } } })
+  return trim({ ...saved, [n]: { ...own, ticks, reported: { ...own.reported, [key]: text } } })
+}
+
+// A note answers the question for this build without marking a pass or filing a bug.
+export function withNote(saved, n, key) {
+  const own = saved[n] ?? emptyBuild()
+  return trim({ ...saved, [n]: { ...own, notes: { ...own.notes, [key]: true } } })
 }
 
 function trim(saved) {
