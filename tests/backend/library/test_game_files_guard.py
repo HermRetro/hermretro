@@ -93,6 +93,22 @@ class GameFilesGuard(unittest.TestCase):
         self.assertIsNone(hooks.guard_game_record("search_files", {"pattern": "scene.gbsres", "file_glob": "*.md"}))
         self.assertIsNone(hooks.guard_game_record("read_file", {"path": "src/main.c"}))
 
+    def test_terminal_redirects_use_the_same_ownership_and_project_rules(self):
+        def terminal(command, chat="chat-a"):
+            return hooks.guard_game_record("terminal", {"command": command}, conversation_id=chat)
+
+        shared = self.home.base / "docs/game/FIRST-BUILD.md"
+        self.assertIn("projectRoot", terminal(f"printf Jump > '{shared}'", "chat-new")["message"])
+        for name in ("game.json", "LICENSE", "build/game.gbc", ".hermretro/identity.json"):
+            with self.subTest(name=name):
+                self.assertEqual(terminal(f"printf data >>'{self.root_a / name}'")["action"], "block")
+        self.assertEqual(
+            terminal(f"echo ok >'{self.root_a}/notes' && echo no >'{self.root_b}/notes'")["action"], "block"
+        )
+        self.assertIsNone(terminal(f"cat <'{self.root_a}/game.json' >'{self.root_a}/scratch/card.json'"))
+        self.assertIsNone(terminal(f"printf Jump >'{self.root_a}/docs/game/FIRST-BUILD.md'"))
+        self.assertIsNone(terminal(f"echo '>' '{self.root_a}/game.json'"))
+
     def test_terminal_checks_literal_commands_and_leaves_scripts_usable(self):
         for command in (
             "cd '/a game' && /usr/bin/python3 -c 'print(1)'",
@@ -101,6 +117,11 @@ class GameFilesGuard(unittest.TestCase):
             "cat 'project/a game/scene.gbsres' | head",
             "grep id project/*.gbsres",
             "rg -g '*.gbsres' id",
+            "rg id --glob='*.gbsproj'",
+            "rg -g '!*.gbsres' id project/scene.gbsres",
+            "rm -rf scratch # don't need these files",
+            "echo hello#world && rm -rf scratch",
+            "echo '#' && rm -rf scratch",
             "ls;rm -rf scratch",
             "rm --recursive dir",
             "pwd\nrm -R dir",
@@ -115,6 +136,11 @@ class GameFilesGuard(unittest.TestCase):
             "echo scene.gbsres",
             "rm -- -r",
             "cat src/main.c",
+            "rg -g '!*.gbsres' -g '!*.gbsproj' player .",
+            "rg player --glob='!*.gbsres' -g'!*.gbsproj' .",
+            "rg --glob '!*.gbsres' player . # don't read .gbsproj",
+            "echo 'rm -rf scratch' # don't execute",
+            "grep 'scene.gbsres' src/main.c",
             "ls build/",
             "grep 'game.gbsproj' README.md",
             "grep '<<' src/main.c",

@@ -83,17 +83,14 @@ def _project_refusal(where: Path, root: Path | None) -> str | None:
     return None
 
 
-def refusal(args: dict, registry, profile: str, ids) -> str | None:
+def refusal(named: list[tuple[str, bool]], registry, profile: str, ids) -> str | None:
     """Why this file-tool call may not run (the message for the agent), or None. One registry read serves the whole
     call: the game folders, their records and this chat's binding."""
-    named = targets(args)
     if any(path.startswith("~") or not os.path.isabs(path) for path, _entry in named):
         return (
             "In the hermretro studio, write_file and patch take absolute paths: a relative or ~ path could land in a "
             "game's folder. Call it again with the full path. Nothing was changed."
         )
-    if not named:
-        return None
     try:
         data = registry.load()
     except RegistryError as error:

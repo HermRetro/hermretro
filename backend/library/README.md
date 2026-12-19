@@ -29,7 +29,8 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
   `games.json` cannot be read. The game root's `build/`, `LICENSE` and `game.json` are managed.
   Write `FIRST-BUILD.md` only at the bound project's `docs/game/` after creation. A benchmark uses its run destination.
   The hook checks direct GB Studio resource paths in file tools, including reads, and common literal terminal
-  commands for raw resources, inline Python, heredocs and recursive removal. These checks guide agents.
+  commands for raw resources, inline Python, heredocs and recursive removal. Literal absolute output paths
+  after `>` or `>>` go through the same file checks. These checks guide agents.
   They do not confine shell access, expand variables or inspect script contents.
 - Events emitted: `library.build_reported` (`game`: the game's id, `None` when the chat has no project; `assets`: the
   images the card shows, which assets keeps), `library.game_moved` (an installed game's edited copy moved to its own

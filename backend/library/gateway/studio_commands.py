@@ -10,7 +10,10 @@ import shlex
 RESOURCE = "Use chromatic_* inspection and editing tools for .gbsproj and .gbsres files. Leave raw resources alone."
 HELPER = "Save helper code in the game's scratch/ folder and run the script file. Keep drawing scripts in art/."
 _PYTHON = re.compile(r"python(?:[23](?:\.\d+)?)?")
-_OPERATORS = ";&|()\n"
+# Keep quoted operators and hashes inside words. Only a hash at a token boundary starts a comment.
+_TOKEN = re.compile(
+    r"""[ \t\r]+|\#[^\n]*|[;&|()\n]+|<<-?|>>?|<|(?:[^ \t\r\n;&|()<>'"\\]|\\.|'[^']*'|"(?:[^"\\]|\\.)*")+""", re.S
+)
 
 
 def resource(path) -> bool:
@@ -26,20 +29,40 @@ def read_refusal(args: dict) -> str | None:
     return None
 
 
-def _commands(command: str):
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=_OPERATORS + "<>")
-    lexer.whitespace = " \t\r"
-    lexer.commenters = ""
-    words = []
-    for word in lexer:
-        if word and all(c in _OPERATORS for c in word):
-            if words:
-                yield words
-                words = []
+def _tokens(command: str):
+    offset = 0
+    while token := _TOKEN.match(command, offset):
+        offset = token.end()
+        raw = token.group()
+        if raw[0] not in " \t\r#":
+            yield raw
+
+
+def _search_paths(args: list[str]):
+    """Skip the search pattern and negative globs, wherever the glob options occur."""
+    pattern = True
+    options = True
+    words = iter(args)
+    for arg in words:
+        if options and arg == "--":
+            options = False
+        elif options and arg in ("-g", "--glob", "--iglob", "--include"):
+            glob = next(words, "")
+            if not glob.startswith("!"):
+                yield glob
+        elif options and arg.startswith(("-g", "--glob=", "--iglob=", "--include=")):
+            glob = arg[2:] if arg.startswith("-g") else arg.partition("=")[2]
+            if not glob.startswith("!"):
+                yield glob
+        elif options and arg in ("-e", "--regexp"):
+            next(words, None)
+            pattern = False
+        elif options and arg.startswith("-"):
+            continue
+        elif pattern:
+            pattern = False
         else:
-            words.append(word)
-    if words:
-        yield words
+            yield arg
 
 
 def _inline_python(args: list[str]) -> bool:
@@ -65,34 +88,40 @@ def _refusal(words: list[str]) -> str | None:
                     break
                 if arg == "--recursive" or re.match(r"^-[^-]*[rR]", arg):
                     return "Do not remove directories recursively. Check the files and remove only approved individual files."
-        pattern = name in ("grep", "egrep", "fgrep", "rg")
-        for i, arg in enumerate(args):
-            previous = args[i - 1] if i else None
-            if pattern:
-                if previous in ("-g", "--glob", "--include") or arg.startswith(("-g", "--glob=", "--include=")):
-                    if resource(arg):
-                        return RESOURCE
-                    continue
-                if arg.startswith("-"):
-                    continue
-                pattern = False
-                continue
-            if arg in ("<<", "<<-"):
-                return HELPER
-            if name in ("echo", "printf") and previous not in (">", ">>", "<"):
-                continue
-            if resource(arg):
-                return RESOURCE
+        if name in ("echo", "printf"):
+            return None
+        paths = _search_paths(args) if name in ("grep", "egrep", "fgrep", "rg") else args
+        if any(resource(path) for path in paths):
+            return RESOURCE
         break
     return None
 
 
-def terminal_refusal(command) -> str | None:
-    if isinstance(command, str):
-        try:
-            for words in _commands(command):
-                if reason := _refusal(words):
-                    return reason
-        except ValueError:
-            pass  # Incomplete shell syntax is the terminal's to diagnose.
-    return None
+def inspect_terminal(command) -> tuple[str | None, list[tuple[str, bool]]]:
+    """Return a refusal or the literal absolute output paths for the usual file guard."""
+    if not isinstance(command, str):
+        return None, []
+    outputs = []
+    words = []
+    redirect = None
+    for token in _tokens(command):
+        if token[0] in ";&|()\n":
+            if reason := _refusal(words):
+                return reason, []
+            words = []
+            redirect = None
+        elif token in ("<<", "<<-"):
+            return HELPER, []
+        elif token in ("<", ">", ">>"):
+            redirect = token
+        else:
+            word = shlex.split(token)[0]
+            if redirect:
+                if resource(word):
+                    return RESOURCE, []
+                if redirect != "<" and os.path.isabs(word) and "\0" not in word:
+                    outputs.append((word, False))
+                redirect = None
+            else:
+                words.append(word)
+    return _refusal(words), outputs
