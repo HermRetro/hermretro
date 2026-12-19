@@ -43,7 +43,8 @@ class RunKind(BrokerCase):
         with self.assertRaises(Denied) as denied:
             self.create(chat, creator)
         self.assertEqual((denied.exception.code, str(denied.exception)), OTHER_KIND[made_in])
-        self.assertIn(REFUSAL[made_in][1], str(denied.exception))
+        for message in REFUSAL[made_in][1:]:
+            self.assertIn(message, str(denied.exception))
         self.assertEqual(self.worker_calls(), calls, "no worker ran it")
         self.assertFalse(self.game.exists())
 

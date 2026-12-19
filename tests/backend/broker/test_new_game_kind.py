@@ -32,8 +32,8 @@ CREATORS = {
 OTHER = {"gbdk": "gbstudio", "gbstudio": "gbdk"}
 SWITCH = {"gbdk": True, "gbstudio": False}
 REFUSAL = {
-    "gbdk": ("MADE_IN_C", "Full Custom uses standalone C with GBDK"),
-    "gbstudio": ("CUSTOM_GAMES_OFF", "Use a local engine plugin for custom C scenes"),
+    "gbdk": ("MADE_IN_C", "Full Custom uses standalone C with GBDK", "Keep the game in C if a build fails"),
+    "gbstudio": ("CUSTOM_GAMES_OFF", "Standard uses GB Studio", "Use a local engine plugin for custom C scenes"),
 }
 EDITS = {"gbdk": ("graphics_to_c", {"sourcePath": "assets/title.png"}), "gbstudio": ("settings_update", {})}
 
@@ -119,9 +119,10 @@ class NewGameKind(BrokerCase):
         calls = self.worker_calls()
         with self.assertRaises(Denied) as denied:
             self.create(chat, creator)
-        code, words = REFUSAL[made_in]
+        code, *messages = REFUSAL[made_in]
         self.assertEqual(denied.exception.code, code)
-        self.assertIn(words, str(denied.exception))
+        for message in messages:
+            self.assertIn(message, str(denied.exception))
         self.assertIn("Nothing was changed.", str(denied.exception))
         self.assertEqual(self.worker_calls(), calls, "no worker ran it")
         self.assertEqual(self.binding(chat)[0], bound)
