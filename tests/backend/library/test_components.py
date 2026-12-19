@@ -33,9 +33,13 @@ class Components(unittest.TestCase):
 
     def test_catalog_returns_short_summaries_then_one_batch_with_shared_dependencies(self):
         result = self.call("search")
-        self.assertEqual(len(result["matches"]), 13)
-        self.assertLess(len(json.dumps(result)), 850)
-        self.assertEqual(list(self.call("search", query="collision")["matches"]), ["body"])
+        second = self.call("search", offset=result["next"])
+        for page in (result, second):
+            self.assertLess(len(json.dumps(page)), 850)
+        self.assertFalse(result["matches"].keys() & second["matches"].keys())
+        self.assertNotIn("next", second)
+        self.assertEqual(len(result["matches"]) + len(second["matches"]), 26)
+        self.assertEqual(set(self.call("search", query="collision")["matches"]), {"body", "impact"})
         self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
         before = (self.source / "main.c").read_bytes()
         installed = self.call("add", names=["loop", "tune", "input", "sound"])
@@ -45,6 +49,46 @@ class Components(unittest.TestCase):
         self.call("remove", name="input", ok=False)
         self.call("remove", name="loop")
         self.assertEqual(self.call("list")["installed"]["input"], "clean")
+
+    def test_gameplay_search_is_compact_and_each_piece_installs_independently(self):
+        queries = {
+            "terminal velocity": "motion",
+            "coyote": "jump_window",
+            "knockback": "impact",
+            "frame timing": "animation",
+            "direction": "facing",
+            "damage": "health",
+            "cooldown": "countdown",
+            "pause": "states",
+            "respawn": "checkpoint",
+            "camera follow": "camera",
+            "points": "score",
+            "streak": "combo",
+            "hud update": "hud_value",
+        }
+        for query, name in queries.items():
+            with self.subTest(name=name):
+                self.assertIn(name, self.call("search", query=query)["matches"])
+                info = self.call("inspect", name=name)
+                self.assertLess(len(json.dumps(info)), 330)
+                self.assertEqual(info["needs"], ["hud"] if name == "hud_value" else [])
+                installed = self.call("add", names=[name])
+                self.assertEqual(set(installed["use"]), {name, *info["needs"]})
+                self.assertEqual(installed["issues"], [])
+                self.call("remove", name=name)
+        self.assertEqual(self.call("list")["installed"], {"hud": "clean"})
+
+    def test_combining_and_customizing_motion_never_requires_the_example_loop(self):
+        names = ["motion", "facing", "animation", "jump_window", "impact"]
+        installed = self.call("add", names=names)
+        self.assertLess(len(json.dumps(installed)), 760)
+        self.assertEqual(set(installed["use"]), set(names))
+        (self.source / "motion.c").write_text("// custom steering")
+        self.call("save", name="drift", description="Custom steering", files=["src/motion.c", "src/motion.h"])
+        other = self.create("two")
+        self.call("add", chat="two", names=["drift", "camera"])
+        self.assertEqual((other / "src/motion.c").read_text(), "// custom steering")
+        self.assertFalse((other / "src/loop.c").exists())
 
     def test_edits_survive_add_remove_and_missing_files_can_be_repaired(self):
         preview = self.call("validate", names=["body", "save"])
@@ -101,7 +145,7 @@ class Components(unittest.TestCase):
             patch.object(runs, "destination", return_value=str(self.game)),
             patch.object(runs, "made_in", return_value="hermretro"),
         ):
-            self.assertNotIn("jump", self.call("search")["matches"])
+            self.assertNotIn("jump", self.call("search", query="jump")["matches"])
             self.call("inspect", name="jump", ok=False)
             self.call("save", **args, ok=False)
             self.call("add", names=["jump"], ok=False)

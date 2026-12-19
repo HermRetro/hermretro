@@ -45,7 +45,19 @@ hermretro's own tests. Every header says how to use it.
 | Saves | `save.c`, `save.h` | battery RAM with a version and a check sum |
 | Sound | `sound.c`, `sound.h`, `tune.c`, `tune.h` | a frame-driven player for the four channels, a tune, two effects |
 | Randomness | `random.c`, `random.h` | numbers seeded from when the player pressed |
-
+| Steering and gravity | `motion.c`, `motion.h` | Independent axes, acceleration, drag and terminal speed |
+| Jump timing | `jump_window.c`, `jump_window.h` | Buffered presses and coyote time |
+| Collision response | `impact.c`, `impact.h` | Bounce and knockback |
+| Animation | `animation.c`, `animation.h` | Timed frames, loops and one-shots |
+| Facing | `facing.c`, `facing.h` | Direction and horizontal mirroring |
+| Health | `health.c`, `health.h` | Damage, protection and healing |
+| Timers | `countdown.c`, `countdown.h` | Cooldown or repeating period |
+| Score | `score.c`, `score.h` | Add multiplied points without overflow |
+| Combos | `combo.c`, `combo.h` | Streak window and multiplier |
+| HUD updates | `hud_value.c`, `hud_value.h` | Redraw changed numbers only, needs hud |
+| Camera | `camera.c`, `camera.h` | Follow a target inside bounds |
+| States | `states.c`, `states.h` | Transitions, pause and restart |
+| Checkpoints | `checkpoint.c`, `checkpoint.h` | Keep selected restart data in RAM |
 
 Use [component tools](components.md) to copy files directly, then adapt them to the game.
 For the complete Glimmer Hedge example see

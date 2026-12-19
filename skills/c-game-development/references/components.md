@@ -7,7 +7,7 @@ your own. Each game builds from its own files. Library changes leave those copie
 
 - **Example:** `chromatic_component_search {"query":"collision"}`
 
-Omit query to browse. For another page pass the returned next number as offset.
+Search by mechanic, e.g. `gravity`, `knockback` or `cooldown`. Omit query to browse. For another page pass the returned next number as offset.
 
 ## `chromatic_component_inspect`
 

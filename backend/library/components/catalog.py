@@ -5,75 +5,17 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
 from pathlib import Path
 
 from ...system import capture_staging, paths
 from .. import source_files
+from .shipped import Component, SHIPPED
 
 PIECES = paths.PLUGIN_ROOT / "skills/c-game-development/templates/pieces"
 LIMIT = 256 << 10
 MAX_LOCAL = 128
 KEY = re.compile(r"[a-z][a-z0-9_-]{0,39}")
 SOURCE = re.compile(r"src/[a-zA-Z0-9_][a-zA-Z0-9_-]{0,62}\.[ch]")
-
-
-@dataclass(frozen=True)
-class Component:
-    description: str
-    use: str
-    cost: str
-    dependencies: tuple[str, ...] = ()
-
-
-SHIPPED = {
-    "input": Component(
-        "Button edges and held controls",
-        "input_update() after vsync(), then input_pressed or input_held",
-        "3 button bytes",
-    ),
-    "loop": Component(
-        "Title, play, pause and retry states",
-        "Call game_loop() from main or edit loop.c",
-        "Owns the frame loop",
-        ("input",),
-    ),
-    "body": Component(
-        "Movement, physics and tile collision",
-        "body_move(&body, solid)",
-        "10 bytes/body, 1/16 px units, 8 px/frame max",
-    ),
-    "sprites": Component(
-        "Draw, flip and clip metasprites",
-        "sprites_begin(first), sprites_draw(...), sprites_end()",
-        "40 objects total, 10 per scanline",
-    ),
-    "hud": Component(
-        "Window text, numbers and score", "hud_init(rows), hud_text(x,y,text)", "VRAM bank 1 tiles 0–42, BG palette 7"
-    ),
-    "fade": Component(
-        "Palette transitions",
-        "fade_colors(...), fade_in(), fade_update() per frame",
-        "16 frames, owns palettes during fade",
-    ),
-    "scroll": Component(
-        "Tilemap camera scrolling",
-        "scroll_map(...), scroll_to(x,y)",
-        "Up to 255 × 255 tiles, map and attributes in one bank",
-    ),
-    "levels": Component("Banked sample level data", "level_tile(level,x,y)", "Auto-banked ROM"),
-    "far": Component("Copy banked ROM data", "far_copy(dest,bank,src,length)", "Switches banks during copy"),
-    "save": Component(
-        "Battery save and load",
-        "save_load(&data,sizeof data), save_store(&data,sizeof data)",
-        "Needs saveKiB 8, 32 or 128",
-    ),
-    "sound": Component("Music and audio effects", "sound_init(), sound_update() per frame", "4 sound channels"),
-    "tune": Component("Example music and sound effects", "music_play(tune)", "Uses sound's channels", ("sound",)),
-    "random": Component(
-        "Seeded random numbers", "random_tick() until input, random_seed(), random_below(n)", "Uses GBDK random state"
-    ),
-}
 
 
 def key(value):

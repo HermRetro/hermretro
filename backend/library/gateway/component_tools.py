@@ -10,7 +10,8 @@ from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error
 from ...system import engines
 from .. import access, workspace
-from ..components.catalog import Catalog, SHIPPED, key
+from ..components.catalog import Catalog, key
+from ..components.shipped import SHIPPED
 from ..components.project import Project, locked
 from . import file_guard
 
@@ -23,6 +24,7 @@ NAME = {"name": STRING}
 def search(catalog, query="", offset=0):
     if not isinstance(query, str) or type(offset) is not int or offset < 0:
         raise ValueError("Use text and a non-negative offset.")
+    words = query.lower().split()
     matches = {}
     for name in [*SHIPPED, *catalog.local_names()]:
         try:
@@ -30,7 +32,8 @@ def search(catalog, query="", offset=0):
         except (OSError, ValueError, TypeError, RecursionError):
             # A broken local snapshot must not hide the rest of the library.
             continue
-        if all(word in f"{name} {meta.description} {meta.use}".lower() for word in query.lower().split()):
+        haystack = f"{name} {meta.description} {meta.use} {meta.keywords}".lower()
+        if all(word in haystack for word in words):
             matches[name] = meta.description
     page = list(matches)[offset : offset + 16]
     result = {"matches": {n: matches[n] for n in page}}
