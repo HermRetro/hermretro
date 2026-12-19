@@ -165,6 +165,15 @@ await (async () => {
     }
   })
 
+  test('a hidden report alone still separates the final reply from the introduction', () => {
+    const final = { kind: 'assistant', text: 'The game is ready.' }
+    const report = { kind: 'tools', tools: [{ name: 'chromatic_build_report', state: 'done', report: { summary: final.text } }] }
+    const parts = turnParts({ items: [report, final] })
+    assert.deepEqual(parts.intro, [])
+    assert.deepEqual(parts.entries, [])
+    assert.deepEqual(parts.outro, [final])
+  })
+
   test('report retries stay with the work and the final reply stays visible', () => {
     const retry = { kind: 'assistant', text: 'Combining two test entries.' }
     const final = { kind: 'assistant', text: 'The game is ready.' }

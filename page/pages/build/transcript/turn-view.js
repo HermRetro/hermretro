@@ -104,6 +104,7 @@ function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chat
     }
   }
 
+  const nextSteps = isLast && !chatBusy && !live ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
   const resting = inlinePlaying || carded || primary ? null : play
   const card = carded || primary
     ? jsx(BuildCard, {
@@ -111,6 +112,7 @@ function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chat
         primary,
         replay,
         play: inlinePlaying ? null : play,
+        nextSteps: inlinePlaying ? nextSteps : null,
         at: agentAt,
         build,
         chatBusy,
@@ -200,7 +202,7 @@ function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chat
                     ]
                   })
                 : null,
-              isLast && !chatBusy && !live && !playerOpen ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
+              inlinePlaying ? null : nextSteps
             ]
           })
         : null

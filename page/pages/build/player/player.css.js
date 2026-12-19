@@ -52,7 +52,7 @@ export const INLINE_PLAYER_CSS = `
 .cs-ip-fit { flex: none; max-width: 100%; }
 .cs-ip-fit > .cs-rp-stage { height: 100%; width: 100%; }
 .cs-ip-panel { background: var(--ui-bg-secondary); border-left: 1px solid var(--ui-stroke-tertiary); display: flex; flex: none; flex-direction: column; gap: 4px; font-size: 12.5px; overflow-y: auto; padding: 12px 14px; width: 300px; }
-.cs-ip-panel.tabs { border-left: 0; border-top: 1px solid var(--ui-stroke-tertiary); padding-top: 0; width: auto; }
+.cs-ip-panel.tabs { border-left: 0; border-top: 1px solid var(--ui-stroke-tertiary); box-sizing: border-box; min-width: 0; padding-top: 0; width: 100%; }
 .cs-ip-sh { align-items: center; color: var(--ui-text-quaternary); display: flex; font: 700 10px ${MONO}; justify-content: space-between; letter-spacing: .08em; margin-top: 10px; text-transform: uppercase; }
 .cs-ip-panel > .cs-ip-sh:first-child { margin-top: 0; }
 .cs-ip-note { color: var(--ui-text-secondary); line-height: 1.45; margin: 0; }

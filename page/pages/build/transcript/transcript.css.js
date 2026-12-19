@@ -184,7 +184,7 @@ export const BUILD_CARD_CSS = `
 .cs-b-bc-ico.ok { color: var(--ui-green); } .cs-b-bc-ico.bad { color: var(--ui-red); } .cs-b-bc-ico.warn { color: var(--ui-yellow); }
 .cs-b-bc .cs-b-bc-more { color: var(--ui-text-secondary); align-items: center; display: inline-flex; font-size: 13px; gap: 3px; }
 .cs-b-bc-details { align-self: stretch; border-left: 2px solid var(--ui-stroke-tertiary); display: grid; flex: 1 1 100%; font-size: 12.5px; gap: 14px 20px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); margin-left: 2px; padding: 2px 0 2px 14px; }
-.cs-b-bc-wide { grid-column: 1 / -1; }
+.cs-b-bc-wide, .cs-b-bc-details .cs-b-next-steps { grid-column: 1 / -1; }
 .cs-b-bc-details p { color: var(--ui-text-secondary); line-height: 1.5; margin: 6px 0 0; }
 .cs-b-bc-details .cs-b-bc-sum { margin: 0; }
 .cs-b-bc-changes { display: flex; flex-wrap: wrap; font-size: 12.5px; gap: 8px 20px; list-style: none; margin: 6px 0 0; padding: 0; }

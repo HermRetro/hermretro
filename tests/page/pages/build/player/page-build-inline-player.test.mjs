@@ -216,6 +216,14 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.match(ip().querySelector('iframe').getAttribute('src'), /index\.html\?view=screen&color=hermes-midnight$/)
     assert.equal(ip().querySelector('.cs-ip-screen').dataset.view, 'screen')
   })
+  const initialFrame = ip().querySelector('iframe')
+  assert.ok(!controls.node.querySelector('.cs-b-next-steps'))
+  await click('Details', controls.node)
+  check('playing moves suggestions into Details without replacing the game', () => {
+    assert.deepEqual([...controls.node.querySelectorAll('.cs-b-bc-details .cs-b-next-steps button')].map(node => node.textContent), ['Flap while idle', 'Fly faster'])
+    assert.ok(ip().querySelector('iframe') === initialFrame)
+  })
+  await click('Details', controls.node)
   check('free play has a compact toolbar, keyboard reference and one pending check', () => {
     for (const label of ['Close the game', 'More', 'Mute', 'Pause']) assert.ok(ip().querySelector(`.cs-ip-bar button[aria-label="${label}"]`), label)
     assert.ok(!ip().querySelector('.cs-ip-pop'))

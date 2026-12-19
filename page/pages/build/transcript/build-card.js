@@ -155,7 +155,7 @@ function Section({ heading, wide = false, children }) {
   return jsxs('div', { className: wide ? 'cs-b-bc-wide' : undefined, children: [jsx('span', { className: 'cs-eyebrow', children: heading }), children] })
 }
 
-export function BuildCard({ art, primary, replay, play, build, parts, report, at, isLast, line = false, chatBusy, onOpenAsset, onSend, playLabel }) {
+export function BuildCard({ art, primary, replay, play, nextSteps, build, parts, report, at, isLast, line = false, chatBusy, onOpenAsset, onSend, playLabel }) {
   const [details, setDetails] = useState(false)
   const failed = build?.state === 'failed'
   const { changes, edited } = art
@@ -264,7 +264,8 @@ export function BuildCard({ art, primary, replay, play, build, parts, report, at
                 ? jsx(Section, { heading: 'Not tested', children: jsx(Lines, { icon: 'circle-large', lines: untested, one: true }) })
                 : null,
               notes.length ? jsx(Section, { heading: 'You might notice', children: notes.map((line, index) => jsx('p', { children: line }, index)) }) : null,
-              difficulty ? jsx(Section, { heading: 'Difficulty', children: jsx('p', { children: difficulty }) }) : null
+              difficulty ? jsx(Section, { heading: 'Difficulty', children: jsx('p', { children: difficulty }) }) : null,
+              nextSteps
             ]
           })
         : null

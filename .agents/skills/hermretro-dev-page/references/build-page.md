@@ -242,8 +242,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   A build the turn reported or presented with `unfinished` (before it passed its checks) is marked Unfinished
   even when folded. Details gives the reason, why a presented copy is not the current sources and what was not
   verified (`normalizeUnfinished`, `mergeUnfinished` in `chat/report.js`), and Builds ▾ marks it unfinished.
-  With its player closed, the newest reply's suggestions (`report.suggestions`) sit under it on the user's side, as dashed bubbles: one
-  puts its words in the message box and sends nothing.
+  The newest reply's suggestions (`report.suggestions`) sit under it on the user's side as dashed bubbles.
+  They move into Details while the game is open. Each fills the message box without sending.
   The report's own rows open the original images at the report capture time from its tool result, or the
   recorded tool time for older reports; the rows added after them show each picture as the turn left it (the
   turn may have gone on after its report). Turns without reports list the pictures they made, as they are now. Recorded playtest
