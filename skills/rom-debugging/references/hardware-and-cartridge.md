@@ -72,7 +72,7 @@ and target writes are not exposed. This ROM-only hardware surface does not
 infer high-level gameplay state or named variables. For the user's own project,
 the separate explicit source-debugging mode can resolve supported names from
 authenticated same-build artifacts; see
-[Stepped playtesting](stepped-playtesting.md). Do not promise a
+[Stepped playtesting](play.md). Do not promise a
 universal engine tile count without checking the installed release and selected
 mode.
 

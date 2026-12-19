@@ -33,5 +33,5 @@ Use native pixels if generation is off or unsuitable. Never pay for a probe.
 ## In hermretro
 
 Keep originals in `art/`. Follow [engine import and cover rules](references/workflow.md#in-hermretro).
-Check [hardware limits](references/hardware-and-imports.md) and [readability in motion](references/workflow.md#review).
+Check [hardware limits](references/hardware.md) and [readability in motion](references/workflow.md#review).
 Show existing artwork on its own line as `MEDIA:<absolute path>`. Use the real asset, preserving animation and palette.

@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from backend.features import FEATURES
-from backend.hermes import declare
+from backend.hermes import declare, scope
+from backend.system import engines
 from tests.acceptance.studio import schema_problem
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -186,6 +187,16 @@ class SkillsTest(unittest.TestCase):
                         if anchor and anchor not in anchors(resolved):
                             problems.append(where + " (anchor)")
         self.assertEqual(problems, [])
+
+        def available(engine, page):
+            skill, *path = page.relative_to(SKILLS).parts
+            return scope.skill_allowed(engine, {"name": f"hermretro:{skill}", "file_path": "/".join(path)})
+
+        for engine in engines.FORMATS:
+            for page, targets in links.items():
+                if available(engine, page):
+                    for target in targets:
+                        self.assertTrue(available(engine, target), f"{engine}: {page} links to blocked {target}")
 
         # Even a pair of pages linking to one another needs a route from an entry page.
         pending = list(SKILLS.glob("*/SKILL.md"))

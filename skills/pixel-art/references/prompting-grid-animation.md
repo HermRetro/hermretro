@@ -61,7 +61,7 @@ imports with the `metasprite` profile (`frameWidth` and `frameHeight` 32); a
 directional 32 × 32 character requires a compatible existing sprite template
 with the exact source-sheet dimensions; otherwise report the import gap. A native PNG or source
 preview does not establish engine import, ROM behavior, or physical hardware
-appearance. See [sprite import](hardware-and-imports.md#sprites).
+appearance. See [sprite limits](hardware.md).
 
 ## Optional example: fox idle
 
@@ -87,4 +87,4 @@ idle, plays B then A for movement, and mirrors right for left. Separate left
 art requires a compatible existing native template. The default collision bounds
 are `(0,0,16,8)`, or `(0,-8,16,16)` for a TOPDOWN sprite on a 16 px top-down grid, and `animSpeed:15`;
 that is not 15 fps. See
-the [native import rules](hardware-and-imports.md#sprites).
+the [hardware limits](hardware.md).

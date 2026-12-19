@@ -17,8 +17,7 @@ Build with `chromatic_rom_build {}`. Review warnings, fix the first error and re
 For missing tools see [setup](../setup/SKILL.md). Playtest successful builds.
 
 Start with `chromatic_emulator_run`. Batch inputs in `chromatic_emulator_step`.
-Use a [route](references/stepped-playtesting.md) to sample key frames and stop on missed
-GB Studio assertions. Check waiting buttons before diagnosing controls.
+Use a route to sample key frames. Check waiting buttons before diagnosing controls.
 Use `includeImages:false` only for nonvisual checks. Inspect frames for visuals, failures and delivery.
 
 `chromatic_rom_build {"replayChecks":true}` replays bound checks and can end headless play.
@@ -42,6 +41,5 @@ recorded run, binding and replay. Never claim a win from separate checks.
 
 ## In hermretro
 
-C and installed games play their own cartridge. For authored GB Studio games verify direct versus web ROM
-using [player selection](references/player.md). Never infer audio quality, physical play or user observations
+Verify the player uses the tested cartridge. Never infer audio quality, physical play or user observations
 from emulator frames. A missing browser does not block a headless check.

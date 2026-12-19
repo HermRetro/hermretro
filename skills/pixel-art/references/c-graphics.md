@@ -2,7 +2,7 @@
 
 - **C**. Put runtime PNGs under `assets/sprites/` or `assets/backgrounds/`. Omit `colorMode` in analysis.
   Use `chromatic_graphics_to_c` and its returned drawing instructions.
-  Reconvert after edits and check the running ROM.
+  Reconvert after edits and check the running ROM. For Guided level maps, capture the running level or draw its map as a PNG.
 
 - **C background.** Keep the painting and reduced source together in a folder such as `art/backgrounds/`
   or `art/title/`. Copy only the checked, reduced PNG into `assets/backgrounds/`, analyze with
@@ -49,9 +49,8 @@ every sheet on screen with the same `spriteMode`.
   `OUTPUT_NAME_TAKEN`: another picture made C under `src/` has that name, even renamed since, and both would define
   its symbols; name this one differently. `EARLIER_SOURCE_KEPT`: the new pair could not be moved in nor the earlier
   `.c` put back; it names where the earlier one is kept, to move back. `INVALID_OUTPUT`: `outputPath` is a `.c` under `src/`, outside a folder the build skips (a
-  leading `.` or `__pycache__`), named in letters, digits and `_`. `NOT_C_GAME`: a GB Studio project brings
-  pictures in with `chromatic_asset_import`. `CONVERTER_FAILED`: nothing was written; `chromatic_graphics_analyze`
+  leading `.` or `__pycache__`), named in letters, digits and `_`. `NOT_C_GAME`: check the current project. `CONVERTER_FAILED`: nothing was written; `chromatic_graphics_analyze`
   the picture. `CONVERSION_CANCELLED`, `CONVERSION_TIMEOUT`: png2asset was stopped and nothing was written; run it
   again.
 - **Example:** `chromatic_graphics_to_c {"sourcePath": "assets/hero.png", "outputPath": "src/art/hero.c", "kind": "sprite", "frameWidth": 16, "frameHeight": 16}`
-- **More:** [source colours](hardware-and-imports.md#native-source-images).
+- **More:** [display limits](hardware.md).

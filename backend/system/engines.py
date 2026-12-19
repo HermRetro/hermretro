@@ -182,7 +182,8 @@ STUDIO_REFERENCES = frozenset(
         ("pixel-art", "authoring-and-interchange.md"),
         ("rom-debugging", "emulation-and-regression.md"),
         ("rom-debugging", "player.md"),
-        ("deployment", "chromatic-device-testing.md"),
+        ("pixel-art", "hardware-and-imports.md"),
+        ("rom-debugging", "stepped-playtesting.md"),
     }
 )
 HOST_TOOLS = frozenset(

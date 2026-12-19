@@ -5,7 +5,7 @@
 Use the managed emulator on Linux or macOS. For missing dependencies see [setup](../../setup/SKILL.md).
 `chromatic_toolchain_doctor` checks metadata. Its `emulator-import` probe checks imports.
 Verify play with the actual ROM. Only use authorized homebrew or licensed ROMs.
-Use [C debugging](../../c-game-development/references/playing-and-faults.md) for symbol inspection.
+Check [player selection](player.md) before presenting a build.
 Web exports and source debugging below are for GB Studio only.
 
 ## Official browser play

@@ -13,7 +13,7 @@ probe. Explain the fallback once if the user requested generation.
 Keep sources and scripts under `art/`. Mirror asset paths in GB Studio games. In C games you can group
 sources by purpose, such as `art/title/`. Keep covers in `art/cover/`. Use lowercase dashed filenames.
 Give file and image inspection tools absolute paths from `projectRoot`.
-Check [hardware limits](hardware-and-imports.md) with
+Check [hardware limits](hardware.md) with
 `chromatic_graphics_analyze`. Fix colour and tile violations
 before importing. Specify `kind:"sprite"` for sprites and `kind:"background"` for backgrounds in both engines.
 Use the tool's tile count, which accounts for flips and hardware colour conversion.

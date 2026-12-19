@@ -5,7 +5,7 @@ Generation paints it, and `chromatic_graphics_reduce` redraws it within the Game
 in each 8 × 8 tile, seven palettes by default in GB Studio or eight in C, and the tile budget). It needs [image generation](../SKILL.md#check-for-image-generation)
 and a color project; without either, draw the picture natively.
 
-Not for gameplay rooms (build them from [tiles](../../game-development/references/tilemaps.md): they need
+Not for gameplay rooms (build them from tiles: they need
 collisions and reuse their tiles), sprites (the [recoverable grid route](prompting-recoverable-grids.md)) or UI.
 
 ## 1. Decide the shape

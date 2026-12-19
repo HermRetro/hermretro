@@ -6,8 +6,7 @@ frame. The emulator pauses between calls. Never repeat input to recover images. 
 samples retained in a recording. For nonvisual checks use `includeImages:false` and verify the expected state.
 
 Web previews and scene predicates are GB Studio only. Check for GB Studio source mode before using
-`debug`, `until` or `watch`. For C use
-`chromatic_emulator_inspect` with [symbols](../../c-game-development/references/playing-and-faults.md).
+`debug`, `until` or `watch`.
 
 ## Check several moments in one call
 
@@ -270,3 +269,12 @@ See [recordings and checkpoints](recorded-playtesting.md) for retained-input
 export, interval review, optional GIF clips, limits, and archive compatibility.
 Use the runtime validation guide to verify the packaged
 MCP path and report actual platform coverage.
+
+## Recorded source assertions
+
+With `scene` or `variables` (names or symbols and values), those decide instead and
+  the frames may change, so a check survives art and layout edits; they are
+  read where the inputs end, which needs the ROM `chromatic_rom_build` made in
+  this chat from the current source of a GB Studio game.
+- A scene selector matches a symbol first, then a unique scene name. The replay compares scene IDs.
+  If the selector is unknown or ambiguous, check the current build and bind the intended symbol.

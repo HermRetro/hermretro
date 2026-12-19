@@ -20,11 +20,7 @@ risky placements, especially overlaps and resets. Separate estimates from observ
   trigger so a scene switch cannot cut a hit short.
 - **Jumps fit the player's jump.** In a platformer, check every gap, ledge
   and hazard the player must jump against the jump's height and length.
-  For C, calculate the arc from the actual movement code and measure it in the emulator.
-  GB Studio's defaults (a held jump rises 66 px and carries about 80 px at
-  walking speed) are in the game-development skill's
-  [platformer scenes](../../game-development/references/platformer.md); if the
-  project changes the jump's engine fields, measure it once on a build and
+  Measure the actual arc in a build and
   write the numbers in the brief. Leave a human margin: a required jump
   should not need the longest jump at full speed. A landing higher than the
   take-off shortens the jump, since the player lands on it on the way down: a
@@ -48,8 +44,5 @@ risky placements, especially overlaps and resets. Separate estimates from observ
 ## Hardware budget pointers
 
 Write budgets as assumptions with a source. Useful references:
-[hardware and imports](../../pixel-art/references/hardware-and-imports.md)
-(palettes, sprites, tiles), [cartridge and hardware limits](../../rom-debugging/references/hardware-and-cartridge.md),
-and the [operating contract](../../game-development/references/operating-contract.md) for the kinds of
-evidence each tool establishes. Do not copy a presumed cartridge capacity or
+[hardware limits](../../pixel-art/references/hardware.md) and [cartridge limits](../../rom-debugging/references/hardware-and-cartridge.md). Do not copy a presumed cartridge capacity or
 mapper from a brand name; leave unknowns unknown.

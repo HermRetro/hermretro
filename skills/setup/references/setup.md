@@ -74,7 +74,7 @@ For an emulator alone, judge `emulator-import` separately from the combined `pla
 - After cancellation, verify what finished with the doctor. Keep the original failure and distinguish
   an unsupported target or a missing dependency from a game build error.
 
-See the [tool cards](../../game-development/references/tools/toolchain.md) for arguments and refusals.
+Check the tool schema for arguments and follow the next step on refusal.
 
 ## Preparation is not activation or gameplay acceptance
 

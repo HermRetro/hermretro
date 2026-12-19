@@ -22,11 +22,5 @@ grouped by recording. Run `chromatic_playtest {}` after rebuilding. Preserve fai
 and report every open result. Use `tested` for observations and `untested` for gaps. Never claim a full
 run from separate checks. See [Finishable](finish.md) only for requested proof or an open F1.
 
-- **GB Studio**. Use [source stepping](stepped-playtesting.md) with `until` for
-  uncertain timing and `watch` for scene or counter changes.
-  Match source artifacts to the running build. Use [diagnostics](emulation-and-regression.md)
-  for graphics, memory and audio and [cartridge limits](hardware-and-cartridge.md) for headers.
-- **C**. Play `build/game.gbc`. Use `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`
-  for a readable global. See [C diagnostics](../../c-game-development/references/playing-and-faults.md).
-  Avoid source debugging, `until`, `watch` and step `debug`. A refused debug read can follow inputs already
-  applied. Observe before retrying. Bind by frames without scene or variable expectations.
+Inspect the current build with the active engine's debugging tools. Check
+[cartridge limits](hardware-and-cartridge.md) for header or memory problems.

@@ -7,6 +7,8 @@ hermretro's own tools: they read the game's files and the library, never call th
 work before its project exists. Each runs only in the main conversation (`PARENT_ONLY` from a delegated subagent)
 and only on this chat's own game (`GAME_CHAT_ONLY`, `ONE_GAME_PER_CONVERSATION` for another one).
 
+For Guided reviews import artwork with `chromatic_asset_import` and render level maps with `chromatic_graphics_preview_scene`.
+
 ## `chromatic_game_info`
 
 Reads or fills in the game card: `game.json` (title, tagline, description and the optional fields) and `cover.png`

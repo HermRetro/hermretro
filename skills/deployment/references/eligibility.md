@@ -5,7 +5,7 @@ provenance check is needed unless it is a known third-party commercial game.
 Refuse clearly third-party commercial games even if the user owns or modifies a
 copy. A game the user or their team made is eligible even if sold. For other
 supplied ROMs of unknown origin, try to boot the exact inspected file in the
-[local emulator](../../game-development/references/emulator-playtesting.md) and use any credible
+[local emulator](../../rom-debugging/references/play.md) and use any credible
 evidence already available that identifies that file. If eligibility remains
 unclear, do not flash; ask only for the missing evidence. See the [flash guide](chromatic-device-testing.md#flash-the-exact-inspected-rom)
 for evidence examples and refusal wording.

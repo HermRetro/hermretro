@@ -168,12 +168,14 @@ class SwitchOn(Context):
         for stage in set(STAGES).union(plan_stages.GUIDED):
             self.assertIn(f"| `{stage}` |", review)
             self.assertIn(f"Stage: {stage}.", workflow.stage_guidance(stage))
-        art = next(line for line in review.splitlines() if line.startswith("| `art` |"))
-        self.assertIn("`chromatic_asset_import` for GB Studio", art)
-        self.assertRegex(art, "For C .*chromatic_graphics_to_c")
-        levels = next(line for line in review.splitlines() if line.startswith("| `levels` |"))
-        self.assertIn("`chromatic_graphics_preview_scene` for GB Studio", levels)
-        self.assertIn("For C capture the running level or draw its map as a PNG", levels)
+        for tool in ("chromatic_asset_import", "chromatic_graphics_preview_scene", "chromatic_graphics_to_c"):
+            self.assertNotIn(tool, review)
+        studio = (ROOT / "skills/game-development/references/tools/handing-over.md").read_text()
+        self.assertIn("chromatic_asset_import", studio)
+        self.assertIn("chromatic_graphics_preview_scene", studio)
+        graphics = (ROOT / "skills/pixel-art/references/c-graphics.md").read_text()
+        self.assertIn("chromatic_graphics_to_c", graphics)
+        self.assertIn("capture the running level or draw its map as a PNG", graphics)
 
     def test_the_environment_turns_it_on(self):
         with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}):

@@ -1,7 +1,7 @@
 # Guided session
 
 Guided mode takes the user from an idea to a playable game. The main conversation
-uses [three tools](../../game-development/references/tools/handing-over.md).
+uses the three planning tools described here.
 Follow the current stage in context. Do the work for any delegated stages that
 precede it, without asking for a review or making unnecessary variants. Keep
 all requested content. Only the user can approve a review.
@@ -27,8 +27,7 @@ For a large game group related levels in up to 12 brief details and up to 12 pro
 Keep every level and win condition in the approved scope and the project's backlog.
 
 Before showing the brief, check how the selected engine can deliver the controls, timing and visuals.
-In Standard, identify where GB Studio events suffice and where a local plugin or custom C scene is needed.
-In Full Custom, plan the game loop and mechanics in C with GBDK. Keep this assessment internal.
+Plan the mechanics with the active authoring guide. Keep this assessment internal.
 Respect the current review stage and wait for approval before implementing anything.
 
 **Show the brief.** Call `chromatic_plan_review` with stage `brief` and end
@@ -43,9 +42,9 @@ user approves the brief. Once they do, create the project and write
 |---|---|---|
 | `brief` | The brief, from the idea and the answers | `brief`: `title`, `summary` (what will be built, 2-3 sentences), `plays` (how the game plays, a line each), `controls` (each `{action, button}`, the button one of D-pad, Up, Down, Left, Right, A, B, Start, Select; the page adds the keyboard keys), `details` (each `{name, text}`: every level, how it is won, what is left out) |
 | `style` | One real gameplay screen, built for the selected engine and captured from the running game in three styles (a palette and tile treatment each) | `options`: the captures |
-| `art` | The real player, enemies, objects and tiles in the approved style, imported with `chromatic_asset_import` for GB Studio. For C draw PNGs in `assets/sprites/` and `assets/backgrounds/` and convert with `chromatic_graphics_to_c` | The page lists project assets for notes. Include optional `music` and `effects` previews for sounds in the brief |
+| `art` | The real player, enemies, objects and tiles in the approved style, prepared for the selected engine and checked in the game | The page lists project assets for notes. Include optional `music` and `effects` previews for sounds in the brief |
 | `level` | The first level, complete: final art, controls, hazards, its way out. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `tuning`: the numbers that set its feel (speed, clock, counts), each `{name, value}` |
-| `levels` | A layout of every other level, rendered with `chromatic_graphics_preview_scene` for GB Studio. For C capture the running level or draw its map as a PNG | `options`: one map per remaining level, up to 12 images. For more levels group maps into labelled sheets covering every level. Use an empty list for a single level and continue immediately as directed |
+| `levels` | A layout of every other level, shown with a preview, a capture of the running level or a drawn PNG map | `options`: one map per remaining level, up to 12 images. For more levels group maps into labelled sheets covering every level. Use an empty list for a single level and continue immediately as directed |
 | `presentation` | Three title screens captured in game and three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours distinct from the title and existing assets | `title` and `cover` arrays of three options each. Implement the chosen title and set the selected cover with `chromatic_game_info` |
 
 Older sessions may request separate `title` and `cover` stages before the
@@ -73,7 +72,7 @@ a tool result's `images` listed (a leading `MEDIA:` is accepted).
 - **A message without an approval withdraws the review.** Answer questions without editing. Make only requested changes and show the stage again. A note left on assets in the `art` stage arrives as such a
   message, naming the assets.
 - **While the user has not answered**, your questions or a shown stage, the
-  tools that change the game refuse (including file writes and terminal commands), and the build report refuses until every
+  tools that change the game refuse (including file writes and project scripts), and the build report refuses until every
   stage is approved or delegated. Never work around a refusal with another tool or by
   writing project files yourself.
 

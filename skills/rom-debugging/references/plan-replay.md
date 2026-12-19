@@ -4,8 +4,7 @@ For a game with `docs/game/TEST-PLAN.md`, `chromatic_playtest` makes the plan
 executable: each check is bound to the recorded attempt that passed it, and
 one call replays every bound check on the game's ROM as it is now.
 
-For C games compare frames. Omit `expect.scene` and `expect.variables`. The predicates
-in the examples below apply only to GB Studio. For both engines substitute the actual
+Use frames for visual checks. Substitute the actual
 recording span values, including the numeric action index.
 
 Bind checks from a recording made from a fresh boot (`chromatic_emulator_run`
@@ -17,7 +16,7 @@ the checks each recording passed in one call for that recording, with
 `check` and its fields at the top level instead; a call never mixes the two:
 
 ```text
-chromatic_playtest {"action":"bind","recording":"<recordingSpan.sessionId>","bindings":[{"check":"T3","branchId":"branch-0001","toActionIndex":31},{"check":"T4","branchId":"branch-0002","toActionIndex":57,"expect":{"scene":"Cellar","variables":{"Oil":2}}}]}
+chromatic_playtest {"action":"bind","recording":"<recordingSpan.sessionId>","bindings":[{"check":"T3","branchId":"branch-0001","toActionIndex":31},{"check":"T4","branchId":"branch-0002","toActionIndex":57,"expect":{"frames":"match"}}]}
 chromatic_playtest {"action":"bind","check":"T5","recording":"<recordingSpan.sessionId>","branchId":"<recordingSpan.branchId>","toActionIndex":31}
 ```
 
@@ -34,13 +33,7 @@ chromatic_playtest {"action":"bind","check":"T5","recording":"<recordingSpan.ses
   `chromatic_emulator_recording {"action":"stop","outcome":"passed"}` once the
   agreed goal is visible, with no checkpoint restores and no `toActionIndex`.
 - `expect` says what the replay must end in. Without it, every compared frame
-  must match the recording (`frames:"match"`). With `scene` or `variables` (names or symbols and values), those decide instead and
-  the frames may change, so a check survives art and layout edits; they are
-  read where the inputs end, which needs the ROM `chromatic_rom_build` made in
-  this chat from the current source of a GB Studio game (a C game binds frames:
-  a scene or variables there are refused).
-- A scene selector matches a symbol first, then a unique scene name. The replay compares scene IDs.
-  If the selector is unknown or ambiguous, check the current build and bind the intended symbol.
+  must match the recording (`frames:"match"`).
 - Binding a check again replaces its binding and its result;
   `{"action":"unbind","check":"T3"}` removes both. When a check's words change
   in the plan, its binding is `stale` and is not replayed: play the check again
