@@ -120,12 +120,28 @@ await runScenarios([
       const queuedSubmits = []
       scenario.byMethod['prompt.submit'] = params => { queuedSubmits.push(params.text); return { ok: true } }
       scenario.byMethod['config.set'] = () => { throw new Error('Model unavailable') }
-      await act(async () => emit({ type: 'message.start', session_id: 'rt-of-st-old', payload: { turn_id: 'third' } }))
-      await act(async () => chip().click())
-      await click('High', pop())
-      await key('keydown', 'Escape')
-      await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'add a third boss')
-      await click('Send', conversation.node.querySelector('.cs-b-comp'))
+      const queueWithPick = async (turn, text) => {
+        await act(async () => emit({ type: 'message.start', session_id: 'rt-of-st-old', payload: { turn_id: turn } }))
+        await act(async () => chip().click())
+        await click('High', pop())
+        await key('keydown', 'Escape')
+        await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), text)
+        await click('Send', conversation.node.querySelector('.cs-b-comp'))
+      }
+      const firstReply = () => conversation.node.querySelector('.cs-b-user.queued')
+      await queueWithPick('ordinary', 'add a bridge')
+      await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Done.' } }))
+      await settle()
+      check('a failed switch at normal completion waits for manual retry', () => {
+        assert.deepEqual(queuedSubmits, [])
+        assert.match(firstReply().textContent, /Try again/)
+      })
+      await click('Try again', firstReply())
+      await settle()
+      assert.deepEqual(queuedSubmits, ['add a bridge'])
+      await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Done.' } }))
+      queuedSubmits.length = 0
+      await queueWithPick('third', 'add a third boss')
       await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'then a fourth')
       await click('Send', conversation.node.querySelector('.cs-b-comp'))
       const pending = [{ admission_id: 'third', status: 'unknown' }]
@@ -144,7 +160,6 @@ await runScenarios([
       assert.match(queuedSubmits[0], /Continue where you left off/)
       await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Done.' } }))
       await settle()
-      const firstReply = () => conversation.node.querySelector('.cs-b-user.queued')
       assert.match(firstReply().textContent, /Try again/)
       // A model that asks before it is used (cost).
       let asked = 0

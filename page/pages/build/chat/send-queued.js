@@ -81,7 +81,7 @@ export async function sendQueued(id, item) {
 function finishDelivery(id, item, items) {
   const { outbox } = BUILD_CHATS.get()[id]
   const rows = outbox.rows.filter(row => row !== item)
-  const finish = state => ({ ...state, items, delivering: null })
+  const finish = state => ({ ...state, items, delivering: state.delivering === item ? null : state.delivering })
   if (!saveQueue(id, rows, finish)) {
     patchChat(id, state => finish({ ...state, outbox: { ...outbox, rows } }))
   }
@@ -108,14 +108,14 @@ export function watchQueue() {
   const drain = () => {
     for (const id of Object.keys(BUILD_CHATS.get())) {
       const chat = BUILD_CHATS.get()[id]
-      if (!chat.outbox?.rows.length || !ready(chat)) continue
+      if (!chat.outbox?.rows.length || chat.outbox.connection !== studioConnection()) continue
       const head = nextReply(chat)
-      // Resume and open-request snapshots can confirm a submit whose receipt was lost.
+      // Reconcile even during a restart, before Continue counts the remaining replies.
       if (head?.retry && chat.admissions?.includes(head.submission)) {
         finishDelivery(id, head, chat.items)
         continue
       }
-      if (chat.busy || chat.queued?.length || chat.heldPick) continue
+      if (!ready(chat) || chat.busy || chat.queued?.length || chat.heldPick) continue
       const [item] = automaticReplies(chat)
       if (item) void deliver(id, item)
     }

@@ -9,10 +9,6 @@ function keyFor(ctx, id) {
   return 'buildQueue:' + JSON.stringify([studioConnection(), ctx.workspace, id])
 }
 
-export function pendingIds(pending) {
-  return Array.isArray(pending) ? pending.map(row => row?.input_id).filter(Boolean) : []
-}
-
 export function restoreQueue(ctx, id) {
   const key = keyFor(ctx, id)
   if (BUILD_CHATS.get()[id]?.outbox?.key === key) return

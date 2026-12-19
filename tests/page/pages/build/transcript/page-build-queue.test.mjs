@@ -205,5 +205,41 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   await settle()
   assert.deepEqual(submitted.slice(-3).map(call => call.text), ['Turn in progress', 'After reconnect', 'Last reply'])
   assert.equal(saved(), null)
+  for (const source of ['poll', 'reopen', 'continue']) {
+    const before = submitted.length
+    await send('Interrupted ' + source)
+    await send('Waiting ' + source)
+    scenario.byMethod['prompt.submit'] = params => {
+      submitted.push(params)
+      return new Promise((resolve, reject) => { rejectSubmit = reject })
+    }
+    await event('message.complete')
+    await event('message.start', { turn_id: source })
+    await act(async () => rejectSubmit(new Error('Lost acknowledgement')))
+    await settle()
+    const interrupted = { ...lost, input_id: submitted.at(-1).submission_id }
+    pending = [interrupted]
+    scenario.byMethod['prompt.submit'] = normal
+    scenario.byMethod['session.resume'] = params => ({ ...resume(params), running: false, pending })
+    if (source === 'poll') await clock.fire()
+    if (source === 'reopen') await event('session.replay_gap')
+    if (source === 'continue') await event('session.info', { pending: [lost], running: false })
+    await settle(60)
+    const card = view.node.querySelector('.cs-b-card.warn')
+    check(source + ' keeps the next reply paused until Continue', () => {
+      assert.equal(submitted.length, before + 1)
+      assert.ok(card)
+      if (source !== 'continue') {
+        assert.deepEqual(queued(), ['Waiting ' + source])
+        assert.match(card.textContent, /send your waiting message/)
+      }
+    })
+    await click('Continue', card)
+    await settle()
+    check(source + ' confirms the interrupted reply and sends only its successor', () => {
+      assert.deepEqual(submitted.slice(before).map(call => call.text), ['Interrupted ' + source, 'Waiting ' + source])
+      assert.equal(saved(), null)
+    })
+  }
   await view.close()
 })

@@ -112,10 +112,22 @@ export function endTurn(chat, status, now = Date.now()) {
 
 /** Turns the gateway lost when it restarted mid-turn (`pending` rows fenced "unknown"). Each one
  *  pauses the conversation: messages after it wait until it is dropped (`prompt.resolve_unknown`). */
-export function lostTurns(pending) {
-  return Array.isArray(pending)
-    ? pending.filter(row => row?.status === 'unknown' && typeof row.admission_id === 'string').map(row => ({ id: row.admission_id }))
-    : []
+export function pendingState(pending) {
+  const rows = Array.isArray(pending) ? pending : []
+  const lost = rows.filter(row => row?.status === 'unknown' && typeof row.admission_id === 'string').map(row => ({ id: row.admission_id }))
+  return { lost, admissions: rows.map(row => row?.input_id).filter(Boolean) }
+}
+
+// Publish the interruption and its receipts together. The queue must never see an idle chat
+// between learning that a reply was accepted and that its turn needs Continue.
+export function withPending(chat, pending, running) {
+  if (!Array.isArray(pending)) return chat
+  const { lost, admissions } = pendingState(pending)
+  if (!lost.length && !chat.lost?.length && !admissions.length && !chat.admissions?.length) return chat
+  const next = { ...chat, lost, admissions }
+  return next.lost.length && next.busy && running === false
+    ? { ...sealText(next), busy: false, waiting: false, activity: null, turnStartedAt: null }
+    : next
 }
 
 /** Messages Hermes holds for later (behind a running or lost turn), in their order. A queued row has no kind: one
@@ -369,23 +381,8 @@ export function reduceChat(chat, event) {
       return { ...chat, items, waiting: items.some(item => item.requestId && !item.answered) }
     }
 
-    case 'session.info': {
-      const next = withInfo(chat, payload)
-
-      if (!Array.isArray(payload.pending)) {
-        return next
-      }
-
-      const lost = lostTurns(payload.pending)
-      const known = next.lost ?? []
-      const changed = lost.length !== known.length || lost.some((turn, index) => turn.id !== known[index].id)
-      const out = changed ? { ...next, lost } : next
-
-      // Paused on a lost turn: nothing runs until it is dropped, so the page is not working.
-      return lost.length && out.busy && payload.running === false
-        ? { ...sealText(out), busy: false, waiting: false, activity: null, turnStartedAt: null }
-        : out
-    }
+    case 'session.info':
+      return withPending(withInfo(chat, payload), payload.pending, payload.running)
 
     case 'error': {
       // An error frame ends the turn: nothing more comes for it.

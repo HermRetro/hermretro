@@ -8,8 +8,8 @@ import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
 import { historyItems } from './history.js'
 import { answered, answersSoon, historyAnswers } from './history-answers.js'
-import { automaticReplies, failedDelivery, pendingIds } from './queue.js'
-import { closeThought, endTurn, lostTurns, queuedTurns } from './reducer.js'
+import { automaticReplies, failedDelivery } from './queue.js'
+import { closeThought, endTurn, pendingState, queuedTurns } from './reducer.js'
 import { APPROVAL_LABELS, schedulePromptCheck } from './requests.js'
 import { withInfo } from './steps.js'
 import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, patchChat, retainChatRoute } from './store.js'
@@ -60,8 +60,7 @@ export async function openBuildChat(stored, game) {
       items: chat.failedTurn ? [...items, ...chat.failedTurn] : items,
       reply: null,
       queued: queuedTurns(pending, at),
-      admissions: pendingIds(pending),
-      lost: lostTurns(pending),
+      ...pendingState(pending),
       lostFailure: null,
       missing: false,
       busy: running,
@@ -305,7 +304,9 @@ export async function resumeBuildChat(stored) {
     const runtime = snapshot?.session_id ?? chat.runtime
     const pending = snapshot?.pending ?? snapshot?.info?.pending_submissions ?? []
 
-    for (const turn of lostTurns(pending)) {
+    const { lost, admissions } = pendingState(pending)
+    patchChat(stored, current => ({ ...current, admissions }))
+    for (const turn of lost) {
       // An update may have started while this waited: stay paused, nothing released.
       if (isUpdating()) {
         patchChat(stored, current => ({ ...current, resuming: false }))
@@ -318,7 +319,6 @@ export async function resumeBuildChat(stored) {
     }
 
     const waiting = Array.isArray(pending) && pending.some(row => row?.status === 'queued')
-
     const automatic = automaticReplies(BUILD_CHATS.get()[stored])
     patchChat(stored, current => ({ ...current, lost: [], resuming: false }))
 
