@@ -85,7 +85,8 @@ export function historyItems(messages, running = false, display = null, exchange
       continue
     }
 
-    const text = messageText(message)
+    const displayRow = message.display_kind === 'steer' ? shown?.get(message.row_id) : null
+    const text = messageText(displayRow ?? message)
     const timestamp = Number.isFinite(message.timestamp) && message.timestamp > 0 ? message.timestamp : null
     const at = timestamp === null ? null : timestamp * 1000
 

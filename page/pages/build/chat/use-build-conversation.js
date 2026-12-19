@@ -6,6 +6,7 @@ import { isUpdating, UPDATING_MESSAGE } from '#areas/update/index.js'
 import { bindDraft } from '#pages/build/composer/draft.js'
 import { buildRpc } from './binding.js'
 import { createBuildChat, openBuildChat, sendBuildChat } from './actions.js'
+import { useReplyQueue } from './send-queued.js'
 import { settleThoughts } from './history-answers.js'
 import { BUILD_CHATS, BUILD_STARTING, BUILD_VIEWING, chatRequest, patchChat } from './store.js'
 import { useInlinePlayer } from '#pages/build/player/use-inline-player.js'
@@ -118,7 +119,7 @@ export function useBuildConversation({
   // A stored conversation not attached yet is opening from its first frame, before the effect below asks for it.
   const opening = Boolean(chat?.opening || (stored && !fresh && !chat?.runtime && !chat?.failure && !chat?.missing && !chat?.deleted))
 
-  // Coming back to an attached conversation: thoughts its opening left held are asked for again.
+  const sendReply = useReplyQueue(ctx, stored, chat?.runtime)
   useEffect(() => {
     if (stored && chat?.runtime) {
       void settleThoughts(stored, chat.runtime)
@@ -235,8 +236,7 @@ export function useBuildConversation({
 
   const builds = useMemo(() => buildHistory(deriveTurns(settledItems.current ?? [])), [settledItems.current])
 
-  // A game with no conversation opens a blank one; the session is made on the first message and bound to
-  // the game (replacing a removed one), so the agent is told which game it works on and finds it selected.
+  // Bind a blank conversation to its game on the first message.
   const send = async (text, attachments = [], shown = text, options) => {
     if (refuseWhileUpdating()) {
       return false
@@ -245,7 +245,7 @@ export function useBuildConversation({
     const cursor = playerVisit.state.get().capture()
     if (!fresh) {
       if (cursor) await cursor
-      return stored ? sendBuildChat(stored, text, shown, attachments, options) : false
+      return sendReply(text, shown, attachments, options)
     }
 
     const { id, title } = game

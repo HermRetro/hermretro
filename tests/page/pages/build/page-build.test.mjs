@@ -519,10 +519,11 @@ await runScenarios([
       await send('Build the pond')
       await frame('message.start')
       await frame('tool.start', call)
-      let finishSubmit
-      scenario.byMethod['prompt.submit'] = () => new Promise(resolve => { finishSubmit = resolve })
+      scenario.byMethod['session.steer'] = () => ({ status: 'queued' })
       await send('Make the water darker')
-      check('the optimistic follow-up stays visible in the active turn', () => {
+      await click('Send now', view.node.querySelector('.cs-b-user.queued'))
+      await settle()
+      check('the steered follow-up stays visible in the active turn', () => {
         assert.equal(view.node.querySelectorAll('.cs-b-turn').length, 1)
         assert.deepEqual([...view.node.querySelectorAll('.cs-b-turn .cs-b-user')].map(node => node.textContent), [
           'Build the pond', 'Make the water darker'
@@ -531,7 +532,6 @@ await runScenarios([
       await frame('tool.progress', { ...call, percent: 50 })
       await frame('tool.complete', { ...call, result: { buildRef: ref } })
       await frame('message.complete', { text: 'The pond is built.' })
-      await act(async () => finishSubmit({ status: 'redirected' }))
       await settle()
       await click('Builds', view.node.querySelector('.cs-b-head'))
       await settle()

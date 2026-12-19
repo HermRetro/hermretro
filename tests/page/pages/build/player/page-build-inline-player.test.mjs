@@ -146,12 +146,10 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.match(conversation.node.querySelector('.cs-b-bc[data-build="1"] .cs-b-bc-meta').textContent, /Playable again when HermRetro finishes/)
     assert.ok(!conversation.node.querySelector('.cs-b-pc-go'))
   })
-  scenario.byMethod['prompt.submit'] = () => ({ status: 'queued' })
   await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'and make it snow after')
   await click('Send', conversation.node.querySelector('.cs-b-comp'))
   await settle()
-  scenario.byMethod['prompt.submit'] = () => ({ ok: true })
-  check('a message Hermes queues while it works waits under the conversation, marked queued', () => {
+  check('a message HermRetro queues while it works waits under the conversation, marked queued', () => {
     const queued = conversation.node.querySelector('.cs-b-user.queued')
     assert.match(queued?.textContent ?? '', /Queued · HermRetro reads this when it finishes.*and make it snow after/)
     assert.equal([...conversation.node.querySelectorAll('.cs-b-turn .cs-b-user')].at(-1).textContent, 'make it rain')
@@ -169,12 +167,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Done.' } }) })
   await settle()
-  check('when the turn ends the newest build opens in the newest reply, with the agent\'s note; the older one is one line', () => {
-    assert.ok(inlineFrame()); assert.match(conversation.node.querySelector('.cs-ip').textContent, /Try the rain/)
-    const turnsNow = [...conversation.node.querySelectorAll('.cs-b-turn')]
-    assert.ok(turnsNow.at(-1).querySelector('.cs-ip'), turnsNow.map(node => node.textContent.slice(0, 60)).join(' | '))
-    assert.match(turnsNow.at(-1).querySelector('.cs-b-bc-meta').textContent, /Build #2/); assert.ok(conversation.node.querySelector('.cs-b-bc.line[data-build="1"]'))
-  })
+  check('the player waits while the queued reply starts', () => { assert.ok(!inlineFrame()) })
   await act(async () => { emit({ type: 'message.start', session_id: runtime, payload: { turn_id: 'Q' } }) })
   await settle()
   check('when its turn starts the queued message joins the conversation as the newest one', () => {
@@ -184,7 +177,12 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Snowing.' } }) })
   await settle()
-  check('a game the user had open comes back when the agent is done', () => { assert.ok(inlineFrame()) })
+  check('when the queue finishes the newest build opens in its reply, with the agent\'s note; the older one is one line', () => {
+    assert.ok(inlineFrame()); assert.match(conversation.node.querySelector('.cs-ip').textContent, /Try the rain/)
+    const turnsNow = [...conversation.node.querySelectorAll('.cs-b-turn')]
+    assert.ok(turnsNow.at(-2).querySelector('.cs-ip'), turnsNow.map(node => node.textContent.slice(0, 60)).join(' | '))
+    assert.match(turnsNow.at(-2).querySelector('.cs-b-bc-meta').textContent, /Build #2/); assert.ok(conversation.node.querySelector('.cs-b-bc.line[data-build="1"]'))
+  })
   await closeGame()
   check('closing the game puts the frame and its Play back', () => { assert.ok(!inlineFrame()); assert.ok(framePlay()) })
   // A turn that only presents the game: no build, no report.

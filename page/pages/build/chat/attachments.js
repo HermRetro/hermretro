@@ -7,4 +7,7 @@ export function mergeAttachments(current, more) {
   return [...current, ...more.filter(item => !known.has(attachmentKey(item)))]
 }
 
-export const attachmentLine = item => item.detail ?? `About ${item.path}:`
+const attachmentLine = item => item.detail ?? `About ${item.path}:`
+
+export const messageWithAttachments = (text, attachments) =>
+  attachments.length ? `${attachments.map(attachmentLine).join('\n')}\n${text}` : text

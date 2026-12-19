@@ -20,7 +20,11 @@ export const TRANSCRIPT_CSS = `
 .cs-b-turn:not([data-live]) { contain: layout style; }
 .cs-b-user { align-self: flex-end; animation: cs-b-in .18s ease-out; background: var(--ui-bg-quaternary); border-radius: 16px 16px 4px 16px; display: flex; flex-direction: column; gap: 6px; line-height: 1.55; max-width: min(78%, 640px); overflow-wrap: anywhere; padding: 9px 14px; white-space: pre-wrap; }
 .cs-b-user.queued { background: transparent; border: 1px dashed var(--ui-stroke-secondary); color: var(--ui-text-secondary); }
-.cs-b-qlabel { color: var(--ui-text-quaternary); font-size: 11px; }
+.cs-b-user.queued + .cs-b-user.queued { margin-top: 8px; }
+.cs-b-qlabel { align-items: center; color: var(--ui-text-quaternary); display: flex; flex-wrap: wrap; font-size: 11px; gap: 4px 12px; }
+.cs-b-qlabel button { background: var(--ui-bg-quaternary); border: 0; border-radius: 6px; color: var(--ui-text-secondary); cursor: pointer; flex: none; font: inherit; font-weight: 600; margin-left: auto; padding: 3px 8px; }
+.cs-b-qlabel button:hover:not(:disabled) { color: var(--ui-text-primary); background: var(--ui-stroke-secondary); }
+.cs-b-qlabel button:disabled { cursor: default; opacity: .6; }
 .cs-b-her { animation: cs-b-in .2s ease-out; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cs-b-who { color: var(--ui-text-quaternary); font-size: 11.5px; }
 .cs-b-agent { color: var(--ui-text-primary); line-height: 1.65; min-width: 0; overflow-wrap: anywhere; }

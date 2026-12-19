@@ -15,6 +15,8 @@ import {
 import { resumeBuildChat } from '#pages/build/chat/actions.js'
 import { BUILD_HELPER_PANEL } from '#pages/build/chat/store.js'
 import { waitingMessages } from '#pages/build/chat/reducer.js'
+import { queuedReplies } from '#pages/build/chat/queue.js'
+import { canSendNow, sendQueued } from '#pages/build/chat/send-queued.js'
 import { useUpdating } from '#areas/update/index.js'
 import { InlinePlayer } from '#pages/build/player/inline-player.js'
 import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
@@ -36,6 +38,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
   const plan = useContext(PlanView)
   const items = chat?.items ?? []
   const busy = Boolean(chat?.busy)
+  const updating = useUpdating()
   const turns = useMemo(() => deriveTurns(items, busy), [items, busy])
   // Each turn's build (#n), the same object while it is unchanged so finished turns do not re-render.
   const buildCache = useRef(new Map())
@@ -114,7 +117,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
     } else {
       setBehind(true)
     }
-  }, [items, chat?.queued, limit])
+  }, [items, chat?.queued, chat?.outbox, limit])
 
   const reading = useRef(null)
   const noteReading = () => {
@@ -321,17 +324,28 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
               )
             }),
             contributions,
-            ...waitingMessages(chat).map((item, index) =>
+            ...[...waitingMessages(chat), ...queuedReplies(chat)].map((item, index) =>
               jsxs(
                 'div',
                 {
                   className: 'cs-b-user queued',
                   children: [
-                    jsx('span', { className: 'cs-b-qlabel', children: chat.lost?.length ? 'Waiting · sent when you continue' : `Queued · ${AGENT} reads this when it finishes` }),
+                    jsxs('div', {
+                      className: 'cs-b-qlabel',
+                      children: [
+                        jsx('span', { children: item.uncertain && chat.delivering !== item ? 'Delivery unconfirmed' : chat.lost?.length ? 'Waiting · sent when you continue' : `Queued · ${AGENT} reads this when it finishes` }),
+                        canSendNow(chat, item) ? jsx('button', {
+                          type: 'button',
+                          disabled: Boolean(updating || chat.delivering || !chat.runtime || chat.opening),
+                          onClick: () => void sendQueued(ctx, stored, item),
+                          children: chat.delivering === item ? 'Sending…' : item.uncertain ? 'Try again' : 'Send now'
+                        }) : null
+                      ]
+                    }),
                     jsx('span', { children: item.text })
                   ]
                 },
-                `q${index}`
+                item.submission ?? `q${index}`
               )
             ),
             chat?.lost?.length && !busy ? jsx(LostTurnCard, { chat, stored }, 'lost') : null,
@@ -358,7 +372,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
 /** A conversation paused because Hermes restarted in the middle of a turn: nothing runs until the user
  *  says to go on. */
 function LostTurnCard({ chat, stored }) {
-  const waiting = waitingMessages(chat).length
+  const waiting = waitingMessages(chat).length + queuedReplies(chat).length
   const updating = useUpdating()
 
   return jsxs('div', {

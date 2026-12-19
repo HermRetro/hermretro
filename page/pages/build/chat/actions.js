@@ -3,7 +3,7 @@ import { describeRequestError } from '#core/backend.js'
 import { routingVisit, studioConnection, studioTarget } from '#core/routing.js'
 import { isUpdating, UPDATING_MESSAGE } from '#areas/update/index.js'
 import { prepareBuildChat, waitForPlugins } from './binding.js'
-import { attachmentLine } from './attachments.js'
+import { messageWithAttachments } from './attachments.js'
 import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
 import { historyItems } from './history.js'
@@ -107,7 +107,7 @@ export async function reopenBuildChat(stored) {
     if (owner === stored) buildRuntime.delete(runtime)
   }
 
-  patchChat(stored, detachedChat)
+  patchChat(stored, chat => ({ ...detachedChat(chat), outbox: chat.outbox }))
   await openBuildChat(stored)
 }
 
@@ -140,7 +140,7 @@ export async function createBuildChat(title, pick, catalog) {
 
 /** True once the transcript owns the message, even if it must offer a retry; with `mustLand`, once Hermes accepted
  *  it. */
-export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, onAccepted } = {}) {
+export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, submission = newId(), onAccepted } = {}) {
   // An update is swapping and reloading the plugin: no new turn starts until it is done.
   if (isUpdating()) {
     host.notify({ kind: 'warning', message: UPDATING_MESSAGE })
@@ -174,7 +174,6 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   // A lost turn pauses the conversation: Hermes keeps the message, and it runs once that is dropped.
   const paused = Boolean(chat?.lost?.length)
   const behindTurn = Boolean(chat?.busy) || paused
-  const submission = newId()
 
   const user = {
     kind: 'user',
@@ -228,7 +227,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
 
   try {
     // `submission_id` makes a retried submit the same admission (the canonical gateway requires one).
-    const named = attachments.length ? `${attachments.map(attachmentLine).join('\n')}\n${text}` : text
+    const named = messageWithAttachments(text, attachments)
 
     const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: submission, text: named })
 
@@ -322,7 +321,7 @@ export async function resumeBuildChat(stored) {
 
     patchChat(stored, current => ({ ...current, lost: [], resuming: false }))
 
-    if (!waiting) {
+    if (!waiting && !chat.outbox?.rows.length) {
       await sendBuildChat(stored, 'Your last turn was cut off when Hermes restarted. Continue where you left off.', 'Continue')
     }
   } catch (error) {

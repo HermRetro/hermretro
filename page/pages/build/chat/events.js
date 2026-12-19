@@ -2,6 +2,7 @@ import { host } from '#sdk'
 import { createRegistration } from '#core/events.js'
 import { reopenBuildChat } from './actions.js'
 import { applyBuildPick } from './model-pick.js'
+import { watchQueue } from './send-queued.js'
 import { reduceChat } from './reducer.js'
 import { schedulePromptCheck, startPromptChecks, stopPromptChecks } from './requests.js'
 import { BUILD_CHATS, BUILD_EVENTS, buildRuntime, patchChat, releaseBuildChats } from './store.js'
@@ -84,6 +85,7 @@ export function watchBuildChats(ctx) {
     releaseBuildChats()
   })
 
+  registration.add(watchQueue(ctx))
   if (!listen) return
 
   for (const type of BUILD_EVENTS) {
