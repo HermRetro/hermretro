@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 741,
  "symlink_count": 0,
- "total_bytes": 38940187,
+ "total_bytes": 38941838,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "4b3afc611ca8cdce139c8f540966d54d4f58ac7a1c745a8ab23e0d79005b86b0",
+ "aggregate_sha256": "777510e5eb5d81e424c282258aff3aa455462fc354e6abf4d8165014467a1750",
  "entries": [
   {
    "path": "LICENSE",
@@ -149,9 +149,9 @@
   {
    "path": "examples/starter/assets/backgrounds/blank.png",
    "type": "file",
-   "size": 406,
+   "size": 412,
    "mode": "0o644",
-   "sha256": "d2492f2536cdd3b63ce1ad22f8889dfca9d2c6261ff95bd37dc617bdb57f8c74"
+   "sha256": "2672bd35500b555b15930db03be08c03836d087591d9fb0720410460bc131647"
   },
   {
    "path": "examples/starter/assets/backgrounds/blank.png.gbsres",
@@ -184,9 +184,9 @@
   {
    "path": "examples/starter/assets/fonts/mono.png",
    "type": "file",
-   "size": 4412,
+   "size": 6007,
    "mode": "0o644",
-   "sha256": "42fe5a6377fcaf416077a4d657f7010fdcdaba90409bf2f17512b574509067fc"
+   "sha256": "5d97713217ac42d985c046be122d2566cc6b038e3b00d99c88ced55b49ec7f69"
   },
   {
    "path": "examples/starter/assets/fonts/mono.png.gbsres",
@@ -219,16 +219,16 @@
   {
    "path": "examples/starter/assets/sprites/marker.png",
    "type": "file",
-   "size": 124,
+   "size": 143,
    "mode": "0o644",
-   "sha256": "56be3a891c3bcf149372d58c821d52884aa562d1db3200334a6147e84725b6ae"
+   "sha256": "74d9cd595452b5b9e0ce0d7e67a23a38e3fdaa4d69a1617b5957982ca2a15dc0"
   },
   {
    "path": "examples/starter/assets/sprites/marker.png.gbsres",
    "type": "file",
    "size": 3316,
    "mode": "0o644",
-   "sha256": "26c7fb50cedf1ce99b3363ef621592fa5d03758ff1e594398086b2f40c63ef17"
+   "sha256": "420b639d84bf528a3bdc99f3abeb47cada94ab357cd9ba402ef0e699d5a1ec22"
   },
   {
    "path": "examples/starter/assets/tilesets/README.md",
@@ -247,16 +247,16 @@
   {
    "path": "examples/starter/assets/ui/cursor.png",
    "type": "file",
-   "size": 110,
+   "size": 125,
    "mode": "0o644",
-   "sha256": "3d7adbf18a1ff8859984786cc159e03b09a3cab2f8bb59a9008969001c0ec8d1"
+   "sha256": "61b72ca9e86b15a3d125df60751c0e06fdfe3d3c1495ffff75e8385387bf3a4b"
   },
   {
    "path": "examples/starter/assets/ui/frame.png",
    "type": "file",
-   "size": 133,
+   "size": 149,
    "mode": "0o644",
-   "sha256": "d6e8502f4a76fbbba9d419dca8e2ab7355454932c567748469e27d11cd392578"
+   "sha256": "2ef0a20d70efe4c5668ff520a1fe699282cf679a0a3916378ab916b8b3671e86"
   },
   {
    "path": "examples/starter/plugins/README.md",
