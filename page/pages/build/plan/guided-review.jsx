@@ -7,9 +7,9 @@ import { AssetPopup } from '#pages/build/viewer/asset-popup.js'
 import { OpenAsset } from '#pages/build/viewer/stage.js'
 import { canPlayInBuild } from '#pages/build/player/play-card.js'
 
-export function Card({ label, title, children, actions, compact = false }) {
+export function Card({ label, title, children, actions, compact = false, hidden = false }) {
   return (
-    <section aria-label={compact ? title : undefined} className={'cs-gd-review' + (compact ? ' cs-gd-playing' : '')}>
+    <section hidden={hidden} aria-label={compact ? title : undefined} className={'cs-gd-review' + (compact ? ' cs-gd-playing' : '')}>
       {!compact && <header>
         <div className="cs-gd-meta">{label}</div>
         <h2>{title}</h2>
@@ -148,6 +148,8 @@ export function GuidedReview({
   since,
   notes,
   setNotes,
+  onSave,
+  onStale,
   onApprove,
   onRevisit,
   decisions,
@@ -159,7 +161,7 @@ export function GuidedReview({
   const stage = plan.shown
   const [panel, setPanel] = useState('')
   const [picks, choose] = useState({})
-  const [skip, setSkip] = useState(plan.delegated)
+  const skip = plan.delegated
   const [asset, inspect] = useState(null)
   const [audio, selectAudio] = useState({})
   const [tab, setTab] = useState(stage === 'presentation' ? 'title' : 'art')
@@ -177,18 +179,9 @@ export function GuidedReview({
   const pick = presentation ? picks : (picks.style ?? null)
   const ready = choices.every(k => picks[k] != null) && sounds.every(k => audio[k] != null)
   const noted = Object.keys(notes).length
-  const approve = (rest = false, delegate = false) => onApprove({ pick, rest, delegate, audio, ...(brief ? { skip } : {}) })
+  const approve = (rest = false, delegate = false) => onApprove({ pick, rest, delegate, audio })
   if (decisions) return <Decisions plan={plan} change={!noted} back={closeDecisions} onRevisit={onRevisit} />
-  if (panel === 'preferences')
-    return (
-      <Preferences
-        {...{ later, skip, back }}
-        save={value => {
-          setSkip(value)
-          back()
-        }}
-      />
-    )
+  if (panel === 'preferences') return <Preferences {...{ later, skip, back }} save={onSave} />
   if (panel === 'finish')
     return (
       <Card
@@ -234,7 +227,6 @@ export function GuidedReview({
         <textarea aria-label="Requested changes" autoFocus value={draft} onChange={e => edit(e.target.value)} />
       </Card>
     )
-  if (asset) return <AssetPopup {...asset} chat={chat} game={game} notes={notes} onNotes={setNotes} inline onClose={() => inspect(null)} />
   const change = () => setPanel('change')
   const next = presentation ? choices.find(k => k !== tab && picks[k] == null) : art ? sounds.find(k => k !== tab && audio[k] == null) : null
   const canAdvance = presentation ? picks[tab] != null : tab === 'art' || audio[tab] != null
@@ -294,8 +286,9 @@ export function GuidedReview({
         : stage === 'style' && pick != null
           ? 'Use ' + card.options[pick].name
           : 'Approve'
-  return (
+  const review = (
     <Card
+      hidden={Boolean(asset)}
       label={label}
       compact={level && playing}
       title={title}
@@ -339,5 +332,20 @@ export function GuidedReview({
     >
       {body}
     </Card>
+  )
+  return (
+    <>
+      {review}
+      {asset && (
+        <AssetPopup
+          {...asset}
+          {...{ chat, game, notes, onStale }}
+          review={plan.review}
+          onNotes={setNotes}
+          inline
+          onClose={() => inspect(null)}
+        />
+      )}
+    </>
   )
 }

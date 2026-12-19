@@ -296,7 +296,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   picked in a strip, offered only when the game has one) · In game, a background Image · In game, a cover Image ·
   In game (scenes picked by position). Each view starts at Fit (the biggest whole zoom); then steps, wheel zoom,
   drag to pan, arrows to the previous and next piece.
-  The bar under it saves a note on the piece while a Plan review shows the Art card, from any opener (`Save note`,
+  The bar under it saves a note on the piece while a Guided review shows the Art card, from any opener (`Save note`,
   into the session's notes; empty removes it), or asks for a change elsewhere (`Send`, into the conversation naming
   the image; disabled while the agent works). Either works only on the current version (the `asset_info` entry
   matching the shown `versionId` with `current`, `viewer/pieces.js`). A live image whose numeric `versionId`

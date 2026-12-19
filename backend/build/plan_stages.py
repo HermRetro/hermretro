@@ -204,19 +204,19 @@ def _current(plan: dict, stage) -> None:
         raise StageError("WRONG_STAGE", f"The stage to show now is {current}.")
 
 
-def expect(registry, find, stage) -> None:
+def expect(registry, find, stage, sheet):
     plan = state(find(registry.load()))
     if plan is None or plan["closed"]:
         raise StageError("NO_PLAN", "This game has no Guided session.")
     _current(plan, stage)
+    return _sheet(sheet)
 
 
-def show(registry, find, stage, card: dict, sheet) -> dict:
-    noted = _sheet(sheet)
+def show(registry, find, stage, card: dict, noted) -> dict:
 
     def change(plan):
         _current(plan, stage)
-        plan["cards"] = {**plan["cards"], stage: card}
+        plan["cards"][stage] = {} if stage == "art" and not plan["guided"] else card
         plan.update(shown=stage, review=plan["review"] + 1, held=True, questions=[], choices=[])
         if plan["guided"] and stage == "levels" and not card["options"]:
             plan.update(shown=None, held=False)
@@ -256,6 +256,23 @@ def _guard(plan, review, stored, bound):
             raise StageError("STALE", "The conversation changed.")
 
 
+def _delegate(plan, later, skip):
+    if not plan["guided"] or not isinstance(skip, list) or any(k not in later for k in skip):
+        raise StageError("INVALID", "Only later reviews may be delegated.")
+    plan["delegated"] = [k for k in plan["delegated"] if k not in later] + [k for k in later if k in skip]
+
+
+def preferences(registry, find, review, stored, skip):
+    def change(plan, bound):
+        _guard(plan, review, stored, bound)
+        if not plan["held"] or plan["shown"] != "brief" or open_stage(plan) != "brief":
+            raise StageError("STALE", "That brief is no longer waiting for you.")
+        _delegate(plan, GUIDED[1:], skip)
+        plan["review"] += 1
+
+    return _change(registry, find, change, bound=True)
+
+
 def revisit(registry, find, stage, review, stored):
     def change(plan, bound):
         _guard(plan, review, stored, bound)
@@ -286,9 +303,7 @@ def approve(
         sequence = order(plan)
         later = sequence[sequence.index(stage) + 1 :]
         if skip is not None:
-            if not plan["guided"] or not isinstance(skip, list) or any(k not in later for k in skip):
-                raise StageError("INVALID", "Only later reviews may be delegated.")
-            plan["delegated"] = [k for k in plan["delegated"] if k not in later] + [k for k in later if k in skip]
+            _delegate(plan, later, skip)
         card = plan["cards"][stage]
         if delegate:
             if not plan["guided"] or stage == "brief":
@@ -300,7 +315,7 @@ def approve(
             if stage == "presentation":
                 indices = pick if isinstance(pick, dict) else {}
                 plan["picked"][stage] = {k: _pick(card[k], indices.get(k)) for k in ("title", "cover")}
-            if stage == "art" and card.get("sounds"):
+            if plan["guided"] and stage == "art" and card.get("sounds"):
                 selected = audio if isinstance(audio, dict) else {}
                 for kind, options in card["sounds"].items():
                     choice = selected.get(kind)

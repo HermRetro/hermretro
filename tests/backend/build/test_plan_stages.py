@@ -209,14 +209,46 @@ class PlanSession(unittest.TestCase):
         self.assertEqual(base64.b64decode(shown.split(",")[1]), png(shade("Neon")))
         self.assertEqual(secret.read_bytes(), png(50))
 
+    def test_saved_preferences_survive_replacing_the_brief(self):
+        self.review("brief", brief=BRIEF)
+        save = {"action": "preferences", "stored": CHAT, "review": self.plan()["review"], "skip": ["style"]}
+        self.assertEqual(self.build({**save, "skip": ["brief"]})["code"], "INVALID")
+        self.assertTrue(self.build(save)["ok"])
+        self.assertEqual(self.build(save)["code"], "STALE")
+        self.assertEqual(self.plan()["shown"], "brief")
+        self.assertEqual(self.plan()["approved"], [])
+        self.turn()
+        self.review("brief", brief={**BRIEF, "title": "Night Run"})
+        self.assertEqual(self.plan()["delegated"], ["style"])
+        self.approve("brief")
+        self.assertIn("Stage: art", self.turn())
+
+    def test_older_sessions_can_approve_art_without_sound_controls(self):
+        self.to_style()
+        self.review("style", options=self.options("A", "B", "C"))
+        self.approve("style", pick=0)
+        with self.registry.locked():
+            data = self.registry.load()
+            del data["games"][self.game]["stages"]["guided"]
+            self.registry.save(data)
+        self.assertTrue(self.review("art", music=[{"name": "Tune", "notes": "C4:1"}])["ok"])
+        self.assertNotIn("sounds", self.plan()["cards"]["art"])
+        self.assertTrue(self.approve("art")["ok"])
+        self.assertIn("Stage: title", self.turn())
+
     def test_a_cover_the_library_would_refuse_is_not_reviewed(self):
         self.to_style()
         for stage in ("style", "art", "level"):
             self.review(stage, options=self.options("A", "B", "C"))
             self.approve(stage, pick=0)
         self.review("levels", options=[])
-        refused = self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("A", "B", "C"))
-        self.assertEqual(refused["code"], "INVALID")
+        folder = self.root / ".hermretro" / "plan"
+        before = set(folder.iterdir())
+        pictures = {"title": self.options("D", "E", "F"), "cover": self.options("A", "B", "C")}
+        self.assertEqual(self.review("presentation", **pictures)["code"], "INVALID")
+        with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
+            self.assertEqual(self.review("presentation", **pictures, plan=[{}])["code"], "INVALID")
+        self.assertEqual(set(folder.iterdir()), before)
         self.assertIsNone(self.plan()["shown"])
 
     def test_a_click_on_a_replaced_review_approves_nothing(self):
@@ -235,6 +267,9 @@ class PlanSession(unittest.TestCase):
             with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
                 self.review(stage, options=self.options("A", "B", "C"))
             self.approve(stage, pick=0)
+        for arguments in ({}, {"options": False}, {"options": ""}, {"options": {}}, {"options": None}):
+            self.assertEqual(self.review("levels", **arguments)["code"], "INVALID")
+            self.assertNotIn("levels", self.plan()["approved"])
         result = self.review("levels", options=[])
         self.assertEqual(result["stage"], "presentation")
         self.assertIn("Continue", result["nextStep"])
@@ -242,11 +277,15 @@ class PlanSession(unittest.TestCase):
         self.assertIn("Stage: presentation", self.turn())
         self.assertIsNotNone(self.blocked("chromatic_build_report"))
         with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
-            result = self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("D", "E", "F"))
+            titles = self.options("A", "B", "C")
+            titles[1]["name"] = "A"
+            result = self.review("presentation", title=titles, cover=self.options("D", "E", "F"))
         self.assertTrue(result["ok"], result)
         self.assertEqual(self.approve("presentation", pick={"title": 1})["code"], "NO_PICK")
         self.assertTrue(self.approve("presentation", pick={"title": 1, "cover": 2})["ok"])
-        self.assertIn('"cover": "F"', self.turn())
+        restored = self.turn()
+        self.assertIn('"title": {"option": 2, "name": "A"}', restored)
+        self.assertIn('"cover": {"option": 3, "name": "F"}', restored)
         self.assertTrue(self.plan()["building"])
 
     def test_a_waiting_review_holds_every_way_of_changing_the_game(self):

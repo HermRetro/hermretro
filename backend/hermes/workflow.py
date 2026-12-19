@@ -106,7 +106,7 @@ def _selection(groups, picks, keys, *, sound=False):
         elif isinstance(options, list) and type(index) is int and 0 <= index < len(options):
             option = options[index]
             if isinstance(option, dict) and isinstance(option.get("name"), str):
-                result[key] = option if sound else option["name"]
+                result[key] = option if sound else {"option": index + 1, "name": option["name"]}
     return result
 
 

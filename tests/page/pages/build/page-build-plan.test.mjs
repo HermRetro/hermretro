@@ -28,6 +28,7 @@ await runScenarios([
       scenario.byMethod['prompt.submit'] = params => { sent.push(params.text); return { ok: true } }
       scenario.byMethod['plugin.hermretro.build'] = params => {
         calls.push(params)
+        if (params.action === 'preferences') plan = { ...plan, delegated: params.skip, review: plan.review + 1 }
         return params.action === 'plan' ? { ok: true, plan } : { ok: true }
       }
       const view = await mount(page)
@@ -62,18 +63,25 @@ await runScenarios([
       await press('Reviews')
       await choose('.cs-gd-toggle button:last-child')
       await press('Save choices')
-      await press('Approve brief')
-      check('the brief records review preferences for this conversation', () => {
-        assert.deepEqual(approval().skip, ['style'])
-        assert.equal(approval().stored, 'st-frog')
+      check('saving review preferences does not approve the brief', () => {
+        const saved = calls.findLast(call => call.action === 'preferences')
+        assert.deepEqual(saved.skip, ['style'])
+        assert.equal(saved.stored, 'st-frog')
+        assert.equal(approval(), undefined)
       })
+      await press('Reviews')
+      check('the saved choice is restored', () => assert.equal(find('.cs-gd-toggle button:last-child').getAttribute('aria-pressed'), 'true'))
+      await press('Cancel')
+      await press('Approve brief')
       const pond = { name: 'Pond', path: '/home/u/games/FrogPost/assets/backgrounds/pond.png', kind: 'background', modifiedAt: 1 }
       const restores = []
       scenario.byMethod['plugin.hermretro.assets'] = () => ({ ok: true, assets: [pond] })
-      scenario.byMethod['plugin.hermretro.asset'] = ({ version }) => ({ ok: true, ...pond, versionId: version ?? '2', dataUrl: PIXEL })
-      scenario.byMethod['plugin.hermretro.asset_info'] = () => ({ ok: true, ...pond, versions: [{ id: '1' }, { id: '2', current: true }] })
+      let live = '2'
+      scenario.byMethod['plugin.hermretro.asset'] = ({ version }) => ({ ok: true, ...pond, versionId: version ?? live, digest: 'shown', dataUrl: PIXEL })
+      scenario.byMethod['plugin.hermretro.asset_info'] = () => ({ ok: true, ...pond, versions: [{ id: '1' }, { id: live, current: true }] })
       scenario.byMethod['plugin.hermretro.asset_restore'] = params => {
         restores.push(params)
+        if (params.guided.current !== live) return { ok: false, code: 'CONFLICT', error: 'The image changed.' }
         return { ok: true, path: pond.path }
       }
       await reply({ shown: 'art', approved: ['brief'], delegated: ['style'], cards: { brief, art: { sounds: {
@@ -83,6 +91,8 @@ await runScenarios([
       await press('Revisit')
       await press('Cancel')
       await press('Back')
+      await choose('.cs-b-pm-rail button:nth-child(3)')
+      find('.cs-b-pm-art-scroll').scrollTop = 90
       await choose('.cs-b-pm-tile')
       const viewer = () => find('.cs-gd-viewer')
       check('art opens inline and keeps the composer', () => {
@@ -93,16 +103,30 @@ await runScenarios([
       await click('Compare', viewer())
       await settle()
       await click('Keep revision', viewer())
-      check('keeping the revision leaves files alone', () => assert.equal(restores.length, 0))
+      check('keeping the revision preserves the art filter and scroll position', () => {
+        assert.equal(restores.length, 0)
+        assert.match(find('.cs-b-pm-rail .on').textContent, /Backgrounds/)
+        assert.equal(find('.cs-b-pm-art-scroll').scrollTop, 90)
+      })
       await settle()
       await choose('.cs-b-pm-tile')
       await click('Compare', viewer())
       await settle()
+      live = '3'
+      await click('Keep original', viewer())
+      await settle()
+      check('a conflict refreshes the comparison and leaves the choice to the player', () => {
+        assert.match(scenario.notices.at(-1).message, /image changed/)
+        assert.match(viewer().textContent, /Keep original/)
+        assert.equal(restores.length, 1)
+      })
       await click('Keep original', viewer())
       await settle()
       check('keeping the original restores the previous version of this piece', () => {
+        assert.equal(restores[1].guided.current, '3')
         assert.equal(restores[0].version, '1')
         assert.equal(restores[0].path, pond.path)
+        assert.deepEqual(restores[0].guided, { game: 'fff666fff666', stored: 'st-frog', review: plan.review, current: '2', digest: 'shown' })
         assert.ok(!viewer())
       })
       await press('Music')
@@ -125,7 +149,7 @@ await runScenarios([
       await press('Approve both')
       check('title and cover are approved together', () => {
         assert.deepEqual(approval().pick, { title: 1, cover: 2 })
-        assert.equal(sent.at(-1), 'Approved: presentation (Noon, Night).')
+        assert.equal(sent.at(-1), 'Approved: title #2 (Noon), cover #3 (Night).')
       })
       await reply({ building: true, cards: { brief }, tasks: [{ name: 'Ending', state: 'failed' }] })
       await press('Fix and retry')

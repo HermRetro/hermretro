@@ -1,6 +1,6 @@
 import { Codicon, jsx, jsxs, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { CompareVersions } from './compare-versions.jsx'
-import { useAsset } from '#pages/build/assets/cache.js'
+import { useAsset, usePutBack } from '#pages/build/assets/cache.js'
 import { canSendAssetChange } from '#pages/build/assets/changes.js'
 import { useImage } from '#pages/build/assets/images.js'
 import { KIND_NAMES } from '#pages/build/assets/kinds.js'
@@ -27,7 +27,7 @@ function Segment({ className = '', labels, value, onPick }) {
   })
 }
 
-export function AssetPopup({ inline = false, assets, index, state: openState = null, opener, chat, game, notes, onNotes, onSend, onClose }) {
+export function AssetPopup({ inline = false, review, onStale, assets, index, state: openState = null, opener, chat, game, notes, onNotes, onSend, onClose }) {
   const project = useProjectAssets(game?.id, game?.sourceDigest)
   const lastChange = chat?.lastAssetChange
   const [changed, setChanged] = useState(() => ({ last: lastChange, paths: new Set() }))
@@ -44,7 +44,7 @@ export function AssetPopup({ inline = false, assets, index, state: openState = n
 
   const { state, asset: loaded } = useAsset(path, changed.paths.has(path) ? null : picked.version)
   const image = useImage(loaded?.dataUrl, loaded)
-  const refresh = chat?.lastCompleteAt ?? 0
+  const refresh = [chat?.lastCompleteAt ?? 0, usePutBack()].join(':')
   const info = useAssetInfo(path, refresh)
   const kind = info?.kind ?? (loaded?.sprite ? 'sprite' : loaded?.kind) ?? 'image'
   const sprite = kind === 'sprite' ? (info?.sprite ?? null) : null
@@ -240,7 +240,7 @@ export function AssetPopup({ inline = false, assets, index, state: openState = n
                       children: [views.length > 1 ? jsx(Segment, { labels: views, onPick: position => showView(views[position]), value: views.indexOf(shownView) }) : null, statePicker, jsx('span', { className: 'cs-grow' }), options]
                     })
                   : null,
-                comparingNow ? jsx(CompareVersions, { path, previous, current: loaded, onClose }, `compare:${path}`) : jsx(StageViewport, {
+                comparingNow ? jsx(CompareVersions, { path, previous, current: loaded, game, review, onStale, onClose }, `compare:${path}`) : jsx(StageViewport, {
                   dark: shownView === ON_BACKGROUND,
                   frameTag: sideFrames ? `Frame ${shownFrame + 1} / ${frames.length}` : null,
                   onStep: moving ? stepPiece : null,

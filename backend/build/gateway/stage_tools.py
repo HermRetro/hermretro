@@ -264,9 +264,9 @@ def _ask(registry, find, args, _root) -> dict:
 
 def _review(registry, find, args, root) -> dict:
     stage = args.get("stage")
-    plan_stages.expect(registry, find, stage)
+    sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
     card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
-    plan = plan_stages.show(registry, find, stage, card, args.get("plan"))
+    plan = plan_stages.show(registry, find, stage, card, sheet)
     if plan["shown"] is None:
         stage = plan_stages.open_stage(plan)
         return {

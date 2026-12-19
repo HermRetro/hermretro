@@ -2,6 +2,7 @@ import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
 export const GUIDED_CSS = `
 .cs-gd-review,.cs-gd-viewer { --p: var(--ui-accent); --fg: var(--ui-text-primary); --sub: var(--ui-text-secondary); --line: var(--ui-stroke-secondary); --dim: var(--ui-text-tertiary); --bg: var(--ui-bg-editor); --tint: color-mix(in srgb,var(--p) 12%,transparent); --px: ${DISPLAY}; --mono: ${MONO}; }
+.cs-gd-review[hidden] { display: none; }
 .cs-gd-review,.cs-gd-review * { box-sizing: border-box; }
 .cs-gd-review { background: var(--bg); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 20px; padding: 22px var(--gap) 0; width: 100%; position: relative; color: var(--fg); --gap: 24px; }
 .cs-gd-review { background: color-mix(in srgb,var(--ui-bg-secondary) 54%,var(--bg)); border-top: 2px solid var(--p); }

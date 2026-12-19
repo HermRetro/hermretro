@@ -34,7 +34,7 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
     `questions` cleared and `held` true. `WRONG_STAGE` (not the current one), `NO_STAGE` (none left). The card (`plan_cards.card`): `brief` is
     `brief { title, summary, plays[], controls[{ action, button }], details[{ name, text }] }` (`button` one of
     `plan_stages.BUTTONS`; at least one control); `style`, `title` and `cover` are `options` (exactly three
-    `{ name, note?, image }`), `levels` none to twelve; `level` is `tuning [{ name, value }]` (up to eight); `art`
+    `{ name, note?, image }`), `levels` requires an explicit list of zero to twelve options; `level` is `tuning [{ name, value }]` (up to eight); `art`
     can include up to three previews each for music and effects. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
     to (`<data dir>/frames`), with or without a leading `MEDIA:`; a `cover` option also passes the game card's
     cover check (`check_cover`) and is no unchanged copy of a game image (`copied_asset`), and the three of a
@@ -52,9 +52,13 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   when `style`, `title` or `cover` gets no `pick` that is the index of an option (kept in `picked`); `NO_PLAN`,
   also from a profile other than the one that started the session (`stages.profile`, kept through Stop editing
   and a new conversation).
-  Guided mutations check the bound conversation under the registry lock. `skip` delegates specific later
+  Guided mutations check the bound conversation under the registry lock. During a held brief,
+  `build` with `{action: "preferences", game?, stored, review, skip}` saves the choices and increments
+  the revision without approving the brief. Art restores check the held review, conversation, game
+  and displayed version and digest under the writer and registry locks.
+  `skip` delegates specific later
   reviews, `delegate` delegates the current one after the brief and `rest` delegates all remaining stages.
-  Presentation requires a pick per tab. Sound decisions store an index or `off` per group.
+  Presentation records the option number and name per tab. Only Guided sessions require sound choices, stored as an index or `off` per group.
   `revisit` takes the same target and revision with a previously approved stage. It reopens the card
   and invalidates downstream decisions, tasks and completion without reverting project files.
 - The page reads the session with `build` `{action: "plan", game | stored}` → `{ok, plan}`: `plan_cards.detail`,

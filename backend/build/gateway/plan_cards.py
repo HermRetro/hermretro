@@ -21,11 +21,12 @@ def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
     if stage == "art":
         return {"sounds": _sounds(args)}
     if stage == "presentation":
-        return {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
+        groups = {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
+        return {key: _keep_options(options, root) for key, options in groups.items()}
     if stage == "brief":
         return plan_stages.brief_card(args.get("brief"))
     if stage in _COUNTS:
-        return {"options": _options(stage, args.get("options") or [], root, frames)}
+        return {"options": _keep_options(_options(stage, args.get("options"), root, frames), root)}
     if stage == "level":
         return {"tuning": plan_stages.rows(args.get("tuning") or [], 8, {"name": 30, "value": 30}, "tuning")}
     return {}
@@ -92,6 +93,10 @@ def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
         raise plan_stages.StageError(
             "INVALID", f"Each {stage} option needs its own picture: two of these look the same."
         )
+    return found
+
+
+def _keep_options(found, root):
     return [{"name": o["name"], "note": o["note"], "image": _kept(o["data"], root)} for o in found]
 
 

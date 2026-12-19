@@ -49,7 +49,7 @@ user approves the brief. Once they do, create the project and write
 | `presentation` | Three title screens captured in game and three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours distinct from the title and existing assets | `title` and `cover` arrays of three options each. Implement the chosen title and set the selected cover with `chromatic_game_info` |
 
 Older sessions may request separate `title` and `cover` stages before the
-first level. Follow the order in context.
+first level. Follow the order in context and omit sound previews for those sessions.
 
 | Stage | What you make | What the call passes |
 |---|---|---|

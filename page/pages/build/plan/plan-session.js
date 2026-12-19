@@ -134,7 +134,8 @@ export function usePlanSession({
         if (values.delegate) text = 'Decide the ' + STAGE_NAMES[shown].toLowerCase() + ' for me and continue.'
         if (shown === 'presentation' && !values.delegate) {
           const card = plan.cards.presentation
-          text = 'Approved: presentation (' + card.title[values.pick.title].name + ', ' + card.cover[values.pick.cover].name + ').'
+          const { title, cover } = values.pick
+          text = `Approved: title #${title + 1} (${card.title[title].name}), cover #${cover + 1} (${card.cover[cover].name}).`
         }
         if ((await send(text)) === false) host.notify({ kind: 'error', message: 'Decision saved. Send a message to continue.' })
       }
@@ -185,6 +186,8 @@ export function usePlanSession({
       send,
       decisions,
       closeDecisions: () => setDecisions(false),
+      onStale: load,
+      onSave: skip => void mutate('preferences', { skip }),
       onApprove: values => void mutate('approve', values),
       onRevisit: stage => void mutate('revisit', { stage })
     })
