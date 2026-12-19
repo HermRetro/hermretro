@@ -2,7 +2,7 @@ import { ROM_BUILD_TOOL } from '#core/tools.js'
 import { helperNotice, isHelperNotice } from './helpers.js'
 import { reportOf } from './report.js'
 import { stepArgs, stepInfo, toolFailed } from './steps.js'
-import { displayRows, storedThought } from './thoughts.js'
+import { storedThought } from './thoughts.js'
 import { toolResultObject, unwrapCalls } from '#core/tool-results.js'
 
 /** A stored message's text: projected rows carry `text`, raw rows `content` (a string or parts). */
@@ -18,6 +18,40 @@ function messageText(message) {
   return Array.isArray(message.content)
     ? message.content.map(part => (part?.type === 'text' && typeof part.text === 'string' ? part.text : '')).join('')
     : ''
+}
+
+/** Hermes flattens image parts into the display text for full chat. Omit only those attachments,
+ *  leaving the projected caption and any data URLs the user actually typed alone. */
+function bubbleText(row, message) {
+  let text = messageText(row)
+
+  if (row === message || !text.includes('data:image/')) {
+    return text
+  }
+
+  const caption = messageText(message)
+  const parts = Array.isArray(message.content) ? message.content : [message.content]
+  for (const part of parts) {
+    const url = part?.image_url?.url ?? part?.image_url
+
+    if (typeof url !== 'string' || !url.startsWith('data:image/')) {
+      continue
+    }
+
+    // Full chat appends unverified images after the caption. A verified image adds no copy.
+    if (caption.includes(url) && text.split(url).length <= caption.split(url).length) {
+      continue
+    }
+
+    const at = text.lastIndexOf('\n' + url)
+    if (at >= 0) {
+      text = text.slice(0, at) + text.slice(at + 1 + url.length)
+    } else if (text === url) {
+      text = ''
+    }
+  }
+
+  return text
 }
 
 function matchingStep(occurrence, call, index, count) {
@@ -41,7 +75,7 @@ function matchingStep(occurrence, call, index, count) {
  *  call id's nth use; a chat kept in the page's memory leaves out `exchanges`. */
 export function historyItems(messages, running = false, display = null, exchanges = false, modelCalls = false) {
   const items = []
-  const shown = displayRows(display)
+  const shown = Array.isArray(display) ? new Map(display.filter(row => row?.row_id != null).map(row => [row.row_id, row])) : null
   const tools = new Map()
   let agentSinceUser = false
   let lastAt = null
@@ -81,12 +115,20 @@ export function historyItems(messages, running = false, display = null, exchange
   }
 
   for (const message of Array.isArray(messages) ? messages : []) {
-    if (!message || message.display_kind === 'hidden') {
+    if (!message) {
       continue
     }
 
-    const displayRow = message.display_kind === 'steer' ? shown?.get(message.row_id) : null
-    const text = messageText(displayRow ?? message)
+    // Hermes omits model-only handoffs and unwraps real messages stored alongside them. Tool calls
+    // and their results still come from storage: the display rows omit calls and most result bodies.
+    const bubble = message.role === 'user' || message.role === 'assistant'
+    const row = bubble && shown && message.row_id != null ? shown.get(message.row_id) : message
+
+    if ((row ?? message).display_kind === 'hidden' || (!row && !message.tool_calls?.length)) {
+      continue
+    }
+
+    const text = row ? bubbleText(row, message) : ''
     const timestamp = Number.isFinite(message.timestamp) && message.timestamp > 0 ? message.timestamp : null
     const at = timestamp === null ? null : timestamp * 1000
 
@@ -116,7 +158,7 @@ export function historyItems(messages, running = false, display = null, exchange
         items.push({ kind: 'call', number: ++callCount, at, took: at && previousAt ? (at - previousAt) / 1000 : null })
       }
 
-      const thought = storedThought(message, shown)
+      const thought = storedThought(row)
 
       if (thought) {
         items.push({ kind: 'thought', open: false, held: true, text: thought, at })
