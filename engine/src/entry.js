@@ -125,7 +125,7 @@ function createGbStudioServer(options = {}) {
     return session.withSelectedProjectAccess(async (project, access) => {
       const result = await action(project, access);
       // Keep revision for existing clients. The index has already accounted for any committed paths.
-      if (typeof result?.revision !== "string") return result;
+      if (typeof result?.revision !== "string" || result.projectRevision !== undefined) return result;
       if (result.revisionAlgorithm === access.revisionAlgorithm || result.revision === access.revision)
         return { ...result, projectRevision: result.revision };
       if (result.resourcePath)

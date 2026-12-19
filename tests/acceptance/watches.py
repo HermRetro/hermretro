@@ -81,7 +81,7 @@ def check_step_watch(suite, client_b):
     check_window_replay(suite, client_b, rom, "M29", "GB Studio boot with the window hidden")
     route = [
         {"inputs": [{"buttons": [], "frames": 600}], "until": {"dialogue": "shown"}},
-        {"inputs": [{"buttons": [], "frames": 4}], "expect": {"scene": start}},
+        {"inputs": [{"buttons": [], "frames": 4}], "expect": {"scene": symbol}},
         {"inputs": [{"buttons": [], "frames": 2}], "until": {"scene": "changes"}},
         {"inputs": [{"buttons": ["a"], "frames": 2}]},
     ]

@@ -387,3 +387,53 @@ class Recovery(unittest.TestCase):
         self.assertIn("Level0", note)
         for value in ("guard", "local", "Results", "Level4"):
             self.assertNotIn(value, note)
+
+    def test_status_preserves_the_failed_check_only_at_the_same_rom_and_frame(self):
+        def take(tool, data):
+            return chat_state.engine_result(
+                tool, {}, answered(data), session_id="s", conversation_id="c", project=lambda: None
+            )
+
+        status = {"romSha256": BUILD_SHA, "frame": 221}
+        for field in (
+            {"unmet": [{"scene": "Run"}]},
+            {"route": {"status": "stopped", "steps": [{"problem": "Expected Bonus=100, observed 10"}]}},
+        ):
+            take("emulator_run", {"romSha256": BUILD_SHA, "frame": 10})
+            take("emulator_step", {"frame": 221, **field})
+            chat_state.compacted(session_id="s")
+            note = take("emulator_status", status)
+            self.assertIn("Run" if "unmet" in field else "Expected Bonus=100", note)
+            chat_state.compacted(session_id="s")
+            self.assertNotIn("Last condition missed", take("emulator_status", {**status, "frame": 222}))
+
+    def test_authoring_notes_pair_guards_with_owners_and_ignore_previews_and_deletions(self):
+        def take(tool, **data):
+            chat_state.compacted(session_id="s")
+            return chat_state.engine_result(
+                tool,
+                {},
+                answered({"projectRoot": "/game", **data}),
+                session_id="s",
+                conversation_id="c",
+                project=lambda: None,
+            )
+
+        scene = take("scene_inspect", scene={"id": "sky"}, sceneRevision="local")
+        self.assertIn('"sceneId":"sky"', scene)
+        self.assertIn('"sceneRevision":"local"', scene)
+        for kind in ("actor", "trigger", "variable"):
+            note = take(kind + "_create", **{kind: {"id": "new-" + kind}})
+            self.assertIn(f'"{kind}Id":"new-{kind}"', note)
+            self.assertNotIn("local", note)
+        operations = [
+            {"type": "actor.create", "resourceId": "gone"},
+            {"type": "variable.upsert", "resourceId": "score"},
+            {"type": "actor.delete", "resourceId": "gone"},
+        ]
+        self.assertNotIn("score", take("scene_apply", dryRun=True, operationResults=operations))
+        committed = take("scene_apply", operationResults=operations)
+        self.assertIn("score", committed)
+        self.assertNotIn("gone", committed)
+        deleted = take("variable_delete", action="delete", variable={"id": "score"})
+        self.assertNotIn("score", deleted)

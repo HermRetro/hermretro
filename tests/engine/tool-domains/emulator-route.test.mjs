@@ -4,7 +4,7 @@ import { playStep } from "../../../engine/src/tool-domains/emulator-route.js";
 import { emulatorSchemas } from "../../../engine/src/tool-domains/emulator-schemas.js";
 
 const leg = (buttons = [], frames = 6) => ({ inputs: [{ buttons, frames }] });
-const waiting = { scene: { name: "Results" }, live: { ui: { waitingForInput: true, buttons: ["a"] } } };
+const waiting = { scene: { id: "a", name: "Results" }, live: { ui: { waitingForInput: true, buttons: ["a"] } } };
 function player() {
   const calls = [];
   return {
@@ -18,10 +18,21 @@ function player() {
           startFrame,
           frame: startFrame + 6,
           samples: [{ frame: startFrame + 6, inputIndex: 0 }],
-          watch: plan,
+          watch: plan?.stops?.[0].terms[0].value === (1 | (12 << 8)) ? { stopped: { frame: 6, stop: 0 } } : {},
           recordingSpan: { sessionId: "s", branchId: "b", fromActionIndex: calls.length - 1, toActionIndex: calls.length },
         };
       },
+    },
+    async stepSymbols() {
+      return {
+        sceneAddress: 42,
+        scenes: [
+          { id: "a", name: "Results", symbol: "scene_results", bank: 1, address: 12 },
+          { id: "b", name: "Jump 1", symbol: "scene_jump", bank: 1, address: 24 },
+          { id: "c", name: "scene_results", symbol: "other", bank: 1, address: 36 },
+        ],
+        variable: () => ({ address: 100 }),
+      };
     },
     async stepWatch({ until }) {
       if (until[0]?.scene === "unknown") throw new Error("unknown scene");
@@ -71,6 +82,7 @@ test("all budgets and selectors are checked before input", async () => {
     [leg(), { ...leg(), until: { scene: "unknown" } }],
     [leg(), leg([], 0)],
     [leg(), { ...leg(), expect: {} }],
+    [leg(), { ...leg(), expect: { variables: { Bonus: 5, var_bonus: 5 } } }],
   ]) {
     await assert.rejects(playStep(emulator, { route }));
   }
@@ -88,4 +100,24 @@ test("a later interruption reports earlier execution", async () => {
     playStep(emulator, { route: [{ ...leg(), expect: { scene: "Results" } }, leg()] }, controller.signal),
     (error) => error.execution.completedSteps.length === 1 && error.execution.failedStep.status === "unknown",
   );
+});
+
+test("a scene symbol resolves once even when another scene uses that name", async () => {
+  const emulator = player();
+  emulator.stepLiveState = async () => ({ scene: { id: "c", name: "scene_results" } });
+  const route = [{ ...leg(), expect: { scene: "scene_results" } }, leg(["a"])];
+  const result = await playStep(emulator, { route });
+  assert.equal(result.watchResult.route.status, "stopped");
+  assert.equal(emulator.calls.length, 1);
+});
+
+test("a missed wait keeps an explicit variable-only debug request", async () => {
+  const emulator = player();
+  const debug = { includeScene: false, variableIds: ["0"] };
+  emulator.stepLiveState = async (query) => {
+    assert.deepEqual(query, debug);
+    return { variables: [{ id: "0", value: 0 }] };
+  };
+  const result = await playStep(emulator, { ...leg(), until: [{ scene: "Jump 1" }], debug });
+  assert.equal(result.liveState.variables[0].value, 0);
 });

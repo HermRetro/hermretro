@@ -107,14 +107,27 @@ def engine_result(
             if not state.get("due") or not isinstance(result, dict):
                 return None
             state["due"] = False
-            known = {name: value for name, value in state.items() if name != "due"}
+        return current_note(session_id, conversation_id, project)
+    except Exception:
+        logger.debug("hermretro chat_state.engine_result failed", exc_info=True)
+        return None
+
+
+def current_note(session_id: str, conversation_id: str, project: Callable[[], str | None]) -> str | None:
+    """Read the latest session again after a compound tool has finished all its engine calls."""
+    try:
+        with _lock:
+            key = _key(session_id, conversation_id)
+            if key is None:
+                return None
+            known = dict(_state(key))
         try:
             current = project()
         except Exception:
             current = None
         return note_for(known, current)
     except Exception:
-        logger.debug("hermretro chat_state.engine_result failed", exc_info=True)
+        logger.debug("hermretro chat_state.current_note failed", exc_info=True)
         return None
 
 
@@ -131,7 +144,16 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
             state["build"] = {"path": rom.get("path") or structured.get("outputPath"), "sha256": rom.get("sha256")}
     elif tool in SESSION_RESULTS or (tool == "emulator_checkpoint" and args.get("action") == "restore"):
         # A fresh boot without a recording, or a session that has none, clears the one known before.
+        previous = state.get("emulator") or {}
         _session(state, structured.get("romPath"), structured)
+        if (
+            tool == "emulator_status"
+            and previous.get("blocked")
+            and previous.get("sha256")
+            and previous["sha256"] == structured.get("romSha256")
+            and previous.get("frame") == _frame(structured)
+        ):
+            state["emulator"]["blocked"] = previous["blocked"]
         _live_recording(state, _recording(structured.get("recording")))
     elif tool == "emulator_replay":
         # A replay boots the ROM it was given; its result names that ROM's hash but not its path. Its recording is
@@ -144,7 +166,10 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
         )
     elif tool in ("emulator_step", "emulator_observe"):
         if _frame(structured) is not None:
-            state.setdefault("emulator", {})["frame"] = _frame(structured)
+            emulator = state.setdefault("emulator", {})
+            if emulator.get("frame") != _frame(structured):
+                emulator.pop("blocked", None)
+            emulator["frame"] = _frame(structured)
         route = structured.get("route") or {}
         span = structured.get("recordingSpan")
         if tool == "emulator_step":
@@ -153,7 +178,12 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
             if structured.get("unmet") or route.get("status") == "stopped":
                 debug = structured.get("debug") or {}
                 ui = (debug.get("live") or {}).get("ui") or {}
+                last = (route.get("steps") or [{}])[-1]
+                condition = structured.get("unmet") or last.get("unmet")
+                problem = last.get("problem")
                 emulator["blocked"] = {
+                    **({"unmet": json.dumps(condition, separators=(",", ":"))[:256]} if condition else {}),
+                    **({"problem": str(problem)[:256]} if problem else {}),
                     "scene": str((debug.get("scene") or {}).get("name") or "unknown")[:60],
                     "waitingForInput": ui.get("waitingForInput"),
                     "buttons": ui.get("buttons"),
@@ -182,13 +212,33 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
 
 def _authoring(state: dict, args: dict, result: dict) -> None:
     """Replace hints as a unit. Never combine resource guards from different revisions."""
+    if result.get("dryRun"):
+        return
+    if result.get("deleted") or result.get("action") == "delete":
+        state.pop("authoring", None)
+        return
+
     hints = {}
-    for key in ("projectRevision", "resourceRevision", "sceneRevision", "sceneId", "actorId", "triggerId", "scriptKey"):
+    for kind in ("scene", "actor", "trigger", "variable"):
+        key = kind + "Id"
+        nested = result.get(kind)
+        value = result.get(key) or (nested.get("id") if isinstance(nested, dict) else None)
+        if isinstance(value, str) and 0 < len(value) <= 128:
+            hints[key] = value
+    for key in ("projectRevision", "scriptKey", "sceneRevision", "resourceRevision"):
         value = result.get(key)
         if isinstance(value, str) and len(value) <= 128:
             hints[key] = value
+    if "sceneId" not in hints:
+        hints.pop("sceneRevision", None)
     if "resourceRevision" in hints:
-        hints["resourcePath"] = str(result.get("resourcePath", ""))[:160]
+        path = result.get("resourcePath")
+        if isinstance(path, str) and 0 < len(path) <= 160:
+            hints["resourcePath"] = path
+        else:
+            hints.pop("resourceRevision")
+    if edits := _batch_ids(result.get("operationResults") or []):
+        hints["edited"] = edits
     for key in ("scenes", "variables", "actors", "triggers"):
         items = result.get(key)
         if isinstance(items, list) and items:
@@ -201,6 +251,29 @@ def _authoring(state: dict, args: dict, result: dict) -> None:
         hints["sources"] = result["sources"][:5]
     if hints:
         state["authoring"] = hints
+
+
+def _batch_ids(operations: list) -> list:
+    """Only the last operation on each resource counts. A deletion cancels an earlier creation."""
+    seen = set()
+    recent = []
+    for item in reversed(operations):
+        if not isinstance(item, dict):
+            continue
+        kind, _, action = str(item.get("type", "")).partition(".")
+        identifier = item.get("resourceId")
+        if kind not in ("scene", "actor", "trigger", "variable") or not isinstance(identifier, str):
+            continue
+        key = (kind, identifier)
+        if key in seen or len(identifier) > 128:
+            continue
+        seen.add(key)
+        if action == "delete" or (kind == "variable" and action == "update"):
+            continue
+        recent.append(key)
+        if len(recent) == 6:
+            break
+    return recent
 
 
 def _ended(state: dict, status: str) -> None:

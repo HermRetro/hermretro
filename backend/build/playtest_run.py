@@ -355,4 +355,13 @@ def replay_build(root: Path, call: Call, save: Save, built: str) -> dict:
     """Replay only on the exact ROM returned by a successful build."""
     with recordings.lock(root):
         answer, why = run(root, call, save, built=built)
-    return answer if answer is not None else {"ok": False, "error": why}
+    return answer if answer is not None else not_run(why)
+
+
+def not_run(why: str | None) -> dict:
+    return {
+        "ok": False,
+        "error": why,
+        "code": "NOT_RUN",
+        "nextStep": "Nothing was kept. Do what the error says, then call chromatic_playtest again.",
+    }

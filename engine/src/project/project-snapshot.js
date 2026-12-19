@@ -281,6 +281,7 @@ export function inspectProjectSnapshot(snapshot, options = {}) {
     format: snapshot.inventory.format,
     version: snapshot.inventory.version,
     revision: snapshot.revision,
+    projectRevision: snapshot.revision,
     revisionAlgorithm: snapshot.revisionAlgorithm,
     settings: compactSettings(snapshot.settings),
     counts: { ...snapshot.counts },

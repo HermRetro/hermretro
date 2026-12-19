@@ -1,3 +1,4 @@
+import { compileStepWatch, resolveStepScene } from "../debug/step-watch.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 
@@ -15,27 +16,22 @@ async function prepare(emulator, route) {
       inputs.map((input, index) => ({ ...input, sample: index === inputs.length - 1 })),
     ),
   });
-  const plans = [];
-  for (const { until, expect } of route) {
-    if (expect) {
-      const names = expectedVariables(expect);
-      if (expect.scene === "changes")
-        throw new EmulatorError("Use scene changes with until, or expect an exact scene name.");
-      await emulator.stepWatch({
-        until: expect.scene ? [{ scene: expect.scene }] : [],
-        ...(names.length ? { watch: { variableNames: names } } : {}),
-      });
-    }
-    plans.push(until ? await emulator.stepWatch({ until: [until] }) : undefined);
-  }
-  return plans;
+  const symbols = route.some(({ until, expect }) => until || expect) ? await emulator.stepSymbols() : undefined;
+  return route.map(({ until, expect }) => {
+    if (expect?.scene === "changes")
+      throw new EmulatorError("Use scene changes with until, or expect an exact scene name.");
+    const sceneId = expect?.scene ? resolveStepScene(symbols.scenes, expect.scene).id : undefined;
+    const names = expect ? expectedVariables(expect) : [];
+    const addresses = new Set(names.map((name) => symbols.variable(name).address));
+    if (addresses.size !== names.length) throw new EmulatorError("Name each expected variable only once.");
+    return { sceneId, names, plan: until ? compileStepWatch({ until: [until] }, symbols) : undefined };
+  });
 }
 
-function mismatch(expect, state) {
+function mismatch(expect, state, sceneId, names) {
   if (state.error) return state.error;
-  if (expect.scene && state.scene?.name !== expect.scene && state.scene?.symbol !== expect.scene)
+  if (expect.scene && state.scene?.id !== sceneId)
     return `Expected scene ${expect.scene}, observed ${state.scene?.name ?? "no scene"}.`;
-  const names = Object.keys(expect.variables ?? {});
   if (names.length !== (state.variables?.length ?? 0)) return "Missing or duplicate variable selector.";
   for (const [index, name] of names.entries()) {
     const actual = state.variables[index].value;
@@ -52,7 +48,7 @@ export async function playRoute(emulator, route, signal) {
   let span;
   let offset = 0;
   for (const [index, { inputs, until, expect }] of route.entries()) {
-    const plan = plans[index];
+    const { plan, names, sceneId } = plans[index];
     try {
       last = await emulator.service.playStep({ inputs }, signal, plan?.plan);
     } catch (cause) {
@@ -98,9 +94,9 @@ export async function playRoute(emulator, route, signal) {
       if (!step.stopped) step.unmet = until;
     }
     if (step.unmet || expect) {
-      const state = await emulator.stepLiveState({ variableNames: Object.keys(expect?.variables ?? {}) });
+      const state = await emulator.stepLiveState({ variableNames: names });
       step.observed = { scene: state.scene?.name, variables: state.variables };
-      if (expect && !step.unmet) step.problem = mismatch(expect, state);
+      if (expect && !step.unmet) step.problem = mismatch(expect, state, sceneId, names);
       if (step.unmet || step.problem) {
         step.problem ??= "Condition not reached within the frame budget.";
         return combined(last, steps, samples, span, state);
@@ -148,7 +144,7 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
   const watchResult = watched?.describe(answer);
   if (until && !watchResult.stopped) {
     watchResult.unmet = until;
-    debug = { ...debug, includeScene: true };
+    debug ??= {};
   }
   const liveState = debug === undefined ? undefined : await emulator.stepLiveState(debug);
   return { observation, liveState, watchResult };

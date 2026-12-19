@@ -3,7 +3,8 @@ import shutil
 from pathlib import Path
 from unittest import mock
 
-from backend.hermes import host as hermes_host, playtesting
+from backend.hermes import chat_state, host as hermes_host, playtesting, results
+from tests.support import FakeBrokerClient
 from backend.build import pipeline, playtest, playtest_run
 from backend.build.gateway import playtest_tools, report_tools
 from tests.backend.build.playtest_fakes import (
@@ -437,6 +438,8 @@ class BuildReplay(PlaytestCase):
             self.assertEqual(engine.calls, [("rom_build", {})])
             if args:
                 self.assertIn("differs", result["playtest"]["error"])
+                self.assertEqual(result["playtest"]["code"], "NOT_RUN")
+                self.assertIn("nextStep", result["playtest"])
             else:
                 self.assertNotIn("playtest", result)
         self.assertEqual(self.kept(), {})
@@ -450,3 +453,46 @@ class BuildReplay(PlaytestCase):
         self.assertEqual(summary["review"]["unbound"]["ids"], ["T2", "F1"])
         self.plan("T1 | a different requirement | not run")
         self.assertEqual(pipeline.check_summary(self.root)["review"], {"stale": {"count": 1, "ids": ["T1"]}})
+
+    def test_bad_build_arguments_never_dispatch(self):
+        for args in ({"replayChecks": 1}, {"replayChecks": True, "projectPath": "/another"}):
+            engine = FakeEngine()
+            result = self.build(engine, args)
+            self.assertEqual(result["code"], "INVALID_ARGUMENTS")
+            self.assertFalse(result["dispatched"])
+            self.assertIn("projectPath", result["nextStep"])
+            self.assertEqual(engine.calls, [])
+
+    def test_compaction_context_reflects_the_replay_and_persisted_verdict(self):
+        self.recording()
+        self.bind()
+        chat_state.reset()
+        self.addCleanup(chat_state.reset)
+        kwargs = {"session_id": "s", "conversation_id": "s"}
+        chat_state.engine_result(
+            "emulator_run",
+            {},
+            answer({"frame": 42, "romSha256": ROM_SHA, "recording": {"sessionId": SESSION, "status": "recording"}}),
+            project=lambda: str(self.root),
+            **kwargs,
+        )
+        chat_state.compacted(session_id="s")
+        engine = FakeEngine(
+            rom_build=[answer({"success": True, "rom": {"sha256": ROM_SHA}})],
+            emulator_replay=[replayed()],
+        )
+        client = FakeBrokerClient(lambda owner, name, args, **options: engine(name, args))
+        entry = {"projectRoot": str(self.root), "initialPlan": False}
+        with (
+            mock.patch.object(hermes_host, "_chat_binding", return_value=("game", entry)),
+            mock.patch.object(hermes_host, "ensure_broker", lambda **_: client),
+            mock.patch.object(playtesting, "saved", self.save),
+        ):
+            handler = hermes_host.make_tool_handler(mock.Mock(), {"name": "rom_build"})
+            result = json.loads(handler({"replayChecks": True}, **kwargs))
+        note = result[results.CONTEXT_KEY]
+        self.assertIn("frame 300", note)
+        self.assertNotIn("frame 42", note)
+        self.assertNotIn(SESSION, note)
+        self.assertIn('"passed":1', note)
+        self.assertNotIn('"notRun"', note)

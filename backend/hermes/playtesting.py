@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .. import build, game
 from . import host, results
-from .tool_args import tool_project
+from .tool_args import tool_error, tool_project
 
 
 def saved(result: dict) -> list[str]:
@@ -53,13 +53,25 @@ def with_replay(response: dict, kwargs: dict, extra: dict | None) -> dict | None
         if refused:
             report = json.loads(refused)
         elif host.is_child(str(kwargs.get("session_id") or "")):
-            report = {"ok": False, "error": "Only the main conversation can run the test plan."}
+            report = json.loads(tool_error("Only the main conversation can run the test plan.", "PARENT_ONLY"))
         elif not root or not sha or (data.get("projectRoot") and Path(root) != Path(data["projectRoot"])):
-            report = {"ok": False, "error": "Cannot verify the selected game's build."}
+            report = json.loads(
+                tool_error(
+                    "Cannot verify the selected game's build.",
+                    "NOT_RUN",
+                    "Check the selected project and ROM before running chromatic_playtest.",
+                )
+            )
         else:
             engine = Engine(kwargs)
             report = engine.payload(build.replay_build(Path(root), engine, saved, sha))
     except Exception:
         host.logger.exception("hermretro: playtest after build interrupted")
-        report = {"ok": False, "error": "Replay interrupted. Inspect current state before continuing."}
+        report = json.loads(
+            tool_error(
+                "Replay interrupted.",
+                "ADAPTER_ERROR",
+                "Inspect the current emulator and recording before continuing. Do not repeat uncertain inputs.",
+            )
+        )
     return {"playtest": report} if report.get("ok") else {**(extra or {}), "playtest": report}

@@ -132,14 +132,7 @@ def _run(root: str, args: dict, engine: playtesting.Engine) -> str:
         return tool_error("checks must be a list of check IDs.", "INVALID_ARGUMENTS")
     answer, why = playtest_run.run(Path(root), engine, playtesting.saved, only)
     if why:
-        return engine.answer(
-            {
-                "ok": False,
-                "error": why,
-                "code": "NOT_RUN",
-                "nextStep": "Nothing was kept. Do what the error says, then call chromatic_playtest again.",
-            }
-        )
+        return engine.answer(playtest_run.not_run(why))
     return engine.answer(answer)
 
 

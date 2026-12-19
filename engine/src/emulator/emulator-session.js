@@ -320,9 +320,13 @@ export class EmulatorSession {
   }
 
   async stepWatch(request) {
+    return compileStepWatch(request, await this.stepSymbols());
+  }
+
+  async stepSymbols() {
     const context = await this.#sourceDebug();
     await context.assertCompatibleRom((await this.#service.status()).romSha256 ?? "");
-    return compileStepWatch(request, context.watchSymbols());
+    return context.watchSymbols();
   }
 
   async #sourceDebug() {
@@ -357,7 +361,7 @@ export class EmulatorSession {
         reads,
       );
       return {
-        ...(scene ? { scene: { id: scene.id, name: scene.name, symbol: scene.symbol, type: scene.type } } : {}),
+        ...(scene ? { scene: { id: scene.id, name: scene.name, type: scene.type } } : {}),
         ...(live ? { live } : {}),
         ...(variables.length > 0 ? { variables: variables.map(({ id, name, value }) => ({ id, name, value })) } : {}),
         ...(limitations ? { limitations } : {}),

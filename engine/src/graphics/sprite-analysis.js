@@ -385,7 +385,7 @@ export async function spritePaletteWarnings(inventory, shared) {
         severity: "warning",
         code: "SPRITE_OBJECT_BUDGET",
         resourcePath: scene.resourcePath,
-        message: `Scene ${scene.name || scene.id} may need ${spriteAnalysis.staticOamObjects}/40 sprite objects and ${spriteAnalysis.maximumScanlineObjects}/10 on one line at authored positions.`,
+        message: `Scene ${scene.name || scene.id} may need ${spriteAnalysis.staticOamObjects}/40 sprite objects and ${spriteAnalysis.maximumScanlineObjects}/10 on one line for placed actors alone.`,
         suggestedAction:
           "Check busy frames with emulator_inspect OAM. The estimated maxima may occur at different times.",
       });

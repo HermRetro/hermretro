@@ -236,6 +236,7 @@ export async function worldDependencies(access, query) {
     );
     return {
       revision: access.revision,
+      projectRevision: access.revision,
       revisionAlgorithm: access.revisionAlgorithm,
       selectionGeneration: access.selectionGeneration,
       semanticGeneration: access.semanticGeneration,

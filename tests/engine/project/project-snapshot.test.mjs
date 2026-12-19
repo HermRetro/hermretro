@@ -4,7 +4,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { inventoryProjectNormalized } from "../../../engine/src/project/project-inventory-pages.js";
-import { loadProjectSnapshot, projectRevision } from "../../../engine/src/project/project-snapshot.js";
+import { inspectProjectSnapshot, loadProjectSnapshot, projectRevision } from "../../../engine/src/project/project-snapshot.js";
 import { copyStarter } from "../support.mjs";
 
 async function resource(project, relative) {
@@ -27,6 +27,7 @@ test("the inventory lists the starter's scene and the background it is drawn on,
   );
   assert.deepEqual(inventory.diagnostics, []);
   assert.equal(inventory.revision, await projectRevision(project));
+  assert.equal(inventory.projectRevision, inventory.revision);
 });
 
 test("the revision is the same on every read of an unchanged project", async (t) => {
@@ -47,4 +48,17 @@ test("the revision moves when an authored file changes, and again when it is put
   assert.notEqual(changed, before);
   await writeFile(settings, original);
   assert.equal(await projectRevision(project), before, "the same files give the same revision");
+});
+
+test("the compact inspection includes both revision fields inside the response budget", async (t) => {
+  const snapshot = await loadProjectSnapshot(await copyStarter(t));
+  const diagnostics = [{ message: "" }];
+  const read = () => inspectProjectSnapshot({ ...snapshot, diagnostics });
+  const size = (value) => Buffer.byteLength(JSON.stringify(value));
+  assert.equal(read().projectRevision, snapshot.revision);
+  diagnostics[0].message = "a".repeat(4096 - size(read()));
+  assert.equal(size(read()), 4096);
+  diagnostics[0].message += "a";
+  assert.equal(read().diagnosticsTruncated, true);
+  assert.ok(size(read()) < 4096);
 });

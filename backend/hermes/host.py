@@ -271,7 +271,11 @@ def engine_call(tool: str, args: dict, kwargs: dict, policy: dict | None = None)
         conversation_id=conversation_id,
         project=lambda: chat_project(conversation_id, session_id),
     )
-    if context and not origin["delegated"]:
+    return response, _with_guidance(context, conversation_id, session_id)
+
+
+def _with_guidance(context: str | None, conversation_id: str, session_id: str) -> str | None:
+    if context and not is_child(session_id):
         try:
             kind, bound = _chat_binding(conversation_id, session_id)
             if kind in ("game", "pending") and bound:
@@ -282,7 +286,7 @@ def engine_call(tool: str, args: dict, kwargs: dict, policy: dict | None = None)
                         context += " Test plan on disk: " + json.dumps(checks, separators=(",", ":"))
         except Exception:
             logger.debug("hermretro: could not restore game guidance", exc_info=True)
-    return response, context
+    return context
 
 
 def make_tool_handler(ctx, tool: dict):
@@ -310,7 +314,12 @@ def make_tool_handler(ctx, tool: dict):
                 replay = args.pop("replayChecks")
                 if type(replay) is not bool or (replay and ("sourcePath" in args or "projectPath" in args)):
                     return json.dumps(
-                        {"error": "Use boolean replayChecks only for the selected game.", "dispatched": False}
+                        {
+                            "error": "Use boolean replayChecks only for the selected game.",
+                            "dispatched": False,
+                            "code": "INVALID_ARGUMENTS",
+                            "nextStep": "Omit sourcePath and projectPath for replay, or omit replayChecks.",
+                        }
                     )
             response, context = engine_call(original, args, kwargs, policy)
             extra = _build_extra(response, args, conversation_id, session_id) if original == "rom_build" else None
@@ -318,6 +327,13 @@ def make_tool_handler(ctx, tool: dict):
                 from .playtesting import with_replay
 
                 extra = with_replay(response, kwargs, extra)
+                if extra and "playtest" in extra:
+                    replay_context = extra["playtest"].pop(results.CONTEXT_KEY, None)
+                    if context or replay_context:
+                        note = chat_state.current_note(
+                            session_id, conversation_id, lambda: chat_project(conversation_id, session_id)
+                        )
+                        context = _with_guidance(note, conversation_id, session_id)
             if original == "project_inspect" and args.get("summary") and not is_child(session_id):
                 extra = _summary_extra(response, conversation_id, session_id)
             return _deliver(response, name, context, extra)
