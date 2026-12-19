@@ -165,6 +165,21 @@ await (async () => {
     }
   })
 
+  test('report retries stay with the work and the final reply stays visible', () => {
+    const retry = { kind: 'assistant', text: 'Combining two test entries.' }
+    const final = { kind: 'assistant', text: 'The game is ready.' }
+    const items = [
+      { kind: 'tools', tools: [{ name: 'chromatic_rom_build', state: 'done' }] },
+      { kind: 'tools', tools: [{ name: 'chromatic_build_report', state: 'failed' }] },
+      retry,
+      { kind: 'tools', tools: [{ name: 'chromatic_build_report', state: 'done', report: { title: 'Race' } }] }
+    ]
+    const parts = turnParts({ items: [...items, final] })
+    assert.deepEqual(parts.outro, [final])
+    assert.deepEqual(parts.entries.at(-1), { type: 'note', item: retry })
+    assert.deepEqual(turnParts({ items }).outro, [retry])
+  })
+
   test('a shared failure uses the first visible step, keeping other attempts and build evidence', () => {
     const calls = [{ name: 'tool_search' }, { name: 'read_file' }, deferred.args.calls[0]]
     const result = { error: 'Rejected' }

@@ -38,6 +38,7 @@ export function turnParts(turn, root) {
   let end = null
   let report = null
   let reportAt = null
+  let deliveryStart = 0
   const builds = []
   const showStep = stepFilter(turn.items.some(item => item.kind === 'clarify'))
 
@@ -52,6 +53,7 @@ export function turnParts(turn, root) {
         const reported = short === 'build_report' && tool.state !== 'failed' ? (tool.info?.report ?? tool.report) : null
 
         if (reported) {
+          deliveryStart = tokens.length
           report = reported
           reportAt = tool.info?.reportedAt ?? tool.finishedAt ?? tool.startedAt ?? null
         }
@@ -87,7 +89,10 @@ export function turnParts(turn, root) {
   // The trace runs from the first step, answer or thought to the last: words alone are a plain reply.
   const started = tokens.findIndex(token => token.type !== 'text')
   const first = started === -1 || started >= placed ? placed : started
-  const closing = Math.max(first, tokens.slice(0, placed).findLastIndex(token => token.type !== 'text') + 1)
+  // A report is hidden from the step list. Keep commentary before an accepted report
+  // (including retries) with the work when a final reply follows it.
+  const delivered = deliveryStart > first && tokens.slice(deliveryStart, placed).some(token => token.type === 'text')
+  const closing = Math.max(delivered ? deliveryStart : first, tokens.slice(0, placed).findLastIndex(token => token.type !== 'text') + 1)
   const intro = tokens.slice(0, first)
   const outro = tokens.slice(closing, placed)
   const entries = [...tokens.slice(first, closing), ...tokens.slice(placed)].map(token => (token.type === 'text' ? { type: 'note', item: token.item } : token))

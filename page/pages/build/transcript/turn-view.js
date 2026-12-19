@@ -98,9 +98,9 @@ function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chat
         delivery: parts.unfinished ? null : parts.delivery
       }, `player:${game.id}`)
     } else if (canPlayInBuild(game)) {
-      play = jsx(PlayCard, { game, onPlay, state: 'ready' })
+      play = jsx(PlayCard, { compact: true, game, onPlay, state: 'ready' })
     } else {
-      play = jsx(PlayCard, { game, state: 'unplayable' })
+      play = jsx(PlayCard, { compact: true, game, state: 'unplayable' })
     }
   }
 
@@ -200,7 +200,7 @@ function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chat
                     ]
                   })
                 : null,
-              isLast && !chatBusy && !live ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
+              isLast && !chatBusy && !live && !playerOpen ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
             ]
           })
         : null

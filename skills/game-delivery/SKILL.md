@@ -30,7 +30,10 @@ Building alone opens nothing.
    for refusals and [player recovery](../game-development/references/studio.md#browser-previews) for a missing emulator.
 4. Report changes with asset paths, what you tested and gaps. Include each open test ID exactly once
    with its actual result. Each feedback question's `check` must match a different exact `untested` line or check ID.
-   Offer up to four suggestions. Reply in one or two sentences.
+   Put up to four suggestions in the report. The page shows them as buttons.
+5. Reply in one or two short sentences about what changed and anything blocking play.
+   Keep test lists, gaps and notes in the report. Skip tool retries and suggested next steps in chat.
+   For an art-only edit, name the change and let the preview show it. Never claim gameplay tests for image checks.
 
 Delivery stays local. For an explicit sharing request use hermretro:hermretro-game-uploading.
 Leave marketplace screenshot choices, rights confirmation and submission to the user.

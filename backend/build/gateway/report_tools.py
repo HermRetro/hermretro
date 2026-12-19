@@ -40,10 +40,11 @@ REPORT_KINDS = ("added", "changed", "removed")
 # A test-plan check's result on this build (the plan's own status words, superseded aside).
 CHECK_RESULTS = ("passed", "failed", "not run", "blocked", "needs review")
 REPORT_MESSAGE = (
-    "The Build page shows this as the build card. Keep your written reply to one or two short "
-    "sentences; do not repeat the report. When nobody will answer (an explicitly unattended run), end with what you did and chose, never a question."
+    "The Build page shows the report in Details and suggestions as buttons. Reply in one or two short "
+    "sentences about what changed or remains blocked. Skip test lists, retries and suggestions. "
+    "When nobody will answer (an explicitly unattended run), end with what you did and chose, never a question."
 )
-TALLY_MESSAGE = " Claim only what tally counts: how many checks passed, and by name each one that did not."
+TALLY_MESSAGE = " Claim only what tally counts. Flag failures and blockers without reciting the tally."
 # The Game Boy's frames in a second: its clock over the cycles of one frame.
 FRAMES_PER_SECOND = 4194304 / 70224
 

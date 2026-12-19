@@ -368,10 +368,11 @@ await runScenarios([
         assert.equal(link.querySelectorAll('.cs-b-stack-i').length, 1)
         assert.ok(!/new images/.test(build14b.node.querySelector('.cs-b-wk-head').textContent))
       })
-      check('a turn that built the game ends in build #1, titled by the request, with its game frame saying it is not playable yet', () => {
+      await click('Details', build14b.node.querySelector('.cs-b-bc'))
+      check('an unplayable build keeps its status visible and its title and number in Details', () => {
         const card = build14b.node.querySelector('.cs-b-bc')
         assert.ok(card); assert.equal(card.dataset.build, '1')
-        assert.match(card.querySelector('.cs-b-bc-info').textContent, /^make the frog jumpBuild #1/)
+        assert.match(card.querySelector('.cs-b-bc-details').textContent, /^make the frog jumpBuild #1/)
         const frame = build14b.node.querySelector('.cs-b-pc.unplayable')
         assert.ok(frame && card.contains(frame), 'the play status belongs to the result'); assert.match(frame.textContent, /The playable copy is not ready yet/)
         assert.ok(!build14b.node.querySelector('.cs-ip'))

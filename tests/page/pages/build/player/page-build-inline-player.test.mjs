@@ -181,7 +181,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.ok(inlineFrame()); assert.match(conversation.node.querySelector('.cs-ip').textContent, /Try the rain/)
     const turnsNow = [...conversation.node.querySelectorAll('.cs-b-turn')]
     assert.ok(turnsNow.at(-2).querySelector('.cs-ip'), turnsNow.map(node => node.textContent.slice(0, 60)).join(' | '))
-    assert.match(turnsNow.at(-2).querySelector('.cs-b-bc-meta').textContent, /Build #2/); assert.ok(conversation.node.querySelector('.cs-b-bc.line[data-build="1"]'))
+    assert.ok(turnsNow.at(-2).querySelector('.cs-b-bc[data-build="2"] .cs-b-bc-more')); assert.ok(conversation.node.querySelector('.cs-b-bc.line[data-build="1"]'))
   })
   await closeGame()
   check('closing the game puts the frame and its Play back', () => { assert.ok(!inlineFrame()); assert.ok(framePlay()) })
@@ -202,6 +202,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   await conversation.close()
   // The inline player itself: one bar, whole-number sizes, and the play-test panel from the build report.
+  scenario.storage.inlinePlayer = { panel: false }
   showConversation('st-play')
   scenario.byMethod['session.resume'] = resumeConversation(() => reportedRobinBuild('Try flying around.'))
   const controls = await mount(page)
@@ -216,8 +217,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.equal(ip().querySelector('.cs-ip-screen').dataset.view, 'screen')
   })
   check('free play has a compact toolbar, keyboard reference and one pending check', () => {
-    for (const label of ['Show the Chromatic around the game', 'Close the game', 'More']) assert.ok(ip().querySelector(`.cs-ip-bar button[aria-label="${label}"]`), label)
-    assert.ok(ip().querySelector('.cs-ip-bar button[aria-label^="Annotate"]'))
+    for (const label of ['Close the game', 'More', 'Mute', 'Pause']) assert.ok(ip().querySelector(`.cs-ip-bar button[aria-label="${label}"]`), label)
+    assert.ok(!ip().querySelector('.cs-ip-pop'))
     assert.equal(ip().querySelector('.cs-pt-badge').textContent, '1')
     assert.ok(!ip().querySelector('.cs-pt-panel'))
     assert.match(ip().querySelector('.cs-pc').textContent, /A buttonZB buttonXStartEnterSelectP/)
@@ -226,6 +227,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await act(async () => { dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: ip().querySelector('iframe').contentWindow, data: { cs: 'state' } })) })
   delete globalThis.getComputedStyle
   await act(async () => { ip().querySelector('[aria-label="More"]').click() })
+  assert.match(ip().querySelector('.cs-ip-pop').textContent, /AnnotateScreenshotAsk HermRetro/)
   assert.deepEqual([...ip().querySelectorAll('[role=menuitemradio]')].map(node => [node.textContent, node.getAttribute('aria-checked')]), [['Fit', 'true'], ['2×', 'false'], ['3×', 'false'], ['4×', 'false']])
   await act(async () => { ip().querySelector('[aria-label="More"]').click() })
   let notifyPanel
@@ -249,8 +251,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     await act(async () => { dom.window.dispatchEvent(new dom.window.Event('resize')) })
   }
   Object.defineProperty(ip(), 'offsetHeight', { configurable: true, value: 685 })
-  Object.defineProperty(ip().querySelector('.cs-ip-body'), 'offsetHeight', { configurable: true, value: 464 })
-  await resize(896, 920)
+  Object.defineProperty(ip().querySelector('.cs-ip-game'), 'offsetHeight', { configurable: true, value: 464 })
+  await resize(1120, 920)
   check('Playtest fits a 4× game beside the PC controls with room for replies', () => {
     assert.equal(fit.style.width, '640px')
     assert.equal(fit.style.height, '576px')
@@ -258,12 +260,12 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   const reply = ip().parentElement
   reply.getBoundingClientRect = () => ({ bottom: 82 })
-  await resize(896, 920)
+  await resize(1120, 920)
   assert.equal(fit.style.height, '432px', 'two rows of suggestions below the game leave the toolbar visible')
   delete reply.getBoundingClientRect
-  await resize(896, 800)
+  await resize(1120, 800)
   assert.equal(fit.style.height, '432px', 'a shorter chat leaves room for the question')
-  await resize(736, 920)
+  await resize(896, 920)
   assert.equal(fit.style.width, '480px', 'the controls still have their own space in a narrower chat')
   check('only a growing game follows previously visible replies', () => {
     const panel = ip().querySelector('.cs-pt-panel')
@@ -300,7 +302,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await click('Works', ip())
   assert.equal(scenario.storage.playtest, undefined)
   await act(async () => { ip().querySelector('[aria-label="Back to free play"]').click() })
-  await act(async () => { ip().querySelector('.cs-ip-bar button[aria-label="Show the Chromatic around the game"]').click() })
+  await act(async () => { ip().querySelector('[aria-label="More"]').click() })
+  await click('Show the Chromatic around the game', ip())
   await settle()
   check('Chromatic shows the handheld around the game and is remembered for every game', () => {
     assert.equal(ip().querySelector('.cs-ip-screen').dataset.view, 'device')
