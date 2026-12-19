@@ -224,7 +224,22 @@ class PlanStatesTest(unittest.TestCase):
 
     def test_saved_brief_in_context_does_not_repeat_project_creation(self):
         calls = self.calls('Approved: brief={"summary":"The pond"}. Approved: style (Dusk).')
-        self.assertEqual([call["args"].get("stage") for call in calls], ["art"])
+        self.assertEqual(
+            [call["tool"] for call in calls],
+            [
+                "chromatic_music_compose",
+                "chromatic_music_compose",
+                "chromatic_scene_apply",
+                "chromatic_rom_build",
+                "chromatic_plan_review",
+            ],
+        )
+        card = calls[-1]["args"]
+        self.assertEqual(card["stage"], "art")
+        self.assertEqual(len(card["music"]), 2)
+        self.assertTrue(all(cue["solo"]["frames"] for cue in card["music"]))
+        effect = card["effects"][0]
+        self.assertLess(effect["solo"]["start"] + effect["solo"]["frames"], effect["inGame"]["start"])
 
     def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
         self.assertEqual(self.covers("Approved: presentation (Ripples, The letter)."), ["plan-cover-letter.png"])
