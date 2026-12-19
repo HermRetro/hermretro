@@ -23,6 +23,8 @@ moving the secondary actions together below the split button.
 
 Share defaults to Game + Source in a ZIP for a playable project, a source folder without a current
 ROM and Game only for a game without a project. The GitHub tab keeps the chosen contents.
+After confirmation the cartridge points to the export or GitHub. Job steps drive the checklist and animation.
+Only a new repository gets a creation step. Cancel is available during startup and file checks.
 When Discover is on in Labs, the GitHub tab also offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.
 The visible Share panel checks pending submissions on return and after 30 seconds. Unchanged checks

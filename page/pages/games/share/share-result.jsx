@@ -10,10 +10,10 @@ function SubmissionResult({ ctx, game, result, record, onEdit }) {
   return <DiscoverStatus ctx={ctx} submission={submission} version={record.version} commit={record.commit} onEdit={onEdit} justPublished />
 }
 
-export function ShareResult({ ctx, result, close, game, onEdit }) {
+export function ShareResult({ ctx, result, close, game, onEdit, transfer }) {
   const record = result.settled || result
   return <div className="cs-share-result">
-    <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Published' : 'Exported'}</h3>
+    {!transfer && <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Published' : 'Exported'}</h3>}
     <code>{record.path || record.repo} · v{record.version}</code>
     {result.submission ? <SubmissionResult {...{ ctx, game, result, record, onEdit }} /> : null}
     <div className="cs-share-actions">
