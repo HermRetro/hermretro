@@ -1,4 +1,5 @@
 import { ShareButton } from './share/share-button.jsx'
+import { TRANSFER_CSS } from './share/share-transfer.css.js'
 import { SHARE_CSS } from './share/share.css.js'
 import { GAMES_CSS } from './games.css.js'
 import { DEVICE_CSS } from './device/device.css.js'
@@ -16,7 +17,7 @@ export const GAMES_PAGE = {
   id: 'games',
   label: 'Games',
   Page: Games,
-  css: [GAMES_CSS, INSTALL_CSS, DEVICE_CSS, SHARE_CSS],
+  css: [GAMES_CSS, INSTALL_CSS, DEVICE_CSS, SHARE_CSS, TRANSFER_CSS],
   register(ctx) {
     watchJobs(ctx)
     watchDeviceCleanup(ctx)
