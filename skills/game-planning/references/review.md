@@ -49,7 +49,12 @@ user approves the brief. Once they do, create the project and write
 | `presentation` | Three title screens captured in game and three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours distinct from the title and existing assets | `title` and `cover` arrays of three options each. Implement the chosen title and set the selected cover with `chromatic_game_info` |
 
 Older sessions may request separate `title` and `cover` stages before the
-first level. Send three `options` for each as requested by context.
+first level. Follow the order in context.
+
+| Stage | What you make | What the call passes |
+|---|---|---|
+| `title` | Three title screens using the approved art | `options` with three game captures |
+| `cover` | Three original covers with the same requirements as presentation | `options` with three PNGs. Set the chosen cover with `chromatic_game_info` |
 
 For each sound category send up to three choices with `name`, `notes` (for
 example `C4:2 D#4:1 -:4`, durations in rows) and optional `ticksPerRow` (1–20,

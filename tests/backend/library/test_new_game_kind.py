@@ -165,7 +165,7 @@ class SwitchOn(Context):
 
     def test_stage_procedures_live_in_the_review_reference(self):
         review = (ROOT / "skills/game-planning/references/review.md").read_text()
-        for stage in STAGES:
+        for stage in set(STAGES).union(plan_stages.GUIDED):
             self.assertIn(f"| `{stage}` |", review)
             self.assertIn(f"Stage: {stage}.", workflow.stage_guidance(stage))
         art = next(line for line in review.splitlines() if line.startswith("| `art` |"))

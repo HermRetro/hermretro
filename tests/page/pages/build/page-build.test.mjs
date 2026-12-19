@@ -81,7 +81,7 @@ await runScenarios([
       await typeInto(build14.node.querySelector('textarea[aria-label="Your game idea"]'), 'a lighthouse keeper in a storm')
       build14.node.querySelector('[role="radio"][data-mode="plan"]').click()
       await settle()
-      check('choosing Guided checks it, and the send button says it starts planning', () => {
+      check('choosing Guided checks it and names the start button', () => {
         assert.equal(build14.node.querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
         assert.equal(build14.node.querySelector('[data-mode="build"]').getAttribute('aria-checked'), 'false')
         assert.equal(build14.node.querySelector('.cs-b-new .cs-b-send').getAttribute('aria-label'), 'Start Guided mode')
