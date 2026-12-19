@@ -13,12 +13,18 @@
       "match": "make the robot brighter",
       "steps": [
         {
-          "say": "Repainting the robot in a warm orange so it stands out from the floor.",
+          "say": "Giving the player marker a bright orange fill.",
           "call": [
             {
-              "tool": "terminal",
+              "tool": "chromatic_palette_update",
               "args": {
-                "command": "cp '{ART}/workshop_player.png' '{GAMES}/Tinker Shop/assets/sprites/workshop_player.png'"
+                "paletteId": "default-sprite",
+                "colors": [
+                  "#F87818",
+                  "#D88078",
+                  "#B05010",
+                  "#000000"
+                ]
               }
             }
           ]
@@ -37,16 +43,16 @@
               "tool": "chromatic_build_report",
               "args": {
                 "title": "A brighter robot",
-                "summary": "The robot is orange now, so it reads clearly against the workshop floor.",
+                "summary": "The player marker is orange now.",
                 "changes": [
                   {
                     "kind": "changed",
-                    "text": "workshop_player.png: orange body",
-                    "asset": "assets/sprites/workshop_player.png"
+                    "text": "Orange player marker",
+                    "asset": "assets/sprites/marker.png"
                   }
                 ],
                 "tested": [
-                  "All three frames use the new colour"
+                  "The marker stands out against the floor"
                 ],
                 "suggestions": [
                   "A bit darker",
@@ -57,7 +63,7 @@
             {
               "tool": "chromatic_present_game",
               "args": {
-                "note": "The robot is orange now."
+                "note": "The player marker is orange now."
               }
             }
           ]
