@@ -171,6 +171,8 @@ Worked section until Show work and starts the running turn's folded, `tail` is d
 A Guided test build has a compact invitation in the chat. Its player opens in a dialog and uses the level's
 yes/no questions before a report exists. Feedback, including captured pins, returns to the same conversation.
 Only a delivered game gets the cartridge and game actions. The sound studio keeps a selection per cue in the art review.
+`plan/sound-preview.js` plays the captured stereo samples, with Solo and In game takes for effects.
+Changing the mix restarts a playing cue. Switching tabs or leaving the review closes its audio context.
 The chat summaries, visual design sheet and player invitation use `plan/studio.css.js`. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
 
 Sessions predating grouped presentation keep their original review sequence and composer controls.

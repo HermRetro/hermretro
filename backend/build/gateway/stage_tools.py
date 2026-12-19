@@ -7,7 +7,7 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...library import bindings
 from .. import plan_stages
-from . import plan_cards
+from . import plan_audio, plan_cards
 from ...hermes.tool_args import tool_error
 
 logger = host.logger
@@ -87,25 +87,48 @@ _OPTION = {
     "additionalProperties": False,
 }
 
-_SOUNDS = {
-    "type": "array",
-    "maxItems": 32,
-    "items": {
-        "type": "object",
-        "required": ["name", "notes"],
-        "additionalProperties": False,
-        "properties": {
-            "name": {"type": "string", "maxLength": 40},
-            "scene": {"type": "string", "maxLength": 40, "description": "Level, character or event using this cue."},
-            "notes": {
-                "type": "string",
-                "maxLength": 512,
-                "description": "Up to 64 pulse notes or rests, e.g. C4:2 D#4:1 -:4.",
-            },
-            "ticksPerRow": {"type": "integer", "minimum": 1, "maximum": 20},
+_TAKE = {
+    "type": "object",
+    "required": ["frames"],
+    "additionalProperties": False,
+    "properties": {
+        "start": {"type": "integer", "minimum": 0, "maximum": 1800, "description": "Frames to skip from power-on."},
+        "frames": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "Frames to record."},
+        "buttons": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Button holds in frames from power-on, including during skip. Example: -:90 Start:4 -:20 Right+A:8. Release after last hold.",
         },
     },
 }
+
+
+def _sounds(effect=False):
+    return {
+        "type": "array",
+        "maxItems": 32,
+        "items": {
+            "type": "object",
+            "required": ["name", "scene", "solo"] + (["inGame"] if effect else []),
+            "additionalProperties": False,
+            "properties": {
+                "name": {"type": "string", "maxLength": 40},
+                "scene": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "Level, character or event using this cue.",
+                },
+                "solo": {**_TAKE, "description": "Capture just this cue from the current ROM."},
+                **(
+                    {"inGame": {**_TAKE, "description": "Capture the effect with its scene music from the same ROM."}}
+                    if effect
+                    else {}
+                ),
+            },
+        },
+    }
+
+
 _PICTURES = {"type": "array", "minItems": 3, "maxItems": 3, "items": _OPTION}
 
 PLAN_REVIEW_TOOL = {
@@ -181,8 +204,8 @@ PLAN_REVIEW_TOOL = {
                 "maxItems": 5,
                 "description": "Short yes/no questions about the playable level, yes means it worked.",
             },
-            "music": _SOUNDS,
-            "effects": _SOUNDS,
+            "music": _sounds(),
+            "effects": _sounds(True),
             "options": {"type": "array", "maxItems": 12, "items": _OPTION},
             "tuning": {
                 "type": "array",
@@ -272,9 +295,12 @@ def _ask(registry, find, args, _root) -> dict:
 
 def _review(registry, find, args, root) -> dict:
     stage = args.get("stage")
-    sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
-    card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
-    plan = plan_stages.show(registry, find, stage, card, sheet)
+    snapshot, sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
+    if stage == "art" and snapshot["guided"]:
+        card = plan_audio.card(args, root, snapshot["cards"].get("art", {}))
+    else:
+        card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
+    plan = plan_stages.show(registry, find, stage, card, sheet, revision=snapshot["review"])
     if plan["shown"] is None:
         stage = plan_stages.open_stage(plan)
         return {

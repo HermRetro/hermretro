@@ -1,129 +1,40 @@
-import { Codicon, host, useEffect, useRef, useState } from '#sdk'
+import { Codicon, useState } from '#sdk'
 
 import { AssetImage } from '#pages/build/assets/images.js'
 import { useProjectAssets } from '#pages/build/composer/mentions.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Card, Primary, Tabs } from './review-card.jsx'
 import { selectedOption } from './plan-view.js'
-
-const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
-
-function sequence(option) {
-  return option.notes.split(' ').map((token) => {
-    const [pitch, rows] = token.split(':')
-    const midi = 12 * (1 + Number(pitch.at(-1))) + semitones[pitch[0]] + Number(pitch.includes('#'))
-    return { hz: pitch === '-' ? 0 : 440 * 2 ** ((midi - 69) / 12), duration: (Number(rows) * option.ticksPerRow) / 60 }
-  })
-}
+import { sampleRate, usePreview } from './sound-preview.js'
 
 const label = { music: 'Music', effects: 'Sound effects' }
 const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
-const length = (notes) => notes.reduce((sum, n) => sum + n.duration, 0)
-function usePreview() {
-  const player = useRef(null)
-  const [playing, setPlaying] = useState(null)
-  const [elapsed, time] = useState(0)
-  const [volume, setVolume] = useState(0.72)
-  const [loop, setLoop] = useState(false)
-  function stop() {
-    const active = player.current
-    if (!active) return
-    player.current = null
-    clearInterval(active.timer)
-    void active.context.close()
-  }
-  useEffect(() => stop, [])
-  function play(i, notes) {
-    stop()
-    setPlaying(null)
-    time(0)
-    if (i === playing) return
-    try {
-      const context = new AudioContext()
-      const active = { context }
-      player.current = active
-      const rate = context.sampleRate
-      const buffer = context.createBuffer(1, Math.ceil(length(notes) * rate), rate)
-      const samples = buffer.getChannelData(0)
-      let t = 0
-      for (const { hz, duration } of notes) {
-        const start = Math.round(t * rate)
-        t += duration
-        const end = Math.round(t * rate)
-        if (!hz) continue
-        for (let j = start; j < end; j++) {
-          const phase = (j - start) / rate
-          samples[j] = 0.08 * Math.min(1, phase / 0.003, (end - j) / (end - start)) * ((phase * hz) % 1 < 0.5 ? 1 : -1)
-        }
-      }
-      const source = context.createBufferSource()
-      const gain = context.createGain()
-      active.source = source
-      active.gain = gain
-      source.buffer = buffer
-      source.loop = loop
-      gain.gain.value = volume
-      source.connect(gain).connect(context.destination)
-      source.onended = () => {
-        if (player.current === active) {
-          stop()
-          time(0)
-          setPlaying(null)
-        }
-      }
-      source.start()
-      setPlaying(i)
-      active.timer = setInterval(() => time(context.currentTime % buffer.duration), 80)
-    } catch {
-      stop()
-      host.notify({ kind: 'error', message: 'Audio preview unavailable.' })
-    }
-  }
-  return {
-    play,
-    playing,
-    elapsed,
-    volume,
-    loop,
-    adjust: (value) => {
-      setVolume(value)
-      if (player.current) player.current.gain.gain.value = value
-    },
-    repeat: () => {
-      setLoop(!loop)
-      if (player.current) player.current.source.loop = !loop
-    }
-  }
-}
+const duration = (clip) => clip ? clip.samples / sampleRate : 0
+const length = (clip) => clip ? clock(Math.ceil(duration(clip))) : '–:––'
 
-function Wave({ notes, position }) {
-  const total = length(notes)
-  let end = 0
+function Wave({ clip, position }) {
   return (
     <div className="cs-gd-wave" aria-hidden="true">
-      {notes.map(({ hz, duration }, i) => {
-        const bars = Math.max(1, Math.round((duration / total) * 108))
-        const start = end
-        end += duration
-        return Array.from({ length: bars }, (_, j) => (
-          <i
-            key={i + '-' + j}
-            className={start + (j * duration) / bars < position ? 'heard' : ''}
-            style={{ flex: duration / bars, height: hz ? Math.min(100, Math.sqrt(hz) * 4) * (1 - (j / bars) * 0.72) + '%' : 2 }}
-          />
-        ))
-      })}
+      {clip?.peaks.map((height, i) => (
+        <i
+          key={i}
+          className={i * duration(clip) < position * clip.peaks.length ? 'heard' : ''}
+          style={{ flex: 1, height: Math.max(2, height) + '%' }}
+        />
+      ))}
     </div>
   )
 }
+
 export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, revise, send, approve, onTab, finish }) {
   const groups = plan.cards.art.sounds
   const options = groups[kind]
   const [current, select] = useState(0)
   const [editing, edit] = useState(null)
-  const preview = usePreview()
+  const [mode, setMode] = useState('solo')
+  const preview = usePreview(game, plan.review, kind)
   const cue = options[current]
-  const notes = sequence(cue)
+  const clip = cue[mode]
   const image = selectedOption(plan, 'style')?.image
   const assets = useProjectAssets(game.id, game.sourceDigest)
   function artwork(option) {
@@ -142,7 +53,12 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
   const choose = (indices) => selectAudio({ ...audio, [kind]: indices.length ? indices : 'off' })
   const play = (i) => {
     select(i)
-    preview.play(i, sequence(options[i]))
+    void preview.play(i, mode, options[i][mode])
+  }
+  const switchMode = (nextMode) => {
+    if (nextMode === mode) return
+    setMode(nextMode)
+    if (preview.playing != null) void preview.play(current, nextMode, cue[nextMode], true)
   }
   const next = sounds.find((k) => k !== kind && audio[k] == null)
   const accept = (value) => {
@@ -203,6 +119,12 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
             onPick={onTab}
           />
           <span className="cs-grow" />
+          {kind === 'effects' && cue.inGame && (
+            <div className="cs-gd-toggle">
+              <button aria-pressed={mode === 'solo'} onClick={() => switchMode('solo')}>Solo</button>
+              <button aria-pressed={mode === 'inGame'} onClick={() => switchMode('inGame')}>In game</button>
+            </div>
+          )}
           <Codicon name={preview.volume ? 'unmute' : 'mute'} size={14} />
           <input
             aria-label="Volume"
@@ -222,23 +144,29 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
               <span className="cs-grow" />
               <b>{cue.scene}</b>
             </div>
-            <Wave notes={notes} position={preview.elapsed} />
+            {clip ? (
+              <Wave clip={clip} position={preview.elapsed} />
+            ) : (
+              <button onClick={() => send('Build and record these sounds in the game and show the updated set.')}>
+                Record previews
+              </button>
+            )}
             <div className="cs-gd-mix">
-              <button aria-label="Previous sound" onClick={() => play((current + options.length - 1) % options.length)}>
+              <button disabled={!clip} aria-label="Previous sound" onClick={() => play((current + options.length - 1) % options.length)}>
                 <Codicon name="chevron-left" />
               </button>
-              <button aria-label={preview.playing === current ? 'Stop preview' : 'Play preview'} onClick={() => play(current)}>
+              <button disabled={!clip} aria-label={preview.playing === current ? 'Stop preview' : 'Play preview'} onClick={() => play(current)}>
                 <Codicon name={preview.playing === current ? 'debug-stop' : 'play'} />
               </button>
-              <button aria-label="Next sound" onClick={() => play((current + 1) % options.length)}>
+              <button disabled={!clip} aria-label="Next sound" onClick={() => play((current + 1) % options.length)}>
                 <Codicon name="chevron-right" />
               </button>
               <span className="cs-grow" />
               <b>
-                {clock(preview.elapsed)} / {clock(Math.ceil(length(notes)))}
+                {clock(preview.elapsed)} / {length(clip)}
               </b>
               <span className="cs-grow" />
-              <button aria-pressed={preview.loop} onClick={preview.repeat}>
+              <button disabled={!clip} aria-pressed={preview.loop} onClick={preview.repeat}>
                 <Codicon name="sync" size={13} />
                 Loop
               </button>
@@ -253,7 +181,7 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
             return (
               <div key={i}>
                 <div className={'cs-gd-cue' + (i === current ? ' current' : '')}>
-                  <button aria-label={(active ? 'Stop ' : 'Play ') + o.name} onClick={() => play(i)}>
+                  <button disabled={!o[mode]} aria-label={(active ? 'Stop ' : 'Play ') + o.name} onClick={() => play(i)}>
                     <Codicon name={active ? 'debug-stop' : 'play'} size={15} />
                     {artwork(o)}
                     {o.name}
@@ -261,7 +189,7 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
                   <span>{o.scene}</span>
                   <span className="cs-grow" />
                   <em>{note}</em>
-                  <b>{clock(Math.ceil(length(sequence(o))))}</b>
+                  <b>{length(o[mode])}</b>
                   <button
                     aria-label={'Change ' + o.name}
                     onClick={() => {

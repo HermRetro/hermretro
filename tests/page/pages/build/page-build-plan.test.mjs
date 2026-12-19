@@ -19,6 +19,21 @@ await runScenarios([
       const game = fields => answered({ games: [frogPost({ session: { storedId: 'st-frog' }, ...fields })], device: { hardwareEnabled: false, skipped: true } })
       const calls = []
       const sent = []
+      const recordings = []
+      dom.window.AudioContext = class {
+        currentTime = 0
+        resume() {}
+        close() { this.closed = true }
+        createGain() { return {gain:{},connect() {}} }
+        createBuffer(channels, length, rate) {
+          const samples = Array.from({length:channels},()=>new Float32Array(length))
+          return {rate, samples, duration:length/rate, getChannelData: i=>samples[i]}
+        }
+        createBufferSource() {
+          const context = this
+          return {connect: node=>node, start() {recordings.push({context, source:this})}}
+        }
+      }
 
       const options = ['Dusk', 'Noon', 'Night'].map(name => ({ name, image: PIXEL }))
       const brief = { title: 'Frog Post', summary: 'Deliver letters.', plays: ['Hop'], details: [], controls: [] }
@@ -28,6 +43,7 @@ await runScenarios([
       scenario.byMethod['prompt.submit'] = params => { sent.push(params.text); return { ok: true } }
       scenario.byMethod['plugin.hermretro.build'] = params => {
         calls.push(params)
+        if (params.action === 'sound') return {ok:true,pcm:dom.window.btoa(params.mode === 'solo' ? '\x00\xff' : '\xff\x00')}
         if (params.action === 'preferences') plan = { ...plan, delegated: params.skip, review: plan.review + 1 }
         return params.action === 'plan' ? { ok: true, plan } : { ok: true }
       }
@@ -150,7 +166,10 @@ await runScenarios([
         assert.equal(approval().skip, undefined)
       })
       const sounds = { music: ['Dawn', 'Dusk'], effects: ['Hop','Pickup','Chime','Dive','Clear'] }
-      const cues = Object.fromEntries(Object.entries(sounds).map(([kind, names]) => [kind,names.map(name=>({name,notes:'C4:2',ticksPerRow:4,scene:'Pond'}))]))
+      const clip = digest=>({digest,samples:2,peaks:[25,100]})
+      const cues = Object.fromEntries(Object.entries(sounds).map(([kind, names]) => [kind,names.map(name=>({
+        name,scene:'Pond', solo:clip(name), ...(kind==='effects' ? {inGame:clip(name+' mixed')} : {})
+      }))]))
       await reply({shown:'art', approved:['brief','style'], picked:{style:1},cards:{brief,style:{options},art:{sounds:cues}}})
       await click('Game design',view.node)
       await settle()
@@ -160,10 +179,34 @@ await runScenarios([
       })
       await choose('[aria-label="Close game design"]')
       await press('Use this art')
+      check('music has no effect mix control',()=>assert.doesNotMatch(card().textContent,/In game/))
       await press('Keep all music')
       check('every effect is reviewable in chat',()=>assert.equal(card().querySelectorAll('.cs-gd-cue').length,5))
+      await choose('[aria-label="Play Hop"]')
+      check('Solo plays the recorded left and right channels in order',()=>{
+        assert.equal(recordings.length,1)
+        const {buffer} = recordings[0].source
+        assert.equal(buffer.rate,48000)
+        assert.deepEqual(buffer.samples.map(s=>Array.from(s)),[[0,0],[1,1]])
+        assert.equal(find('.cs-gd-wave i').style.height,'25%')
+        assert.deepEqual(calls.filter(p=>p.action==='sound').map(p=>p.offset),[0,2])
+      })
+      await press('Loop')
+      await press('In game')
+      check('switching mix stops Solo and restarts the same effect with loop intact',()=>{
+        assert.ok(recordings[0].context.closed)
+        assert.equal(recordings[1].source.loop,true)
+        assert.deepEqual(recordings[1].source.buffer.samples.map(s=>Array.from(s)),[[1,1],[0,0]])
+        assert.deepEqual(calls.findLast(p=>p.action==='sound'),{action:'sound',game:'fff666fff666', stored:'st-frog',review:plan.review,kind:'effects',index:0,mode:'inGame',offset:2})
+      })
+      await press('Solo')
+      check('switching back reuses the saved recording',()=>{
+        assert.equal(recordings.length,3)
+        assert.equal(calls.filter(p=>p.action==='sound').length,4)
+      })
       await choose('[aria-label="Mute Dive"]')
       await press('Music (2)')
+      check('leaving effects releases playback',()=>assert.ok(recordings[2].context.closed))
       await press('Sound effects (5)')
       await press('Keep selected')
       check('muting one effect leaves the other cues and both tracks intact',()=>assert.deepEqual(approval().audio,{music:[0,1], effects:[0,1,2,4]}))

@@ -18,8 +18,6 @@ _COUNTS = {"style": (3, 3), "title": (3, 3), "cover": (3, 3), "levels": (0, 12)}
 
 
 def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
-    if stage == "art":
-        return {"sounds": _sounds(args)}
     if stage == "presentation":
         groups = {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
         return {key: _keep_options(options, root) for key, options in groups.items()}
@@ -63,36 +61,6 @@ def choices(args):
             option["palette"] = palette
         result.append(options)
     return result
-
-
-def _sounds(args):
-    groups = {}
-    for key in ("music", "effects"):
-        raw = args.get(key, [])
-        rows = plan_stages.rows(raw, 32, {"name": 40, "notes": 512}, key)
-        for source, row in zip(raw, rows, strict=True):
-            if "scene" in source:
-                row["scene"] = plan_stages.text(source["scene"], 40)
-                if not row["scene"]:
-                    raise plan_stages.StageError("INVALID", "Give the sound a short scene or event.")
-            ticks = source.get("ticksPerRow", 8)
-            notes = row["notes"].split()
-            if (
-                type(ticks) is not int
-                or not 1 <= ticks <= 20
-                or not notes
-                or len(notes) > 64
-                or not all(re.fullmatch(r"(?:[A-G]#?[2-7]|-):(?:[1-9]|1[0-6])", note) for note in notes)
-                or sum(int(note.split(":")[1]) for note in notes) * ticks > 3600
-            ):
-                raise plan_stages.StageError(
-                    "INVALID", "Use up to 64 notes like C4:2 D#4:1 -:4 and at most 60 seconds."
-                )
-            row["notes"] = " ".join(notes)
-            row["ticksPerRow"] = ticks
-        if rows:
-            groups[key] = rows
-    return groups
 
 
 def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:

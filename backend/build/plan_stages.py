@@ -210,13 +210,23 @@ def expect(registry, find, stage, sheet):
     if plan is None or plan["closed"]:
         raise StageError("NO_PLAN", "This game has no Guided session.")
     _current(plan, stage)
-    return _sheet(sheet)
+    return plan, _sheet(sheet)
 
 
-def show(registry, find, stage, card: dict, noted) -> dict:
+def sound_card(bound, review, stored):
+    plan = state(bound)
+    if not plan or not plan["guided"] or plan["closed"] or plan["shown"] != "art":
+        raise StageError("STALE", "That sound review is no longer open.")
+    _guard(plan, review, stored, bound)
+    return plan["cards"]["art"]
+
+
+def show(registry, find, stage, card: dict, noted, *, revision=None) -> dict:
 
     def change(plan):
         _current(plan, stage)
+        if revision is not None and plan["review"] != revision:
+            raise StageError("WRONG_STAGE", "The review changed. Check the current stage.")
         if stage == "style" and plan["guided"]:
             previous = plan["cards"].get(stage, {}).get("previous")
             if previous:

@@ -35,12 +35,19 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
     `brief { title, summary, plays[], controls[{ action, button }], details[{ name, text }] }` (`button` one of
     `plan_stages.BUTTONS`; at least one control); `style`, `title` and `cover` are `options` (exactly three
     `{ name, note?, image }`), `levels` requires an explicit list of zero to twelve options; `level` is `tuning [{ name, value }]` (up to eight); `art`
-    can include up to 32 cues each for music and effects with optional scene labels. Audio selections are kept indices, a legacy single index, `auto` for delegation or `off`. Level reviews accept a levelName and up to five yes/no playtest prompts. A reopened style preserves its previous approved snapshot for comparison. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
+    can include up to 32 cues each for music and effects with names, scene labels and ROM recordings. Audio selections are kept indices, a legacy single index, `auto` for delegation or `off`. Level reviews accept a levelName and up to five yes/no playtest prompts. A reopened style preserves its previous approved snapshot for comparison. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
     to (`<data dir>/frames`), with or without a leading `MEDIA:`; a `cover` option also passes the game card's
     cover check (`check_cover`) and is no unchanged copy of a game image (`copied_asset`), and the three of a
     picked stage are three different pictures (compared as pixels at the screen's size, so a rescaled or
     re-encoded copy is the same picture). Nothing is saved for a call that is refused. The card keeps a copy of each picture in the project's
     `.hermretro/plan/`, named by its SHA-256, so a review shows what it showed when it was handed over.
+  - Art records `solo` for each cue and `inGame` for effects using `{start?, frames, buttons?}` from power-on
+    ([timing and limits](../../../../skills/game-planning/references/review.md)). The player runs in a restricted
+    Node process, using the current project ROM and verified Binjgb runtime. Recordings are reusable by ROM
+    and route. The review stores a waveform, frame count in stereo samples and content digest for each clip.
+    `build` with `{action: "sound", game, stored, review, kind, index, mode, offset?}` serves only the open
+    review's matching clip from `.hermretro/plan/` as `{ok, pcm}`, up to 384 KiB from the byte offset,
+    base64-encoded interleaved unsigned left and right samples at 48 kHz.
   - `chromatic_plan_progress { tasks: [{ name, state: "done" | "now" | "next" | "failed" }] }` (one to twelve) →
     `{ ok, tasks }` (their count), replacing `tasks`. `NOT_BUILDING` until all reviews are complete.
 - Group large plans into up to 12 brief details, 12 labelled sheets of level maps and 12 progress tasks.
