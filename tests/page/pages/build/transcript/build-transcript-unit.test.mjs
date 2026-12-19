@@ -435,6 +435,51 @@ await (async () => {
     }
   })
 
+  test('Hermes’s display override replaces assistant text even when it withholds the whole reply', () => {
+    const stored = { role: 'assistant', row_id: 7, content: 'Original reply' }
+    const display = { role: 'assistant', row_id: 7, text: 'Unfiltered reply' }
+    const replies = rows => historyItems([stored], false, rows).filter(item => item.kind === 'assistant').map(item => item.text)
+
+    assert.deepEqual(replies([{ ...display, display_content: 'Safe reply' }]), ['Safe reply'])
+    assert.deepEqual(replies([{ ...display, display_content: '' }]), [])
+    assert.deepEqual(replies([display]), ['Unfiltered reply'])
+    assert.deepEqual(replies(null), ['Original reply'])
+  })
+
+  test('only an active compaction changes the activity and it leaves no transcript entry', () => {
+    const status = kind => ['status.update', { kind }]
+    const start = ['message.start', {}]
+
+    for (const [begin, done] of [['compacting', 'compacted'], ['compressing', 'ready']]) {
+      const during = stream(start, status(begin), status('heartbeat'))
+      assert.equal(during.activity, 'compacting')
+      assert.deepEqual(during.items, [])
+      const after = stream(start, status(begin), status(done))
+      assert.equal(after.activity, 'thinking')
+      assert.deepEqual(after.items, [])
+      assert.equal(stream(start, ['message.delta', { text: 'Back' }], status(done)).activity, 'writing')
+      assert.equal(stream(status(begin)).activity, undefined)
+    }
+
+    for (const event of [['message.interim', { text: 'Back' }], ['reasoning.available', { text: 'Plan' }], ['tool.start', { name: 'read_file' }], ['session.info', { running: false }], ['message.complete', {}]]) {
+      assert.notEqual(stream(start, status('compacting'), event).activity, 'compacting')
+    }
+  })
+
+  test('the composer skips a second compaction headline but keeps warnings and requests', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { jsx } = await import('react/jsx-runtime')
+    const { BuildStatus } = await import('#pages/build/transcript/status.js')
+    const status = overrides => renderToStaticMarkup(jsx(BuildStatus, {
+      chat: { busy: true, items: [], activity: 'compacting', lastEventAt: Date.now() - 60_000, ...overrides }
+    }))
+
+    assert.equal(status({}), '')
+    assert.match(status({ waiting: true }), /waiting for your answer/)
+    assert.match(status({ unreachable: 3 }), /Reconnecting/)
+    assert.match(status({ lastEventAt: Date.now() - 200_000 }), /may be stuck/)
+  })
+
   test('a stored assistant row’s reasoning comes back as a thought before its words and its steps', () => {
     const items = historyItems([
       { role: 'user', text: 'make a bird', timestamp: 100 },

@@ -32,11 +32,9 @@ export function BuildStatus({ chat, onStop }) {
       ? `${AGENT} is ${stepWords(tool)[0].replace(/^./, letter => letter.toLowerCase())}`
       : chat.activity === 'writing'
         ? `${AGENT} is writing`
-        : chat.activity === 'compacting'
-          ? `${AGENT} is tidying up the conversation`
-          : chat.activity === 'preparing'
-            ? `${AGENT} is getting the next step ready`
-            : `${AGENT} is thinking`
+        : chat.activity === 'preparing'
+          ? `${AGENT} is getting the next step ready`
+          : `${AGENT} is thinking`
 
     // Builds and installs can run for minutes without a word: give them longer before saying so.
     if (quietFor >= (slow ? 600_000 : 180_000)) {
@@ -51,7 +49,7 @@ export function BuildStatus({ chat, onStop }) {
   }
 
   // The live transcript already names the working step. Reserve the composer for conditions needing attention.
-  if (!tone && quietFor < 45_000 && chat.items.length) {
+  if (!tone && (chat.activity === 'compacting' || (quietFor < 45_000 && chat.items.length))) {
     return null
   }
 

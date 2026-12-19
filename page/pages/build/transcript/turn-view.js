@@ -34,7 +34,7 @@ function UserMessage({ user, notice = null, stored }) {
   })
 }
 
-function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chatBusy, latestBuild, build = null, game, root, ctx, stored, playerOpen, onPlay, onClosePlayer, onFrame, onOpenAsset, onSend, isLast, helpers = null, pickedHelper = null }) {
+function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel = null, chatBusy, latestBuild, build = null, game, root, ctx, stored, playerOpen, onPlay, onClosePlayer, onFrame, onOpenAsset, onSend, isLast, helpers = null, pickedHelper = null }) {
   // A spawn whose helpers show in the turn's group is not a step as well.
   const group = helpers?.helpers ?? []
   const parts = withoutHelperSteps(turnParts(turn, root), helpers?.stepIds ?? [])
@@ -146,7 +146,7 @@ function TurnView({ turn, live, turnStartedAt = null, previousModel = null, chat
                 : null,
               ...parts.intro.map((item, index) => jsx(AgentText, { item, featuredPaths, onOpenAsset: openAsset, root }, `i${index}`)),
               showWorked
-                ? jsx(Worked, { endedAt: end?.at ?? null, folded: quiet, foldKey: stored && `${stored}:${turn.key}`, live, onOpenAsset: openAsset, parts, root, startedAt: startedAt ?? turnStartedAt ?? (live ? Date.now() : null), status: workStatus }, 'worked')
+                ? jsx(Worked, { compacting, endedAt: end?.at ?? null, folded: quiet, foldKey: stored && `${stored}:${turn.key}`, live, onOpenAsset: openAsset, parts, root, startedAt: startedAt ?? turnStartedAt ?? (live ? Date.now() : null), status: workStatus }, 'worked')
                 : null,
               group.length ? jsx(HelperGroup, { helpers: group, picked: pickedHelper, stored }, 'helpers') : null,
               waitingOn.length ? jsx(HelperWaiting, { helpers: waitingOn, stored }, 'waiting') : null,
@@ -219,6 +219,7 @@ export const TurnMemo = memo(
     sameItems(previous.turn.items, next.turn.items) &&
     previous.turn.user === next.turn.user &&
     previous.live === next.live &&
+    previous.compacting === next.compacting &&
     previous.turnStartedAt === next.turnStartedAt &&
     previous.previousModel?.model === next.previousModel?.model &&
     previous.previousModel?.effort === next.previousModel?.effort &&

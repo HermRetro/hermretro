@@ -180,6 +180,11 @@ export function reduceChat(chat, event) {
     return waitsOnHelpers(chat) ? touched({ ...chat, helpers }, now) : { ...chat, helpers }
   }
 
+  // A missed compaction finish can also be followed by events that don't normally change activity.
+  const resumed = event.type === 'message.interim' || event.type === 'reasoning.available'
+  const ended = event.type === 'session.info' && payload.running === false
+  if (chat.activity === 'compacting' && (resumed || ended)) chat = withActivity(chat, 'thinking')
+
   switch (event.type) {
     case 'message.start': {
       const idle = !chat.busy || lastItem(chat)?.kind === 'end'
@@ -248,13 +253,11 @@ export function reduceChat(chat, event) {
       return chat.busy && payload.text ? touched({ ...chat, items: thoughtBeforeWords(chat, String(payload.text), now) }, now) : chat
 
     case 'status.update': {
-      const kind = String(payload.kind ?? '')
-
-      if (/compress|compact/.test(kind) && chat.busy) {
-        return touched(withActivity(chat, 'compacting'), now)
-      }
-
-      return chat.activity === 'compacting' && kind === 'ready' ? withActivity(chat, 'thinking') : chat
+      const { kind } = payload
+      if (!chat.busy) return chat
+      if (kind === 'compacting' || kind === 'compressing') return touched(withActivity(chat, 'compacting'), now)
+      if (chat.activity === 'compacting' && (kind === 'compacted' || kind === 'ready')) return touched(withActivity(chat, 'thinking'), now)
+      return chat
     }
 
     case 'message.interim':

@@ -196,7 +196,9 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   public commentary is taken out of its reasoning: a row's `display_reasoning` is used when there is one (even an
   empty one), else its `reasoning`, `reasoning_content` or the readable text of its `reasoning_details` (the
   reasoning a provider's native record nests too, never its answer text or signature), and a row the display
-  rows leave out shows nothing (a gateway that gave no display rows: the stored row itself). `thinking.delta` is a wait notice, never shown. Whether reasoning shows is the
+  rows leave out shows nothing (a gateway that gave no display rows: the stored row itself). For assistant
+  replies, use a string `display_content` even when empty. It is the text Hermes has sanitized for display.
+  `thinking.delta` is a wait notice, never shown. Whether reasoning shows is the
   session's own flag (`/reasoning show|hide`, else the launch's Reasoning Blocks setting,
   `display.show_reasoning`): off, Hermes sends none while a turn runs. A stored session's thoughts come back
   held (kept, not drawn) and the page reads that flag with the resume (`config.get {key: 'show_reasoning',
@@ -359,8 +361,11 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   Hermes's own completion text), which is a "Helper finished" row and never a queued user message. While the turn
   waits on its helpers, their events count as its progress. Nothing known beyond the call's arguments (an older Hermes): today's step
   row. Its parts: [Helpers](../../../../page/pages/build/README.md#helpers).
+- **Live activity** shows "Compacting context…" in the current turn's steps line during `compacting` or
+  `compressing`. The same line returns to normal on `compacted`, `ready` or resumed work. This leaves no
+  transcript entry. The message box skips the routine quiet notice while compacting.
 - **Honest status** above the message box while a turn runs: "HermRetro is <step>" (or thinking,
-  writing, tidying up the conversation) with "last update Ns ago"; after 45 s of quiet it says
+  writing or preparing) with "last update Ns ago"; after 45 s of quiet it says
   nothing new has come in (normal for builds); after 3 min (10 for builds and installs) "has been
   quiet for N minutes, may be stuck" with Open full chat and Stop; "waiting for your answer";
   "Reconnecting…" after three failed polls. The game switcher shows a spinner, "Needs
