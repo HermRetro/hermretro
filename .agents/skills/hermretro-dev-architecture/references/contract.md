@@ -210,9 +210,9 @@ Each public pending record has `storedId`, `name` (up to 120 characters or null)
 (finite seconds or null), `exists`, and `stages` (as a game's `stages`, null unless it is a Plan first one).
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
-The start also records on the pending record the `kind` of game the conversation makes, read once from Custom games
-(`flag_custom_games`, or `HERMRETRO_FLAGS=custom_games`): `gbdk`, a game written in C, while it is on, else `gbstudio`;
-a record without one is `gbstudio`. Every later turn, and the broker, read the record, never the switch. While the
+The start also records on the pending record the `kind` of game the conversation makes, read once from Labs → Game development.
+Full Custom (`flag_custom_games` on or `HERMRETRO_FLAGS=custom_games`) selects `gbdk` for standalone C.
+Standard selects `gbstudio` and allows project-local C extensions. A record without a kind is `gbstudio`. Every later turn, and the broker, read the record, never the switch. While the
 record is pending, a second start of the same conversation returns it unchanged, without reading the switch.
 A studio chat with no game and no pending record (Hermes's own chat window, a messaging gateway) reads the switch the
 same way on its first turn and keeps the kind for that chat (`chatKinds`); a benchmark run's chat and a subagent's keep

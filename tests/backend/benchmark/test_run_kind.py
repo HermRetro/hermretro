@@ -113,10 +113,11 @@ class Switch(unittest.TestCase):
 class Context(unittest.TestCase):
     """What a run's chat is sent after the batch's prompt, by its batch's kind."""
 
-    def test_a_gb_studio_runs_context_names_its_kind_and_no_c(self):
+    def test_standard_runs_allow_c_scenes_without_standalone_c_instructions(self):
         for batch in ({"prompt": {"text": "Make a game."}}, {"prompt": {"text": "Make a game."}, "kind": "gbstudio"}):
             with self.subTest(batch=batch):
                 self.assertEqual(driver.sent(batch), SENT)
+                self.assertIn("custom C scene", driver.sent(batch))
                 self.assertEqual(foreign("gbstudio", driver.sent(batch)), [])
         self.assertIn(GAME_RULES, driver.kind_context("gbstudio"))
 

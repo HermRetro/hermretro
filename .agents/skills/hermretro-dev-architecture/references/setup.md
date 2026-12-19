@@ -96,7 +96,7 @@ looks for a native replacement when necessary. On repair, setup moves a previous
 
 Every bool in `plugin.yaml`'s `config_schema` is answered by its key, as this profile's Hermes reads it.
 `flags` names the feature flags that are on, sorted (`backend/system/flags.py`; `page/app/flags.js` lists them);
-`env_flags` the ones `HERMRETRO_FLAGS` turns on, whatever their settings say (Labs locks those controls to On or, for Game engine, GBDK (C)).
+`env_flags` the ones `HERMRETRO_FLAGS` turns on, whatever their settings say (Labs locks those controls to On or, for Game development, Full Custom).
 `plugin.installed_in` names the profile Hermes installed this copy into (the studio profile only links it), where the
 page runs Hermes's `plugins.manage update`; it is `{ "profile": null, "linked": true }` for a checkout linked in from
 elsewhere, which Hermes does not update.

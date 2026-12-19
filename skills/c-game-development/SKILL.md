@@ -11,7 +11,7 @@ metadata:
 
 # Develop a GBDK game
 
-Use for `gbdk.json` games. Keep the selected project and respect its current review stage.
+Full Custom games use standalone C with GBDK (`gbdk.json`). Keep the selected project and respect its current review stage.
 For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
 
 - For edits read the relevant source and patch it directly. Skip GB Studio scene and actor tools.
