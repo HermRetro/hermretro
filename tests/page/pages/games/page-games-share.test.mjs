@@ -76,10 +76,10 @@ await runScenarios([
   },
   {
     name: 'page-games-share',
-    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, typeInto }) => {
-      buildScenario()
-      scenario.storage.page = 'games'
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, tab, typeInto }) => {
       const game = libraryGames(Math.round(Date.now()/1000))[0]
+      buildScenario({ selected: game.id })
+      scenario.storage.page = 'games'
       scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
       scenario.gameJobs = answered({ ok: true, jobs: [] })
       const calls = []
@@ -99,6 +99,7 @@ await runScenarios([
           assert.equal(params.review,'pinned')
           assert.equal('submit' in params, false)
           published = {version:'0.0.1', source:true, commit:'0123456789abcdef'}
+          assert.ok(!('progress' in params) && !('create' in params))
           job = { id: params.requestId, state: 'running', game: game.id, kind: 'publish', step: 'checking' }
           return { ok: true, job }
         }
@@ -248,6 +249,10 @@ await runScenarios([
         assert.doesNotMatch(panel().textContent, /Cancel/)
         assert.ok(!panel().querySelector('.cs-share-file'))
       })
+      scenario.gameJobs = answered({ ok: true, jobs: [{ ...job, step: 'creating' }] })
+      await tab('Build')
+      await click('Share', doc.querySelector('.cs-b-head'))
+      await settle()
       await advance({ step: 'publishing' })
       check('the upload starts when the repository is ready', () => {
         assert.match(progress().textContent, /Repository created.*Publishing…/)
@@ -261,6 +266,8 @@ await runScenarios([
         assert.match(panel().textContent,/Open on GitHub/)
       })
       await click('Done', panel())
+      scenario.gameJobs = answered({ ok: true, jobs: [] })
+      await tab('Games')
       await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       await click('GitHub', panel())
@@ -288,16 +295,18 @@ await runScenarios([
   },
   {
     name: 'page-games-share-export',
-    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle }) => {
-      buildScenario()
-      scenario.storage.page = 'games'
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, tab }) => {
       const game = libraryGames(1000)[0]
+      buildScenario({ selected: game.id })
+      scenario.storage.page = 'games'
       scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
       scenario.gameJobs = answered({ ok: true, jobs: [] })
       let job
+      const cancelled = Promise.withResolvers()
       scenario.byMethod['plugin.hermretro.game_share'] = params => {
         if (params.action === 'review') return { ok: true, manifest: [], review: 'local', format: params.format }
-        job = { id: params.requestId, state: 'running', kind: 'export', game: game.id, step: 'saving' }
+        if (params.action === 'cancel') return cancelled.promise
+        job = { id: params.requestId, state: 'running', kind: 'export', game: game.id, step: 'checking' }
         return { ok: true, job }
       }
       await mount(page)
@@ -305,18 +314,25 @@ await runScenarios([
       const doc = dom.window.document
       await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
-      const panel = doc.querySelector('.cs-share')
-      await click('Export ZIP', panel)
+      await click('Export ZIP', doc.querySelector('.cs-share'))
       await settle()
-      check('an export has two local stages and no repository', () => {
+      scenario.gameJobs = answered({ ok: true, jobs: [job] })
+      await tab('Build')
+      await click('Share', doc.querySelector('.cs-b-head'))
+      const panel = doc.querySelector('.cs-share')
+      await settle()
+      await click('Cancel', panel)
+      await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, step: 'saving' } }))
+      check('a reopened export keeps its format and two local stages', () => {
         assert.match(panel.textContent, /ZIP.*Files checked.*Saving…/)
         assert.doesNotMatch(panel.textContent, /GitHub|repository|Cancel/)
       })
       const result = { path: '/Downloads/comet.zip', version: '1.0.0', format: 'zip' }
       await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'succeeded', result } }))
+      await act(async () => cancelled.resolve({ ok: false, error: 'Too late to cancel.' }))
       check('the finished export keeps its path and local actions', () => {
         assert.match(panel.textContent, /Exported.*comet.zip.*Show in folder.*Done/)
-        assert.doesNotMatch(panel.textContent, /GitHub|Copy link/)
+        assert.doesNotMatch(panel.textContent, /GitHub|Copy link|Too late to cancel/)
       })
     }
   },

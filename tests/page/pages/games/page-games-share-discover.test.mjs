@@ -346,7 +346,7 @@ await runScenarios([
       await setDiscover(false)
       assert.match(panel.textContent, /Connecting…/)
       await act(async () => started.resolve({ ok: true, job: { ...job, state: 'running', step: 'publishing' } }))
-      assert.match(panel.textContent, /Publishing…/)
+      assert.match(panel.textContent, /Publishing….*Submit listing/)
       await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'running', step: 'submitting' } }))
       assert.match(panel.textContent, /Published.*Submitting…/)
       assert.ok(!panel.querySelector('.cs-share-file'))

@@ -103,6 +103,7 @@ function SharePanel({ ctx, game, close, opener }) {
   const started = useStarted(ctx)
   const [request, setRequest] = useState(() => Object.keys(started || {}).find(id => started[id].params.id === game.id && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(started[id].method)))
   const job = jobs[request]
+  const [progress, setProgress] = useState(() => started?.[request]?.progress)
   const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : 'export'))
   const github = kind === 'publish'
   const [hasRom, setHasRom] = useState(() => ['ready', 'unchecked'].includes(game.state))
@@ -247,8 +248,10 @@ function SharePanel({ ctx, game, close, opener }) {
     setPending(action)
     setError('')
     const setupJob = action !== 'confirm'
+    const details = setupJob ? null : github ? { create: report.repo?.state === 'missing', submit: !!reviewed } : { format: report.format }
+    setProgress(details)
     const reply = await startJob(ctx, setupJob ? RPC_GAME_SHARE_SETUP : RPC_GAME_SHARE,
-      setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review, ...(reviewed ? { submit: true } : {}) })
+      setupJob ? { action, id: game.id } : { action, id: game.id, kind, review: report.review, ...(reviewed ? { submit: true } : {}) }, details)
     setPending(null)
     if (reply.error) {
       setReviewed(null)
@@ -333,7 +336,7 @@ function SharePanel({ ctx, game, close, opener }) {
         <span>{github ? 'Publish your files to a public repository using GitHub CLI.' : 'Save your game as a folder or ZIP file without uploading it.'}</span>
       </> : null}
     </DialogHeader>
-    {transfer ? <ShareTransfer game={game} github={github} job={job} report={report} cancel={cancel} error={error}>
+    {transfer ? <ShareTransfer game={game} github={github} job={job} progress={progress} cancel={cancel} error={error}>
       {outcome}
     </ShareTransfer> : result ? outcome : publishing ?
       <div className="cs-share-result" role="status">{!job ? 'Connecting…' : job.step === 'starting' ? 'Starting…' : 'Installing…'}</div> :

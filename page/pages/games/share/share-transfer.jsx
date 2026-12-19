@@ -43,14 +43,14 @@ const labels = {
   submitting: ['Submit listing', 'Submitting…']
 }
 
-function Stages({ github, create, step }) {
+function Stages({ github, progress, step }) {
   const stages = ['checking']
-  if (create) stages.push('creating')
+  if (step === 'creating' || progress?.create) stages.push('creating')
   stages.push(github ? 'publishing' : 'saving')
   // Submission has its own outcome in ShareResult, even when publishing succeeded.
-  if (step === 'submitting') stages.push(step)
+  if (step === 'submitting' || (progress?.submit && step !== 'done')) stages.push('submitting')
   const active = step === 'done' ? stages.length : Math.max(0, stages.indexOf(step))
-  return <ol className="cs-share-stages" role="status">
+  return <ol className="cs-share-stages" aria-live="polite" aria-atomic="true">
     {stages.map((key, i) => {
       const phase = i < active ? 'complete' : i === active ? 'current' : 'next'
       const [next, current, complete] = labels[key]
@@ -63,11 +63,10 @@ function Stages({ github, create, step }) {
   </ol>
 }
 
-export function ShareTransfer({ game, github, job, report, error, cancel, children }) {
+export function ShareTransfer({ game, github, job, progress, error, cancel, children }) {
   const step = job?.result ? 'done' : job?.step
-  const format = job?.result?.format || report?.format
+  const format = job?.result?.format || progress?.format
   const destination = github ? 'GitHub' : format === 'zip' ? 'ZIP' : format === 'folder' ? 'Folder' : 'Export'
-  const create = step === 'creating' || report?.repo?.state === 'missing'
   return <div className="cs-share-transfer" data-step={step}>
     <div className="cs-share-scene">
       <div className="cs-share-flight" aria-hidden="true">
@@ -77,8 +76,8 @@ export function ShareTransfer({ game, github, job, report, error, cancel, childr
       </div>
       <h3>{game.displayTitle || game.title} <span>→</span> {destination}</h3>
     </div>
-    <Stages github={github} create={create} step={step} />
-    {error && <div role="alert">{error}</div>}
+    <Stages github={github} progress={progress} step={step} />
+    {step !== 'done' && error && <div role="alert">{error}</div>}
     {['starting', 'checking'].includes(step) && <div className="cs-share-actions">
       <Button variant="outline" onClick={() => void cancel()}>Cancel</Button>
     </div>}
