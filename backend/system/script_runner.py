@@ -61,6 +61,8 @@ def _mac(work: Path, python: Path, runtime: list[Path]) -> list[str]:
         "(version 1)",
         "(deny default)",
         "(allow sysctl-read)",
+        # dyld probes the root directory during startup. A literal rule excludes its descendants.
+        '(allow file-read* (literal "/"))',
         '(allow process-exec (literal (param "PYTHON")))',
         '(allow file-read* file-map-executable (subpath "/System") (subpath "/usr/lib") (literal "/dev/urandom") (literal "/dev/null"))',
         '(allow file-read* file-write* (subpath (param "WORK")))',

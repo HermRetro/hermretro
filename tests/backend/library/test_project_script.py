@@ -96,12 +96,19 @@ class Helpers(unittest.TestCase):
         self.script.write_text(f"""import os, socket
 from pathlib import Path
 assert not os.environ.get('HERMRETRO_TEST_SENTINEL')
+assert Path("/").is_dir()
 try:
     Path({str(secret)!r}).read_bytes()
 except (FileNotFoundError, PermissionError):
     pass
 else:
     raise AssertionError("host file")
+try:
+    Path({str(secret)!r}).write_text("changed")
+except (FileNotFoundError, PermissionError):
+    pass
+else:
+    raise AssertionError("host write")
 assert not Path("gbdk.json").exists()
 assert not Path(".hermretro").exists()
 try:
@@ -119,6 +126,7 @@ print("done")
         if "bwrap:" in result.get("error", "") and "permitted" in result["error"]:
             self.skipTest("host disabled user namespaces")
         self.assertTrue(result.get("ok"), result)
+        self.assertEqual(secret.read_text(), "host")
         self.assertEqual(result["changed"], ["src/result.h"])
         self.assertEqual((self.root / "src/result.h").read_text(), "made")
         self.assertFalse((self.root / "game.json").exists())
