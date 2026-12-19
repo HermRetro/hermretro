@@ -417,6 +417,20 @@ await (async () => {
     assert.deepEqual(shape(historyItems([{ role: 'user', content: 'Unnumbered' }], false, [])), [['user', 'Unnumbered']])
   })
 
+  test('a projected caption keeps the user’s words without the image data Hermes inlines for full chat', () => {
+    const url = 'data:image/png;base64,b2xkIGJ5dGVz'
+    const caption = 'Keep the original sprite.'
+    const display = [{ role: 'user', row_id: 7, text: caption + '\n' + url }]
+
+    for (const image of [{ type: 'image_url', image_url: { url } }, { type: 'input_image', image_url: url }]) {
+      const content = [{ type: 'text', text: 'Summary and caption' }, image]
+
+      assert.deepEqual(shape(historyItems([{ role: 'user', row_id: 7, content }], false, display)), [['user', caption]])
+    }
+    const typed = 'The data I pasted is\n' + url
+    assert.deepEqual(shape(historyItems([{ role: 'user', row_id: 7, content: typed }], false, [{ row_id: 7, text: typed }])), [['user', typed]])
+  })
+
   test('a stored assistant row’s reasoning comes back as a thought before its words and its steps', () => {
     const items = historyItems([
       { role: 'user', text: 'make a bird', timestamp: 100 },

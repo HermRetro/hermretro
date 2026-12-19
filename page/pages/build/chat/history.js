@@ -20,6 +20,27 @@ function messageText(message) {
     : ''
 }
 
+/** Hermes flattens image parts into the display text for full chat. Omit only those attachments,
+ *  leaving the projected caption and any data URLs the user actually typed alone. */
+function bubbleText(row, message) {
+  let text = messageText(row)
+
+  if (row === message || !text.includes('data:image/')) {
+    return text
+  }
+
+  const parts = Array.isArray(message.content) ? message.content : [message.content]
+  for (const part of parts) {
+    const url = part?.image_url?.url ?? part?.image_url
+
+    if (typeof url === 'string' && url.startsWith('data:image/')) {
+      text = text === url ? '' : text.replace('\n' + url, '')
+    }
+  }
+
+  return text
+}
+
 function matchingStep(occurrence, call, index, count) {
   if (!occurrence) {
     return null
@@ -94,7 +115,7 @@ export function historyItems(messages, running = false, display = null, exchange
       continue
     }
 
-    const text = row ? messageText(row) : ''
+    const text = row ? bubbleText(row, message) : ''
     const timestamp = Number.isFinite(message.timestamp) && message.timestamp > 0 ? message.timestamp : null
     const at = timestamp === null ? null : timestamp * 1000
 
