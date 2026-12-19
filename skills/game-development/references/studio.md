@@ -10,7 +10,8 @@
   source. Name new files in lowercase with dashes; write scripts and notes as UTF-8 with LF line endings and a final
   newline, and JSON indented by 2 spaces with a final newline. `chromatic_present_game`'s `organization` lists what is out of place: fix
   it as you go, moving the file and every path that names it.
-- Before the final build, remove the starter's backgrounds and sprites the game no longer uses with
+- Replace the blank background and square player marker with the game's own art. Before the final build,
+  remove unused starter backgrounds and sprites with
   `chromatic_asset_delete`: a file removed after the build makes that build stale. The starter's sprite is also
   every `defaultPlayerSprites` entry, so `ASSET_IN_USE` holds it until `chromatic_settings_update` names the
   game's own sprite there.

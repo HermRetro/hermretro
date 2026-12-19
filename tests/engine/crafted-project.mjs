@@ -9,14 +9,12 @@ import { fileURLToPath } from "node:url";
 
 import { CUSTOM_EVENT_RESOLUTION_PROFILE, ReviewedEventRegistry } from "../../engine/src/world/custom-event-dependencies.js";
 
-const EXAMPLES = fileURLToPath(new URL("../../engine/examples/", import.meta.url));
 const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
 
 export async function copyExample(t, name) {
   const folder = await mkdtemp(path.join(tmpdir(), "hermretro-graph-test-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
-  const base = name === "dogfood-signal-lost" ? FIXTURES : EXAMPLES;
-  await cp(path.join(base, name), folder, { recursive: true });
+  await cp(path.join(FIXTURES, name), folder, { recursive: true });
   return folder;
 }
 

@@ -439,6 +439,7 @@ def up(desktop: Path, sync: bool = True) -> None:
             f"GAMES={HOME / hermes.PLUGIN / 'games'}",
             f"ART={state_files.FOLDER / 'art'}",
             f"ENGINE={TOP / 'engine'}",
+            f"WORKSHOP={TOP / 'tests/engine/fixtures/starter'}",
         ]
         start(
             "model",

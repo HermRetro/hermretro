@@ -43,7 +43,7 @@ for (const kind of ["gbstudio", "gbdk"]) {
     const trial = path.join(temp, "trial");
     const game = path.join(trial, "game");
     const original = path.join(temp, "original");
-    await cp(path.join(root, "engine/examples", kind === "gbdk" ? "c" : "starter"), original, { recursive: true });
+    await cp(path.join(root, kind === "gbdk" ? "engine/examples/c" : "tests/engine/fixtures/starter"), original, { recursive: true });
     execFileSync("python", ["tools/dev/bench/repair.py", kind, trial], { cwd: root });
     if (kind === "gbstudio") {
       await check(game, kind, ["FAIL Courier visible facing up"]);

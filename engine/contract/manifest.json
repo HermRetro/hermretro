@@ -2,14 +2,14 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 742,
+ "file_count": 741,
  "symlink_count": 0,
- "total_bytes": 38952026,
+ "total_bytes": 38940187,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
   ".c": 53,
-  ".json": 48,
+  ".json": 47,
   ".gbsres": 25,
   ".md": 22,
   ".png": 18,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "d8152250343e4326673eb2cd2402a62fa68e0a0c0c53d6240e1a8d72ecf681ea",
+ "aggregate_sha256": "4b3afc611ca8cdce139c8f540966d54d4f58ac7a1c745a8ab23e0d79005b86b0",
  "entries": [
   {
    "path": "LICENSE",
@@ -44,9 +44,9 @@
   {
    "path": "THIRD_PARTY_NOTICES.md",
    "type": "file",
-   "size": 4170,
+   "size": 4067,
    "mode": "0o644",
-   "sha256": "4c38eb1f5581ed3a7e75a2ae76cb10711fdb40f2a352c0450fc38d13204fa936"
+   "sha256": "04ba87fecbad962a80e230e82900bee436f164ce624e31d3d48eda52a2d9d4a2"
   },
   {
    "path": "assets/music/README.md",
@@ -91,13 +91,6 @@
    "sha256": "8ed0b327af81fbbdf630dc8d1c7b23bbec6fec9ff62571d0ca26ad76efe59f29"
   },
   {
-   "path": "examples/SAMPLE-PROVENANCE.json",
-   "type": "file",
-   "size": 5194,
-   "mode": "0o644",
-   "sha256": "5e6edc6dfd4c3c5a23833c0fbf7eec32398235bf4a910ce5f037d112e3adbf7f"
-  },
-  {
    "path": "examples/c/gbdk.json",
    "type": "file",
    "size": 85,
@@ -135,9 +128,9 @@
   {
    "path": "examples/starter/README.md",
    "type": "file",
-   "size": 840,
+   "size": 101,
    "mode": "0o644",
-   "sha256": "3221dbe82e8aefd5b7e9b4ac4119ea217b2361a10e68c39e1568ab2419126131"
+   "sha256": "f9e577d39d2c53719840778770eaba21a195c781e1ca1bcb18cdd55845f92c8a"
   },
   {
    "path": "examples/starter/assets/avatars/README.md",
@@ -154,18 +147,18 @@
    "sha256": "3ba8e88d6f8fde5dc5a21a6ba61e53549b929a5c7c5f48ffce5e4b3057055259"
   },
   {
-   "path": "examples/starter/assets/backgrounds/workshop.png",
+   "path": "examples/starter/assets/backgrounds/blank.png",
    "type": "file",
-   "size": 1947,
+   "size": 406,
    "mode": "0o644",
-   "sha256": "62b4c3e9d7a3aefad8c1eb8f91e0c24ab2e148e4526845dc2810ad00a805ef21"
+   "sha256": "d2492f2536cdd3b63ce1ad22f8889dfca9d2c6261ff95bd37dc617bdb57f8c74"
   },
   {
-   "path": "examples/starter/assets/backgrounds/workshop.png.gbsres",
+   "path": "examples/starter/assets/backgrounds/blank.png.gbsres",
    "type": "file",
-   "size": 291,
+   "size": 270,
    "mode": "0o644",
-   "sha256": "5c65d888533bf3685c30d19b8c3b4fa2fe5ce3f6f0dd7202314bb0537155a14f"
+   "sha256": "b996471a27f07592595e1fb34295ba8943839ec580946fc60b4161c9f77954f6"
   },
   {
    "path": "examples/starter/assets/emotes/README.md",
@@ -182,25 +175,25 @@
    "sha256": "dc7b0a156b4a08cd811a0d01530c28bfc2dd55b08d43b8617c98131f20084f3f"
   },
   {
-   "path": "examples/starter/assets/fonts/bench-mono.json",
+   "path": "examples/starter/assets/fonts/mono.json",
    "type": "file",
-   "size": 49,
+   "size": 38,
    "mode": "0o644",
-   "sha256": "fe07b62939eaf26f4b9cb299d1e774e7aa2d24a5404afdc2c74e5b2194ce0415"
+   "sha256": "64ccbec0e03470003a84fb276c89b7ebcbce685fa3dca50d72e892bf0c4331e1"
   },
   {
-   "path": "examples/starter/assets/fonts/bench-mono.png",
+   "path": "examples/starter/assets/fonts/mono.png",
    "type": "file",
-   "size": 6047,
+   "size": 4412,
    "mode": "0o644",
-   "sha256": "5ef84106e16f70e7843ccaea5ee6b1a6b96e6c833067fa11c8c596431e0c8c7d"
+   "sha256": "42fe5a6377fcaf416077a4d657f7010fdcdaba90409bf2f17512b574509067fc"
   },
   {
-   "path": "examples/starter/assets/fonts/bench-mono.png.gbsres",
+   "path": "examples/starter/assets/fonts/mono.png.gbsres",
    "type": "file",
-   "size": 225,
+   "size": 197,
    "mode": "0o644",
-   "sha256": "acb6a3b673ada695d54fc0f86e19c5eaccf8be87699e7a3cfdd327e7fa2f3921"
+   "sha256": "36898256dfd0df40d30706448e8e9f98450e0f4097bec1414e99697cd164de99"
   },
   {
    "path": "examples/starter/assets/music/README.md",
@@ -224,18 +217,18 @@
    "sha256": "6fffcb09ce378f3bd1572b15104fc9f283a2a8e66c4470ccfec143e433284d0d"
   },
   {
-   "path": "examples/starter/assets/sprites/workshop_player.png",
+   "path": "examples/starter/assets/sprites/marker.png",
    "type": "file",
-   "size": 695,
+   "size": 124,
    "mode": "0o644",
-   "sha256": "51c5a0374686531ae8e35ebeb4dc63f5c0b0f666e6d6abcdb5b8e52776e8766b"
+   "sha256": "56be3a891c3bcf149372d58c821d52884aa562d1db3200334a6147e84725b6ae"
   },
   {
-   "path": "examples/starter/assets/sprites/workshop_player.png.gbsres",
+   "path": "examples/starter/assets/sprites/marker.png.gbsres",
    "type": "file",
-   "size": 5074,
+   "size": 3316,
    "mode": "0o644",
-   "sha256": "786ab27cda45b6242070c23f116f359fcb5232931e6f50725768355a5ac418ca"
+   "sha256": "26c7fb50cedf1ce99b3363ef621592fa5d03758ff1e594398086b2f40c63ef17"
   },
   {
    "path": "examples/starter/assets/tilesets/README.md",
@@ -254,16 +247,16 @@
   {
    "path": "examples/starter/assets/ui/cursor.png",
    "type": "file",
-   "size": 142,
+   "size": 110,
    "mode": "0o644",
-   "sha256": "a1cd08f8a5dc8a0a19c74f9fc36ef3d1e77c25be0746c9de0dc4c7dc5d044b5f"
+   "sha256": "3d7adbf18a1ff8859984786cc159e03b09a3cab2f8bb59a9008969001c0ec8d1"
   },
   {
    "path": "examples/starter/assets/ui/frame.png",
    "type": "file",
-   "size": 199,
+   "size": 133,
    "mode": "0o644",
-   "sha256": "cdebcc3e1a3a6827db29d6cd74a19d785980a5bef18a87589f8eb878457e311c"
+   "sha256": "d6e8502f4a76fbbba9d419dca8e2ab7355454932c567748469e27d11cd392578"
   },
   {
    "path": "examples/starter/plugins/README.md",
@@ -338,16 +331,16 @@
   {
    "path": "examples/starter/project/scenes/start/scene.gbsres",
    "type": "file",
-   "size": 625,
+   "size": 508,
    "mode": "0o644",
-   "sha256": "0c7355b7d8d0bc2a9d60d7078ffa2bd98655510d94f7456048c536057e9b957a"
+   "sha256": "add20a25d3c3ad591dc9594f1c61b2929fe65344ea8376948002d09a39218b51"
   },
   {
    "path": "examples/starter/project/settings.gbsres",
    "type": "file",
    "size": 2522,
    "mode": "0o644",
-   "sha256": "7e3f49c3c9d9170e240ae222c5d2398964a426dad732c69ab615bac77116a1b3"
+   "sha256": "37bc1149f610dca63c467a6ce198553f4b499386f404fae29583aa00c07983e2"
   },
   {
    "path": "examples/starter/project/variables.gbsres",
@@ -359,9 +352,9 @@
   {
    "path": "examples/starter/project.gbsproj",
    "type": "file",
-   "size": 152,
+   "size": 129,
    "mode": "0o644",
-   "sha256": "92c7f3d4976114a3e7a1ff6605401050bb74315409ccf4db9da34f92eb9a9e0a"
+   "sha256": "51bebee15060473cbc2598e9d2ae6a97c21276e5645dc9587f7e177a9fb0f009"
   },
   {
    "path": "licenses/GBDK-GPL-2.0-linking-exception.txt",

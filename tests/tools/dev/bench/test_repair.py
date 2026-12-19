@@ -53,7 +53,7 @@ class RepairTest(unittest.TestCase):
 
     def test_only_the_north_facing_frame_loses_its_tiles(self):
         sprite = Path("assets/sprites/workshop_player.png.gbsres")
-        before = json.loads((repair.EXAMPLES / "starter" / sprite).read_text())
+        before = json.loads((repair.WORKSHOP / sprite).read_text())
         (prompt,) = repair.prepare(self.run, "gbstudio")
         self.assertIn(str(self.game / "project.gbsproj"), prompt.read_text())
         self.assertNotIn("facing up", prompt.read_text())

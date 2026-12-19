@@ -50,15 +50,15 @@
     2,
     3
   ],
-  "defaultFontId": "4bd653f0-e08d-424e-9e5b-c1f3aaa21e47",
+  "defaultFontId": "2bea9652-3647-437f-bbe6-e66f6f61bd22",
   "defaultCharacterEncoding": "",
   "defaultPlayerSprites": {
-    "TOPDOWN": "581d34d0-9591-4e6e-a609-1d94f203b0cd",
-    "PLATFORM": "581d34d0-9591-4e6e-a609-1d94f203b0cd",
-    "ADVENTURE": "581d34d0-9591-4e6e-a609-1d94f203b0cd",
-    "SHMUP": "581d34d0-9591-4e6e-a609-1d94f203b0cd",
-    "POINTNCLICK": "581d34d0-9591-4e6e-a609-1d94f203b0cd",
-    "LOGO": "581d34d0-9591-4e6e-a609-1d94f203b0cd"
+    "TOPDOWN": "7e091a68-a19e-4958-934a-2727276dd58d",
+    "PLATFORM": "7e091a68-a19e-4958-934a-2727276dd58d",
+    "ADVENTURE": "7e091a68-a19e-4958-934a-2727276dd58d",
+    "SHMUP": "7e091a68-a19e-4958-934a-2727276dd58d",
+    "POINTNCLICK": "7e091a68-a19e-4958-934a-2727276dd58d",
+    "LOGO": "7e091a68-a19e-4958-934a-2727276dd58d"
   },
   "musicDriver": "huge",
   "cartType": "mbc5",

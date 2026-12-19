@@ -77,7 +77,7 @@ def workshop(gb) -> dict[str, bool]:
 
     # Compare the visible outline to the unedited sheet. A blank or wrong-facing frame cannot pass
     # just because the courier's coordinates or the sprite hardware report movement.
-    sheet = Path(__file__).resolve().parents[3] / "engine/examples/starter/assets/sprites/workshop_player.png"
+    sheet = Path(__file__).resolve().parents[3] / "tests/engine/fixtures/starter/assets/sprites/workshop_player.png"
     with Image.open(sheet) as image:
         art = image.convert("RGB")
 

@@ -11,8 +11,8 @@
       "match": "a cozy workshop where a little robot fixes toys",
       "steps": [
         {
-          "think": "A toy repair shop is one room, a robot and a bench. The workshop starter has all three, so start from it and build before adding toys.",
-          "say": "Starting from the workshop starter: it already has a room, a player and a bench to work at.",
+          "think": "Create the project before adding the sample room and robot.",
+          "say": "Starting a new game for the toy repair shop.",
           "call": [
             {
               "tool": "chromatic_project_create",
@@ -21,6 +21,16 @@
                 "destinationPath": "{GAMES}/Tinker Shop",
                 "template": "starter",
                 "select": true
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "terminal",
+              "args": {
+                "command": "cp -R '{WORKSHOP}/assets' '{WORKSHOP}/project' '{GAMES}/Tinker Shop/'"
               }
             }
           ]
