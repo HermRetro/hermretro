@@ -187,6 +187,12 @@ await (async () => {
     assert.deepEqual(parts.outro, [final])
     assert.deepEqual(parts.entries.at(-1), { type: 'note', item: retry })
     assert.deepEqual(turnParts({ items }).outro, [retry])
+
+    const intro = { kind: 'assistant', text: 'Checking the cover.' }
+    const onlyReports = turnParts({ items: [intro, ...items.slice(1), final] })
+    assert.deepEqual(onlyReports.intro, [intro])
+    assert.deepEqual(onlyReports.entries, [{ type: 'note', item: retry }])
+    assert.deepEqual(onlyReports.outro, [final])
   })
 
   test('a shared failure uses the first visible step, keeping other attempts and build evidence', () => {

@@ -38,7 +38,8 @@ export function turnParts(turn, root) {
   let end = null
   let report = null
   let reportAt = null
-  let deliveryStart = 0
+  let firstReport = null
+  let replyStart = 0
   const builds = []
   const showStep = stepFilter(turn.items.some(item => item.kind === 'clarify'))
 
@@ -50,10 +51,11 @@ export function turnParts(turn, root) {
         const short = shortTool(tool.name)
 
         // The build card's words: the last report the turn made.
+        if (short === 'build_report') firstReport ??= tokens.length
         const reported = short === 'build_report' && tool.state !== 'failed' ? (tool.info?.report ?? tool.report) : null
 
         if (reported) {
-          deliveryStart = tokens.length
+          replyStart = tokens.length
           report = reported
           reportAt = tool.info?.reportedAt ?? tool.finishedAt ?? tool.startedAt ?? null
         }
@@ -88,10 +90,10 @@ export function turnParts(turn, root) {
 
   // The trace runs from the first step, answer or thought to the last: words alone are a plain reply.
   const started = tokens.findIndex(token => token.type !== 'text')
-  // A hidden report can separate the final reply from the work even without a visible step.
-  const delivered = report && tokens.slice(deliveryStart, placed).some(token => token.type === 'text')
-  const first = Math.min(started === -1 ? placed : started, delivered ? deliveryStart : placed)
-  const closing = Math.max(delivered ? deliveryStart : first, tokens.slice(0, placed).findLastIndex(token => token.type !== 'text') + 1)
+  // Hidden report attempts bracket retry notes, even if no other step is visible.
+  const delivered = report && tokens.slice(replyStart, placed).some(token => token.type === 'text')
+  const first = Math.min(started === -1 ? placed : started, delivered ? firstReport : placed)
+  const closing = Math.max(delivered ? replyStart : first, tokens.slice(0, placed).findLastIndex(token => token.type !== 'text') + 1)
   const intro = tokens.slice(0, first)
   const outro = tokens.slice(closing, placed)
   const entries = [...tokens.slice(first, closing), ...tokens.slice(placed)].map(token => (token.type === 'text' ? { type: 'note', item: token.item } : token))
