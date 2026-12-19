@@ -425,9 +425,12 @@ def report(
         if not code and tool in ("chromatic_playtest", "chromatic_rom_build"):
             # Replay after a build is a verdict on its own ROM, but still part of the same tool call.
             event = result if tool == "chromatic_playtest" else result.get("playtest")
-            if isinstance(event, dict) and event.get("ok") is not False:
-                if isinstance(event.get("checks"), list) or isinstance(event.get("bound"), list):
-                    found.playtests.append(event)
+            if (
+                isinstance(event, dict)
+                and event.get("ok") is not False
+                and (isinstance(event.get("checks"), list) or isinstance(event.get("bound"), list))
+            ):
+                found.playtests.append(event)
         # What came back, not what was asked: a refused or unchanged page, or an unknown or repeated name, returns none.
         found.skill_pages += tool == "skill_view" and not code and result.get("content_returned") is not False
         found.described += len(decoded(result.get("tools"), dict)) if tool == "tool_describe" else 0

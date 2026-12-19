@@ -291,7 +291,7 @@ class EndTest(Fixture):
         self.assertEqual(self.checked(), "yes")
 
     def test_a_refused_replay_keeps_the_build_plan_and_cannot_claim_a_pass(self):
-        self.tool("chromatic_playtest", replayed(OLD_ROM, C1="passed"))
+        self.tool("chromatic_rom_build", {**built(OLD_ROM), "playtest": replayed(OLD_ROM, C1="passed")})
         plan = {"notRun": ["F1"], "unbound": ["T2"]}
         refusal = {"ok": False, "code": "NOT_RUN", "error": "ROM changed"}
         self.tool("chromatic_rom_build", {**built(OLD_ROM), "testPlan": plan, "playtest": refusal})
