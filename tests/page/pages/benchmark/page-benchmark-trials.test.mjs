@@ -38,15 +38,17 @@ await runScenarios([{
     }
     const box = () => document.querySelector('.cs-bm-box')
     const trial = () => document.querySelector('.cs-bm-trial')
+    const ready = label => [...(box()?.querySelectorAll('button') ?? [])].some(node => node.textContent === label && !node.disabled)
+
     await mount(page)
     await settle()
     await tab('Benchmark')
-    await until('the prompt is ready', () => Boolean(box()))
+    await until('the batch list is loaded and Run is enabled', () => ready('Run'))
     await click('Run', box())
-    await until('the initial start is refused', () => starts.length === 1)
+    await until('the initial start is refused', () => starts.length === 1 && ready('Run'))
     await click('Compare engines', box())
     await click('Run 4 chats', box())
-    await until('the comparison start is refused', () => starts.length === 2)
+    await until('the comparison start is refused', () => starts.length === 2 && ready('Run 4 chats'))
     check('switching modes gives the same prompt a new request and sends the original lineup', () => {
       assert.notEqual(starts[0].request, starts[1].request)
       assert.equal(starts[0].trial, undefined)
