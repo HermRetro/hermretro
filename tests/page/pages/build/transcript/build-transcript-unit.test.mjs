@@ -427,8 +427,12 @@ await (async () => {
 
       assert.deepEqual(shape(historyItems([{ role: 'user', row_id: 7, content }], false, display)), [['user', caption]])
     }
-    const typed = 'The data I pasted is\n' + url
-    assert.deepEqual(shape(historyItems([{ role: 'user', row_id: 7, content: typed }], false, [{ row_id: 7, text: typed }])), [['user', typed]])
+    const typed = 'The data I pasted is\n' + url + '\n@image:/tmp/sprite.png'
+    const content = [{ type: 'text', text: typed }, { type: 'image_url', image_url: { url } }]
+
+    for (const text of [typed, typed + '\n' + url]) {
+      assert.deepEqual(shape(historyItems([{ role: 'user', row_id: 7, content }], false, [{ row_id: 7, text }])), [['user', typed]])
+    }
   })
 
   test('a stored assistant row’s reasoning comes back as a thought before its words and its steps', () => {

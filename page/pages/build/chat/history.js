@@ -29,12 +29,25 @@ function bubbleText(row, message) {
     return text
   }
 
+  const caption = messageText(message)
   const parts = Array.isArray(message.content) ? message.content : [message.content]
   for (const part of parts) {
     const url = part?.image_url?.url ?? part?.image_url
 
-    if (typeof url === 'string' && url.startsWith('data:image/')) {
-      text = text === url ? '' : text.replace('\n' + url, '')
+    if (typeof url !== 'string' || !url.startsWith('data:image/')) {
+      continue
+    }
+
+    // Full chat appends unverified images after the caption. A verified image adds no copy.
+    if (caption.includes(url) && text.split(url).length <= caption.split(url).length) {
+      continue
+    }
+
+    const at = text.lastIndexOf('\n' + url)
+    if (at >= 0) {
+      text = text.slice(0, at) + text.slice(at + 1 + url.length)
+    } else if (text === url) {
+      text = ''
     }
   }
 
