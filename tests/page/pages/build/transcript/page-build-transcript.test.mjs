@@ -6,6 +6,36 @@ import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-build-transcript-palette-batch',
+    body: async ({ answered, buildScenario, check, click, mount, page, scenario, settle }) => {
+      const frog = frogPost()
+      buildScenario({ selected: frog.id })
+      scenario.games = answered({ games: [{ ...frog, session: { storedId: 'st-palette' } }] })
+      const calls = Array.from({ length: 16 }, (_, i) => ({
+        name: 'chromatic_palette_assign', arguments: { sceneId: `scene-${Math.floor(i / 4)}`, target: 'sprite', slot: i % 4 + 1 }
+      }))
+      const error = 'tool_call takes exactly one entry for local tools; you sent 16.'
+      scenario.byMethod['session.resume'] = resumeConversation(() => [
+        { role: 'user', content: 'Set the colours', timestamp: 1 },
+        { role: 'assistant', tool_calls: [toolCall('batch', 'tool_call', { calls })], timestamp: 2 },
+        { role: 'tool', tool_name: 'tool_call', tool_call_id: 'batch', content: JSON.stringify({ error }), timestamp: 3 },
+        { role: 'assistant', tool_calls: calls.map((call, i) => toolCall(`retry-${i}`, 'tool_call', { calls: [call] })), timestamp: 4 },
+        ...calls.map((call, i) => ({ role: 'tool', tool_name: call.name, tool_call_id: `retry-${i}`, content: '{"result":"Completed."}', timestamp: 5 })),
+        { role: 'assistant', content: 'Done.', timestamp: 6 }
+      ])
+      const transcript = await mount(page)
+      await settle(100)
+      await click('17 steps', transcript.node)
+      check('the rejected batch has one error row and each successful retry has its own row', () => {
+        const failed = transcript.node.querySelectorAll('.cs-b-tool[data-state="failed"]')
+        assert.equal(failed.length, 1)
+        assert.equal(failed[0].querySelector('.cs-b-tool-detail').textContent, error)
+        assert.equal(transcript.node.querySelectorAll('.cs-b-tool[data-state="done"]').length, 16)
+      })
+      await transcript.close()
+    }
+  },
+  {
     name: 'page-build-transcript-media',
     body: async ({ answered, buildScenario, button, check, click, key, mount, page, scenario, settle, typeInto }) => {
       const frog = frogPost()

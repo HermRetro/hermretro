@@ -9,7 +9,7 @@ registerAliases()
 await (async () => {
   const { historyItems } = await import('#pages/build/chat/history.js')
   const { reduceChat } = await import('#pages/build/chat/reducer.js')
-  const { buildHistory, deriveTurns } = await import('#pages/build/transcript/turns.js')
+  const { buildHistory, deriveTurns, turnParts } = await import('#pages/build/transcript/turns.js')
   const { snapshotFor } = await import('#pages/build/header/build-snapshots.js')
 
   const rom = 'chromatic_rom_build'
@@ -142,6 +142,45 @@ await (async () => {
       [rom, 'failed', null], ['read_file', 'failed', null], [rom, 'done', ref]
     ])
     assert.deepEqual(buildsFor(items)[0].resultCall, { id: `${callId}:0`, timestamp: 5 })
+  })
+
+  test('one rejected palette batch shows one error live, on reattach and after reload', () => {
+    const calls = Array.from({ length: 16 }, (_, index) => ({ name: 'chromatic_palette_assign', arguments: { slot: index % 4 + 1 } }))
+    const result = { error: 'tool_call takes exactly one entry for local tools; you sent 16.' }
+    const payload = { tool_id: 'palette', name: 'tool_call', args: { calls } }
+    const start = rawStart('palette', 1, calls)
+    const complete = { type: 'tool.complete', payload: { tool_id: 'palette', name: 'tool_call', result } }
+    const live = reduceChat({ items: [], busy: true }, { type: 'tool.start', payload })
+    const resumed = { items: historyItems([start], true), busy: true }
+
+    for (const items of [
+      reduceChat(live, complete).items,
+      reduceChat(resumed, complete).items,
+      reduceChat({ items: [] }, { type: 'tool.complete', payload: { ...payload, result } }).items,
+      historyItems([start, rawResult('palette', 2, result)]),
+      historyItems([{ ...rawResult('palette', 2, result), args: { calls } }])
+    ]) {
+      assert.equal(stepsFor(items).filter(step => step.state === 'failed').length, 16)
+      assert.deepEqual(turnParts({ items }).steps.map(step => step.info.error), [result.error])
+    }
+  })
+
+  test('a shared failure uses the first visible step, keeping other attempts and build evidence', () => {
+    const calls = [{ name: 'tool_search' }, { name: 'read_file' }, deferred.args.calls[0]]
+    const result = { error: 'Rejected' }
+    const items = historyItems([
+      rawStart(callId, 1, calls), rawResult(callId, 2, result),
+      rawStart(callId, 3, calls), rawResult(callId, 4, result),
+      rawStart('retry1', 5, [calls[1]]), rawResult('retry1', 6, { ok: true }),
+      rawStart('retry2', 7, [calls[1]]), rawResult('retry2', 8, { ok: true })
+    ])
+    const parts = turnParts({ items })
+
+    assert.deepEqual(parts.steps.map(step => [step.name, step.state]), [
+      ['read_file', 'failed'], ['read_file', 'failed'], ['read_file', 'done'], ['read_file', 'done']
+    ])
+    assert.equal(parts.buildFailed, result.error)
+    assert.equal(parts.buildState, 'failed')
   })
 
   test('a compact result for a batch member stays within its outer occurrence', () => {

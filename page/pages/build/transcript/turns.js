@@ -1,7 +1,7 @@
 import { mergeUnfinished } from '#pages/build/chat/report.js'
 import { isApproval } from '#pages/build/plan/plan-view.js'
 import { replyAssets } from './reply.js'
-import { assetKind, capturedFrames, BUILD_STEPS, HIDDEN_STEPS, shortTool, stepImages, stepWords } from './step-words.js'
+import { assetKind, capturedFrames, BUILD_STEPS, shortTool, stepFilter, stepImages, stepWords } from './step-words.js'
 
 /** The flat transcript as turns, keeping mid-turn user corrections with the work they redirected. A turn is keyed
  *  by its place among the turns, which stays its own when thoughts or steps before it come or go. A turn at work
@@ -38,7 +38,8 @@ export function turnParts(turn, root) {
   let end = null
   let report = null
   let reportAt = null
-  const hasCard = turn.items.some(item => item.kind === 'clarify')
+  const builds = []
+  const showStep = stepFilter(turn.items.some(item => item.kind === 'clarify'))
 
   for (const item of turn.items) {
     if ((item.kind === 'assistant' || item.kind === 'thought') && !item.held && item.text.trim()) {
@@ -55,7 +56,11 @@ export function turnParts(turn, root) {
           reportAt = tool.info?.reportedAt ?? tool.finishedAt ?? tool.startedAt ?? null
         }
 
-        if (!HIDDEN_STEPS.has(short) && !(short === 'clarify' && hasCard)) {
+        if (BUILD_STEPS.has(short)) {
+          builds.push(tool)
+        }
+
+        if (showStep(tool)) {
           tokens.push({ type: 'step', tool })
         }
       }
@@ -115,7 +120,6 @@ export function turnParts(turn, root) {
     }
   }
 
-  const builds = steps.filter(tool => BUILD_STEPS.has(shortTool(tool.name)))
   const lastBuild = builds[builds.length - 1] ?? null
   const presented = [...steps].reverse().find(tool => shortTool(tool.name) === 'present_game' && tool.state === 'done') ?? null
 

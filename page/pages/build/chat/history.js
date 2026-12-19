@@ -145,13 +145,13 @@ export function historyItems(messages, running = false, display = null, exchange
       const calls = unwrapCalls(id, name, message.args)
       const payload = text || message.content
       const result = toolResultObject(payload)
-      const failed = toolFailed({ result })
+      const failureId = toolFailed({ result }) ? Symbol() : null
       const exactCall = calls.length === 1 && (!pending || pending.steps.length === 1)
       // A raw result can retain the wrapper's name and omit its arguments, including on validation errors.
       const outerResult = pending?.name === 'tool_call' && calls.length === 1 && ['tool_call', 'tool'].includes(calls[0].name)
       let steps
 
-      if (outerResult && (exactCall || failed)) {
+      if (outerResult && (exactCall || failureId)) {
         steps = pending.steps.filter(step => !pending.finished.has(step))
       } else {
         // A compact row can stand alone or describe a single member of the original batch.
@@ -186,8 +186,9 @@ export function historyItems(messages, running = false, display = null, exchange
 
           step.info = stepInfo(step.name, payload, exactCall) ?? step.info
 
-          if (failed) {
+          if (failureId) {
             step.state = 'failed'
+            step.failureId = failureId
           } else if (step.state === 'unknown' && (step.info?.buildRef || result?.ok === true || result?.structuredContent?.success === true)) {
             step.state = 'done'
           }
