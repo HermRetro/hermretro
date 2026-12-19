@@ -187,9 +187,9 @@ def runtime_dir() -> Path:
     return base
 
 
-def library_dir() -> Path:
+def library_dir(home: Path | None = None) -> Path:
     override = os.environ.get("HERMRETRO_LIBRARY_DIR")
-    return Path(override) if override else hermretro_home() / "library"
+    return Path(override) if override else (home or hermretro_home()) / "library"
 
 
 def library_dir_for(state_dir: Path) -> Path:

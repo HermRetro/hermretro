@@ -166,7 +166,9 @@ class NoPicturesTest(unittest.TestCase):
             mock.patch.object(cli, "TOP", checkout),
             mock.patch.object(bench.hermes, "stale_plugin", return_value=None),
             mock.patch.object(bench, "no_other_copy_games"),
-            mock.patch.object(bench, "run", side_effect=lambda *_: seen.append(self.generates()) or self.root),
+            mock.patch.object(
+                bench, "run", side_effect=lambda *_, **kwargs: seen.append(self.generates()) or self.root
+            ),
             mock.patch.object(bench, "reports", return_value={}),
             mock.patch.object(bench, "table", return_value=""),
             redirect_stdout(io.StringIO()),
@@ -351,9 +353,11 @@ class RunTest(unittest.TestCase):
 
     def test_session_keeps_the_run_engine_even_when_the_default_changes_before_the_first_turn(self):
         home = self.folder / "home"
-        session = bench_chat.prepare_session("hermretro", home, self.folder, "hermretro")
+        gateway_home = self.folder / "gateway-data"
+        session = bench_chat.prepare_session("hermretro", home, self.folder, "hermretro", plugin_home=gateway_home)
         identity = str(home / "plugin-data/hermretro")
-        registry = bench_chat.library.Registry(bench.paths.library_dir())
+        self.assertIsNone(bench_chat.library.Registry(bench.paths.library_dir()).kept_kind(identity, [session]))
+        registry = bench_chat.library.Registry(gateway_home / "library")
         self.assertEqual(registry.chat_kind(identity, session, lambda: "gbdk"), "hermretro")
         self.assertEqual(registry.chat_kind(identity, "another", lambda: "gbdk"), "gbdk")
 

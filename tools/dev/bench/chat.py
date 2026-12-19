@@ -22,7 +22,9 @@ def command(prompt: Path, profile: str, session: str) -> list[str]:
     return [*args, "--resume", session]
 
 
-def prepare_session(profile: str, home: Path, cwd: Path, engine: str, repair: Path | None = None) -> str:
+def prepare_session(
+    profile: str, home: Path, cwd: Path, engine: str, repair: Path | None = None, *, plugin_home: Path | None = None
+) -> str:
     """Keep the run's engine for a new chat or bind a prepared game before the client submits anything."""
     try:
         created = hermes.gateway_rpc(
@@ -33,7 +35,7 @@ def prepare_session(profile: str, home: Path, cwd: Path, engine: str, repair: Pa
         stored = created.get("stored_session_id")
         if not isinstance(stored, str) or not stored:
             raise BenchError("The gateway did not create a benchmark session.")
-        registry = library.Registry(paths.library_dir())
+        registry = library.Registry(paths.library_dir(plugin_home))
         if repair is None:
             identity = str((home / "plugin-data" / paths.PLUGIN_ID).resolve())
             if registry.chat_kind(identity, stored, lambda: engine) != engine:

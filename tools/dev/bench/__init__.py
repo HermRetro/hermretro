@@ -176,6 +176,8 @@ def run(
     runs: Path,
     checkout: Path | None,
     kind: str,
+    *,
+    plugin_home: Path | None = None,
 ) -> Path:
     cwd, why = bench_chat.workspace(profile, home, checkout)
     if why:
@@ -203,7 +205,8 @@ def run(
     try:
         # Prepare all chats before launching clients, so the timed runs still start together.
         sessions = [
-            bench_chat.prepare_session(profile, home, cwd, kind, folder if repairing else None) for _ in prompts
+            bench_chat.prepare_session(profile, home, cwd, kind, folder if repairing else None, plugin_home=plugin_home)
+            for _ in prompts
         ]
         for prompt, session in zip(prompts, sessions, strict=True):
             log = folder / f"{prompt.stem}.log"
