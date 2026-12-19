@@ -206,7 +206,7 @@ test('keys pressed inside a dialog stay the dialog\'s: the menu neither moves, c
 test('Tab wraps through the provider selects even when the picker handles its own keys', async () => {
   const picker = jsx('section', {
     onKeyDown: event => event.stopPropagation(),
-    children: [jsx('select', {}, 'provider'), jsx('button', { children: 'Back' }, 'back')]
+    children: jsx('select', {})
   })
   const screen = { title: 'Providers', useRows: () => ({ rows: [], below: picker }) }
   const tab = { id: 'studio', label: 'Studio', useRows: () => ({ rows: [screenRow({ id: 'open', label: 'Providers', screen })] }) }
@@ -214,7 +214,6 @@ test('Tab wraps through the provider selects even when the picker handles its ow
   await act(async () => node.querySelector('.cs-opt-row').click())
   const select = node.querySelector('select')
   const back = node.querySelector('.cs-opt-subhead button')
-  const last = node.querySelector('section section button')
   const tabKey = async shiftKey => {
     const event = new dom.window.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
     await act(async () => { document.activeElement.dispatchEvent(event) })
@@ -223,7 +222,7 @@ test('Tab wraps through the provider selects even when the picker handles its ow
 
   back.focus()
   await tabKey(true)
-  assert.ok(document.activeElement === last)
+  assert.ok(document.activeElement === select)
   await tabKey(false)
   assert.ok(document.activeElement === back)
   await act(async () => back.click())

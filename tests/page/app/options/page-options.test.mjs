@@ -73,6 +73,7 @@ await runScenarios([
         assert.equal(current(), null)
         assert.equal(doc.querySelector('.cs-opt-game').src, 'data:image/png;base64,newest')
         assert.ok(!doc.querySelector('.cs-opt-shell'))
+        assert.equal(scenario.queries.findLast(query => query.key === 'optionSkins').enabled, false)
         assert.deepEqual([...doc.querySelectorAll('.cs-opt-foot span')].map(hint => hint.textContent), ['↑↓Move', '←→Change', 'EscBack'])
       })
 
@@ -86,7 +87,8 @@ await runScenarios([
       assert.equal(doc.querySelector('.cs-opt-game').dataset.scale, '3')
       await press('ArrowUp')
       await press('ArrowRight')
-      assert.match(doc.querySelector('.cs-opt-shell').src, /chromatic-hermes-midnight\.webp$/)
+      assert.equal(scenario.queries.findLast(query => query.key === 'optionSkins').enabled, true)
+      assert.match(doc.querySelector('.cs-opt-shell').src, /\/t\/demo\/codex-annotations\/chromatic-hermes-midnight\.webp$/)
       assert.equal(doc.querySelector('.cs-opt-screen').src, 'data:image/png;base64,newest')
       await press('ArrowDown')
       await press('ArrowLeft')

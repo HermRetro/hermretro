@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 d77b21e51626a8078e46e15b764b79282b664ab1033935e161788bb62f292c57
- * body: sha256 3d4405e9f09d5aa36e1933590d1910354d68b8ae2d64ac1d3599edc218f55374
+ * sources: sha256 242382d5382777835f058ea755612f6ea9be03e76559c5e27997bb695b4a7276
+ * body: sha256 44e12a91de3050e5e7ee3481fb62b0f35cdc0653c3050e5603221cc913bd729d
  */
 var yA=Object.defineProperty;var s=(e,t)=>yA(e,"name",{value:t,configurable:!0});import{atom as ye,Button as j,Codicon as O,CopyButton as il,Dialog as xt,DialogContent as yt,DialogFooter as It,DialogHeader as mt,DialogTitle as ht,host as F,Input as al,ListRow as Tm,MessageTextContent as Ki,
 PALETTE_AREA as _m,randomUuid as nr,ROUTES_AREA as Im,SandboxedFrame as Dm,ScrollArea as YB,SegmentedControl as Om,SIDEBAR_NAV_AREA as Gm,Tip as Dt,ToolsetConfigPanel as Lm,useQuery as we,useQueryClient as ze,
@@ -598,7 +598,7 @@ waitMs:b,checkTries:S});if(!P.ok)return{kind:"partial",error:P.error};P.reloaded
 d?d.expected:i);return y({result:"updated",restart:M,gateways:C,processes:A,at:Date.now(),...U}),{kind:"updated",restart:M}}s(sa,"runUpdate");async function ia({install:e,studio:t,root:n,busy:r=s(async()=>[],
 "busy"),confirmInstallIdle:o,loadedNow:i=s(()=>{},"loadedNow"),onWaiting:l,waitMs:c,checkTries:d}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whether a game is being bu\
 ilt (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let p=await ob({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:c,checkTries:d});return p.ok?p.reloaded?
-(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??ke,process:p.process}:{kind:"failed",error:p.error}}s(ia,"runReload");var dp="0.28.2:d77b21e51626a8078e46e15b764b79282b664ab1033935e161788bb62f292c57";async function sb(e,t,n){let r=ue(),o=await Yo(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??ke,process:p.process}:{kind:"failed",error:p.error}}s(ia,"runReload");var dp="0.28.2:242382d5382777835f058ea755612f6ea9be03e76559c5e27997bb695b4a7276";async function sb(e,t,n){let r=ue(),o=await Yo(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 ke?await Yo({profile:ke},r):null;if(n&&e.profile!==ke&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[c,d,u]=await Promise.all([Hl(o),i&&Hl(i),l&&oa(o)]);if(r!==ue())throw new Error(
 "The Hermes profile changed.");let p=[[c,e.profile]];if(i&&p.push([d,ke]),l){if(!u)return{restartFor:"manager"};if(ap(t,u)){let g=nb(t,u);return g?{replacement:g}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),h={...t.processes};for(let[g,x]of p){let y=g?.plugin;if(!g?.
@@ -4821,12 +4821,12 @@ choose:r,preview:i}),o,t.status?.image_generation&&tr({id:"images",label:"Image 
 ""}),tr({id:"tools",label:"Tools & reset",screen:AB})]}}s(SB,"useStudioRows");var iA={id:"studio",label:"Studio",useRows:SB};var EB=[{id:"screen",label:"Screen only"},{id:"device",label:"Chromatic"}],CB=[{id:!0,label:"Open"},{id:!1,label:"Closed"}],KB=Hr.map(e=>({id:e,label:_l(e)}));async function NB(e){let t=await Gt(Sh).catch(
 n=>({ok:!1,error:n?.message}));if(!t?.ok){F.notify({kind:"error",message:t?.error||"The skins folder could not be made."});return}await un(e,t.path,"The skins folder is on the computer running Hermes.\
  Its path is copied.")}s(NB,"openSkinsFolder");function RB({url:e,skin:t,screen:n}){return!e||!t?null:f("div",{className:"cs-opt-device","data-skin":t,children:[a("img",{alt:"",className:"cs-opt-shell",
-src:new URL(`codex-annotations/chromatic-${t}.webp`,e).href}),n?a("img",{alt:"",className:"cs-opt-screen",src:n}):null]})}s(RB,"SkinArt");function BB({ctx:e,studio:t}){let[n,r]=Yi(e),o=we({queryKey:[H,
-"optionSkins",t.scope],queryFn:s(u=>t.read(u,p=>p(zn,{})),"queryFn"),enabled:t.ready,staleTime:0,retry:!1}),i=n.view==="device",l=dn(t.games.find(u=>u.imageVersion)??null,t.ready),c=(o.data?.skins??[]).
-map(u=>({id:u.id,label:u.name})),d=c.some(u=>u.id===n.finish)?n.finish:o.data?.skin??"";return{rows:[Xt({id:"view",heading:"Emulator",label:"Player view",choices:EB,current:n.view,choose:s(u=>r({view:u}),
-"choose")}),i&&Xt({id:"skin",label:"Device skin",choices:c,current:d,choose:s(u=>r({finish:u}),"choose")}),i&&Bt({id:"skins",label:"Open skins folder",run:s(()=>{NB(e)},"run")}),!i&&Xt({id:"scale",label:"\
+src:new URL(`codex-annotations/chromatic-${t}.webp`,e).href}),n?a("img",{alt:"",className:"cs-opt-screen",src:n}):null]})}s(RB,"SkinArt");function BB({ctx:e,studio:t}){let[n,r]=Yi(e),o=n.view==="devic\
+e",i=we({queryKey:[H,"optionSkins",t.scope],queryFn:s(u=>t.read(u,p=>p(zn,{})),"queryFn"),enabled:t.ready&&o,staleTime:0,retry:!1}),l=dn(t.games.find(u=>u.imageVersion)??null,t.ready),c=(i.data?.skins??
+[]).map(u=>({id:u.id,label:u.name})),d=c.some(u=>u.id===n.finish)?n.finish:i.data?.skin??"";return{rows:[Xt({id:"view",heading:"Emulator",label:"Player view",choices:EB,current:n.view,choose:s(u=>r({view:u}),
+"choose")}),o&&Xt({id:"skin",label:"Device skin",choices:c,current:d,choose:s(u=>r({finish:u}),"choose")}),o&&Bt({id:"skins",label:"Open skins folder",run:s(()=>{NB(e)},"run")}),!o&&Xt({id:"scale",label:"\
 Screen scale",choices:KB,current:n.scale,choose:s(u=>r({scale:u}),"choose")}),Xt({id:"panel",heading:"When the player opens",label:"Playtest panel",choices:CB,current:n.panel,choose:s(u=>r({panel:u}),
-"choose")})],beside:i?a(RB,{screen:l?.thumb??null,skin:d,url:o.data?.ok?o.data.url:null}):l?.thumb&&a("img",{alt:"",className:"cs-opt-game",src:l.thumb,"data-scale":n.scale})}}s(BB,"usePlayerRows");var PB={
+"choose")})],beside:o?a(RB,{screen:l?.thumb??null,skin:d,url:i.data?.ok?i.data.url:null}):l?.thumb&&a("img",{alt:"",className:"cs-opt-game",src:l.thumb,"data-scale":n.scale})}}s(BB,"usePlayerRows");var PB={
 id:"player",label:"Player",useRows:BB};function MB({ctx:e,studio:t}){let n=t.deviceSetup,r=da(t.status?.deps?.device_cli);return{rows:[Fr({studio:t,setting:"hardware_enabled",heading:"Device access",label:"\
 Allow hardware tools"}),Bt({id:"software",label:"Device software",...r,run:r.missing&&!n.pending?()=>{n.start()}:null}),Bt({id:"firmware",label:"Firmware & activation",value:"Open guide",run:s(()=>{e.
 os.openExternal(wn.quickstart)},"run")}),oA()],dialog:n.dialog}}s(MB,"useChromaticRows");var TB={id:"chromatic",label:"Chromatic",useRows:MB},_B=[{id:!1,label:"GB Studio"},{id:!0,label:"GBDK (C)"}];function IB({

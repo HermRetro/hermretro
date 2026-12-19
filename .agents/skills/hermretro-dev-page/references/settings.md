@@ -48,7 +48,7 @@ A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a k
 The five tabs are:
 
 - **Build** groups First step, New chat model, Reasoning effort and Fast mode when supported, Model providers, and Refresh playable copy after each successful build.
-- **Player** shows Screen scale for Screen only, Device skin and Open skins folder for Chromatic, and the Playtest panel preference for both. The newest game with a picture supplies the preview.
+- **Player** shows Screen scale for Screen only, Device skin and Open skins folder for Chromatic, and the Playtest panel preference for both. The newest game with a picture supplies the preview. Only the Chromatic view requests the demo player for its skins.
 - **Chromatic** has Allow hardware tools, the verified Device software download, the Firmware & activation guide and HermRetro Recorder.
 - **Studio** has the background and its preview, Allow image generation, Hermes image settings when enabled, Studio version and Tools & reset. That screen holds checks, repairs, Remove downloaded tools and Factory reset. Reset uses the studio page's `#app/reset/use-reset.js` with typed confirmation. Its progress and result stay up when the menu closes.
 - **Labs** has Game engine for new games (GB Studio or GBDK in C, backed by `flag_custom_games`), Show Discover and Show Benchmark.
@@ -85,8 +85,8 @@ by itself (as the Model screen does after a choice); `back` closes only that scr
   the row's `choose` writes it.
 - **In Hermes:** `useHermesSetting({ studio, setting, label, forcedOn, heading, choices })` with the setting's key from
   `plugin.yaml`. It reads the status answer and writes with `plugin_setting`, then reads the status again; it shows
-  no value and cannot change while the status has none, and `forcedOn` shows On, locked (as Labs does for a flag the
-  environment turns on). Pass boolean choices for a named pair such as Game engine.
+  no value and cannot change while the status has none. Pass boolean choices for a named pair such as Game engine.
+  For flags enabled by the environment, `forcedOn` locks the control to its true value (On or GBDK (C)).
 
 ## Tests
 

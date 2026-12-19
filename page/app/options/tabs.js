@@ -45,14 +45,14 @@ function SkinArt({ url, skin, screen }) {
 
 function usePlayerRows({ ctx, studio }) {
   const [prefs, setPrefs] = usePlayerPrefs(ctx)
+  const device = prefs.view === 'device'
   const player = useQuery({
     queryKey: [ID, 'optionSkins', studio.scope],
     queryFn: query => studio.read(query, request => request(RPC_PLAYER, {})),
-    enabled: studio.ready,
+    enabled: studio.ready && device,
     staleTime: 0,
     retry: false
   })
-  const device = prefs.view === 'device'
   const image = useGameImage(studio.games.find(game => game.imageVersion) ?? null, studio.ready)
   const skins = (player.data?.skins ?? []).map(skin => ({ id: skin.id, label: skin.name }))
   const skin = skins.some(item => item.id === prefs.finish) ? prefs.finish : (player.data?.skin ?? '')
