@@ -341,3 +341,147 @@ class ChatState(unittest.TestCase):
         chat_state.compacted(session_id=None)
         chat_state.child_started()
         chat_state.child_stopped()
+
+
+class Recovery(unittest.TestCase):
+    def setUp(self):
+        isolated_home(self)
+        chat_state.reset()
+        self.addCleanup(chat_state.reset)
+
+    def test_recent_ids_and_missed_route_are_scoped_and_replaced(self):
+        def take(tool, data):
+            return chat_state.engine_result(
+                tool, {}, answered(data), session_id="a", conversation_id="c", project=lambda: None
+            )
+
+        take(
+            "script_inspect",
+            {
+                "projectRoot": "/first",
+                "sceneId": "sky",
+                "projectRevision": "guard",
+                "resourceRevision": "local",
+                "resourcePath": "scene.gbsres",
+            },
+        )
+        take(
+            "emulator_step",
+            {
+                "frame": 221,
+                "route": {"status": "stopped"},
+                "recordingSpan": {"sessionId": SESSION},
+                "debug": {"scene": {"name": "Results"}, "live": {"ui": {"waitingForInput": True, "buttons": ["a"]}}},
+            },
+        )
+        chat_state.compacted(session_id="a")
+        note = take("emulator_observe", {"frame": 221})
+        for value in ("sky", "guard", "local", "Results", "waitingForInput", SESSION):
+            self.assertIn(value, note)
+        take("emulator_step", {"frame": 242})
+        chat_state.compacted(session_id="a")
+        note = take(
+            "project_inspect",
+            {"projectRoot": "/second", "scenes": [{"id": str(i), "name": f"Level{i}"} for i in range(20)]},
+        )
+        self.assertIn("Level0", note)
+        for value in ("guard", "local", "Results", "Level4"):
+            self.assertNotIn(value, note)
+
+    def test_status_preserves_the_failed_check_only_at_the_same_rom_and_frame(self):
+        def take(tool, data):
+            return chat_state.engine_result(
+                tool, {}, answered(data), session_id="s", conversation_id="c", project=lambda: None
+            )
+
+        status = {"romSha256": BUILD_SHA, "frame": 221}
+        for field in (
+            {"unmet": [{"scene": "Run"}]},
+            {"route": {"status": "stopped", "steps": [{"problem": "Expected Bonus=100, observed 10"}]}},
+        ):
+            take("emulator_run", {"romSha256": BUILD_SHA, "frame": 10})
+            take("emulator_step", {"frame": 221, **field})
+            chat_state.compacted(session_id="s")
+            note = take("emulator_status", status)
+            self.assertIn("Run" if "unmet" in field else "Expected Bonus=100", note)
+            chat_state.compacted(session_id="s")
+            self.assertNotIn("Last condition missed", take("emulator_status", {**status, "frame": 222}))
+
+    def test_authoring_notes_pair_guards_with_owners_and_ignore_previews_and_deletions(self):
+        def take(tool, **data):
+            chat_state.compacted(session_id="s")
+            return chat_state.engine_result(
+                tool,
+                {},
+                answered({"projectRoot": "/game", **data}),
+                session_id="s",
+                conversation_id="c",
+                project=lambda: None,
+            )
+
+        scene = take("scene_inspect", scene={"id": "sky"}, sceneRevision="local")
+        self.assertIn('"sceneId":"sky"', scene)
+        self.assertIn('"sceneRevision":"local"', scene)
+        for kind in ("actor", "trigger", "variable"):
+            note = take(kind + "_create", **{kind: {"id": "new-" + kind}})
+            self.assertIn(f'"{kind}Id":"new-{kind}"', note)
+            self.assertNotIn("local", note)
+        operations = [
+            {"type": "actor.create", "resourceId": "gone"},
+            {"type": "variable.upsert", "resourceId": "score"},
+            {"type": "actor.delete", "resourceId": "gone"},
+        ]
+        self.assertNotIn("score", take("scene_apply", dryRun=True, operationResults=operations))
+        committed = take("scene_apply", operationResults=operations)
+        self.assertIn("score", committed)
+        self.assertNotIn("gone", committed)
+        deleted = take("variable_delete", action="delete", variable={"id": "score"})
+        self.assertNotIn("score", deleted)
+
+    def test_batch_results_identify_the_script_owner_and_effective_variable_action(self):
+        def recover(tool, **data):
+            chat_state.compacted(session_id="s")
+            return chat_state.engine_result(
+                tool,
+                {},
+                answered({"projectRoot": "/game", **data}),
+                session_id="s",
+                conversation_id="c",
+                project=lambda: None,
+            )
+
+        batch = recover(
+            "scene_apply",
+            sceneId="start",
+            operationResults=[
+                {"type": "trigger.create", "resourceId": "door"},
+                {"type": "scene.transition", "resourceType": "trigger", "resourceId": "door"},
+                {"type": "event.edit", "resourceType": "actor", "resourceId": "guide"},
+                {"type": "variable.update", "action": "upsert", "resourceId": "lamp"},
+                {"type": "variable.update", "action": "delete", "resourceId": "gone"},
+            ],
+        )
+        self.assertIn('["trigger","door"]', batch)
+        self.assertEqual(batch.count('"door"'), 1)
+        self.assertIn('["actor","guide"]', batch)
+        self.assertIn('["variable","lamp"]', batch)
+        self.assertNotIn("gone", batch)
+
+        event = recover(
+            "script_edit",
+            action="delete",
+            sceneId="start",
+            triggerId="door",
+            scriptKey="script",
+            resourcePath="door.gbsres",
+            resourceRevision="after",
+        )
+        self.assertIn('"triggerId":"door"', event)
+        self.assertIn('"resourceRevision":"after"', event)
+        preview = recover("scene_delete", dryRun=True, sceneId="start")
+        self.assertIn("door.gbsres", preview)
+        deleted = recover(
+            "scene_delete", sceneId="start", operationResults=[{"type": "scene.delete", "resourceId": "start"}]
+        )
+        self.assertNotIn('"start"', deleted)
+        self.assertNotIn("door.gbsres", deleted)

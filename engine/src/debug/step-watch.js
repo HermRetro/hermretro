@@ -70,8 +70,10 @@ function watchReads(probes, symbols) {
 
 function stopFor(condition, reads, scenes) {
   if (condition.scene === "changes") return { terms: [{ probe: reads.scene(), op: "changed" }] };
-  if (condition.scene !== undefined)
-    return { terms: [{ probe: reads.scene(), op: "eq", value: scenePointer(scenes, condition.scene) }] };
+  if (condition.scene !== undefined) {
+    const { bank, address } = resolveStepScene(scenes, condition.scene);
+    return { terms: [{ probe: reads.scene(), op: "eq", value: bank | (address << 8) }] };
+  }
   if (condition.dialogue !== undefined) return dialogueShown(reads);
   if (condition.variable !== undefined) return variableStop(condition, reads);
   return playerStop(condition, reads);
@@ -118,7 +120,7 @@ function namedEvent({ frame, probe, value }, labels, scenes) {
   return label.scene ? { frame, ...sceneAt(scenes, value) } : { frame, ...label, value };
 }
 
-function scenePointer(scenes, selector) {
+export function resolveStepScene(scenes, selector) {
   const bySymbol = scenes.filter((scene) => scene.symbol === selector);
   const matches = bySymbol.length > 0 ? bySymbol : scenes.filter((scene) => scene.name === selector);
   if (matches.length !== 1)
@@ -128,7 +130,7 @@ function scenePointer(scenes, selector) {
         ? `No scene of this build is named ${JSON.stringify(selector)}: ${boundedList(scenes.map(sceneLabel))}.`
         : `Several scenes are named ${JSON.stringify(selector)}: give one by its symbol, ${boundedList(matches.map((scene) => scene.symbol))}.`,
     );
-  return matches[0].bank | (matches[0].address << 8);
+  return matches[0];
 }
 
 function sceneAt(scenes, pointer) {

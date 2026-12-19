@@ -19,7 +19,7 @@ OWN = {
     "graphics_analyze_scene.detail": "a scene analysis in summary or per tile",
     "world_dependencies.direction": "links followed incoming or outgoing, not a facing",
     "emulator_replay.expect.frames": "whether a replayed check must match the recording frame for frame, not a frame count",
-    "emulator_step.until[].dialogue": "a step's stop when a text box shows, not an actor's dialogue text",
+    "emulator_step.route[].until": "one stop per route step, a standalone step takes several alternatives",
     "emulator_step.watch.scene": "whether a step reports each scene that starts, not a scene's name",
     "device_capture.durationMs": "a recording's length, at least 1 s; web_preview's is a button press",
     "palette_paint.edits": "palette slot rectangles, not collision edits",
@@ -48,6 +48,7 @@ OWN = {
 
 # Why: the fields of one name that share a meaning of their own; they are compared only with each other.
 GROUPS = {
+    "stop when a text box shows": ["emulator_step.until[].dialogue", "emulator_step.route[].until.dialogue"],
     "the whole-project revision as its SHA-256; the others take any revision string": [
         "settings_update.expectedRevision",
         "tilemap_atlas_create.expectedRevision",
@@ -107,6 +108,8 @@ GROUPS = {
 
 # Path: why the field accepts less than the others of its name and meaning (each of them accepts all it does).
 NARROWER = {
+    "emulator_step.route[].inputs": "a route samples each endpoint automatically, with no per-input sample flag",
+    "emulator_step.route[].expect": "a live endpoint has no recording to compare frames against",
     "script_transition.target": "names no event: a transition is inserted, not an edit of one",
     "asset_import.assets[].sprite": "a batch item imports with a profile, never from native metadata",
     "music_compose.sections[].name": "a section label, at most 32 characters",

@@ -351,16 +351,16 @@ function resolveScriptOwner(overlay, fields) {
     const actorId = requiredString(target.actorId, "Actor id");
     const actor = overlay.actors.get(actorId);
     if (!actor) projectError("ACTOR_NOT_FOUND", `No actor with id ${actorId} exists in scene ${overlay.scene.id}`);
-    return { owner: actor, target };
+    return { owner: actor, resourceType: "actor", target };
   }
   if (target.triggerId !== undefined) {
     const triggerId = requiredString(target.triggerId, "Trigger id");
     const trigger = overlay.triggers.get(triggerId);
     if (!trigger)
       projectError("TRIGGER_NOT_FOUND", `No trigger with id ${triggerId} exists in scene ${overlay.scene.id}`);
-    return { owner: trigger, target };
+    return { owner: trigger, resourceType: "trigger", target };
   }
-  return { owner: overlay.scene, target };
+  return { owner: overlay.scene, resourceType: "scene", target };
 }
 export function overlayScriptProject(overlay) {
   return {
@@ -370,7 +370,7 @@ export function overlayScriptProject(overlay) {
 }
 async function applyEventOperation(overlay, operation) {
   const fields = liftTargetEventId(operation);
-  const { owner, target } = resolveScriptOwner(overlay, fields);
+  const { owner, resourceType, target } = resolveScriptOwner(overlay, fields);
   const input = { ...fields, ...target, target: { ...target, sceneId: overlay.scene.id } };
   const edited = applyScriptEdit(owner.value, input, overlayScriptProject(overlay));
   owner.value = edited.resource;
@@ -387,6 +387,7 @@ async function applyEventOperation(overlay, operation) {
   }
   await markResource(overlay, owner);
   return {
+    resourceType,
     resourceId: owner.id,
     resourcePath: owner.relativePath,
     ...(typeof edited.event.id === "string" ? { eventId: edited.event.id } : {}),
@@ -441,6 +442,7 @@ async function applyVariableOperation(overlay, type, fields) {
   if (action === "delete" && typeof edited.variable.id === "string") overlay.deletedVariableIds.add(edited.variable.id);
   await markResource(overlay, resource);
   return {
+    ...(type === "variable.update" ? { action } : {}),
     resourceId: typeof edited.variable.id === "string" ? edited.variable.id : undefined,
     resourcePath: resource.relativePath,
   };

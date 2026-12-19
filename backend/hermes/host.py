@@ -271,14 +271,22 @@ def engine_call(tool: str, args: dict, kwargs: dict, policy: dict | None = None)
         conversation_id=conversation_id,
         project=lambda: chat_project(conversation_id, session_id),
     )
-    if context and not origin["delegated"]:
+    return response, _with_guidance(context, conversation_id, session_id)
+
+
+def _with_guidance(context: str | None, conversation_id: str, session_id: str) -> str | None:
+    if context and not is_child(session_id):
         try:
             kind, bound = _chat_binding(conversation_id, session_id)
             if kind in ("game", "pending") and bound:
                 context += " " + workflow.context(kind, bound, profile_identity(), resuming=True)
+                if kind == "game" and bound.get("projectRoot"):
+                    checks = build.pipeline.check_summary(Path(bound["projectRoot"]))
+                    if checks:
+                        context += " Test plan on disk: " + json.dumps(checks, separators=(",", ":"))
         except Exception:
             logger.debug("hermretro: could not restore game guidance", exc_info=True)
-    return response, context
+    return context
 
 
 def make_tool_handler(ctx, tool: dict):
@@ -300,8 +308,34 @@ def make_tool_handler(ctx, tool: dict):
                 # The broker reads an operations file only from the project or this profile's scratch folder.
                 scratch = hermes_api.scratch_dir()
                 policy["scratch_dir"] = str(scratch) if scratch else None
+            replay = False
+            if original == "rom_build" and "replayChecks" in args:
+                args = args.copy()
+                replay = args.pop("replayChecks")
+                if type(replay) is not bool or (replay and ("sourcePath" in args or "projectPath" in args)):
+                    return json.dumps(
+                        {
+                            "error": "Use boolean replayChecks only for the selected game.",
+                            "dispatched": False,
+                            "code": "INVALID_ARGUMENTS",
+                            "nextStep": "Omit sourcePath and projectPath for replay, or omit replayChecks.",
+                        }
+                    )
             response, context = engine_call(original, args, kwargs, policy)
             extra = _build_extra(response, args, conversation_id, session_id) if original == "rom_build" else None
+            if replay:
+                from .playtesting import with_replay
+
+                extra = with_replay(response, kwargs, extra)
+                if extra and "playtest" in extra:
+                    replay_context = extra["playtest"].pop(results.CONTEXT_KEY, None)
+                    if context or replay_context:
+                        note = chat_state.current_note(
+                            session_id, conversation_id, lambda: chat_project(conversation_id, session_id)
+                        )
+                        context = _with_guidance(note, conversation_id, session_id)
+            if original == "project_inspect" and args.get("summary") and not is_child(session_id):
+                extra = _summary_extra(response, conversation_id, session_id)
             return _deliver(response, name, context, extra)
         except OtherCopyBusy as error:
             return json.dumps(other_copy_busy(error, conversation_id, session_id))
@@ -320,6 +354,18 @@ def make_tool_handler(ctx, tool: dict):
             )
 
     return handler
+
+
+def _summary_extra(response: dict, conversation_id: str, session_id: str) -> dict | None:
+    try:
+        result = response.get("result") or {}
+        root = (result.get("structuredContent") or {}).get("projectRoot")
+        if root and root == chat_project(conversation_id, session_id):
+            checks = build.pipeline.check_summary(Path(root))
+            return {"testPlan": checks} if checks else None
+    except Exception:
+        logger.debug("hermretro: could not summarize the test plan", exc_info=True)
+    return None
 
 
 def _build_extra(response: dict, args: dict, conversation_id: str, session_id: str) -> dict | None:

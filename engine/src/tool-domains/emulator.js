@@ -1,3 +1,4 @@
+import { playStep } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
@@ -466,15 +467,11 @@ export function registerEmulatorTools(server, context) {
       inputSchema: emulatorSchemas.emulatorStep,
       annotations: changeSession,
     },
-    async ({ includeImages, imageLayout, scale, colorCorrection, detail, debug, until, watch, ...options }, extra) => {
+    async ({ includeImages, imageLayout, scale, colorCorrection, detail, ...options }, extra) => {
       try {
         return await emulator.perform(async (signal) => {
-          const watched =
-            until === undefined && watch === undefined ? undefined : await emulator.stepWatch({ until, watch });
-          const { watch: answer, ...observation } = await emulator.service.playStep(options, signal, watched?.plan);
-          const liveState = debug === undefined ? undefined : await emulator.stepLiveState(debug);
+          const { observation, liveState, watchResult } = await playStep(emulator, options, signal);
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;
-          const watchResult = watched?.describe(answer);
           return observationResult(
             observation,
             { includeImages, imageLayout, scale, colorCorrection, detail, liveState, session, watchResult },

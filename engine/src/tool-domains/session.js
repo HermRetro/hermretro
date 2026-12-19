@@ -1,8 +1,9 @@
+import { projectSummary, cSummary } from "../project/project-summary.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { inspectProject } from "../project/project-snapshot.js";
 import { BLANK_PROJECT_GAME_TYPES, BLANK_PROJECT_COLOR_MODES, PROJECT_TEMPLATES } from "../project/project-session.js";
-import { emptyInput, identifier } from "./schemas.js";
+import { identifier } from "./schemas.js";
 import { changeSession, createOnly, readOnly } from "./annotations.js";
 import { boundedPath } from "./schemas.js";
 import { inventoryProjectNormalized } from "../project/project-inventory-pages.js";
@@ -130,16 +131,24 @@ export function registerSessionTools(server, context) {
     "project_inspect",
     {
       title: "Inspect native game project",
-      description: "Read project metadata, settings, format and health.",
-      inputSchema: emptyInput,
+      description:
+        "Read project metadata, settings, format and health. Use summary:true to recover scene and variable IDs with pre-build diagnostics, or C sources and settings.",
+      inputSchema: z.object({ summary: z.boolean().optional() }).strict(),
       annotations: readOnly,
     },
-    async () =>
-      safely(() =>
-        runRead((project, access) =>
-          inspectProject(project.projectPath, { selectionGeneration: access.selectionGeneration }, access),
-        ),
-      ),
+    async ({ summary }) =>
+      safely(async () => {
+        if (summary && (await selectedProject()).format === "c")
+          return context.runProjectRead((project) => {
+            if (project.format !== "c") throw new Error("Selection changed. Inspect again.");
+            return cSummary(project);
+          });
+        return runRead((project, access) =>
+          summary
+            ? projectSummary(access)
+            : inspectProject(project.projectPath, { selectionGeneration: access.selectionGeneration }, access),
+        );
+      }),
   );
   server.registerTool(
     "project_inventory",

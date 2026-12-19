@@ -158,6 +158,8 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         guidance = PLAN_BUILD + choices(stages, root)
     else:
         guidance = _game_guidance(bound, root, first)
+    if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:
+        guidance += " Plan tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {ENGINE[engine]}. Do not create or open another project. '
         + KIND_RULES[engine]

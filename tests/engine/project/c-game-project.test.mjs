@@ -15,7 +15,6 @@ import { projectFiles } from "../support.mjs";
 const EXAMPLES = fileURLToPath(new URL("../../../engine/examples/", import.meta.url));
 const TEMPLATE = path.join(EXAMPLES, "c");
 
-
 async function temporaryFolder(t) {
   const folder = await realpath(await mkdtemp(path.join(tmpdir(), "hermretro-c-game-")));
   t.after(() => rm(folder, { recursive: true, force: true }));
@@ -138,7 +137,7 @@ test("every way to GB Studio data refuses a C game with C_GAME, and no project i
 
 test("the tools that need no GB Studio data work with a C game selected", async (t) => {
   const { root, call } = await selectedCGame(t);
-  await writeFile(path.join(root, "hello.gbc"),testRom());
+  await writeFile(path.join(root, "hello.gbc"), testRom());
   const status = await call("session_status");
   assert.deepEqual([status.format, status.projectRoot], ["c", root]);
   assert.equal((await call("project_discover")).format, "c");
@@ -148,5 +147,13 @@ test("the tools that need no GB Studio data work with a C game selected", async 
   assert.equal((await call("emulator_close")).closed, true);
   assert.equal((await call("emulator_recording", { action: "access_diagnostic" })).readOnly, true);
   assert.equal((await call("device_capture", { action: "status" })).active, false);
+  assert.equal((await call("session_status", { includeIndexStats: true })).indexStats, null);
+});
+
+test("the C summary lists sources without building a GB Studio index", async (t) => {
+  const { call } = await selectedCGame(t);
+  const result = await call("project_inspect", { summary: true });
+  assert.equal(result.format, "c");
+  assert.ok(result.sources.includes("src/main.c"));
   assert.equal((await call("session_status", { includeIndexStats: true })).indexStats, null);
 });

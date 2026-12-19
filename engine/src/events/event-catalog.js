@@ -1,3 +1,4 @@
+import { scriptConflicts } from "./script-conflicts.js";
 import path from "node:path";
 import { SCRIPT_KEYS, MAXIMUM_EVENT_DEPTH, DEFERRED_SCRIPT_EVENTS } from "./native-script-events.js";
 import { supplementalResources } from "../world/world-script-graph.js";
@@ -359,7 +360,9 @@ export function authoringWarnings(inventory, shared = {}) {
         resourcePath: place.resourcePath,
       });
   }
+  const conflicts = scriptConflicts(warn);
   function check(place, event, args, entry, hidden) {
+    if (!timing.dropped.has(place.owner)) conflicts(place, event, args);
     if (place.sceneType === "LOGO" && entry.warnings?.some((warning) => warning.sceneTypes?.includes("LOGO"))) {
       warn(
         place,
@@ -474,7 +477,10 @@ export function authoringWarnings(inventory, shared = {}) {
     const branches = compiledBranches(entry, args, isObject(event.children) ? event.children : {});
     if (branches.length === 0) return hidden;
     if (DEFERRED_SCRIPT_EVENTS.has(event.command)) {
-      for (const [, events] of branches) visit({ ...place, starting: false }, events, false, depth + 1);
+      for (const [, events] of branches) {
+        const thread = event.command === "EVENT_THREAD_START" ? event : undefined;
+        visit({ ...place, starting: false, thread }, events, false, depth + 1);
+      }
       return hidden;
     }
     const ends = branches.map(([, events]) => visit(place, events, hidden, depth + 1));
@@ -510,7 +516,10 @@ export function authoringWarnings(inventory, shared = {}) {
   for (const { place, resource } of owners) {
     const startKey = place.owner === place.scene ? "script" : "startScript";
     for (const [key, events] of Object.entries(resource)) {
-      if (SCRIPT_KEYS.test(key)) visit({ ...place, starting: key === startKey }, events, false, 0);
+      if (SCRIPT_KEYS.test(key)) {
+        const thread = key === "updateScript" ? place.owner : undefined;
+        visit({ ...place, starting: key === startKey, thread }, events, false, 0);
+      }
     }
   }
   for (const [command, uses] of deprecated) {

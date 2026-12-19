@@ -1,19 +1,16 @@
+import { projectWarnings } from "../project/project-summary.js";
 import path from "node:path";
 import { z } from "zod";
 import { prepareToolchain } from "../build/toolchain-prepare.js";
 import { inventoryProject } from "../project/project.js";
 import { resolveProjectBuildInput, doctor, buildRom } from "../build/build.js";
 import { buildCGame } from "../build/c-build.js";
-import { authoringWarnings, authoringScripts } from "../events/event-catalog.js";
 import { nativeRomRevision, rememberNativeRom } from "../build/web-build.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { reachOutside, readOnly, updateExisting } from "./annotations.js";
 import { boundedPath } from "./schemas.js";
 import { inspectRom } from "../build/rom-header.js";
 import { directPlayerReceipt, prepareDirectPlayer } from "../build/direct-player.js";
-import { spritePaletteWarnings } from "../graphics/sprite-analysis.js";
-import { playerBoundsWarnings } from "../graphics/player-bounds.js";
-import { compiledFont } from "../events/text-overflow.js";
 
 function compactBuildDebug({ debugArtifacts, sourceDebug, ...result }) {
   return {
@@ -67,11 +64,7 @@ export function registerBuildTools(server, context) {
           duplicates.map((diagnostic) => diagnostic.message).join(". "),
           duplicates[0].resourcePath,
         );
-      const shared = await authoringScripts(inventory);
-      const authored = authoringWarnings(inventory, {
-        ...shared,
-        font: await compiledFont(inventory).catch(() => undefined),
-      });
+      const authoringWarnings = await projectWarnings(inventory);
       const direct = before
         ? await prepareDirectPlayer(before, project.projectPath, input.outputPath, configuredToolchain).catch(
             () => null,
@@ -83,12 +76,7 @@ export function registerBuildTools(server, context) {
         debugArtifactsOptional: input.captureDebugArtifacts === undefined,
         projectRoot: project.projectRoot,
         projectPath,
-        authoringWarnings: [
-          ...authored.warnings,
-          ...(await spritePaletteWarnings(inventory, shared)),
-          ...(await playerBoundsWarnings(inventory, authored.untouchedPlayerScenes)),
-          ...authored.textOverflows,
-        ],
+        authoringWarnings,
       });
       if (before && result.success && result.rom) {
         const sameSources = await rememberNativeRom(

@@ -211,11 +211,15 @@
     {
       "name": "project_inspect",
       "title": "Inspect native game project",
-      "description": "Read project metadata, settings, format and health.",
+      "description": "Read project metadata, settings, format and health. Use summary:true to recover scene and variable IDs with pre-build diagnostics, or C sources and settings.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "properties": {},
+        "properties": {
+          "summary": {
+            "type": "boolean"
+          }
+        },
         "additionalProperties": false
       },
       "annotations": {
@@ -1961,6 +1965,133 @@
               "required": [
                 "buttons",
                 "frames"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "route": {
+            "description": "Instead of other inputs, debug, until or watch. Sample each step. GB Studio source mode: stop each step early on its until condition, then verify its ending scene and up to 8 variables. A miss stops the route. 64 inputs and 3600 frames total.",
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "inputs": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "buttons": {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "a",
+                            "b",
+                            "up",
+                            "down",
+                            "left",
+                            "right",
+                            "start",
+                            "select"
+                          ]
+                        }
+                      },
+                      "frames": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3600
+                      }
+                    },
+                    "required": [
+                      "buttons",
+                      "frames"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "until": {
+                  "type": "object",
+                  "properties": {
+                    "scene": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "dialogue": {
+                      "type": "string",
+                      "const": "shown"
+                    },
+                    "variable": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "player": {
+                      "type": "string",
+                      "enum": [
+                        "x",
+                        "y"
+                      ]
+                    },
+                    "equals": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    },
+                    "notEquals": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    },
+                    "below": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    },
+                    "above": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    },
+                    "changes": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "expect": {
+                  "type": "object",
+                  "properties": {
+                    "scene": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "variables": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 65535
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
               ],
               "additionalProperties": false
             }
@@ -3753,7 +3884,7 @@
     {
       "name": "scene_apply",
       "title": "Apply a bounded scene transaction",
-      "description": "Batch 1–100 scene, actor, trigger, event, collision or variable edits. Guard with scene_inspect.revision; dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
+      "description": "Batch 1–100 scene, actor, trigger, event, collision or variable edits. Use projectRevision from the latest inspection or edit, never resourceRevision. dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -5769,7 +5900,7 @@
     {
       "name": "script_inspect",
       "title": "Inspect gameplay script",
-      "description": "Read a scene, actor, trigger or nested branch script. Pass sceneId with optional actorId, triggerId, scriptKey and branchPath, or wrap these fields in target. Returns its owner-resource revision for script_edit or script_transition; this differs from the project revision.",
+      "description": "Read a scene, actor, trigger or nested branch script. Pass sceneId with optional actorId, triggerId, scriptKey and branchPath, or wrap these fields in target. Use resourceRevision for script_edit or script_transition and projectRevision for scene_apply.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",

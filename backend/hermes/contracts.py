@@ -94,6 +94,10 @@ def hermes_schema(tool: dict) -> dict:
                 f"asked for: an absolute new path under an existing parent."
             )
     if tool["name"] == "rom_build":
+        parameters["properties"]["replayChecks"] = {
+            "type": "boolean",
+            "description": "After a successful build of this chat's game, replay bound checks on that ROM. Ends the headless emulator session. Default false. Read playtest separately from build success.",
+        }
         # The broker sets a project build's outputPath (backend/broker/broker.py game_rom_arguments).
         output = parameters.get("properties", {}).get("outputPath")
         if isinstance(output, dict):

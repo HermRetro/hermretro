@@ -34,7 +34,7 @@ export function registerWorldTools(server, context) {
     {
       title: "Apply a bounded scene transaction",
       description:
-        "Batch 1–100 scene, actor, trigger, event, collision or variable edits. Guard with scene_inspect.revision; dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
+        "Batch 1–100 scene, actor, trigger, event, collision or variable edits. Use projectRevision from the latest inspection or edit, never resourceRevision. dryRun previews without writing. Distributed projects have best-effort rollback, not cross-file atomicity.",
       inputSchema: worldSchemas.sceneApply,
       annotations: updateExisting,
     },

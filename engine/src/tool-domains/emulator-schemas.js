@@ -119,6 +119,31 @@ export const emulatorSchemas = {
         .max(MAX_EMULATOR_STEP_INPUTS)
         .optional()
         .describe("Ordered sequence instead of top-level buttons and frames. Use a neutral input between presses."),
+      route: z
+        .array(
+          z
+            .object({
+              inputs: z
+                .array(z.object({ buttons: emulatorButtonSet, frames: frameCount }).strict())
+                .min(1)
+                .max(MAX_EMULATOR_STEP_INPUTS),
+              until: stepStop.optional(),
+              expect: z
+                .object({
+                  scene: identifier.optional(),
+                  variables: z.record(identifier, z.number().int().min(-32768).max(65535)).optional(),
+                })
+                .strict()
+                .optional(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(MAX_EMULATOR_STEP_SAMPLES)
+        .optional()
+        .describe(
+          "Instead of other inputs, debug, until or watch. Sample each step. GB Studio source mode: stop each step early on its until condition, then verify its ending scene and up to 8 variables. A miss stops the route. 64 inputs and 3600 frames total.",
+        ),
       debug: z
         .object({
           ...liveStateSelectors,
