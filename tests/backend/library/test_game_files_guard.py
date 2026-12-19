@@ -97,6 +97,12 @@ class GameFilesGuard(unittest.TestCase):
         def terminal(command, chat="chat-a"):
             return hooks.guard_game_record("terminal", {"command": command}, conversation_id=chat)
 
+        continued = "printf data > \\\n  "
+        self.assertEqual(terminal(continued + f"'{self.root_a}/game.json'")["action"], "block")
+        self.assertIsNone(terminal(continued + f"'{self.root_a}/scratch/card.json'"))
+        self.assertEqual(terminal(f'printf data > "{self.root_a}/game.\\\njson"')["action"], "block")
+        self.assertIsNone(terminal(f"printf data > '{self.root_a}/game.\\\njson'"))
+
         shared = self.home.base / "docs/game/FIRST-BUILD.md"
         self.assertIn("projectRoot", terminal(f"printf Jump > '{shared}'", "chat-new")["message"])
         for name in ("game.json", "LICENSE", "build/game.gbc", ".hermretro/identity.json"):
@@ -119,6 +125,9 @@ class GameFilesGuard(unittest.TestCase):
             "rg -g '*.gbsres' id",
             "rg id --glob='*.gbsproj'",
             "rg -g '!*.gbsres' id project/scene.gbsres",
+            "rg -g '!*.gbsproj' --regexp=id project/scene.gbsres",
+            "rg -eid project/scene.gbsres",
+            "grep -eid project.gbsproj",
             "rm -rf scratch # don't need these files",
             "echo hello#world && rm -rf scratch",
             "echo '#' && rm -rf scratch",
@@ -140,6 +149,8 @@ class GameFilesGuard(unittest.TestCase):
             "rg player --glob='!*.gbsres' -g'!*.gbsproj' .",
             "rg --glob '!*.gbsres' player . # don't read .gbsproj",
             "echo 'rm -rf scratch' # don't execute",
+            "rg --regexp=scene.gbsres src/main.c",
+            "rg -escene.gbsres src/main.c",
             "grep 'scene.gbsres' src/main.c",
             "ls build/",
             "grep 'game.gbsproj' README.md",

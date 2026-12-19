@@ -29,13 +29,34 @@ def read_refusal(args: dict) -> str | None:
     return None
 
 
+def _join_lines(raw: str) -> str:
+    """The shell removes backslash-newline outside single quotes before it reads a word."""
+    if "\\\n" not in raw:
+        return raw
+    result = []
+    quote = None
+    chars = iter(raw)
+    for char in chars:
+        if char == "\\" and quote != "'":
+            escaped = next(chars, "")
+            if escaped != "\n":
+                result.extend((char, escaped))
+            continue
+        if char == quote:
+            quote = None
+        elif not quote and char in ("'", '"'):
+            quote = char
+        result.append(char)
+    return "".join(result)
+
+
 def _tokens(command: str):
     offset = 0
     while token := _TOKEN.match(command, offset):
         offset = token.end()
         raw = token.group()
-        if raw[0] not in " \t\r#":
-            yield raw
+        if raw[0] not in " \t\r#" and (word := _join_lines(raw)):
+            yield word
 
 
 def _search_paths(args: list[str]):
@@ -56,6 +77,8 @@ def _search_paths(args: list[str]):
                 yield glob
         elif options and arg in ("-e", "--regexp"):
             next(words, None)
+            pattern = False
+        elif options and arg.startswith(("-e", "--regexp=")):
             pattern = False
         elif options and arg.startswith("-"):
             continue
