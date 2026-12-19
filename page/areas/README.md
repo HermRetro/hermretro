@@ -7,7 +7,7 @@ door, which exports what others use and nothing more:
   (`game-image.js`), the prompts about it (`game-prompts.js`), the shelf the player reads (`games-shelf.js`) and the
   reads let go when a game is removed (`removed-games.js`).
 - `models/`: the model browser, starred models, provider logos, the catalog, options, defaults, choices and the
-  start plan, for Build, Benchmark, setup and the OPTIONS menu.
+  start plan, for Build, Benchmark, setup and the Settings menu.
 - `player/`: the one studio player kept across pages (`stage.js`, `query.js`, `use-studio-emulator.js`), the
   player's prefs, captures and the Build player's visit.
 - `update/`: updating hermretro from the page (the header chip, the update dialog and its steps,

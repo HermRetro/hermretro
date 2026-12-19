@@ -491,7 +491,7 @@ exercises startup separately.
 ### Controlled repair trial
 
 `python tools/dev bench repair` starts **one real model chat** on a fresh copy of a small prototype.
-It uses the same checkout, studio profile, gateway checks, Custom games switch and picture lock as
+It uses the same checkout, studio profile, gateway checks, Game engine setting and picture lock as
 `bench run` below. Selecting the copy registers it in that profile's library. The lock pauses image
 generation for other studio chats during the trial. Use a separate development home and gateway for
 isolation. The trial keeps its prompt, game and chat log in `notes/bench-repair/<time>/`. It never runs
@@ -532,10 +532,11 @@ after `python tools/dev setup`. This uses no account.
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
 each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
 chat --query-file <prompt> --oneshot -Q --reasoning high`), on the checkout that profile loads (`python tools/dev
-live`). Each prompt goes as written, and each chat makes its game in the kind the Labs switch Custom games names, as
-any studio chat with no game of its own does: its first turn keeps that kind for it, both kinds receive their creation and authoring rules, and the
-broker refuses it the other kind (`make_chat_context`, `backend/library/gateway/hooks.py`). `run` asks the gateway's `status`
-for the switch as it starts and `run.json` records that `kind`; to measure the other kind, turn the switch over first.
+live`). Each prompt goes as written. Choose GB Studio or GBDK (C) under Settings → Labs → Game engine before
+starting the benchmark. Like any studio chat without a game, each chat keeps the engine selected on its first turn.
+It receives the corresponding creation and authoring rules, and the broker refuses the other engine
+(`make_chat_context`, `backend/library/gateway/hooks.py`). At startup, `run` reads the gateway's `status` and
+records the engine as `kind` in `run.json`.
 Each chat starts in the profile's own working folder (its `terminal.cwd`), as a studio chat does: started in a
 checkout, Hermes would read the checkout's contributor guide and git state into its system prompt. When that is not
 set, not a folder or in a checkout of hermretro (any worktree of it), the chats start in `<profile home>/workspace` and `run` says why.

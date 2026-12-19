@@ -3,7 +3,7 @@
 ## macOS
 
 Physical capture uses [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder)
-on Apple Silicon with macOS 13 or later. The plugin does not ship a Mac executable. Options → External
+on Apple Silicon with macOS 13 or later. The plugin does not ship a Mac executable. Settings → Chromatic → HermRetro Recorder
 manages the companion. An empty `macos/recorder.json` release list disables installation.
 For a reviewed release, verify the archive's build attestation against the exact companion
 commit and qualify the signed, notarized package before adding its `release.json` entry.

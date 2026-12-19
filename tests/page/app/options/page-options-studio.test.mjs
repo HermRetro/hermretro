@@ -38,12 +38,17 @@ await runScenarios([
       const sentActions = () => sent.map(params => params.action)
 
       await studioTab()
-      check('the Studio tab comes after Look and before Labs', () => {
+      check('the Studio tab comes after Chromatic and before Labs', () => {
         assert.deepEqual([...doc.querySelectorAll('.cs-opt-tabs button')].map(node => node.textContent).slice(-2), ['Studio', 'Labs'])
       })
+      check('Studio groups appearance, artwork and installation', () => {
+        assert.deepEqual(rows(), ['Background: Nous Platformer', 'Allow image generation: On', 'Image provider & model:', 'Studio version: 9.9.9', 'Tools & reset:'])
+        assert.deepEqual([...box().querySelectorAll('.cs-opt-heading')].map(node => node.textContent), ['Appearance', 'AI artwork', 'Installation'])
+      })
+      await open('Tools & reset')
       check('a repair found while the menu is open shows the game tools in the warning colour', () => {
         assert.deepEqual(rows(), [
-          'Version: 9.9.9', 'Model providers:', 'Image generation:', 'Game tools: Repair', 'Remove downloaded tools:', 'Factory reset:'
+          'Game tools: Repair', 'Remove downloaded tools:', 'Factory reset:'
         ])
         assert.equal(tone('Game tools'), 'warn')
         assert.equal(tone('Factory reset'), 'danger')
@@ -53,7 +58,7 @@ await runScenarios([
       await enter('Game tools')
       check('Enter on Game tools runs the repair, and the tools read again are Ready in the good colour', () => {
         assert.equal(sentActions().at(-1), 'retry_install')
-        assert.equal(rows()[3], 'Game tools: Ready')
+        assert.equal(rows()[0], 'Game tools: Ready')
         assert.equal(tone('Game tools'), 'good')
       })
 
@@ -61,17 +66,21 @@ await runScenarios([
       check('once ready, Enter checks them again', () => assert.equal(sentActions().at(-1), 'verify'))
 
       first = { ...first, state: 'repair_profile' }
+      await press('Escape')
       await click('Labs', doc.querySelector('.cs-opt-tabs'))
       await studioTab()
+      await open('Tools & reset')
       check('a profile repair found while the menu is open adds the Studio profile row', () => {
-        assert.equal(rows()[4], 'Studio profile: Repair')
+        assert.equal(rows()[1], 'Studio profile: Repair')
         assert.equal(tone('Studio profile'), 'warn')
       })
       await enter('Studio profile')
       check('Enter on it runs the profile repair', () => assert.equal(sentActions().at(-1), 'repair_profile'))
       first = { ...first, state: 'ready' }
+      await press('Escape')
       await click('Labs', doc.querySelector('.cs-opt-tabs'))
       await studioTab()
+      await open('Tools & reset')
       check('a repaired profile drops the row', () => assert.ok(!row('Studio profile'), 'no Studio profile row'))
 
       await enter('Remove downloaded tools')
@@ -82,7 +91,7 @@ await runScenarios([
       await press('Escape', dialog().querySelector('button'))
       check('Escape in the question cancels it and keeps the menu on Studio', () => {
         assert.ok(!dialog(), 'no dialog')
-        assert.equal(title(), 'Options')
+        assert.equal(title(), 'Tools & reset')
       })
       await enter('Remove downloaded tools')
       const reads = () => scenario.calls.filter(call => call[1] === FIRST_RUN).length
@@ -96,18 +105,29 @@ await runScenarios([
         assert.ok(!dialog(), 'no dialog')
       })
 
-      await open('Image generation')
+      await press('Escape')
+      await open('Image provider & model')
       check('Image generation is owned by Hermes and bound to the studio', () => {
         assert.equal(doc.querySelector('[data-toolset="image_gen"]').dataset.profile, 'hermretro')
         assert.ok(!sentActions().some(name => name.startsWith('image_')))
       })
       await press('Escape')
 
+      const setting = 'plugin.hermretro.plugin_setting'
+      scenario.byMethod[setting] = { ok: true, settings: { image_generation: false } }
+      await point('Allow image generation')
+      await press('ArrowRight')
+      check('turning off image generation saves the permission and hides its provider', () => {
+        assert.deepEqual(scenario.paramsByMethod[setting], { key: 'image_generation', value: false })
+        assert.ok(!row('Image provider & model'))
+        assert.ok(rows().includes('Allow image generation: Off'))
+      })
       scenario.routes = [STUDIO]
+      await open('Tools & reset')
       await open('Factory reset')
       await settle(60)
       check('Factory reset lists each part with its default', () => {
-        assert.equal(title(), 'Options › Reset')
+        assert.equal(title(), 'Reset')
         assert.deepEqual(rows(), [
           'Games: Keep', 'Build history: Delete', 'Studio chats: Delete', 'Studio profile: Keep', 'Plugin settings: Delete',
           'Toolchain & engine: Delete', 'Logs & captures: Delete', 'Delete everything:', 'Reset:'
@@ -150,7 +170,7 @@ await runScenarios([
       await press('Escape', typed())
       check('Escape goes back to the parts', () => {
         assert.ok(!dialog(), 'no dialog')
-        assert.equal(title(), 'Options › Reset')
+        assert.equal(title(), 'Reset')
       })
       await enter('Reset')
       await typeInto(typed(), 'reset')
@@ -199,11 +219,12 @@ await runScenarios([
       const buttons = () => [...dialog().querySelectorAll('button')]
 
       await studioTab()
+      await open('Tools & reset')
       await enter('Remove downloaded tools')
       check('the menu behind an open dialog is inert', () => {
         assert.ok(dialog(), 'a dialog')
         assert.ok(box().querySelector('.cs-opt-main').hasAttribute('inert'))
-        assert.ok(box().querySelector('.cs-opt-tabs').closest('[inert]'), 'the tabs are inert')
+        assert.ok(box().querySelector('.cs-opt-list').closest('[inert]'), 'the tools list is inert')
       })
       await press('Tab', buttons().at(-1))
       check('Tab from the last button goes round to the first', () => assert.ok(doc.activeElement === buttons()[0], 'focus on the first button'))
@@ -230,6 +251,7 @@ await runScenarios([
       await settle(40)
       await press('Escape')
       await press('Escape')
+      await press('Escape')
       check('closing the menu mid-reset keeps its progress up', () => {
         assert.ok(!box(), 'the menu is closed')
         assert.match(doc.body.textContent, /Resetting hermretro/)
@@ -241,6 +263,7 @@ await runScenarios([
       await settle(40)
 
       await studioTab()
+      await open('Tools & reset')
       await enter('Remove downloaded tools')
       const before = removals()
       await act(async () => {

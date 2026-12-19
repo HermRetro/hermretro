@@ -87,7 +87,7 @@ During a turn the composer saves replies in `buildQueue` for this connection, wo
 sends the others in order when idle, including after switching games or reopening a saved conversation.
 Messages already held by Hermes stay in its queue.
 
-**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the OPTIONS menu's Game tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Game tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the OPTIONS menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
+**Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 
 **Tests:** `tests/page/pages/build/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
 `tests/page/pages/build/transcript/page-build-queue.test.mjs` (Send now, recovery and automatic delivery),

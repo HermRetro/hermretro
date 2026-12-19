@@ -1,8 +1,10 @@
 import { host, jsx, useEffect, useRef } from '#sdk'
+import { ImageSettings, REMOVE_TOOLS_QUESTION, repairable, useRemoveTools, useStudioSetup } from '#areas/setup/index.js'
+import { BackgroundPreview } from '#app/background-layer.js'
+import { LOOKS, useLook } from '#app/look.js'
 import { RESET_CHOICES, typedReset } from '#app/reset/reset-dialog.js'
-import { bindingCurrent, ImageSettings, REMOVE_TOOLS_QUESTION, repairable, useProviderCatalog, useRemoveTools, useStudioSetup } from '#areas/setup/index.js'
-
 import { OptionsDialog } from '#shared/ui/options-dialog.js'
+import { useHermesSetting } from './hermes-setting.js'
 import { actionRow, choiceRow, infoRow, screenRow } from './rows.js'
 
 const OPEN_PHASES = ['loading', 'choose', 'confirm']
@@ -12,34 +14,6 @@ function useNotifyError(error) {
     if (error) host.notify({ kind: 'error', message: error })
   }, [error])
 }
-
-function useProvidersRows() {
-  const setup = useStudioSetup({ checks: false })
-  const binding = setup.binding.current
-  const ready = binding?.data.completed && binding.data.studio_route && bindingCurrent(binding)
-  const { catalog, busy, error, refresh, manage } = useProviderCatalog(ready ? binding : null)
-  useNotifyError(setup.error || error)
-
-  const providers = ready ? catalog?.providers ?? [] : []
-  const rows = providers.filter(provider => provider?.authenticated).map(provider => infoRow({
-    id: `provider:${provider.slug}`, label: provider.name || provider.slug, value: 'Connected', tone: 'good'
-  }))
-  if (!rows.length) {
-    const unavailable = error || setup.error || (binding && !ready)
-    const value = unavailable ? 'Unavailable' : busy || !ready ? '…' : 'None'
-    rows.push(infoRow({ id: 'providers', label: 'Connected providers', value }))
-  }
-  return {
-    start: rows.length,
-    rows: [
-      ...rows,
-      actionRow({ id: 'manage', label: 'Manage in Hermes', gap: true, run: ready ? manage : null }),
-      actionRow({ id: 'refresh', label: 'Refresh models', value: busy ? '…' : '', run: ready && !busy ? refresh : null })
-    ]
-  }
-}
-
-const PROVIDERS_SCREEN = { title: 'Providers', useRows: useProvidersRows }
 
 function useImageRows() {
   const setup = useStudioSetup({ checks: false })
@@ -116,7 +90,7 @@ function RemoveDialog({ removal }) {
   })
 }
 
-function useStudioRows({ studio }) {
+function useToolsRows({ studio }) {
   const setup = useStudioSetup({ checks: false })
   const held = useRef(null)
   const removal = useRemoveTools({ status: { refetch: setup.refresh }, removeTools: () => held.current.removeTools() })
@@ -129,22 +103,40 @@ function useStudioRows({ studio }) {
 
   return {
     rows: [
-      infoRow({ id: 'version', label: 'Version', value: studio.status?.plugin?.version ?? '' }),
-      live && screenRow({ id: 'providers', label: 'Model providers', gap: true, screen: PROVIDERS_SCREEN }),
-      live && screenRow({ id: 'images', label: 'Image generation', screen: IMAGES_SCREEN }),
       actionRow({
         id: 'tools',
         label: 'Game tools',
         value: repair ? 'Repair' : first?.completed ? 'Ready' : '',
         tone: repair ? 'warn' : 'good',
-        gap: true,
+        heading: 'Installation',
         run: repair ? run('retry_install') : live ? run('verify') : null
       }),
       repairable(first) && actionRow({ id: 'profile', label: 'Studio profile', value: 'Repair', tone: 'warn', run: run('repair_profile', 240_000) }),
-      live && actionRow({ id: 'remove', label: 'Remove downloaded tools', run: removal.state === 'idle' ? () => { held.current = setup.hold(); removal.ask() } : null }),
-      screenRow({ id: 'reset', label: 'Factory reset', tone: 'danger', gap: true, screen: RESET_SCREEN })
+      live && actionRow({ id: 'remove', heading: 'Removal & reset', label: 'Remove downloaded tools', tone: 'danger', run: removal.state === 'idle' ? () => { held.current = setup.hold(); removal.ask() } : null }),
+      screenRow({ id: 'reset', label: 'Factory reset', tone: 'danger', screen: RESET_SCREEN })
     ],
     dialog: removal.state === 'confirm' && jsx(RemoveDialog, { removal })
+  }
+}
+
+const TOOLS_SCREEN = { title: 'Tools & reset', useRows: useToolsRows }
+
+function useStudioRows({ ctx, studio }) {
+  const [look, choose] = useLook(ctx)
+  const images = useHermesSetting({ studio, setting: 'image_generation', heading: 'AI artwork', label: 'Allow image generation' })
+  const preview = jsx('div', {
+    className: look === 'blank' ? 'cs-opt-preview blank' : 'cs-opt-preview',
+    children: look !== 'blank' && jsx(BackgroundPreview, { id: look }, look)
+  })
+
+  return {
+    rows: [
+      choiceRow({ id: 'background', heading: 'Appearance', label: 'Background', choices: LOOKS, current: look, choose, preview }),
+      images,
+      studio.status?.image_generation && screenRow({ id: 'images', label: 'Image provider & model', screen: IMAGES_SCREEN }),
+      infoRow({ id: 'version', heading: 'Installation', label: 'Studio version', value: studio.status?.plugin?.version ?? '' }),
+      screenRow({ id: 'tools', label: 'Tools & reset', screen: TOOLS_SCREEN })
+    ]
   }
 }
 
