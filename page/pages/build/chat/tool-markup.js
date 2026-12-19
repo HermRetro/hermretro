@@ -74,8 +74,8 @@ export function missingCard(items) {
   const part = split(text)
   if (!part) return null
   const leaked = text.slice(part.start, part.finish)
-  const match = /(?:\bname\s*=|["']name["']\s*:)\s*["']chromatic_plan_(ask|review)["']/.exec(leaked)
+  const match = /(?:\bname\s*=|["']name["']\s*:)\s*["'](chromatic_plan_ask|chromatic_plan_review)["']/.exec(leaked)
   if (!match) return null
-  const kind = match[1] === 'ask' ? 'questions' : 'review'
+  const kind = match[1] === 'chromatic_plan_ask' ? 'questions' : 'review'
   return { kind, automatic: !end.history && end.status === 'complete' && !text.slice(part.finish).trim(), end }
 }
