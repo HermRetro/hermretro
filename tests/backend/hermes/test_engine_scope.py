@@ -5,6 +5,7 @@ import os
 import unittest
 from unittest.mock import patch
 
+from backend.build.gateway.playtest_tools import PLAYTEST_TOOL
 from backend.hermes import catalog, contracts, declare, host, image_access, scope, results
 from backend.library.gateway import hooks
 from backend.runs import kinds
@@ -136,8 +137,10 @@ class EngineScope(unittest.TestCase):
         self.assertFalse(self.allowed("three", "chromatic_graphics_reduce", sourcePath=str(path)))
         self.assertFalse(self.allowed("three", "image_generate", reference_image_urls=[str(path)]))
         self.assertFalse(self.allowed("two", "read_file", path=str(path)))
+        registered_hook("post_compaction")(old_session_id="two", session_id="continued")
+        self.assertTrue(self.allowed("continued", "chromatic_graphics_reduce", sourcePath=str(path)))
         path.write_bytes(b"other")
-        self.assertFalse(self.allowed("two", "chromatic_graphics_reduce", sourcePath=str(path)))
+        self.assertFalse(self.allowed("continued", "chromatic_graphics_reduce", sourcePath=str(path)))
 
     def test_creation_schema_only_offers_the_bound_template(self):
         template = {"type": "string", "enum": ["starter", "c"]}
@@ -177,6 +180,36 @@ class EngineScope(unittest.TestCase):
         self.assertFalse(self.allowed("three", "vision_analyze", image_url=frame))
         self.assertFalse(self.allowed("two", "read_file", path=frame))
 
+    def test_two_recipients_keep_the_same_frame_across_cache_hits_and_rotation(self):
+        content = {"content": [{"type": "image", "data": "YWJj", "mimeType": "image/png"}]}
+        for chat in ("two", "three"):
+            with image_access.delivering(chat):
+                frame = results.save_images(content, self.home.base / "frames")[0]["path"]
+        os.utime(frame, (1, 1))
+        for chat in ("two", "three"):
+            self.assertTrue(self.allowed(chat, "vision_analyze", image_url=frame))
+        self.assertFalse(self.allowed("one", "vision_analyze", image_url=frame))
+        registered_hook("post_compaction")(old_session_id="two", session_id="continued")
+        self.assertTrue(self.allowed("continued", "vision_analyze", image_url=frame))
+        self.assertFalse(self.allowed("two", "vision_analyze", image_url=frame))
+        with open(frame, "wb") as changed:
+            changed.write(b"xyz")
+        self.assertFalse(self.allowed("continued", "vision_analyze", image_url=frame))
+        self.assertFalse(self.allowed("three", "vision_analyze", image_url=frame))
+
+    def test_rotating_a_delegate_keeps_frames_private_from_parent_and_siblings(self):
+        for child in ("first", "second"):
+            host.on_subagent_start(child_session_id=child, parent_session_id="three")
+            self.addCleanup(host.on_subagent_stop, child)
+        with image_access.delivering("first"):
+            frame = results.save_images(
+                {"content": [{"type": "image", "data": "YWJj", "mimeType": "image/png"}]}, self.home.base / "frames"
+            )[0]["path"]
+        registered_hook("post_compaction")(old_session_id="first", session_id="continued")
+        self.assertTrue(self.allowed("continued", "vision_analyze", image_url=frame))
+        for session in ("three", "second"):
+            self.assertFalse(self.allowed(session, "vision_analyze", image_url=frame))
+
     def test_c_descriptor_may_be_edited_but_not_deleted_moved_or_shadowed(self):
         descriptor = self.custom / "gbdk.json"
         self.assertTrue(self.allowed("three", "write_file", path=str(descriptor)))
@@ -199,9 +232,9 @@ class EngineScope(unittest.TestCase):
 
     def test_repair_launcher_binds_only_the_seeded_copy(self):
         game = make_c_game(self.home.base, "Repair")
-        turn = registered_hook("pre_llm_call")
-        with patch.dict(os.environ, {"HERMRETRO_REPAIR_PROJECT": str(game), "HERMRETRO_BENCH_ENGINE": "hermretro"}):
-            turn(session_id="trial", is_first_turn=True)
+        entry = self.games.upsert(str(game), engine="hermretro")
+        self.games.bind(entry["id"], "trial", "studio")
+        registered_hook("pre_llm_call")(session_id="trial", is_first_turn=True)
         self.assertEqual(scope.current("trial").root, game)
         self.assertEqual(scope.current("trial").engine, "hermretro")
         self.assertTrue(self.allowed("trial", "chromatic_project_select", projectPath=str(game / "gbdk.json")))
@@ -213,7 +246,9 @@ class EngineScope(unittest.TestCase):
             for t in contracts.agent_tools()
             if t["name"] in ("emulator_step", "emulator_replay")
         ]
+        tools.append(PLAYTEST_TOOL)
         shown = catalog.request({"tools": tools}, session_id="two")["request"]["tools"]
+        self.assertEqual(len(shown), 3)
         for tool in shown:
             fields = tool["parameters"]["properties"]
             if "route" in fields:
@@ -222,7 +257,13 @@ class EngineScope(unittest.TestCase):
                 self.assertNotIn("expect", item)
                 self.assertNotIn("until", item)
             else:
-                self.assertEqual(set(fields["expect"]["properties"]), {"frames"})
+                groups = [fields]
+                if "bindings" in fields:
+                    groups.append(fields["bindings"]["items"]["properties"])
+                for group in groups:
+                    checks = group["expect"]["properties"]
+                    self.assertEqual(set(checks), {"frames"})
+                    self.assertEqual(checks["frames"]["enum"], ["match"])
 
     def test_denial_wins_even_after_an_approval(self):
         callback = declare.chain([lambda: {"action": "approve"}, lambda: {"action": "block", "message": "denied"}])

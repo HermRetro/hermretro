@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
+import uuid
 from pathlib import Path
+
+import local_hermes as hermes
+from backend import library
+from backend.system import paths
+from bench.sessions import BenchError
 
 REASONING = "high"
 # The studio profile's working folder when its terminal.cwd names none (backend/setup/profile/studio_profile.py): a studio chat
@@ -12,17 +17,33 @@ REASONING = "high"
 WORKSPACE = "workspace"
 
 
-def command(prompt: Path, profile: str) -> list[str]:
-    return ["hermes", "-p", profile, "chat", "--query-file", str(prompt), "--oneshot", "-Q", "--reasoning", REASONING]
+def command(prompt: Path, profile: str, session: str | None = None) -> list[str]:
+    args = ["hermes", "-p", profile, "chat", "--query-file", str(prompt), "--oneshot", "-Q", "--reasoning", REASONING]
+    if session:
+        args.extend(["--resume", session])
+    return args
 
 
-def environment(engine: str, trial: Path | None) -> dict:
-    """Only the repair subprocess receives the path of the example prepared for it."""
-    env = dict(os.environ, HERMRETRO_BENCH_ENGINE=engine)
-    env.pop("HERMRETRO_REPAIR_PROJECT", None)
-    if trial:
-        env["HERMRETRO_REPAIR_PROJECT"] = str(trial.resolve() / "game")
-    return env
+def repair_session(profile: str, cwd: Path, folder: Path, engine: str) -> str:
+    """Bind the seeded game on the running gateway before the one-shot client submits anything."""
+    try:
+        game = library.Registry(paths.library_dir()).upsert(str(folder / "game"), engine=engine)
+        if not game:
+            raise BenchError("Could not register the seeded repair project.")
+        created = hermes.gateway_rpc(
+            profile,
+            "session.create",
+            {"request_id": uuid.uuid4().hex, "source": "oneshot", "reasoning": REASONING, "cwd": str(cwd)},
+        )
+        stored = created.get("stored_session_id")
+        if not isinstance(stored, str) or not stored:
+            raise BenchError("The gateway did not create a repair session.")
+        bound = hermes.plugin_rpc(profile, "build", {"action": "bind", "game": game["id"], "stored": stored})
+        if bound.get("game") != game["id"] or (bound.get("session") or {}).get("storedId") != stored:
+            raise BenchError("The gateway did not confirm the repair session's game.")
+        return stored
+    except (library.BindingError, hermes.GatewayError) as error:
+        raise BenchError(str(error)) from error
 
 
 def workspace(profile: str, home: Path, checkout: Path | None) -> tuple[Path, str | None]:

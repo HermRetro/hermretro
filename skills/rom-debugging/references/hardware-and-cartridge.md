@@ -35,29 +35,11 @@ Match the exact feature-bearing variant rather than treating every MBC1, MBC3, o
 - Sprite dimensions: 8×8 or 8×16 depending on hardware/engine mode. An 8×16 sprite consumes two tile patterns.
 - OAM capacity: **40 hardware sprites total** and **10 sprites on an individual scanline**. Engine metasprites can require several hardware sprites; count their components, not their actor objects.
 - CGB color: eight background palettes and eight sprite palettes, four entries per palette, with 15-bit RGB colors. Sprite palette entry zero is transparent.
-- Original Game Boy sprite/background palette behavior differs from CGB; verify monochrome legibility when `colorMode` is `mixed`.
+- Original Game Boy sprite/background palette behavior differs from CGB; verify monochrome legibility when supporting both systems.
 - VRAM has two banks on CGB, but availability to a specific native game scene depends on engine allocations, UI, fonts, sprite patterns, background patterns, and selected mode.
 
-`chromatic_graphics_analyze` checks a concrete PNG. Supply its actual asset kind and
-project color mode; evaluate exact fixed-shade unique tile identities,
-applicable flip-aware deduplication, palette violations, and visible-viewport
-budgets. Palette-independent normalized tile similarity is only a heuristic and
-must not collapse genuinely different encoded shade patterns.
-
-`chromatic_graphics_analyze_scene` resolves the selected scene's actual background and
-sprite references, configured palette slots, palette indices truly consumed by
-decoded background tiles, background tile usage, stored sprite metadata totals,
-and bounded static authored OAM estimates. Sprite totals preserve raw `numTiles`
-metadata, not compiled allocations. Their comparison with a nominal 8×16-pair
-range is not normalized for 8×8 or mixed sprite modes. An over-range warning or
-negative estimated remaining capacity does not prove overflow: compiler
-removal/reuse and dynamic reservations require compiled evidence. Check the
-build before reducing art; do not rewrite metadata to conceal the warning.
-
-Project-global palette resource counts are not limited to eight; simultaneous
-background and object palette tables
-are each separately limited to eight. Keep authored OAM estimates distinct from
-genuine runtime OAM returned by `chromatic_emulator_inspect`.
+Use `chromatic_graphics_analyze` for the actual asset kind. Follow the selected engine's
+artwork guide for any additional arguments. Check the result in the running ROM.
 
 Read actual target-side hardware state only through bounded inspection:
 
@@ -97,15 +79,9 @@ Host-side frames per second, PyBoy stepping speed, and video-encoding frame rate
 - Background overflow: check deduplicated 8×8 patterns, flipped duplicates, viewport coverage, font/UI allocation, and CGB mode.
 - Invisible or flickering actor: inspect sprite references, off-screen coordinates, actor metasprite component count, per-scanline OAM load, and palette transparency.
 - Missing saves: compare mapper type, battery/RAM header fields, project settings, and emulator save configuration.
-- Wrong boot target: compare project `colorMode`, cartridge CGB flag, and actual emulator-reported CGB mode.
+- Wrong boot target: compare the intended display mode, cartridge CGB flag, and actual emulator-reported CGB mode.
 - New dialogue disappears: check event ordering, actor interaction script, event conditions, and whether the actually built ROM contains the new resource.
 - Build passes but gameplay remains old: verify artifact path, modification time/content hash, project source path, and emulator restart with the newly built ROM.
-- Successful build reports `DEPRECATED_EVENT`: the named GB Studio event still
-  compiles; replace it with a current event when convenient. It does not hide
-  failures: check the exit status, `diagnostics` and the actual generated cartridge.
-- A dialogue or sprite preview looks correct but gameplay differs: distinguish a
-  static `chromatic_dialogue_preview`, `chromatic_graphics_preview_scene`, or `chromatic_sprite_preview` from
-  a genuine `chromatic_emulator_observe` framebuffer or `chromatic_emulator_step` sample.
 
 ## Primary references
 

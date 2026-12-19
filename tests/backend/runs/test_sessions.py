@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend import runs
-from backend.runs import batches, sessions
+from backend.runs import batches, sessions, store
 from backend.broker import broker as broker_module
 from backend.broker.broker import Denied, Lane
 from backend.hermes import host as hermes_host
@@ -64,6 +64,16 @@ class WhichChats(SessionCase):
         self.assertEqual(scope.current("helper").root, self.game)
         batches.clear_active()
         self.assertIsNone(runs.destination(["resumed"]))
+
+    def test_rotation_keeps_reset_sessions_outside_the_normal_hold_limit(self):
+        batches.clear_active()
+        with store.locked(change=True) as home:
+            sessions = {name: [self.batch, self.folder] for name in ("old", "another")}
+            store.write_json(home, batches.RESET_HELD, {"version": batches.VERSION, "sessions": sessions})
+        with mock.patch.object(batches, "MAX_HELD", 1):
+            library_hooks.follow_rotation(old_session_id="old", session_id="continued")
+        self.assertEqual(set(batches.held()), {"old", "another", "continued"})
+        self.assertEqual(runs.destination(["continued"]), str(self.game))
 
     def test_a_runs_chat_is_known_by_either_id_and_no_other_chat_is(self):
         self.assertEqual(sessions.session_of(["", "bench-chat"]).game, self.game)

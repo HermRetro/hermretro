@@ -1,6 +1,8 @@
 """Access to pictures explicitly delivered to a studio session."""
 
+import hashlib
 import json
+import os
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -13,7 +15,7 @@ _recipient = ContextVar("studio_frame_recipient", default=None)
 # Tool-generated images and emulator frames are scoped to the receiving chat.
 # Retain file identities, never image data or a blanket grant to the cache.
 _images_lock = threading.Lock()
-_generated = {}
+_grants = {}
 
 
 def _identity(path: Path):
@@ -39,11 +41,20 @@ def remember(tool_name=None, result=None, session_id=None, **_kwargs):
         return
 
 
-def _grant(session_id, path, identity):
+def _grant(session_id, path, identity, digest=None):
     with _images_lock:
-        _generated[session_id, path] = identity
-        if len(_generated) > 1024:
-            _generated.pop(next(iter(_generated)))
+        _grants[session_id, path] = (identity, digest)
+        if len(_grants) > 1024:
+            _grants.pop(next(iter(_grants)))
+
+
+def rotate(old_session_id=None, session_id=None, **_kwargs):
+    if not old_session_id or not session_id or old_session_id == session_id:
+        return
+    with _images_lock:
+        for recipient, path in list(_grants):
+            if recipient == old_session_id:
+                _grants[session_id, path] = _grants.pop((recipient, path))
 
 
 @contextmanager
@@ -60,10 +71,26 @@ def frames(records):
         for record in records:
             path = Path(record["path"])
             if identity := _identity(path):
-                _grant(session, path, identity)
+                _grant(session, path, identity, record["sha256"])
 
 
 def generated(session_id: str, path: Path) -> bool:
     with _images_lock:
-        known = _generated.get((session_id, path))
-    return known is not None and known == _identity(path)
+        grant = _grants.get((session_id, path))
+    if not grant:
+        return False
+    known, digest = grant
+    try:
+        current = _identity(path)
+        if digest is None:
+            return current == known
+        # Cache hits refresh mtime for eviction. Verify the published frame instead.
+        if not current or current[:3] != known[:3]:
+            return False
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (info.st_dev, info.st_ino, info.st_size) != known[:3] or info.st_nlink != 1:
+                return False
+            return hashlib.file_digest(stream, "sha256").hexdigest() == digest
+    except (OSError, RuntimeError):
+        return False

@@ -44,9 +44,9 @@ class RepairTest(unittest.TestCase):
         (prompt,) = repair.prepare(self.run, "hermretro")
         self.assertEqual(prompt.name, "repair-hermretro.txt")
         self.assertTrue((self.game / "gbdk.json").is_file())
-        env = bench_chat.environment("hermretro", self.run)
-        self.assertEqual(env["HERMRETRO_REPAIR_PROJECT"], str(self.game.resolve()))
-        self.assertNotIn("HERMRETRO_REPAIR_PROJECT", bench_chat.environment("hermretro", None))
+        with mock.patch.object(bench.hermes, "gateway_rpc", return_value={}), self.assertRaises(bench.BenchError):
+            bench_chat.repair_session("hermretro", self.base, self.run, "hermretro")
+        self.assertEqual(bench_chat.command(prompt, "hermretro", "saved")[-2:], ["--resume", "saved"])
 
     def test_only_the_north_facing_frame_loses_its_tiles(self):
         sprite = Path("assets/sprites/workshop_player.png.gbsres")
@@ -58,6 +58,18 @@ class RepairTest(unittest.TestCase):
         self.assertTrue(north["tiles"])
         north["tiles"] = []
         self.assertEqual(json.loads((self.game / sprite).read_text()), before)
+
+    def gateway(self, profile, method, params):
+        self.assertEqual(profile, "hermretro")
+        if method == "session.create":
+            self.assertEqual(params["source"], "oneshot")
+            return {"stored_session_id": "one"}
+        self.assertEqual(method, "plugin.hermretro.build")
+        self.assertEqual(params["action"], "bind")
+        registry = bench_chat.library.Registry(repair.paths.library_dir())
+        game = registry.bind(params["game"], params["stored"], "studio")
+        self.assertEqual(game["engine"], "gbdk")
+        return {"game": game["id"], "session": game["session"]}
 
     def test_cli_sends_one_prompt_for_the_switched_kind_outside_the_normal_run_history(self):
         home = self.base / "hermes"
@@ -71,6 +83,7 @@ class RepairTest(unittest.TestCase):
             mock.patch.object(bench, "prepare_studio", return_value="gbdk"),
             mock.patch.object(cli.shutil, "which", return_value="available"),
             mock.patch.object(bench_chat, "workspace", return_value=(home, None)),
+            mock.patch.object(bench.hermes, "gateway_rpc", side_effect=self.gateway),
             mock.patch.object(
                 bench_chat, "command", return_value=[sys.executable, "-c", "print('session_id: one')"]
             ) as chat,
@@ -82,7 +95,7 @@ class RepairTest(unittest.TestCase):
         self.assertFalse(runs.exists())
         (trial,) = (self.base / "bench-repair").iterdir()
         prompt = trial / "repair-gbdk.txt"
-        chat.assert_called_once_with(prompt, "hermretro")
+        chat.assert_called_once_with(prompt, "hermretro", "one")
         score.assert_called_once_with(trial)
         record = bench.run_record(trial)
         self.assertEqual(record["kind"], "gbdk")

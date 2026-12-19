@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import os
-from pathlib import Path
 
 from ... import runs
-from ...system import engines
 from ...hermes import host, workflow
 from .. import access, bindings, workspace
 from ...build import plan_stages
@@ -83,18 +80,7 @@ def make_chat_context(ctx):
             if runs.session_of([session_id]) is not None:
                 return None
             registry, profile = host.registry(), host.profile_identity()
-            trial = os.environ.get("HERMRETRO_BENCH_ENGINE")
-            if trial in engines.FORMATS and (seed := os.environ.get("HERMRETRO_REPAIR_PROJECT")):
-                # Only the local benchmark launcher names an existing game. Never use model arguments here.
-                root = Path(seed)
-                if not access.compatible(root, trial):
-                    return {"context": "[hermretro] Invalid repair project. Stop authoring."}
-                if registry.binding_for(profile, [session_id])[0] is None:
-                    registry.upsert(seed, engine=trial, claim=(profile, session_id, (), False))
-                return None
-            made_in = registry.chat_kind(
-                profile, session_id, lambda: trial if trial in engines.FORMATS else bindings.kind(ctx)
-            )
+            made_in = registry.chat_kind(profile, session_id, lambda: bindings.kind(ctx))
         except Exception:
             return None
         if made_in is None:  # Already bound. build_context owns this turn.

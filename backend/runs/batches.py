@@ -523,7 +523,7 @@ def active() -> dict | None:
 def follow_session(previous: str, current: str) -> bool:
     """Add a compaction alias under the run lock without ever reopening a finished batch."""
     with store.locked(change=True) as home:
-        for name in (ACTIVE, HELD):
+        for name in (ACTIVE, HELD, RESET_HELD):
             body = store.read_json(home, name)
             sessions = body.get("sessions") if isinstance(body, dict) else None
             if not isinstance(sessions, dict) or previous not in sessions:

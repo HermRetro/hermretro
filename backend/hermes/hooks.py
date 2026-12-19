@@ -11,5 +11,6 @@ HOOKS = (
     ("subagent_start", chat_state.child_started, False),
     ("subagent_stop", host.on_subagent_stop, False),
     ("subagent_stop", chat_state.child_stopped, False),
+    ("post_compaction", image_access.rotate, False),
     ("post_compaction", chat_state.compacted, False),
 )

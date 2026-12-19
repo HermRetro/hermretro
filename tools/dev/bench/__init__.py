@@ -202,11 +202,11 @@ def run(
     stopped = signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     try:
         for prompt in prompts:
+            session = bench_chat.repair_session(profile, cwd, folder, kind) if repairing else None
             log = folder / f"{prompt.stem}.log"
             with log.open("wb") as out:
                 child = subprocess.Popen(
-                    bench_chat.command(prompt, profile),
-                    env=bench_chat.environment(kind, folder if repairing else None),
+                    bench_chat.command(prompt, profile, session),
                     cwd=cwd,
                     stdin=subprocess.DEVNULL,
                     stdout=out,
@@ -220,7 +220,7 @@ def run(
                 "started": time.time(),
                 "exit": None,
                 "ended": None,
-                "session": None,
+                "session": session,
             }
             write_record(folder, record)
         print(f"running {len(children)} games on {checkout or 'an installed copy'}: {folder}", flush=True)
@@ -230,7 +230,11 @@ def run(
             child.wait()
             with lock:
                 game = record["games"][name]
-                game.update(exit=child.returncode, ended=time.time(), session=logged_session(folder / game["log"]))
+                game.update(
+                    exit=child.returncode,
+                    ended=time.time(),
+                    session=game["session"] or logged_session(folder / game["log"]),
+                )
                 write_record(folder, record)
                 print(f"{name}: exited {child.returncode}, session {game['session'] or 'not printed'}", flush=True)
 

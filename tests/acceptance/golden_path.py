@@ -52,11 +52,11 @@ def check_golden_path(suite):
     root = suite.work / "games" / "golden"
     root.parent.mkdir(exist_ok=True)
     with studio_chat(suite, CHAT) as studio:
-        studio.first_turn("gbstudio")
         exercise_game(suite, studio, root)
 
 
 def exercise_game(suite, studio, root):
+    studio.first_turn("gbstudio")
     try:
         create(suite, studio, root)
         sprite = import_art(suite, studio, root)

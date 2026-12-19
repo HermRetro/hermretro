@@ -491,6 +491,8 @@ exercises startup separately.
 ### Controlled repair trial
 
 `python tools/dev bench repair` starts **one real model chat** on a fresh copy of a small prototype.
+It registers the copy with its chosen engine, creates a gateway session, and calls Build to bind the two
+before submitting the prompt with `--resume`. A failed binding stops the trial before a model call.
 It uses the same checkout, studio profile, gateway checks, Engine setting and picture lock as
 `bench run` below. Selecting the copy registers it in that profile's library. The lock pauses image
 generation for other studio chats during the trial. Use a separate development home and gateway for
@@ -536,7 +538,8 @@ live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch 
 starting the benchmark. Like any studio chat without a game, each chat keeps the engine selected on its first turn.
 It receives the corresponding creation and authoring rules, and the broker refuses the other engine
 (`make_chat_context`, `backend/library/gateway/hooks.py`). At startup, `run` reads the gateway's `status` and
-records the engine as `kind` in `run.json`.
+records both `engine` (the workflow) and `kind` (the project format) in `run.json`. HermRetro and From Scratch
+share `kind: gbdk` and use `engine: hermretro` and `engine: gbdk` respectively.
 Each chat starts in the profile's own working folder (its `terminal.cwd`), as a studio chat does: started in a
 checkout, Hermes would read the checkout's contributor guide and git state into its system prompt. When that is not
 set, not a folder or in a checkout of hermretro (any worktree of it), the chats start in `<profile home>/workspace` and `run` says why.

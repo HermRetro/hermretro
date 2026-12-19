@@ -78,7 +78,7 @@ def _schema(name, schema, engine):
                 checks.pop("scene", None)
                 checks.pop("variables", None)
                 if "frames" in checks:
-                    checks["frames"]["description"] = "Compare recorded frames."
+                    checks["frames"].update(enum=["match"], description="Match the recorded frames.")
     return result
 
 
