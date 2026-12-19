@@ -5,7 +5,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from backend.hermes import catalog, declare, host, image_generation, scope
+from backend.hermes import catalog, contracts, declare, host, image_access, scope, results
 from backend.library.gateway import hooks
 from backend.runs import kinds
 from backend.system import engines
@@ -131,7 +131,7 @@ class EngineScope(unittest.TestCase):
         path.parent.mkdir(parents=True)
         path.write_bytes(b"picture")
         with patch.object(host, "profile_home", return_value=self.home.base):
-            image_generation.remember(tool_name="image_generate", session_id="two", result={"image": str(path)})
+            image_access.remember(tool_name="image_generate", session_id="two", result={"image": str(path)})
         self.assertTrue(self.allowed("two", "chromatic_graphics_reduce", sourcePath=str(path)))
         self.assertFalse(self.allowed("three", "chromatic_graphics_reduce", sourcePath=str(path)))
         self.assertFalse(self.allowed("three", "image_generate", reference_image_urls=[str(path)]))
@@ -149,6 +149,80 @@ class EngineScope(unittest.TestCase):
             self.assertEqual(exposed["properties"]["template"]["enum"], [expected])
             self.assertIn("template", exposed["required"])
         self.assertEqual(template["enum"], ["starter", "c"])
+
+    def test_cover_review_and_recording_paths_are_owned_by_the_chat(self):
+        cover = self.custom / "cover.png"
+        cover.write_bytes(b"picture")
+        for chat in ("three", "two"):
+            allowed = chat == "three"
+            self.assertEqual(self.allowed(chat, "chromatic_game_info", cover=cover.as_uri()), allowed)
+            self.assertEqual(
+                self.allowed(chat, "chromatic_plan_review", options=[{"image": f"MEDIA:{cover}"}]), allowed
+            )
+        folder = self.custom / "artifacts" / "record"
+        folder.mkdir(parents=True)
+        self.assertTrue(self.allowed("three", "chromatic_emulator_replay", recordingPath=str(folder)))
+        self.assertFalse(self.allowed("two", "chromatic_emulator_replay", recordingPath=str(folder)))
+        self.assertFalse(self.allowed("three", "chromatic_emulator_replay", recordingPath=str(cover)))
+
+    def test_delivered_frames_are_visible_only_to_the_recipient_even_when_generation_is_off(self):
+        with image_access.delivering("two"):
+            frame = results.save_images(
+                {"content": [{"type": "image", "data": "YWJj", "mimeType": "image/png"}]}, self.home.base / "frames"
+            )[0]["path"]
+        hook = registered_hook(
+            "pre_tool_call", type("Settings", (), {"get_config": lambda _self, _key, _default: False})()
+        )
+        self.assertIsNone(hook(tool_name="vision_analyze", session_id="two", args={"image_url": frame}))
+        self.assertFalse(self.allowed("three", "vision_analyze", image_url=frame))
+        self.assertFalse(self.allowed("two", "read_file", path=frame))
+
+    def test_c_descriptor_may_be_edited_but_not_deleted_moved_or_shadowed(self):
+        descriptor = self.custom / "gbdk.json"
+        self.assertTrue(self.allowed("three", "write_file", path=str(descriptor)))
+        self.assertFalse(self.allowed("three", "write_file", path=str(self.custom / "GBDK.json")))
+        for action in (f"Delete File: {descriptor}", f"Move File: {descriptor} -> {self.custom}/old"):
+            refusal = hooks.guard_patch(
+                tool_name="patch", session_id="three", args={"patch": f"*** Begin Patch\n*** {action}\n*** End Patch"}
+            )
+            self.assertEqual(refusal["action"], "block")
+
+    def test_rotated_children_share_one_lifetime_and_preserve_siblings(self):
+        host.on_subagent_start(child_session_id="worker", parent_session_id="three")
+        host.on_subagent_start(child_session_id="other", parent_session_id="three")
+        self.addCleanup(host.on_subagent_stop, "other")
+        hooks.follow_rotation(old_session_id="worker", session_id="new-worker")
+        host.on_subagent_stop("new-worker")
+        self.assertFalse(host.is_child("worker"))
+        self.assertFalse(host.is_child("new-worker"))
+        self.assertTrue(host.is_child("other"))
+
+    def test_repair_launcher_binds_only_the_seeded_copy(self):
+        game = make_c_game(self.home.base, "Repair")
+        turn = registered_hook("pre_llm_call")
+        with patch.dict(os.environ, {"HERMRETRO_REPAIR_PROJECT": str(game), "HERMRETRO_BENCH_ENGINE": "hermretro"}):
+            turn(session_id="trial", is_first_turn=True)
+        self.assertEqual(scope.current("trial").root, game)
+        self.assertEqual(scope.current("trial").engine, "hermretro")
+        self.assertTrue(self.allowed("trial", "chromatic_project_select", projectPath=str(game / "gbdk.json")))
+        self.assertFalse(self.allowed("trial", "chromatic_project_select", projectPath=str(self.custom)))
+
+    def test_c_schemas_remove_scene_and_variable_assertions(self):
+        tools = [
+            contracts.hermes_schema(t)
+            for t in contracts.agent_tools()
+            if t["name"] in ("emulator_step", "emulator_replay")
+        ]
+        shown = catalog.request({"tools": tools}, session_id="two")["request"]["tools"]
+        for tool in shown:
+            fields = tool["parameters"]["properties"]
+            if "route" in fields:
+                item = fields["route"]["items"]["properties"]
+                self.assertIn("inputs", item)
+                self.assertNotIn("expect", item)
+                self.assertNotIn("until", item)
+            else:
+                self.assertEqual(set(fields["expect"]["properties"]), {"frames"})
 
     def test_denial_wins_even_after_an_approval(self):
         callback = declare.chain([lambda: {"action": "approve"}, lambda: {"action": "block", "message": "denied"}])

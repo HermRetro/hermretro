@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
+from . import image_access
 from ..system.locks import file_lock
 from ..toolchain import recorder
 
@@ -97,6 +98,7 @@ def save_images(result: dict, directory: Path) -> list[dict]:
                 protected=frozenset(record["path"] for record in records),
             )
             os.write(marker, b"1")
+        image_access.frames(records)
         return records
 
 

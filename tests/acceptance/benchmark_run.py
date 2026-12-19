@@ -132,7 +132,7 @@ def made_and_built(suite, runtime: Path, text: str, game: Path) -> None:
         "template c and the C skill, GB Studio's creator is refused, the C template makes its game in the run's "
         "folder, and the broker selects that game for the chat by its gbdk.json and builds its one ROM",
         named
-        and "hermretro:c-game-development" in text
+        and "hermretro:from-scratch" in text
         and "chromatic_project_create_blank" not in text
         and other == "MADE_IN_C"
         and not (created.get("result") or {}).get("isError")

@@ -53,20 +53,11 @@ Change the painting (the result's `source.path`), and reduce it again to a new `
 
 ## 4. Bring it into the game
 
-- **C background.** Keep the painting and reduced source together in a folder such as `art/backgrounds/`
-  or `art/title/`. Copy only the checked, reduced PNG into `assets/backgrounds/`, analyze with
-  `kind:"background"` and no `colorMode` and use
-  `chromatic_graphics_to_c` as in [C art](../../c-game-development/references/art.md).
-- **GB Studio background.** `chromatic_asset_import` with `kind: "background"`, `assetPath:
-  "assets/backgrounds/title.png"`, `sourcePath` the reduced PNG and `background.autoColor: true`, then
-  `chromatic_scene_update` with its `backgroundId`. Its analysis must report no
-  violations. Seven palettes (the default) leave the scene's eighth to its text; ask for `palettes: 8` only for a
-  scene that shows none, such as a [`LOGO` scene](../../game-development/references/project-authoring.md).
+For backgrounds, use the active authoring guide to bring the reduced PNG into the game.
 - **The cover:** a picture reduced to 160 × 144 is opaque with up to 32 colours, as a cover must be; a cover also
   needs at least 3 colours, which only a nearly blank picture lacks. Give it a picture of its own, not the title
   screen's file. A cover has no tile rule: when the title is missing from it,
   letter it on with a script in colours the picture already has. Pass the PNG to `chromatic_game_info` as `cover`.
   For several covers to choose from, generate one picture and make the others from it (another crop, other
   lettering) or natively: never a generation for each.
-- For a GB Studio background, preview with `chromatic_graphics_preview_scene` (`colorCorrection: "chromatic"`).
-  For either engine build and inspect the running game. Review covers separately on the card.
+- Build and inspect the running game. Review covers separately on the card.

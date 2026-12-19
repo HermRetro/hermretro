@@ -11,7 +11,7 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
   player/captures/skins RPCs live in `backend/player/rpcs.py`); and, the studio profile only, `game_delete`
   (`gateway/delete_rpcs.py`). What the studio-only RPCs of the Games page share (the profile check, the params, a job
   under a request id) is `gateway/studio_rpcs.py`, the jobs themselves `gateway/jobs.py`.
-- Tools (`gateway/tools.py`): `chromatic_present_game`, `chromatic_game_info`.
+- Tools (`gateway/tools.py`): `chromatic_present_game`, `chromatic_game_info`, `chromatic_project_script`.
 - Hooks (`gateway/hooks.py`): `pre_llm_call` — `make_chat_context` tells a studio chat with no game the kind of game it
   makes (the creator and rules for either kind). `game_context` builds the Build conversation's context, which
   contributions declares with its guidance for a downloaded game's source (`backend/contributions/hooks.py`): it tells a

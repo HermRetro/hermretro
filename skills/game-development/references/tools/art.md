@@ -1,9 +1,19 @@
 # Check PNGs, import assets and preview scenes
 
 Draw the PNG first. Use the [source colours](../../../pixel-art/references/hardware-and-imports.md#native-source-images)
-for a background or sprite. See [reduction and conversion](conversion.md) for finished pictures and
-[C art](../../../c-game-development/references/art.md) for runtime tiles and drawing.
+for a background or sprite. See [colour reduction](conversion.md) for finished pictures.
 GB Studio also has cards for [asset metadata](assets.md), [sprites](sprites.md) and [palettes](palettes.md).
+
+- **GB Studio**. Pass the actual `colorMode`. Import a checked PNG with `chromatic_asset_import` using
+  project-relative `sourcePath` and `assetPath`. A rejected analysis can still leave a written asset.
+  Use `replace:true` only for a compatible same-size redraw. Check sprite palette entries 0, 1 and 3,
+  metadata and existing frame tiles. Use `chromatic_sprite_preview` or `chromatic_graphics_preview_scene` before building.
+
+- **GB Studio background.** `chromatic_asset_import` with `kind: "background"`, `assetPath:
+  "assets/backgrounds/title.png"`, `sourcePath` the reduced PNG and `background.autoColor: true`, then
+  `chromatic_scene_update` with its `backgroundId`. Its analysis must report no
+  violations. Seven palettes (the default) leave the scene's eighth to its text; ask for `palettes: 8` only for a
+  scene that shows none, such as a [`LOGO` scene](../project-authoring.md).
 
 ## `chromatic_graphics_analyze`
 

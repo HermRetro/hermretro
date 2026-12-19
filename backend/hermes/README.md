@@ -12,7 +12,7 @@ presentation and report. Successful builds return evidence and player state. Fai
 
 ## Engine isolation
 
-`system/engines.py` lists each engine's tools, arguments and authoring guide. The current game, pending chat
+[The engine policy](../system/engines.py) lists each engine's tools, arguments and authoring guide. The current game, pending chat
 or benchmark owns the selection. A delegated session follows its parent through compaction. `catalog.py` filters
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
 approval and again at plugin dispatch. The broker checks the saved engine for studio calls.

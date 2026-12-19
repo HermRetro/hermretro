@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from ... import runs
+from ...system import engines
 from ...hermes import host, workflow
 from .. import access, bindings, workspace
 from ...build import plan_stages
@@ -35,7 +39,7 @@ def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None
         if (
             scope.root
             and named
-            and all(workspace.allowed(scope.root, scope.engine, path, write=True) for path, _ in named)
+            and all(workspace.allowed(scope.root, scope.engine, path, write=True, entry=entry) for path, entry in named)
         ):
             return None
     except Exception:
@@ -78,7 +82,19 @@ def make_chat_context(ctx):
         try:
             if runs.session_of([session_id]) is not None:
                 return None
-            made_in = host.registry().chat_kind(host.profile_identity(), session_id, lambda: bindings.kind(ctx))
+            registry, profile = host.registry(), host.profile_identity()
+            trial = os.environ.get("HERMRETRO_BENCH_ENGINE")
+            if trial in engines.FORMATS and (seed := os.environ.get("HERMRETRO_REPAIR_PROJECT")):
+                # Only the local benchmark launcher names an existing game. Never use model arguments here.
+                root = Path(seed)
+                if not access.compatible(root, trial):
+                    return {"context": "[hermretro] Invalid repair project. Stop authoring."}
+                if registry.binding_for(profile, [session_id])[0] is None:
+                    registry.upsert(seed, engine=trial, claim=(profile, session_id, (), False))
+                return None
+            made_in = registry.chat_kind(
+                profile, session_id, lambda: trial if trial in engines.FORMATS else bindings.kind(ctx)
+            )
         except Exception:
             return None
         if made_in is None:  # Already bound. build_context owns this turn.
@@ -96,6 +112,9 @@ def follow_rotation(session_id=None, old_session_id=None, **_kwargs):
     under the new id too, before that session's first turn, whose hooks know only that id."""
     try:
         if session_id and host.rotate_child(old_session_id, session_id):
+            return None
+        if session_id and old_session_id and runs.session_of([old_session_id]):
+            runs.batches.follow_session(old_session_id, session_id)
             return None
         host.registry().note_alias(host.profile_identity(), str(old_session_id or ""), str(session_id or ""))
     except Exception:

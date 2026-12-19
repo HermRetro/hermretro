@@ -13,6 +13,7 @@ import os
 import secrets
 import threading
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import build, game, library, runs
@@ -36,9 +37,16 @@ _APPROVAL_TOOLS = {"chromatic_flash", "chromatic_play", "chromatic_setup", "chro
 _CAPTURE_APPROVAL_ACTIONS = {"connect", "start_recording"}
 FRAMES_DIR = "frames"
 
+
 # Runtime session ids of delegated subagents alive in this process. The subagent_start hook and
 # the child's tool calls run in the same process, so this is host-observed, not model-supplied.
-_child_sessions: dict[str, str] = {}
+@dataclass
+class _Delegation:
+    parent: str
+    aliases: set[str] = field(default_factory=set)
+
+
+_child_sessions: dict[str, _Delegation] = {}
 _child_lock = threading.Lock()
 
 
@@ -74,28 +82,34 @@ def is_child(session_id: str) -> bool:
 
 def parent_session(session_id: str) -> str:
     with _child_lock:
-        return _child_sessions.get(session_id, session_id)
+        return _child_sessions[session_id].parent if session_id in _child_sessions else session_id
 
 
 def on_subagent_start(child_session_id=None, parent_session_id=None, **_kwargs):
     if child_session_id:
         parent = str(parent_session_id or "")
         with _child_lock:
-            _child_sessions[str(child_session_id)] = _child_sessions.get(parent, parent)
+            root = _child_sessions[parent].parent if parent in _child_sessions else parent
+            _child_sessions[str(child_session_id)] = _Delegation(root, {str(child_session_id)})
 
 
 def rotate_child(old_session_id, session_id) -> bool:
     with _child_lock:
         if old_session_id not in _child_sessions:
             return False
-        _child_sessions[session_id] = _child_sessions[old_session_id]
+        delegation = _child_sessions[old_session_id]
+        delegation.aliases.add(session_id)
+        _child_sessions[session_id] = delegation
         return True
 
 
 def on_subagent_stop(child_session_id=None, **_kwargs):
     if child_session_id:
         with _child_lock:
-            _child_sessions.pop(str(child_session_id), None)
+            if delegation := _child_sessions.get(str(child_session_id)):
+                for alias in delegation.aliases:
+                    if _child_sessions.get(alias) is delegation:
+                        del _child_sessions[alias]
 
 
 def _deliver(response: dict, name: str, context: str | None = None, extra: dict | None = None):

@@ -69,7 +69,7 @@ CAPABILITIES = (
 )
 ENDED = "ended normally"
 KIND = "game kind"
-MADE_IN = {"gbdk": "C", "gbstudio": "GB Studio"}
+MADE_IN = {"gbdk": "C", "gbstudio": "GB Studio", "hermretro": "HermRetro"}
 NORMAL = "yes"
 MISSING = {"no session", "no such session"}
 
@@ -193,7 +193,7 @@ def yes(holds: bool) -> str:
 def named(folder: Path) -> str:
     """A run recorded before runs named their kind made GB Studio games."""
     record = bench.run_record(folder)
-    commit, kind = record.get("commit"), made_in("gbdk" if record.get("kind") == "gbdk" else "gbstudio")
+    commit, kind = record.get("commit"), made_in(record.get("engine", record.get("kind", "gbstudio")))
     return f"{folder.name} ({commit[:7]}) · {kind}" if commit else f"{folder.name} · {kind}"
 
 

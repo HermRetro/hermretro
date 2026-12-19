@@ -33,9 +33,8 @@ BRIEF = {
 def bridge(tool, args, session=CHAT, *, restricted=False):
     from tools.calls import handle_function_call
 
-    return json.loads(
-        handle_function_call(tool, args, session_id=session, enabled_toolsets=["file" if restricted else "chromatic"])
-    )
+    toolsets = None if tool == "skill_view" else ["file" if restricted else "chromatic"]
+    return json.loads(handle_function_call(tool, args, session_id=session, enabled_toolsets=toolsets))
 
 
 def submit(session=CHAT, *, restricted=False):
@@ -43,15 +42,20 @@ def submit(session=CHAT, *, restricted=False):
     return bridge("tool_call", {"calls": [call]}, session, restricted=restricted)
 
 
-def build(action, **params):
+def rpc(name, **params):
     from hermes_cli.plugin_rpc import plugin_rpc_handler
 
-    return plugin_rpc_handler("plugin.hermretro.build")({"action": action, **params}, session_id=None)
+    return plugin_rpc_handler(f"plugin.hermretro.{name}")(params, session_id=None)
+
+
+def build(action, **params):
+    return rpc("build", action=action, **params)
 
 
 class Discovery(unittest.TestCase):
     def catalog(self):
         import hermes_yaml
+        from hermes_cli.middleware import apply_llm_request_middleware
         from tools.schemas import get_tool_definitions
 
         expected = set(hermes_yaml.safe_load((ROOT / "plugin.yaml").read_text())["provides_tools"])
@@ -59,15 +63,53 @@ class Discovery(unittest.TestCase):
         raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
         names = {tool["function"]["name"] for tool in raw}
         self.assertEqual({name for name in names if name.startswith("chromatic_")}, expected)
-        for name in sorted(expected):
-            self.exact(name)
-        print(f"ok: searched and described {len(expected)} studio tools", flush=True)
+        visible = set()
+        for session, guide in (
+            (CHAT, "game-development"),
+            ("gbdk", "from-scratch"),
+            ("hermretro", "c-game-development"),
+        ):
+            payload = apply_llm_request_middleware({"tools": raw}, session_id=session).payload
+            offered = {tool["function"]["name"] for tool in payload["tools"]}
+            self.assertEqual("chromatic_graphics_to_c" in offered, session != CHAT)
+            self.assertEqual("chromatic_scene_create" in offered, session == CHAT)
+            self.assertNotIn("chromatic_project_discover", offered)
+            for name in sorted(offered - visible):
+                self.exact(name, session)
+            visible.update(offered)
+            for name in ("chromatic_graphics_to_c", "chromatic_scene_create"):
+                self.assertEqual(
+                    name in self.lookup("tool_search", {"queries": [name]}, session)["tools"], name in offered
+                )
+                self.assertEqual(
+                    name in self.lookup("tool_describe", {"names": [name]}, session)["tools"], name in offered
+                )
+            self.check_guides(session, guide)
+        self.assertEqual(visible, expected - {"chromatic_project_discover"})
+        print(f"ok: searched and described {len(visible)} visible studio tools across three engines", flush=True)
 
-    def exact(self, name):
-        found = bridge("tool_search", {"queries": [name]})
+    def check_guides(self, session, guide):
+        for name in ("game-development", "from-scratch", "c-game-development"):
+            args = {"name": f"hermretro:{name}"}
+            if name == "c-game-development":
+                args["file_path"] = "templates/pieces/body.c"
+            reply = bridge("skill_view", args, session)
+            self.assertEqual("error" not in reply, guide == name, (name, session, reply.get("error")))
+
+    def lookup(self, tool, args, session):
+        # The raw bridge is below the agent's discovery middleware. Exercise the same outer call as a turn.
+        from hermes_cli.middleware import run_tool_execution_middleware
+
+        def dispatch(arguments):
+            return json.dumps(bridge(tool, arguments, session))
+
+        return json.loads(run_tool_execution_middleware(tool, args, dispatch, session_id=session))
+
+    def exact(self, name, session=CHAT):
+        found = self.lookup("tool_search", {"queries": [name]}, session)
         self.assertIn(name, found["tools"], found)
         self.assertEqual(found["results"][0]["matches"][:1], [name], found)
-        described = bridge("tool_describe", {"names": [name]})
+        described = self.lookup("tool_describe", {"names": [name]}, session)
         self.assertIn("parameters", described["tools"][name])
 
     def concurrent(self):
@@ -142,6 +184,11 @@ class Discovery(unittest.TestCase):
             self.assertTrue(build("prepare")["ok"])
             db.sessions.create(NewSession(session_id=CHAT, source="cli"))
             self.assertTrue(build("start", stored=CHAT, plan=True)["ok"])
+            for engine in ("gbdk", "hermretro", "gbstudio"):
+                answer = rpc("plugin_setting", key="new_game_engine", value=engine)
+                self.assertTrue(answer["ok"], answer)
+                if engine != "gbstudio":
+                    self.assertTrue(build("start", stored=engine, plan=False)["ok"])
             self.catalog()
             self.concurrent()
             self.reload()

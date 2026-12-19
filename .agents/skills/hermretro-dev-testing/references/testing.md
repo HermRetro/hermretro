@@ -491,7 +491,7 @@ exercises startup separately.
 ### Controlled repair trial
 
 `python tools/dev bench repair` starts **one real model chat** on a fresh copy of a small prototype.
-It uses the same checkout, studio profile, gateway checks, Game development setting and picture lock as
+It uses the same checkout, studio profile, gateway checks, Engine setting and picture lock as
 `bench run` below. Selecting the copy registers it in that profile's library. The lock pauses image
 generation for other studio chats during the trial. Use a separate development home and gateway for
 isolation. The trial keeps its prompt, game and chat log in `notes/bench-repair/<time>/`. It never runs
@@ -532,7 +532,7 @@ after `python tools/dev setup`. This uses no account.
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
 each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
 chat --query-file <prompt> --oneshot -Q --reasoning high`), on the checkout that profile loads (`python tools/dev
-live`). Each prompt goes as written. Choose Standard or Full Custom under Settings → Labs → Game development before
+live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch under Settings → Labs → Engine before
 starting the benchmark. Like any studio chat without a game, each chat keeps the engine selected on its first turn.
 It receives the corresponding creation and authoring rules, and the broker refuses the other engine
 (`make_chat_context`, `backend/library/gateway/hooks.py`). At startup, `run` reads the gateway's `status` and

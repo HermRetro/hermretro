@@ -1,7 +1,7 @@
 """How a backend feature declares what it adds to Hermes, in its own rpcs.py (*_rpcs.py), tools.py, hooks.py and prompt.py.
 
 Several features may hook the same Hermes hook: it is registered once, at its first declaration's place, and calls
-every callback in feature order (``chain``), answering the first result that is not None.
+callbacks in feature order (``chain``). A veto wins, otherwise the first non-None result is used.
 """
 
 from __future__ import annotations

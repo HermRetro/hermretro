@@ -67,7 +67,7 @@ def creators(context: str) -> str:
 
 
 def refusal(studio, tool: str, arguments: dict) -> str | None:
-    """The code the broker refused a creator with, or None when it ran."""
+    """The code the studio refused a creator with, or None when it ran."""
     try:
         studio.engine(tool, arguments)
     except ToolFailure as failure:
@@ -97,11 +97,11 @@ def make_in_c(check, studio):
     later = turn(studio, "Approved, build it.")
     check(
         template == "c"
-        and skills == ["hermretro:rom-debugging", "hermretro:game-delivery", "hermretro:c-game-development"]
+        and skills == ["hermretro:rom-debugging", "hermretro:game-delivery", "hermretro:from-scratch"]
         and all(skill_exists(skill) for skill in skills)
         and "GB Studio" not in context
         and "chromatic_project_create_blank" not in context
-        and refused == "MADE_IN_C"
+        and refused == "blocked"
         and not made.get("isError")
         and bool(root)
         and game_kind(Path(root)) == "gbdk"
@@ -160,7 +160,7 @@ def make_in_gb_studio(check, studio):
         named == "chromatic_project_create or chromatic_project_create_blank"
         and "custom C scene" in context
         and not any(word in context for word in ("gbdk", 'template "c"', "c-game-development", "graphics_to_c"))
-        and refused == "CUSTOM_GAMES_OFF"
+        and refused == "blocked"
         and not made.get("isError")
         and bool(root)
         and game_kind(Path(root)) == "gbstudio"

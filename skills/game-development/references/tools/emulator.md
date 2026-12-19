@@ -94,8 +94,7 @@ advancing.
   RAM bank other than 1 selected (`SVBK`, `0xFF70`): GBDK places it in bank 1, so read it on a frame where the game
   has bank 1 selected.
 - **Example:** `chromatic_emulator_inspect {"view": "oam", "visibleOnly": true, "includeScanlineSummary": true}`
-- **More:** [memory and live state](../emulator-playtesting.md#memory-and-live-state),
-  [playing a game written in C](../../../c-game-development/references/playing-and-faults.md).
+- **More:** [memory and live state](../emulator-playtesting.md#memory-and-live-state).
 
 ## `chromatic_emulator_audio`
 

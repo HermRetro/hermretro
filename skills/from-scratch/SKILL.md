@@ -28,3 +28,5 @@ Play `build/game.gbc` from power-on with `chromatic_emulator_run`, then use `chr
 Inspect a global in work RAM by name, for example
 `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`.
 Use frame evidence for recorded checks. Verify a full run including failure and restart.
+
+For runtime artwork read [C graphics](../pixel-art/references/c-graphics.md) with hermretro:pixel-art.

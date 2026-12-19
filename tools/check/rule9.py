@@ -40,6 +40,8 @@ INTEGRATION = {
     "tests/integration/hermes/desktop_agent.py": ("hermes_cli.plugins_cmd_install.dashboard_install_plugin",),
     "tests/integration/hermes/discovery_check.py": (
         "tools.calls.handle_function_call",
+        "hermes_cli.middleware.apply_llm_request_middleware",
+        "hermes_cli.middleware.run_tool_execution_middleware",
         "hermes_cli.plugin_rpc.plugin_rpc_handler",
         "hermes_yaml",
         "tools.schemas.get_tool_definitions",

@@ -16,7 +16,7 @@ _UNSUPPORTED = unsupported_reason()
 
 if not _UNSUPPORTED:
     # backend.hermes first: importing it tells backend.system how to ask Hermes for its home.
-    from .backend.hermes import catalog, contracts, declare, prompt, scope
+    from .backend.hermes import catalog, contracts, declare, image_access, prompt, scope
     from .backend.features import FEATURES
     from .backend.system import profiles
 
@@ -73,7 +73,8 @@ def _register_tool(ctx, tool):
         )
         if refusal:
             return json.dumps({"error": refusal["message"], "code": "ENGINE_MISMATCH", "dispatched": False})
-        return handler(*args, **kwargs)
+        with image_access.delivering(kwargs.get("session_id")):
+            return handler(*args, **kwargs)
 
     registration = ctx.register_tool(
         name=tool.name,

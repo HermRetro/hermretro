@@ -13,7 +13,8 @@ from backend.broker import broker as broker_module
 from backend.broker.broker import Denied, Lane
 from backend.hermes import host as hermes_host
 from backend.hermes import api as hermes_api
-from backend.hermes import finite_chat
+from backend.hermes import finite_chat, scope
+from backend.library.gateway import hooks as library_hooks
 from backend.hermes import tool_args
 from backend.benchmark import hooks
 from backend.library import games
@@ -53,6 +54,17 @@ class SessionCase(unittest.TestCase):
 
 
 class WhichChats(SessionCase):
+    def test_compaction_and_delegation_retain_the_run_identity(self):
+        library_hooks.follow_rotation(old_session_id="bench-chat", session_id="resumed")
+        hermes_host.on_subagent_start(child_session_id="helper", parent_session_id="resumed")
+        self.addCleanup(hermes_host.on_subagent_stop, "helper")
+        self.assertEqual(runs.destination(["resumed"]), str(self.game))
+        self.assertEqual(scope.current("helper").engine, "gbstudio")
+        self.made()
+        self.assertEqual(scope.current("helper").root, self.game)
+        batches.clear_active()
+        self.assertIsNone(runs.destination(["resumed"]))
+
     def test_a_runs_chat_is_known_by_either_id_and_no_other_chat_is(self):
         self.assertEqual(sessions.session_of(["", "bench-chat"]).game, self.game)
         self.assertEqual(sessions.session_of(["bench-chat", "rotated"]).folder, self.folder)

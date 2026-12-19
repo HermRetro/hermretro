@@ -154,13 +154,11 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
         return (args.get("template") == "c") == (engine != MODRETRO)
     if tool == "rom_build" and "sourcePath" in args:
         return False
-    if engine != MODRETRO:
-        if tool == "emulator_step" and {"until", "watch", "debug"} & args.keys():
-            return False
-        if tool in ("emulator_replay", "playtest"):
-            expect = args.get("expect")
-            if isinstance(expect, dict) and {"variables", "scene"} & expect.keys():
-                return False
+    # Shared playtests and replays already diagnose unsupported C assertions and never read a scene.
+    if engine != MODRETRO and tool == "emulator_step":
+        return not ({"until", "watch", "debug"} & args.keys()) and all(
+            not ({"until", "expect"} & step.keys()) for step in args.get("route", []) if isinstance(step, dict)
+        )
     return True
 
 

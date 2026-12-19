@@ -182,7 +182,8 @@ def run(
         print(why, flush=True)
     folder = runs / time.strftime("%Y%m%d-%H%M%S")
     folder.mkdir(parents=True)
-    if callable(prompts):  # A repair prompt names the project in its own new run folder.
+    repairing = callable(prompts)
+    if repairing:  # A repair prompt names the project in its own new run folder.
         prompts = prompts(folder, kind)
     record = {
         "started": time.time(),
@@ -192,7 +193,7 @@ def run(
         "commit": commit_of(checkout),
         "cwd": str(cwd),
         "reasoning": bench_chat.REASONING,
-        "kind": kind,
+        **engines.snapshot(kind),
         "games": {},
     }
     cwd.mkdir(parents=True, exist_ok=True)
@@ -205,6 +206,7 @@ def run(
             with log.open("wb") as out:
                 child = subprocess.Popen(
                     bench_chat.command(prompt, profile),
+                    env=bench_chat.environment(kind, folder if repairing else None),
                     cwd=cwd,
                     stdin=subprocess.DEVNULL,
                     stdout=out,
@@ -581,7 +583,7 @@ def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | Non
                 game.code,
                 logged.get(game.session),
                 bench_evidence.Trial(folder.resolve() / "game")
-                if folder and name in ("repair-gbdk", "repair-gbstudio")
+                if folder and name in ("repair-gbdk", "repair-gbstudio", "repair-hermretro")
                 else None,
             )
             if game.session

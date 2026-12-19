@@ -41,8 +41,10 @@ UNREADABLE = "This game is written in C: a replay reads no GB Studio scene or va
 
 
 def check(suite):
-    root = suite.work / "projDotPlaytest"
+    root = suite.work / "games" / "projDotPlaytest"
+    root.parent.mkdir(exist_ok=True)
     with studio_chat(suite, CHAT) as studio:
+        studio.first_turn("hermretro")
         try:
             recording = by_variable(suite, studio, root)
             by_frames(suite, studio, root, recording)

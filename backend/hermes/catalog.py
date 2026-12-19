@@ -34,7 +34,13 @@ def _system(content, engine):
 
 def _schema(name, schema, engine):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
-    if name not in ("chromatic_project_create", "chromatic_rom_build", "chromatic_emulator_step"):
+    if name not in (
+        "chromatic_project_create",
+        "chromatic_rom_build",
+        "chromatic_emulator_step",
+        "chromatic_playtest",
+        "chromatic_emulator_replay",
+    ):
         return schema
     result = deepcopy(schema)
     parameters = result.get("parameters", result.get("input_schema", {}))
@@ -50,10 +56,29 @@ def _schema(name, schema, engine):
         result["description"] = "Build the selected game. Use the default project and ROM paths."
         for key in ("sourcePath", "projectPath", "outputPath"):
             properties.pop(key, None)
-    elif engine != engines.MODRETRO:
+    elif engine != engines.MODRETRO and name == "chromatic_emulator_step":
+        route = properties.get("route", {})
+        route["description"] = "A sequence of button inputs and frame samples."
+        steps = route.get("items", {}).get("properties", {})
+        for key in ("until", "expect"):
+            steps.pop(key, None)
         result["description"] = "Step the emulator through button inputs and sample frames."
         for key in ("until", "debug", "watch"):
             properties.pop(key, None)
+    elif engine != engines.MODRETRO:
+        result["description"] = (
+            "Bind or replay recorded checks from docs/game/TEST-PLAN.md. Use frame matches for C games."
+            if name == "chromatic_playtest"
+            else "Replay recorded inputs and compare frames."
+        )
+        nested = properties.get("bindings", {}).get("items", {}).get("properties", {})
+        for fields in (properties, nested):
+            if expect := fields.get("expect"):
+                checks = expect.get("properties", {})
+                checks.pop("scene", None)
+                checks.pop("variables", None)
+                if "frames" in checks:
+                    checks["frames"]["description"] = "Compare recorded frames."
     return result
 
 

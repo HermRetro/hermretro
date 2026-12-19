@@ -21,7 +21,7 @@ def ordinary(path: Path, *, directory=False) -> bool:
     return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
 
 
-def allowed(root: Path, engine: str, value: str, *, write=False, directory=False) -> bool:
+def allowed(root: Path, engine: str, value: str, *, write=False, directory=False, entry=False) -> bool:
     """Reject ambiguous paths, linked entries, devices, nested games and managed writes."""
     if not isinstance(value, str) or not value or "\0" in value or not root.is_absolute():
         return False
@@ -38,7 +38,9 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
         return False
     if path.suffix.lower() in (".gbsproj", ".gbsres"):
         return False
-    if path.name.lower() == "gbdk.json" and (engine == engines.MODRETRO or len(parts) != 1):
+    if path.name.lower() == "gbdk.json" and (
+        engine == engines.MODRETRO or entry or len(parts) != 1 or path.name not in descriptors.project_entries(root)[0]
+    ):
         return False
     here = root
     for index, part in enumerate(parts):

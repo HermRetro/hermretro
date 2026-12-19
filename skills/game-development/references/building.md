@@ -28,8 +28,7 @@ artifacts: compiler `symbols.noi` and `globals.i` (about 30 KB) in
 names their folder and says whether source debugging is available
 (`detail:"full"` adds the files and SHA-256 evidence). `chromatic_emulator_run`
 then starts that exact cartridge with source debugging by itself.
-`captureDebugArtifacts:false` skips them; single-file C probes have none. Full Custom projects keep [GBDK symbols](../../c-game-development/references/building.md). They do
-not authorize symbols from an unrelated build or guessed RAM layouts.
+`captureDebugArtifacts:false` skips them. Use only symbols from this build.
 
 ## Read the result
 

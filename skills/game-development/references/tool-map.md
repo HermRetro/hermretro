@@ -6,13 +6,13 @@ Open a page when you reach the step that needs it.
 
 | Job | Tools | Page |
 | --- | --- | --- |
-| Pick, start or read the game | `chromatic_session_status`, `chromatic_project_discover`, `chromatic_project_select`, `chromatic_project_create`, `chromatic_project_create_blank`, `chromatic_project_inspect`, `chromatic_project_inventory`, `chromatic_project_refresh`, `chromatic_project_script`, `chromatic_world_dependencies` | [games and projects](tools/project.md) |
+| Pick, start or read the game | `chromatic_session_status`, `chromatic_project_select`, `chromatic_project_create`, `chromatic_project_create_blank`, `chromatic_project_inspect`, `chromatic_project_inventory`, `chromatic_project_refresh`, `chromatic_project_script`, `chromatic_world_dependencies` | [games and projects](tools/project.md) |
 | Scenes, actors, triggers | `chromatic_scene_inspect`, `chromatic_scene_create`, `chromatic_scene_update`, `chromatic_scene_apply`, `chromatic_scene_delete`, `chromatic_actor_inspect`, `chromatic_actor_create`, `chromatic_actor_update`, `chromatic_actor_delete`, `chromatic_trigger_inspect`, `chromatic_trigger_create`, `chromatic_trigger_update`, `chromatic_trigger_delete` | [scenes, actors and triggers](tools/scenes.md) |
 | Events, scripts, dialogue | `chromatic_event_describe`, `chromatic_script_inspect`, `chromatic_script_edit`, `chromatic_script_transition`, `chromatic_dialogue_update`, `chromatic_dialogue_analyze`, `chromatic_dialogue_preview` | [scripts, events and dialogue](tools/scripts.md) |
 | Variables, settings, movement numbers | `chromatic_variable_inspect`, `chromatic_variable_set`, `chromatic_variable_delete`, `chromatic_settings_update`, `chromatic_engine_field_inspect`, `chromatic_engine_field_update` | [variables, settings and engine fields](tools/variables-and-settings.md) |
 | Walls and tile-built rooms | `chromatic_collision_inspect`, `chromatic_collision_edit`, `chromatic_tilemap_atlas_create`, `chromatic_tilemap_create`, `chromatic_tilemap_inspect`, `chromatic_tilemap_edit`, `chromatic_tilemap_compile` | [collision and tilemaps](tools/collision-and-tilemaps.md) |
 | PNG and import | `chromatic_graphics_analyze`, `chromatic_asset_import`, `chromatic_graphics_preview_scene` | [PNG and import](tools/art.md) |
-| Reduction and C | `chromatic_graphics_reduce`, `chromatic_graphics_to_c` | [reduction and C](tools/conversion.md) |
+| Reduction | `chromatic_graphics_reduce` | [colour reduction](tools/conversion.md) |
 | Asset metadata | `chromatic_asset_inspect`, `chromatic_asset_update`, `chromatic_asset_delete` | [asset metadata](tools/assets.md) |
 | Sprites | `chromatic_sprite_inspect`, `chromatic_sprite_edit`, `chromatic_sprite_preview`, `chromatic_sprite_contact_sheet` | [sprites](tools/sprites.md) |
 | Palettes | `chromatic_palette_inspect`, `chromatic_palette_create`, `chromatic_palette_update`, `chromatic_palette_assign`, `chromatic_palette_paint`, `chromatic_graphics_analyze_scene` | [palettes](tools/palettes.md) |

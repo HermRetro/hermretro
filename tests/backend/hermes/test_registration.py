@@ -47,7 +47,7 @@ class Recorder:
 
     def __init__(self, profile):
         self.profile_name = profile
-        self.calls = {"tool": [], "skill": [], "rpc": [], "hook": [], "section": []}
+        self.calls = {"tool": [], "skill": [], "rpc": [], "hook": [], "section": [], "middleware": []}
         self.given = {kind: [] for kind in self.calls}
         self.checks = {}
 
@@ -68,6 +68,9 @@ class Recorder:
 
     def register_rpc(self, name, handler):
         self._note("rpc", name, handler)
+
+    def register_middleware(self, name, handler):
+        self._note("middleware", name, handler)
 
     def register_hook(self, name, handler):
         self._note("hook", name, handler)

@@ -11,10 +11,10 @@ metadata:
 
 # Build a GB Studio game
 
-Use for ModRetro games with a `.gbsproj` project.
-Follow the active approval stage and keep the selected project.
+ModRetro uses `.gbsproj`. Respect the current approval stage.
+See [asset import](references/tools/art.md) and hermretro:pixel-art for artwork.
 
-In Standard, preserve the requested mechanics. Prefer native scenes and events where they fit.
+Preserve the requested mechanics. Prefer native scenes and events where they fit.
 Use a [local extension](references/extensions-and-build.md) for gaps. For precise timing, motion or
 rendering beyond built-in scenes, implement a [custom C scene](references/custom-scene-types.md)
 under `plugins/` in this project. Playtest that mechanic in the ROM. Engine ejection requires authorization.

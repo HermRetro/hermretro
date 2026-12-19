@@ -46,6 +46,7 @@ __all__ = [
     "read_run",
     "record",
     "set_active",
+    "follow_session",
     "sub",
     "take_run_lock",
     "tool_counts",
@@ -517,6 +518,22 @@ def active() -> dict | None:
     if body is store.ABSENT or not store.versioned(body, VERSION) or not isinstance(body.get("sessions"), dict):
         return None
     return body
+
+
+def follow_session(previous: str, current: str) -> bool:
+    """Add a compaction alias under the run lock without ever reopening a finished batch."""
+    with store.locked(change=True) as home:
+        for name in (ACTIVE, HELD):
+            body = store.read_json(home, name)
+            sessions = body.get("sessions") if isinstance(body, dict) else None
+            if not isinstance(sessions, dict) or previous not in sessions:
+                continue
+            sessions.setdefault(current, sessions[previous])
+            if name == HELD:
+                body["sessions"] = dict(list(sessions.items())[-MAX_HELD:])
+            store.write_json(home, name, body)
+            return True
+    return False
 
 
 def set_active(batch: str, session: str | None = None, folder: str | None = None) -> None:

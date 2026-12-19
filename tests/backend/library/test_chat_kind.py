@@ -98,14 +98,14 @@ class ChatKind(unittest.TestCase):
                 self.assertNotIn(IN_C, self.turn(chat))
         self.assertEqual(self.kept(), {})
 
-    def test_a_benchmark_runs_chat_and_a_subagent_are_left_alone(self):
+    def test_a_benchmark_and_an_unresolved_child_never_acquire_a_chat_kind(self):
         host.on_subagent_start(child_session_id="child")
         self.addCleanup(host.on_subagent_stop, child_session_id="child")
         with mock.patch.object(
             library_hooks.runs, "session_of", side_effect=lambda ids: object() if "run" in ids else None
         ):
             self.assertIsNone(self.turn("run", on=True))
-            self.assertIsNone(self.turn("child"))
+            self.assertIn("No parent project", self.turn("child"))
         self.assertEqual(self.kept(), {})
 
     def test_the_newest_kinds_are_kept_and_the_factory_reset_forgets_gone_chats(self):

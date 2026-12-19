@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -13,6 +14,15 @@ WORKSPACE = "workspace"
 
 def command(prompt: Path, profile: str) -> list[str]:
     return ["hermes", "-p", profile, "chat", "--query-file", str(prompt), "--oneshot", "-Q", "--reasoning", REASONING]
+
+
+def environment(engine: str, trial: Path | None) -> dict:
+    """Only the repair subprocess receives the path of the example prepared for it."""
+    env = dict(os.environ, HERMRETRO_BENCH_ENGINE=engine)
+    env.pop("HERMRETRO_REPAIR_PROJECT", None)
+    if trial:
+        env["HERMRETRO_REPAIR_PROJECT"] = str(trial.resolve() / "game")
+    return env
 
 
 def workspace(profile: str, home: Path, checkout: Path | None) -> tuple[Path, str | None]:

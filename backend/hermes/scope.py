@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import library
 from ..system import engines, paths
-from . import host, image_generation
+from . import host, image_access
 
 
 def identity(session_id=None, conversation_id=None):
@@ -34,7 +34,10 @@ def skill_allowed(engine, args):
     target = (folder / file).resolve()
     if not target.is_relative_to(folder):
         return False
-    return engine == engines.MODRETRO or (skill, target.name.casefold()) not in engines.STUDIO_REFERENCES
+    page = (skill, target.name.casefold())
+    if page == ("pixel-art", "c-graphics.md"):
+        return engine in (engines.SCRATCH, engines.HERMRETRO)
+    return engine == engines.MODRETRO or page not in engines.STUDIO_REFERENCES
 
 
 def permitted(access, name: str, args: dict, session_id="") -> bool:
@@ -63,7 +66,7 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     def local_image(value):
         return isinstance(value, str) and (
             (access.root and library.workspace.allowed(access.root, engine, value))
-            or image_generation.generated(session_id, Path(value))
+            or image_access.generated(session_id, Path(value))
         )
 
     if name == "image_generate":
@@ -90,9 +93,18 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
             if not access.root or value.startswith("~"):
                 return False
             path = access.root / value
-            if tool == "graphics_reduce" and key == "sourcePath" and image_generation.generated(session_id, path):
+            if tool == "graphics_reduce" and key == "sourcePath" and image_access.generated(session_id, path):
                 continue
-            if not library.workspace.allowed(access.root, engine, str(path)):
+            if not library.workspace.allowed(access.root, engine, str(path), directory=key == "recordingPath"):
+                return False
+    if tool == "game_info" and (cover := args.get("cover")):
+        source = cover.removeprefix("file://")
+        if not access.root or source.startswith("~") or not local_image(str(access.root / source)):
+            return False
+    if tool == "plan_review":
+        for option in args.get("options", []):
+            source = option["image"].removeprefix("MEDIA:").strip()
+            if not source or not access.root or not local_image(str(access.root / source)):
                 return False
     if args.get("project") is not None and (not access.root or Path(args["project"]) != access.root):
         return False

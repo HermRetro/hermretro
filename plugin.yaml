@@ -51,6 +51,9 @@ config_schema:
     type: bool
     default: false
     label: Custom games
+provides_middleware:
+  - llm_request
+  - tool_execution
 provides_hooks:
   - pre_tool_call
   - subagent_start

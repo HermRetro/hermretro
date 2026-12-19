@@ -40,6 +40,14 @@ class RepairTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             repair.prepare(self.run, "gbdk")
 
+    def test_hermretro_uses_c_files_and_its_own_trial_name(self):
+        (prompt,) = repair.prepare(self.run, "hermretro")
+        self.assertEqual(prompt.name, "repair-hermretro.txt")
+        self.assertTrue((self.game / "gbdk.json").is_file())
+        env = bench_chat.environment("hermretro", self.run)
+        self.assertEqual(env["HERMRETRO_REPAIR_PROJECT"], str(self.game.resolve()))
+        self.assertNotIn("HERMRETRO_REPAIR_PROJECT", bench_chat.environment("hermretro", None))
+
     def test_only_the_north_facing_frame_loses_its_tiles(self):
         sprite = Path("assets/sprites/workshop_player.png.gbsres")
         before = json.loads((repair.EXAMPLES / "starter" / sprite).read_text())

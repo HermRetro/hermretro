@@ -31,3 +31,5 @@ For an approved new game use `chromatic_project_create {"name":"Lantern Moth","t
 Use hermretro:game-design for mechanics, hermretro:rom-debugging to test and hermretro:game-delivery
 for handover. Read individual pages with
 `skill_view("hermretro:c-game-development", file_path="references/game-loop.md")`.
+
+For runtime artwork read [C graphics](../pixel-art/references/c-graphics.md) with hermretro:pixel-art.

@@ -17,14 +17,13 @@ For another skill, use its own name and relative path.
 
 ## Choose a workflow
 
-- **Exact pixels, gameplay rooms, repeatable tiles or manual art**. Use [native tools](references/native-pixel-tools.md).
-  Use [tilemaps](../game-development/references/tilemaps.md) for GB Studio rooms.
+- **Exact pixels, gameplay rooms, repeatable tiles or manual art**. Draw at native size. Use the active authoring guide for runtime integration.
 - **New static sprite**. Match the project size and style. For an unconstrained design start at 32 × 32.
   Use the [recoverable grid](references/prompting-recoverable-grids.md) only after [checking capabilities](references/workflow.md#check-for-image-generation).
 - **Animation**. Keep the approved still. Author frames natively with [animation guidance](references/prompting-grid-animation.md).
 - **Colour title, ending, still or cover**. Use [paint and reduce](references/painted-art.md) if generation is
   available, otherwise native pixels. Compose original cover art for new games when artwork is in scope.
-- **Existing file**. Preserve layers and exact pixels where required. See [interchange](references/authoring-and-interchange.md).
+- **Existing file**. Preserve layers and exact pixels where required. Keep a separate editable source.
 
 ## Check for image generation
 
