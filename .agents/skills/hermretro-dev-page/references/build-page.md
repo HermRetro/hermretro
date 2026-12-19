@@ -207,10 +207,15 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   its ROM builds are in, so it is drawn once, as it will stay; each answer is applied as it comes, a late one
   too. A turn that starts meanwhile is drawn at once. A turn without thoughts has a
   trace of steps alone.
-  Steps read in plain words from `STEP_WORDS` ("Creating the project", "Built the game");
-  Hermes's `tool_call` wrapper is unwrapped live and in history (Hermes splits a batch into one
-  `tool_call` per call, so the inner call keeps the outer id, and its result row names only the outer
-  id, or no tool at all as the gateway resumes it); a result with `ok: false`, `isError`, an `error`, or the engine's `structuredContent.success: false` (a build that ran and stopped; its first error diagnostic is the reason) marks its step failed, live and in history. Plumbing
+  Steps read in plain words from `STEP_WORDS` ("Creating the project", "Built the game").
+  Live and in history, the page unwraps Hermes's `tool_call`. A single call keeps the wrapper's ID,
+  so a result can still match when the gateway omits the tool name on resume. For a batch, the page
+  gives each member an indexed ID (`id:0`, `id:1`, …). Hermes rejects a batch containing a local tool.
+  The page marks each unfinished member as failed and shows the shared error once on the first
+  visible failed step. Separate retries keep their own steps.
+  A result with `ok: false`, `isError`, an `error`, or the engine's `structuredContent.success: false`
+  marks its step failed. For a build that ran and stopped, the first error diagnostic gives the reason.
+  Plumbing
   (`tool_describe`, `todo`, `chromatic_build_report`…) is hidden. The words before the first step or thought
   lead the reply above the trace; words with a step, an answer or a thought after them are notes inside it, drawn
   as replies are (Markdown, and their pictures count as the turn's); the words after the last one close the reply
