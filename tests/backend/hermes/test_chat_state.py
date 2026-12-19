@@ -437,3 +437,51 @@ class Recovery(unittest.TestCase):
         self.assertNotIn("gone", committed)
         deleted = take("variable_delete", action="delete", variable={"id": "score"})
         self.assertNotIn("score", deleted)
+
+    def test_batch_results_identify_the_script_owner_and_effective_variable_action(self):
+        def recover(tool, **data):
+            chat_state.compacted(session_id="s")
+            return chat_state.engine_result(
+                tool,
+                {},
+                answered({"projectRoot": "/game", **data}),
+                session_id="s",
+                conversation_id="c",
+                project=lambda: None,
+            )
+
+        batch = recover(
+            "scene_apply",
+            sceneId="start",
+            operationResults=[
+                {"type": "trigger.create", "resourceId": "door"},
+                {"type": "scene.transition", "resourceType": "trigger", "resourceId": "door"},
+                {"type": "event.edit", "resourceType": "actor", "resourceId": "guide"},
+                {"type": "variable.update", "action": "upsert", "resourceId": "lamp"},
+                {"type": "variable.update", "action": "delete", "resourceId": "gone"},
+            ],
+        )
+        self.assertIn('["trigger","door"]', batch)
+        self.assertEqual(batch.count('"door"'), 1)
+        self.assertIn('["actor","guide"]', batch)
+        self.assertIn('["variable","lamp"]', batch)
+        self.assertNotIn("gone", batch)
+
+        event = recover(
+            "script_edit",
+            action="delete",
+            sceneId="start",
+            triggerId="door",
+            scriptKey="script",
+            resourcePath="door.gbsres",
+            resourceRevision="after",
+        )
+        self.assertIn('"triggerId":"door"', event)
+        self.assertIn('"resourceRevision":"after"', event)
+        preview = recover("scene_delete", dryRun=True, sceneId="start")
+        self.assertIn("door.gbsres", preview)
+        deleted = recover(
+            "scene_delete", sceneId="start", operationResults=[{"type": "scene.delete", "resourceId": "start"}]
+        )
+        self.assertNotIn('"start"', deleted)
+        self.assertNotIn("door.gbsres", deleted)

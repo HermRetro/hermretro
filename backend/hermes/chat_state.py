@@ -137,7 +137,7 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
         if state.get("project") != structured["projectRoot"]:
             state.pop("authoring", None)
         state["project"] = structured["projectRoot"]
-        _authoring(state, args, structured)
+        _authoring(state, tool, args, structured)
     if tool == "rom_build":
         rom = structured.get("rom")
         if structured.get("success") is True and isinstance(rom, dict):
@@ -210,11 +210,11 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
         _ended(state, "stopped")
 
 
-def _authoring(state: dict, args: dict, result: dict) -> None:
+def _authoring(state: dict, tool: str, args: dict, result: dict) -> None:
     """Replace hints as a unit. Never combine resource guards from different revisions."""
     if result.get("dryRun"):
         return
-    if result.get("deleted") or result.get("action") == "delete":
+    if result.get("deleted") or tool in ("scene_delete", "variable_delete"):
         state.pop("authoring", None)
         return
 
@@ -261,6 +261,12 @@ def _batch_ids(operations: list) -> list:
         if not isinstance(item, dict):
             continue
         kind, _, action = str(item.get("type", "")).partition(".")
+        if kind == "event" or item.get("type") == "scene.transition":
+            kind = item.get("resourceType")
+        if item.get("type") == "variable.update":
+            action = item.get("action")
+            if action not in ("delete", "upsert"):
+                continue
         identifier = item.get("resourceId")
         if kind not in ("scene", "actor", "trigger", "variable") or not isinstance(identifier, str):
             continue
@@ -268,7 +274,7 @@ def _batch_ids(operations: list) -> list:
         if key in seen or len(identifier) > 128:
             continue
         seen.add(key)
-        if action == "delete" or (kind == "variable" and action == "update"):
+        if action == "delete":
             continue
         recent.append(key)
         if len(recent) == 6:

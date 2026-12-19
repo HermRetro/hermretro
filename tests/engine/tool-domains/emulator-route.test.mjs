@@ -108,6 +108,7 @@ test("a scene symbol resolves once even when another scene uses that name", asyn
   const route = [{ ...leg(), expect: { scene: "scene_results" } }, leg(["a"])];
   const result = await playStep(emulator, { route });
   assert.equal(result.watchResult.route.status, "stopped");
+  assert.match(result.watchResult.route.steps[0].problem, /scene_results \(a\).*scene_results \(c\)/);
   assert.equal(emulator.calls.length, 1);
 });
 

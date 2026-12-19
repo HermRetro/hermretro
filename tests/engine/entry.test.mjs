@@ -174,3 +174,29 @@ test("the compact project summary follows authored changes without returning scr
   );
   assert.notEqual(current.projectRevision, first.projectRevision);
 });
+
+test("batch results distinguish a door's script owner and variable update actions", async (t) => {
+  const project = await copyStarter(t);
+  const client = await connected(t, { projectRoot: project });
+  const sceneId = "12f07015-0a42-504a-8d39-3f689e13ad3a";
+  const triggerId = "c3e453ca-6d39-40be-99af-411f019a5067";
+  const operations = [
+    { type: "trigger.create", id: triggerId, name: "Door", x: 4, y: 4, width: 1, height: 1 },
+    { type: "scene.transition", target: { sceneId, triggerId }, destinationSceneId: sceneId, x: 2, y: 2, direction: "down" },
+    { type: "variable.update", action: "upsert", variableId: "7", name: "Lamp" },
+  ];
+  const { structuredContent: batch } = await client.callTool({
+    name: "scene_apply",
+    arguments: { sceneId, operations },
+  });
+  assert.ok(batch.operationResults, JSON.stringify(batch));
+  const [, transition, upsert] = batch.operationResults;
+  assert.equal(transition.resourceId, triggerId);
+  assert.equal(transition.resourceType, "trigger");
+  assert.equal(upsert.action, "upsert");
+  const { structuredContent: deletion } = await client.callTool({
+    name: "scene_apply",
+    arguments: { sceneId, operations: [{ type: "variable.update", action: "delete", variableId: "7" }] },
+  });
+  assert.equal(deletion.operationResults?.[0].action, "delete", JSON.stringify(deletion));
+});

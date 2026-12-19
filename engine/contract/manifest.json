@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 742,
  "symlink_count": 0,
- "total_bytes": 38950302,
+ "total_bytes": 38950676,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "184dbe787eecf8bd05e32c4ae503535c4484c0098c452718c7bb1768d807426b",
+ "aggregate_sha256": "e27722ff427508a7c8e3c5974b4af8a293598c79c15caf9e5b9da9d833d89865",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1884323,
+   "size": 1884492,
    "mode": "0o644",
-   "sha256": "cc1fb5998a72e4db9d18c767de770de45e4b6b44334296dadb70072687241e2f"
+   "sha256": "c72492921119ee4bab5f145f203d9f807c38d4d682a6d6952a878749bf976e07"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -828,9 +828,9 @@
   {
    "path": "src/authoring/scene-batch-operations.js",
    "type": "file",
-   "size": 23862,
+   "size": 24020,
    "mode": "0o644",
-   "sha256": "d5051d85db8533eb5104ea4d0b10d3c03f1fc2cc0b1a51a41ce4a4c53edea085"
+   "sha256": "66c967f5941bdbbe952013b052b381e5c40166977b5f48b60f56d07965398ef1"
   },
   {
    "path": "src/authoring/scene-batch-staging.js",
@@ -2102,9 +2102,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 6062,
+   "size": 6109,
    "mode": "0o644",
-   "sha256": "fcced90d80a08cfca9793c3e817da12f6af80024e97b36c88eec5732aeb3ba08"
+   "sha256": "0c873ee778d484344e1394b452d141870bdc08934d36991aacee0590bf1ffe9e"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",

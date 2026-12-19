@@ -31,7 +31,7 @@ async function prepare(emulator, route) {
 function mismatch(expect, state, sceneId, names) {
   if (state.error) return state.error;
   if (expect.scene && state.scene?.id !== sceneId)
-    return `Expected scene ${expect.scene}, observed ${state.scene?.name ?? "no scene"}.`;
+    return `Expected scene ${expect.scene} (${sceneId}), observed ${state.scene?.name ?? "no scene"} (${state.scene?.id ?? "unknown"}).`;
   if (names.length !== (state.variables?.length ?? 0)) return "Missing or duplicate variable selector.";
   for (const [index, name] of names.entries()) {
     const actual = state.variables[index].value;
