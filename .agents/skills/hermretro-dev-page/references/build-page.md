@@ -369,11 +369,11 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   first), its choices a numbered list (number keys pick), "(Recommended)" shown as a grey Suggested, an
   own-answer field, Send answer once every question has one, and Stop while the agent works. Answered,
   they become a step with the answers as chips. Approvals take the box the same way, with their choices.
-- **Sending while it works** follows Hermes's `display.busy_input_mode`: a redirected message joins
-  the turn; a `queued` one waits under the conversation ("Queued · HermRetro reads this when it
-  finishes") until its `message.start`. Only a message sent behind a running (or lost) turn moves
-  there: the gateway also answers `queued` for a first message that starts at once. Messages Hermes
-  still holds when a conversation opens (`pending` rows with status `queued`) show the same way.
+- **Sending while it works** saves new composer replies in the plugin queue for the studio and conversation.
+  **Send now** sends one reply into the active turn with `session.steer`. A definite refusal keeps
+  its place. An unconfirmed delivery waits for an explicit retry. Other replies go through
+  `prompt.submit` in order when idle, including after reopening the conversation. Messages already
+  held by Hermes (`pending` rows with status `queued`) wait for their own `message.start` as before.
   Stop interrupts; a stopped reply says so and offers Carry on.
   A failed build offers "Ask HermRetro to fix it"; a failed send offers Try again.
 - **A lost turn** (the gateway restarted mid-turn; `pending` row with status `unknown`, from

@@ -3,19 +3,19 @@ import { describeRequestError } from '#core/backend.js'
 import { routingVisit, studioConnection, studioTarget } from '#core/routing.js'
 import { isUpdating, UPDATING_MESSAGE } from '#areas/update/index.js'
 import { prepareBuildChat, waitForPlugins } from './binding.js'
-import { attachmentLine } from './attachments.js'
+import { messageWithAttachments } from './attachments.js'
 import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
 import { historyItems } from './history.js'
 import { answered, answersSoon, historyAnswers } from './history-answers.js'
-import { closeThought, endTurn, lostTurns, queuedTurns } from './reducer.js'
+import { automaticReplies, failedDelivery } from './queue.js'
+import { closeThought, endTurn, pendingState, queuedTurns } from './reducer.js'
 import { APPROVAL_LABELS, schedulePromptCheck } from './requests.js'
 import { withInfo } from './steps.js'
 import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, patchChat, retainChatRoute } from './store.js'
 
 export async function openBuildChat(stored, game) {
   const known = BUILD_CHATS.get()[stored]
-
   if (known?.runtime || known?.opening) return
 
   game ??= known?.game
@@ -60,7 +60,7 @@ export async function openBuildChat(stored, game) {
       items: chat.failedTurn ? [...items, ...chat.failedTurn] : items,
       reply: null,
       queued: queuedTurns(pending, at),
-      lost: lostTurns(pending),
+      ...pendingState(pending),
       lostFailure: null,
       missing: false,
       busy: running,
@@ -107,7 +107,7 @@ export async function reopenBuildChat(stored) {
     if (owner === stored) buildRuntime.delete(runtime)
   }
 
-  patchChat(stored, detachedChat)
+  patchChat(stored, chat => ({ ...detachedChat(chat), outbox: chat.outbox, delivering: chat.delivering }))
   await openBuildChat(stored)
 }
 
@@ -140,7 +140,7 @@ export async function createBuildChat(title, pick, catalog) {
 
 /** True once the transcript owns the message, even if it must offer a retry; with `mustLand`, once Hermes accepted
  *  it. */
-export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, onAccepted } = {}) {
+export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, queuedReply = null, onAccepted } = {}) {
   // An update is swapping and reloading the plugin: no new turn starts until it is done.
   if (isUpdating()) {
     host.notify({ kind: 'warning', message: UPDATING_MESSAGE })
@@ -174,13 +174,12 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   // A lost turn pauses the conversation: Hermes keeps the message, and it runs once that is dropped.
   const paused = Boolean(chat?.lost?.length)
   const behindTurn = Boolean(chat?.busy) || paused
-  const submission = newId()
 
   const user = {
     kind: 'user',
     text: shown,
     at: now,
-    submission,
+    submission: queuedReply?.submission ?? newId(),
     followup: Boolean(chat?.busy),
     ...(assetChange ? { assetChange } : {}),
     ...(chat?.info?.model ? { model: chat.info.model, effort: chat.info.effort ?? '' } : {}),
@@ -200,6 +199,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   onAccepted?.()
 
   function failed(message) {
+    if (queuedReply) return failedDelivery(stored, queuedReply, chat, message)
     // The player retains editable feedback and records results only after a successful send.
     const error = { kind: 'error', text: message }
     if (!retryInPlayer) error.resend = { text, shown, attachments }
@@ -228,24 +228,22 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
 
   try {
     // `submission_id` makes a retried submit the same admission (the canonical gateway requires one).
-    const named = attachments.length ? `${attachments.map(attachmentLine).join('\n')}\n${text}` : text
+    const named = messageWithAttachments(text, attachments)
 
-    const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: submission, text: named })
+    const reply = await chatRequest('prompt.submit', { session_id: chat.runtime, submission_id: user.submission, text: named })
 
-    // Sent while the agent worked, and Hermes queued it for after this turn (an attachment, or the
-    // user's busy-input setting): it waits under the conversation until its turn starts. Hermes also
-    // answers "queued" when it puts a message through the gateway's queue with nothing ahead of it (a
-    // New Game's first message): that one starts at once, so it stays in the conversation.
+    // Only a submit behind another turn waits. Hermes also answers "queued" for a New Game's
+    // first message, which starts at once.
     if (behindTurn && (reply?.status === 'queued' || reply?.status === 'streaming')) {
       patchChat(stored, current => {
-        const index = current.items.findIndex(item => item.submission === submission)
+        const index = current.items.findIndex(item => item.submission === user.submission)
 
         if (index === -1) {
           return current
         }
 
         const item = { ...current.items[index], followup: false }
-        const items = current.items.filter(entry => entry.submission !== submission)
+        const items = current.items.filter(entry => entry.submission !== user.submission)
 
         if (reply.status === 'queued') {
           return { ...current, items, queued: [...(current.queued ?? []), item] }
@@ -306,7 +304,9 @@ export async function resumeBuildChat(stored) {
     const runtime = snapshot?.session_id ?? chat.runtime
     const pending = snapshot?.pending ?? snapshot?.info?.pending_submissions ?? []
 
-    for (const turn of lostTurns(pending)) {
+    const { lost, admissions } = pendingState(pending)
+    patchChat(stored, current => ({ ...current, admissions }))
+    for (const turn of lost) {
       // An update may have started while this waited: stay paused, nothing released.
       if (isUpdating()) {
         patchChat(stored, current => ({ ...current, resuming: false }))
@@ -319,10 +319,10 @@ export async function resumeBuildChat(stored) {
     }
 
     const waiting = Array.isArray(pending) && pending.some(row => row?.status === 'queued')
-
+    const automatic = automaticReplies(BUILD_CHATS.get()[stored])
     patchChat(stored, current => ({ ...current, lost: [], resuming: false }))
 
-    if (!waiting) {
+    if (!waiting && !automatic.length) {
       await sendBuildChat(stored, 'Your last turn was cut off when Hermes restarted. Continue where you left off.', 'Continue')
     }
   } catch (error) {

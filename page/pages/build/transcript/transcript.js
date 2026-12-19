@@ -15,6 +15,8 @@ import {
 import { resumeBuildChat } from '#pages/build/chat/actions.js'
 import { BUILD_HELPER_PANEL } from '#pages/build/chat/store.js'
 import { waitingMessages } from '#pages/build/chat/reducer.js'
+import { automaticReplies, queuedReplies } from '#pages/build/chat/queue.js'
+import { QueuedReply } from './queued-reply.jsx'
 import { useUpdating } from '#areas/update/index.js'
 import { InlinePlayer } from '#pages/build/player/inline-player.js'
 import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
@@ -114,7 +116,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
     } else {
       setBehind(true)
     }
-  }, [items, chat?.queued, limit])
+  }, [items, chat?.queued, chat?.outbox, limit])
 
   const reading = useRef(null)
   const noteReading = () => {
@@ -321,18 +323,8 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
               )
             }),
             contributions,
-            ...waitingMessages(chat).map((item, index) =>
-              jsxs(
-                'div',
-                {
-                  className: 'cs-b-user queued',
-                  children: [
-                    jsx('span', { className: 'cs-b-qlabel', children: chat.lost?.length ? 'Waiting · sent when you continue' : `Queued · ${AGENT} reads this when it finishes` }),
-                    jsx('span', { children: item.text })
-                  ]
-                },
-                `q${index}`
-              )
+            ...[...waitingMessages(chat), ...queuedReplies(chat)].map((item, index) =>
+              jsx(QueuedReply, { chat, stored, item }, item.submission ?? `q${index}`)
             ),
             chat?.lost?.length && !busy ? jsx(LostTurnCard, { chat, stored }, 'lost') : null,
             // A playable game whose conversation has not built it (it was built elsewhere): play it here, once the
@@ -358,7 +350,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
 /** A conversation paused because Hermes restarted in the middle of a turn: nothing runs until the user
  *  says to go on. */
 function LostTurnCard({ chat, stored }) {
-  const waiting = waitingMessages(chat).length
+  const waiting = waitingMessages(chat).length + automaticReplies(chat).length
   const updating = useUpdating()
 
   return jsxs('div', {
