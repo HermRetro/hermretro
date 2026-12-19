@@ -5,6 +5,7 @@ game with, and the write that leaves a file alone when it already holds the text
 from __future__ import annotations
 
 from functools import lru_cache
+import hashlib
 import os
 import uuid
 from pathlib import Path
@@ -25,6 +26,8 @@ GENERATED = "made by hermretro from game.json; edits here are replaced"
 # The exact first lines of the files ensure wrote: the README's (an older hermretro made the README from the card; a
 # README that still starts so is one nobody wrote, so an install's fingerprint leaves it out) and the .gitignore's.
 MARKERS = (f"<!-- {GENERATED} -->", f"# {GENERATED}")
+# Keep recognizing the unedited README from games created with the former Workshop template.
+WORKSHOP_README_SHA256 = "3221dbe82e8aefd5b7e9b4ac4119ea217b2361a10e68c39e1568ab2419126131"
 
 
 def _needs_ignore_migration(root: Path) -> bool:
@@ -70,7 +73,12 @@ def replaceable(path: Path) -> bool:
         return True
     except (OSError, ValueError):
         return False
-    return text.split("\n", 1)[0] in MARKERS or (path.name == "README.md" and text in _template_files("README.md"))
+    return text.split("\n", 1)[0] in MARKERS or (
+        path.name == "README.md"
+        and (
+            text in _template_files("README.md") or hashlib.sha256(text.encode()).hexdigest() == WORKSHOP_README_SHA256
+        )
+    )
 
 
 @lru_cache(maxsize=8)

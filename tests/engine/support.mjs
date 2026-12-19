@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const EXAMPLES = fileURLToPath(new URL("../../engine/examples/", import.meta.url));
+const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
 
-/** The starter example copied into a new temporary folder, removed after the test: its project file's real path. */
+/** The original workshop starter fixture copied into a new temporary folder, removed after the test: its project file's real path. */
 export async function copyStarter(t) {
   const folder = await realpath(await mkdtemp(path.join(tmpdir(), "hermretro-engine-test-")));
   t.after(() => rm(folder, { recursive: true, force: true }));
-  await cp(path.join(EXAMPLES, "starter"), folder, { recursive: true });
+  await cp(path.join(FIXTURES, "starter"), folder, { recursive: true });
   return path.join(folder, "project.gbsproj");
 }
 

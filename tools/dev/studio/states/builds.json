@@ -13,12 +13,36 @@
       "match": "make the robot brighter",
       "steps": [
         {
-          "say": "Repainting the robot in a warm orange so it stands out from the floor.",
+          "say": "Giving the player marker a bright face.",
           "call": [
             {
-              "tool": "terminal",
+              "tool": "write_file",
               "args": {
-                "command": "cp '{ART}/workshop_player.png' '{GAMES}/Tinker Shop/assets/sprites/workshop_player.png'"
+                "path": "{GAMES}/Tinker Shop/art/sprites/marker.py",
+                "content": "from PIL import Image, ImageDraw\n\nmarker = Image.new('RGB', (16, 16), '#65ff00')\ndraw = ImageDraw.Draw(marker)\ndraw.rounded_rectangle((1, 1, 14, 14), radius=4, fill='#86c06c', outline='#071821')\ndraw.rectangle((4, 4, 11, 10), fill='#e0f8cf')\nfor x in (6, 9):\n    draw.line((x, 6, x, 8), fill='#071821')\nmarker.save('art/sprites/marker.png')\n"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_script",
+              "args": {
+                "script": "art/sprites/marker.py"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_asset_import",
+              "args": {
+                "kind": "sprite",
+                "assetPath": "assets/sprites/marker.png",
+                "sourcePath": "art/sprites/marker.png",
+                "replace": true
               }
             }
           ]
@@ -37,16 +61,16 @@
               "tool": "chromatic_build_report",
               "args": {
                 "title": "A brighter robot",
-                "summary": "The robot is orange now, so it reads clearly against the workshop floor.",
+                "summary": "The player marker has a bright face and rounded corners.",
                 "changes": [
                   {
                     "kind": "changed",
-                    "text": "workshop_player.png: orange body",
-                    "asset": "assets/sprites/workshop_player.png"
+                    "text": "A brighter face",
+                    "asset": "assets/sprites/marker.png"
                   }
                 ],
                 "tested": [
-                  "All three frames use the new colour"
+                  "The marker stands out against the floor"
                 ],
                 "suggestions": [
                   "A bit darker",
@@ -57,7 +81,7 @@
             {
               "tool": "chromatic_present_game",
               "args": {
-                "note": "The robot is orange now."
+                "note": "The player marker has a face now."
               }
             }
           ]
