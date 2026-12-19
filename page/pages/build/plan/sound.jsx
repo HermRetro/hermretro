@@ -1,5 +1,8 @@
 import { Codicon, host, useEffect, useRef, useState } from '#sdk'
 
+import { AssetImage } from '#pages/build/assets/images.js'
+import { useProjectAssets } from '#pages/build/composer/mentions.js'
+import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Card, Primary, Tabs } from './review-card.jsx'
 import { selectedOption } from './plan-view.js'
 
@@ -122,6 +125,12 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
   const cue = options[current]
   const notes = sequence(cue)
   const image = selectedOption(plan, 'style')?.image
+  const assets = useProjectAssets(game.id, game.sourceDigest)
+  function artwork(option) {
+    const names = [option.scene, option.name].filter(Boolean).map((text) => text.toLowerCase())
+    const asset = assets && assets.find((a) => ['sprite', 'background'].includes(a.kind) && names.includes(a.name?.toLowerCase()))
+    return asset ? <AssetImage asset={projectPiece(asset)} /> : image && <img src={image} alt="" />
+  }
   const all = options.map((_, i) => i)
   const kept = audio[kind] === 'off' ? [] : Array.isArray(audio[kind]) ? audio[kind] : all
   const change = (i, value) => revise({ ...changes, [kind]: { ...changes[kind], [i]: value } })
@@ -206,7 +215,7 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
           />
         </div>
         <div className="cs-gd-deck">
-          {image && <img src={image} alt="" />}
+          {artwork(cue)}
           <div className="cs-grow">
             <div className="cs-gd-mix">
               <strong>{cue.name}</strong>
@@ -246,7 +255,7 @@ export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, r
                 <div className={'cs-gd-cue' + (i === current ? ' current' : '')}>
                   <button aria-label={(active ? 'Stop ' : 'Play ') + o.name} onClick={() => play(i)}>
                     <Codicon name={active ? 'debug-stop' : 'play'} size={15} />
-                    {image && <img src={image} alt="" />}
+                    {artwork(o)}
                     {o.name}
                   </button>
                   <span>{o.scene}</span>

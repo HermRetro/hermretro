@@ -32,7 +32,7 @@ export function Decisions({ plan, game, change, back, onRevisit }) {
           {confirm ? (
             <Primary onClick={() => onRevisit(stage)}>Reopen {labels[stage].toLowerCase()}</Primary>
           ) : (
-            <Primary onClick={back}>Continue review</Primary>
+            <Primary onClick={back}>{plan.delivered ? 'Back to game' : 'Continue review'}</Primary>
           )}
         </>
       }

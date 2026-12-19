@@ -55,9 +55,12 @@ function remember(ctx, gameId, build, answers) {
 }
 
 export function levelReport(card) {
-  const prompts=card?.playtest
-  if(!prompts?.length)return null
-  return {untested:prompts,questions:prompts.map(question=>({check:question,question,works:'Yes',issues:['No']}))}
+  const prompts = card?.playtest
+  if (!prompts?.length) return null
+  return {
+    untested: prompts,
+    questions: prompts.map(question => ({ check: question, question, works: 'Yes', issues: ['No'] }))
+  }
 }
 
 export function playtestChecks(ctx, gameId, build, report) {

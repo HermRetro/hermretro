@@ -78,7 +78,7 @@ export const STUDIO_CSS=`
 .cs-gd-studio>.cs-gd-mix {margin:-5px 0 10px;}
 .cs-gd-mix .cs-gd-tabs {margin:0;}
 .cs-gd-deck {gap:18px;background:var(--bg);padding:10px 16px 10px 10px;margin-bottom:7px;}
-.cs-gd-deck img {width:109px;}
+.cs-gd-deck :is(img,canvas) {width:109px;height:98px;object-fit:contain;image-rendering:pixelated;}
 .cs-gd-deck .cs-grow {min-width:0;}
 .cs-gd-wave {margin:5px 0;height:38px;}
 .cs-gd-wave i {background:var(--dim);}
@@ -87,7 +87,7 @@ export const STUDIO_CSS=`
 .cs-gd-cue {min-height:43px;font-size:13px;border-bottom:1px solid var(--line);padding:0 12px;color:var(--sub);flex-wrap:wrap;}
 .cs-gd-cue.current {background:var(--tint);}
 .cs-gd-cue.current button:first-child .codicon {color:var(--p);}
-.cs-gd-cue img {width:39px;}
+.cs-gd-cue :is(img,canvas) {width:39px;height:35px;object-fit:contain;image-rendering:pixelated;}
 .cs-gd-studio .cs-gd-cue button:first-child {width:205px;font-weight:600;color:var(--fg);text-align:left;}
 .cs-gd-cue button:nth-last-child(3) {min-width:75px;}
 .cs-gd-cue em {max-width:110px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-style:normal;color:var(--p);}
@@ -95,7 +95,7 @@ export const STUDIO_CSS=`
  .cs-gd-reveal {grid-template-columns:1fr;padding:0;gap:14px;}
  .cs-gd-shine {height:240px;}
  .cs-gd-shine button.cs-cart {max-width:190px;}
- .cs-gd-deck img,.cs-gd-cue>span:first-of-type {display:none;}
+ .cs-gd-deck :is(img,canvas),.cs-gd-cue>span:first-of-type {display:none;}
  .cs-gd-cue {padding:6px;gap:8px;}
  .cs-gd-playlist {max-height:320px;}
 }

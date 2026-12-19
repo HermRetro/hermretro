@@ -14,7 +14,7 @@ export function PlaytestInvite({ ctx, game, builds, plan, onPlay, approve, send,
   const feedback = chat?.items?.some((item) => item.kind === 'user' && item.text?.startsWith('Playtest feedback · '))
   const [started, start] = useState(false)
   const playable = canPlayInBuild(game)
-  const follow = pending.some((item) => item.state === 'fixed')
+  const follow = feedback || pending.some((item) => item.state === 'fixed')
   return (
     <div className="cs-gd-invite">
       {build?.thumb ? <AssetImage asset={build.thumb} /> : preview ? <img src={preview} alt="" /> : <Codicon name="game" size={32} />}
@@ -48,9 +48,14 @@ export function PlaytestInvite({ ctx, game, builds, plan, onPlay, approve, send,
           </button>
         </>
       ) : (
-        <button className="cs-b-pm-btn go" onClick={() => send('Rebuild the playable first level and show it for review.')}>
-          Rebuild level
-        </button>
+        <>
+          <button className="cs-b-pm-quiet" onClick={() => approve(false, true)}>
+            Decide for me
+          </button>
+          <button className="cs-b-pm-btn go" onClick={() => send('Rebuild the playable first level and show it for review.')}>
+            Rebuild level
+          </button>
+        </>
       )}
     </div>
   )

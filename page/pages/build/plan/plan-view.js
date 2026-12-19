@@ -69,7 +69,12 @@ export function PlanTrack({ plan, work, onWork, decisions, onDecisions, onSheet,
         )
       }),
       onDecisions ? jsx('button', { className: 'cs-b-pm-quiet', onClick: onDecisions, 'aria-pressed': decisions, children: 'Decisions' }) : null,
-      jsx('button', { className: 'cs-b-pm-quiet cs-gd-sheet-toggle' + (plan.guided?' guided':''), onClick: onSheet, 'aria-pressed': sheet, children: plan.guided ? 'Game design' : 'The plan' }),
+      jsx('button', {
+        className: 'cs-b-pm-quiet cs-gd-sheet-toggle' + (plan.guided ? ' guided' : ''),
+        onClick: onSheet,
+        'aria-pressed': sheet,
+        children: plan.guided ? 'Game design' : 'The plan'
+      }),
       jsx('button', {
         'aria-pressed': work,
         className: 'cs-b-pm-quiet',

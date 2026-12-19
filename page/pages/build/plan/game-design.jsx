@@ -207,7 +207,16 @@ export function Decision({ plan, stage, game, children }) {
   )
 }
 
-export function DecisionReceipt({ plan, user, children }) {
+export function GuidedMessage({ plan, user, children }) {
+  if (user.text?.startsWith('Playtest feedback · ')) return <FeedbackReceipt user={user}>{children}</FeedbackReceipt>
+  return (
+    <DecisionReceipt plan={plan} user={user}>
+      {children}
+    </DecisionReceipt>
+  )
+}
+
+function DecisionReceipt({ plan, user, children }) {
   const text = user.text ?? ''
   if (!isApproval(text)) return children
   const stage = plan.all.find(
@@ -226,7 +235,7 @@ export function DecisionReceipt({ plan, user, children }) {
           <details className="cs-gd-receipt" key={part}>
             <summary>
               <Codicon name="check" size={16} />
-              <Codicon name={part.includes('track') ? 'music' : 'unmute'} />
+              <Codicon name={part.includes('track') ? 'pulse' : 'unmute'} />
               <strong>{part.includes('track') ? 'Music' : 'Sound effects'}</strong>
               {part}
               <span className="cs-grow" />
@@ -253,7 +262,7 @@ export function DecisionReceipt({ plan, user, children }) {
     </details>
   )
 }
-export function FeedbackReceipt({ user, children }) {
+function FeedbackReceipt({ user, children }) {
   const pin = user.text?.match(/^Playtest feedback · [^\n]+\n\n1\. Report issue \(pin at x=(\d+), y=(\d+) on the 160×144 screen\)\n(.+)$/)
   const frame = user.attachments?.[0]?.image
   return pin && frame && user.attachments.length === 1 ? (

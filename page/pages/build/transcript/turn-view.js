@@ -15,7 +15,7 @@ import { useNearView } from './near-view.js'
 import { AgentText, replyAssets } from './reply.js'
 import { turnParts } from './turns.js'
 import { Worked } from './worked.js'
-import { DecisionReceipt, FeedbackReceipt } from '#pages/build/plan/game-design.jsx'
+import { GuidedMessage } from '#pages/build/plan/game-design.jsx'
 import { PlanQuiet, PlanView } from '#pages/build/plan/plan-view.js'
 
 function UserMessage({ user, notice = null, stored }) {
@@ -125,13 +125,14 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
     : replay
   const outro = parts.outro.map((item, index) => jsx(AgentText, { item, featuredPaths, onOpenAsset: openAsset, root }, `o${index}`))
 
+  const message = user ? jsx(UserMessage, { notice: helpers?.notice, stored, user }) : null
   const body = jsxs('section', {
     className: 'cs-b-turn',
     'data-live': live || undefined,
     'data-turn': turn.key,
     ref: turnRef,
     children: [
-      user && session && !user.notice ? jsx(DecisionReceipt, {plan:session,user,children:jsx(FeedbackReceipt,{user,children:jsx(UserMessage,{stored,user})})}) : user ? jsx(UserMessage, { notice: helpers?.notice, stored, user }) : null,
+      user && session && !user.notice ? jsx(GuidedMessage, { plan: session, user, children: message }) : message,
       ...turn.items.filter(item => item.kind === 'user' && item.followup).map((item, index) =>
         jsx(UserMessage, { user: item }, item.submission ?? `followup${index}`)
       ),
@@ -151,7 +152,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
               waitingOn.length ? jsx(HelperWaiting, { helpers: waitingOn, stored }, 'waiting') : null,
               // The words that close the reply come after the work that led to them.
               ...outro,
-              session && quiet && build?.state !== 'failed' && (carded || primary || replay) ? null : card,
+              session && quiet && build?.state !== 'failed' && (carded || replay) ? null : card,
 
               // A turn that only showed the game: what the agent said to try sits beside its picture.
               resting && parts.note

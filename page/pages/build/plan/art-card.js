@@ -81,7 +81,7 @@ function ArtTile({ asset, compact, awake = true, fresh, noted }) {
     type: 'button',
     children: [
       jsxs('span', { className: 'cs-b-pm-pic', children: [near && awake ? jsx(AssetImage, { asset: piece }) : null, ...artMarks({ fresh, noted })] }),
-      jsx('span', { className: 'cs-b-pm-name', children: compact ? [asset.name,jsx(Codicon,{name:'zoom-in',size:14},'zoom')] : asset.name })
+      jsx('span', { className: 'cs-b-pm-name', children: compact ? [asset.name, jsx(Codicon, { name: 'zoom-in', size: 14 }, 'zoom')] : asset.name })
     ]
   })
 }
