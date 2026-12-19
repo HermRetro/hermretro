@@ -19,6 +19,7 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
   const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game)
   const [mention, setMention] = useState(null)
   const [pick, setPick] = useState(0)
+  const focusDraft = useRef(false)
   const inPlayer = Boolean(closePlayer)
   const inject = useValue(BUILD_INJECT)[stored ?? ''] ?? null
   const box = useRef(null)
@@ -34,12 +35,6 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
   // and send. Each draft is used once, also when it was left before this box was on screen.
   useEffect(() => {
     if (inject && !inject.used) {
-      // Keep the handoff queued through the battery save. A modal makes the
-      // composer inert, so consume and focus the draft only after dismissal.
-      if (inPlayer) {
-        closePlayer()
-        return
-      }
       BUILD_INJECT.set({ ...BUILD_INJECT.get(), [stored ?? '']: { ...inject, used: true } })
 
       if (inject.attach?.length) {
@@ -50,6 +45,13 @@ export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, 
         setText(current => (current.trim() ? `${current.trimEnd()}\n${inject.text}` : inject.text))
       }
 
+      // A failed battery save leaves the player open. Keep each handoff in
+      // the draft immediately and defer only focus until the modal closes.
+      focusDraft.current = true
+      if (inPlayer) closePlayer()
+    }
+    if (focusDraft.current && !inPlayer) {
+      focusDraft.current = false
       later(() => box.current?.focus?.())
     }
   }, [inject?.seq, stored, inPlayer])

@@ -27,7 +27,7 @@ import { findHelper, helperGroups } from './helpers/helper-groups.js'
 import { HelperProviders, useHelperProviders } from './helpers/helper-provider.js'
 import { firstSend, placeLimit, readingPlace, returnToPlace, settleEntries, trackScrollPlace } from './reading-place.js'
 import { TurnMemo } from './turn-view.js'
-import { buildHistory, deriveTurns, turnBuilt, turnParts } from './turns.js'
+import { buildHistory, deriveTurns, playtestFor, turnBuilt } from './turns.js'
 import { FOLD } from './worked.js'
 import { PlanView } from '#pages/build/plan/plan-view.js'
 
@@ -248,15 +248,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
     return -1
   }, [turns])
   const first = Math.max(0, turns.length - limit)
-  // A status read or a fresh presentation can move the launcher without
-  // creating a build. Keep the questions and draft tied to the last compilation.
-  const playtest = useMemo(() => {
-    if (latestBuild < 0) return null
-    const build = [...builds.values()].findLast(entry => entry.index <= latestBuild && entry.state === 'built')
-    const current = turnParts(turns[latestBuild], root)
-    const report = current.report ?? (build && build.index !== latestBuild ? turnParts(turns[build.index], root).report : null)
-    return { build, report }
-  }, [latestBuild, turns, root, builds])
+  const playtest = useMemo(() => playtestFor(turns, builds, latestBuild), [latestBuild, turns, builds])
   const lastIndex = turns.length - 1
   // The model each turn's message went to before it: a reply names its model when that changed.
   const modelBefore = useMemo(() => {

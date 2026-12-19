@@ -373,13 +373,14 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   const captureRpc = 'plugin.hermretro.capture_image'
   const playerFrame = () => ip().querySelector('iframe')
   const composer = () => controls.node.querySelector('textarea[aria-label="Message Hermes"]')
-  const capture = async note => {
+  const capture = async (note, keepSave = true) => {
     const source = playerFrame().contentWindow
     const image = 'data:image/png;base64,AAAA'
     const marks = [{ id: 'sprite-1', n: 1, name: 'Robin', role: 'game-sprite', image }]
     const pending = Promise.withResolvers()
     const post = data => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source, data }))
     source.postMessage = command => {
+      if (command.type === 'flush') post({ cs: 'flushed', id: command.id, kept: keepSave })
       if (command.type === 'marks-take') {
         post({ cs: 'marks-taken', id: command.id, marks, image })
         post({ cs: 'state', annotating: false })
@@ -387,6 +388,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     }
     scenario.byMethod[captureRpc] = () => pending.promise
     await act(async () => {
+      post({ cs: 'listening', saves: true })
       post({ cs: 'state', annotating: true })
       post({ cs: 'marks', marks })
     })
@@ -397,21 +399,28 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   }
 
   globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+  const firstMark = await capture('First mark', false)
+  await act(async () => firstMark.resolve({ path: '/studio-a/captures/first.png' }))
+  check('a failed battery save keeps the first annotation in the draft while the game stays open', () => {
+    assert.ok(ip())
+    assert.equal(composer().value, '1. First mark')
+    assert.ok(controls.node.querySelector('.cs-b-chip[title="/studio-a/captures/first.png"]'))
+  })
   const sameStudio = await capture('Keep this mark')
   await act(async () => { ip().dispatchEvent(new dom.window.Event('cancel', { cancelable: true })) })
   assert.ok(ip(), 'a capture in progress keeps its source until the handoff')
   scenario.status = timeout
   await controls.rerender()
   await act(async () => sameStudio.resolve({ path: '/studio-a/captures/robin.png' }))
-  assert.equal(composer().value, '')
+  assert.equal(composer().value, '1. First mark')
   scenario.status = healthy
   await controls.rerender()
   check('submitted marks reach the same frame’s composer after a temporary status timeout', () => {
     assert.ok(!ip(), 'the player closed after attaching the marks')
     assert.ok(dom.window.document.activeElement === composer(), 'the composer has focus')
-    assert.equal(composer().value, '1. Keep this mark')
+    assert.equal(composer().value, '1. First mark\n1. Keep this mark')
     assert.ok(controls.node.querySelector('.cs-b-chips'))
-    assert.equal(scenario.calls.filter(call => call.at(-1) === captureRpc).length, 1)
+    assert.equal(scenario.calls.filter(call => call.at(-1) === captureRpc).length, 2)
   })
 
   await act(async () => { controls.node.querySelector('.cs-b-pc-go').click() })
@@ -428,8 +437,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await controls.rerender()
   check('marks still waiting when the frame is replaced never reach another gateway’s draft', () => {
     assert.ok(playerFrame() !== keptFrame)
-    assert.equal(composer().value, '1. Keep this mark')
-    assert.equal(scenario.calls.filter(call => call.at(-1) === captureRpc).length, 2)
+    assert.equal(composer().value, '1. First mark\n1. Keep this mark')
+    assert.equal(scenario.calls.filter(call => call.at(-1) === captureRpc).length, 3)
   })
   delete globalThis.getComputedStyle
   const keptComposer = composer()

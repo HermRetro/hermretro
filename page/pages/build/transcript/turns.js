@@ -52,7 +52,7 @@ export function turnParts(turn, root) {
 
         // The build card's words: the last report the turn made.
         if (short === 'build_report') firstReport ??= tokens.length
-        const reported = short === 'build_report' && tool.state !== 'failed' ? (tool.info?.report ?? tool.report) : null
+        const reported = toolReport(tool)
 
         if (reported) {
           replyStart = tokens.length
@@ -201,9 +201,8 @@ export function buildHistory(turns) {
         endAt = item.at ?? endAt
       } else if (item.kind === 'tools') {
         for (const tool of item.tools) {
-          if (shortTool(tool.name) === 'build_report' && tool.state !== 'failed') {
-            report = tool.info?.report ?? tool.report ?? report
-          } else if (shortTool(tool.name) === 'present_game' && tool.state === 'done') {
+          report = toolReport(tool) ?? report
+          if (shortTool(tool.name) === 'present_game' && tool.state === 'done') {
             shown = tool.info?.unfinished ?? null
           }
 
@@ -234,6 +233,27 @@ export function buildHistory(turns) {
   })
 
   return builds
+}
+
+function toolReport(tool) {
+  return shortTool(tool.name) === 'build_report' && tool.state !== 'failed' ? (tool.info?.report ?? tool.report) : null
+}
+
+// Presentation and status turns can move the launcher without recompiling.
+// Keep its draft tied to the build and use the newest report since that compile.
+export function playtestFor(turns, builds, latest) {
+  if (latest < 0) return null
+  const build = [...builds.values()].findLast(entry => entry.index <= latest && entry.state === 'built')
+  for (let i = latest; i >= (build?.index ?? 0); --i) {
+    if (builds.has(i) && builds.get(i) !== build) continue
+    const items = turns[i].items
+    for (let j = items.length - 1; j >= 0; --j) {
+      if (items[j].kind !== 'tools') continue
+      const tool = items[j].tools.findLast(toolReport)
+      if (tool) return { build, report: toolReport(tool) }
+    }
+  }
+  return { build, report: null }
 }
 
 /** Whether a turn built the game (cheap: the transcript asks it of every turn): a build step finished, and its

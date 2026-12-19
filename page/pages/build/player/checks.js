@@ -16,7 +16,12 @@ const ORDER = { failed: 0, untested: 1, review: 1, todo: 2 }
 
 function reportChecks(report) {
   const lines = (list, state) => (list ?? []).map(text => ({ key: keyOf(text), text, state }))
-  const planned = (report?.checks ?? []).map(check => ({ key: `#${keyOf(check.id)}`, text: checkLine(check), state: STATE_OF_RESULT[check.result] ?? 'untested' }))
+  const planned = (report?.checks ?? []).map(check => {
+    const key = `#${keyOf(check.id)}`
+    const state = STATE_OF_RESULT[check.result] ?? 'untested'
+    const asked = state === 'todo' && questionFor({ key }, report)
+    return { key, text: checkLine(check), state: asked ? 'review' : state }
+  })
   const seen = new Set()
 
   return [...lines(report?.untested, 'untested'), ...lines(report?.tested, 'todo'), ...planned]
@@ -57,8 +62,7 @@ export function checklist(report, n, saved = {}) {
 
     keys.add(check.key)
 
-    const asked = check.state === 'todo' && questionFor(check, report)
-    const state = status(check.key, asked ? 'review' : check.state)
+    const state = status(check.key, check.state)
 
     items.push({ key: check.key, text: check.text, state })
   }

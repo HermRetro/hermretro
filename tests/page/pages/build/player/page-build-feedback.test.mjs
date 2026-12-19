@@ -18,15 +18,20 @@ await runScenarios([
         url: 'http://127.0.0.1:4567/tok/fff666fff666/index.html',
         romSha256: 'w1', buildId: 'frog-build', title: 'Frog Post', skins: []
       })
+      const report = {
+        ...robinBuildReport(), tested: ['tail'], untested: ['Sound', 'Landing', 'Takeoff'],
+        checks: [{ id: 'tail', text: 'Tail moves', result: 'passed' }],
+        questions: [
+          { check: 'Sound', question: 'Can you hear the wings?', works: 'Clearly', issues: ['Too quiet', 'Silent'] },
+          { check: 'tail', question: 'Tail movement feels right?', works: 'Works', issues: ['Too fast'] }
+        ]
+      }
       scenario.byMethod['session.resume'] = resumeConversation(() => [
-        ...reportedRobinBuild('Try flying around.', {
-          ...robinBuildReport(), untested: ['Sound', 'Landing', 'Takeoff'],
-          checks: [{ id: 'tail', text: 'Tail moves', result: 'passed' }],
-          questions: [
-            { check: 'Sound', question: 'Can you hear the wings?', works: 'Clearly', issues: ['Too quiet', 'Silent'] },
-            { check: 'tail', question: 'Tail movement feels right?', works: 'Works', issues: ['Too fast'] }
-          ]
-        }),
+        ...reportedRobinBuild('Try flying around.', { ...robinBuildReport(), untested: ['Old check'] }),
+        { role: 'user', content: 'Test again', timestamp: 2013 },
+        { role: 'assistant', content: '', timestamp: 2014, tool_calls: [toolCall('r2', 'chromatic_build_report', report)] },
+        { role: 'tool', tool_call_id: 'r2', content: JSON.stringify({ ok: true, report }), timestamp: 2015 },
+        { role: 'assistant', content: 'Updated checks.', timestamp: 2016 },
         { role: 'user', content: 'Check browser status', timestamp: 2020 },
         { role: 'assistant', content: '', timestamp: 2021, tool_calls: [toolCall('s', 'chromatic_web_preview', { action: 'status' })] },
         { role: 'tool', tool_call_id: 's', content: JSON.stringify({ ok: true }), timestamp: 2022 },
