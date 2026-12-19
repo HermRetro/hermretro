@@ -6,6 +6,7 @@
     "say Make the robot brighter. --timeout 900",
     "say Add calm background music. --timeout 900",
     "wait Here it is.",
+    "wait Build #3 didn’t finish",
     "wait Ask HermRetro to fix it"
   ],
   "scripts": [
@@ -95,12 +96,22 @@
       "match": "add calm background music",
       "steps": [
         {
-          "say": "Adding a calm loop to the workshop scene and building it.",
+          "say": "Trying a music cue in the opening scene.",
           "call": [
             {
-              "tool": "terminal",
+              "tool": "chromatic_script_edit",
               "args": {
-                "command": "{ [ -e '{GAMES}/Tinker Shop/project/scenes/start/scene.gbsres'.before ] || cp '{GAMES}/Tinker Shop/project/scenes/start/scene.gbsres' '{GAMES}/Tinker Shop/project/scenes/start/scene.gbsres'.before; } && printf '{' > '{GAMES}/Tinker Shop/project/scenes/start/scene.gbsres'"
+                "action": "insert",
+                "target": {
+                  "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                },
+                "event": {
+                  "id": "sandbox-music-error",
+                  "command": "EVENT_GBVM_SCRIPT",
+                  "args": {
+                    "script": "VM_NOT_AN_OPERATION 1"
+                  }
+                }
               }
             }
           ]
@@ -116,15 +127,19 @@
         {
           "call": [
             {
-              "tool": "terminal",
+              "tool": "chromatic_script_edit",
               "args": {
-                "command": "mv '{GAMES}/Tinker Shop/project/scenes/start/scene.gbsres'.before '{GAMES}/Tinker Shop/project/scenes/start/scene.gbsres'"
+                "action": "delete",
+                "target": {
+                  "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                },
+                "eventId": "sandbox-music-error"
               }
             }
           ]
         },
         {
-          "say": "The build failed: the scene file I wrote does not read. I put the scene back as it was, so you are still playing the last build."
+          "say": "The compiler rejected the music cue. I removed it. Build #2 is still on disk."
         }
       ]
     }
