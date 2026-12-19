@@ -300,6 +300,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
                 {
                   build: builds.get(index) ?? null,
                   chatBusy: busy,
+                  compacting: busy && index === lastIndex && chat.activity === 'compacting',
                   ctx,
                   game: index === latestBuild ? game : null,
                   isLast: index === lastIndex,

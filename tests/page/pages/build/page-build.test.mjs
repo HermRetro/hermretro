@@ -118,6 +118,21 @@ await runScenarios([
       // Text streams in batches (one render per frame); everything else lands at once.
       const ev = (type, payload, extra = {}) => act(async () => { emit({ type, session_id: 'rt-new-1', payload, ...extra }); await new Promise(resolve => setTimeout(resolve, 80)) })
       await ev('message.start', { turn_id: 'T1' }, { seq: 1 })
+      const work = build14.node.querySelector('.cs-b-wk-head')
+      const timer = work.querySelector('.cs-b-dur')
+      await ev('status.update', { kind: 'compacting', text: 'Internal progress' })
+      check('compaction temporarily replaces Working on the same live line', () => {
+        assert.match(work.textContent, /Compacting context…/)
+        assert.ok(work.querySelector('.cs-b-spin'))
+        assert.ok(timer && timer === build14.node.querySelector('.cs-b-wk-head .cs-b-dur'))
+        assert.doesNotMatch(build14.node.textContent, /Internal progress|tidying up/)
+      })
+      await ev('status.update', { kind: 'compacted' })
+      check('compaction finishes without leaving a step or message', () => {
+        assert.match(work.textContent, /Working…/)
+        assert.doesNotMatch(build14.node.textContent, /Compacting context|Internal progress/)
+        assert.equal(build14.node.querySelectorAll('.cs-b-tr, .cs-b-agent').length, 0)
+      })
       await ev('message.delta', { text: 'Making ', turn_id: 'T1', segment: 0, offset: 0 }, { seq: 2 })
       await ev('message.delta', { text: 'Making the project', turn_id: 'T1', segment: 0, offset: 0 }, { seq: 3 })
       await ev('message.delta', { text: 'ignored', turn_id: 'T1', segment: 0, offset: 0 }, { seq: 3 })

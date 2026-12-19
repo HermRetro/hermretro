@@ -76,7 +76,7 @@ export async function retainChatRoute() {
 }
 
 export function detachedChat(chat) {
-  return { ...chat, outbox: null, delivering: null, openId: null, runtime: null, seq: null, epoch: null, segments: {}, opening: false, unsettled: false, waiting: false, failure: null }
+  return { ...chat, activity: null, outbox: null, delivering: null, openId: null, runtime: null, seq: null, epoch: null, segments: {}, opening: false, unsettled: false, waiting: false, failure: null }
 }
 
 export function releaseBuildChats() {

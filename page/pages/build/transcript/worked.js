@@ -109,7 +109,7 @@ function AssetStack({ assets }) {
   })
 }
 
-export function Worked({ parts, live, startedAt, endedAt, status, root, onOpenAsset, foldKey = null, folded = false }) {
+export function Worked({ parts, live, compacting = false, startedAt, endedAt, status, root, onOpenAsset, foldKey = null, folded = false }) {
   const id = useId()
   // The reader's own fold lasts for the phase it was made in: open while the turn works, folded once it is done.
   const [fold, setFold] = useKeptState(foldKey && `fold:${foldKey}`, null)
@@ -139,7 +139,9 @@ export function Worked({ parts, live, startedAt, endedAt, status, root, onOpenAs
     ? jsx('i', { className: 'cs-b-spin' })
     : jsx(Codicon, { name: status === 'interrupted' ? 'debug-stop' : status === 'error' ? 'error' : 'check', size: 12 })
   const took = startedAt && endedAt ? spanWords(endedAt - startedAt) : null
-  const headline = live ? (parts.running ? stepWords(parts.running)[0] : 'Working…') : status === 'interrupted' ? 'Stopped' : null
+  const headline = live
+    ? compacting ? 'Compacting context…' : parts.running ? stepWords(parts.running)[0] : 'Working…'
+    : status === 'interrupted' ? 'Stopped' : null
   const stepCount = count ? `${count} ${count === 1 ? 'step' : 'steps'}` : live ? null : parts.entries.every(entry => entry.type === 'thought') ? 'Thought' : 'Activity'
   const assetsByStep = new Map()
 

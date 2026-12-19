@@ -23,7 +23,8 @@ function messageText(message) {
 /** Hermes flattens image parts into the display text for full chat. Omit only those attachments,
  *  leaving the projected caption and any data URLs the user actually typed alone. */
 function bubbleText(row, message) {
-  let text = messageText(row)
+  // A sanitized reply can be deliberately empty. Never recover the original words in that case.
+  let text = message.role === 'assistant' && typeof row.display_content === 'string' ? row.display_content : messageText(row)
 
   if (row === message || !text.includes('data:image/')) {
     return text
