@@ -61,17 +61,8 @@ export const GUIDED_CSS = `
 .cs-gd-meter i.done { background: var(--p); }
 .cs-gd-meter i.now { background: color-mix(in srgb,var(--p) 55%,transparent); }
 .cs-gd-meter img, .cs-gd-meter canvas { max-height: 38px; max-width: 50px; image-rendering: pixelated; }
-.cs-gd-review .cs-b-pm-ready { flex-direction: row; gap: 24px; flex-wrap: wrap; }
-.cs-gd-review .cs-b-pm-ready > img { image-rendering: pixelated; max-width: 36%; object-fit: contain; }
-.cs-gd-review .cs-b-pm-ready dl { align-self: center; }
 .cs-b-pm-head .cs-gd-sheet-toggle { display: none; }
 .cs-b-pm-head .cs-b-pm-track li { padding-inline: 5px; gap: 4px; letter-spacing: .055em; }
-.cs-gd-review.cs-gd-playing { padding-top: 0; }
-.cs-gd-playing footer { border-top: none; }
-.cs-ip.cs-gd-player { border-radius: 0; border-top: 2px solid var(--ui-accent); }
-.cs-gd-player:not(.narrow) .cs-ip-aside { order: 1; contain: size; border: none; border-left: 1px solid var(--ui-stroke-tertiary); }
-.cs-gd-player:not(.narrow) .cs-ip-feedback { order: 2; }
-.cs-gd-player .cs-b-pm-card { order: -1; }
 @container (min-width: 810px) {
   .cs-b-pm-head .cs-b-pm-track li:not(.now) { display: flex; }
   .cs-b-pm-head .cs-b-pm-track li { font-size: 10px; padding-inline: 5px; }

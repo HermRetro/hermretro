@@ -5,7 +5,7 @@ import { Pin } from './pin-editor.jsx'
 
 const issue = { key: null, text: 'Report issue' }
 const blank = { text: '', image: '', pin: null }
-const available = item => item.state !== 'done' && item.state !== 'reported'
+const available = item => !['done', 'reported', 'noted'].includes(item.state)
 
 function Thumbnail({ answer }) {
   return answer.image ? <span className="cs-pt-thumb"><img alt="Game frame" src={answer.image} /><Pin point={answer.pin} /></span> : null

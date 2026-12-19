@@ -249,7 +249,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   recorded tool time for older reports; the rows added after them show each picture as the turn left it (the
   turn may have gone on after its report). Turns without reports list the pictures they made, as they are now. Recorded playtest
   frames can be opened individually or scrubbed and replayed in capture order. Reply media uses the Hermes
-  renderer for sound and video. Play opens the real player beneath the reply. Suggestions fill the message box.
+  renderer for sound and video. Play opens the player over the chat. Suggestions fill the message box.
 - **Header.** The title (game switcher), one status pill (Working · 0:42 / Build #n · up to date /
   Edited since build #n / Build #n didn't finish / No builds yet) and Builds ▾: every build newest
   first, with Show to jump to the build's turn and highlight it. Restore matches a completed build to its
@@ -320,17 +320,16 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   above the pieces.
 - **The game, in the conversation** (user: "for now it should only ever show up when the agent has
   finished and the user can play test the game").
-  Play opens the real player under the result. Games built outside the conversation still have a
-  picture with Play in the corner (`player/play-card.js`). A presentation opens the game when the agent
-  finishes. While the agent works, the build line says "Playable again when HermRetro finishes".
-  It takes the live player from the Emulator page (a tab beside the chat keeps it
-  and offers "Bring it here"); keys reach the game only after a click in it. The player
-  (`page/pages/build/player/`) keeps one frame mounted across layout changes.
-  - **Controls** on the left pair game actions with keyboard bindings. All keys includes unused
-    buttons. Each side folds independently. When both sides and a 2× screen do not fit, the sides
-    wrap below the game. The toolbar below the screen holds sound, pause, More, full screen and close.
-    More holds Chromatic, the whole-number scales, Annotate, screenshot, Ask HermRetro, restart and recording.
-  - **Playtest** opens on the right for reports with checks, one question at a time. Failed, untested and review items and earlier reports
+  A presentation refreshes the cartridge in the conversation. Play Test opens a modal over the
+  chat. With no outstanding questions, the button reads Play. Games built elsewhere use the same
+  cartridge and Install action. While the agent works, the build line says "Playable again when HermRetro finishes".
+  Opening the player takes the live game from the Emulator page. A tab beside the chat keeps it
+  and offers "Bring it here". The player keeps one frame mounted across layout changes.
+  - **Controls** below the screen pair actions with keyboard bindings. All keys includes unused
+    buttons. The toolbar above the game holds sound, pause, restart, More, full screen and close.
+    More holds Chromatic, the whole-number scales, Annotate, screenshot, Ask HermRetro and recording.
+  - **Play Test** shows one question at a time to the right, below the game in a narrow window.
+    Free play hides the questions. Failed, untested and review items and earlier reports
     come first. All checks includes the agent's passed checks. The player can skip, pick or write a
     reply, attach a frame and pinpoint a pixel on it. Report issue also works without a build report.
     Review allows edits and removals. Send feedback submits one message in the game's chat, keeping

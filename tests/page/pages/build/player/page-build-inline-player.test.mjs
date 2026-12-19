@@ -265,7 +265,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   assert.equal(fit.style.height, '432px')
   await resize(896, 920)
   assert.equal(fit.style.width, '480px')
-  assert.equal(ip().querySelector('iframe'), initialFrame)
+  assert.ok(ip().querySelector('iframe') === initialFrame)
   await click('All checks (3)', ip())
   check('all checks remain accessible without checkboxes', () => {
     assert.deepEqual([...ip().querySelectorAll('.cs-pt-check')].map(node => node.textContent), ['Sound', 'Robin faces where it flies', 'Camera follows'])

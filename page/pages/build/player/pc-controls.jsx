@@ -65,7 +65,7 @@ export function PcControls({ controls, bindings = BUTTON_KEYS, frameRef, active 
         <div className="cs-pc-caps">
           {(compact ? keys.slice(0, 1) : keys).map(group =>
             <div key={group[0]}>
-              {group.map((key, index) => <kbd className={active && keys.some(group => held.includes(group[index])) ? 'held' : ''} key={key}>{key}</kbd>)}
+              {group.map((key, index) => <kbd className={active && (compact ? keys.some(row => held.includes(row[index])) : held.includes(key)) ? 'held' : ''} key={key}>{key}</kbd>)}
             </div>
           )}
         </div>

@@ -31,8 +31,8 @@ function usePopupSize(view, scale, panel, full) {
   const narrow = panel && room.width < rail + 380
   const width = room.width - (narrow ? 0 : rail)
   const box = full ? { width: screen.width, height: screen.height } : {
-    width: Math.max(160, width - 48),
-    height: Math.max(SCREEN_H, room.height - 168 - (narrow ? 240 : 0))
+    width: Math.max(160, width - 28),
+    height: Math.max(narrow ? SCREEN_H * 2 : SCREEN_H, room.height - 168 - (narrow ? 240 : 0))
   }
   const size = playerSize(view, scale, box)
   const stage = Math.min(width, Math.max(560, size.width + 64))
@@ -169,10 +169,10 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const latest = useValue(BUILD_PRESENTED)[game.id]
   const delivered = delivery?.gameId === game.id && delivery.at === game.presentedAt && (!latest || latest.t === delivery.at)
   const candidate = delivered && current && game.imageVersion !== undefined ? game : null
-  const image = useGameImage(candidate, playing)
+  const image = useGameImage(game, playing)
   const onLoad = useTitleScreen({
     ctx, frameKey: frameId, frameRef, snap: bridge.snap, canUseBackend,
-    gameId: image && !image.thumb ? candidate.id : null,
+    gameId: candidate && image && !image.thumb ? candidate.id : null,
     playing
   })
   const sync = () => {
@@ -223,6 +223,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     : jsx(ControlBar, {
         ...actions,
         game,
+        image,
         note,
         guided,
         modes: live && hasChecks && !pin,

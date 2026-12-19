@@ -2,19 +2,20 @@ import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
 export const INLINE_PLAYER_CSS = `
 .cs-b-pc.unplayable { color: var(--ui-text-tertiary); font-size: 12px; }
-.cs-ip { animation: cs-b-in .16s ease-out; background: var(--ui-bg-editor); border: 1px solid var(--ui-stroke-secondary); border-radius: 10px; box-shadow: 0 25px 85px #0007; color: var(--ui-text-primary); container-type: inline-size; font: inherit; inset: 0; margin: auto; max-height: calc(100dvh - 24px); max-width: calc(100vw - 24px); overflow: auto; overscroll-behavior: contain; padding: 0; position: fixed; }
-.cs-ip::backdrop { background: #06070a99; }
+.cs-ip { animation: cs-b-in .16s ease-out; background: var(--ui-bg-editor); border: 1px solid var(--ui-stroke-secondary); border-radius: 10px; box-shadow: 0 25px 85px color-mix(in srgb, black 45%, transparent); color: var(--ui-text-primary); container-type: inline-size; font: inherit; inset: 0; margin: auto; max-height: calc(100dvh - 24px); max-width: calc(100vw - 24px); overflow: auto; overscroll-behavior: contain; padding: 0; position: fixed; }
+.cs-ip::backdrop { background: color-mix(in srgb, black 60%, transparent); }
 .cs-ip-bar { align-items: center; background: var(--ui-bg-secondary); border-bottom: 1px solid var(--ui-stroke-tertiary); display: flex; flex-wrap: wrap; gap: 8px; min-height: 58px; padding: 8px 14px; position: relative; white-space: nowrap; z-index: 2; }
 .cs-ip-thumb { border-radius: 3px; height: 30px; image-rendering: pixelated; width: 33px; }
 .cs-ip-thumb.ph { display: none; }
 .cs-ip-modes { display: flex; left: 50%; position: absolute; transform: translateX(-50%); }
 .cs-ip-modes button { background: transparent; border: 1px solid var(--ui-stroke-secondary); color: var(--ui-text-secondary); cursor: pointer; font: 700 11px ${MONO}; letter-spacing: .09em; padding: 7px 15px; text-transform: uppercase; }
 .cs-ip-modes button[aria-pressed=true] { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-bg-editor); }
-.cs-ip-bar .cs-ip-note { max-width: 18%; overflow: hidden; text-overflow: ellipsis; }
+.cs-ip-bar .cs-ip-note { max-width: 12%; overflow: hidden; text-overflow: ellipsis; }
 .cs-ip-bar .cs-ip-lbl { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 920px) {
   .cs-ip-modes { justify-content: center; order: 1; position: static; transform: none; width: 100%; }
   .cs-ip-bar .cs-ip-note { display: none; }
+  .cs-ip-bar .cs-ip-title { max-width: 38%; }
 }
 .cs-ip-bar.annotating { background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-bg-secondary)); }
 .cs-ip-title { font: 400 19px/1.15 ${DISPLAY}; letter-spacing: .03em; margin-left: 4px; max-width: 18%; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
@@ -34,15 +35,17 @@ export const INLINE_PLAYER_CSS = `
 .cs-ip-pop-row > span { flex: 1; }
 .cs-ip-swatch { border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, white 25%, transparent); display: block; height: 14px; width: 14px; }
 .cs-ip-body { display: flex; }
+.cs-ip.testing:not(.narrow) .cs-ip-body { min-height: min(510px, 100dvh - 130px); }
 .cs-ip-game { display: flex; flex: 1; flex-direction: column; min-width: 0; outline: none; }
 .cs-ip.testing .cs-ip-feedback:not([hidden]), .cs-ip-aside { background: var(--ui-bg-secondary); border-left: 1px solid var(--ui-stroke-tertiary); display: flex; flex: none; flex-direction: column; overflow-y: auto; width: var(--cs-ip-rail); }
-.cs-ip:not(.testing) .cs-ip-feedback:not([hidden]) { position: absolute; right: 12px; bottom: 64px; }
+.cs-ip:not(.testing,.narrow) .cs-ip-body { flex-wrap: wrap; }
+.cs-ip:not(.testing) .cs-ip-feedback:not([hidden]):not(:empty) { flex-basis: 100%; padding: 4px 12px 10px; text-align: right; }
 .cs-ip:not(.testing) .cs-ip-feedback .cs-b-link { background: var(--ui-bg-secondary); border-radius: 5px; padding: 6px 10px; }
 .cs-ip.testing:not(.narrow) .cs-ip-feedback, .cs-ip:not(.narrow) :is(.cs-ip-aside,.cs-ip-panel) { contain: size; }
 .cs-ip-aside { padding: 14px; }
 .cs-ip.narrow .cs-ip-body { flex-direction: column; }
 .cs-ip.narrow :is(.cs-ip-feedback,.cs-ip-aside) { border-left: 0; border-top: 1px solid var(--ui-stroke-tertiary); width: 100%; }
-.cs-ip-stage { align-items: center; background: color-mix(in srgb, var(--ui-bg-editor) 70%, black); display: flex; flex: 1; flex-direction: column; justify-content: center; min-height: 200px; min-width: 0; padding: 22px; }
+.cs-ip-stage { align-items: center; background: color-mix(in srgb, var(--ui-bg-editor) 70%, black); display: flex; flex: 1; flex-direction: column; justify-content: center; min-height: 200px; min-width: 0; padding: 22px 12px; }
 .cs-ip-screen { flex: none; max-width: 100%; position: relative; }
 .cs-ip-screen[data-view=screen] { border-radius: 4px; box-shadow: 0 0 0 1px color-mix(in srgb, white 8%, transparent), 0 20px 50px color-mix(in srgb, black 55%, transparent); overflow: hidden; }
 .cs-ip-screen:fullscreen { align-items: center; background: black; border-radius: 0; display: flex; height: 100%; justify-content: center; width: 100%; }

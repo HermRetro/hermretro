@@ -6,7 +6,7 @@ import { runScenarios } from '../../../harness.mjs'
 await runScenarios([
   {
     name: 'page-build-feedback',
-    body: async ({ act, answered, buildScenario, check, dom, mount, page, scenario, settle, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, dom, emit, mount, page, scenario, settle, typeInto }) => {
       const frog = frogPost({
         rom: { sha256: 'w1' }, web: { sha256: 'w1', builtAt: 2100, buildId: 'frog-build' },
         card: { controls: { 'D-pad': 'Fly', A: 'Flap', Start: 'Pause' } }, session: { storedId: 'st-play' }
@@ -39,7 +39,7 @@ await runScenarios([
         await act(async () => { button.click() })
         await settle()
       }
-      const frame = ip().querySelector('iframe').contentWindow
+      let frame = ip().querySelector('iframe').contentWindow
       globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
       const post = data => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame, data }))
       const commands = []
@@ -142,9 +142,39 @@ await runScenarios([
         assert.equal(prompts[0].session_id, 'rt-of-st-play')
         assert.match(prompts[0].text, /\/captures\/wings.png.*Frog Post.*Build #1.*1\. Can you hear the wings\?.*x=80, y=72.*Too quiet · After landing.*2\. Takeoff.*A neutral observation.*3\. Tail.*Works.*4\. Report issue.*The bird is stuck/s)
         assert.doesNotMatch(prompts[0].text, /Landing|Discard this edit/)
-        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { tail: true }, reported: { sound: 'Sound' } })
+        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { tail: true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
         assert.equal(composer().value, 'Keep this draft')
       })
+      const finish = async () => {
+        await act(async () => { emit({ type: 'message.complete', session_id: 'rt-of-st-play', payload: { text: 'Thanks.' } }) })
+        await settle()
+      }
+      const launch = () => view.node.querySelector('.cs-b-pc-go')
+      const open = async () => {
+        await act(async () => { launch().click() })
+        await settle()
+        frame = ip().querySelector('iframe').contentWindow
+        await act(async () => { post({ cs: 'state' }) })
+      }
+      await finish()
+      assert.equal(launch().textContent, 'Play Test')
+      await open()
+      assert.equal(ip().querySelector('.cs-pt-progress').textContent, '1 / 1')
+      await press('Works')
+      await act(async () => { ip().dispatchEvent(new dom.window.Event('cancel', { cancelable: true })) })
+      await settle()
+      assert.ok(!ip())
+      await open()
+      await press('Review (1)')
+      await press('Send feedback')
+      await finish()
+      check('finishing the remaining question switches the single launcher to Play', () => {
+        assert.equal(view.node.querySelectorAll('.cs-b-pc-go').length, 1)
+        assert.equal(launch().textContent, 'Play')
+      })
+      await open()
+      assert.ok(ip().querySelector('iframe'))
+      assert.ok(!ip().querySelector('.cs-pt-panel, .cs-ip-modes'))
       delete globalThis.getComputedStyle
       await view.close()
     }

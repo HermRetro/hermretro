@@ -1,6 +1,5 @@
 // Every control the ModRetro player draws around the game lives here instead.
 import { Codicon, jsx, jsxs } from '#sdk'
-import { useGameImage } from '#areas/games/index.js'
 import { Screen } from '#shared/ui/screen.js'
 import { AGENT } from '#core/ids.js'
 import { BarMenu } from './menu.js'
@@ -20,8 +19,7 @@ export function BarButton({ icon, label, text = null, onClick, pressed, disabled
   })
 }
 
-export function ControlBar({ game, note, guided, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
-  const image = useGameImage(game, true)
+export function ControlBar({ game, image, note, guided, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
   const skin = skins.find(entry => entry.id === finish)
 
   return jsxs('div', {

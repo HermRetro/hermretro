@@ -27,7 +27,7 @@ import { findHelper, helperGroups } from './helpers/helper-groups.js'
 import { HelperProviders, useHelperProviders } from './helpers/helper-provider.js'
 import { firstSend, placeLimit, readingPlace, returnToPlace, settleEntries, trackScrollPlace } from './reading-place.js'
 import { TurnMemo } from './turn-view.js'
-import { buildHistory, deriveTurns, turnBuilt } from './turns.js'
+import { buildHistory, deriveTurns, turnBuilt, turnParts } from './turns.js'
 import { FOLD } from './worked.js'
 import { PlanView } from '#pages/build/plan/plan-view.js'
 
@@ -248,6 +248,10 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
     return -1
   }, [turns])
   const first = Math.max(0, turns.length - limit)
+  // Keep the questions available when the build is above the visible history.
+  const earlier = latestBuild >= 0 && latestBuild < first
+    ? { build: builds.get(latestBuild), report: turnParts(turns[latestBuild], root).report }
+    : null
   const lastIndex = turns.length - 1
   // The model each turn's message went to before it: a reply names its model when that changed.
   const modelBefore = useMemo(() => {
@@ -335,9 +339,9 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
               ? jsxs('div', {
                   className: 'cs-b-her',
                   children: [
-                    jsx(PlayCard, { ctx, game, hardwareOn, onPlay }),
+                    jsx(PlayCard, { ...earlier, ctx, game, hardwareOn, onPlay }),
                     playerOpen
-                    ? jsx(InlinePlayer, { delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
+                    ? jsx(InlinePlayer, { ...earlier, delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
                     : null
                   ]
                 })

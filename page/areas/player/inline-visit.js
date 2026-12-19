@@ -4,7 +4,7 @@ import { RPC_PRESENTATIONS } from '#core/rpc.js'
 import { leaveLive } from '#shared/player/live.js'
 
 // Game id → its latest presentation by the agent, from the Emulator page's
-// `emulator.presented` event (build/index.js listens): the Build page plays it in the conversation.
+// `emulator.presented` event (build/index.js listens): Build refreshes its launch card.
 export const BUILD_PRESENTED = atom({})
 
 export function notePresented({ gameId, ...presentation }) {

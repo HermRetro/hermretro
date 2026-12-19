@@ -5,15 +5,14 @@ import { STAGE_NAMES, selectedOption } from './plan-view.js'
 import { Sound } from './sound.jsx'
 import { AssetPopup } from '#pages/build/viewer/asset-popup.js'
 import { OpenAsset } from '#pages/build/viewer/stage.js'
-import { canPlayInBuild } from '#pages/build/player/play-card.js'
 
-export function Card({ label, title, children, actions, compact = false, hidden = false }) {
+export function Card({ label, title, children, actions, hidden = false }) {
   return (
-    <section hidden={hidden} aria-label={compact ? title : undefined} className={'cs-gd-review' + (compact ? ' cs-gd-playing' : '')}>
-      {!compact && <header>
+    <section hidden={hidden} className="cs-gd-review">
+      <header>
         <div className="cs-gd-meta">{label}</div>
         <h2>{title}</h2>
-      </header>}
+      </header>
       {children}
       {actions && <footer className="cs-b-pm-review">{actions}</footer>}
     </section>
@@ -154,9 +153,7 @@ export function GuidedReview({
   onRevisit,
   decisions,
   closeDecisions,
-  send,
-  playing,
-  onPlay
+  send
 }) {
   const stage = plan.shown
   const [panel, setPanel] = useState('')
@@ -245,18 +242,13 @@ export function GuidedReview({
       )}
     </OpenAsset.Provider>
   ) : level ? (
-    !playing && (
-      <div>
-        {canPlayInBuild(game) && <button onClick={onPlay}>Play</button>}
-        <LevelCard
-          tuning={card.tuning}
-          onEdit={t => {
-            edit('Change ' + t.name + ' from ' + t.value + ' to ')
-            change()
-          }}
-        />
-      </div>
-    )
+    <LevelCard
+      tuning={card.tuning}
+      onEdit={t => {
+        edit('Change ' + t.name + ' from ' + t.value + ' to ')
+        change()
+      }}
+    />
   ) : (
     <div>
       {presentation && <Tabs items={{ title: 'Title screen', cover: 'Cartridge' }} current={tab} onPick={setTab} />}
@@ -290,7 +282,6 @@ export function GuidedReview({
     <Card
       hidden={Boolean(asset)}
       label={label}
-      compact={level && playing}
       title={title}
       actions={
         noted ? (

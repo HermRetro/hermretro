@@ -1,6 +1,6 @@
 import { atom, host, useEffect, useRef, useState, useValue } from '#sdk'
 import { saveCapture } from '#areas/player/index.js'
-import { checklist, withReport, withTick } from './checks.js'
+import { checklist, withNote, withReport, withTick } from './checks.js'
 import { messageFor } from './feedback.js'
 
 const KEY = 'playtest'
@@ -40,7 +40,11 @@ function remember(ctx, gameId, build, answers) {
   let saved = all[gameId] ?? {}
 
   for (const { item, outcome } of answers) {
-    if (!item || !outcome) continue
+    if (!item) continue
+    if (!outcome) {
+      saved = withNote(saved, build, item.key)
+      continue
+    }
     saved = outcome === 'works'
       ? withTick(saved, build, item.key, true)
       : withReport(saved, build, item.key, item.text)
@@ -51,7 +55,8 @@ function remember(ctx, gameId, build, answers) {
 }
 
 export function playtestChecks(ctx, gameId, build, report) {
-  const items = checklist(report, build, build ? readAll(ctx)[gameId] : {})
+  const saved = build ? readAll(ctx)[gameId] : undefined
+  const items = checklist(report, build, saved)
   return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
 }
 
