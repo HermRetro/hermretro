@@ -6,13 +6,13 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, pixel-art, palettes]
-    related_skills: [hermretro:game-development, hermretro:c-game-development, hermretro:rom-debugging]
+    related_skills: [hermretro:rom-debugging]
 ---
 
 # Make art for the selected game
 
 Check the game's kind, dimensions, palette and current stage. Keep approved art and source files.
-Use `skill_view("hermretro:pixel-art", file_path="references/native-pixel-tools.md")` for a specific page.
+Run drawing scripts under `art/` or `scratch/` with `chromatic_project_script`.
 For another skill, use its own name and relative path.
 
 ## Choose a workflow

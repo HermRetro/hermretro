@@ -4,10 +4,12 @@ turns it off; and a benchmark run never generates, so that its runs cost the sam
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import threading
 from pathlib import Path
 
+from . import host
 from .. import runs
 from ..system import paths
 
@@ -51,3 +53,41 @@ def make_pre_tool_call(ctx):
         return None
 
     return pre_tool_call
+
+
+# Generated images are the only inputs a chat may take from outside its project.
+# Retain file identities, never image data or a blanket grant to the cache.
+_images_lock = threading.Lock()
+_generated = {}
+
+
+def _identity(path: Path):
+    if not path.is_absolute() or path.resolve(strict=True) != path:
+        return None
+    info = path.lstat()
+    if not path.is_file() or info.st_nlink != 1:
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def remember(tool_name=None, result=None, session_id=None, **_kwargs):
+    if tool_name != TOOL or not session_id:
+        return
+    try:
+        answer = json.loads(result) if isinstance(result, str) else result
+        path = Path(answer["image"])
+        folder = (host.profile_home() / "cache/generated/images").resolve()
+        if path.parent != folder or not (identity := _identity(path)):
+            return
+        with _images_lock:
+            _generated[session_id, path] = identity
+            if len(_generated) > 256:
+                _generated.pop(next(iter(_generated)))
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        return
+
+
+def generated(session_id: str, path: Path) -> bool:
+    with _images_lock:
+        known = _generated.get((session_id, path))
+    return known is not None and known == _identity(path)

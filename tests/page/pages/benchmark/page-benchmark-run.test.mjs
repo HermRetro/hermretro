@@ -549,7 +549,7 @@ await runScenarios([
       await openRun('Claude Opus 5.5')
       await until('the first run is open', () => Boolean(one()))
       check('one run shows its numbers, its tokens and its tools', () => {
-        assert.deepEqual(facts(), { Time: '22 min', 'Cost, estimated': '$12.80', 'Model calls': '212', 'Tool calls': '41', Mistakes: '4', Builds: '1', 'Made with': 'GBDK' })
+        assert.deepEqual(facts(), { Time: '22 min', 'Cost, estimated': '$12.80', 'Model calls': '212', 'Tool calls': '41', Mistakes: '4', Builds: '1', 'Made with': 'From Scratch' })
         const tables = [...one().querySelectorAll('.cs-bm-side .cs-bm-list')].map(table => [table.querySelector('caption').textContent, [...table.querySelectorAll('tr')].map(row => [...row.children].map(cell => cell.textContent))])
         assert.deepEqual(tables[0], ['Tokens', [['Input', '1,204'], ['Output', '171k'], ['Reasoning', '—'], ['Cache read', '31.4M'], ['Cache write', '702k']]])
         assert.deepEqual(tables[1], ['Tools', [['terminal', '40'], ['rom_build', '1']]])

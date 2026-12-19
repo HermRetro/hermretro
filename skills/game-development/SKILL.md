@@ -6,12 +6,12 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, gb-studio, authoring]
-    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:game-planning, hermretro:c-game-development, hermretro:pixel-art, hermretro:rom-debugging, hermretro:deployment, hermretro:setup]
+    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:game-planning, hermretro:pixel-art, hermretro:rom-debugging, hermretro:deployment, hermretro:setup]
 ---
 
 # Build a GB Studio game
 
-Use for `.gbsproj` projects. For `gbdk.json` use [C development](../c-game-development/SKILL.md).
+Use for ModRetro games with a `.gbsproj` project.
 Follow the active approval stage and keep the selected project.
 
 In Standard, preserve the requested mechanics. Prefer native scenes and events where they fit.

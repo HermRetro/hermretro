@@ -46,7 +46,13 @@ class PluginSetting(unittest.TestCase):
     def test_a_setting_is_written_through_hermes_and_answered_at_once(self):
         answer = self.set({"key": "live_player", "value": False})
         self.assertEqual(self.ctx.written, [("live_player", False)])
-        self.assertEqual(answer, {"ok": True, "settings": {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "live_player": False}})
+        self.assertEqual(
+            answer,
+            {
+                "ok": True,
+                "settings": {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "live_player": False, "new_game_engine": "gbstudio"},
+            },
+        )
 
     def test_the_status_reads_every_setting(self):
         self.set({"key": "hardware_enabled", "value": True})
@@ -57,6 +63,16 @@ class PluginSetting(unittest.TestCase):
             {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "hardware_enabled": True, "flag_benchmark": True},
         )
         self.assertIn("benchmark", status["flags"])
+
+    def test_engine_choices_round_trip_and_invalid_values_never_reach_hermes(self):
+        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
+        for engine in ("hermretro", "gbdk", "gbstudio"):
+            answer = self.set({"key": "new_game_engine", "value": engine})
+            self.assertEqual(answer["settings"]["new_game_engine"], engine)
+            self.assertEqual(setup_rpcs.rpc_status(self.ctx)({"sync": False})["new_game_engine"], engine)
+        for invalid in ("auto", "unknown", [], True):
+            self.assertEqual(self.set({"key": "new_game_engine", "value": invalid})["code"], "BAD_VALUE")
+        self.assertEqual(len(self.ctx.written), 3)
 
     def test_custom_games_is_switched_on_and_off_here(self):
         self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))

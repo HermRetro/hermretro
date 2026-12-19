@@ -24,7 +24,7 @@ from typing import NamedTuple
 sys.path.append(str(Path(__file__).resolve().parents[3]))
 
 import local_hermes as hermes
-from backend.library import started_kind
+from backend.system import engines
 from backend.system import paths
 from bench import chat as bench_chat
 from bench import evidence as bench_evidence
@@ -159,10 +159,14 @@ def prepare_studio(profile: str) -> str:
     if ready.get("ok") is not True:
         raise BenchError("Hermes did not confirm the studio is ready. Try again.")
     try:
-        switched = hermes.plugin_rpc(profile, "status", {"sync": False}).get("flags")
+        status = hermes.plugin_rpc(profile, "status", {"sync": False})
     except hermes.GatewayError as error:
         raise BenchError(f"{error}: restart Hermes, then run again") from error
-    return started_kind(switched if isinstance(switched, list) else [])
+    selected = status.get(engines.SETTING)
+    if selected in engines.FORMATS:
+        return selected
+    switched = status.get("flags")
+    return engines.SCRATCH if isinstance(switched, list) and "custom_games" in switched else engines.MODRETRO
 
 
 def run(

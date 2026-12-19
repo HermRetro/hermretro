@@ -2,9 +2,8 @@ import { Button, jsx, jsxs, useQueryClient } from '#sdk'
 import { ID } from '#core/ids.js'
 import { RPC_BENCHMARK_KEEP } from '#core/rpc.js'
 import { openInFullChat } from '#pages/build/index.js'
-import { KIND_LABELS } from '#areas/games/index.js'
 import { PlayButton } from '#pages/benchmark/play-view.js'
-import { batchDate, batchTitle, compact, count, duration, usd } from '#pages/benchmark/numbers.js'
+import { batchDate, batchTitle, compact, count, duration, MADE_IN, usd } from '#pages/benchmark/numbers.js'
 import { RunCart, RunName, RunState } from '#pages/benchmark/run-cart.js'
 import { Stars } from '#pages/benchmark/stars.js'
 import { LiveChat } from './live-chat.js'
@@ -48,7 +47,7 @@ function Facts({ numbers, seconds }) {
       jsx(Fact, { label: 'Tool calls', value: count(numbers.tool_calls) }),
       jsx(Fact, { bad: numbers.tool_errors > 0, label: 'Mistakes', value: count(numbers.tool_errors) }),
       jsx(Fact, { label: 'Builds', value: count(numbers.builds) }),
-      numbers.kind ? jsx(Fact, { label: 'Made with', value: KIND_LABELS[numbers.kind] }) : null
+      numbers.kind ? jsx(Fact, { label: 'Made with', value: MADE_IN[numbers.kind] }) : null
     ]
   })
 }

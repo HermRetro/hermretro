@@ -8,6 +8,7 @@ from .. import runs
 from ..game import layout, ownership, project, release, saves, shelf_reads, thumbnails
 from ..install import install_updates
 from . import (
+    access,
     bindings,
     observe as library_observe,
     shelf,
@@ -107,8 +108,9 @@ class Registry:
         sources: str | None = None,
         only_if_missing: bool = False,
         claim: tuple | None = None,
+        engine: str | None = None,
     ) -> dict | None:
-        """Add or refresh a game. ``claim`` is ``(profile, conversation id, sessions seen)``: in the same locked step,
+        """Add or refresh a game. ``claim`` is ``(profile, conversation id, sessions seen, created)``: in the same locked step,
         a chat that belongs to no game becomes this game's conversation if it has none (``bindings.claim_in``), so no
         reader ever sees the game registered without the chat that brought it in."""
         real = Path(os.path.realpath(root))
@@ -125,6 +127,7 @@ class Registry:
                 web_export=web_export,
                 web_rom_sha256=web_rom_sha256,
                 sources=sources,
+                engine=engine,
                 only_if_missing=only_if_missing,
             )
             _keep_private(holding.directory)  # a run's records are the benchmark's: this user's alone
@@ -139,6 +142,10 @@ class Registry:
             entry = self._entry_at(entry, real, now)
             self._update_project(entry, real, now)
             data["games"][identifier] = entry
+            if engine is not None:
+                if entry.get("engine", engine) != engine or not access.compatible(real, engine):
+                    raise BindingError("ENGINE_MISMATCH", "The saved engine does not match the project.")
+                entry["engine"] = engine
             if claim is not None:
                 bindings.claim_in(data, identifier, *claim)
             bindings.record_chat(entry, chat)

@@ -43,7 +43,7 @@ class CGameContext(unittest.TestCase):
             "gbdk.json",
             "Build only with chromatic_rom_build",
             "playtest only with hermretro",
-            "hermretro:c-game-development",
+            "hermretro:from-scratch",
         ):
             self.assertIn(rule, workflow.C_GAME_RULES)
         self.assertIn("one project per chat", workflow.SYSTEM_PROMPT_SECTION)

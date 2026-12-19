@@ -6,7 +6,7 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, gb-studio, setup]
-    related_skills: [hermretro:game-development, hermretro:c-game-development, hermretro:rom-debugging, hermretro:deployment]
+    related_skills: [hermretro:rom-debugging, hermretro:deployment]
 ---
 
 # Prepare game dependencies

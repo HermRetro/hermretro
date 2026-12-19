@@ -26,9 +26,9 @@ class RunKind(BrokerCase):
         chat = f"bench-chat-{self.chats}"
         made = batches.create(f"{self.chats:016x}", {"name": None, "text": "Make a game."}, [OPUS], "high", 300)
         if kind is None:
-            batches.update(made["id"], lambda body: body.pop("kind"))
+            batches.update(made["id"], lambda body: (body.pop("kind"), body.pop("engine")))
         else:
-            batches.update(made["id"], lambda body: body.update(kind=kind))
+            batches.update(made["id"], lambda body: body.update(kind=kind, engine=kind))
         batches.write_run(made["id"], made["runs"][0]["folder"], batches.RUN, {})
         batches.set_active(made["id"], chat, made["runs"][0]["folder"])
         self.game = batches.game_path(made["id"], made["runs"][0]["folder"])

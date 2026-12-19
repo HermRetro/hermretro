@@ -142,7 +142,16 @@ class OneWorkflow(unittest.TestCase):
 
     def test_planning_consults_design_without_starting_authoring(self):
         for kind in workflow.KIND_RULES:
-            note = workflow.context("pending", {"plan": True, "kind": kind, "stages": {"approved": []}}, "p")
+            note = workflow.context(
+                "pending",
+                {
+                    "plan": True,
+                    "kind": "gbdk" if kind == "hermretro" else kind,
+                    "engine": kind,
+                    "stages": {"approved": []},
+                },
+                "p",
+            )
             self.assertIn("hermretro:game-design", note)
             self.assertIn("hermretro:game-planning", note)
             self.assertNotIn("chromatic_project_create", note)

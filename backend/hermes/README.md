@@ -10,6 +10,19 @@ presentation and report. Successful builds return evidence and player state. Fai
 `OUTCOME_UNKNOWN` with `dispatched: null`. Only a confirmed refusal or failure before dispatch can report
 `dispatched: false`. Check an interrupted hardware operation using its original request ID.
 
+## Engine isolation
+
+`system/engines.py` lists each engine's tools, arguments and authoring guide. The current game, pending chat
+or benchmark owns the selection. A delegated session follows its parent through compaction. `catalog.py` filters
+model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
+approval and again at plugin dispatch. The broker checks the saved engine for studio calls.
+
+File tools use the current project only. The studio blocks unrestricted shell and code tools.
+`chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
+bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.
+A missing or unusable sandbox refuses the helper. After success, the gateway checks the binding, plan,
+file ownership and source contents again before publishing regular files. Deletions stay in the copy.
+
 ## What it adds
 
 - RPCs: none.

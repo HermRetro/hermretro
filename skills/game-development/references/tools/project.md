@@ -14,6 +14,14 @@ active. It grants no access and changes nothing.
 - **Example:** `chromatic_session_status {}`
 - **More:** [project selection](../project-selection.md).
 
+## `chromatic_project_script`
+
+Run an offline Python helper from `scratch/` or `art/`. Use relative paths from the game root inside
+the script. Only new and changed editable source and artwork files come back after success.
+If the platform sandbox is unavailable, edit the game with the project tools.
+
+- **Example:** `chromatic_project_script {"script":"art/draw.py"}`
+
 ## `chromatic_project_create_blank`
 
 Creates a new project with one empty `Start` scene and minimal resources (no actors, triggers or scripts), set to

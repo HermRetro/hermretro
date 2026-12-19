@@ -1,0 +1,158 @@
+"""The three authoring workflows can share a gateway and two project formats."""
+
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+from backend.hermes import catalog, declare, host, image_generation, scope
+from backend.library.gateway import hooks
+from backend.runs import kinds
+from backend.system import engines
+from tests.support import isolated_home, make_c_game, make_library_game, registered_hook
+
+
+class EngineScope(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.enterContext(patch.object(host, "profile_identity", return_value="studio"))
+        self.enterContext(patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
+        self.games = host.registry()
+        _, self.studio = make_library_game(self.home, "Studio", chat="one")
+        _, self.scratch = make_library_game(self.home, "Scratch", chat="two", c=True)
+        self.games.build_start("three", "studio", kind=lambda: "hermretro")
+        self.custom = make_c_game(self.home.base, "Third")
+        self.games.observe(
+            "project_create",
+            {"template": "c", "select": True},
+            {"projectRoot": str(self.custom)},
+            False,
+            lane_root=None,
+            conversation_id="three",
+            profile="studio",
+        )
+
+    def allowed(self, session, name, **args):
+        return scope.guard_engine(tool_name=name, args=args, session_id=session) is None
+
+    def test_engine_survives_claim_reopen_rotation_and_global_changes(self):
+        self.games.upsert(str(self.custom))
+        hooks.follow_rotation(old_session_id="three", session_id="resumed")
+        with patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}):
+            for chat, expected in (
+                ("one", "gbstudio"),
+                ("two", "gbdk"),
+                ("three", "hermretro"),
+                ("resumed", "hermretro"),
+            ):
+                self.assertEqual(scope.current(chat).engine, expected)
+        self.assertEqual(self.games.binding_for("studio", ["three"])[1]["kind"], "gbdk")
+        self.assertEqual(kinds.made_in(engines.snapshot("hermretro")), "hermretro")
+
+    def test_guides_and_templates_are_per_engine(self):
+        for engine in engines.FORMATS:
+            for key, guide in engines.GUIDES.items():
+                self.assertEqual(scope.skill_allowed(engine, {"name": f"hermretro:{guide}"}), engine == key)
+            self.assertTrue(scope.skill_allowed(engine, {"name": "hermretro:game-design"}))
+            self.assertFalse(
+                scope.skill_allowed(
+                    engine,
+                    {"name": "hermretro:game-design", "file_path": "../c-game-development/templates/pieces/body.c"},
+                )
+            )
+        for session in ("one", "two", "three"):
+            reply = scope.guard_engine(
+                tool_name="skill_view",
+                session_id=session,
+                args={"name": "hermretro:c-game-development", "file_path": "templates/pieces/body.c"},
+            )
+            self.assertEqual(reply is None, session == "three")
+
+    def test_direct_deferred_and_nested_calls_share_the_same_policy(self):
+        for session in ("one", "two", "three"):
+            for name in ("chromatic_scene_apply", "chromatic_graphics_to_c"):
+                allowed = (session == "one") == (name == "chromatic_scene_apply")
+                self.assertEqual(self.allowed(session, name), allowed)
+                self.assertEqual(self.allowed(session, "tool_describe", names=[name]), allowed)
+                self.assertEqual(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": {}}]), allowed)
+        self.assertFalse(self.allowed("two", "chromatic_project_create_blank"))
+        self.assertFalse(self.allowed("two", "chromatic_rom_build", sourcePath="game.c"))
+        self.assertFalse(self.allowed("one", "chromatic_project_create", template="c"))
+        self.assertFalse(self.allowed("unknown", "chromatic_scene_apply"))
+        self.assertFalse(self.allowed("two", "chromatic_future_tool"))
+
+    def test_discovery_is_local_to_the_request(self):
+        names = ["chromatic_scene_create", "chromatic_graphics_to_c", "chromatic_rom_build"]
+        request = {
+            "tools": [{"function": {"name": name}} for name in names],
+            "instructions": "hermretro:game-development\nhermretro:from-scratch\n",
+        }
+        for session, hidden in (("one", names[1]), ("two", names[0])):
+            result = catalog.request(request, session_id=session)["request"]
+            self.assertEqual(len(request["tools"]), 3)
+            self.assertNotIn(hidden, str(result))
+            self.assertEqual(len(result["tools"]), 2)
+            self.assertNotIn(
+                "hermretro:from-scratch" if session == "one" else "hermretro:game-development", result["instructions"]
+            )
+            discovery = {"tools": dict.fromkeys(names, {}), "results": [{"query": "make", "matches": names}]}
+            shown = catalog.discovery("tool_search", {}, lambda _, data=discovery: json.dumps(data), session_id=session)
+            self.assertNotIn(hidden, shown)
+            self.assertIn("chromatic_rom_build", shown)
+
+    def test_children_follow_the_parent_without_gaining_file_writes(self):
+        host.on_subagent_start(child_session_id="child", parent_session_id="three")
+        host.on_subagent_start(child_session_id="nested", parent_session_id="child")
+        hooks.follow_rotation(old_session_id="nested", session_id="rotated")
+        for child in ("child", "nested", "rotated"):
+            self.addCleanup(host.on_subagent_stop, child)
+            self.assertEqual(scope.current(child).engine, "hermretro")
+            self.assertFalse(self.allowed(child, "write_file", path=str(self.custom / "src/main.c")))
+            self.assertFalse(self.allowed(child, "chromatic_project_script", script="scratch/test.py"))
+            self.assertFalse(self.allowed(child, "chromatic_scene_apply"))
+
+    def test_files_stay_inside_the_game(self):
+        owner = self.scratch / "src/main.c"
+        self.assertTrue(self.allowed("two", "read_file", path=str(owner)))
+        for path in (self.custom / "src/main.c", self.scratch / "../outside", self.scratch / ".hermretro/private"):
+            self.assertFalse(self.allowed("two", "read_file", path=str(path)))
+        link = self.scratch / "src/link.c"
+        link.symlink_to(self.custom / "src/main.c")
+        self.assertFalse(self.allowed("two", "read_file", path=str(link)))
+        self.assertFalse(self.allowed("two", "search_files", path=str(link.parent)))
+        for tool in ("terminal", "execute_code", "process_manage"):
+            self.assertFalse(self.allowed("two", tool))
+        self.assertFalse(self.allowed("two", "chromatic_graphics_reduce", sourcePath=str(self.custom / "art.png")))
+        (self.scratch / "other.gbsproj").write_text("{}")
+        self.assertIsNone(scope.current("two").engine)
+
+    def test_generated_images_belong_to_the_issuing_chat_and_file(self):
+        path = self.home.base / "cache/generated/images/picture.png"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"picture")
+        with patch.object(host, "profile_home", return_value=self.home.base):
+            image_generation.remember(tool_name="image_generate", session_id="two", result={"image": str(path)})
+        self.assertTrue(self.allowed("two", "chromatic_graphics_reduce", sourcePath=str(path)))
+        self.assertFalse(self.allowed("three", "chromatic_graphics_reduce", sourcePath=str(path)))
+        self.assertFalse(self.allowed("three", "image_generate", reference_image_urls=[str(path)]))
+        self.assertFalse(self.allowed("two", "read_file", path=str(path)))
+        path.write_bytes(b"other")
+        self.assertFalse(self.allowed("two", "chromatic_graphics_reduce", sourcePath=str(path)))
+
+    def test_creation_schema_only_offers_the_bound_template(self):
+        template = {"type": "string", "enum": ["starter", "c"]}
+        parameters = {"properties": {"template": template}}
+        tool = {"name": "chromatic_project_create", "parameters": parameters}
+        for session, expected in (("one", "starter"), ("two", "c"), ("three", "c")):
+            request = catalog.request({"tools": [tool]}, session_id=session)["request"]
+            exposed = request["tools"][0]["parameters"]
+            self.assertEqual(exposed["properties"]["template"]["enum"], [expected])
+            self.assertIn("template", exposed["required"])
+        self.assertEqual(template["enum"], ["starter", "c"])
+
+    def test_denial_wins_even_after_an_approval(self):
+        callback = declare.chain([lambda: {"action": "approve"}, lambda: {"action": "block", "message": "denied"}])
+        self.assertEqual(callback()["action"], "block")
+        self.assertEqual(
+            registered_hook("pre_tool_call")(tool_name="terminal", session_id="two", args={})["action"], "block"
+        )

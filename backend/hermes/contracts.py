@@ -83,15 +83,14 @@ def hermes_schema(tool: dict) -> dict:
         games = str(paths.games_dir())
         description += (
             f" In hermretro, leave destinationPath out: the game is created in the Studio's "
-            f"games folder ({games}/<name>). Give a destinationPath only when the user asks for "
-            f"another folder."
+            f"games folder ({games}/<name>)."
         )
         parameters["required"] = [key for key in parameters.get("required", []) if key != "destinationPath"]
         destination = parameters.get("properties", {}).get("destinationPath")
         if isinstance(destination, dict):
             destination["description"] = (
                 f"Optional. Default: {games}/<name>. Only for a folder the user "
-                f"asked for: an absolute new path under an existing parent."
+                f"asked for under the Studio games folder."
             )
     if tool["name"] == "rom_build":
         parameters["properties"]["replayChecks"] = {
@@ -114,8 +113,8 @@ def hermes_schema(tool: dict) -> dict:
         source = properties.get("sourcePath")
         if isinstance(source, dict):
             source["description"] = (
-                "The picture: a PNG, JPEG or WebP file in the game or anywhere on this machine (image_generate's "
-                "image path; download a link into the game's scratch/ folder first), at most 4096 pixels a side, "
+                "The picture: a PNG, JPEG or WebP file in this game or this session's local image_generate "
+                "result, at most 4096 pixels a side, "
                 "4194304 pixels and 24 MB. One outside the game, or not a PNG, is kept in the game as a PNG beside "
                 "the output, <outputPath without .png>.source.png."
             )
@@ -133,8 +132,7 @@ def hermes_schema(tool: dict) -> dict:
             "type": "string",
             "description": (
                 "Instead of operations: a JSON file holding them (a list, or an object with operations), inside the "
-                "game's project (write it in its scratch/ folder) or Hermes's scratch folder (<Hermes home>/cache/"
-                "scratch). A relative path such as scratch/ops.json is read from the project folder."
+                "game's project. A relative path such as scratch/ops.json is read from the project folder."
             ),
         }
         parameters["required"] = [key for key in parameters.get("required", []) if key != "operations"]

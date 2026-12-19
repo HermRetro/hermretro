@@ -84,6 +84,8 @@ def chain(callbacks: list[Callable]) -> Callable:
                 if accepted is None
                 else callback(**{key: value for key, value in kwargs.items() if key in accepted})
             )
+            if isinstance(result, dict) and result.get("action") == "block":
+                return result
             if answer is None:
                 answer = result
         return answer

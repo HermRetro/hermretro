@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-__all__ = ["answered", "begin", "carry", "delivered", "open_stage", "own", "owned", "public"]
+__all__ = ["answered", "begin", "carry", "delivered", "open_stage", "own", "owned", "public", "refusal"]
 
 STAGES = ("brief", "style", "art", "title", "cover", "level", "levels")
 PICKED = ("style", "title", "cover")
@@ -53,6 +53,7 @@ WAITS_FOR = {
     "write_file": (),
     "patch": (),
     "terminal": (),
+    "chromatic_project_script": (),
     "chromatic_build_report": STAGES,
 }
 

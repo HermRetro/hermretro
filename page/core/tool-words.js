@@ -24,6 +24,7 @@ export const TOOL_WORDS = {
     "Handing you the game",
     "Handed you the game"
   ],
+  "project_script": null,
   "studio_device_cli": [
     "Setting up the Chromatic tools",
     "Set up the Chromatic tools"

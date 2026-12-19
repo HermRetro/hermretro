@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from .. import game, library, toolchain
+from ..system import engines
 from . import leases
 from .engine import EngineError
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection, take_build_meta
@@ -199,6 +200,11 @@ class CallDispatcher:
         if tool in SELECTORS:
             broker.selection.guard_selection(lane.owner, lane, tool, arguments)
 
+        if origin.get("studio"):
+            profile, conversation = lane.owner
+            access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
+            if not engines.permits(access.engine, tool, arguments):
+                raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         broker.installed.guard_installed(lane, tool, kind, arguments)
         select_bound = not delegated and kind in ("read", "project-write", "runtime")
         engine = broker.lanes.ensure_engine(

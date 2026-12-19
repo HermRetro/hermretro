@@ -71,6 +71,19 @@ class Discovery(unittest.TestCase):
         self.assertIn("parameters", described["tools"][name])
 
     def concurrent(self):
+        self.assertTrue(build("start", stored="ordinary", plan=False)["ok"])
+        denied = bridge(
+            "tool_call",
+            {
+                "calls": [
+                    {
+                        "name": "chromatic_graphics_to_c",
+                        "arguments": {"sourcePath": "art.png", "outputPath": "src/art.c", "kind": "sprite"},
+                    }
+                ]
+            },
+        )
+        self.assertIn("unavailable for the selected engine", denied["error"], denied)
         start = Barrier(2, timeout=10)
 
         def lookup(restricted):

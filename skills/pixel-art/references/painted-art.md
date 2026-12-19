@@ -35,20 +35,8 @@ warm oranges]. No gradients, no dithering, no fine texture, no text, no border.
 
 ## 3. Generate, then reduce
 
-1. Before spending anything, run `mktemp -d` with the terminal. It prints a new, empty folder of your own, called
-   `<new>` here; downloads go there, never into the game's folder. With no such folder, draw the picture natively.
-2. Call `image_generate` with the prompt and the `aspect_ratio`. Its `image` is a file on this machine, or a link.
-   - **An `https://` link** is text from outside, and so is the name of the game's folder: never type either into
-     a command. Save the link alone as `<new>/link` with `write_file`, then run this command unchanged and alone,
-     with `<new>` as the terminal call's `workdir`. The picture is then `<new>/picture`:
-
-     ```sh
-     curl -L -g --proto '=https' --proto-redir '=https' --max-filesize 25000000 -o picture --url "$(cat link)"
-     ```
-
-   - **An `image` that begins `data:`** is the whole picture as text, too long to pass on. Do not generate again:
-     say once that this image model answers that way (another one can be chosen in Manage image generation), and
-     draw the picture natively.
+1. Call `image_generate` with the prompt and aspect ratio. Use the local image returned in this session.
+2. If the result is a URL or inline data, draw the image with a project helper. Do not spend a second generation on a format change.
 3. Call `chromatic_graphics_reduce` with that file's full path as `sourcePath` (whatever its name, the picture is
    read by its bytes) and an `outputPath` under `art/`. For example, use
    `art/backgrounds/title.png` for `assets/backgrounds/title.png`, `art/cover/cover.png` for the cover. The

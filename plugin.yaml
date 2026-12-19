@@ -43,6 +43,10 @@ config_schema:
     type: bool
     default: false
     label: Discover
+  new_game_engine:
+    type: string
+    default: auto
+    label: Engine
   flag_custom_games:
     type: bool
     default: false
@@ -59,6 +63,7 @@ provides_tools:
   - chromatic_studio_device_cli
   - chromatic_present_game
   - chromatic_game_info
+  - chromatic_project_script
   - chromatic_playtest
   - chromatic_build_report
   - chromatic_plan_ask

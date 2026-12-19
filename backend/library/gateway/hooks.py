@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from ... import runs
 from ...hermes import host, workflow
-from .. import bindings
+from .. import access, bindings, workspace
 from ...build import plan_stages
 from . import file_guard, studio_commands
 
@@ -23,6 +23,24 @@ def guard_game_record(tool_name=None, args=None, conversation_id=None, session_i
         ids = [str(value) for value in (conversation_id, session_id) if value]
         message = file_guard.refusal(named, host.registry(), host.profile_identity(), ids)
     return {"action": "block", "message": message} if message else None
+
+
+def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None, **_kwargs):
+    if tool_name != "patch":
+        return None
+    try:
+        ids = [str(value) for value in (conversation_id, session_id) if value]
+        scope = access.resolve(host.registry(), host.profile_identity(), ids)
+        named = file_guard.targets(args)
+        if (
+            scope.root
+            and named
+            and all(workspace.allowed(scope.root, scope.engine, path, write=True) for path, _ in named)
+        ):
+            return None
+    except Exception:
+        host.logger.warning("Could not establish patch ownership", exc_info=True)
+    return {"action": "block", "message": "Patch only regular source files in this game."}
 
 
 def game_context(source_guidance):
@@ -49,8 +67,14 @@ def game_context(source_guidance):
 def make_chat_context(ctx):
     def chat_context(session_id=None, **_kwargs):
         """Keep the kind chosen on the first turn. Runs and child chats get their own instructions."""
-        if not isinstance(session_id, str) or not session_id or host.is_child(session_id):
+        if not isinstance(session_id, str) or not session_id:
             return None
+        if host.is_child(session_id):
+            parent = host.parent_session(session_id)
+            engine = access.resolve(host.registry(), host.profile_identity(), [parent]).engine
+            if not engine:
+                return {"context": "[hermretro] No parent project is available. Stop authoring."}
+            return {"context": "[hermretro] Assist the parent game chat. " + workflow.KIND_RULES[engine]}
         try:
             if runs.session_of([session_id]) is not None:
                 return None
@@ -71,6 +95,8 @@ def follow_rotation(session_id=None, old_session_id=None, **_kwargs):
     """A compaction that moved the conversation into a new session: its game, New Game record or kept kind is found
     under the new id too, before that session's first turn, whose hooks know only that id."""
     try:
+        if session_id and host.rotate_child(old_session_id, session_id):
+            return None
         host.registry().note_alias(host.profile_identity(), str(old_session_id or ""), str(session_id or ""))
     except Exception:
         return None
@@ -78,6 +104,7 @@ def follow_rotation(session_id=None, old_session_id=None, **_kwargs):
 
 HOOKS = (
     ("pre_tool_call", guard_game_record, False),
+    ("pre_tool_call", guard_patch, False),
     ("pre_llm_call", make_chat_context, True),
     ("post_compaction", follow_rotation, False),
 )

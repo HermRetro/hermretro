@@ -6,11 +6,13 @@ import os
 import re
 import stat
 import time
+
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
+from ..system import engines
 from . import deletions, store
 from .store import StoreError
 
@@ -199,7 +201,7 @@ def create(request: str, prompt: dict, models: list[dict], effort: str, turns: i
                 "prompt": prompt,
                 "effort": effort,
                 "turns": turns,
-                "kind": kind,
+                **engines.snapshot(kind),
                 "runs": [
                     {
                         "place": place,

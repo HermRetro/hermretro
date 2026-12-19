@@ -38,7 +38,7 @@ FRAMES_DIR = "frames"
 
 # Runtime session ids of delegated subagents alive in this process. The subagent_start hook and
 # the child's tool calls run in the same process, so this is host-observed, not model-supplied.
-_child_sessions: dict[str, float] = {}
+_child_sessions: dict[str, str] = {}
 _child_lock = threading.Lock()
 
 
@@ -72,12 +72,24 @@ def is_child(session_id: str) -> bool:
         return bool(session_id) and session_id in _child_sessions
 
 
-def on_subagent_start(child_session_id=None, **_kwargs):
+def parent_session(session_id: str) -> str:
+    with _child_lock:
+        return _child_sessions.get(session_id, session_id)
+
+
+def on_subagent_start(child_session_id=None, parent_session_id=None, **_kwargs):
     if child_session_id:
+        parent = str(parent_session_id or "")
         with _child_lock:
-            _child_sessions[str(child_session_id)] = time.time()
-            for stale in sorted(_child_sessions, key=lambda key: _child_sessions[key])[:-512]:
-                del _child_sessions[stale]
+            _child_sessions[str(child_session_id)] = _child_sessions.get(parent, parent)
+
+
+def rotate_child(old_session_id, session_id) -> bool:
+    with _child_lock:
+        if old_session_id not in _child_sessions:
+            return False
+        _child_sessions[session_id] = _child_sessions[old_session_id]
+        return True
 
 
 def on_subagent_stop(child_session_id=None, **_kwargs):
@@ -233,6 +245,7 @@ def engine_call(tool: str, args: dict, kwargs: dict, policy: dict | None = None)
         "session_id": session_id,
         "task_id": str(kwargs.get("task_id") or ""),
         "delegated": is_child(session_id),
+        "studio": True,
     }
     ids = [conversation_id, session_id]
     refused = runs.hardware_refusal(ids, tool)

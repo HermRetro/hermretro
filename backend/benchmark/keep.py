@@ -16,7 +16,7 @@ from pathlib import Path
 from ..system import paths
 from ..install import install_check, install_locks
 from ..game import game_project_file, layout
-from ..library import Registry
+from ..library import Registry, compatible_engine
 
 MAX_DEPTH = 24
 STAGING = ".keep-"
@@ -143,7 +143,13 @@ def _kept_before(registry: Registry, origin: dict | None) -> dict | None:
 
 
 def keep_project(
-    source: int, where: str, title: str | None, build: dict | None = None, origin: dict | None = None
+    source: int,
+    where: str,
+    title: str | None,
+    build: dict | None = None,
+    origin: dict | None = None,
+    *,
+    engine: str | None = None,
 ) -> dict:
     """``source`` is a descriptor the caller reached through no link; ``where`` is that folder's real path. ``build``
     is kept with its paths moved to the copy, so a game whose files are unchanged plays at once. A keep asked again
@@ -161,6 +167,8 @@ def keep_project(
             _copy_folder(source, copy, "", _Budget())
             if game_project_file(copy) is None:
                 raise KeepError("NO_PROJECT", "This run made no game project to keep.")
+            if engine is not None and not compatible_engine(copy, engine):
+                raise KeepError("ENGINE_MISMATCH", "The game does not match the engine of this run.")
             for name in (*FOREIGN_RECORDS, ORIGIN_FILE):
                 (copy / layout.STATE_DIR / name).unlink(missing_ok=True)
             layout.ensure(copy)
@@ -175,7 +183,9 @@ def keep_project(
             shutil.rmtree(stage, ignore_errors=True)
         real = os.path.realpath(root)
         try:
-            entry = registry.upsert(real, build=_rehomed(build, where, real) if isinstance(build, dict) else None)
+            entry = registry.upsert(
+                real, engine=engine, build=_rehomed(build, where, real) if isinstance(build, dict) else None
+            )
         except OSError:
             entry = None
         if entry is None:

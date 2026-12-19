@@ -16,7 +16,7 @@ _UNSUPPORTED = unsupported_reason()
 
 if not _UNSUPPORTED:
     # backend.hermes first: importing it tells backend.system how to ask Hermes for its home.
-    from .backend.hermes import contracts, declare, prompt
+    from .backend.hermes import catalog, contracts, declare, prompt, scope
     from .backend.features import FEATURES
     from .backend.system import profiles
 
@@ -43,6 +43,7 @@ def _register_agent(ctx, declared):
     # Hermes unloads in reverse order. Keep the guards installed until the last tool is gone.
     for name in declared.hook_names():
         ctx.register_hook(name, declared.hook(name, ctx))
+    catalog.register(ctx)
     for tool in declared.tools:
         _register_tool(ctx, tool)
     for name, path in declared.skills:
@@ -67,6 +68,11 @@ def _register_tool(ctx, tool):
                     "nextStep": "Stop. A new call requires a fresh check of the tool and its approvals.",
                 }
             )
+        refusal = scope.authorize(
+            tool.name, args[0] if args else kwargs.get("args"), kwargs.get("session_id"), kwargs.get("conversation_id")
+        )
+        if refusal:
+            return json.dumps({"error": refusal["message"], "code": "ENGINE_MISMATCH", "dispatched": False})
         return handler(*args, **kwargs)
 
     registration = ctx.register_tool(

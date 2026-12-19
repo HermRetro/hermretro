@@ -37,7 +37,7 @@ class ImageGenerationInTheStudio(unittest.TestCase):
         self.assertIsNone(self.ask())
         self.assertIsNone(self.ask(image_generation=True))
         self.assertEqual(self.ask(image_generation=False), {"action": "block", "message": image_generation.OFF})
-        self.assertIsNone(self.ask(tool="vision_analyze", image_generation=False))
+        self.assertIsNone(self.ask(tool="web_search", image_generation=False))
 
     def test_a_benchmark_run_never_generates(self):
         with mock.patch.object(runs, "session_of", lambda ids: object() if "run" in ids else None):

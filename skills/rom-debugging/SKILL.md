@@ -6,7 +6,7 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, rom, emulator, debugging]
-    related_skills: [hermretro:game-development, hermretro:c-game-development, hermretro:deployment, hermretro:setup]
+    related_skills: [hermretro:deployment, hermretro:setup]
 ---
 
 # Playtest the ROM

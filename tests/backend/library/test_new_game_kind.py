@@ -40,7 +40,7 @@ def new_context(name: str | None, start: str, kind: str) -> str:
 
 
 def game_context(title: str, root: Path, guidance: str, rules: str) -> str:
-    engine = "GBDK" if rules == workflow.C_GAME_RULES else "GB Studio"
+    engine = "From Scratch" if rules == workflow.C_GAME_RULES else "ModRetro"
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engine}. Do not create or open another project. '
         + rules
@@ -121,7 +121,7 @@ class SwitchOff(Context):
         record = self.start(False)
         for case_name, case in new_game_cases().items():
             told = self.told(record, case)
-            self.assertIn("Standard.", told, case_name)
+            self.assertIn("ModRetro.", told, case_name)
             self.assertIn("custom C scene", told, case_name)
             self.assertIn("Never simplify gameplay", told, case_name)
             if case[2] == workflow.PLAN_START:
@@ -135,7 +135,7 @@ class SwitchOff(Context):
         self.assertIs(workflow.KIND_RULES["gbstudio"], workflow.GAME_RULES)
 
     def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
-        record = {key: value for key, value in self.start(True).items() if key != "kind"}
+        record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine")}
         for case_name, case in new_game_cases().items():
             with self.subTest(case=case_name):
                 self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbstudio"))
@@ -150,15 +150,15 @@ class SwitchOn(Context):
                 with self.subTest(name=name, case=case_name):
                     told = self.told(record, case)
                     self.assertEqual(told, new_context(name, case[2], "gbdk"))
-                    self.assertIn("Full Custom.", told)
+                    self.assertIn("From Scratch.", told)
                     self.assertIn("standalone GBDK project", told)
                     self.assertNotIn("custom C scene", told)
                     if case[2] == workflow.PLAN_START:
                         self.assertNotIn("hermretro:c-game-development", told)
                         self.assertNotIn("chromatic_project_create", told)
-                        self.assertIn("Engine: GBDK", told)
+                        self.assertIn("Engine: From Scratch", told)
                     else:
-                        self.assertIn("hermretro:c-game-development", told)
+                        self.assertIn("hermretro:from-scratch", told)
                     for word in GB_STUDIO_CREATORS:
                         self.assertNotIn(word, told)
                     self.assertEqual(foreign("gbdk", told), [])
