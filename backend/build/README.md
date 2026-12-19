@@ -1,8 +1,8 @@
 # backend/build
 
-The Build page's work on a game: its Plan first session, its playtests and its build reports. Its root half, which the
-broker loads, keeps a Plan first game's planning session (`plan_stages.py`: the questions asked, the seven review
-stages and the ones approved, the plan panel's lines, the build's tasks, and which tools wait for the user), the test
+The Build page's work on a game: its Guided session, its playtests and its build reports. Its root half, which the
+broker loads, keeps a Guided session (`plan_stages.py`: the questions asked, the review sequence,
+approvals, delegated stages, sound and presentation choices, the plan panel's lines, the build's tasks, and which tools wait for the user), the test
 plan's checks (`plan_checks.py`), their bindings to recorded attempts and the last run's results (`playtest.py`,
 `.hermretro/playtest.json`, each result tied to its ROM, binding and check words), the finishable run's recording
 (`finish_run.py`), the gate `chromatic_present_game` and `chromatic_build_report` hold a game to and what a build left
@@ -18,10 +18,10 @@ in `gateway/`.
   and replays them through the engine, `playtest_run.py`), `chromatic_build_report` (`gateway/report_tools.py`,
   held to the game's test plan and the last playtest run by `gateway/report_plan.py` and
   `backend/build/plan_checks.py`, its finishable run's recording read by `backend/build/finish_run.py`),
-  `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Plan first
-  game's planning session, its questions, its current review stage and the build's tasks; `gateway/plan_cards.py`
+  `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Guided
+  game's Guided session, its questions, its current review stage and the build's tasks; `gateway/plan_cards.py`
   checks each stage's card).
-- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds authoring, file writes and terminal calls while a Plan first session waits for the user,
+- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds authoring, file writes and terminal calls while a Guided session waits for the user,
   project creation until the brief is approved and the build report until every stage is
   (`backend/build/plan_stages.py`).
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card

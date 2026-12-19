@@ -89,7 +89,7 @@ class Binding(unittest.TestCase):
         self.assertTrue(entry["firstBuildDelivered"])
         self.assertIn("unfinished", entry["presented"])
 
-    def test_plan_first_keeps_the_explicit_approval_gate_after_the_project_claims_the_chat(self):
+    def test_guided_keeps_the_explicit_approval_gate_after_the_project_claims_the_chat(self):
         self.registry.build_start("st-plan", PROFILE, "Lamplight", plan=True)
         self.registry.note_alias(PROFILE, "st-plan", "st-live")
         with (
@@ -125,7 +125,9 @@ class Binding(unittest.TestCase):
             self.assertEqual(contributions_hooks.build_context(session_id="st-reopened")["context"], bound)
             session = bindings.plan_in(PROFILE, game=self.game)
             shown = plan_stages.show(self.registry, session, "brief", {}, None)
-            plan_stages.approve(self.registry, session, "brief", shown["review"], rest=True)
+            with self.assertRaisesRegex(plan_stages.StageError, "conversation changed"):
+                plan_stages.approve(self.registry, session, "brief", shown["review"], stored="st-plan", rest=True)
+            plan_stages.approve(self.registry, session, "brief", shown["review"], stored="st-reopened", rest=True)
             self.registry.present(str(self.root))
             delivered = contributions_hooks.build_context(session_id="st-reopened")["context"]
             self.assertIn("Change only what was requested", delivered)

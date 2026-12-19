@@ -279,7 +279,7 @@ await runScenarios([
       await press('ArrowRight')
       check('Start with is saved, and the untouched New Game follows it', () => {
         assert.equal(scenario.storage.buildStartWith, 'plan')
-        assert.ok(rows().includes('First step: Plan first'))
+        assert.ok(rows().includes('First step: Guided'))
       })
 
       await press('ArrowDown')
@@ -331,7 +331,7 @@ await runScenarios([
       check('Enter picks a model and goes back, and Fast shows for a model that offers it', () => {
         assert.equal(title(), 'Settings')
         assert.equal(current(), 'New chat model')
-        assert.deepEqual(rows(), ['First step: Plan first', 'New chat model: GPT-6.2 Sol', 'Reasoning effort: Minimal', 'Fast mode: Off', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
+        assert.deepEqual(rows(), ['First step: Guided', 'New chat model: GPT-6.2 Sol', 'Reasoning effort: Minimal', 'Fast mode: Off', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
         assert.deepEqual(scenario.storage.buildModel, { model: 'gpt-6.2-sol', provider: 'openai-codex', effort: 'minimal' })
         assert.ok(menu().contains(doc.activeElement))
       })
@@ -355,7 +355,7 @@ await runScenarios([
       await settle()
       check('a click on a model picks it; Fast is hidden and turned off for a model without it', () => {
         assert.equal(title(), 'Settings')
-        assert.deepEqual(rows(), ['First step: Plan first', 'New chat model: GPT-5 Mini', 'Reasoning effort: Minimal', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
+        assert.deepEqual(rows(), ['First step: Guided', 'New chat model: GPT-5 Mini', 'Reasoning effort: Minimal', 'Model providers: 2 connected', 'Refresh playable copy: Off'])
         assert.deepEqual(scenario.storage.buildModel, { model: 'gpt-5-mini', provider: 'openai-codex', effort: 'minimal', fast: false })
       })
 

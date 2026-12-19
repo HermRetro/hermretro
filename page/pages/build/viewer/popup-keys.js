@@ -15,7 +15,7 @@ const KEYS = {
   N: ['note']
 }
 
-export function usePopupKeys(actions, inputRef) {
+export function usePopupKeys(actions, inputRef, scope) {
   const latest = useRef(actions)
 
   latest.current = actions
@@ -23,6 +23,8 @@ export function usePopupKeys(actions, inputRef) {
   useEffect(() => {
     const onKey = event => {
       const target = event.target
+
+      if (scope && !scope.current?.contains(target)) return
 
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return
@@ -54,5 +56,5 @@ export function usePopupKeys(actions, inputRef) {
     window.addEventListener('keydown', onKey)
 
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [scope])
 }

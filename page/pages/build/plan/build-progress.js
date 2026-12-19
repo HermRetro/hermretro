@@ -6,7 +6,7 @@ import { stepWords } from '#pages/build/transcript/step-words.js'
 
 const WORDS = { done: 'Done', now: 'Building', next: 'Next' }
 
-function doing(chat) {
+export function doing(chat) {
   const tools = (chat?.items ?? []).flatMap(item => (item.kind === 'tools' ? item.tools : []))
   const running = tools.findLast(tool => tool.state === 'running')
 

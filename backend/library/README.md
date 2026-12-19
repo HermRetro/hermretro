@@ -17,7 +17,7 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
   contributions declares with its guidance for a downloaded game's source (`backend/contributions/hooks.py`): it tells a
   game's Build conversation which game it works on and the rules of its kind (`workflow.KIND_RULES`, by
   `project.written_in_c`), a New Game conversation how to start the kind its pending record names
-  (`bindings.NEW_PROJECT`), and a Plan first game's where its planning session is (it also notes the user's answer
+  (`bindings.NEW_PROJECT`), and the current stage of a Guided game (it also notes the user's answer
   there); `post_compaction` — a conversation that moved into a new session keeps its game or New Game record and its
   kept kind there (`note_alias`), before that session's first turn; `pre_tool_call` — blocks Hermes's `write_file` and
   `patch` (`gateway/file_guard.py`) from writing into a game's `.hermretro/` (wherever a link takes it), into a library
@@ -78,16 +78,16 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   - `firstBuildDelivered`: Build It keeps the approved list active through early previews, even ones that pass all
     checks. The first normal presentation sets this to true permanently for that game. Older entries use the last
     presentation. An unfinished one cannot establish whether there was an earlier delivery.
-  - `initialPlan`: the mode recorded when New Game first bound the project. True for Plan first, false for Build it.
+  - `initialPlan`: the mode recorded when New Game first bound the project. True for Guided, false for Build it.
     Kept across conversation changes. An older entry can still carry the mode in its session. For an older
     conversation without a saved mode, Studio looks for planning files written after it was bound and checks
     for activity that predates it.
-  - `stages`: a Plan first game's planning session, `{profile, approved, shown, review, held, closed, finishedAt,
-    questions, sheet, cards, picked, tasks}` (`backend/build/plan_stages.py`; the contract's "Planning session"), carried over from
+  - `stages`: a Guided session, `{profile, guided, delegated, audio, choices, approved, shown, review, held, closed, finishedAt,
+    questions, sheet, cards, picked, tasks}` (`backend/build/plan_stages.py`; the contract's "Guided session"), carried over from
     the pending record. Absent for a game started without one.
   - `session`: the game's Build conversation, `{storedId, profile, createdAt, aliases, plan?, edit?}` (`aliases`:
     up to 16 later session ids of it, since compression rotates them (noted on each compaction and engine tool
-    call), `plan`: true when it began with Plan first,
+    call), `plan`: true when it began with Guided,
     `edit`: true when Edit opened a game with no recorded New Game mode). Absent when the game has none.
   - `formerSessions`: the bindings it let go of (Stop editing, a replaced conversation), the newest 32, each
     `{storedId, profile, aliases, until}`; Delete deletes those chats too (`bindings.py`).
@@ -97,7 +97,7 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   A game without its source (`ownership.chat_allowed`) gets no `session` and no `chat`: `bind` refuses it
   (`NO_SOURCE`), the claims and the chat link take nothing for it; a binding an earlier hermretro made stays, hidden.
 - `presentations`: the last 100 presentations, oldest first: `{gameId, t, note, title, sessionId, conversationId, profile, unfinished?}`.
-- `pending`: pending builds, the Build page's New Game conversations whose project does not exist yet, stored id → `{storedId, profile, createdAt, name, plan, kind, stages?}` (`kind`: `gbdk` when Full Custom was selected at the start, else `gbstudio`, as for a record without it; `bindings.kind` decides it by `bindings.kind_of`, as a benchmark batch's is decided, `bindings.new_game_kind` reads it; `stages`: a Plan first conversation's planning session, which moves to the game its first project becomes; the newest `games.MAX_PENDING` are kept). Written by the `build` RPC's `start` (`Registry.build_start`) and removed by its `cancel` (`Registry.build_cancel`) or when the conversation's first project claims it (`claim_pending`).
+- `pending`: pending builds, the Build page's New Game conversations whose project does not exist yet, stored id → `{storedId, profile, createdAt, name, plan, kind, stages?}` (`kind`: `gbdk` when Full Custom was selected at the start, else `gbstudio`, as for a record without it; `bindings.kind` decides it by `bindings.kind_of`, as a benchmark batch's is decided, `bindings.new_game_kind` reads it; `stages`: the Guided session, which moves to the game its first project becomes; the newest `games.MAX_PENDING` are kept). Written by the `build` RPC's `start` (`Registry.build_start`) and removed by its `cancel` (`Registry.build_cancel`) or when the conversation's first project claims it (`claim_pending`).
 - `chatKinds`: the kind of game a studio chat with no game and no pending record makes, stored id → `{storedId, profile, createdAt, kind, aliases}`: read from Game development on its first turn (`Registry.chat_kind`, from `pre_llm_call`; never for a benchmark run's chat or a subagent's) and kept, so the switch turned over later changes nothing for that chat; `aliases` as a `session`'s (`note_alias` adds the conversation id and later session ids). The broker reads it (`Registry.kept_kind`) to refuse a creator of the other kind. The newest `games.MAX_CHAT_KINDS` are kept; the factory reset drops those of deleted chats and keeps the others when it deletes Games (`Registry.forget_games`). Absent from registries written before it.
 
 `Registry.load()["games"]` holds raw entries, including games whose folders are gone. The registry key determines

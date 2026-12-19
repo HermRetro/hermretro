@@ -301,7 +301,7 @@ await runScenarios([
       scenario.byMethod['prompt.submit'] = params => { submits.push(params); return { ok: true } }
       scenario.byMethod['plugin.hermretro.build'] = params => { builds.push(params); return { ok: true } }
       await render()
-      await click('Plan first', doc.querySelector('.cs-b-new'))
+      await click('Guided', doc.querySelector('.cs-b-new'))
       await act(async () => { doc.querySelector('.cs-b-new .cs-b-send').click() })
       await settle()
       check('send starts a planning New Game with the words as written, then the kept draft is cleared', () => {

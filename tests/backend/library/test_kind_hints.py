@@ -23,7 +23,7 @@ SOURCE = {"gbdk": "src", "gbstudio": "project"}
 GUIDANCE = {
     "first turn": ({}, True),
     "presented": ({"presented": {"t": 2}}, False),
-    "plan first, bound": ({"initialPlan": True}, False),
+    "guided, bound": ({"initialPlan": True}, False),
     "build it, bound": ({"initialPlan": False}, False),
     "planned, building": ({"stages": {"approved": list(plan_stages.STAGES), "finishedAt": 1}}, False),
     **{

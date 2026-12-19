@@ -11,7 +11,7 @@ metadata:
 
 # Deliver the game
 
-Deliver completed work in the main conversation. During Plan reviews follow hermretro:game-planning.
+Deliver completed work in the main conversation. During Guided reviews follow hermretro:game-planning.
 Building alone opens nothing.
 
 1. Verify scope. Playtest the latest ROM with hermretro:rom-debugging. Fix defects and honor open checks.

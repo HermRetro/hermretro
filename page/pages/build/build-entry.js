@@ -60,6 +60,7 @@ function ConnectedBuild({ shell }) {
     changePending: shell.changeBuildPending,
     onLibraryChanged: shell.gamesChanged,
     onSelect: shell.selectBuild,
+    onShowGames: () => shell.go('games'),
     pendingGames: shell.games.data?.pending ?? [],
     playerVisit: shell.buildPlayer,
     backendReady: !shell.retainingBuild,

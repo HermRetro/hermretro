@@ -35,7 +35,7 @@ _PLAN = {
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
     "description": (
-        "Ask open questions about unresolved details in Plan. Skip choices and anything already settled. End "
+        "Ask unresolved Guided questions, optionally with choices in matching order. Skip settled details. End "
         "your turn after this call. The Build page returns all answers together before editing resumes."
     ),
     "parameters": {
@@ -47,6 +47,23 @@ PLAN_ASK_TOOL = {
                 "maxItems": 5,
                 "items": {"type": "string", "maxLength": 300},
                 "description": "One to five questions, each a single sentence about this game.",
+            },
+            "choices": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "required": ["name"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "name": {"type": "string", "maxLength": 100},
+                            "palette": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
+                        },
+                    },
+                },
             },
             "plan": _PLAN,
         },
@@ -70,20 +87,40 @@ _OPTION = {
     "additionalProperties": False,
 }
 
+_SOUNDS = {
+    "type": "array",
+    "maxItems": 3,
+    "items": {
+        "type": "object",
+        "required": ["name", "notes"],
+        "additionalProperties": False,
+        "properties": {
+            "name": {"type": "string", "maxLength": 40},
+            "notes": {
+                "type": "string",
+                "maxLength": 512,
+                "description": "Up to 64 pulse notes or rests, e.g. C4:2 D#4:1 -:4.",
+            },
+            "ticksPerRow": {"type": "integer", "minimum": 1, "maximum": 20},
+        },
+    },
+}
+_PICTURES = {"type": "array", "minItems": 3, "maxItems": 3, "items": _OPTION}
+
 PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
-        "Show the current Plan stage for user approval. End your turn after this call. Use brief "
-        "for brief, three options for style, title or cover, up to 12 labelled maps for levels (group levels as needed, none if "
-        "no others), tuning for level and no payload for art. Wait for the user's decision on the Build "
-        "page."
+        "Show the current Guided review. Stop unless nextStep says continue. Use brief "
+        "for brief, three options for style, title or cover, tuning for level and optional music and effects for art. "
+        "For levels, pass up to 12 labelled maps in options (group levels as needed). For a single level, pass options: []. "
+        "For presentation, pass three title and three cover images. Wait for the user's decision on the Build page."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "stage": {
                 "type": "string",
-                "enum": list(plan_stages.STAGES),
+                "enum": [*plan_stages.STAGES, "presentation"],
                 "description": "The stage you are showing: the one your context names as current.",
             },
             "brief": {
@@ -134,6 +171,10 @@ PLAN_REVIEW_TOOL = {
                 "required": ["title", "summary", "plays", "controls"],
                 "additionalProperties": False,
             },
+            "title": _PICTURES,
+            "cover": _PICTURES,
+            "music": _SOUNDS,
+            "effects": _SOUNDS,
             "options": {"type": "array", "maxItems": 12, "items": _OPTION},
             "tuning": {
                 "type": "array",
@@ -158,7 +199,7 @@ PLAN_REVIEW_TOOL = {
 
 PLAN_PROGRESS_TOOL = {
     "name": "chromatic_plan_progress",
-    "description": "Track tasks after all Plan stages are approved. Group work into up to 12 tasks. Update at build start and as tasks finish.",
+    "description": "Track tasks after Guided reviews are complete. Group work into up to 12 tasks. Update at build start and as tasks finish.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -183,8 +224,8 @@ PLAN_PROGRESS_TOOL = {
 }
 
 NEXT_STEPS = {
-    "NO_PLAN": "Carry on without it: this conversation is not a Plan first game being planned.",
-    "NO_STAGE": "Carry on: every stage is approved.",
+    "NO_PLAN": "Carry on without it: this conversation is not a Guided game.",
+    "NO_STAGE": "Carry on: all reviews are complete.",
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
     "NOT_BUILDING": "Show the current stage with chromatic_plan_review first.",
     "INVALID": "Send the call again with the arguments its schema describes.",
@@ -217,15 +258,22 @@ def _handler(name: str, act):
 
 
 def _ask(registry, find, args, _root) -> dict:
-    plan = plan_stages.ask(registry, find, args.get("questions"), args.get("plan"))
+    plan = plan_stages.ask(registry, find, args.get("questions"), args.get("plan"), plan_cards.choices(args))
     return {"asked": len(plan["questions"]), "nextStep": WAIT}
 
 
 def _review(registry, find, args, root) -> dict:
     stage = args.get("stage")
-    plan_stages.expect(registry, find, stage)
+    sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
     card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
-    return {"stage": plan_stages.show(registry, find, stage, card, args.get("plan"))["shown"], "nextStep": WAIT}
+    plan = plan_stages.show(registry, find, stage, card, sheet)
+    if plan["shown"] is None:
+        stage = plan_stages.open_stage(plan)
+        return {
+            "stage": stage,
+            "nextStep": "Continue now with " + (stage or "the final build") + ". No other layouts to review.",
+        }
+    return {"stage": stage, "nextStep": WAIT}
 
 
 def _progress(registry, find, args, _root) -> dict:

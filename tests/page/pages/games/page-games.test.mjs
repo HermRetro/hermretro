@@ -47,7 +47,7 @@ await runScenarios([
           assert.equal(scenario.storage.buildSelected, 'new')
           const form = dom.window.document.querySelector('.cs-b-new')
           assert.ok(form?.querySelector('textarea[aria-label="Your game idea"]'), 'the new idea box is shown')
-          assert.deepEqual([...form.querySelectorAll('[role="radio"] b')].map(mode => mode.textContent), ['Build it', 'Plan first'])
+          assert.deepEqual([...form.querySelectorAll('[role="radio"] b')].map(mode => mode.textContent), ['Build it', 'Guided'])
           assert.ok(!scenario.calls.flat().some(value => ['newChat', 'session.create', 'session.load', 'prompt.submit'].includes(value)))
           assert.equal(scenario.inserted.length, 0)
         })

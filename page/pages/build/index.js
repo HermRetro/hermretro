@@ -1,3 +1,4 @@
+import { GUIDED_CSS } from './plan/guided.css.js'
 import { chatless } from '#core/chat-insert.js'
 import { keepCatalogs } from '#areas/models/index.js'
 import { notePresented } from '#areas/player/index.js'
@@ -50,6 +51,7 @@ export const BUILD_PAGE = {
     BUILD_GLASS_CSS,
     HELPERS_CSS,
     PLAN_CSS,
+    GUIDED_CSS,
     PLAYTEST_CSS,
     BUILD_RESPONSIVE_CSS
   ],

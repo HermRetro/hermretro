@@ -222,11 +222,15 @@ class PlanStatesTest(unittest.TestCase):
         self.assertNotIn("chromatic_project_create", tools)
         self.assertNotIn("chromatic_plan_review", tools)
 
+    def test_saved_brief_in_context_does_not_repeat_project_creation(self):
+        calls = self.calls('Approved: brief={"summary":"The pond"}. Approved: style (Dusk).')
+        self.assertEqual([call["args"].get("stage") for call in calls], ["art"])
+
     def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
-        self.assertEqual(self.covers("Approved: cover (The letter)."), ["plan-cover-letter.png"])
-        self.assertEqual(self.covers("Approved: cover (The leap)."), ["plan-cover-leap.png"])
-        self.assertEqual(self.covers(f"Approved: cover (The round). {self.SKIP}"), ["plan-cover-round.png"])
-        self.assertEqual(self.covers(f"Approved: title (Ripples). {self.SKIP}"), ["plan-cover-leap.png"])
+        self.assertEqual(self.covers("Approved: presentation (Ripples, The letter)."), ["plan-cover-letter.png"])
+        self.assertEqual(self.covers("Approved: presentation (Ripples, The leap)."), ["plan-cover-leap.png"])
+        self.assertEqual(self.covers("Approved: presentation (Ripples, The round)."), ["plan-cover-round.png"])
+        self.assertEqual(self.covers("Decide the presentation for me"), ["plan-cover-leap.png"])
         for later in ("Approved: first level.", "Approved: levels."):
             self.assertEqual(self.covers(later), [], later)
-            self.assertEqual(self.covers(f"{later} {self.SKIP}"), [], later)
+            self.assertEqual(self.covers(f"{later} {self.SKIP}"), ["plan-cover-leap.png"], later)

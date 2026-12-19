@@ -84,7 +84,7 @@ class Discovery(unittest.TestCase):
             if restricted:
                 self.assertIn("not available in this session", answer["error"], answer)
             else:
-                # A real plugin response proves dispatch, with no Plan to mutate.
+                # A real plugin response proves dispatch, with no Guided session to mutate.
                 self.assertEqual(answer.get("code"), "NO_PLAN", answer)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -138,7 +138,7 @@ class Discovery(unittest.TestCase):
             self.assertIsNotNone(db.sessions.get(CHAT))
             db.sessions.reopen(CHAT)
             self.catalog()
-            # Only the handler for the saved Plan can reject a later stage this way.
+            # Only the handler for the saved Guided session can reject a later stage this way.
             self.exact(REVIEW)
             call = {"name": REVIEW, "arguments": {"stage": "art"}}
             answer = bridge("tool_call", {"calls": [call]})
