@@ -184,3 +184,7 @@ those never replayed) or open checks other than F1 are bound to no recording (`u
 play recorded and bind the checks each recording passed in one call). Only a build of the game (`project.game_build`: not a C
 `sourcePath` inside a GB Studio project) whose ROM (`rom.sha256`) is the game's ROM now says so. A build that
 leaves all three lists empty, or a game without a plan, has none.
+
+With `replayChecks:true`, a completed replay replaces this pre-replay summary with `playtest`.
+Read `playtest.unbound`, `playtest.stale` and `playtest.unrecorded` even when no check ran.
+If replay cannot run, the build keeps its original `testPlan` when present and adds the refusal in `playtest`.

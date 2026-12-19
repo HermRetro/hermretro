@@ -342,6 +342,7 @@ export function inventoryProjectSnapshot(snapshot, options = {}) {
     name: snapshot.inventory.name,
     format: snapshot.inventory.format,
     version: snapshot.inventory.version,
+    projectRevision: snapshot.revision,
     revision: snapshot.revision,
     revisionAlgorithm: snapshot.revisionAlgorithm,
     counts: snapshot.counts,

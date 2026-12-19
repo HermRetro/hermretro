@@ -8,8 +8,7 @@ from unittest import mock
 
 from backend.assets import versions as host_assets
 from backend.hermes import host as hermes_host
-from backend.build import plan_checks, playtest
-from backend.build.gateway import playtest_run
+from backend.build import plan_checks, playtest, playtest_run
 from tests.support import isolated_home
 
 ROM = b"\x00" * 0x150 + b"lantern"

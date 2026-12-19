@@ -2,17 +2,23 @@
 
 [Shared contract and reference index](contract.md)
 
+The host consumes `rom_build.replayChecks` before dispatch. A successful selected build may run the
+same checks under the recordings lock, pinned to its ROM hash. Its result keeps the build and adds
+`playtest`. Binding and replay echo the first 300 characters of the requirement and the verdict fields
+in `judgedBy`. The overview (`project_inspect` with `summary:true`) and compaction recovery read the
+current plan and ROM through `pipeline.check_summary`. No extra project files are written.
+
 ## The test plan, replayed (`chromatic_playtest`)
 
 A check of `docs/game/TEST-PLAN.md` can be bound to a recorded attempt; `chromatic_playtest` replays every bound check
-whose recording is in the game on the game's ROM as it is now (`backend/build/playtest.py`, `backend/build/gateway/playtest_run.py`, `backend/build/gateway/playtest_tools.py`). It calls the
+whose recording is in the game on the game's ROM as it is now (`backend/build/playtest.py`, `backend/build/playtest_run.py`, `backend/build/gateway/playtest_tools.py`). It calls the
 engine as the chat (`host.engine_call`, so the chat's state follows the replays), never touches a device, and is the
 main conversation's: a subagent's call is refused (`PARENT_ONLY`) before anything is read from the engine or written.
 Every answer, a refusal included, keeps the note after a compaction first as `hermretroContext` and the broker's
 notices (joined) as `notice`.
 
 ```
-bind   args   { action: "bind", recording (1–4096: a recordingPath or 32-hex session id), project?,
+bind   args   { action: "bind", branchId? /* default for bindings */, recording (1–4096: a recordingPath or 32-hex session id), project?,
                 and either ITEM's fields or bindings: [ITEM] (1–100) /* all bound or none */ }
        ITEM   { check (1–9), branchId? ("branch-NNNN"), toActionIndex? (≥ 0), expect?: { frames?: match|ignore,
                 scene? (1–256), variables?: { name: integer -32768–65535 } (1–8) } }
@@ -20,7 +26,7 @@ bind   args   { action: "bind", recording (1–4096: a recordingPath or 32-hex s
                 bound[], stale[], unbound[], retired[], nextStep }
             | { ok: false, code: "INVALID_BINDING", problems[] /* with bindings, an item's led by the check it names; the recording's alone */, error,
                 nextStep }
-            | { ok: false, code: "INVALID_ARGUMENTS", error, nextStep } /* bindings beside an ITEM field */
+            | { ok: false, code: "INVALID_ARGUMENTS", error, nextStep } /* bindings beside an ITEM field except branchId */
 unbind args   { action: "unbind", check, project? }
        result { ok: true, removed /* bool */, bound[], stale[], unbound[], retired[],
                 cleared?: { check, result: failed|error } /* the result on this ROM it took away */, nextStep? }
@@ -31,7 +37,7 @@ run    args   { action?: "run", checks?: [id] (≤100), project? }
                 endedSession?: { romSha256, frame, recording?: { recordingPath, sessionId, branchId, status } },
                 nextStep }
             | { ok: false, code: "NOT_RUN", error, nextStep }
-CHECK  { id, result: passed|sampled|failed|error, recordingPath /* the bound recording */, sessionId, branchId,
+CHECK  { id, requirement, judgedBy[], result: passed|sampled|failed|error, recordingPath /* the bound recording */, sessionId, branchId,
          toActionIndex, expect, revision /* the binding's */,
          replay: { status: matched|diverged, replayedActions, toActionIndex, actionCount, comparedFrames,
                    coverage, deterministic, frame } /* or null when the replay was refused */,

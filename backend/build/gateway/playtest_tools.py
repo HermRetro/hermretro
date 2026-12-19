@@ -3,18 +3,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...hermes import host, results
+from ...hermes import host, playtesting
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error, tool_project
-from .. import finish_run, plan_checks, playtest, recordings
-from . import playtest_run
+from .. import finish_run, plan_checks, playtest, recordings, playtest_run
 
 logger = host.logger
 
 ACTIONS = ("run", "bind", "unbind")
 BOUND = (
     "chromatic_playtest {} replays every bound check on the game's ROM as it is now: run it after every rebuild "
-    "instead of replaying by hand."
+    "instead of replaying by hand. Compare each requirement with its expectation before claiming coverage."
 )
 
 # One check's ID in the test plan, and where in a recording it passed and how its replay is judged: a bind takes
@@ -85,7 +84,7 @@ PLAYTEST_TOOL = {
                 "maxLength": 4096,
                 "description": "bind: the recordingPath (or session id) of the attempt that passed the checks.",
             },
-            "branchId": {**BRANCH, "description": "bind: " + BRANCH["description"]},
+            "branchId": {**BRANCH, "description": "bind: Shared default for bindings. " + BRANCH["description"]},
             "toActionIndex": {**TO_ACTION_INDEX, "description": "bind: " + TO_ACTION_INDEX["description"]},
             "expect": {**EXPECT, "description": "bind: " + EXPECT["description"]},
             "bindings": {
@@ -127,57 +126,24 @@ FIELDS = {
 }
 
 
-def _saved(result: dict) -> list[str]:
-    """The replay's images, saved where every engine result's images are."""
-    return [image["path"] for image in results.save_images(result, host.data_dir() / "frames")]
-
-
-class _Engine:
-    """Engine calls as this chat, keeping what the answer must carry from them: the broker's notices and, after a
-    compaction, where the chat stands (the first engine result after it carries that note)."""
-
-    def __init__(self, kwargs: dict):
-        self.kwargs = kwargs
-        self.context: str | None = None
-        self.notices: list[str] = []
-
-    def __call__(self, tool: str, arguments: dict) -> dict:
-        response, context = host.engine_call(tool, arguments, self.kwargs)
-        self.context = context or self.context
-        if response.get("notice") and response["notice"] not in self.notices:
-            self.notices.append(response["notice"])
-        return response
-
-    def answer(self, payload: dict) -> str:
-        """``payload`` as the tool answers it: the note first, as an engine result has it, and the notices."""
-        leading = {results.CONTEXT_KEY: self.context} if self.context else {}
-        notices = {"notice": " ".join(self.notices)} if self.notices else {}
-        return json.dumps({**leading, **payload, **notices})
-
-
-def _run(root: str, args: dict, engine: _Engine) -> str:
+def _run(root: str, args: dict, engine: playtesting.Engine) -> str:
     only = args.get("checks")
     if only is not None and not (isinstance(only, list) and all(isinstance(value, str) for value in only)):
         return tool_error("checks must be a list of check IDs.", "INVALID_ARGUMENTS")
-    answer, why = playtest_run.run(Path(root), engine, _saved, only)
+    answer, why = playtest_run.run(Path(root), engine, playtesting.saved, only)
     if why:
-        return engine.answer(
-            {
-                "ok": False,
-                "error": why,
-                "code": "NOT_RUN",
-                "nextStep": "Nothing was kept. Do what the error says, then call chromatic_playtest again.",
-            }
-        )
+        return engine.answer(playtest_run.not_run(why))
     return engine.answer(answer)
 
 
-def _bind(root: str, args: dict, engine: _Engine) -> str:
+def _bind(root: str, args: dict, engine: playtesting.Engine) -> str:
     """Bind one check (its fields at the top level) or several (``bindings``) to one recording."""
     several = "bindings" in args
-    if several and any(name in args for name in playtest.ITEM_FIELDS):
+    if several and any(name in args for name in playtest.ITEM_FIELDS if name != "branchId"):
         return tool_error("bind takes check and its fields, or bindings, not both.", "INVALID_ARGUMENTS")
     items = args["bindings"] if several else [{name: args[name] for name in playtest.ITEM_FIELDS if name in args}]
+    if several and "branchId" in args and isinstance(items, list):
+        items = [{"branchId": args["branchId"], **item} if isinstance(item, dict) else item for item in items]
     bindings, problems = playtest.bind_many(Path(root), engine, args.get("recording"), items, named=several)
     if problems:
         return engine.answer(
@@ -192,6 +158,10 @@ def _bind(root: str, args: dict, engine: _Engine) -> str:
     plan = plan_checks.read_plan(Path(root))
     cover = playtest.coverage(plan, playtest.read(Path(root))) if plan else {}
     shown = [playtest.public(Path(root), binding) for binding in bindings]
+    if plan:
+        for item in shown:
+            item["requirement"] = plan.definitions.get(plan_checks.check_key(item["id"]), "")[:300]
+            item["judgedBy"] = playtest_run.judged_by(item["expect"])
     bound = {"bindings": shown} if several else {"binding": shown[0]}
     return engine.answer({"ok": True, **bound, **cover, "nextStep": BOUND})
 
@@ -234,7 +204,7 @@ def playtest_handler(args: dict, **kwargs) -> str:
             return refused or tool_error("chromatic_playtest: no project folder.", "NO_PROJECT")
         if action == "unbind":
             return _unbind(root, args)
-        engine = _Engine(kwargs)
+        engine = playtesting.Engine(kwargs)
         with recordings.lock(Path(root)):
             return _bind(root, args, engine) if action == "bind" else _run(root, args, engine)
     except host.OtherCopyBusy as error:

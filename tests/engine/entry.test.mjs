@@ -124,3 +124,79 @@ test("setup puts the specific preflight refusal in the tool text and keeps the p
   assert.equal(result.structuredContent.message, rootIssue);
   assert.equal(result.content[0].text, rootIssue);
 });
+
+test("resource edits return both guards, and only the current project guard authorizes a scene batch", async (t) => {
+  const project = await copyStarter(t);
+  const client = await connected(t, { projectRoot: project });
+  const call = async (name, args = {}) => (await client.callTool({ name, arguments: args })).structuredContent;
+  const initial = await call("project_inspect");
+  const sceneId = "12f07015-0a42-504a-8d39-3f689e13ad3a";
+  const script = await call("script_inspect", { sceneId });
+  assert.equal(script.projectRevision, initial.revision);
+  assert.equal(script.resourceRevision, script.revision);
+  const edit = await call("script_edit", {
+    target: { sceneId },
+    action: "insert",
+    event: { command: "EVENT_IDLE" },
+    expectedRevision: script.resourceRevision,
+  });
+  assert.ok(edit.resourceRevision && edit.resourceRevision !== script.revision, JSON.stringify(edit));
+  assert.equal(edit.projectRevision, (await call("project_inspect")).revision);
+  const batch = (expectedRevision) =>
+    call("scene_apply", {
+      sceneId,
+      expectedRevision,
+      dryRun: true,
+      operations: [{ type: "variable.upsert", variableId: "1", name: "Time" }],
+    });
+  for (const guard of [script.projectRevision, edit.resourceRevision]) {
+    const refusal = await batch(guard);
+    assert.equal(refusal.code, "STALE_PROJECT_REVISION");
+    assert.match(refusal.nextStep, /projectRevision/);
+  }
+  assert.equal((await batch(edit.projectRevision)).dryRun, true);
+});
+
+test("the compact project summary follows authored changes without returning scripts", async (t) => {
+  const project = await copyStarter(t);
+  const client = await connected(t, { projectRoot: project });
+  const summary = async () =>
+    (await client.callTool({ name: "project_inspect", arguments: { summary: true } })).structuredContent;
+  const first = await summary();
+  assert.ok(first.scenes?.[0], JSON.stringify(first));
+  assert.equal(first.scenes[0].name, "Start");
+  assert.equal(first.scenes[0].script, undefined);
+  await client.callTool({ name: "variable_set", arguments: { name: "Altitude" } });
+  const current = await summary();
+  assert.ok(
+    current.variables.some((v) => v.name === "Altitude"),
+    JSON.stringify(current),
+  );
+  assert.notEqual(current.projectRevision, first.projectRevision);
+});
+
+test("batch results distinguish a door's script owner and variable update actions", async (t) => {
+  const project = await copyStarter(t);
+  const client = await connected(t, { projectRoot: project });
+  const sceneId = "12f07015-0a42-504a-8d39-3f689e13ad3a";
+  const triggerId = "c3e453ca-6d39-40be-99af-411f019a5067";
+  const operations = [
+    { type: "trigger.create", id: triggerId, name: "Door", x: 4, y: 4, width: 1, height: 1 },
+    { type: "scene.transition", target: { sceneId, triggerId }, destinationSceneId: sceneId, x: 2, y: 2, direction: "down" },
+    { type: "variable.update", action: "upsert", variableId: "7", name: "Lamp" },
+  ];
+  const { structuredContent: batch } = await client.callTool({
+    name: "scene_apply",
+    arguments: { sceneId, operations },
+  });
+  assert.ok(batch.operationResults, JSON.stringify(batch));
+  const [, transition, upsert] = batch.operationResults;
+  assert.equal(transition.resourceId, triggerId);
+  assert.equal(transition.resourceType, "trigger");
+  assert.equal(upsert.action, "upsert");
+  const { structuredContent: deletion } = await client.callTool({
+    name: "scene_apply",
+    arguments: { sceneId, operations: [{ type: "variable.update", action: "delete", variableId: "7" }] },
+  });
+  assert.equal(deletion.operationResults?.[0].action, "delete", JSON.stringify(deletion));
+});

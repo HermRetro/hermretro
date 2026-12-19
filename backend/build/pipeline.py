@@ -5,7 +5,7 @@ from pathlib import Path
 from . import finish_run, plan_checks, playtest
 from ..game import freshness, play, project
 
-__all__ = ["MAX_OVERRIDE", "OVERRIDE", "after_build", "gate", "override", "rom_state", "state"]
+__all__ = ["MAX_OVERRIDE", "OVERRIDE", "after_build", "check_summary", "gate", "override", "rom_state", "state"]
 
 OVERRIDE = "unfinished"
 MAX_OVERRIDE = 160
@@ -240,3 +240,19 @@ def after_build(root: Path, arguments: dict, rom_sha256: str | None) -> dict | N
     if not steps:
         return None
     return {"staleResults": stale, "notRun": never, "unbound": unbound, "nextStep": " ".join(steps)}
+
+
+def check_summary(root: Path) -> dict | None:
+    """Compact outstanding work for the ROM on disk. A sampled replay is distinct from a full match."""
+    if not plan_checks.plan_path(root).is_file():
+        return None
+    _, sha, _ = finish_run.current_rom(root)
+    checks = checks_state(root, sha)
+    if not checks:
+        return None
+    pending = {}
+    for group in ("failed", "error", "stale", "notRun", "unbound", "sampled"):
+        ids = [key for key in checks[group] if key not in checks["verified"]]
+        if ids:
+            pending[group] = {"count": len(ids), "ids": ids[:8]}
+    return {"rom": sha, "passed": len(checks["passed"]), "verified": len(checks["verified"]), "review": pending}

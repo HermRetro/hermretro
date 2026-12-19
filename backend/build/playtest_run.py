@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import finish_run, plan_checks, playtest, recordings
+from . import finish_run, plan_checks, playtest, recordings
 
 # Where the finishable check's replays are recorded. Its own folder: the engine bounds the recordings one folder holds
 # (MAX_SIBLING_RECORDINGS, MAX_SIBLING_RESERVED_BYTES in its emulator worker), and those in artifacts/playtests/ are
@@ -199,7 +199,9 @@ def _recorded(root: Path, binding: dict) -> bool:
     return (Path(root).resolve() / binding["recording"]).is_dir()
 
 
-def run(root: Path, call: Call, save: Save, only: list[str] | None = None) -> tuple[dict | None, str | None]:
+def run(
+    root: Path, call: Call, save: Save, only: list[str] | None = None, *, built: str | None = None
+) -> tuple[dict | None, str | None]:
     """Replay every bound open check (or the ``only`` ones) whose recording is still in the game on the game's ROM as
     it is now and keep the results: ``(the answer, None)``, or ``(None, why nothing was kept)``. A check whose
     recording is gone keeps the result it has."""
@@ -210,6 +212,8 @@ def run(root: Path, call: Call, save: Save, only: list[str] | None = None) -> tu
     rom, sha256, why = finish_run.current_rom(root, "chromatic_playtest")
     if why:
         return None, why
+    if built is not None and sha256 != built:
+        return None, "The selected ROM differs from the build. Inspect it before replaying."
     state = playtest.read(root)
     cover = playtest.coverage(plan, state)
     keys = [plan_checks.check_key(identifier) for identifier in cover["bound"]]
@@ -248,6 +252,9 @@ def run(root: Path, call: Call, save: Save, only: list[str] | None = None) -> tu
         root, {plan_checks.check_key(entry["id"]): _kept(entry, bindings, sha256, ran_at) for entry in entries}
     )
     for entry in entries:
+        key = plan_checks.check_key(entry["id"])
+        entry["requirement"] = plan.definitions[key][:300]
+        entry["judgedBy"] = judged_by(entry["expect"])
         if entry["id"] in dropped:
             entry["notes"].append("Not kept: the check was bound again or unbound while it ran.")
     finished = next((entry for entry in entries if plan_checks.check_key(entry["id"]) == finish), {})
@@ -294,6 +301,13 @@ def _kept(entry: dict, bindings: dict, rom_sha256: str, ran_at: int) -> dict:
     return kept
 
 
+def judged_by(expect: dict) -> list[str]:
+    """What actually determined the verdict, separate from the recording's frame coverage."""
+    return (["frames"] if expect.get("frames") == "match" else []) + [
+        field for field in ("scene", "variables") if field in expect
+    ]
+
+
 def next_step(answer: dict) -> str:
     """What the agent does with a run's answer."""
     steps = []
@@ -335,3 +349,19 @@ def next_step(answer: dict) -> str:
         report += f", and {answer['finishRun']} as finishRun"
     steps.append(report + ".")
     return " ".join(steps)
+
+
+def replay_build(root: Path, call: Call, save: Save, built: str) -> dict:
+    """Replay only on the exact ROM returned by a successful build."""
+    with recordings.lock(root):
+        answer, why = run(root, call, save, built=built)
+    return answer if answer is not None else not_run(why)
+
+
+def not_run(why: str | None) -> dict:
+    return {
+        "ok": False,
+        "error": why,
+        "code": "NOT_RUN",
+        "nextStep": "Nothing was kept. Do what the error says, then call chromatic_playtest again.",
+    }

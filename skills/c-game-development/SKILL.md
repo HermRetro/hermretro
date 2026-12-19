@@ -14,6 +14,7 @@ metadata:
 Full Custom games use a complete C project with GBDK (`gbdk.json`). Keep the selected project and respect its current review stage.
 For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
 
+- Recover settings and source names with `chromatic_project_inspect {"summary":true}`. Check `truncated`.
 - For edits read the relevant source and patch it directly. Skip GB Studio scene and actor tools.
 - Write C and headers in `src/`, data under `assets/`, helpers in `scratch/`. Use absolute paths from
   `projectRoot`. Leave generated files alone.

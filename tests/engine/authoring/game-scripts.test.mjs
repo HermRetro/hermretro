@@ -80,3 +80,10 @@ test("an event the script does not hold is only reported missing", () => {
     notFound("No event with id absent exists in the selected branch"),
   );
 });
+
+test("a misplaced parent suggests the full path into the requested child branch", () => {
+  const segment = { eventId: "inner", branch: "true" };
+  const path = [{ eventId: "outer", branch: "false" }, segment];
+  assert.throws(() => applyScriptEdit(actor, update("deep", [segment])), (error) =>
+    error.code === "EVENT_NOT_FOUND" && error.message.endsWith(JSON.stringify(path)));
+});

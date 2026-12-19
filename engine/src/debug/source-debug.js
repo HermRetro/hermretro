@@ -275,6 +275,7 @@ export class SourceDebugContext {
     return {
       sceneAddress: this.#manifest.currentSceneAddress,
       scenes: this.#manifest.scenes.map(({ sceneId, sceneSymbol: symbol, bank, address }) => ({
+        id: sceneId,
         name: this.#snapshot.scenesById.get(sceneId)?.name,
         symbol,
         bank,

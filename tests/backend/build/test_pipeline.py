@@ -8,8 +8,8 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.hermes import results
 from backend.game import freshness, project
-from backend.build import finish_run, pipeline, plan_checks, playtest
-from backend.build.gateway import playtest_run, playtest_tools, report_tools
+from backend.build import finish_run, pipeline, plan_checks, playtest, playtest_run
+from backend.build.gateway import playtest_tools, report_tools
 from backend.library import games as library
 from backend.library.gateway import tools as library_tools
 from tests.backend.build.playtest_fakes import (

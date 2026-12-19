@@ -320,9 +320,13 @@ export class EmulatorSession {
   }
 
   async stepWatch(request) {
+    return compileStepWatch(request, await this.stepSymbols());
+  }
+
+  async stepSymbols() {
     const context = await this.#sourceDebug();
     await context.assertCompatibleRom((await this.#service.status()).romSha256 ?? "");
-    return compileStepWatch(request, context.watchSymbols());
+    return context.watchSymbols();
   }
 
   async #sourceDebug() {

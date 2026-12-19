@@ -15,7 +15,7 @@ in `gateway/`.
 
 - RPCs (`gateway/build_rpcs.py`): `build`.
 - Tools (`gateway/tools.py`): `chromatic_playtest` (`gateway/playtest_tools.py`: binds test-plan checks to recordings
-  and replays them through the engine, `gateway/playtest_run.py`), `chromatic_build_report` (`gateway/report_tools.py`,
+  and replays them through the engine, `playtest_run.py`), `chromatic_build_report` (`gateway/report_tools.py`,
   held to the game's test plan and the last playtest run by `gateway/report_plan.py` and
   `backend/build/plan_checks.py`, its finishable run's recording read by `backend/build/finish_run.py`),
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Plan first
@@ -30,8 +30,7 @@ in `gateway/`.
 ## Front door
 
 `backend.build` exports `pipeline` (`state` and `after_build` give presentation, Build and Benchmark the same verdict
-and outstanding checks), `plan_stages` and `recordings`, each with its own `__all__`. `backend.build.gateway` exports
-nothing.
+and outstanding checks), `plan_stages` and `recordings`, each with its own `__all__`, and `replay_build` for optional replay after a successful build. `backend.build.gateway` exports nothing.
 
 ## Tests
 
