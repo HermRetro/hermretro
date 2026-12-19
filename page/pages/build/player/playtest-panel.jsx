@@ -1,12 +1,10 @@
 import { Codicon, host, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
-import { watchSize } from '#shared/ui/watch-size.js'
 import { usePlaytest } from './use-playtest.js'
-import { promptFor } from './feedback.js'
 import { Pin } from './pin-editor.jsx'
 
-const issue = { key: null, text: 'Report issue' }
+const issue = { draftKey: null, text: 'Report issue' }
 const blank = { text: '', image: '', pin: null }
-const available = item => item.state !== 'done' && item.state !== 'reported'
+const available = item => !['done', 'reported', 'noted'].includes(item.state)
 
 function Thumbnail({ answer }) {
   return answer.image ? <span className="cs-pt-thumb"><img alt="Game frame" src={answer.image} /><Pin point={answer.pin} /></span> : null
@@ -15,7 +13,7 @@ function Thumbnail({ answer }) {
 function Review({ answers, edit, remove, send, back, enabled }) {
   return <>
     <div className="cs-pt-list">
-      {answers.map(answer => <div className="cs-pt-row cs-pt-answer" key={answer.item?.key ?? ''}>
+      {answers.map(answer => <div className="cs-pt-row cs-pt-answer" key={answer.item?.draftKey ?? ''}>
         <Thumbnail answer={answer} />
         <div className="cs-grow"><b>{answer.question}</b><div>{answer.text}</div></div>
         <button type="button" className="cs-ip-btn" aria-label={'Edit ' + answer.question} onClick={() => edit(answer.item ?? issue)}>
@@ -40,7 +38,7 @@ function CheckList({ items, choose }) {
       const group = items.filter(item => (available(item) ? item.state === 'todo' ? 1 : 0 : 2) === i)
       return group.length ? <div key={title}>
         <span className="cs-b-pm-eyebrow">{title}</span>
-        {group.map(item => <button type="button" className="cs-pt-check" key={item.key} onClick={() => choose(item)}>
+        {group.map(item => <button type="button" className="cs-pt-check" key={item.draftKey} onClick={() => choose(item)}>
           {item.text}<Codicon name="chevron-right" size={14} />
         </button>)}
       </div> : null
@@ -49,7 +47,7 @@ function CheckList({ items, choose }) {
 }
 
 export function PlaytestPanel(props) {
-  const { bridge, ready, build, report, note, onPin, open, setOpen, frameRef, enabled } = props
+  const { bridge, ready, build, onPin, open, setOpen, frameRef, enabled } = props
   const { answers, drafts, items, pending, update, send, sending } = usePlaytest(props)
   const [page, setPage] = useState('question')
   const [chosen, setChosen] = useState(null)
@@ -57,16 +55,15 @@ export function PlaytestPanel(props) {
   const originalIssue = useRef(null)
   const [capturing, setCapturing] = useState(false)
   const input = useRef(null)
-  const panel = useRef(null)
-  const unanswered = pending.filter(entry => !drafts.get(entry.key)?.text.trim())
+  const unanswered = pending.filter(entry => !drafts.get(entry.draftKey)?.text.trim())
   const item = chosen ?? unanswered[0] ?? pending[0] ?? issue
   const general = item === issue
-  const draft = drafts.get(item.key) ?? blank
-  const prompt = general ? { text: issue.text, replies: [] } : promptFor(item, report)
+  const draft = drafts.get(item.draftKey) ?? blank
+  const prompt = general ? { text: issue.text, replies: [] } : item.prompt
   const review = page === 'review' && answers.length > 0
   const list = page === 'list' || (!review && !chosen && !pending.length && items.length > 0)
-  const index = pending.findIndex(entry => entry.key === item.key)
-  const following = !editing && !general && pending.slice(index + 1).find(entry => !drafts.get(entry.key)?.text.trim())
+  const index = pending.findIndex(entry => entry.draftKey === item.draftKey)
+  const following = !editing && !general && pending.slice(index + 1).find(entry => !drafts.get(entry.draftKey)?.text.trim())
   const count = answers.length
   const busy = sending || capturing
 
@@ -92,7 +89,7 @@ export function PlaytestPanel(props) {
     const answer = { item: general ? null : item, question: prompt.text, ...draft, ...patch }
     const choice = answer.choice === 'Other' ? '' : answer.choice
     answer.text = [choice, answer.note?.trim()].filter(Boolean).join(' · ')
-    update(item.key, answer)
+    update(item.draftKey, answer)
   }
   const next = () => {
     if (following) select(following)
@@ -104,7 +101,7 @@ export function PlaytestPanel(props) {
   }
   const capture = async (pinpoint, entry = item) => {
     const frame = frameRef.current
-    const existing = drafts.get(entry.key)
+    const existing = drafts.get(entry.draftKey)
     setCapturing(true)
     try {
       const image = pinpoint && existing?.image || await bridge.snap()
@@ -113,7 +110,7 @@ export function PlaytestPanel(props) {
         host.notify({ kind: 'warning', message: 'The game frame could not be captured.' })
         return
       }
-      const apply = pin => update(entry.key, {
+      const apply = pin => update(entry.draftKey, {
         ...blank, item: entry === issue ? null : entry, question: entry === issue ? issue.text : prompt.text,
         ...existing, image, pin
       })
@@ -142,46 +139,24 @@ export function PlaytestPanel(props) {
     }
   }
 
-  useEffect(() => {
-    if (!open || !panel.current) return undefined
-    const element = panel.current
-    const player = element.closest('.cs-ip')
-    const transcript = element.closest('.cs-b-tx')
-    let previousHeight = player.offsetHeight
-    return watchSize(entries => {
-      const growth = player.offsetHeight - previousHeight
-      previousHeight = player.offsetHeight
-      // Only a growing game can push the replies down. On shrink, the transcript
-      // already keeps later turns in place. Check visibility before the growth.
-      if (!entries.some(entry => entry.target === element)) {
-        if (growth <= 0) return
-        const panelRect = element.getBoundingClientRect()
-        const viewport = transcript.getBoundingClientRect()
-        if (panelRect.top - growth >= viewport.bottom || panelRect.bottom - growth <= viewport.top) return
-      }
-      element.scrollIntoView?.({ block: 'nearest' })
-    }, element, player)
+  useLayoutEffect(() => {
+    if (open === 'issue') reportIssue()
+    if (open === 'checks') {
+      setPage('list')
+      setOpen(true)
+    }
   }, [open])
 
   const showingInput = general || draft.choice === 'Other' || draft.addNote || draft.image || editing
   useEffect(() => {
     if (open && showingInput && !busy && !review && !list) input.current?.focus()
-  }, [open, showingInput, busy, review, list, item.key])
+  }, [open, showingInput, busy, review, list, item.draftKey])
 
   const reviewButton = count ? <button type="button" className="cs-b-link" onClick={showReview}>
     <Codicon name="note" size={14} /> Review ({count})
   </button> : null
 
-  if (!open) return <div className="cs-pt-footer">
-    <button type="button" className="cs-b-pm-btn" aria-label="Playtest" onClick={() => select(null)}>
-      <Codicon name="checklist" size={14} />Playtest{unanswered.length ? <span className="cs-pt-badge">{unanswered.length}</span> : null}
-    </button>
-    {note ? <span className="cs-pt-note" title={note}>{note}</span> : null}
-    <span className="cs-grow" />
-    {reviewButton}
-    {props.guided && <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => bridge.press('restart')}>Restart</button>}
-    <button type="button" className="cs-ip-btn" disabled={busy} onClick={reportIssue}><Codicon name="flag" size={14} />{props.guided ? 'Pin feedback' : 'Report issue'}</button>
-  </div>
+  if (!open) return reviewButton
 
   const back = () => {
     if (unanswered.length) select(unanswered[0])
@@ -189,23 +164,25 @@ export function PlaytestPanel(props) {
     else setOpen(false)
   }
   const remove = answer => {
-    update(answer.item?.key ?? null, null)
+    update(answer.item?.draftKey ?? null, null)
     if (count === 1) select(answer.item ?? issue)
   }
 
-  return <fieldset ref={panel} className="cs-pt-panel" disabled={busy} aria-label="Playtest">
+  return <fieldset className="cs-pt-panel" disabled={busy} aria-label="Playtest">
     <div className="cs-pc-heading">
-      <Codicon name="checklist" size={15} />
-      <b>{review ? 'Review feedback' : list ? 'All checks' : general ? 'Report issue' : 'Playtest'}</b>
+      <b>{review ? 'Review feedback' : list ? 'All checks' : general ? 'Report issue' : 'Questions'}</b>
       {review && build ? <span className="cs-b-bn">Build #{build}</span> : null}
-      {!list && !review && index >= 0 ? <span className="cs-pt-progress">{index + 1} / {pending.length}</span> : null}
       <span className="cs-grow" />
+      {!list && !review && index >= 0 ? <span className="cs-pt-progress">{index + 1} / {pending.length}</span> : null}
       <button type="button" className="cs-ip-btn" aria-label="Back to free play" onClick={() => setOpen(false)}><Codicon name="chevron-right" size={14} /></button>
     </div>
     {review ? <Review answers={answers} edit={entry => select(entry, true)} remove={remove} send={submit} enabled={enabled} back={back} />
       : list ? <CheckList items={items} choose={entry => select(entry)} />
       : <>
         {!general ? <>
+          {index >= 0 ? <div className="cs-pt-meter" aria-hidden="true">
+            {pending.map((entry, i) => <i className={i === index || drafts.get(entry.draftKey)?.text ? 'on' : ''} key={entry.draftKey} />)}
+          </div> : null}
           <div className="cs-pt-question">{prompt.text}</div>
           <div className="cs-pt-options">
             {[...prompt.replies, 'Other'].map((label, i) =>
@@ -216,6 +193,17 @@ export function PlaytestPanel(props) {
             )}
           </div>
         </> : null}
+        <div className="cs-pt-row">
+          <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => void capture(true)}>
+            <Codicon name="location" size={14} />{draft.pin ? 'Edit pin' : 'Pinpoint'}
+          </button>
+          {!draft.image ? <button type="button" className="cs-ip-btn" disabled={!ready} aria-label="Attach frame" onClick={() => void capture(false)}>
+            <Codicon name="device-camera" size={14} />Attach frame
+          </button> : null}
+          {!showingInput && draft.choice ? <button type="button" className="cs-ip-btn" onClick={() => change({ addNote: true })}>
+            <Codicon name="note" size={14} />Add note
+          </button> : null}
+        </div>
         {showingInput ? <div className="cs-pt-entry">
           <Thumbnail answer={draft} />
           <textarea ref={input} aria-label="Playtest feedback" maxLength={1000} placeholder="What happened?" rows={2}
@@ -226,32 +214,21 @@ export function PlaytestPanel(props) {
         </div> : null}
         <div className="cs-pt-row">
           {general ? <button type="button" className="cs-ip-btn" onClick={cancelIssue}>Cancel</button>
-            : draft.text ? <button type="button" className="cs-ip-btn" onClick={() => update(item.key, null)}>Clear</button>
+            : draft.text ? <button type="button" className="cs-ip-btn" onClick={() => update(item.draftKey, null)}>Clear</button>
               : <button type="button" className="cs-ip-btn" onClick={next}>Skip</button>}
           <span className="cs-grow" />
           {!general || draft.text.trim() ? <button type="button" className="cs-b-pm-btn go" disabled={!draft.text.trim()} onClick={next}>
-            {following || !draft.text.trim() ? 'Next' : 'Review'}
-          </button> : null}
-        </div>
-        <div className="cs-pt-row">
-          <button type="button" className="cs-ip-btn" disabled={!ready} onClick={() => void capture(true)}>
-            <Codicon name="location" size={14} />{draft.pin ? 'Edit pin' : 'Pinpoint'}
-          </button>
-          {!draft.image ? <button type="button" className="cs-ip-btn" disabled={!ready} aria-label="Attach frame" onClick={() => void capture(false)}>
-            <Codicon name="device-camera" size={14} />
-          </button> : null}
-          {!showingInput && draft.choice ? <button type="button" className="cs-ip-btn" onClick={() => change({ addNote: true })}>
-            <Codicon name="note" size={14} />Add note
+            {following || !draft.text.trim() ? 'Next' : 'Review'}<Codicon name="arrow-right" size={14} />
           </button> : null}
         </div>
       </>}
-    {!review && !general && !list ? <div className="cs-pt-row">
-      <button type="button" className="cs-b-link" onClick={() => setPage('list')}>All checks ({items.length})</button>
+    {!review && (!general || list) ? <div className="cs-pt-row cs-pt-bottom">
+      {!list ? <button type="button" className="cs-b-link" onClick={() => setPage('list')}>All checks ({items.length})</button> : null}
       {reviewButton}
+      <span className="cs-grow" />
+      <button type="button" className="cs-ip-btn cs-pt-issue" onClick={reportIssue}>
+        <Codicon name="flag" size={14} />Report issue
+      </button>
     </div> : null}
-    {list && reviewButton}
-    {!review && (!general || list) ? <button type="button" className="cs-ip-btn cs-pt-issue" onClick={reportIssue}>
-      <Codicon name="flag" size={14} />Report issue
-    </button> : null}
   </fieldset>
 }

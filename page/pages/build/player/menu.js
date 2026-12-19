@@ -14,7 +14,7 @@ export function BarMenu({ label, icon, text = null, items, onPick, disabled = fa
     }
   }
 
-  useDismiss(open, root, () => setOpen(false), { stopEscape: true, onEscape: () => close() })
+  useDismiss(open, root, () => setOpen(false), { stopEscape: true, preventEscape: true, onEscape: () => close() })
 
   useEffect(() => {
     if (open) {

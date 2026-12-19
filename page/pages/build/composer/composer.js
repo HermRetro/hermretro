@@ -15,10 +15,12 @@ export function attachToBuild(stored, attachments, text = '') {
 }
 
 /** What is typed and attached but not sent is kept with this game or chat, and never follows into another conversation. */
-export function BuildComposer({ busy, disabled, draftOnly = false, awaitingModel = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
+export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, awaitingModel = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
   const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game)
   const [mention, setMention] = useState(null)
   const [pick, setPick] = useState(0)
+  const focusDraft = useRef(false)
+  const inPlayer = Boolean(closePlayer)
   const inject = useValue(BUILD_INJECT)[stored ?? ''] ?? null
   const box = useRef(null)
   const assets = useProjectAssets(mention && game ? game.id : null, mention ? 'open' : 'closed')
@@ -43,9 +45,16 @@ export function BuildComposer({ busy, disabled, draftOnly = false, awaitingModel
         setText(current => (current.trim() ? `${current.trimEnd()}\n${inject.text}` : inject.text))
       }
 
+      // A failed battery save leaves the player open. Keep each handoff in
+      // the draft immediately and defer only focus until the modal closes.
+      focusDraft.current = true
+      if (inPlayer) closePlayer()
+    }
+    if (focusDraft.current && !inPlayer) {
+      focusDraft.current = false
       later(() => box.current?.focus?.())
     }
-  }, [inject?.seq, stored])
+  }, [inject?.seq, stored, inPlayer])
 
   useLayoutEffect(() => {
     const element = box.current

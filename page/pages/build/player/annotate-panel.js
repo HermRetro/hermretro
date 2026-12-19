@@ -86,7 +86,10 @@ function MarkCard({ mark, note, onNote, onColor, onRemove, onCancel }) {
         // Keys typed here are the note's, not the game's.
         onKeyDown: event => {
           event.stopPropagation()
-          if (event.key === 'Escape' && !event.nativeEvent.isComposing) onCancel()
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            onCancel()
+          }
         },
         placeholder: 'What should change here?',
         rows: 2,

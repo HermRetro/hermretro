@@ -100,7 +100,9 @@ await runScenarios([
         await view.rerender()
         await settle()
         assert.equal(refreshes(), before + 1)
-        check(historyOnly ? 'New Game recovers its own first presentation after the cursor fails' : 'the pending presentation opens exactly Lamplight once its turn completes', () => {
+        build.assertClosed()
+        await build.play()
+        check(historyOnly ? 'New Game recovers its own first presentation after the cursor fails' : 'the pending presentation makes Lamplight playable on request', () => {
           build.assertSelected(newGame.id, newGame.title)
           build.assertBusy(false)
           build.assertPlaying(newGame)
@@ -139,6 +141,7 @@ await runScenarios([
         }
         globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
         await act(async () => { post({ cs: 'state' }) })
+        await act(async () => { ip().querySelector('[aria-label="More"]').click() })
         await click('Report issue', ip())
         await typeInto(ip().querySelector('textarea'), 'Do not send this yet')
         await click('Pinpoint', ip())
@@ -158,6 +161,8 @@ await runScenarios([
         })
         await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Ready.' } }) })
         await settle()
+        build.assertClosed()
+        await build.play()
         check('the existing game plays its first presentation after its conversation is attached', () => build.assertPlaying(game))
         await click('Review (1)', ip())
         check('a first message from the composer preserves the unsent report and its pin', () => {
@@ -197,6 +202,8 @@ await runScenarios([
         scenario.games = answered({ games: [game], pending: [] })
         await view.rerender()
         await settle()
+        build.assertClosed()
+        await build.play()
         check('reconnect keeps the finished presentation until the shelf lists its game', () => {
           build.assertSelected(game.id, game.title)
           build.assertPlaying(game)
@@ -266,6 +273,8 @@ await runScenarios([
         })
         await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Here it is.' } }) })
         await settle()
+        build.assertClosed()
+        await build.play()
         check('Frog Post opens when its turn ends', () => build.assertPlaying(frog))
 
         await build.selectGame(comet)
@@ -320,26 +329,40 @@ await runScenarios([
         }
 
         await holdLookup(runtime)
+        const refreshes = () => scenario.invalidated.filter(key => key?.[1] === 'games').length
+        let before
+        const expectRefresh = (count, reason) => {
+          build.assertClosed()
+          assert.equal(refreshes() - before, count, reason)
+        }
         const beforeSwitch = answer(200)
         now = 201
         await build.selectGame(frog)
         await settle()
         build.assertClosed()
+        before = refreshes()
         await act(async () => { reply(beforeSwitch) })
+        expectRefresh(0, 'stale fallback')
         check('a delayed fallback for a turn finished before the switch leaves the player closed', build.assertClosed)
         now = 202
+        before = refreshes()
         lookup = () => answer(202)
         await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: {} }) })
         await settle()
-        check('the next presentation found by the fallback opens the selected game', () => build.assertPlaying(frog))
+        expectRefresh(1, 'fresh fallback')
+        build.assertClosed()
+        await build.play()
+        check('the refreshed game opens on request', () => build.assertPlaying(frog))
 
         now = 500
         await build.selectGame(comet)
         await build.selectGame(frog)
         now = 600
+        before = refreshes()
         lookup = () => answer(203)
         await act(async () => { emit({ type: 'message.complete', session_id: 'rt-elsewhere', payload: {} }) })
         await settle()
+        expectRefresh(0, 'before selection')
         check('a later lookup skips a presentation recorded before the selection', build.assertClosed)
         await build.selectGame(comet)
         await holdLookup('rt-elsewhere')
@@ -347,8 +370,12 @@ await runScenarios([
         await build.selectGame(frog)
         await settle()
         now = 602
+        before = refreshes()
         await act(async () => { reply(answer(602)) })
-        check('another session’s pending lookup can deliver a fresh presentation after selection', () => build.assertPlaying(frog))
+        expectRefresh(1, 'fresh pending lookup')
+        build.assertClosed()
+        await build.play()
+        check('the fresh presentation from another lookup plays on request', () => build.assertPlaying(frog))
 
         await build.selectGame(comet)
         await holdLookup('rt-elsewhere')
@@ -357,10 +384,14 @@ await runScenarios([
         now = 604
         await build.selectGame(frog)
         await settle()
+        before = refreshes()
         await act(async () => { reply(captured) })
+        expectRefresh(0, 'old pending lookup')
         check('another session’s reply captured before the switch cannot replay its presentation', build.assertClosed)
 
+        before = refreshes()
         await act(async () => { emit(presentation(frog, runtime, 603.5)) })
+        expectRefresh(0, 'old live tool')
         check('a delayed live tool completion from before selection leaves the game closed', build.assertClosed)
 
         await build.selectGame(comet)
@@ -382,10 +413,14 @@ await runScenarios([
         now = 606
         await act(async () => { reply(answer(606)) })
         build.assertClosed()
+        before = refreshes()
         lookup = () => answer(606)
         await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Done.' } }) })
         await settle()
-        check('a previous turn’s query can discover the next turn’s presentation and play it once idle', () => build.assertPlaying(frog))
+        expectRefresh(1, 'next turn fallback')
+        build.assertClosed()
+        await build.play()
+        check('a presentation discovered by a previous query plays on request once idle', () => build.assertPlaying(frog))
         now = 607
         cursor = () => ({ ok: true, now, presentations: [] })
         await build.selectGame(comet)
@@ -398,10 +433,14 @@ await runScenarios([
         build.assertSelected(frog.id, frog.title)
         build.assertBusy(true)
         now = 609
+        before = refreshes()
         lookup = () => answer(609)
         await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { turn_id: 'busy-frog', text: 'Ready to play.' } }) })
         await settle()
-        check('a busy game plays a history presentation made after the switch becomes visible', () => build.assertPlaying(frog))
+        expectRefresh(1, 'busy selection fallback')
+        build.assertClosed()
+        await build.play()
+        check('a busy game can play on request after the new presentation', () => build.assertPlaying(frog))
         await build.selectGame(comet)
         await settle()
         await build.selectGame(frog)
@@ -870,10 +909,9 @@ await runScenarios([
         // No progress events. The shelf and the last recorded step still describe an earlier delivery.
         await act(async () => { emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Preview.' } }) })
         await settle(800)
-        buildView(view.node, act, scenario).assertPlaying(game)
-      } else {
-        await buildView(view.node, act, scenario).play()
+        buildView(view.node, act, scenario).assertClosed()
       }
+      await buildView(view.node, act, scenario).play()
       await settle()
       const frame = view.node.querySelector('.cs-ip iframe')
       globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
@@ -1001,7 +1039,7 @@ await runScenarios([
       }
 
       const view = await mount(page)
-      const play = () => view.node.querySelector('.cs-b-pc-screen')
+      const play = () => view.node.querySelector('.cs-b-pc .cs-cart')
       const artwork = () => scenario.queries.filter(query => query.key === 'gameImage' && query.queryKey[3] === game.id).at(-1)
       const target = [...targets].find(node => play()?.contains(node))
       check('a Play card stands by with its image request disabled outside the viewport', () => {

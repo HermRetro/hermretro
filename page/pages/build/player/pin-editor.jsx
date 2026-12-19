@@ -26,7 +26,10 @@ export function PinEditor({ capture, cancel }) {
     ))
   }
   const move = event => {
-    if (event.key === 'Escape') cancel()
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      cancel()
+    }
     if (!event.key.startsWith('Arrow')) return
     event.preventDefault()
     const { x, y } = point ?? position(80, 72)

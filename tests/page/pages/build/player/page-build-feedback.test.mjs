@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 
-import { frogPost, reportedRobinBuild, resumeConversation, robinBuildReport } from '../../../frog-post-fixture.mjs'
+import { frogPost, reportedRobinBuild, resumeConversation, robinBuildReport, toolCall } from '../../../frog-post-fixture.mjs'
 import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
   {
     name: 'page-build-feedback',
-    body: async ({ act, answered, buildScenario, check, dom, mount, page, scenario, settle, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, dom, emit, mount, page, scenario, settle, typeInto }) => {
       const frog = frogPost({
         rom: { sha256: 'w1' }, web: { sha256: 'w1', builtAt: 2100, buildId: 'frog-build' },
         card: { controls: { 'D-pad': 'Fly', A: 'Flap', Start: 'Pause' } }, session: { storedId: 'st-play' }
@@ -18,10 +18,25 @@ await runScenarios([
         url: 'http://127.0.0.1:4567/tok/fff666fff666/index.html',
         romSha256: 'w1', buildId: 'frog-build', title: 'Frog Post', skins: []
       })
-      scenario.byMethod['session.resume'] = resumeConversation(() => reportedRobinBuild('Try flying around.', {
-        ...robinBuildReport(), untested: ['Sound', 'Landing', 'Takeoff', 'Tail'],
-        questions: [{ check: 'Sound', question: 'Can you hear the wings?', works: 'Clearly', issues: ['Too quiet', 'Silent'] }]
-      }))
+      const report = {
+        ...robinBuildReport(), tested: ['tail', '#tail'], untested: ['Sound', 'Landing', 'Takeoff'],
+        checks: [{ id: 'tail', text: 'Tail moves', result: 'passed' }],
+        questions: [
+          { check: 'Sound', question: 'Can you hear the wings?', works: 'Clearly', issues: ['Too quiet', 'Silent'] },
+          { check: 'tail', question: 'Tail movement feels right?', works: 'Works', issues: ['Too fast'] }
+        ]
+      }
+      scenario.byMethod['session.resume'] = resumeConversation(() => [
+        ...reportedRobinBuild('Try flying around.', { ...robinBuildReport(), untested: ['Old check'] }),
+        { role: 'user', content: 'Test again', timestamp: 2013 },
+        { role: 'assistant', content: '', timestamp: 2014, tool_calls: [toolCall('r2', 'chromatic_build_report', report)] },
+        { role: 'tool', tool_call_id: 'r2', content: JSON.stringify({ ok: true, report }), timestamp: 2015 },
+        { role: 'assistant', content: 'Updated checks.', timestamp: 2016 },
+        { role: 'user', content: 'Check browser status', timestamp: 2020 },
+        { role: 'assistant', content: '', timestamp: 2021, tool_calls: [toolCall('s', 'chromatic_web_preview', { action: 'status' })] },
+        { role: 'tool', tool_call_id: 's', content: JSON.stringify({ ok: true }), timestamp: 2022 },
+        { role: 'assistant', content: 'Ready.', timestamp: 2023 }
+      ])
       const prompts = []
       scenario.byMethod['prompt.submit'] = args => { prompts.push(args); return { ok: true } }
       const capture = 'plugin.hermretro.capture_image'
@@ -39,7 +54,7 @@ await runScenarios([
         await act(async () => { button.click() })
         await settle()
       }
-      const frame = ip().querySelector('iframe').contentWindow
+      let frame = ip().querySelector('iframe').contentWindow
       globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
       const post = data => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame, data }))
       const commands = []
@@ -58,25 +73,25 @@ await runScenarios([
       assert.match(ip().querySelector('.cs-pc').textContent, /FlyD-pad.*FlapA buttonZB buttonXPauseStartEnter/)
       await press('Game controls')
       const resize = async width => {
-        Object.defineProperty(ip(), 'clientWidth', { configurable: true, value: width })
+        dom.window.innerWidth = width
         await act(async () => { dom.window.dispatchEvent(new dom.window.Event('resize')) })
       }
-      Object.defineProperty(ip().closest('.cs-b-tx'), 'clientHeight', { configurable: true, value: 830 })
+      dom.window.innerHeight = 830
       await resize(880)
       await act(async () => { post({ cs: 'state', controls: { start: [' '] } }) })
       await act(async () => { post({ cs: 'keys', keys: ['Space'] }) })
-      check('game controls and the question flank the same player', () => {
-        const rows = [...ip().querySelectorAll('.cs-ip-body > .cs-pc .cs-pc-row')]
+      check('game controls sit under the game with questions beside it', () => {
+        const rows = [...ip().querySelectorAll('.cs-ip-game > .cs-pc .cs-pc-row')]
         assert.deepEqual(rows.map(row => row.querySelector('.cs-pc-name').textContent), ['Fly', 'Flap', 'Pause'])
         assert.equal(rows[2].textContent, 'PauseSpace')
         assert.equal(ip().querySelector('kbd.held')?.textContent, 'Space')
-        assert.ok(ip().querySelector('.cs-pc + .cs-ip-game + .cs-ip-feedback .cs-pt-panel'))
+        assert.ok(ip().querySelector('.cs-ip-game + .cs-ip-feedback .cs-pt-panel'))
         assert.equal(ip().querySelector('.cs-ip-fit').style.width, '480px')
       })
-      await press('Hide controls')
-      assert.ok(!ip().querySelector('.cs-pc'))
+      await press('Free play')
+      assert.ok(!ip().querySelector('.cs-pt-panel'))
+      await press('Play Test')
       assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Can you hear the wings?')
-      await press('Show controls')
       await resize(480)
       check('narrow Playtest wraps both panels below the same live frame', () => {
         assert.match(ip().querySelector('.narrow .cs-pc').textContent, /Fly.*FlapZPauseSpace/)
@@ -87,8 +102,8 @@ await runScenarios([
       await press('Skip')
       await press('Skip')
       await press('Skip')
-      assert.ok(ip().querySelector('.cs-pt-footer'))
-      await press('Playtest')
+      assert.ok(!ip().querySelector('.cs-pt-panel'))
+      await press('Play Test')
       assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Can you hear the wings?')
       await press('Too quiet')
       assert.ok(!ip().querySelector('textarea'))
@@ -106,6 +121,10 @@ await runScenarios([
       await press('Other')
       await typeInto(ip().querySelector('textarea'), 'A neutral observation')
       await press('Next')
+      check('a later status read keeps the build questions, including an explicit question on a pass', () => {
+        assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Tail movement feels right?')
+        assert.equal(ip().querySelector('.cs-pt-progress').textContent, '4 / 4')
+      })
       await press('Works')
       await press('Review (4)')
       check('pinning holds and releases the same frame and leaves chat alone', () => {
@@ -120,6 +139,7 @@ await runScenarios([
       await press('Review')
       await press('Remove Landing')
       await press('Back to free play')
+      await press('More')
       await press('Report issue')
       await typeInto(ip().querySelector('textarea'), 'The bird is stuck')
       await press('Remove frame')
@@ -141,9 +161,60 @@ await runScenarios([
         assert.equal(prompts[0].session_id, 'rt-of-st-play')
         assert.match(prompts[0].text, /\/captures\/wings.png.*Frog Post.*Build #1.*1\. Can you hear the wings\?.*x=80, y=72.*Too quiet · After landing.*2\. Takeoff.*A neutral observation.*3\. Tail.*Works.*4\. Report issue.*The bird is stuck/s)
         assert.doesNotMatch(prompts[0].text, /Landing|Discard this edit/)
-        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { tail: true }, reported: { sound: 'Sound' } })
+        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { '#tail': true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
         assert.equal(composer().value, 'Keep this draft')
       })
+      const finish = async () => {
+        await act(async () => { emit({ type: 'message.complete', session_id: 'rt-of-st-play', payload: { text: 'Thanks.' } }) })
+        await settle()
+      }
+      const launch = () => view.node.querySelector('.cs-b-pc-go')
+      const open = async () => {
+        await act(async () => { launch().click() })
+        await settle()
+        frame = ip().querySelector('iframe').contentWindow
+        await act(async () => { post({ cs: 'state' }) })
+      }
+      await finish()
+      assert.equal(launch().textContent, 'Play Test')
+      await open()
+      assert.equal(ip().querySelector('.cs-pt-progress').textContent, '1 / 1')
+      await press('Works')
+      await act(async () => { ip().querySelector('.cs-pt-options button').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
+      await settle()
+      assert.ok(!ip())
+      const session_id = 'rt-of-st-play'
+      const revised = { ...report, questions: [...report.questions,
+        { check: 'Landing', question: 'Is landing smooth?', works: 'Smooth', issues: ['Jerky'] }
+      ] }
+      await act(async () => {
+        emit({ type: 'message.start', session_id })
+        emit({ type: 'tool.complete', session_id, payload: {
+          tool_id: 'new-report', name: 'chromatic_build_report', result: { ok: true, report: revised }
+        } })
+        emit({ type: 'message.complete', session_id, payload: { text: 'New question.' } })
+      })
+      await settle()
+      await open()
+      check('a report alone updates the prompt without reusing an older answer', () => {
+        assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Is landing smooth?')
+        assert.ok(!ip().querySelector('.cs-pt-options [aria-pressed=true]'))
+      })
+      await press('Smooth')
+      await press('Review (2)')
+      await press('Edit Landing')
+      assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Landing')
+      await press('Review')
+      await press('Send feedback')
+      await finish()
+      assert.match(prompts[1].text, /1\. Landing\nWorks.*2\. Is landing smooth\?\nSmooth/s)
+      check('finishing the remaining question switches the single launcher to Play', () => {
+        assert.equal(view.node.querySelectorAll('.cs-b-pc-go').length, 1)
+        assert.equal(launch().textContent, 'Play')
+      })
+      await open()
+      assert.ok(ip().querySelector('iframe'))
+      assert.ok(!ip().querySelector('.cs-pt-panel, .cs-ip-modes'))
       delete globalThis.getComputedStyle
       await view.close()
     }
@@ -198,16 +269,30 @@ await runScenarios([
       }
       await ready()
       const ip = () => view.node.querySelector('.cs-ip')
+      await press('.cs-ip [aria-label="More"]')
+      await click('Ask HermRetro', ip())
+      await settle()
+      check('Ask returns to the unsent draft before the first conversation', () => {
+        assert.ok(!ip())
+        assert.ok(dom.window.document.activeElement === composer())
+        assert.match(composer().value, /Keep this for later\nAbout what Frog Post shows here/)
+      })
+      await typeInto(composer(), 'Keep this for later')
+      await press('.cs-b-pc-go')
+      await settle()
+      await ready()
       await click('All keys', ip())
       check('custom A and partial directions use the loaded bindings and only the supplied actions', () => {
         const controls = ip().querySelector('.cs-pc').textContent
         assert.match(controls, /SteerLeft \/ Right.*Up \/ Down.*AccelerateA buttonU/)
         assert.doesNotMatch(controls, /Move|buttonZ/)
       })
+      await press('.cs-ip [aria-label="More"]')
       await click('Report issue', ip())
       await typeInto(ip().querySelector('textarea'), 'First draft')
       await press('[aria-label="Back to free play"]')
-      await press('[aria-label="Playtest"]')
+      await press('.cs-ip [aria-label="More"]')
+      await click('Report issue', ip())
       await typeInto(ip().querySelector('textarea'), 'Discard me')
       await click('Cancel', ip())
       await click('Review (1)', ip())
@@ -220,12 +305,15 @@ await runScenarios([
       check('Cancel after removing the last issue leaves it removed', () => {
         assert.doesNotMatch(ip().textContent, /Review/)
       })
+      await press('.cs-ip [aria-label="More"]')
       await click('Report issue', ip())
       assert.equal(ip().querySelector('textarea').value, '')
       await typeInto(ip().querySelector('textarea'), 'Engine cuts out')
       await press('.cs-pt-panel .go')
       await press('.cs-pt-panel .go')
       await settle(100)
+      if (!ip()) await press('.cs-b-pc-go')
+      await settle()
       check('a failed first submission has one retry owner', () => {
         assert.match(view.node.textContent, /Unavailable/)
         assert.doesNotMatch(view.node.textContent, /Try again/)

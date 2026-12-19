@@ -155,11 +155,14 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
           emptyState,
           contributions.inline,
           (playerOpen || canPlayInBuild(game)) && !opening
-            ? jsx('div', {
+            ? jsxs('div', {
                 className: 'cs-b-her',
-                children: playerOpen
+                children: [
+                  jsx(PlayCard, { ctx, game, hardwareOn, onPlay }),
+                  playerOpen
                   ? jsx(InlinePlayer, { delivery: null, ctx, game, onSend: sendFromTurn, note: null, onClose: onClosePlayer, onFrame, stored: shownStored }, `player:${game.id}`)
-                  : jsx(PlayCard, { game, onPlay, state: 'ready' })
+                  : null
+                ]
               })
             : null
         ]
@@ -172,6 +175,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
       ctx,
       empty: emptyState,
       game,
+      hardwareOn,
       onClosePlayer,
       onFrame,
       onPlay,
@@ -188,6 +192,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   const modelReady = Boolean(draftPick.model && !draftOptions.isFetching)
   const blocked = !backendReady || updating || startingGame || elsewhere || shownChat?.missing || shownChat?.failure || shownChat?.deleted
   const composer = !waitingForSelection && jsx(BuildComposer, {
+    closePlayer: playerOpen ? onClosePlayer : null,
     busy: Boolean(shownChat?.busy),
     game,
     disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),

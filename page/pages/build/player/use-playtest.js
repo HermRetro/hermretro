@@ -1,7 +1,7 @@
-import { atom, host, useEffect, useMemo, useRef, useState, useValue } from '#sdk'
+import { atom, host, useEffect, useRef, useState, useValue } from '#sdk'
 import { saveCapture } from '#areas/player/index.js'
-import { checklist, withReport, withTick } from './checks.js'
-import { messageFor } from './feedback.js'
+import { checklist, withNote, withReport, withTick } from './checks.js'
+import { messageFor, promptFor } from './feedback.js'
 
 const KEY = 'playtest'
 const KEPT_GAMES = 40
@@ -40,7 +40,11 @@ function remember(ctx, gameId, build, answers) {
   let saved = all[gameId] ?? {}
 
   for (const { item, outcome } of answers) {
-    if (!item || !outcome) continue
+    if (!item) continue
+    if (!outcome) {
+      saved = withNote(saved, build, item.key)
+      continue
+    }
     saved = outcome === 'works'
       ? withTick(saved, build, item.key, true)
       : withReport(saved, build, item.key, item.text)
@@ -48,6 +52,16 @@ function remember(ctx, gameId, build, answers) {
 
   const others = Object.entries(all).filter(([id]) => id !== gameId)
   ctx.storage.set(KEY, Object.fromEntries([...others.slice(-(KEPT_GAMES - 1)), [gameId, saved]]))
+}
+
+export function playtestChecks(ctx, gameId, build, report) {
+  const saved = build ? readAll(ctx)[gameId] : undefined
+  // Keep past drafts in Review when a revised report reuses the same check ID.
+  const items = checklist(report, build, saved).map(item => {
+    const prompt = promptFor(item, report)
+    return { ...item, prompt, draftKey: JSON.stringify([item.key, prompt]) }
+  })
+  return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
 }
 
 export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canUseBackend, frameRef }) {
@@ -59,9 +73,7 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
     return () => { mounted.current = false }
   }, [])
   const answers = entries.map(([, value]) => value).filter(value => value.text.trim())
-  const saved = readAll(ctx)[game.id]
-  const items = useMemo(() => checklist(report, build, build ? saved : {}), [report, build, saved])
-  const pending = items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state))
+  const { items, pending } = playtestChecks(ctx, game.id, build, report)
   const update = (key, answer) => {
     const state = session.get()
     if (state.sending) return
@@ -94,7 +106,10 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
       const options = { mustLand: true, retryInPlayer: true }
       if (!await onSend(text, text, attachments, options)) return false
       session.set({ entries: [], sending: false })
-      if (build) remember(ctx, game.id, build, answers)
+      if (build) {
+        const currentKeys = new Set(items.map(item => item.draftKey))
+        remember(ctx, game.id, build, answers.filter(answer => currentKeys.has(answer.item?.draftKey)))
+      }
       return true
     } finally {
       if (session.get().sending) session.set({ entries, sending: false })
