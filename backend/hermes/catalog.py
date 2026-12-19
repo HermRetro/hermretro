@@ -56,30 +56,52 @@ def _schema(name, schema, engine):
         result["description"] = "Build the selected game. Use the default project and ROM paths."
         for key in ("sourcePath", "projectPath", "outputPath"):
             properties.pop(key, None)
-    elif engine != engines.MODRETRO and name == "chromatic_emulator_step":
-        route = properties.get("route", {})
-        route["description"] = "A sequence of button inputs and frame samples."
-        steps = route.get("items", {}).get("properties", {})
-        for key in ("until", "expect"):
-            steps.pop(key, None)
-        result["description"] = "Step the emulator through button inputs and sample frames."
-        for key in ("until", "debug", "watch"):
-            properties.pop(key, None)
     elif engine != engines.MODRETRO:
-        result["description"] = (
-            "Bind or replay recorded checks from docs/game/TEST-PLAN.md. Use frame matches for C games."
-            if name == "chromatic_playtest"
-            else "Replay recorded inputs and compare frames."
-        )
-        nested = properties.get("bindings", {}).get("items", {}).get("properties", {})
-        for fields in (properties, nested):
-            if expect := fields.get("expect"):
-                checks = expect.get("properties", {})
-                checks.pop("scene", None)
-                checks.pop("variables", None)
-                if "frames" in checks:
-                    checks["frames"].update(enum=["match"], description="Match the recorded frames.")
+        _c_checks(name, result, properties)
     return result
+
+
+def _c_checks(name, result, fields):
+    """Expose only the C selectors on the shared play and replay tools."""
+    types = "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
+
+    def expectation(group):
+        if expect := group.get("expect"):
+            expect["description"] = "Check final variables or matching frames."
+            checks = expect.get("properties", {})
+            checks.pop("scene", None)
+            if "variables" in checks:
+                checks["variables"]["description"] = types
+            if "frames" in checks:
+                checks["frames"]["description"] = "Match by default unless checking variables."
+
+    if name != "chromatic_emulator_step":
+        result["description"] = (
+            "Bind TEST-PLAN.md checks to recordings or replay them after builds."
+            if name == "chromatic_playtest"
+            else "Replay inputs. Set expect.frames to ignore for variable-only checks."
+        )
+        expectation(fields)
+        expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
+        return
+    result["description"] = "Step inputs. " + types + " Use includeImages:false for state checks."
+    route = fields.get("route", {})
+    route["description"] = "Play steps in order. Stop at first missed wait or expectation."
+    step = route.get("items", {}).get("properties", {})
+    expectation(step)
+    until = fields.get("until", {})
+    until["description"] = "Stop on a newly true comparison or change. Frames bound the wait."
+    for condition in (until.get("items", {}), step.get("until", {})):
+        for selector in ("scene", "dialogue", "player"):
+            condition.get("properties", {}).pop(selector, None)
+        condition["required"] = ["variable"]
+    for key, description in (("watch", "Report changes by frame."), ("debug", "Read final values.")):
+        if key in fields:
+            field = fields[key]
+            names = field["properties"]["variableNames"]
+            names.pop("description", None)
+            names["minItems"] = 1
+            field.update(properties={"variableNames": names}, required=["variableNames"], description=description)
 
 
 def _tools(tools, engine):

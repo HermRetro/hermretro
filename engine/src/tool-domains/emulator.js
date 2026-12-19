@@ -64,8 +64,7 @@ const replayExpectSchema = z
 const initialFrameCount = z.number().int().min(0).max(3600);
 const SOURCE_EXPECT_UNREADABLE =
   "The scene and variables are read only on a ROM rom_build built in this session: rebuild it and replay again.";
-const C_GAME_EXPECT_UNREADABLE =
-  "This game is written in C: a replay reads no GB Studio scene or variables, and no rebuild changes that. Replay the same recording, branch and toActionIndex again with expect {frames:'match'} so the frames decide, and read a variable by its C name with emulator_inspect {view:'memory', symbol, length}.";
+const C_GAME_EXPECT_UNREADABLE = "C games have no scene selector. Check global variables or recorded frames.";
 /** Said in a step's result when the emulator stopped during its debug read, so the step never reads as a plain success. */
 function lostSession(observation) {
   const recorded = observation.recordingSpan !== undefined;
@@ -310,15 +309,19 @@ export function registerEmulatorTools(server, context) {
     if (expect.scene === undefined && names.length === 0) return judged();
     if (replayed.debugMode !== "source") {
       const project = await selectedProject().catch(() => undefined);
-      return judged(project?.format === "c" ? C_GAME_EXPECT_UNREADABLE : SOURCE_EXPECT_UNREADABLE);
+      if (project?.format !== "c") return judged(SOURCE_EXPECT_UNREADABLE);
+      if (expect.scene !== undefined) return judged(C_GAME_EXPECT_UNREADABLE);
     }
     let state;
     try {
-      state = await emulator.inspectReplay({
-        includeScene: expect.scene !== undefined,
-        referenceLimit: 0,
-        ...(names.length ? { variableNames: names } : { variableIds: [] }),
-      });
+      state = await emulator.inspectReplay(
+        {
+          includeScene: expect.scene !== undefined,
+          referenceLimit: 0,
+          ...(names.length ? { variableNames: names } : { variableIds: [] }),
+        },
+        expect,
+      );
     } catch (error) {
       return judged(error instanceof Error ? error.message : String(error));
     }

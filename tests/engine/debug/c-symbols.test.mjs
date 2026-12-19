@@ -3,6 +3,9 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
+import { cChecks } from "../../../engine/src/debug/c-checks.js";
+import { compileStepWatch } from "../../../engine/src/debug/step-watch.js";
+import { playRoute } from "../../../engine/src/tool-domains/emulator-route.js";
 import { cSymbolLocation, noiVariables, readCSymbol } from "../../../engine/src/debug/c-symbols.js";
 import { checkInspection } from "../../../engine/src/emulator/emulator-validation.js";
 import { discoverProject } from "../../../engine/src/project/project.js";
@@ -209,4 +212,31 @@ test("a game whose project file is GBDK.JSON has its variables read by name", as
   const call = await engineServer(t, path.join(game.root, "GBDK.JSON"), game.toolchainRoot);
   const result = await call("emulator_inspect", { view: "memory", symbol: "frames", length: 2 });
   assert.equal(result.structuredContent.code, "EMULATOR_NOT_RUNNING");
+});
+
+test("typed C checks use fixed WRAM, preflight every route step and reject stale symbols", async (t) => {
+  const { project } = await built(t, { "game.noi": NOI + "DEF _edge 0xCFFF\n" });
+  await refusal(cChecks(project, "0".repeat(64)), "SYMBOLS_DO_NOT_MATCH");
+  const checks = await cChecks(project, ROM);
+  for (const name of ["stack_top", "edge:u16", "saved", "fast"])
+    assert.throws(() => checks.variable(name), { code: "SYMBOL_NOT_READABLE" });
+  for (const variables of [{ small: 256 }, { "small:i8": -129 }, { frames: 2, "frames:u16": 2 }, { "frames:int": 1 }])
+    assert.throws(() => checks.validate({ variables }), { code: "INVALID_INPUT" });
+  const service = {
+    inspect: async ({ offset, length }) => {
+      assert.equal(offset, 0xb1);
+      return { hex: "fffe".slice(0, length * 2) };
+    },
+  };
+  const names = ["frames", "frames:i8", "frames:u16", "frames:i16"];
+  const result = await checks.read(service, names);
+  assert.deepEqual(result.variables.map(item => item.value), [255, -1, 65279, -257]);
+  const watch = compileStepWatch({ until: [{ variable:"frames:u16", equals:65279 }], watch:{variableNames:["small:i8"]} }, checks);
+  assert.deepEqual(watch.plan.probes, [
+    { address:0xc0b1,length:2,signed:false }, { address:0xc0b3,length:1,signed:true },
+  ]);
+  const emulator = { stepSymbols:async()=>checks,service:{playStep:()=>assert.fail("advanced before preflight")} };
+  const inputs = [{ buttons:[],frames:3 }];
+  await refusal(playRoute(emulator,[{inputs},{inputs,until:{variable:"small",equals:333}}]),"INVALID_INPUT");
+  await refusal(playRoute(emulator,[{inputs},{inputs,expect:{variables:{unknown:1}}}]),"SYMBOL_NOT_FOUND");
 });

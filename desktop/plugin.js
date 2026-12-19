@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 3c0584804ea4067841f0534af6d7f04cb72b80b59d523dfe714553bd40f1db24
- * body: sha256 5af0f1e15f72aaecb622149fa07a774c67c3d369ab56850561b118ab20c968a6
+ * sources: sha256 c70c1e68d4bb3cd328272551170c2dd2bead3b00b0122dfb0a27ed460b38ede6
+ * body: sha256 827371b5c0752763f8d6b34c83279896170709976d7d02e9ee6fa0d4bf3ea6b1
  */
 var FS=Object.defineProperty;var s=(e,t)=>FS(e,"name",{value:t,configurable:!0});import{atom as ve,Button as j,Codicon as _,CopyButton as _l,Dialog as vt,DialogContent as wt,DialogFooter as $t,DialogHeader as gt,DialogTitle as bt,host as L,Input as Il,ListRow as Sh,MessageTextContent as Zi,
 PALETTE_AREA as Eh,randomUuid as kr,ROUTES_AREA as Ch,SandboxedFrame as Nh,ScrollArea as xM,SegmentedControl as Kh,SIDEBAR_NAV_AREA as Rh,Tip as Yt,ToolsetConfigPanel as Bh,useQuery as Ke,useQueryClient as Ue,
@@ -656,7 +656,7 @@ waitMs:b,checkTries:k});if(!P.ok)return{kind:"partial",error:P.error};P.reloaded
 d?d.expected:i);return y({result:"updated",restart:M,gateways:S,processes:A,at:Date.now(),...F}),{kind:"updated",restart:M}}s(Ma,"runUpdate");async function Ta({install:e,studio:t,root:n,busy:r=s(async()=>[],
 "busy"),confirmInstallIdle:o,loadedNow:i=s(()=>{},"loadedNow"),onWaiting:c,waitMs:l,checkTries:d}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whether a game is being bu\
 ilt (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let p=await Qb({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:c,waitMs:l,checkTries:d});return p.ok?p.reloaded?
-(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Re,process:p.process}:{kind:"failed",error:p.error}}s(Ta,"runReload");var Yp="0.28.2:3c0584804ea4067841f0534af6d7f04cb72b80b59d523dfe714553bd40f1db24";async function Jb(e,t,n){let r=pe(),o=await ys(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Re,process:p.process}:{kind:"failed",error:p.error}}s(Ta,"runReload");var Yp="0.28.2:c70c1e68d4bb3cd328272551170c2dd2bead3b00b0122dfb0a27ed460b38ede6";async function Jb(e,t,n){let r=pe(),o=await ys(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 Re?await ys({profile:Re},r):null;if(n&&e.profile!==Re&&!i)throw new Error("Studio unavailable.");let c=t.source||t.sha||t.expected,[l,d,u]=await Promise.all([vc(o),i&&vc(i),c&&Pa(o)]);if(r!==pe())throw new Error(
 "The Hermes profile changed.");let p=[[l,e.profile]];if(i&&p.push([d,Re]),c){if(!u)return{restartFor:"manager"};if(Wp(t,u)){let g=Yb(t,u);return g?{replacement:g}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),h={...t.processes};for(let[g,x]of p){let y=g?.plugin;if(!g?.
@@ -2407,9 +2407,10 @@ a model with its ☆ to keep it here.",starredNote:"from every provider"}),a(jv,
 Hv,{ctx:e,confirm:n?.pickConfirm??null,disabled:r,pending:n?.pickConfirm?null:n?.heldPick??null,waiting:!!(n?.busy&&n?.heldPick),onCancelConfirm:s(()=>Wx(t),"onCancelConfirm"),onConfirm:s(()=>{Ur(t,{confirmed:!0})},
 "onConfirm"),onEffort:s(i=>{Qc(t,{effort:i})},"onEffort"),onFast:s(i=>{Qc(t,{fast:i})},"onFast"),onPick:s((i,c)=>{Qc(t,{...i,fastOk:mo(c.provider,c.caps)})},"onPick"),options:o,value:n?.info??null})}s(
 $v,"ChatModelPicker");function fm({ctx:e,pick:t,onPick:n,options:r,up:o=!0,disabled:i=!1}){return a(Hv,{ctx:e,draft:!0,disabled:i,effortLocked:!ma(t,r),up:o,onEffort:s(c=>n({...t,effort:c}),"onEffort"),
-onFast:s(c=>n({...t,fast:c}),"onFast"),onPick:s(c=>n({...t,...c}),"onPick"),options:r,value:t})}s(fm,"DraftModelPicker");var mm={build_report:null,game_contribute:["Checking contributions","Checked contributions"],game_info:["Writing the game card","Wrote the game card"],game_publish:["Preparing to share","Prepared to s\
-hare"],plan_ask:null,plan_progress:null,plan_review:null,playtest:["Running the test plan","Ran the test plan"],present_game:["Handing you the game","Handed you the game"],project_script:null,studio_device_cli:[
-"Setting up the Chromatic tools","Set up the Chromatic tools"]};var Yv=s(e=>String(e?.name??"a").replace(/^hermretro:/,"").replace(/[-_]/g," "),"guideName"),hm=s((e,t,n="a file")=>r=>{let o=Ot(r?.path??r?.file_path)||n;return[`${e} ${o}`,`${t} ${o}`]},"fileWords"),
+onFast:s(c=>n({...t,fast:c}),"onFast"),onPick:s(c=>n({...t,...c}),"onPick"),options:r,value:t})}s(fm,"DraftModelPicker");var mm={build_report:null,component_add:null,component_inspect:null,component_list:null,component_remove:null,component_save:null,component_search:null,component_validate:null,game_contribute:["Checki\
+ng contributions","Checked contributions"],game_info:["Writing the game card","Wrote the game card"],game_publish:["Preparing to share","Prepared to share"],plan_ask:null,plan_progress:null,plan_review:null,
+playtest:["Running the test plan","Ran the test plan"],present_game:["Handing you the game","Handed you the game"],project_script:null,studio_device_cli:["Setting up the Chromatic tools","Set up the C\
+hromatic tools"]};var Yv=s(e=>String(e?.name??"a").replace(/^hermretro:/,"").replace(/[-_]/g," "),"guideName"),hm=s((e,t,n="a file")=>r=>{let o=Ot(r?.path??r?.file_path)||n;return[`${e} ${o}`,`${t} ${o}`]},"fileWords"),
 SK={music:"music",sound:"sound","music sound":"music and sound"},EK=s(e=>{let t=[...new Set((Array.isArray(e?.assets)?e.assets:[e]).map(o=>o?.kind))].sort(),n=t.filter(o=>o==="music"||o==="sound"),r=n.
 length===0?"art":n.length===t.length?SK[n.join(" ")]:"assets";return[`Adding ${r} to the game`,`Added ${r} to the game`]},"importWords"),CK={...mm,project_create:["Creating the project","Created the p\
 roject"],project_create_blank:["Creating the project","Created the project"],project_select:["Opening the project","Opened the project"],project_inspect:["Reading the project","Read the project"],project_inventory:[

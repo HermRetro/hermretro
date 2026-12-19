@@ -35,14 +35,16 @@ def skill_allowed(engine, args):
     if not target.is_relative_to(folder):
         return False
     page = (skill, target.name.casefold())
-    if page == ("pixel-art", "c-graphics.md"):
+    if page in {("pixel-art", "c-graphics.md"), ("rom-debugging", "c-checks.md")}:
         return engine in (engines.SCRATCH, engines.HERMRETRO)
     return engine == engines.MODRETRO or page not in engines.STUDIO_REFERENCES
 
 
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
-    if host.is_child(session_id) and name in ("write_file", "patch", "chromatic_project_script"):
+    if host.is_child(session_id) and (
+        name in ("write_file", "patch", "chromatic_project_script") or name.startswith("chromatic_component_")
+    ):
         return False
     if not engines.visible(engine, name):
         return False

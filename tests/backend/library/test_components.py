@@ -1,0 +1,211 @@
+"""The library shares copies only by explicit save, and never uses a receipt to overwrite work."""
+
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+from backend import runs
+from backend.hermes import host
+from backend.library import source_files
+from backend.library.gateway import component_tools
+from tests.support import isolated_home, make_c_game, make_library_game
+
+
+class Components(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.games = host.registry()
+        self.game = self.create("one")
+        self.source = self.game / "src"
+        self.local = self.home.data / "components"
+
+    def create(self, chat):
+        root = make_c_game(self.home.base, chat)
+        record = self.games.upsert(str(root), engine="hermretro")
+        self.games.bind(record["id"], chat, host.profile_identity())
+        return root
+
+    def call(self, action, chat="one", ok=True, **args):
+        result = json.loads(component_tools.handle(action, args, session_id=chat))
+        self.assertEqual(result.get("ok"), ok, result)
+        return result
+
+    def test_catalog_returns_short_summaries_then_one_batch_with_shared_dependencies(self):
+        result = self.call("search")
+        second = self.call("search", offset=result["next"])
+        for page in (result, second):
+            self.assertLess(len(json.dumps(page)), 850)
+        self.assertFalse(result["matches"].keys() & second["matches"].keys())
+        self.assertNotIn("next", second)
+        self.assertEqual(len(result["matches"]) + len(second["matches"]), 26)
+        self.assertEqual(set(self.call("search", query="collision")["matches"]), {"body", "impact"})
+        self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
+        before = (self.source / "main.c").read_bytes()
+        installed = self.call("add", names=["loop", "tune", "input", "sound"])
+        self.assertEqual(len(installed["added"]), 8)
+        self.assertEqual((self.source / "main.c").read_bytes(), before)
+        self.assertEqual(self.call("add", names=["loop"])["added"], [])
+        self.call("remove", name="input", ok=False)
+        self.call("remove", name="loop")
+        self.assertEqual(self.call("list")["installed"]["input"], "clean")
+
+    def test_gameplay_search_is_compact_and_each_piece_installs_independently(self):
+        queries = {
+            "terminal velocity": "motion",
+            "coyote": "jump_window",
+            "knockback": "impact",
+            "frame timing": "animation",
+            "direction": "facing",
+            "damage": "health",
+            "cooldown": "countdown",
+            "pause": "states",
+            "respawn": "checkpoint",
+            "camera follow": "camera",
+            "points": "score",
+            "streak": "combo",
+            "hud update": "hud_value",
+        }
+        for query, name in queries.items():
+            with self.subTest(name=name):
+                self.assertIn(name, self.call("search", query=query)["matches"])
+                info = self.call("inspect", name=name)
+                self.assertLess(len(json.dumps(info)), 330)
+                self.assertEqual(info["needs"], ["hud"] if name == "hud_value" else [])
+                installed = self.call("add", names=[name])
+                self.assertEqual(set(installed["use"]), {name, *info["needs"]})
+                self.assertEqual(installed["issues"], [])
+                self.call("remove", name=name)
+        self.assertEqual(self.call("list")["installed"], {"hud": "clean"})
+
+    def test_combining_and_customizing_motion_never_requires_the_example_loop(self):
+        names = ["motion", "facing", "animation", "jump_window", "impact"]
+        installed = self.call("add", names=names)
+        self.assertLess(len(json.dumps(installed)), 760)
+        self.assertEqual(set(installed["use"]), set(names))
+        (self.source / "motion.c").write_text("// custom steering")
+        self.call("save", name="drift", description="Custom steering", files=["src/motion.c", "src/motion.h"])
+        other = self.create("two")
+        self.call("add", chat="two", names=["drift", "camera"])
+        self.assertEqual((other / "src/motion.c").read_text(), "// custom steering")
+        self.assertFalse((other / "src/loop.c").exists())
+
+    def test_edits_survive_add_remove_and_missing_files_can_be_repaired(self):
+        preview = self.call("validate", names=["body", "save"])
+        self.assertIn("src/body.c", preview["files"])
+        self.assertEqual(len(preview["issues"]), 1)
+        self.assertEqual(self.call("list")["installed"], {})
+        self.assertFalse((self.source / "body.c").exists())
+        self.call("add", names=["body", "save"])
+        self.assertIn("saveKiB", self.call("validate")["issues"][0])
+        (self.source / "body.c").write_text("// custom")
+        (self.source / "body.h").unlink()
+        self.assertEqual(self.call("list")["installed"]["body"], {"src/body.c": "edited", "src/body.h": "missing"})
+        self.assertEqual(self.call("add", names=["body"])["added"], ["src/body.h"])
+        self.call("remove", name="body", ok=False)
+        self.assertEqual((self.source / "body.c").read_text(), "// custom")
+
+    def test_references_and_untracked_files_prevent_mutations(self):
+        (self.source / "tune.h").write_text("mine")
+        self.call("add", names=["body", "tune"], ok=False)
+        self.assertFalse((self.source / "sound.c").exists())
+        self.call("add", names=["input"])
+        for use in ('#include "input.h"', 'void player(void) { input_update(); }'):
+            (self.source / "main.c").write_text(use)
+            self.call("remove", name="input", ok=False)
+        self.assertTrue((self.source / "input.c").exists())
+
+    def test_local_snapshot_survives_edits_and_can_be_reused_by_another_game(self):
+        other = self.create("two")
+        self.call("add", names=["input"])
+        path = self.source / "input.c"
+        path.write_text("// faster")
+        args = dict(name="fast", files=["src/input.c", "src/input.h"], description="Quick input")
+        self.call("save", **args)
+        path.write_text("// different")
+        self.call("save", **args, ok=False)
+        self.assertEqual(self.call("inspect", name="fast")["source"], "local")
+        self.assertIn("fast", self.call("search", chat="two", query="quick")["matches"])
+        self.call("add", chat="two", names=["fast"])
+        self.assertEqual((other / "src/input.c").read_text(), "// faster")
+        self.assertNotIn("fast", self.call("list")["installed"])
+        self.assertFalse((other / "components").exists())
+        self.call("add", chat="two", names=["input"], ok=False)
+        self.call("remove", chat="two", name="fast")
+        self.assertTrue((self.local / "fast.json").is_file())
+
+    def test_local_dependencies_and_benchmark_separation(self):
+        (self.source / "jump.c").write_text('#include "input.h"')
+        args = dict(name="jump", files=["src/jump.c"], description="Jump", dependencies=["input"])
+        self.call("save", **args)
+        other = self.create("two")
+        self.call("add", chat="two", names=["jump"])
+        self.assertTrue((other / "src/input.c").is_file())
+        with (
+            patch.object(runs, "destination", return_value=str(self.game)),
+            patch.object(runs, "made_in", return_value="hermretro"),
+        ):
+            self.assertNotIn("jump", self.call("search", query="jump")["matches"])
+            self.call("inspect", name="jump", ok=False)
+            self.call("save", **args, ok=False)
+            self.call("add", names=["jump"], ok=False)
+
+    def test_confined_paths_and_untrusted_receipts(self):
+        outsider = self.home.base / "hidden.c"
+        outsider.write_text("hidden")
+        (self.source / "link.c").symlink_to(outsider)
+        os.link(outsider, self.source / "alias.c")
+        for path in ("src/../hidden.c", "src/link.c", "src/alias.c", "src/main.c", str(outsider)):
+            self.call("save", name="escape", description="bad", files=[path], ok=False)
+        self.call("inspect", name="../other", ok=False)
+        self.call("add", names=["body"])
+        receipt = self.game / ".hermretro/components.json"
+        records = json.loads(receipt.read_text())
+        records["body"]["files"]["../hidden.c"] = "a" * 64
+        receipt.write_text(json.dumps(records))
+        self.call("remove", name="body", ok=False)
+        self.assertEqual(outsider.read_text(), "hidden")
+
+    def test_other_engines_child_and_unbound_cannot_read_or_add(self):
+        make_library_game(self.home, "Scratch", c=True, chat="scratch")
+        host.on_subagent_start(parent_session_id="one", child_session_id="component-child")
+        for chat in ("scratch", "component-child", "unbound"):
+            self.call("search", chat=chat, ok=False)
+            self.call("add", chat=chat, names=["input"], ok=False)
+
+    def test_refused_mutations_and_linked_storage_never_publish(self):
+        self.call("add", names=["input"])
+        with patch.object(component_tools.plan_stages, "refusal", return_value="waiting"):
+            self.call("add", names=["body"], ok=False)
+            self.call("remove", name="input", ok=False)
+            self.call("save", name="copy", files=["src/input.h"], description="header", ok=False)
+        self.assertFalse((self.source / "body.c").exists())
+        self.assertTrue((self.source / "input.h").exists())
+        self.local.parent.mkdir(exist_ok=True, parents=True)
+        self.local.symlink_to(self.source, target_is_directory=True)
+        self.call("save", name="copy", files=["src/input.h"], description="header", ok=False)
+        self.assertFalse((self.source / "copy.json").exists())
+
+    def test_broken_or_cyclic_local_records_cannot_hide_or_change_shipped_code(self):
+        self.local.mkdir(exist_ok=True, parents=True)
+        (self.local / "bad.json").write_text("{")
+        self.assertIn("body", self.call("search")["matches"])
+        for first, second in (("a", "b"), ("b", "a")):
+            (self.local / f"{first}.json").write_text(
+                json.dumps({"description": "example", "files": {f"src/{first}.c": "example"}, "dependencies": [second]})
+            )
+        self.call("add", names=["input", "a"], ok=False)
+        self.assertEqual(self.call("list")["installed"], {})
+
+    def test_interrupted_install_rolls_back_its_copies(self):
+        write = source_files.write
+
+        def interrupted(path, *args):
+            if path.name == "input.h":
+                raise OSError("disk full")
+            return write(path, *args)
+
+        with patch.object(source_files, "write", interrupted):
+            self.call("add", names=["input"], ok=False)
+        self.assertFalse((self.source / "input.c").exists())
+        self.assertEqual(self.call("list")["installed"], {})

@@ -4,8 +4,7 @@ Each piece is in this skill's `templates/pieces/`: a `.c` to copy into the game'
 says how to call it. They share no hidden state and need no framework: take one, several or none, and change them
 as the game needs. hermretro's tests build each one with GBDK 4.5.0 and play it.
 
-Read one with `skill_view("hermretro:c-game-development", file_path="templates/pieces/sprites.h")` and write what
-it shows into the game's `src/` with `write_file`.
+Copy only the pieces you want with [component tools](components.md). Read a copied header for its API.
 
 ## The frame loop and states
 
@@ -84,6 +83,36 @@ with the game's own ([sound](sound.md)).
 
 `random.c`, `random.h`: `random_tick()` every frame of a waiting screen, `random_seed()` when the player presses,
 then `rand()`, `randw()` or `random_below(n)`.
+
+## Steering and contact
+
+- `motion.c`, `motion.h` — steer one axis with `motion_steer`. Zero drag preserves momentum.
+  Apply `motion_gravity` independently on another axis. Choose units and speed limits for your movement code.
+- `jump_window.c`, `jump_window.h` — `jump_take` consumes one fresh or buffered press on contact or during
+  ledge grace. Set either extra window to zero to disable it. Choose the impulse yourself.
+- `impact.c`, `impact.h` — pass the incoming speed of a blocked axis to `impact_bounce` before discarding it.
+  Apply `impact_push` on either axis for bounded knockback.
+
+## Animation and orientation
+
+- `animation.c`, `animation.h` — choose a clip from your own state. Each `animation_tick` returns an image
+  index. Changing clips starts immediately. Check `done` to leave a one-shot or hold its final frame.
+- `facing.c`, `facing.h` — `facing_turn` picks a directional clip index. For mirrored art use
+  `facing_flip` to select the regular or flipped draw call. Either works without the animation piece.
+
+## Gameplay and feedback
+
+- `health.c`, `health.h` — tick before hits. Use HP lost to trigger your own response.
+- `countdown.c`, `countdown.h` — arm a counter by assigning its duration. Reload with zero for a one-shot.
+- `score.c`, `score.h` — add points with a multiplier of 1 or your own multiplier.
+- `combo.c`, `combo.h` — tick before awards. Feed the returned streak multiplier to any scoring rule.
+- `hud_value.c`, `hud_value.h` — after `hud_init`, cache each number separately. Invalidate on layout changes.
+- `camera.c`, `camera.h` — follow a target per axis with a dead zone and speed limit.
+  Pass the resulting coordinates to `scroll_to` or subtract them from world coordinates when drawing.
+- `states.c`, `states.h` — choose state IDs. While paused skip updates that should freeze.
+  On restart reset the state and decide which game data carries over.
+- `checkpoint.c`, `checkpoint.h` — keep a RAM copy of just the fields to restore. Reuse the same data type
+  on both calls. For progress across power cycles see [saves](banks-and-saves.md#saves).
 
 ## The sample game
 

@@ -18,6 +18,7 @@ For an approved new game use `chromatic_project_create {"name":"Lantern Moth","t
 - For edits read the relevant source and patch it directly. Skip GB Studio scene and actor tools.
 - Write C and headers in `src/`, data under `assets/`, helpers in `scratch/`. Run Python helpers with `chromatic_project_script`. Use absolute paths from
   `projectRoot`. Leave generated files alone.
+- Optional [components](references/components.md) are editable copies. Try `chromatic_component_add {"names":["input","body","sprites"]}` or `chromatic_component_search {}`. Write your own when useful and save reusable code locally with `chromatic_component_save`.
 - Start with [the playable loop and reusable pieces](references/starting.md), [sample game](references/pieces.md)
   or [frame timing, input and collision](references/game-loop.md).
 - For [art](references/art.md) use hermretro:pixel-art and `chromatic_graphics_to_c`.
