@@ -47,6 +47,6 @@ hermretro's own tests. Every header says how to use it.
 | Randomness | `random.c`, `random.h` | numbers seeded from when the player pressed |
 
 
-Read a piece with `skill_view("hermretro:c-game-development", file_path="templates/pieces/body.c")`.
-Write the source and matching header into the game's `src/`. For the complete Glimmer Hedge example see
+Use [component tools](components.md) to copy files directly, then adapt them to the game.
+For the complete Glimmer Hedge example see
 [the sample game](pieces.md#the-sample-game). Copy only into a new project.

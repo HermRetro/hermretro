@@ -261,7 +261,11 @@ class ToolGuideTest(unittest.TestCase):
         """Each tool's cards: the page each is on and its body, up to the next heading."""
         found: dict[str, list[tuple[str, str]]] = {}
         studio = sorted((self.GUIDE / "references" / "tools").glob("*.md"))
-        for page in [*studio, SKILLS / "pixel-art/references/c-graphics.md"]:
+        for page in [
+            *studio,
+            SKILLS / "pixel-art/references/c-graphics.md",
+            SKILLS / "c-game-development/references/components.md",
+        ]:
             for name, body in re.findall(r"^## `(chromatic_\w+)`$\n(.*?)(?=^#|\Z)", page.read_text(), re.M | re.S):
                 found.setdefault(name, []).append((page.name, body))
         return found
@@ -331,6 +335,10 @@ class ToolGuideTest(unittest.TestCase):
         for skill in ("from-scratch", "c-game-development"):
             self.assertIn("](../pixel-art/references/c-graphics.md)", (SKILLS / skill / "SKILL.md").read_text())
         listed.append(("chromatic_graphics_to_c", "c-graphics.md"))
+        self.assertIn("](references/components.md)", (SKILLS / "c-game-development/SKILL.md").read_text())
+        listed.extend(
+            (name, "components.md") for name in self.permanent_tools() if name.startswith("chromatic_component_")
+        )
         pages = {name: {page for page, _ in found} for name, found in self.cards().items()}
         self.assertEqual(
             sorted(self.permanent_tools() - {name for name, _ in listed}), [], "a tool missing from the map"
