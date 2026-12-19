@@ -9,6 +9,10 @@ function keyFor(ctx, id) {
   return 'buildQueue:' + JSON.stringify([studioConnection(), ctx.workspace, id])
 }
 
+export function pendingIds(pending) {
+  return Array.isArray(pending) ? pending.map(row => row?.input_id).filter(Boolean) : []
+}
+
 export function restoreQueue(ctx, id) {
   const key = keyFor(ctx, id)
   if (BUILD_CHATS.get()[id]?.outbox?.key === key) return
@@ -40,6 +44,13 @@ export function queueReply(ctx, id, text, attachments, accepted) {
 // A normal submit already has its optimistic user bubble. A steer waits in its row for the receipt.
 export const queuedReplies = chat => (chat?.outbox?.rows ?? []).filter(row => row !== chat.delivering || row.uncertain)
 
+// Continue and the automatic sender both stop at the first reply requiring a manual retry.
+export function automaticReplies(chat) {
+  const rows = (chat?.outbox?.rows ?? []).filter(row => !row.uncertain)
+  const paused = rows.findIndex(row => row.retry)
+  return paused < 0 ? rows : rows.slice(0, paused)
+}
+
 // Block the head before releasing a failed model choice. A later reply must not run on the
 // previous provider either. Keep the pause in memory even if storage is unavailable.
 export function pauseQueue(id) {
@@ -57,13 +68,13 @@ export function dismissUnconfirmed(id, item) {
 }
 
 // The queue owns retry. Roll back only this optimistic send, never a reopened or newer turn.
-export function failedDelivery(id, item, message) {
+export function failedDelivery(id, item, before, message) {
   const chat = BUILD_CHATS.get()[id]
   if (chat?.delivering !== item) return
   host.notify({ kind: 'error', message })
-  patchChat(id, state => {
-    const items = state.items.filter(entry => entry.submission !== item.submission)
-    if (state.items.at(-1)?.submission !== item.submission || state.reply) return { ...state, items }
-    return { ...state, items, busy: false, activity: null, turnStartedAt: null }
-  })
+  // A start can precede the receipt, even before any text arrives. Keep checking the live
+  // turn for requests and confirmation. A replay already replaced the optimistic history.
+  if (chat.openId !== before.openId || chat.starts !== before.starts || chat.reply ||
+      chat.items.at(-1)?.submission !== item.submission) return
+  patchChat(id, state => ({ ...state, items: state.items.slice(0, -1), busy: false, activity: null, turnStartedAt: null }))
 }

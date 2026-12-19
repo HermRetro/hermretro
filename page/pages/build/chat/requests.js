@@ -1,4 +1,5 @@
 import { applyBuildPick } from './model-pick.js'
+import { pendingIds } from './queue.js'
 import { endTurn, sealText } from './reducer.js'
 import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 
@@ -58,6 +59,9 @@ async function checkOpenRequests(stored, checks) {
     )
 
     patchChat(stored, current => {
+      if (current.openId !== chat.openId || current.starts !== chat.starts) return current
+      const admissions = pendingIds(snapshot?.pending ?? snapshot?.info?.pending_submissions)
+      if (admissions.length) current = { ...current, admissions }
       const merged = mergeOpenRequests(current.unreachable ? { ...current, unreachable: 0 } : current, open)
 
       // The gateway says the turn is over (its end was missed, e.g. across a reconnect): stop waiting.

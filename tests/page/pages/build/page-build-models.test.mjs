@@ -126,16 +126,26 @@ await runScenarios([
       await key('keydown', 'Escape')
       await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'add a third boss')
       await click('Send', conversation.node.querySelector('.cs-b-comp'))
-      await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Third turn.' } }))
+      await typeInto(conversation.node.querySelector('textarea[aria-label="Message Hermes"]'), 'then a fourth')
+      await click('Send', conversation.node.querySelector('.cs-b-comp'))
+      const pending = [{ admission_id: 'third', status: 'unknown' }]
+      scenario.byMethod['session.resume'] = () => ({ session_id: 'rt-of-st-old', running: false, pending })
+      scenario.byMethod['prompt.resolve_unknown'] = () => ({ status: 'terminal' })
+      await act(async () => emit({ type: 'session.info', session_id: 'rt-of-st-old', payload: { running: false, pending } }))
       await settle()
-      check('a failed held model change pauses delivery instead of using the previous settings', () => {
+      const card = conversation.node.querySelector('.cs-b-card.warn')
+      check('a failed held change pauses the whole queue behind a lost turn', () => {
         assert.deepEqual(queuedSubmits, [])
-        assert.match(conversation.node.querySelector('.cs-b-user.queued').textContent, /Try again/)
+        assert.match(card.textContent, /pick up where it stopped/)
       })
-      await click('Try again', conversation.node.querySelector('.cs-b-user.queued'))
+      await click('Continue', card)
       await settle()
-      assert.deepEqual(queuedSubmits, ['add a third boss'])
+      assert.equal(queuedSubmits.length, 1)
+      assert.match(queuedSubmits[0], /Continue where you left off/)
       await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Done.' } }))
+      await settle()
+      const firstReply = () => conversation.node.querySelector('.cs-b-user.queued')
+      assert.match(firstReply().textContent, /Try again/)
       // A model that asks before it is used (cost).
       let asked = 0
       scenario.byMethod['config.set'] = params => {
@@ -148,6 +158,7 @@ await runScenarios([
       await act(async () => { pop().querySelectorAll('.cs-b-mp-row')[0].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
       await settle()
       check('a model that asks first shows its question in the panel, and the switch waits', () => {
+        assert.doesNotMatch(firstReply().textContent, /Try again/)
         assert.equal(asked, 1); assert.match(pop().querySelector('.cs-b-mp-confirm').textContent, /Opus costs 5× more\./)
         assert.match(chip().textContent, /GPT-6\.1 Sol/)
       })
@@ -157,6 +168,13 @@ await runScenarios([
         assert.deepEqual(scenario.sets.at(-1), { session_id: 'rt-of-st-old', key: 'model', value: 'claude-opus-5-5[1m] --provider claude-sub --session', confirm_expensive_model: true })
         assert.match(chip().textContent, /Claude Opus 5\.5/)
       })
+      await click('Try again', firstReply())
+      await settle()
+      assert.deepEqual(queuedSubmits.slice(1), ['add a third boss'])
+      await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Done.' } }))
+      await settle()
+      assert.deepEqual(queuedSubmits.slice(1), ['add a third boss', 'then a fourth'])
+      await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-old', payload: { text: 'Done.' } }))
       // A named custom endpoint: the session names it custom:<name>, its row in the list by the name alone. Another
       // endpoint whose display name gives it the same alias, listed first, is not it.
       await act(async () => { emit({ type: 'session.info', session_id: 'rt-of-st-old', payload: { model: 'script', provider: 'custom:sandbox' } }) })

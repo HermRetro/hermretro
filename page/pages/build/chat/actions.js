@@ -8,15 +8,14 @@ import { newChatChoice, settleBuildPick } from './model-pick.js'
 import { refreshHelpers } from './helper-actions.js'
 import { historyItems } from './history.js'
 import { answered, answersSoon, historyAnswers } from './history-answers.js'
-import { failedDelivery } from './queue.js'
+import { automaticReplies, failedDelivery, pendingIds } from './queue.js'
 import { closeThought, endTurn, lostTurns, queuedTurns } from './reducer.js'
 import { APPROVAL_LABELS, schedulePromptCheck } from './requests.js'
 import { withInfo } from './steps.js'
-import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, nextReply, patchChat, retainChatRoute } from './store.js'
+import { BUILD_CHATS, buildChatIdle, buildRuntime, chatRequest, detachedChat, newId, patchChat, retainChatRoute } from './store.js'
 
 export async function openBuildChat(stored, game) {
   const known = BUILD_CHATS.get()[stored]
-
   if (known?.runtime || known?.opening) return
 
   game ??= known?.game
@@ -61,6 +60,7 @@ export async function openBuildChat(stored, game) {
       items: chat.failedTurn ? [...items, ...chat.failedTurn] : items,
       reply: null,
       queued: queuedTurns(pending, at),
+      admissions: pendingIds(pending),
       lost: lostTurns(pending),
       lostFailure: null,
       missing: false,
@@ -108,7 +108,7 @@ export async function reopenBuildChat(stored) {
     if (owner === stored) buildRuntime.delete(runtime)
   }
 
-  patchChat(stored, chat => ({ ...detachedChat(chat), outbox: chat.outbox }))
+  patchChat(stored, chat => ({ ...detachedChat(chat), outbox: chat.outbox, delivering: chat.delivering }))
   await openBuildChat(stored)
 }
 
@@ -200,7 +200,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   onAccepted?.()
 
   function failed(message) {
-    if (queuedReply) return failedDelivery(stored, queuedReply, message)
+    if (queuedReply) return failedDelivery(stored, queuedReply, chat, message)
     // The player retains editable feedback and records results only after a successful send.
     const error = { kind: 'error', text: message }
     if (!retryInPlayer) error.resend = { text, shown, attachments }
@@ -319,9 +319,10 @@ export async function resumeBuildChat(stored) {
 
     const waiting = Array.isArray(pending) && pending.some(row => row?.status === 'queued')
 
+    const automatic = automaticReplies(BUILD_CHATS.get()[stored])
     patchChat(stored, current => ({ ...current, lost: [], resuming: false }))
 
-    if (!waiting && !nextReply(chat)) {
+    if (!waiting && !automatic.length) {
       await sendBuildChat(stored, 'Your last turn was cut off when Hermes restarted. Continue where you left off.', 'Continue')
     }
   } catch (error) {

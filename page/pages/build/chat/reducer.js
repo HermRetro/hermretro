@@ -188,10 +188,10 @@ export function reduceChat(chat, event) {
 
         chat = { ...sealText(chat), items: [...sealText(chat).items, message], queued: rest }
       }
-
       return {
         ...sealText(chat),
         busy: true,
+        starts: (chat.starts ?? 0) + 1,
         turn: payload.turn_id ?? null,
         turnText: 0,
         segments: {},

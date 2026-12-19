@@ -15,7 +15,7 @@ import {
 import { resumeBuildChat } from '#pages/build/chat/actions.js'
 import { BUILD_HELPER_PANEL } from '#pages/build/chat/store.js'
 import { waitingMessages } from '#pages/build/chat/reducer.js'
-import { queuedReplies } from '#pages/build/chat/queue.js'
+import { automaticReplies, queuedReplies } from '#pages/build/chat/queue.js'
 import { QueuedReply } from './queued-reply.jsx'
 import { useUpdating } from '#areas/update/index.js'
 import { InlinePlayer } from '#pages/build/player/inline-player.js'
@@ -350,7 +350,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, playerOpen,
 /** A conversation paused because Hermes restarted in the middle of a turn: nothing runs until the user
  *  says to go on. */
 function LostTurnCard({ chat, stored }) {
-  const waiting = waitingMessages(chat).length + queuedReplies(chat).filter(row => !row.uncertain && !row.retry).length
+  const waiting = waitingMessages(chat).length + automaticReplies(chat).length
   const updating = useUpdating()
 
   return jsxs('div', {

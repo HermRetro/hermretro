@@ -3,7 +3,7 @@ import { frogPost, resumeConversation } from '../../../frog-post-fixture.mjs'
 import { runScenario } from '../../../harness.mjs'
 
 await runScenario(async ({ act, answered, buildScenario, check, click, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
-  holdTimers()
+  const clock = holdTimers()
   const frog = frogPost()
   buildScenario({ selected: frog.id })
   scenario.games = answered({ games: [{ ...frog, session: { storedId: 'st-queue' } }], device: { hardwareEnabled: false, skipped: true } })
@@ -164,5 +164,46 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   await event('message.complete')
   await settle()
   assert.equal(submitted.at(-1).text, 'After the frog')
+  let rejectSubmit
+  scenario.byMethod['prompt.submit'] = params => {
+    submitted.push(params)
+    return new Promise((resolve, reject) => { finish = resolve; rejectSubmit = reject })
+  }
+  await send('Turn in progress')
+  await send('After reconnect')
+  await send('Last reply')
+  await event('message.complete')
+  await event('message.start', { turn_id: 'early' })
+  await act(async () => rejectSubmit(new Error('Lost acknowledgement')))
+  await settle()
+  check('a start before a lost receipt keeps the prompt and the running turn', () => {
+    assert.ok(view.node.querySelector('.cs-b-comp button[aria-label="Stop"]'))
+    assert.equal(users().at(-1), 'Turn in progress')
+  })
+  pending = [{ status: 'streaming', input_id: submitted.at(-1).submission_id }]
+  await clock.fire()
+  await settle()
+  check('an open-request snapshot confirms the same submission without a retry', () => {
+    assert.deepEqual(queued(), ['After reconnect', 'Last reply'])
+    assert.equal(users().at(-1), 'Turn in progress')
+  })
+  pending = []
+  await event('message.complete')
+  await settle()
+  assert.equal(submitted.at(-1).text, 'After reconnect')
+  await event('session.replay_gap')
+  await settle(60)
+  await act(async () => finish({ status: 'streaming' }))
+  await settle()
+  check('a late receipt after reattaching removes only its reply and preserves the recovered transcript', () => {
+    assert.deepEqual(queued(), ['Last reply'])
+    assert.deepEqual(users(), ['Build the game'])
+    assert.equal(saved().length, 1)
+  })
+  scenario.byMethod['prompt.submit'] = normal
+  await event('message.complete')
+  await settle()
+  assert.deepEqual(submitted.slice(-3).map(call => call.text), ['Turn in progress', 'After reconnect', 'Last reply'])
+  assert.equal(saved(), null)
   await view.close()
 })

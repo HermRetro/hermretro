@@ -3,7 +3,7 @@ import { studioConnection, studioTarget } from '#core/routing.js'
 import { isUpdating, UPDATE_LOCK } from '#areas/update/index.js'
 import { sendBuildChat } from './actions.js'
 import { messageWithAttachments } from './attachments.js'
-import { queueReply, restoreQueue, saveQueue } from './queue.js'
+import { automaticReplies, queueReply, restoreQueue, saveQueue } from './queue.js'
 import { BUILD_CHATS, chatRequest, nextReply, patchChat } from './store.js'
 
 export function useReplyQueue(ctx, id, runtime) {
@@ -28,8 +28,9 @@ function ready(chat) {
 
 export function canSendNow(chat, item) {
   if (!chat?.outbox?.rows.includes(item) || chat.lost?.length) return false
-  if (item.retry) return !chat.busy && !chat.queued?.length && nextReply(chat) === item
-  return chat.busy || item.uncertain
+  if (chat.busy) return !item.retry
+  if (chat.heldPick || chat.queued?.length) return false
+  return item.uncertain || (item.retry && nextReply(chat) === item)
 }
 
 export async function sendQueued(id, item) {
@@ -58,6 +59,7 @@ export async function sendQueued(id, item) {
   if (current?.delivering !== marked) return
   const waiting = current.outbox.rows
   if (reply?.status === 'queued') {
+    if (current.openId !== chat.openId) return finishDelivery(id, marked, current.items)
     const user = { ...item, kind: 'user', followup: true, at: Date.now() }
     // The turn can finish while the acknowledgement is on the wire.
     const end = current.items.findIndex((entry, index) => index >= position && entry.kind === 'end')
@@ -106,9 +108,16 @@ export function watchQueue() {
   const drain = () => {
     for (const id of Object.keys(BUILD_CHATS.get())) {
       const chat = BUILD_CHATS.get()[id]
-      const item = nextReply(chat)
-      if (!item || item.retry || chat.busy || chat.queued?.length || chat.heldPick || !ready(chat)) continue
-      void deliver(id, item)
+      if (!chat.outbox?.rows.length || !ready(chat)) continue
+      const head = nextReply(chat)
+      // Resume and open-request snapshots can confirm a submit whose receipt was lost.
+      if (head?.retry && chat.admissions?.includes(head.submission)) {
+        finishDelivery(id, head, chat.items)
+        continue
+      }
+      if (chat.busy || chat.queued?.length || chat.heldPick) continue
+      const [item] = automaticReplies(chat)
+      if (item) void deliver(id, item)
     }
   }
   const chats = BUILD_CHATS.listen(drain)
