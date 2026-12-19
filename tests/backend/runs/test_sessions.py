@@ -369,7 +369,9 @@ class TheTools(SessionCase):
             {key: event[key] for key in ("id", "tool", "status", "seconds")},
             {"id": "call-1", "tool": "chromatic_rom_build", "status": "error", "seconds": 1.5},
         )
-        self.assertEqual(set(event), {"at", "id", "tool", "status", "seconds"})
+        self.assertEqual(set(event), {"at", "id", "tool", "status", "seconds", "facts"})
+        self.assertNotIn("never kept", json.dumps(event))
+        self.assertEqual(event["facts"]["build"], "failed")
 
     def test_a_plugin_tools_project_is_the_runs_game_and_only_that(self):
         kwargs = {"conversation_id": "bench-chat", "session_id": "bench-chat"}

@@ -125,6 +125,7 @@ def unique(db: sqlite3.Connection, sessions: tuple[str, ...], role: str, columns
     full = "COALESCE(content, '') LIKE '[%', LENGTH(COALESCE(tool_calls, '')) DESC, id"
     return db.execute(
         f"SELECT {columns} FROM (SELECT *, MIN(id) OVER (PARTITION BY {key}) AS slot,"
+        f" FIRST_VALUE(timestamp) OVER (PARTITION BY {key} ORDER BY id) AS first_at,"
         f" FIRST_VALUE(session_id) OVER (PARTITION BY {key} ORDER BY id) AS origin,"
         f" ROW_NUMBER() OVER (PARTITION BY {key} ORDER BY {full}) AS copy"
         f" FROM messages WHERE session_id IN ({', '.join('?' * len(sessions))}) AND role = ? AND {where})"

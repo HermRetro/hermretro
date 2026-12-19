@@ -52,7 +52,7 @@ function Clamped({ code: { text, json }, bad, more, held }) {
 
 const Pair = ({ label, children }) => jsxs('div', { className: 'cs-bm-io-pair', children: [jsx('span', { children: label }), children] })
 
-export const Exchange = memo(({ name, args, result, size, load, held, state, startedAt, took }) => {
+export const Exchange = memo(({ name, args, result, size, load, held, state, startedAt, took, tokens }) => {
   const [whole, setWhole] = useState(null)
   const shown = whole ?? { args, returned: result }
   const sent = sentCode(name, shown.args)
@@ -78,7 +78,8 @@ export const Exchange = memo(({ name, args, result, size, load, held, state, sta
           state === 'running'
             ? jsxs('span', { children: ['running ', jsx(Elapsed, { since: startedAt })] })
             : typeof took === 'number' ? jsx('span', { children: `took ${stepSeconds(took)}` }) : null,
-          returned ? jsx('span', { children: `returned ${compact(size ?? result.length)} characters` }) : null
+          returned ? jsx('span', { children: `returned ${compact(size ?? result.length)} characters` }) : null,
+          typeof tokens === 'number' ? jsx('span', { children: `≈${compact(tokens)} text tokens` }) : null
         ]
       }),
       jsx(Pair, {

@@ -6,6 +6,7 @@ import { PlayButton } from '#pages/benchmark/play-view.js'
 import { batchDate, batchTitle, compact, count, duration, MADE_IN, usd } from '#pages/benchmark/numbers.js'
 import { RunCart, RunName, RunState } from '#pages/benchmark/run-cart.js'
 import { Stars } from '#pages/benchmark/stars.js'
+import { List, Measurements } from './measurements.js'
 import { LiveChat } from './live-chat.js'
 import { useStoredChat } from './stored-chat.js'
 import { Timeline, useTimeline } from './timeline.js'
@@ -26,16 +27,6 @@ const byUse = counts =>
     .map(([name, used]) => [name.replace(/^chromatic_/, ''), count(used)])
 
 const Fact = ({ label, value, bad = false }) => jsxs('div', { className: bad ? 'bad' : '', children: [jsx('b', { children: value }), jsx('small', { children: label })] })
-
-function List({ label, rows }) {
-  return jsxs('table', {
-    className: 'cs-bm-list',
-    children: [
-      jsx('caption', { children: label }),
-      jsx('tbody', { children: rows.map(([name, value]) => jsxs('tr', { children: [jsx('th', { scope: 'row', title: name, children: name }), jsx('td', { children: value })] }, name)) })
-    ]
-  })
-}
 
 function Facts({ numbers, seconds }) {
   return jsxs('div', {
@@ -110,6 +101,7 @@ export function RunView({ target, store, batch, run, label, catalog, marks, onBa
             className: 'cs-bm-side',
             children: [
               numbers ? jsx(List, { label: 'Tokens', rows: TOKENS.map(([name, key]) => [name, compact(numbers.tokens?.[key])]) }) : null,
+              jsx(Measurements, { data: timeline?.metrics }),
               tools.length ? jsx(List, { label: 'Tools', rows: tools }) : null,
               mistakes.length ? jsx(List, { label: 'Mistakes', rows: mistakes }) : null
             ]

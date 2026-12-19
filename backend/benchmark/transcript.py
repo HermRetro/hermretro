@@ -195,20 +195,19 @@ def _shown(message: dict, calls: list[tuple[str, dict]], answered: str | None, c
     return shown
 
 
-def _seconds(batch: str, folder: str, walked: list) -> dict:
+def _exchanges(batch: str, folder: str, walked: list) -> dict:
     made: dict[str, list[str]] = {}
     for _message, calls, _answered in walked:
         for name, call in calls:
             made.setdefault(str(call.get("id")), []).append(name)
     timed: dict[str, list] = {}
     for event in batches.events(batch, folder):
-        timed.setdefault(str(event.get("id")), []).append(event.get("seconds"))
+        timed.setdefault(str(event.get("id")), []).append(event)
     return {
-        name: took
+        name: event
         for call_id, names in made.items()
         if len(timed.get(call_id, ())) == len(names)
-        for name, took in zip(names, timed[call_id], strict=True)
-        if isinstance(took, int | float)
+        for name, event in zip(names, timed[call_id], strict=True)
     }
 
 
@@ -252,13 +251,22 @@ def read(batch: str, folder: str, start=0) -> dict:
         names.update([name for name, _call in calls] + ([answered] if answered else []))
         used += size
     end = start + len(messages)
-    seconds = {name: took for name, took in _seconds(batch, folder, walked).items() if name in names}
+    seconds, tokens = {}, {}
+    for name, event in _exchanges(batch, folder, walked).items():
+        if name not in names:
+            continue
+        if isinstance(took := event.get("seconds"), int | float):
+            seconds[name] = took
+        facts = event.get("facts")
+        if isinstance(facts, dict) and type(size := facts.get("tokens")) is int and 0 <= size <= 1_000_000_000:
+            tokens[name] = size
     return {
         "transcript": {
             "partial": stored["partial"],
             "messages": messages,
             "cut": cut,
             "seconds": seconds,
+            **({"replyTokens": tokens} if tokens else {}),
             "next": end if end < len(walked) else None,
         }
     }

@@ -1,0 +1,123 @@
+"""Benchmarks observe real tool shapes without asking an agent to report milestones."""
+
+import json
+import unittest
+
+from backend.benchmark.metrics import summarize
+from backend.benchmark.observations import observe
+
+ROM = "a" * 64
+OTHER = "b" * 64
+
+
+def test_result(rom=ROM, result="passed", notes=None):
+    return {"ok": True, "rom": {"sha256": rom}, "checks": [{"id": "T1", "result": result, "notes": notes or []}]}
+
+
+class Measurements(unittest.TestCase):
+    def setUp(self):
+        self.events = []
+
+    def call(self, tool, reply, args=None, seconds=1.25):
+        self.events.append(
+            {
+                "at": 100 + len(self.events) * 2,
+                "tool": tool,
+                "seconds": seconds,
+                "facts": observe(tool, args or {}, reply),
+            }
+        )
+
+    def build(self, rom=ROM, **extra):
+        self.call("chromatic_rom_build", {"structuredContent": {"success": bool(rom), "rom": {"sha256": rom}}, **extra})
+
+    def data(self):
+        return summarize(self.events, 99)
+
+    def test_milestones_require_positive_evidence_on_the_current_build(self):
+        self.build(None)
+        self.build(playtest=test_result(OTHER))
+        self.call("chromatic_playtest", test_result(notes=["Not kept: rebound"]))
+        self.call("chromatic_playtest", test_result(result="sampled"))
+        self.call("chromatic_playtest", {"ok": True, "checks": []})
+        self.call("chromatic_present_game", {"ok": True, "recorded": True}, {"unfinished": "show this preview"})
+        self.assertEqual(self.data()["first"], {"build": 3, "playable": None, "review": None})
+        self.build(OTHER, playtest=test_result(OTHER))
+        self.call("chromatic_present_game", {"ok": True, "recorded": True})
+        self.build()
+        self.assertEqual(self.data()["first"], {"build": 3, "playable": 13, "review": 15})
+
+    def test_recovery_unions_overlapping_failures_and_leaves_unresolved_time_open(self):
+        self.build()
+        self.call("chromatic_playtest", test_result(result="failed"))
+        self.build(None)
+        self.build(None)
+        self.call("chromatic_playtest", test_result())
+        self.assertIsNone(self.data()["first"]["playable"])
+        self.build()
+        self.assertTrue(self.data()["unresolved"])
+        self.call("chromatic_playtest", test_result())
+        self.assertEqual(self.data()["recovery_seconds"], 10)
+        self.assertEqual(self.data()["failures"], 3)
+        self.assertFalse(self.data()["unresolved"])
+
+    def test_route_needs_an_assertion_and_matching_recording(self):
+        self.build()
+        self.call("chromatic_emulator_run", {"structuredContent": {"romSha256": ROM, "recording": {"sessionId": "r"}}})
+        route = {"route": [{"expect": {"scene": "Outside"}}]}
+
+        def step(session, args):
+            self.call(
+                "chromatic_emulator_step",
+                {"structuredContent": {"route": {"status": "completed"}, "recordingSpan": {"sessionId": session}}},
+                args,
+            )
+
+        step("r", {"route": [{"inputs": []}]})
+        step("other", route)
+        self.assertIsNone(self.data()["first"]["playable"])
+        step("r", route)
+        self.assertEqual(self.data()["first"]["playable"], 9)
+
+    def test_wrapped_tools_text_only_and_repeated_exchanges(self):
+        for text in ("one two", "one two", "updated"):
+            self.call(
+                "tool_call",
+                {"_multimodal": True, "text_summary": text, "images": ["x" * 9000]},
+                {"calls": [{"name": "read_file", "arguments": {"path": "/private/main.c"}}]},
+            )
+        self.call("image_generate", "done")
+        self.call("patch", "done", {"path": "src/main.c"}, seconds=None)
+        data = self.data()
+        self.assertEqual(data["response_tokens"]["tool_call"], [2, 2, 2])
+        self.assertEqual((data["repeated_reads"], data["repeated_operations"]), (2, 1))
+        self.assertEqual(data["tool_seconds"]["artwork"], 1.25)
+        self.assertIsNone(data["tool_seconds"]["implementation"])
+        self.assertNotIn("private", json.dumps(self.events))
+        self.assertNotIn("one two", json.dumps(self.events))
+
+    def test_components_count_unique_copies_and_observed_edits(self):
+        def component(action, **reply):
+            self.call("chromatic_component_" + action, {"ok": True, **reply})
+
+        component("search", matches={"pool": "slots", "spawn": "timer"})
+        component("inspect", name="pool")
+        component(
+            "add",
+            added=["src/pool.c", "src/pool.h", "src/spawn.c", "src/flash.c"],
+            use={"pool": "", "spawn": "", "flash": "", "hud": ""},
+        )
+        component("add", added=[], use={"pool": "", "hud": ""})
+        self.call("patch", "done", {"patch": "*** Update File: /game/src/pool.c\n@@\n+go"})
+        self.call("chromatic_project_script", {"ok": True, "changed": ["src/spawn.c"]})
+        for _ in range(2):
+            component("list", installed={"pool": {"src/pool.h": "edited"}, "flash": {"src/flash.h": "missing"}})
+        component("remove", removed="flash")
+        self.call("write_file", "done", {"path": "src/flash.h"})
+        self.assertEqual(self.data()["components"], {"discovered": 2, "installed": 3, "modified": 2, "removed": 1})
+
+    def test_old_logs_have_no_measurements_and_mixed_logs_are_partial(self):
+        self.events.append({"tool": "read_file"})
+        self.assertIsNone(self.data())
+        self.build()
+        self.assertTrue(self.data()["partial"])

@@ -84,6 +84,12 @@ await runScenarios([
         asked.timeline.push(params.run)
         return {
           ok: true, more: 3, errors: { terminal: 2, write_file: 1 },
+          metrics: {
+            partial: true, first: { build: 9, playable: 93, review: null },
+            tool_seconds: { artwork: 3.25, implementation: 13.25 }, failures: 2, recovery_seconds: 84,
+            repeated_reads: 3, repeated_operations: 1, components: { installed: 2, modified: 1 },
+            response_tokens: { write_file: [220, 130] }
+          },
           steps: [
             { at: 4, tool: 'write_file', calls: 3, errors: 1, seconds: 2 },
             { at: 3725, tool: 'chromatic_rom_build', calls: 1, errors: 0, seconds: 9 },
@@ -188,6 +194,14 @@ await runScenarios([
 
       await press(view().querySelector('.cs-cart'))
       await until('the run is open with its steps', () => Boolean(one()?.querySelector('.cs-bm-steps li')))
+      check('the run separates measured play from handoff and totals reply sizes', () => {
+        const side = one().querySelector('.cs-bm-side').textContent
+        assert.match(side, /Milestones · partialFirst build0:09Verified play1:33Review ready—/)
+        assert.match(side, /Artwork3.25 sImplementation13.25 s/)
+        assert.match(side, /Recovery1:24Repeated reads3Identical exchanges1/)
+        assert.match(side, /Installed2Modified1/)
+        assert.match(side, /Reply text tokens · est.write_file350/)
+      })
       check('what the run did is a line per step: when, what, how often and its mistakes', () => {
         assert.deepEqual(asked.timeline, ['01-x'])
         assert.deepEqual(
