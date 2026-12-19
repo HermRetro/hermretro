@@ -573,8 +573,8 @@ tool calls in its counts), the identical tool calls Hermes dropped (`Removed dup
 the retained logs begin after the session started, as its first lines may have rotated out), terminal
 commands and file reads into GB Studio's or the engine's source (apart), checkpoint restores, the skill pages and
 tool schemas returned (a refused or unchanged page, or an unknown or repeated name, returns none), the mean and peak context per
-model call, what the game could do at the end (the last build, the last `chromatic_playtest` run's checks, whether
-its final ROM was checked, whether it was presented), the game's kind (`gbdk` or `gbstudio`, by the project file
+model call, what the game could do at the end (the last build, the last replay's checks from either `chromatic_playtest` or
+`chromatic_rom_build` with `replayChecks:true`, whether its final ROM was checked, whether it was presented), the game's kind (`gbdk` or `gbstudio`, by the project file
 its last successful `chromatic_project_create` or `chromatic_project_create_blank` answered; `none` when it made
 none), whether the chat ended with a final answer, and the tool errors
 by code. The CLI estimates final ROM coverage from replay logs. It needs at least one current result on the
