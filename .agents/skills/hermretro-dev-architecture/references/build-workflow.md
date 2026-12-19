@@ -29,13 +29,13 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   - `chromatic_plan_ask { questions, choices?, plan? }` (one to five questions of up to 300 characters) →
     `{ ok, asked, nextStep }`, with `review` incremented, `questions` and optional choice groups set, `shown` cleared and `held` true. `NO_STAGE` when every stage
     is approved.
-  - `chromatic_plan_review { stage, brief?, options?, tuning?, title?, cover?, music?, effects?, plan? }` hands the current stage to the user:
+  - `chromatic_plan_review { stage, brief?, options?, levelName?, playtest?, tuning?, title?, cover?, music?, effects?, plan? }` hands the current stage to the user:
     `{ ok, stage, nextStep }`, with the stage's card stored in `cards`, `shown` set, `review` raised by one,
     `questions` cleared and `held` true. `WRONG_STAGE` (not the current one), `NO_STAGE` (none left). The card (`plan_cards.card`): `brief` is
     `brief { title, summary, plays[], controls[{ action, button }], details[{ name, text }] }` (`button` one of
     `plan_stages.BUTTONS`; at least one control); `style`, `title` and `cover` are `options` (exactly three
     `{ name, note?, image }`), `levels` requires an explicit list of zero to twelve options; `level` is `tuning [{ name, value }]` (up to eight); `art`
-    can include up to three previews each for music and effects. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
+    can include up to 32 cues each for music and effects with optional scene labels. Audio selections are kept indices, a legacy single index, `auto` for delegation or `off`. Level reviews accept a levelName and up to five yes/no playtest prompts. A reopened style preserves its previous approved snapshot for comparison. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
     to (`<data dir>/frames`), with or without a leading `MEDIA:`; a `cover` option also passes the game card's
     cover check (`check_cover`) and is no unchanged copy of a game image (`copied_asset`), and the three of a
     picked stage are three different pictures (compared as pixels at the screen's size, so a rescaled or

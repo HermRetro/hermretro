@@ -61,14 +61,14 @@ export const GUIDED_CSS = `
 .cs-gd-meter i.done { background: var(--p); }
 .cs-gd-meter i.now { background: color-mix(in srgb,var(--p) 55%,transparent); }
 .cs-gd-meter img, .cs-gd-meter canvas { max-height: 38px; max-width: 50px; image-rendering: pixelated; }
-.cs-b-pm-head .cs-gd-sheet-toggle { display: none; }
-.cs-b-pm-head .cs-b-pm-track li { padding-inline: 5px; gap: 4px; letter-spacing: .055em; }
+.cs-b-pm-head .cs-gd-sheet-toggle:not(.guided) { display: none; }
+.cs-b-pm-head .cs-b-pm-track li { padding-inline: 3px; gap: 3px; letter-spacing: .055em; }
 @container (min-width: 810px) {
   .cs-b-pm-head .cs-b-pm-track li:not(.now) { display: flex; }
-  .cs-b-pm-head .cs-b-pm-track li { font-size: 10px; padding-inline: 5px; }
+  .cs-b-pm-head .cs-b-pm-track li { font-size: 10px; padding-inline: 3px; }
 }
 @media (max-width: 1100px) {
-  .cs-b-pm-head .cs-gd-sheet-toggle { display: block; }
+  .cs-b-pm-head .cs-gd-sheet-toggle:not(.guided) { display: block; }
   .cs-b-plan { position: relative; }
   .cs-b-pm-sheet.open { display: flex; position: absolute; inset: 0 0 0 auto; max-width: 100%; z-index: 3; background: var(--ui-bg-editor); }
 }

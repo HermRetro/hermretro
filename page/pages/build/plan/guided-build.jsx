@@ -1,27 +1,61 @@
 import { Codicon } from '#sdk'
 import { Slot } from '#core/slots.js'
-import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
+import { Cartridge } from '#areas/games/index.js'
+import { selectedOption } from './plan-view.js'
+import { Controls } from './game-design.jsx'
+import { canPlayInBuild } from '#pages/build/player/play-card.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { useProjectAssets } from '#pages/build/composer/mentions.js'
-import { Card, Primary } from './guided-review.jsx'
+import { Card, Primary } from './review-card.jsx'
 import { doing } from './build-progress.js'
 
-function Ready({ ctx, game, hardwareOn, onShowGames }) {
+function Ready({ ctx, game, hardwareOn, onShowGames, onPlay, plan }) {
+  const title = game.displayTitle || game.title
+  const screen = selectedOption(plan, 'title') ?? selectedOption(plan, 'style')
+  const play = canPlayInBuild(game) ? onPlay : null
   return (
-    <>
-      {!canPlayInBuild(game) && <PlayCard {...{ ctx, game, hardwareOn }} />}
-      <div className="cs-b-pm-row">
-        <button className="cs-b-pm-btn" onClick={onShowGames}>Show in Games</button>
-        <Slot name="build.gameActions" props={{ ctx, game, busy: false }} />
-      </div>
-    </>
+    <div className="cs-gd-ready cs-b-pm-ready">
+      <Card
+        label="Ready to play"
+        title={title}
+        actions={
+          <>
+            <button onClick={onShowGames}>Show in Games</button>
+            <span className="cs-grow" />
+            <Slot name="build.gameActions" props={{ ctx, game, busy: false }} />
+            <Slot name="emulator.barActions" props={{ ctx, game, hardwareOn, label: 'Install on Chromatic' }} />
+            {play && (
+              <button className="go cs-b-pc-go" onClick={play}>
+                Play
+                <Codicon name="triangle-right" size={15} />
+              </button>
+            )}
+          </>
+        }
+      >
+        <div className="cs-gd-reveal">
+          <div className="cs-gd-shine">
+            <Cartridge game={game} title={title} label={play ? 'Play ' + title : title} onClick={play} disabled={!play} />
+            {Array.from({ length: 25 }, (_, i) => (
+              <b aria-hidden="true" key={i} style={{ left: ((i * 31 + 4) % 96) + '%', top: ((i * 17 + 2) % 94) + '%' }}>
+                {i % 3 ? '✦' : '▪'}
+              </b>
+            ))}
+          </div>
+          <div>
+            {screen?.image && <img src={screen.image} alt={screen.name} />}
+            <Controls plan={plan} game={game} />
+          </div>
+        </div>
+      </Card>
+    </div>
   )
 }
 
 function Meter({ game, tasks }) {
   const assets = useProjectAssets(game?.id, game?.sourceDigest)
-  const sprite = assets && assets.find(asset => asset.kind === 'sprite')
+  const sprite = assets && assets.find((asset) => asset.kind === 'sprite')
   return (
     <div className="cs-gd-meter">
       {sprite && <AssetImage asset={projectPiece(sprite)} />}
@@ -33,8 +67,8 @@ function Meter({ game, tasks }) {
 export function GuidedBuild(props) {
   const { game, plan, chat, busy, builds, work, onWork, onPlay, send, stop } = props
   const { tasks } = plan
-  const done = tasks.filter(task => task.state === 'done').length
-  const failed = game?.state === 'failed' || builds.at(-1)?.state === 'failed' || tasks.some(task => task.state === 'failed')
+  const done = tasks.filter((task) => task.state === 'done').length
+  const failed = game?.state === 'failed' || builds.at(-1)?.state === 'failed' || tasks.some((task) => task.state === 'failed')
   if (!busy && plan.delivered && game?.state === 'ready') return <Ready {...props} />
   const title = busy ? 'Building ' + (game?.title ?? plan.cards.brief?.title ?? 'the game') : failed ? 'Build failed' : 'Build paused'
   return (

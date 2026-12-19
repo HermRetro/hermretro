@@ -54,6 +54,12 @@ function remember(ctx, gameId, build, answers) {
   ctx.storage.set(KEY, Object.fromEntries([...others.slice(-(KEPT_GAMES - 1)), [gameId, saved]]))
 }
 
+export function levelReport(card) {
+  const prompts=card?.playtest
+  if(!prompts?.length)return null
+  return {untested:prompts,questions:prompts.map(question=>({check:question,question,works:'Yes',issues:['No']}))}
+}
+
 export function playtestChecks(ctx, gameId, build, report) {
   const saved = build ? readAll(ctx)[gameId] : undefined
   // Keep past drafts in Review when a revised report reuses the same check ID.

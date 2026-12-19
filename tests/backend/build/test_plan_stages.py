@@ -439,6 +439,47 @@ class PlanSession(unittest.TestCase):
         self.assertIn("style, level, levels, presentation", self.turn())
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
+    def test_soundtrack_keeps_multiple_cues_and_playtest_questions_before_reporting(self):
+        self.to_style()
+        self.review("style", options=self.options("Day", "Dusk", "Night"))
+        self.approve("style", pick=1)
+        self.turn()
+        cues = [{"name": f"Cue {i}", "scene": f"Event {i}", "notes": "C4:1"} for i in range(5)]
+        self.assertTrue(self.review("art", music=cues[:2], effects=cues)["ok"])
+        for bad in [[], [1, 1], [True], [0, 5]]:
+            self.assertFalse(self.approve("art", audio={"music": "off", "effects": bad})["ok"])
+            self.assertEqual(self.plan()["audio"], {})
+        self.assertTrue(self.approve("art", audio={"music": [0, 1], "effects": [4, 0]})["ok"])
+        self.assertEqual(self.plan()["audio"], {"music": [0, 1], "effects": [0, 4]})
+        context = self.turn()
+        self.assertIn("Event 4", context)
+        self.assertNotIn("Event 3", context)
+        self.assertIsNotNone(self.blocked("chromatic_build_report"))
+        self.assertFalse(self.review("level", playtest=[""])["ok"])
+        self.assertTrue(self.review("level", levelName="Home Pond", playtest=["Did the hop work?"])["ok"])
+        self.assertEqual(self.plan()["cards"]["level"]["playtest"], ["Did the hop work?"])
+        params = {"action": "revisit", "stored": CHAT, "stage": "style", "review": self.plan()["review"]}
+        self.assertTrue(self.build(params)["ok"])
+        self.assertFalse(self.plan()["audio"])
+        self.assertNotIn("level", self.plan()["cards"])
+        self.turn()
+        self.review("style", options=self.options("Blue", "Red", "Green"))
+        previous = self.plan()["cards"]["style"]["previous"]
+        self.assertEqual(previous["name"], "Dusk")
+        self.assertTrue(previous["image"].startswith("data:image/png;base64,"))
+
+    def test_delegating_music_does_not_drop_the_effect_selection(self):
+        self.review("brief", brief=BRIEF)
+        self.approve("brief", skip=["style"])
+        self.create_project()
+        self.turn()
+        cue = {"name": "Hop", "notes": "C4:1"}
+        self.review("art", music=[cue], effects=[cue])
+        self.assertTrue(self.approve("art", audio={"music": "auto", "effects": [0]})["ok"])
+        context = self.turn()
+        self.assertIn("choose and implement for the user", context)
+        self.assertIn("C4:1", context)
+
     def test_a_helper_conversation_never_plans(self):
         with mock.patch.object(hermes_host, "is_child", lambda _session: True):
             self.assertEqual(self.ask("Why?")["code"], "PARENT_ONLY")

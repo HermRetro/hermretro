@@ -42,8 +42,8 @@ user approves the brief. Once they do, create the project and write
 |---|---|---|
 | `brief` | The brief, from the idea and the answers | `brief`: `title`, `summary` (what will be built, 2-3 sentences), `plays` (how the game plays, a line each), `controls` (each `{action, button}`, the button one of D-pad, Up, Down, Left, Right, A, B, Start, Select; the page adds the keyboard keys), `details` (each `{name, text}`: every level, how it is won, what is left out) |
 | `style` | One real gameplay screen, built for the selected engine and captured from the running game in three styles (a palette and tile treatment each) | `options`: the captures |
-| `art` | The real player, enemies, objects and tiles in the approved style, prepared for the selected engine and checked in the game | The page lists project assets for notes. Include optional `music` and `effects` previews for sounds in the brief |
-| `level` | The first level, complete: final art, controls, hazards, its way out. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `tuning`: the numbers that set its feel (speed, clock, counts), each `{name, value}` |
+| `art` | The real player, enemies, objects and tiles in the approved style, prepared for the selected engine and checked in the game | The page lists project assets for notes. Include every planned track in `music` and every in-game cue in `effects`. Omit silent categories. |
+| `level` | The first level, complete: final art, controls, hazards, its way out. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `levelName` and `playtest` with one to five short yes/no questions about this build. Yes means it worked. After feedback rebuild and present the updated level for approval. |
 | `levels` | A layout of every other level, shown with a preview, a capture of the running level or a drawn PNG map | `options`: one map per remaining level, up to 12 images. For more levels group maps into labelled sheets covering every level. Use an empty list for a single level and continue immediately as directed |
 | `presentation` | Three title screens captured in game and three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours distinct from the title and existing assets | `title` and `cover` arrays of three options each. Implement the chosen title and set the selected cover with `chromatic_game_info` |
 
@@ -55,10 +55,9 @@ first level. Follow the order in context and omit sound previews for those sessi
 | `title` | Three title screens using the approved art | `options` with three game captures |
 | `cover` | Three original covers with the same requirements as presentation | `options` with three PNGs. Set the chosen cover with `chromatic_game_info` |
 
-For each sound category send up to three choices with `name`, `notes` (for
+For each sound category send up to 32 distinct cues with `name`, `scene` (where it plays), `notes` (for
 example `C4:2 D#4:1 -:4`, durations in rows) and optional `ticksPerRow` (1–20,
-default 8). Use up to 64 notes and 60 seconds. Apply the selected melody and
-rhythm in the game. Respect an explicit choice of silence.
+default 8). Use up to 64 notes and 60 seconds. Implement every kept cue with its approved melody and rhythm at the indicated event. Leave muted cues out. When revising, resend the whole set with unaffected cues unchanged.
 
 Each option is `{name, note, image}`: `note` one line on what sets it apart,
 `image` a PNG of up to 512 KB that is a file in the project or the frame file

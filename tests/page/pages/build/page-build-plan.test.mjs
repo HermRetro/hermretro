@@ -41,7 +41,7 @@ await runScenarios([
       }
       const reply = async next => {
         plan = session({ review: plan.review + 1, ...next })
-        const playable = plan.delivered ? { rom: { sha256: 'frog1' }, web: { sha256: 'frog1', builtAt: 2100 } } : {}
+        const playable = plan.delivered || plan.shown === 'level' ? { rom: { sha256: 'frog1' }, web: { sha256: 'frog1', builtAt: 2100 } } : {}
         scenario.games = game({ stages: plan, ...playable })
         await act(async () => emit({ type: 'message.complete', session_id: 'rt-frog', payload: { text: 'Done.' } }))
         await settle(50)
@@ -96,7 +96,8 @@ await runScenarios([
       await click('Decisions', view.node)
       await press('Revisit')
       await press('Cancel')
-      await press('Back')
+      await press('Back to chat')
+      await press('All pieces (1)')
       await choose('.cs-b-pm-rail button:nth-child(3)')
       find('.cs-b-pm-art-scroll').scrollTop = 90
       await choose('.cs-b-pm-tile')
@@ -135,7 +136,7 @@ await runScenarios([
         assert.deepEqual(restores[0].guided, { game: 'fff666fff666', stored: 'st-frog', review: plan.review, current: '2', digest: 'shown' })
         assert.ok(!viewer())
       })
-      await press('Music')
+      await press('Use this art')
       await press('No music')
       await press('Finish for me')
       check('finishing asks inline before delegating', () => {
@@ -148,6 +149,62 @@ await runScenarios([
         assert.deepEqual(approval().audio, { music: 'off' })
         assert.equal(approval().skip, undefined)
       })
+      const sounds = { music: ['Dawn', 'Dusk'], effects: ['Hop','Pickup','Chime','Dive','Clear'] }
+      const cues = Object.fromEntries(Object.entries(sounds).map(([kind, names]) => [kind,names.map(name=>({name,notes:'C4:2',ticksPerRow:4,scene:'Pond'}))]))
+      await reply({shown:'art', approved:['brief','style'], picked:{style:1},cards:{brief,style:{options},art:{sounds:cues}}})
+      await click('Game design',view.node)
+      await settle()
+      check('design follows the selected style and keeps the composer',()=>{
+        assert.equal(find('.cs-gd-identity img').alt,'Noon')
+        assert.ok(find('.cs-b-comp textarea'))
+      })
+      await choose('[aria-label="Close game design"]')
+      await press('Use this art')
+      await press('Keep all music')
+      check('every effect is reviewable in chat',()=>assert.equal(card().querySelectorAll('.cs-gd-cue').length,5))
+      await choose('[aria-label="Mute Dive"]')
+      await press('Music (2)')
+      await press('Sound effects (5)')
+      await press('Keep selected')
+      check('muting one effect leaves the other cues and both tracks intact',()=>assert.deepEqual(approval().audio,{music:[0,1], effects:[0,1,2,4]}))
+      await reply({shown:'level',approved:['brief','art'],cards:{brief,art:{sounds:cues},level:{name:'Home Pond',playtest:['Made it?','Saw the heron?'],tuning:[{name:'Speed',value:'8'}]}}})
+      await view.rerender()
+      check('the first level invites a test without tuning or delivery actions',()=>{
+        assert.match(find('.cs-gd-invite').textContent,/Home Pond2 questions/)
+        assert.doesNotMatch(find('.cs-gd-invite').textContent,/Speed|is ready/)
+        assert.ok(!find('.cs-b-pm-ready'))
+      })
+      scenario.player = answered({
+        url: 'http://127.0.0.1:4567/tok/fff666fff666/index.html',
+        romSha256: 'frog1', title: 'Frog Post', skins: []
+      })
+      await choose('.cs-gd-invite .go')
+      const player = () => find('.cs-ip')
+      globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+      const frame = player().querySelector('iframe').contentWindow
+      const post = data => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame, data }))
+      frame.postMessage = cmd => {
+        if (cmd.type === 'snap') post({ cs:'snap', id:cmd.id, url:PIXEL })
+      }
+      await act(async () => post({cs:'state'}))
+      check('the actual player receives the level questions without a report', () => {
+        assert.equal(find('.cs-pt-question').textContent, 'Made it?')
+        assert.ok(!find('.cs-ip-aside'))
+      })
+      await choose('.cs-ip [aria-label="Pin feedback"]')
+      await choose('.cs-ip [aria-label="Place pin"]')
+      await click('Use frame',player())
+      await settle()
+      await typeInto(find('.cs-pt-entry textarea'),'The heron dives too soon.')
+      check('a single pin can go directly to chat with the captured frame',()=>{
+        assert.ok(find('.cs-pt-frozen .cs-pt-pin'))
+        assert.ok(find('.cs-pt-pinned .cs-pt-pin'))
+        assert.equal(find('.cs-pt-row .go').textContent, 'Send feedback')
+      })
+      await choose('.cs-ip [aria-label="Close the game"]')
+      await click('Approve level',view.node)
+      await settle()
+      check('level approval continues in the conversation',()=>assert.equal(sent.at(-1),'Approved: first level (Home Pond).'))
       await reply({ shown: 'presentation', approved: ['brief'], cards: { brief, presentation: { title: options, cover: options } } })
       await choose('.cs-b-pm-shot:nth-child(2)')
       await press('Choose cover')

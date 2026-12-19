@@ -71,7 +71,7 @@ export function BriefCard({ brief, inline }) {
   })
 }
 
-function Palette({ image }) {
+export function Palette({ image }) {
   const [colors, set] = useState([])
   useEffect(() => {
     if (!image) return undefined

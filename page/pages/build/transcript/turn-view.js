@@ -15,7 +15,8 @@ import { useNearView } from './near-view.js'
 import { AgentText, replyAssets } from './reply.js'
 import { turnParts } from './turns.js'
 import { Worked } from './worked.js'
-import { PlanQuiet } from '#pages/build/plan/plan-view.js'
+import { DecisionReceipt, FeedbackReceipt } from '#pages/build/plan/game-design.jsx'
+import { PlanQuiet, PlanView } from '#pages/build/plan/plan-view.js'
 
 function UserMessage({ user, notice = null, stored }) {
   // Helpers finished: the gateway's message, not the user's.
@@ -47,6 +48,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
   const hasAgent = live || turn.items.length > 0
   const startedAt = user?.at ?? end?.startedAt ?? null
   const quiet = useContext(PlanQuiet)
+  const {session} = useContext(PlanView)
   const showWorked = live || (!quiet && parts.entries.length > 0)
   // A turn that ended with its build not finished: its steps line says so.
   const workStatus = end?.status === 'complete' && build?.state === 'failed' ? 'error' : (end?.status ?? null)
@@ -90,7 +92,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
   let play = null
   let playLabel = null
 
-  if (latestBuild && game) {
+  if (latestBuild && game && !session) {
     if (chatBusy) {
       playLabel = carded ? jsx('span', { children: `Playable again when ${AGENT} finishes` }) : null
     } else if (canPlayInBuild(game)) {
@@ -100,7 +102,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
     }
   }
 
-  const nextSteps = isLast && !chatBusy && !live ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
+  const nextSteps = !session && isLast && !chatBusy && !live ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
   const resting = carded || primary ? null : play
   const card = carded || primary
     ? jsx(BuildCard, {
@@ -129,7 +131,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
     'data-turn': turn.key,
     ref: turnRef,
     children: [
-      user ? jsx(UserMessage, { notice: helpers?.notice, stored, user }) : null,
+      user && session && !user.notice ? jsx(DecisionReceipt, {plan:session,user,children:jsx(FeedbackReceipt,{user,children:jsx(UserMessage,{stored,user})})}) : user ? jsx(UserMessage, { notice: helpers?.notice, stored, user }) : null,
       ...turn.items.filter(item => item.kind === 'user' && item.followup).map((item, index) =>
         jsx(UserMessage, { user: item }, item.submission ?? `followup${index}`)
       ),
@@ -149,7 +151,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
               waitingOn.length ? jsx(HelperWaiting, { helpers: waitingOn, stored }, 'waiting') : null,
               // The words that close the reply come after the work that led to them.
               ...outro,
-              card,
+              session && quiet && build?.state !== 'failed' && (carded || primary || replay) ? null : card,
 
               // A turn that only showed the game: what the agent said to try sits beside its picture.
               resting && parts.note

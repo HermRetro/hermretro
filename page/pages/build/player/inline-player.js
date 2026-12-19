@@ -8,9 +8,9 @@ import { CMD, SCREEN_H } from '#shared/player/protocol.js'
 import { AnnotateBar, AnnotatePanel } from './annotate-panel.js'
 import { sendMarks, useAnnotate } from './annotate.js'
 import { ControlBar } from './control-bar.js'
-import { playtestChecks, playtestKey } from './use-playtest.js'
+import { levelReport, playtestChecks, playtestKey } from './use-playtest.js'
 import { PlaytestPanel } from './playtest-panel.jsx'
-import { PinEditor } from './pin-editor.jsx'
+import { Pin, PinEditor } from './pin-editor.jsx'
 import { PcControls } from './pc-controls.jsx'
 import { askAboutMoment } from './report-flow.js'
 import { playerSize } from '#shared/player/scale.js'
@@ -105,11 +105,16 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     }
   }, [frameId, requestsAllowed])
 
+  const [pinned, setPinned] = useState(null)
   const [mark, setMark] = useState(null)
   const pin = mark && mark.frame === frameId && live ? mark : null
-  const bridge = usePlayerBridge({ ctx, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin })
+  const bridge = usePlayerBridge({ ctx, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin && !pinned })
   const annotate = useAnnotate(bridge)
-  const { aside, guided } = useContext(PlanView)
+  const { aside, guided,session } = useContext(PlanView)
+  if(guided){
+    report=levelReport(session.cards.level)??report
+    note=build?.n ? 'Build '+String(build.n).padStart(2,'0'):note
+  }
   const { items, pending } = playtestChecks(ctx, game.id, build?.n, report)
   const hasChecks = pending.length > 0
   const [panelOpen, setPanelOpen] = useState(() => !aside && prefs.panel && hasChecks)
@@ -208,13 +213,14 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   }
   const done = () => handoff(options => sendMarks({ ...options, build: build?.n ?? null, notes: annotate.notes }))
 
+  const controls = game.card?.controls ?? (guided ? Object.fromEntries((session.cards.brief?.controls??[]).map(c=>[c.button,c.action])):null)
   const keys = !annotate.active ? jsx(PcControls, {
-    controls: game.card?.controls, bindings: bridge.frame.buttons, frameRef,
-    active: ready && !pin && !bridge.frame.paused
+    controls, bindings: bridge.frame.buttons, frameRef,
+    active: ready && !pin && !pinned && !bridge.frame.paused
   }, frameKey) : null
 
   const feedback = player.data?.url && jsx(PlaytestPanel, {
-    bridge, guided, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
+    bridge, guided, onPinned:setPinned, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
     game, onSend, open: panelOpen, ready, report, sessionKey, setOpen: setPanelOpen,
     onPin: capture => setMark({ ...capture, frame: frameId })
   }, sessionKey)
@@ -258,7 +264,8 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
             children: jsx('div', {
               className: 'cs-ip-fit',
               style: { width: `${size.width}px`, height: `${size.height}px` },
-              children: jsx(PlayerStage, { ctx, frameKey, frameRef: setFrame, game, onLoad, player, query, ready, visible: true })
+              children: [jsx(PlayerStage, { ctx, frameKey, frameRef: setFrame, game, onLoad, player, query, ready, visible: true },'game'),
+              guided && pinned && testing ? jsxs('div',{className:'cs-pt-frozen',children:[jsx('img',{src:pinned.image,alt:'Pinned frame'}),jsx(Pin,{point:pinned.pin})]},'pinned'):null]
             })
           }),
           pin ? jsx(PinEditor, { capture: pin, cancel: () => setMark(null) }) : null

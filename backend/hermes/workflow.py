@@ -95,6 +95,10 @@ ON_ITS_OWN = (
 
 def stage_guidance(stage: str) -> str:
     art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title", "presentation"} else ""
+    if stage == "art":
+        art += " Include every planned track and effect by scene in music and effects. When revising a cue preserve the others."
+    if stage == "level":
+        art += " Present the playable test build as unfinished. Supply levelName and short yes/no playtest questions. Apply feedback, rebuild and offer the level again before continuing."
     return (
         f"Mode: Guided. Stage: {stage}. Follow hermretro:game-planning references/review.md for this stage only.{art} "
         "Call chromatic_plan_review and follow nextStep. Stop for a card with no build report. Only the user approves a stage, on the Build page."
@@ -108,8 +112,10 @@ def _selection(groups, picks, keys, *, sound=False):
     for key in keys:
         index = picks.get(key)
         options = groups.get(key)
-        if sound and index == "off":
-            result[key] = "off"
+        if sound and index in ("off", "auto"):
+            result[key] = "choose and implement for the user" if index == "auto" else "off"
+        elif sound and isinstance(index, list) and isinstance(options, list):
+            result[key] = [options[i] for i in index if type(i) is int and 0 <= i < len(options)]
         elif isinstance(options, list) and type(index) is int and 0 <= index < len(options):
             option = options[index]
             if isinstance(option, dict) and isinstance(option.get("name"), str):

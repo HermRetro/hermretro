@@ -1,104 +1,113 @@
 import { Codicon, useState } from '#sdk'
 import { ArtCard, notesMessage } from './art-card.js'
-import { BriefCard, LevelCard, OptionsCard } from './plan-cards.js'
+import { BriefCard, Palette, OptionsCard } from './plan-cards.js'
 import { STAGE_NAMES, selectedOption } from './plan-view.js'
+import { PlaytestInvite } from './playtest-invite.jsx'
+import { Decision, SoundList, labels } from './game-design.jsx'
 import { Sound } from './sound.jsx'
 import { AssetPopup } from '#pages/build/viewer/asset-popup.js'
 import { OpenAsset } from '#pages/build/viewer/stage.js'
+import { Card, Primary, Tabs } from './review-card.jsx'
 
-export function Card({ label, title, children, actions, hidden = false }) {
-  return (
-    <section hidden={hidden} className="cs-gd-review">
-      <header>
-        <div className="cs-gd-meta">{label}</div>
-        <h2>{title}</h2>
-      </header>
-      {children}
-      {actions && <footer className="cs-b-pm-review">{actions}</footer>}
-    </section>
-  )
-}
-
-export function Primary({ disabled, onClick, children }) {
-  return (
-    <button type="button" className="go" disabled={disabled} onClick={onClick}>
-      {children}
-      <Codicon name="triangle-right" size={15} />
-    </button>
-  )
-}
-
-export function Tabs({ items, current, onPick }) {
-  return (
-    <div className="cs-gd-tabs">
-      {Object.entries(items).map(([key, label]) => (
-        <button type="button" key={key} aria-pressed={key === current} onClick={() => onPick(key)}>
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-const name = stage => (stage === 'level' ? 'Playtest' : STAGE_NAMES[stage])
+const name = (stage) => (stage === 'level' ? 'Playtest' : STAGE_NAMES[stage])
 const soundNames = { music: 'Music', effects: 'Sound effects' }
 
-function Decisions({ plan, change, back, onRevisit }) {
+export function Decisions({ plan, game, change, back, onRevisit }) {
   const [confirm, setConfirm] = useState(null)
-  const later = plan.all.slice(plan.all.indexOf(confirm) + 1).filter(key => plan.cards[key] || plan.delegated.includes(key))
-  const decisions = plan.approved.filter(key => key !== 'levels' || plan.cards.levels?.options?.length)
+  const stage = confirm === 'sound' ? 'art' : confirm
+  const decisions = plan.approved
+    .filter((key) => key !== 'levels' || plan.cards.levels?.options?.length)
+    .flatMap((k) => (k === 'art' && Object.keys(plan.audio).length ? ['art', 'sound'] : [k]))
+  const previous = plan.cards.style?.previous
+  const current = selectedOption(plan, 'style')
+  const later = decisions.slice(decisions.indexOf(stage))
   return (
     <Card
-      label="Guided"
-      title={confirm ? 'Revisit ' + name(confirm) + '?' : 'Your decisions'}
+      label={game?.title ?? plan.cards.brief?.title}
+      title={confirm ? 'Revisit ' + labels[confirm].toLowerCase() + '?' : 'Your decisions'}
       actions={
         <>
-          <button onClick={confirm ? () => setConfirm(null) : back}>{confirm ? 'Cancel' : 'Back'}</button>
+          <button onClick={confirm ? () => setConfirm(null) : back}>{confirm ? 'Cancel' : 'Back to chat'}</button>
           <span className="cs-grow" />
-          {confirm && <Primary onClick={() => onRevisit(confirm)}>Reopen review</Primary>}
+          {confirm ? (
+            <Primary onClick={() => onRevisit(stage)}>Reopen {labels[stage].toLowerCase()}</Primary>
+          ) : (
+            <Primary onClick={back}>Continue review</Primary>
+          )}
         </>
       }
     >
       {confirm ? (
         <div>
-          <div className="cs-gd-meta">Review again</div>
-          {[confirm, ...later].map(k => (
-            <div className="cs-gd-row" key={k}>
-              {name(k)}
+          {stage === 'style' && current ? (
+            <div className="cs-gd-versions">
+              {[previous, current].map(
+                (o, i) =>
+                  o && (
+                    <div key={i}>
+                      {o.image && <img src={o.image} alt={o.name} />}
+                      <div>
+                        <b>{i ? 'Current' : 'Earlier'}</b>
+                        <strong>{o.name}</strong>
+                        {o.image && <Palette image={o.image} />}
+                      </div>
+                    </div>
+                  )
+              )}
             </div>
-          ))}
+          ) : confirm === 'sound' ? (
+            <SoundList plan={plan} />
+          ) : (
+            <Decision plan={plan} game={game} stage={stage} />
+          )}
+          <div className="cs-gd-meta">Review again</div>
+          <div className="cs-gd-path">
+            {later.map((k, i) => (
+              <span key={k}>
+                {i > 0 && <Codicon name="arrow-right" size={14} />}
+                {labels[k]}
+              </span>
+            ))}
+          </div>
         </div>
       ) : (
         <div>
-          {decisions.map(stage => {
-            const card = plan.cards[stage]
-            const entries = stage === 'presentation' ? ['title', 'cover'] : [stage]
-            return (
-              <div className="cs-gd-row" key={stage}>
-                {name(stage)}
-                <span className="cs-grow" />
-                {entries.map(k => {
-                  const option = selectedOption(plan, k)
-                  return option ? (
-                    <span key={k}>
-                      {option.image && <img alt="" src={option.image} />}
-                      {option.name}
-                    </span>
-                  ) : null
-                })}
-                {stage === 'brief' && card.title}
-                {stage === 'art' &&
-                  Object.entries(plan.audio).map(([kind, i]) => (
-                    <span key={kind}>{i === 'off' ? 'No ' + soundNames[kind].toLowerCase() : card.sounds[kind][i].name}</span>
-                  ))}
-                {stage === 'level' && card.tuning?.map(t => t.value).join(' · ')}
-                {change && <button onClick={() => setConfirm(stage)}>Revisit</button>}
-              </div>
-            )
-          })}
+          {decisions.map((key) => (
+            <Decision key={key} stage={key} game={game} plan={plan}>
+              {change && (
+                <button onClick={() => setConfirm(key)}>
+                  Revisit
+                  <Codicon name="chevron-right" size={13} />
+                </button>
+              )}
+            </Decision>
+          ))}
         </div>
       )}
     </Card>
+  )
+}
+
+function Layouts({ options }) {
+  const [zoom, setZoom] = useState(null)
+  return (
+    <div className={'cs-gd-levels' + (zoom == null ? '' : ' zoom')}>
+      {options.map(
+        (map, i) =>
+          (zoom == null || zoom === i) && (
+            <button key={i} disabled={!map.image} onClick={() => setZoom(zoom == null ? i : null)}>
+              {map.image && <img alt={map.name} src={map.image} />}
+              <div className="cs-gd-mix">
+                {String(i + 2).padStart(2, '0')}
+                <strong>{map.name}</strong>
+                <span className="cs-grow" />
+                <Codicon name={zoom == null ? 'screen-full' : 'screen-normal'} />
+              </div>
+              {map.note && <span>{map.note}</span>}
+            </button>
+          )
+      )}
+    </div>
   )
 }
 
@@ -118,7 +127,7 @@ function Preferences({ later, skip, save, back }) {
       }
     >
       <div>
-        {later.map(stage => (
+        {later.map((stage) => (
           <div key={stage} className="cs-gd-row">
             {name(stage)}
             <span className="cs-grow" />
@@ -127,7 +136,7 @@ function Preferences({ later, skip, save, back }) {
                 <button
                   key={text}
                   aria-pressed={value.includes(stage) === Boolean(i)}
-                  onClick={() => set([...value.filter(k => k !== stage), ...(i ? [stage] : [])])}
+                  onClick={() => set([...value.filter((k) => k !== stage), ...(i ? [stage] : [])])}
                 >
                   {text}
                 </button>
@@ -142,6 +151,9 @@ function Preferences({ later, skip, save, back }) {
 
 export function GuidedReview({
   plan,
+  ctx,
+  builds,
+  onPlay,
   game,
   chat,
   since,
@@ -161,23 +173,24 @@ export function GuidedReview({
   const skip = plan.delegated
   const [asset, inspect] = useState(null)
   const [audio, selectAudio] = useState({})
+  const [changes, revise] = useState({})
   const [tab, setTab] = useState(stage === 'presentation' ? 'title' : 'art')
   const [draft, edit] = useState('')
   const back = () => setPanel('')
   const later = plan.all.slice(plan.all.indexOf(stage) + 1)
-  const remaining = later.filter(k => !skip.includes(k))
+  const remaining = later.filter((k) => !skip.includes(k))
   const brief = stage === 'brief'
   const presentation = stage === 'presentation'
   const art = stage === 'art'
   const level = stage === 'level'
   const card = plan.cards[stage]
-  const sounds = Object.keys(soundNames).filter(kind => card.sounds?.[kind]?.length)
+  const sounds = Object.keys(soundNames).filter((kind) => card.sounds?.[kind]?.length)
   const choices = presentation ? ['title', 'cover'] : stage === 'style' ? ['style'] : []
   const pick = presentation ? picks : (picks.style ?? null)
-  const ready = choices.every(k => picks[k] != null) && sounds.every(k => audio[k] != null)
+  const ready = choices.every((k) => picks[k] != null) && sounds.every((k) => audio[k] != null)
   const noted = Object.keys(notes).length
-  const approve = (rest = false, delegate = false) => onApprove({ pick, rest, delegate, audio })
-  if (decisions) return <Decisions plan={plan} change={!noted} back={closeDecisions} onRevisit={onRevisit} />
+  const approve = (rest = false, delegate = false, selection = audio) => onApprove({ pick, rest, delegate, audio: selection })
+  if (decisions) return <Decisions game={game} plan={plan} change={!noted} back={closeDecisions} onRevisit={onRevisit} />
   if (panel === 'preferences') return <Preferences {...{ later, skip, back }} save={onSave} />
   if (panel === 'finish')
     return (
@@ -198,7 +211,7 @@ export function GuidedReview({
             {name(stage)} <Codicon name="check" />
           </div>
           <div className="cs-gd-meta">HermRetro decides</div>
-          {later.map(k => (
+          {later.map((k) => (
             <div key={k} className="cs-gd-row">
               {name(k)}
             </div>
@@ -221,34 +234,32 @@ export function GuidedReview({
           </>
         }
       >
-        <textarea aria-label="Requested changes" autoFocus value={draft} onChange={e => edit(e.target.value)} />
+        <textarea aria-label="Requested changes" autoFocus value={draft} onChange={(e) => edit(e.target.value)} />
       </Card>
     )
   const change = () => setPanel('change')
-  const next = presentation ? choices.find(k => k !== tab && picks[k] == null) : art ? sounds.find(k => k !== tab && audio[k] == null) : null
-  const canAdvance = presentation ? picks[tab] != null : tab === 'art' || audio[tab] != null
+  if (level) return <PlaytestInvite {...{ ctx, game, builds, plan, onPlay, approve, send, chat }} />
+  if (art && tab !== 'art')
+    return (
+      <Sound
+        key={tab}
+        {...{ plan, game, sounds, audio, selectAudio, changes, revise, send, approve }}
+        kind={tab}
+        onTab={setTab}
+        finish={remaining.length ? () => setPanel('finish') : null}
+      />
+    )
+  const next = presentation ? choices.find((k) => k !== tab && picks[k] == null) : art ? sounds[0] : null
+  const canAdvance = !presentation || picks[tab] != null
   const option = tab === 'art' ? stage : tab
   const body = brief ? (
     <BriefCard brief={card} inline />
+  ) : stage === 'levels' ? (
+    <Layouts options={card.options} />
   ) : art ? (
     <OpenAsset.Provider value={inspect}>
-      {sounds.length > 0 && (
-        <Tabs items={{ art: 'Game art', ...Object.fromEntries(sounds.map(k => [k, soundNames[k]])) }} current={tab} onPick={setTab} />
-      )}
-      {tab === 'art' ? (
-        <ArtCard {...{ game, notes, since }} />
-      ) : (
-        <Sound key={tab} kind={tab} options={card.sounds[tab]} pick={audio[tab]} choose={i => selectAudio({ ...audio, [tab]: i })} />
-      )}
+      <ArtCard {...{ game, notes, since }} guided />
     </OpenAsset.Provider>
-  ) : level ? (
-    <LevelCard
-      tuning={card.tuning}
-      onEdit={t => {
-        edit('Change ' + t.name + ' from ' + t.value + ' to ')
-        change()
-      }}
-    />
   ) : (
     <div>
       {presentation && <Tabs items={{ title: 'Title screen', cover: 'Cartridge' }} current={tab} onPick={setTab} />}
@@ -257,27 +268,29 @@ export function GuidedReview({
         options={presentation ? card[tab] : card.options}
         pick={picks[option]}
         inline
-        onPick={choices.length ? i => choose({ ...picks, [option]: i }) : null}
+        onPick={choices.length ? (i) => choose({ ...picks, [option]: i }) : null}
       />
     </div>
   )
-  const label = brief ? 'Game brief' : presentation ? 'Presentation' : level ? 'Playtest' : (game?.title ?? plan.cards.brief?.title)
+  const label = brief ? 'Game brief' : presentation ? 'Presentation' : (game?.title ?? plan.cards.brief?.title)
   const title = brief
     ? card.title
     : presentation
       ? (game?.title ?? plan.cards.brief?.title)
-      : level
-        ? 'First level'
-        : { art: 'Game art', style: 'Art style', levels: 'Level layouts' }[stage]
-  const submit = next
-    ? 'Choose ' + (soundNames[next]?.toLowerCase() ?? next)
-    : presentation
-      ? 'Approve both'
-      : brief
-        ? 'Approve brief'
-        : stage === 'style' && pick != null
-          ? 'Use ' + card.options[pick].name
-          : 'Approve'
+      : { art: 'Meet the cast', style: 'Art style', levels: 'Level layouts' }[stage]
+  const submit = art
+    ? 'Use this art'
+    : stage === 'levels'
+      ? 'Approve layouts'
+      : next
+        ? 'Choose ' + (soundNames[next]?.toLowerCase() ?? next)
+        : presentation
+          ? 'Approve both'
+          : brief
+            ? 'Approve brief'
+            : stage === 'style' && pick != null
+              ? 'Use ' + card.options[pick].name
+              : 'Approve'
   const review = (
     <Card
       hidden={Boolean(asset)}
@@ -301,15 +314,15 @@ export function GuidedReview({
           </>
         ) : (
           <>
-            {choices.length || (art && tab !== 'art') ? (
-              <button onClick={() => send('Show new ' + (presentation || art ? tab : stage) + ' options for this review.')}>New options</button>
+            {choices.length ? (
+              <button onClick={() => send('Show new ' + (presentation ? tab : stage) + ' options for this review.')}>New options</button>
             ) : (
               <button onClick={change}>{brief ? 'Edit brief' : 'Request changes'}</button>
             )}
             <span className="cs-grow" />
             {brief && <button onClick={() => setPanel('preferences')}>Reviews</button>}
             {!brief && <button onClick={() => approve(false, true)}>Decide for me</button>}
-            {remaining.length > 0 && (
+            {remaining.length > 0 && !next && (
               <button disabled={!ready} onClick={() => setPanel('finish')}>
                 Finish for me
               </button>

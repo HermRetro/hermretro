@@ -89,13 +89,14 @@ _OPTION = {
 
 _SOUNDS = {
     "type": "array",
-    "maxItems": 3,
+    "maxItems": 32,
     "items": {
         "type": "object",
         "required": ["name", "notes"],
         "additionalProperties": False,
         "properties": {
             "name": {"type": "string", "maxLength": 40},
+            "scene": {"type": "string", "maxLength": 40, "description": "Level, character or event using this cue."},
             "notes": {
                 "type": "string",
                 "maxLength": 512,
@@ -111,7 +112,7 @@ PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
         "Show the current Guided review. Stop unless nextStep says continue. Use brief "
-        "for brief, three options for style, title or cover, tuning for level and optional music and effects for art. "
+        "for brief, three options for style, title or cover, levelName and playtest questions for level and all music and effects for art. "
         "For levels, pass up to 12 labelled maps in options (group levels as needed). For a single level, pass options: []. "
         "For presentation, pass three title and three cover images. Wait for the user's decision on the Build page."
     ),
@@ -173,6 +174,13 @@ PLAN_REVIEW_TOOL = {
             },
             "title": _PICTURES,
             "cover": _PICTURES,
+            "levelName": {"type": "string", "maxLength": 60},
+            "playtest": {
+                "type": "array",
+                "items": {"type": "string", "maxLength": 160},
+                "maxItems": 5,
+                "description": "Short yes/no questions about the playable level, yes means it worked.",
+            },
             "music": _SOUNDS,
             "effects": _SOUNDS,
             "options": {"type": "array", "maxItems": 12, "items": _OPTION},

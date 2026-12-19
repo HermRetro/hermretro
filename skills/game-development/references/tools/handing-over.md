@@ -88,8 +88,8 @@ this call's arguments and asks them to approve it.
 - **Use it:** from the main conversation, once the current stage's work is done, as the last call of the turn.
   `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
   `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
-  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `tuning`; `art`
-  takes optional `music` and `effects` arrays of {name, notes, ticksPerRow?}.
+  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `levelName` and a `playtest` array of up to five yes/no questions; `art`
+  takes `music` and `effects` arrays of up to 32 cues each with {name, scene?, notes, ticksPerRow?}.
   `presentation` takes `title` and `cover` arrays of three options each. Older sessions review them separately.
   Follow `nextStep` when a single level skips the layouts card. An option is
   `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`

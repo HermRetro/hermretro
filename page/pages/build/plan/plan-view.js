@@ -41,13 +41,13 @@ export const selectedOption = (plan, stage) =>
     ? plan.cards.presentation?.[stage]?.[plan.picked.presentation[stage]]
     : (plan.cards[stage]?.options?.[plan.picked?.[stage]] ?? null)
 
-export function PlanTrack({ plan, work, onWork, decisions, onDecisions, onSheet }) {
+export function PlanTrack({ plan, work, onWork, decisions, onDecisions, onSheet, sheet }) {
   const steps = plan.guided
     ? ['questions', ...plan.all, 'build']
         .filter(k => !plan.delegated.includes(k) && !(k === 'levels' && plan.approved.includes(k) && !plan.cards.levels?.options.length))
         .map(k => [k, k === 'level' ? 'Playtest' : STAGE_NAMES[k]])
     : PLAN_STEPS
-  const now = steps.findIndex(([id]) => id === planStep(plan))
+  const now = plan.delivered ? steps.length : steps.findIndex(([id]) => id === planStep(plan))
 
   return jsxs('div', {
     className: 'cs-b-pm-head',
@@ -69,7 +69,7 @@ export function PlanTrack({ plan, work, onWork, decisions, onDecisions, onSheet 
         )
       }),
       onDecisions ? jsx('button', { className: 'cs-b-pm-quiet', onClick: onDecisions, 'aria-pressed': decisions, children: 'Decisions' }) : null,
-      jsx('button', { className: 'cs-b-pm-quiet cs-gd-sheet-toggle', onClick: onSheet, children: 'The plan' }),
+      jsx('button', { className: 'cs-b-pm-quiet cs-gd-sheet-toggle' + (plan.guided?' guided':''), onClick: onSheet, 'aria-pressed': sheet, children: plan.guided ? 'Game design' : 'The plan' }),
       jsx('button', {
         'aria-pressed': work,
         className: 'cs-b-pm-quiet',

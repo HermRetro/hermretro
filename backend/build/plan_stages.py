@@ -217,6 +217,10 @@ def show(registry, find, stage, card: dict, noted) -> dict:
 
     def change(plan):
         _current(plan, stage)
+        if stage == "style" and plan["guided"]:
+            previous = plan["cards"].get(stage, {}).get("previous")
+            if previous:
+                card["previous"] = previous
         plan["cards"][stage] = {} if stage == "art" and not plan["guided"] else card
         plan.update(shown=stage, review=plan["review"] + 1, held=True, questions=[], choices=[])
         if plan["guided"] and stage == "levels" and not card["options"]:
@@ -282,6 +286,8 @@ def revisit(registry, find, stage, review, stored):
         card = plan["cards"].get(stage)
         if not card or stage == "levels" and not card.get("options"):
             raise StageError("INVALID", "This stage has no saved review.")
+        if stage == "style" and stage in plan["picked"]:
+            card["previous"] = card["options"][plan["picked"][stage]]
         before = GUIDED[: GUIDED.index(stage)]
         plan["approved"] = [key for key in before if key in plan["approved"]]
         plan["delegated"] = [key for key in before if key in plan["delegated"]]
@@ -320,7 +326,15 @@ def approve(
                 selected = audio if isinstance(audio, dict) else {}
                 for kind, options in card["sounds"].items():
                     choice = selected.get(kind)
-                    plan["audio"][kind] = "off" if choice == "off" else _pick(options, choice)
+                    if isinstance(choice, list):
+                        if not choice or len(choice) > len(options):
+                            raise StageError("NO_PICK", "Keep sounds or select silence.")
+                        kept = sorted({_pick(options, index) for index in choice})
+                        if len(kept) != len(choice):
+                            raise StageError("INVALID", "Choose each sound once.")
+                        plan["audio"][kind] = kept
+                    else:
+                        plan["audio"][kind] = choice if choice in ("off", "auto") else _pick(options, choice)
             plan["approved"].append(stage)
         if rest:
             if plan["guided"]:
