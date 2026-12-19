@@ -12,6 +12,9 @@ export function issues(report, local, submission, editing) {
   const checks = local?.checks || []
   const errors = [...(report?.blocking || []), ...checks.filter(item => item.status === 'failed')]
   if (local?.error) errors.push({ name: 'Game check', message: local.error })
+  if (submission?.error && (!submission.failed || submission.failed === 'discoverStatus')) {
+    errors.push({ name: 'Discover status unavailable', message: submission.error })
+  }
   const warnings = [...(report?.warnings || []), ...checks.filter(item => item.status === 'warning')]
   if (submission?.status === 'failed') {
     // Failure of the last submission must not prevent a corrected version.
@@ -48,16 +51,17 @@ function count(n, name) {
   return n + ' ' + name + (n === 1 ? '' : 's')
 }
 
-export function CheckReport({ findings, name, action, game }) {
+export function CheckReport({ findings, name, action, game, incomplete }) {
   const { errors, warnings, passed } = findings
   const failed = errors.length
-  const state = failed ? 'error' : warnings.length ? 'warning' : 'pass'
+  const state = failed ? 'error' : incomplete || warnings.length ? 'warning' : 'pass'
+  const verdict = failed ? action + ' blocked' : incomplete || (warnings.length ? 'Ready with warnings' : 'All checks passed')
   const total = [count(failed, 'error'), count(warnings.length, 'warning'), passed.length + ' passed'].join(' · ')
   return <section className="cs-share-report">
     <div className="cs-share-bar"><h3>{name} checks</h3><code>{game.displayTitle || game.title}</code></div>
     <div className="cs-share-note" data-tone={state} role="status">
       <Codicon name={state} size={22} />
-      <div><h3>{failed ? action + ' blocked' : warnings.length ? 'Ready with warnings' : 'All checks passed'}</h3><code>{total}</code></div>
+      <div><h3>{verdict}</h3><code>{total}</code></div>
     </div>
     {[[errors, 'error', 'Must fix'], [warnings, 'warning', 'Optional fixes']].map(([rows, icon, label]) =>
       rows.length ? <details key={icon} data-tone={icon} open>

@@ -25,13 +25,16 @@ export function ShareContent({ ctx, game, report, pending, error, confirmed, fix
   const publish = kind === 'discover'
   const record = github && report?.published
   const busy = pending !== null
+  const awaitingStatus = submission.busy || submission.refreshing || (!submission.status && !submission.error)
+  const awaitingListing = ['listing', 'shots'].includes(screen) && (!listing || !editor.local || editor.loading || editor.reading)
+  const checking = pending === 'review' || !!(publish && record && acceptedHere && (awaitingStatus || awaitingListing))
   const name = publish ? 'Publish' : github ? 'GitHub' : 'Export'
   const needsSetup = github && setup && (!setup.gh || !setup.git || needsSignIn)
   const accounts = [...new Set([account, ...(setup?.accounts || [])].filter(Boolean))]
   const blocking = (report?.blocking || []).filter(item => !(needsSetup && setupProblem(item)) &&
     !(item.code === 'NO_CHANGES' && (publish ? !report.listingChecked : !checks && screen === 'home')))
   const findings = issues({ ...report, blocking }, listing && editor.local, publish && submission, !!listing)
-  const fixButton = findings.count && canFix(game) ? <FixButton fix={() => fix(findings, name)} primary={!!findings.errors.length && checks} disabled={busy} /> : null
+  const fixButton = !checking && findings.count && canFix(game) ? <FixButton fix={() => fix(findings, name)} primary={!!findings.errors.length && checks} disabled={busy} /> : null
   const files = <FileReview report={report} findings={findings} checks={() => showChecks(true)} />
   const problems = <>{blocking.map((item, i) => <div key={i} role="alert">{item.message}</div>)}{files}</>
   const menu = { ctx, game, report, screen, go, close, busy, submission, save, edit,
@@ -43,7 +46,6 @@ export function ShareContent({ ctx, game, report, pending, error, confirmed, fix
   const form = <ShareForm {...{ github, report, draft, accounts, change, confirmed, visibility }}
     browse={ctx.os?.pickOpenPath ? browse : null} sourceLabel={hasRom ? 'Game + Source' : 'Source only'} />
 
-  const checking = pending === 'review'
   const fail = error && <div role="alert">{error}
     {report?.visibilityUnconfirmed && <button type="button" disabled={busy} onClick={refresh}>Check again</button>}
   </div>
@@ -82,12 +84,13 @@ export function ShareContent({ ctx, game, report, pending, error, confirmed, fix
     <div className="cs-share-body" key="checks">
       {fail}
       {checking ? <Note title="Checking game…" icon="refresh">{name}</Note> :
-        <CheckReport findings={findings} name={name} game={game} action={action} />}
+        <CheckReport findings={findings} name={name} game={game} action={action}
+          incomplete={error ? 'Checks incomplete' : listing && !report.listingChecked ? 'Listing check incomplete' : null} />}
     </div>
-    <Actions back={back} disabled={!!disabled && !canReview || busy}
+    <Actions back={back} disabled={!!disabled && !canReview || busy || checking}
       go={!needsSetup && !findings.errors.length && (canReview ? () => showChecks(false) : start)}
       label={publish ? 'Preview listing' : github ? 'Review upload' : 'Review export'} icon="checklist">
-      <button type="button" disabled={busy} onClick={recheck}>Recheck</button>{fixButton}
+      <button type="button" disabled={busy || checking} onClick={recheck}>Recheck</button>{fixButton}
     </Actions>
   </>
   if (confirmed && canReview) return <>

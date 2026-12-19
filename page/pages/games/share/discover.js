@@ -177,18 +177,19 @@ export function useSubmission(game, account, published, initial) {
   async function run(action, params, background = false) {
     const current = ++sequence.current
     // A new submission must never display the prior version's status or withdrawal action.
-    if (!background) setState(old => action === 'discoverSubmit'
+    if (background) setState(old => ({ ...old, refreshing: true }))
+    else setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
-      : { ...old, busy: action, error: null, backoff: 0 })
+      : { ...old, busy: action, refreshing: false, error: null, backoff: 0 })
     const reply = await verify(action, { account, ...(action === 'discoverStatus' ? { includeLive: true } : {}), ...params })
     if (current !== sequence.current) return
     if (!reply || reply.code === 'REPO_RENAMED') {
-      if (!background) setState(old => ({ ...old, busy: null }))
+      setState(old => ({ ...old, busy: null, refreshing: false }))
       return
     }
     if (background && (reply.error || (reply.status === state.status && reply.number === state.number))) {
       setState(old => ({
-        ...(reply.error ? old : { ...reply, listing: reply.listing || old.listing }),
+        ...(reply.error ? { ...old, refreshing: false, error: reply.error, failed: action } : { ...reply, listing: reply.listing || old.listing }),
         backoff: Math.min(3, (old.backoff || 0) + 1)
       }))
       return

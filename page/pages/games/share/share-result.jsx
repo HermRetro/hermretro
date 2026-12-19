@@ -12,7 +12,7 @@ function SubmissionResult({ ctx, game, result, record, onEdit, fix }) {
   const findings = issues(null, null, submission)
   return <>
     <DiscoverStatus ctx={ctx} submission={submission} version={record.version} commit={record.commit} onEdit={onEdit} justPublished />
-    {!!findings.count && canFix(game) && <FixButton fix={() => fix(findings, 'Publish')} disabled={!!submission.busy} />}
+    {!!findings.count && !submission.refreshing && canFix(game) && <FixButton fix={() => fix(findings, 'Publish')} disabled={!!submission.busy} />}
   </>
 }
 

@@ -296,6 +296,12 @@ await runScenarios([
       await rights()
       await typeInto(find('[aria-label="Release notes"]'), 'New level')
       await press('Preview listing')
+      check('confirmation waits for the outstanding submission status', () => {
+        assert.match(panel.textContent, /Checking game/)
+        assert.doesNotMatch(panel.textContent, /Upload & submit/)
+      })
+      await act(async () => status.resolve(submitted))
+      await press('Preview listing')
       assert.match(panel.textContent, /Upload & submit/)
       assert.equal(calls.at(-1).discover.mirror, true)
       assert.match(panel.textContent, /Temporary Discover hosting enabled/)
@@ -306,6 +312,11 @@ await runScenarios([
       })
       await press('Preview listing')
       assert.equal('mirror' in calls.at(-1).discover, false)
+      await press('Back')
+      const late = Promise.withResolvers()
+      responses.discoverStatus = late.promise
+      await press('Refresh')
+      await press('Preview listing')
       await setDiscover(false)
       check('disabling Discover retires the listing review without losing the ordinary changelog', () => {
         assert.match(panel.textContent, /Discover is off/)
@@ -313,7 +324,7 @@ await runScenarios([
       })
       responses.discoverStatus = submitted
       await setDiscover(true)
-      await act(async () => status.resolve({ ...submitted, status: 'withdrawn' }))
+      await act(async () => late.resolve({ ...submitted, status: 'withdrawn' }))
       check('reopening asks for current status and requires a new opt-in', () => {
         assert.match(panel.textContent, /In review/)
         assert.equal(!!find('[aria-label=Title]'), false)
