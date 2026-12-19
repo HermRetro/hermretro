@@ -28,6 +28,10 @@ results. Build keeps the current game visible while the backend timestamps the s
 live and saved presentations with that time. A new conversation keeps its own presentations through
 acknowledgement and project binding, including when the time lookup fails. Leaving Build ends the visit.
 The transcript and empty conversation each place the player in their own layout.
+Reported turns fold the work into Activity. Details holds build metadata, counts and evidence.
+Failed or blocked checks and unfinished builds stay visible. The player places game controls to the
+left and guided feedback to the right, below the screen when space is tight. Folding either side
+leaves the same frame running. The Playtest setting defaults to open for reports with checks.
 For a current, playing build with no shelf artwork, the inline player shares the Emulator's title screen
 capture. To save a frame, the playing turn's completed presentation must match the game and timestamp
 on the shelf and any live or recovered presentation. Requested previews, unfinished reports, status

@@ -187,7 +187,9 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   far. The moment the turn ends it folds into that line (the step count and how long the turn took), which opens
   the same trace again. The reader's own fold or unfold lasts only for the phase it was made in. Beside the folded
   line a small asset stack opens the first picture the turn made (pictures a step only looked at and playtest
-  frames do not count).
+  frames do not count). Completed turns with reports fold into Activity instead, with the count,
+  duration and asset stack available when expanded. When a reply follows an accepted report, commentary
+  between the work and that report stays with the trace, including any retries.
   A thought is the model's reasoning, kept as a `thought` item (`chat/reducer.js`, `chat/history.js`,
   `chat/thoughts.js`): `reasoning.delta` text while it streams; `reasoning.available` when a response's reasoning
   comes in one piece (Hermes sends it after the response's words, cut to 500 characters, so the thought goes
@@ -225,26 +227,23 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   A compact ROM result without an outcome starts as unknown. It is shown as built only if a saved snapshot
   confirms the exact stored result occurrence.
 - **Build results.** Each turn that finishes a ROM or web compile gets a build number in conversation order.
-  Its result has no box (`transcript/build-card.js`): the game's picture with Play at its corner (the newest
-  build only), and beside it the report's title, "Build #n · time", then one line each for what was play-tested,
-  failed, not tested and noted, and Details. A narrow chat puts them under the picture. Every other build
-  is one line (`line`): its title, "Build #n · time", the same counts and Details, with what its turn edited
-  above the line and no Keep or Undo. At the chat's full width a long title is cut short so the rest fits on the
-  line; a narrower chat lets the line wrap. A build that didn't
+  The newest playable result has Play beside Details (`transcript/build-card.js`). Details holds the
+  title, number, time, presentation note and counts. Failed and blocked checks and unknown outcomes
+  stay visible. Older builds have Details without Play. A build that didn't
   finish is "Build #n didn't finish" on a red rule, with its diagnostic and "Ask HermRetro to fix it" on the
   latest turn, and no picture; its turn's steps line carries the failed mark.
   Each picture the turn edited (up to three) shows beside what it replaced (Before → After at the turn's start
   and end); when the earlier version is available, the latest turn offers Keep and Undo. Undo restores the
   earlier version and offers to rebuild. A build's new pictures are not on its face: they are in Details, and a
-  reply keeps the ones it sent. A turn that only drew (no build) shows what it drew, with its name. Details is a
+  reply keeps the ones it sent. A turn that only drew shows its picture. A new cover gets a larger preview. Details is a
   plain list on a rule: the report's summary, what was Made (or Changed, when not everything is new) with a
   thumbnail each, then by name the pictures the turn made that the report leaves out (six at most; a picture the
   backend will not give, such as another game's, gets no row), the playtest's frames to replay, then Play-tested, Failed, Not tested, You might notice and Difficulty.
   A build the turn reported or presented with `unfinished` (before it passed its checks) is marked Unfinished
-  beside its number; Details gives the reason, why a presented copy is not the current sources and what was not
+  even when folded. Details gives the reason, why a presented copy is not the current sources and what was not
   verified (`normalizeUnfinished`, `mergeUnfinished` in `chat/report.js`), and Builds ▾ marks it unfinished.
-  The newest reply's suggestions (`report.suggestions`) sit under it on the user's side, as dashed bubbles: one
-  puts its words in the message box and sends nothing.
+  The newest reply's suggestions (`report.suggestions`) sit under it on the user's side as dashed bubbles.
+  They move into Details while the game is open. Each fills the message box without sending.
   The report's own rows open the original images at the report capture time from its tool result, or the
   recorded tool time for older reports; the rows added after them show each picture as the turn left it (the
   turn may have gone on after its report). Turns without reports list the pictures they made, as they are now. Recorded playtest
@@ -321,28 +320,23 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   an animation on that state (`OpenAsset`'s request takes `state`, a state's name). Below 520 px the rail is a row
   above the pieces.
 - **The game, in the conversation** (user: "for now it should only ever show up when the agent has
-  finished and the user can play test the game"). Beside the newest build's result the game rests as its
-  picture, its own screen (never one of the turn's playtest frames, which may show another copy than the one
-  Play opens), with Play at the corner (`player/play-card.js`; dimmed, with "The playable copy is not ready
-  yet", when it is not). Play opens the real player under the result (no third column; a game built outside the
-  conversation gets the same picture). It opens by itself when the agent presented the game that turn
-  (`chromatic_present_game` from a Build conversation opens no tab beside the chat; its note shows under the
-  build's number, beside the picture of a turn that only presented, and on the player). While the agent works
-  there is no picture, the build's line says "Playable again when HermRetro finishes", and the game comes back
-  when it is done.
+  finished and the user can play test the game").
+  Play opens the real player under the result. Games built outside the conversation still have a
+  picture with Play in the corner (`player/play-card.js`). A presentation opens the game when the agent
+  finishes. While the agent works, the build line says "Playable again when HermRetro finishes".
   It takes the live player from the Emulator page (a tab beside the chat keeps it
   and offers "Bring it here"); keys reach the game only after a click in it. The player
-  (`page/pages/build/player/`, user-approved mockup `chromatic-studio-mockups/inline-player/inline-player-final.html`):
-  - **Free play** opens by default. The toolbar shows the game and build, Chromatic, Annotate, sound,
-    pause, screenshot, full screen and close. More holds the whole-number scales (Fit, 2×, 3×, 4×),
-    Ask HermRetro, restart and record. The PC controls beside the game wrap below on small screens.
-    They pair the game card's action labels with the keys from `shared/player/keys.js`.
-  - **Playtest** opens one question at a time. Failed, untested and review items and earlier reports
+  (`page/pages/build/player/`) keeps one frame mounted across layout changes.
+  - **Controls** on the left pair game actions with keyboard bindings. All keys includes unused
+    buttons. Each side folds independently. When both sides and a 2× screen do not fit, the sides
+    wrap below the game. The toolbar below the screen holds sound, pause, More, full screen and close.
+    More holds Chromatic, the whole-number scales, Annotate, screenshot, Ask HermRetro, restart and recording.
+  - **Playtest** opens on the right for reports with checks, one question at a time. Failed, untested and review items and earlier reports
     come first. All checks includes the agent's passed checks. The player can skip, pick or write a
     reply, attach a frame and pinpoint a pixel on it. Report issue also works without a build report.
     Review allows edits and removals. Send feedback submits one message in the game's chat, keeping
     the composer draft. Only accepted answers update the last 12 builds of local check history.
-    Unsent drafts stay in memory for up to six player sessions. Settings can open Playtest by default.
+    Unsent drafts stay in memory for up to six player sessions. Settings can keep Playtest closed.
   - **Annotate**: the engine's own annotation (frozen frame, `hitTest` snapping to sprites, sprite groups
     and tiles, names and hardware metadata, live palette preview through its controls) with our UI:
     numbered boxes in the frame, the panel lists each mark with a close-up, its colours (recolour preview)

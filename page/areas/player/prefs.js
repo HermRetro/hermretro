@@ -3,7 +3,7 @@ import { SCALES } from '#shared/player/scale.js'
 
 const KEY = 'inlinePlayer'
 
-const DEFAULTS = { view: 'screen', scale: 'fit', finish: '', panel: false }
+const DEFAULTS = { view: 'screen', scale: 'fit', finish: '', panel: true }
 
 const PREFS = atom(null)
 

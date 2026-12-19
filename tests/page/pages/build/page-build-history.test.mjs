@@ -112,7 +112,7 @@ await runScenarios([
       await settle()
       check('the earlier build is one line in the conversation, with its turn above it', () => {
         const earlier = view.node.querySelector('.cs-b-bc.line[data-build="1"]')
-        assert.match(earlier.querySelector('.cs-b-bc-info').textContent, /^make the frog jumpBuild #1 · /)
+        assert.equal(earlier.querySelector('.cs-b-bc-info').textContent, 'Details')
         assert.ok(!earlier.querySelector('.cs-b-pc'), 'only the newest build has the game beside it')
         assert.match(earlier.closest('.cs-b-turn').textContent, /It jumps\./)
       })
@@ -155,10 +155,9 @@ await runScenarios([
         assert.equal(restore?.textContent, 'Restore')
         assert.equal(restore.disabled, false)
       })
-      check('the game rests as its own screen with Play, not as one of the turn’s playtest frames', () => {
+      check('the game rests as a Play button without repeating the artwork', () => {
         assert.ok(updating.node.querySelector('.cs-b-bc[data-build="2"] .cs-b-pc-go'))
-        assert.equal(updating.node.querySelector('.cs-b-pc-screen img')?.getAttribute('src'), titleScreen)
-        assert.match(updating.node.querySelector('.cs-b-pc-screen img')?.alt ?? '', / title screen$/)
+        assert.ok(!updating.node.querySelector('.cs-b-pc-screen'))
       })
       await key('keydown', 'Escape')
       await click('Update ready', updating.node); await click('Update', updating.node.ownerDocument.querySelector('.cs-upd-dlg')); await settle(40)
@@ -388,6 +387,10 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.asset_restore'] = params => { restores.push(params); onDisk = 'v1'; return { ok: true, path: art, versions: [] } }
 
       const view = await mount(page)
+      await settle(100)
+      assert.ok(!view.node.querySelector('.cs-b-wk-assets'))
+      assert.ok(view.node.querySelector('.cs-b-ba-side.cover'))
+      await click('Activity', view.node)
       await settle(100)
       const stacked = () => [...view.node.querySelectorAll('.cs-b-wk-row .cs-b-stack-i img')].map(node => node.getAttribute('src'))
       check('the turn shows both spellings of the picture it made as the file is now', () => { assert.deepEqual(stacked(), [look.v2, look.v2]) })

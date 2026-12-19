@@ -87,7 +87,7 @@ await runScenarios([
       // the conversation is back on screen.
       const early = await mount(page)
       await settle(100)
-      await click('11 steps', early.node.querySelector('.cs-b-turn'))
+      await click('Activity', early.node.querySelector('.cs-b-turn'))
       check('a stored thought is not drawn until Hermes says this session shows its reasoning', () => {
         assert.equal(early.node.querySelectorAll('.cs-b-turn .cs-b-wk-body .cs-b-tr').length, 11); assert.equal(flagReads, 1)
       })
@@ -106,12 +106,9 @@ await runScenarios([
       await settle()
       await click('Show', transcript.node.querySelectorAll('.cs-b-brow')[1])
       await settle()
-      check('the report becomes build #1’s result: its title, its number and what was tested, the rest in Details', () => {
+      check('the folded result leaves the title, build number and test counts in Details', () => {
         const card = transcript.node.querySelector('.cs-b-bc[data-build="1"]')
-        assert.ok(card); assert.match(card.querySelector('.cs-b-bc-title').textContent, /Robin in the sky/)
-        assert.match(card.querySelector('.cs-b-bc-meta').textContent, /^Build #1 · /)
-        assert.ok(!card.querySelector('.cs-b-bc-sum') && !card.querySelector('.cs-b-bc-changes'))
-        assert.deepEqual([...card.querySelectorAll('.cs-b-bc-counts li')].map(node => node.textContent), ['2play-tested', '1not tested', '1note'])
+        assert.equal(card.querySelector('.cs-b-bc-info').textContent, 'Details')
         assert.ok(!/chromatic_build_report|Using build report/.test(transcript.node.textContent), 'the report is not a step')
       })
       check('the reply leads its build result, and its pictures are small cards in one row', () => {
@@ -134,8 +131,12 @@ await runScenarios([
       check('Details gives the summary, what changed, what was play-tested and not, the notes and the difficulty', () => {
         assert.deepEqual([...transcript.node.querySelectorAll('.cs-b-bc-details .cs-b-bc-changes li')].map(node => node.textContent), ['+Robin sprite, 3 views', '~Camera follows the player', '~cover.png'], 'Frog Post’s cover, which the report leaves out, is listed by name; Lamplight’s is not')
         assert.deepEqual([...coverAsked].sort(), [2_000_000, 2_100_000], 'the cover is asked for as the turn began and left it, never at the report’s time')
-        const details = transcript.node.querySelector('.cs-b-bc-details').textContent
-        assert.match(details, /^A little red robin.*Changed.*Play-tested.*Robin faces where it flies.*Not tested.*Sound.*You might notice.*only flaps while moving.*Difficulty.*nothing can hurt the robin/)
+        const card = transcript.node.querySelector('.cs-b-bc-details')
+        assert.match(card.querySelector('.cs-b-bc-title').textContent, /Robin in the sky/)
+        assert.match(card.querySelector('.cs-b-bc-meta').textContent, /^Build #1 · /)
+        assert.deepEqual([...card.querySelectorAll('.cs-b-bc-counts li')].map(node => node.textContent), ['2play-tested', '1not tested', '1note'])
+        const details = card.textContent
+        assert.match(details, /A little red robin.*Changed.*Play-tested.*Robin faces where it flies.*Not tested.*Sound.*You might notice.*only flaps while moving.*Difficulty.*nothing can hurt the robin/)
       })
       check('a failed compile is build #2 that didn\u2019t finish, with what went wrong, and the pill says so', () => {
         const card = transcript.node.querySelector('.cs-b-bc[data-build="2"]')
@@ -156,7 +157,7 @@ await runScenarios([
         const order = [...turn.querySelector('.cs-b-her').children].map(node => node.className.split(' ')[0])
         assert.deepEqual(order.slice(0, 3), ['cs-b-agent', 'cs-b-wk', 'cs-b-agent'], 'the words before the first step, the trace, the closing words')
       })
-      await click('11 steps', transcript.node.querySelector('.cs-b-turn'))
+      await click('Activity', transcript.node.querySelector('.cs-b-turn'))
       check('opened, it lists every step in the order it ran with its tool and command, then the stored thought', () => {
         const rows = [...transcript.node.querySelectorAll('.cs-b-turn .cs-b-wk-body .cs-b-tr')]
         assert.deepEqual(rows.slice(0, 11).map(row => row.querySelector('.cs-b-tool-id').textContent), ['skill_view', 'skill_view', 'project_inspect', 'project_inventory', 'asset_import', 'sprite_edit', 'terminal', 'scene_update', 'actor_update', 'rom_build', 'emulator_step'])
@@ -608,7 +609,11 @@ await runScenarios([
       scenario.games = answered({ games: [{ ...frog, session: { storedId: 'st-unfinished' } }], device: { hardwareEnabled: false, skipped: true } })
       const report = {
         title: 'Lamp in the dark', summary: 'The lamp lights.', tested: ['Lamp lights'],
-        checks: [{ id: 'T1', text: 'The lamp lights', result: 'not run' }], difficulty: 'Easy.'
+        checks: [
+          { id: 'T1', text: 'The lamp lights', result: 'not run' },
+          { id: 'T2', text: 'The door opens', result: 'failed' },
+          { id: 'T3', text: 'Reach the exit', result: 'blocked' }
+        ], difficulty: 'Easy.'
       }
       const shown = { ok: true, studio: { gameId: frog.id, note: null }, message: 'Shown.', unfinished: { request: 'Show me now', notVerified: [NOT_RUN], notCurrent: NOT_CURRENT } }
       scenario.byMethod['session.resume'] = resumeConversation(() => [
@@ -628,6 +633,10 @@ await runScenarios([
       const view = await mount(page)
       await settle(100)
       const card = n => view.node.querySelector(`.cs-b-bc[data-build="${n}"]`)
+      check('failed and blocked checks stay visible while ordinary results are folded', () => {
+        assert.match(card(1).textContent, /The door opens \(failed\).*Reach the exit \(blocked\)/)
+        assert.doesNotMatch(card(1).textContent, /The lamp lights/)
+      })
       check('the unfinished build says so on its card', () => {
         assert.equal(card(2).querySelector('.cs-b-bc-unfinished').textContent, 'Unfinished')
       })
