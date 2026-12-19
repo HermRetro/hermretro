@@ -33,13 +33,17 @@ class Components(unittest.TestCase):
 
     def test_catalog_returns_short_summaries_then_one_batch_with_shared_dependencies(self):
         result = self.call("search")
-        second = self.call("search", offset=result["next"])
-        for page in (result, second):
-            self.assertLess(len(json.dumps(page)), 850)
-        self.assertFalse(result["matches"].keys() & second["matches"].keys())
-        self.assertNotIn("next", second)
-        self.assertEqual(len(result["matches"]) + len(second["matches"]), 26)
-        self.assertEqual(set(self.call("search", query="collision")["matches"]), {"body", "impact"})
+        seen = set()
+        while True:
+            self.assertLess(len(json.dumps(result)), 850)
+            self.assertFalse(seen & result["matches"].keys())
+            seen.update(result["matches"])
+            if "next" not in result:
+                break
+            self.assertEqual(result["next"], len(seen))
+            result = self.call("search", offset=result["next"])
+        self.assertEqual(len(seen), 42)
+        self.assertEqual(set(self.call("search", query="collision")["matches"]), {"body", "impact", "overlap"})
         self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
         before = (self.source / "main.c").read_bytes()
         installed = self.call("add", names=["loop", "tune", "input", "sound"])
@@ -65,6 +69,22 @@ class Components(unittest.TestCase):
             "points": "score",
             "streak": "combo",
             "hud update": "hud_value",
+            "free list": "pool",
+            "hurtbox": "overlap",
+            "bullet": "projectile",
+            "patrol": "patrol",
+            "flee": "pursuit",
+            "spawner": "spawn",
+            "loot": "pickup",
+            "sparks": "particles",
+            "camera shake": "shake",
+            "blink": "flash",
+            "hit stop": "hitstop",
+            "palette cycling": "palette_cycle",
+            "screen change": "transition",
+            "easing": "tween",
+            "dialogue": "typewriter",
+            "navigation": "menu",
         }
         for query, name in queries.items():
             with self.subTest(name=name):

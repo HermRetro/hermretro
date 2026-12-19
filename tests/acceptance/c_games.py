@@ -1,9 +1,6 @@
 """A game written in C, built by the toolchain's real GBDK and played in its PyBoy, its pictures made C by its png2asset
 and its variables read by name, and the C skill's pieces and sample game built and played: the engine tests that need
-them (tests/engine/c-real/c-game-real.test.mjs, c-art-real.test.mjs, c-memory-real.test.mjs, c-picture-real.test.mjs,
-c-symbols-real.test.mjs, c-pieces-real.test.mjs, c-pieces-sprites-real.test.mjs, c-pieces-clip-real.test.mjs,
-c-pieces-map-real.test.mjs, c-pieces-data-real.test.mjs and c-sample-game-real.test.mjs), which the fast checks skip,
-run here with the suite's toolchain."""
+them. Run the real suites listed below with the acceptance toolchain."""
 
 from __future__ import annotations
 
@@ -24,6 +21,8 @@ TESTS = [
     "tests/engine/c-real/c-pieces-real.test.mjs",
     "tests/engine/c-real/c-motion-real.test.mjs",
     "tests/engine/c-real/c-gameplay-real.test.mjs",
+    "tests/engine/c-real/c-entities-real.test.mjs",
+    "tests/engine/c-real/c-presentation-real.test.mjs",
     "tests/engine/c-real/c-pieces-sprites-real.test.mjs",
     "tests/engine/c-real/c-pieces-clip-real.test.mjs",
     "tests/engine/c-real/c-pieces-map-real.test.mjs",

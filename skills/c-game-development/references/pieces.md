@@ -114,6 +114,28 @@ then `rand()`, `randw()` or `random_below(n)`.
 - `checkpoint.c`, `checkpoint.h` — keep a RAM copy of just the fields to restore. Reuse the same data type
   on both calls. For progress across power cycles see [saves](banks-and-saves.md#saves).
 
+## Entities and interactions
+
+- `pool.c`, `pool.h` — Reserve one link byte per object. On `POOL_NONE` choose whether to defer, skip or recycle.
+- `overlap.c`, `overlap.h` — Test two boxes in the same coordinate space. Empty boxes and edge contact miss.
+- `projectile.c`, `projectile.h` — Set position, velocity and life in moves. Test hits on each successful step, including the last.
+- `patrol.c`, `patrol.h` — Advance one coordinate and turn on reaching either endpoint. Choose how to react there.
+- `pursuit.c`, `pursuit.h` — Choose speed per axis. Approach to a gap with positive speed or retreat with negative speed.
+- `spawn.c`, `spawn.h` — Check capacity and game rules before calling. A blocked spawn stays due.
+- `pickup.c`, `pickup.h` — Pass a contact result each tick. Delay zero keeps the item collected until reset.
+- `particles.c`, `particles.h` — Supply velocities and lifetimes. Tick with signed gravity and choose how to render each live particle.
+
+## Presentation and polish
+
+- `shake.c`, `shake.h` — Set duration and a seed per axis. Add offsets to the current base view to avoid drift.
+- `flash.c`, `flash.h` — Use the alternate appearance on 1. Keep the original available for 0.
+- `hitstop.c`, `hitstop.h` — Tick once per frame. Skip the affected updates on 1 and let other systems continue.
+- `palette_cycle.c`, `palette_cycle.h` — Rotate a writable color range on your own schedule. Upload through your existing palette code.
+- `transition.c`, `transition.h` — Draw each phase using your own effect. Check the returned SWAP and DONE bits independently.
+- `tween.c`, `tween.h` — Reuse one progress value across several signed ranges, including reversed endpoints.
+- `typewriter.c`, `typewriter.h` — Draw each nonzero byte. Keep the text accessible until the cursor clears.
+- `menu.c`, `menu.h` — Supply −1, 0 or +1 from your controls. Use the selected index for your own confirm action.
+
 ## The sample game
 
 `templates/game/` is Glimmer Hedge, a complete game made only from the pieces: a spark crosses a hedge garden twice

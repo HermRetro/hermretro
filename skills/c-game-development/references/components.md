@@ -20,6 +20,7 @@ Check files, use, dependencies and hardware costs before committing resources.
 - **Example:** `chromatic_component_add {"names":["input","body","sprites"]}`
 
 Adds dependencies too. Repeat to restore missing copies. Existing edits stay intact.
+For example, combine `pool`, `projectile` and `overlap` for shots or use any one alone.
 Include the headers you need. The optional loop supplies game_loop() and leaves main.c alone.
 
 ## `chromatic_component_list`
