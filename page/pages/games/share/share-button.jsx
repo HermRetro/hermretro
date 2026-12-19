@@ -204,7 +204,12 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       editor.toggle(false)
       setReport(null)
     } else invalidate()
-    setDraft(old => ({ ...old, [key]: value, ...(key === 'mode' ? { modeChosen: true } : {}), ...(key === 'account' ? { repo: undefined, copyright: undefined } : {}) }))
+    setDraft(old => ({
+      ...old, [key]: value,
+      ...(key === 'repo' && { account }),
+      ...(key === 'mode' && { modeChosen: true }),
+      ...(key === 'account' && { repo: undefined, copyright: undefined })
+    }))
     if (['mode', 'format', 'account', 'bump', 'visibility'].includes(key)) refresh()
   }
 

@@ -97,6 +97,7 @@ export function Files({ report, changes = false }) {
 export function FileReview({ report, findings, checks }) {
   const [open, setOpen] = useState(false)
   const files = report?.manifest
+  const errors = findings.errors.length
   const count = findings.warnings.length
   return <>
     <div className="cs-share-review">
@@ -105,7 +106,7 @@ export function FileReview({ report, findings, checks }) {
       </button>}
       {!!findings.count && <button type="button" className="cs-share-warn" onClick={checks}>
         <Codicon name="warning" size={14} />
-        {[findings.errors.length && findings.errors.length + ' errors', count && count + (count === 1 ? ' warning' : ' warnings')].filter(Boolean).join(' · ')}
+        {[errors && errors + (errors === 1 ? ' error' : ' errors'), count && count + (count === 1 ? ' warning' : ' warnings')].filter(Boolean).join(' · ')}
       </button>}
     </div>
     {open && <Files report={report} />}
