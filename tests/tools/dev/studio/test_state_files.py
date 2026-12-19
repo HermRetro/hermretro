@@ -54,6 +54,23 @@ class StateFilesTest(unittest.TestCase):
                     answered = [script for script in state["scripts"] if script["match"].lower() in step.lower()]
                     self.assertTrue(answered, f"{name}: no script of its own answers {step!r}")
 
+    def test_failed_build_removes_only_the_event_it_added_to_the_start_scene(self):
+        state = state_files.read()["builds"]
+        last_turn = [step for step in state["steps"] if step.startswith("say ")][-1]
+        script = next(script for script in state["scripts"] if script["match"] in last_turn.lower())
+        calls = [call for step in script["steps"] for call in step.get("call", [])]
+        self.assertEqual(
+            [call["tool"] for call in calls], ["chromatic_script_edit", "chromatic_rom_build", "chromatic_script_edit"]
+        )
+        insert, _, delete = (call["args"] for call in calls)
+        scene = json.loads((TOP / "engine/examples/starter/project/scenes/start/scene.gbsres").read_text())
+        self.assertEqual(insert["target"], {"sceneId": scene["id"]})
+        self.assertEqual(insert["action"], "insert")
+        self.assertEqual(insert["event"]["command"], "EVENT_GBVM_SCRIPT")
+        self.assertEqual(delete["action"], "delete")
+        self.assertEqual(delete["target"], insert["target"])
+        self.assertEqual(delete["eventId"], insert["event"]["id"])
+
     def test_a_state_is_read_with_what_it_left_out(self):
         self.state("next", **{"from": "base"})
         self.assertEqual(
