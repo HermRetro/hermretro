@@ -10,7 +10,7 @@ from ...game import licence
 from ...system import flags
 from ...library.gateway import JobError, jobs
 from ...library.gateway import answered, answered_with_ctx, bad, game_param, game_root, request_id, started
-from . import discover, discover_listing, export_game, publish_game, publish_tools, reviews
+from . import discover, discover_listing, export_game, manage, publish_game, publish_tools, reviews
 
 
 def _require_discover(ctx, listing):
@@ -40,12 +40,25 @@ def rpc_game_share(params: dict, ctx) -> dict:
     def entry():
         return host.registry().get(game) if game_root(game) == root else None
 
+    if action in ("saveCard", "changeVisibility"):
+        return manage.handle(root, entry, params)
     if action == "cancel":
         return jobs.cancel_share(request_id(params), game)
     if action == "review":
         if kind == "export":
             return export_game.export(root, entry, params, scope)
-        options = replace(publish_tools.options_for(params), discover=params.get("discover"))
+        visibility = params.get("visibility", "public")
+        if visibility not in ("private", "public", "current"):
+            return bad("Choose Public or Private.")
+        listing = params.get("discover")
+        # Older studios bundled first upload and submission. The separate Publish tab
+        # names an existing upload, which must still match under the game lock.
+        commit = params.get("publishedCommit")
+        if listing is not None and "visibility" in params and (not isinstance(commit, str) or not commit):
+            return bad("Upload to GitHub before publishing on Discover.")
+        options = replace(
+            publish_tools.options_for(params), discover=listing, visibility=visibility, published_commit=commit
+        )
         answer = publish_game.check(root, entry, options, scope)
         return {**answer, "licenses": list(licence.LICENSES)}
     if action != "confirm":

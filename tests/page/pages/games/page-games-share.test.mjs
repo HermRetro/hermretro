@@ -31,7 +31,7 @@ await runScenarios([
         assert.equal(panel.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Source only')
         assert.match(panel.textContent, /Export folder/)
       })
-      await typeInto(panel.querySelector('[aria-label=Name]'), 'comet-copy')
+      await typeInto(panel.querySelector('[aria-label="File name"]'), 'comet-copy')
       await settle()
       check('renaming a source-only draft invalidates review without promising a ROM', () => {
         assert.equal(panel.querySelector('[aria-label=Contents] [aria-pressed=true]').textContent, 'Source only')
@@ -115,7 +115,7 @@ await runScenarios([
           review:!signedOut && (!upload || params.changes) ? 'pinned' : null, name:'comet', destination:'/Downloads',
           warnings:removingSource ? [{code:'PUBLIC_HISTORY',message:'Earlier source remains public in Git history.'}] : warnings,
           removed:removingSource ? manifest.slice(1).map(file => file.path) : [],
-          github:signedOut ? {signedIn:false} : {signedIn:true,login:'ada'}, repo:{name:'ada/comet',state:published ? 'occupied' : 'missing'},
+          github:signedOut ? {signedIn:false} : {signedIn:true,login:'ada'}, repo:{name:'ada/comet',state:published ? 'occupied' : 'missing',visibility:'public'},
           licenses:['MIT'], licence:'MIT', copyright:'Ada'
         }
       }
@@ -138,7 +138,7 @@ await runScenarios([
       check('source folders are still available offline',()=>{
         assert.deepEqual(calls,['review'])
         assert.equal(panel().querySelector('h2').textContent, 'Share game')
-        assert.match(panel().textContent, /No GitHub access/)
+        assert.match(panel().textContent, /This computer/)
         assert.match(panel().textContent, /99 files/)
         assert.match(panel().textContent, /8 warnings/)
         assert.doesNotMatch(panel().textContent, /Binary asset|level98/)
@@ -158,15 +158,17 @@ await runScenarios([
         assert.doesNotMatch(panel().textContent, /level98/)
         assert.deepEqual(calls, ['review'])
       })
+      await click('Back', panel())
       await click('ZIP',panel())
       await settle()
       check('ZIP is explicit',()=>assert.match(panel().textContent,/Export ZIP/))
       status = {...status,gh:false}
       await click('GitHub',panel())
+      await click('I Accept',panel())
       await settle()
       check('only missing tools are offered and nothing installs automatically',()=>{
         assert.match(panel().textContent,/Install GitHub CLI for HermRetro/)
-        assert.doesNotMatch(panel().textContent, /No GitHub access|Binary asset|8 warnings/)
+        assert.doesNotMatch(panel().textContent, /This computer|Binary asset|8 warnings/)
         assert.doesNotMatch(panel().textContent,/Install Git with/)
         assert.equal(calls.at(-1),'status')
       })
@@ -189,6 +191,7 @@ await runScenarios([
         assert.match(panel().textContent, /Check the game title/)
         assert.equal(calls.at(-1), 'review')
       })
+      await click('Back', panel())
       status = {...status, gh:false}
       await click('Check again', panel())
       await settle()
@@ -216,24 +219,26 @@ await runScenarios([
         assert.doesNotMatch(panel().textContent, /Check the game title/)
       })
       check('the empty changelog is marked as required before upload review', () => {
-        const input = panel().querySelector('[aria-label=Changelog]')
+        const input = panel().querySelector('[aria-label="Release notes"]')
         assert.equal(input.required, true)
-        assert.equal(input.closest('.cs-share-row').querySelector('span').textContent, 'Changelog *')
+        assert.equal(input.closest('.cs-share-row').querySelector('span').textContent, 'Release notes *')
         assert.equal(panel().querySelector('.cs-share-primary').disabled, true)
       })
-      await typeInto(panel().querySelector('[aria-label=Changelog]'),'First release')
+      await typeInto(panel().querySelector('[aria-label="Release notes"]'),'First release')
       await click('Review upload',panel())
       await settle()
+      assert.match(panel().textContent, /Ready with warnings/)
+      await click('Review upload', panel())
       check('a ready account skips sign-in and requires confirmation for a new public repository',()=>{
-        assert.doesNotMatch(panel().textContent, /Changelog \*/)
-        assert.match(panel().textContent,/Create & publish/)
+        assert.doesNotMatch(panel().textContent, /Release notes \*/)
+        assert.match(panel().textContent,/Create & upload/)
         assert.match(panel().textContent,/ContentsGame \+ Source/)
         assert.match(panel().textContent,/Public repository/)
         assert.doesNotMatch(panel().textContent, /Earlier source|Removed from this version/)
         assert.match(panel().textContent,/@ada/)
         assert.equal(calls.includes('confirm'),false)
       })
-      await click('Create & publish',panel())
+      await click('Create & upload',panel())
       await settle()
       const advance = changes => act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, ...changes } }))
       const progress = () => panel().querySelector('.cs-share-stages')
@@ -245,7 +250,7 @@ await runScenarios([
       })
       await advance({ step: 'creating' })
       check('creating a repository ends cancellation and stays distinct from upload', () => {
-        assert.match(progress().textContent, /Files checked.*Creating repository….*Publish game/)
+        assert.match(progress().textContent, /Files checked.*Creating repository….*Upload game/)
         assert.doesNotMatch(panel().textContent, /Cancel/)
         assert.ok(!panel().querySelector('.cs-share-file'))
       })
@@ -255,7 +260,7 @@ await runScenarios([
       await settle()
       await advance({ step: 'publishing' })
       check('the upload starts when the repository is ready', () => {
-        assert.match(progress().textContent, /Repository created.*Publishing…/)
+        assert.match(progress().textContent, /Repository created.*Uploading…/)
         assert.ok(panel().querySelector('.cs-share-file'))
       })
       await advance({ state: 'succeeded', result: { url: 'https://github.com/ada/comet', repo: 'ada/comet', version: '0.0.1' } })
@@ -271,6 +276,7 @@ await runScenarios([
       await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       await click('GitHub', panel())
+      await click('I Accept', panel())
       await settle()
       await click('Game only', panel())
       await settle()
@@ -279,14 +285,17 @@ await runScenarios([
         assert.match(text, /Check GitHub sign-in/)
         assert.match(text, /Earlier source remains public in Git history\..*Removed from this version/)
         assert.match(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
-        assert.doesNotMatch(text, /Publish update|Review upload/)
+        assert.doesNotMatch(text, /Upload v0.0.2|Review upload/)
       })
       await chooseAccount()
-      await typeInto(panel().querySelector('[aria-label=Changelog]'), 'Share the ROM')
+      await click('Prepare update', panel())
+      await typeInto(panel().querySelector('[aria-label="Release notes"]'), 'Share the ROM')
       await click('Review upload', panel())
       await settle()
+      assert.match(panel().textContent, /Ready with warnings/)
+      await click('Review upload', panel())
       check('a Game only update shows removed source and public history before publishing', () => {
-        assert.match(panel().textContent, /Publish update/)
+        assert.match(panel().textContent, /Upload v0.0.2/)
         assert.match(panel().textContent, /Earlier source remains public in Git history/)
         assert.match(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
         assert.equal(calls.filter(action => action === 'confirm').length, 1)
@@ -383,6 +392,7 @@ await runScenarios([
       await settle()
       const panel = doc.querySelector('.cs-share')
       await click('GitHub', panel)
+      await click('I Accept', panel)
       await settle()
       check('an unavailable account check alone does not request sign-in', () => {
         assert.equal(panel.querySelector('[aria-label=Contents] button').getAttribute('aria-pressed'), 'true')

@@ -321,6 +321,7 @@ class Readiness(Base):
         result = self.ready()
         self.assertEqual(result["problems"], [])
         links = [item["message"] for item in result["warnings"] if item["code"] == "README_LINK"]
+        self.assertEqual([item["line"] for item in result["warnings"] if item["code"] == "README_LINK"], [3, 5, 6])
         self.assertEqual(len(links), 3, links)
         for path in ("docs/game/FIRST-BUILD.md", "docs/game/BUILD-ISSUES.md", "art/missing.png"):
             self.assertTrue(any(path in message for message in links), path)

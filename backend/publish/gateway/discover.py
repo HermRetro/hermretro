@@ -349,6 +349,13 @@ def _perform(account, record, params):
                 raise
             # A branch or pull might already exist after a lost response. Reconcile with the same release.
             result = _submit(account, entry, _latest(account, identifier))
+    if action == "discoverStatus" and params.get("includeLive") is True:
+        try:
+            live = entry if result["status"] == "live" else catalogue.lookup(identifier)
+        except install_source.SourceError:
+            live = None
+        if live:
+            result["live"] = {key: live.get(key) for key in ("title", "description", "genre", "version", "commit")}
     if entry:
         result["listing"] = {key: entry[key] for key in ("title", "description", "genre")}
         result["commit"] = entry["commit"]

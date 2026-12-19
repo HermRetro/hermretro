@@ -1,0 +1,121 @@
+"""Management never changes another repository or a card edited since the form opened."""
+
+from unittest import mock
+
+from backend.game import game_card, release
+from backend.publish import publish_github
+from backend.publish.gateway import share_rpcs
+from tests.backend.publish.publish_fakes import ACCOUNT, REPO, PublishBase
+
+
+class Management(PublishBase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch("backend.hermes.host.serves_studio", return_value=True))
+        self.rpc = share_rpcs.rpc_game_share(mock.Mock(get_config=lambda *_: True))
+        self.params = {"id": self.game_id, "kind": "publish", "repo": REPO, "account": ACCOUNT["login"]}
+
+    def review(self, **kwargs):
+        return self.rpc({**self.params, "action": "review", "changes": "Release", **kwargs})
+
+    def confirm(self, report):
+        def start(_request, _intent, run, admit):
+            admit()
+            return run(mock.Mock())
+
+        with mock.patch.object(share_rpcs, "started", start):
+            return self.rpc({**self.params, "action": "confirm", "requestId": "upload123", "review": report["review"]})
+
+    def test_private_creation_and_update(self):
+        def create(account, repo, *, private):
+            self.assertTrue(private)
+            self.github_repo(repo, private=private)
+            return 77
+
+        report = self.review(visibility="private")
+        self.assertEqual(report["repo"]["visibility"], "private")
+        with mock.patch.object(publish_github, "create", create):
+            result = self.confirm(report)
+        self.assertTrue(result["ok"], result)
+        (self.root / "README.md").write_text("# Space Game\nNew scene.")
+        update = self.review(visibility="current")
+        self.assertEqual(update["repo"]["visibility"], "private")
+        self.assertEqual(
+            self.review(visibility="private", discover={}, publishedCommit=result["commit"])["code"], "REPO_PRIVATE"
+        )
+        self.github_repo(private=False)
+        self.assertEqual(self.confirm(update)["code"], "REVIEW_CHANGED")
+        self.assertEqual(release.published(self.root)["commit"], result["commit"])
+
+    def test_listing_requires_the_reviewed_upload(self):
+        self.github_repo()
+        self.assertFalse(self.review(visibility="public", discover={})["ok"])
+        self.assertEqual(self.review(visibility="public", discover={}, publishedCommit="old")["code"], "REVIEW_CHANGED")
+
+    def test_private_upload_never_falls_back_to_public(self):
+        self.github_repo()
+        self.assertNotIn("review", self.review(visibility="private"))
+        self.github_repo(private=True)
+        self.assertNotIn("review", self.review())
+        result = self.confirm(self.review(visibility="private"))
+        self.assertTrue(result["ok"], result)
+
+    def test_visibility_bound_to_current_account_and_repository(self):
+        self.github_repo()
+        self.publish()
+        record = release.published(self.root)
+        params = {
+            **self.params,
+            "action": "changeVisibility",
+            "visibility": "private",
+            "repoId": 77,
+            "accountId": ACCOUNT["id"],
+            "commit": record["commit"],
+        }
+        with mock.patch.object(
+            publish_github, "request", return_value=({"id": 77, "visibility": "private"}, None)
+        ) as patch:
+            for changed in ({"accountId": -1}, {"repoId": 78}, {"commit": "stale"}, {"visibility": "public"}):
+                self.assertFalse(self.rpc({**params, **changed})["ok"])
+            patch.assert_not_called()
+            self.assertTrue(self.rpc(params)["ok"])
+            patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "private"})
+
+    def test_making_public_rechecks_default_branch_and_remote_commit(self):
+        self.github_repo(private=True)
+        self.confirm(self.review(visibility="private"))
+        params = {
+            **self.params,
+            "action": "changeVisibility",
+            "visibility": "public",
+            "repoId": 77,
+            "accountId": ACCOUNT["id"],
+            "commit": release.published(self.root)["commit"],
+        }
+        with mock.patch.object(
+            publish_github, "request", return_value=({"id": 77, "visibility": "public"}, None)
+        ) as patch:
+            self.github_repo(private=True, branch="other")
+            self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
+            self.github_repo(private=True)
+            self.assertTrue(self.rpc(params)["ok"])
+            self.push_from_elsewhere()
+            self.assertEqual(self.rpc(params)["code"], "REMOTE_MOVED")
+            patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "public"})
+
+    def test_card_save_is_local_and_checks_for_concurrent_edits(self):
+        self.github_repo()
+        self.publish()
+        report = self.review()
+        params = {
+            **self.params,
+            "action": "saveCard",
+            "cardRevision": report["cardRevision"],
+            "commit": report["published"]["commit"],
+            "fields": {"title": "Moon", "genres": ["Racing"]},
+        }
+        self.assertFalse(self.rpc({**params, "fields": {"id": "different"}})["ok"])
+        self.assertTrue(self.rpc(params)["ok"])
+        self.assertEqual(self.rpc(params)["code"], "REVIEW_CHANGED")
+        self.assertEqual(game_card.load(self.root)["title"], "Moon")
+        self.assertTrue(release.unpublished_changes(self.root))

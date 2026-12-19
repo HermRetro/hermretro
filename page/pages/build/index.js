@@ -59,7 +59,7 @@ export const BUILD_PAGE = {
     keepCatalogs(ctx)
   },
   slots: {
-    'build.gameActions': 'Actions beside Builds for the active local game. Props: { ctx, game, busy }.'
+    'build.gameActions': 'Actions beside Builds for the active local game. Props: { ctx, game, busy, conversation }.'
   },
   listens: {
     'games.coverRequested': coverRequested,

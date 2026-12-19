@@ -77,7 +77,7 @@ export function BuildPage({ ctx, draftFocus, games, selection, onSelect, pending
             contributions.header,
             plan ? plan.track : jsx(BuildPill, { builds, chat: shownChat, game }),
             plan ? null : jsx('span', { className: 'cs-grow' }),
-            game && !elsewhere ? jsx(Slot, { name: 'build.gameActions', props: { ctx, game, busy: Boolean(updating || shownChat?.busy) } }) : null,
+            game && !elsewhere ? jsx(Slot, { name: 'build.gameActions', props: { ctx, game, busy: updating, conversation: conv } }) : null,
             game && !elsewhere
               ? jsx(BuildsMenu, {
                   builds,
