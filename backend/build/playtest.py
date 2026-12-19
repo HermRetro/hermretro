@@ -177,7 +177,10 @@ def _expectation(expect, problems: list[str], in_c: bool) -> dict:
         if isinstance(scene, str) and 0 < len(scene.strip()) <= MAX_NAME:
             result["scene"] = scene.strip()
         else:
-            problems.append(f"expect.scene must be the scene's name (1 to {MAX_NAME} characters).")
+            problems.append(
+                f"expect.scene must be a scene symbol or a unique name (1 to {MAX_NAME} characters). "
+                "Symbols take priority."
+            )
     variables = expect.get("variables")
     if variables is not None:
         if (

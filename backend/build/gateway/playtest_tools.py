@@ -49,7 +49,7 @@ EXPECT = {
             "type": "string",
             "minLength": 1,
             "maxLength": playtest.MAX_NAME,
-            "description": "A GB Studio game's scene name where the inputs end.",
+            "description": "GB Studio scene where the inputs end. A symbol takes priority over a unique scene name.",
         },
         "variables": {
             "type": "object",

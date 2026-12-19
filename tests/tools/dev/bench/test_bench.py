@@ -275,6 +275,37 @@ class EndTest(Fixture):
     def checked(self) -> str:
         return bench.reports(self.home, ids=[SESSION])[SESSION[:14]].checked()
 
+    def test_a_build_replay_counts_once_and_shares_coverage_with_standalone_replays(self):
+        replay = replayed(ROM, C1="passed", F1="failed")
+        self.tool("chromatic_rom_build", {**built(ROM), "playtest": replay})
+        report = bench.reports(self.home, ids=[SESSION])[SESSION[:14]]
+        self.assertEqual(report.playtests, [replay])
+        self.assertEqual((report.tool_calls, report.builds, report.failed_builds), (2, 2, 0))
+        self.assertEqual(bench.playtest(report.last_playtest()), "1/2 passed (1 failed)")
+        self.assertEqual(report.checked(), "F1 did not pass")
+        self.tool("chromatic_playtest", replayed(ROM, F1="passed"))
+        self.assertEqual(self.checked(), "yes")
+        self.tool("chromatic_rom_build", built(OLD_ROM))
+        self.assertEqual(self.checked(), "not on the last build")
+        self.tool("chromatic_rom_build", {**built(OLD_ROM), "playtest": replayed(OLD_ROM, F1="passed", C1="passed")})
+        self.assertEqual(self.checked(), "yes")
+
+    def test_a_refused_replay_keeps_the_build_plan_and_cannot_claim_a_pass(self):
+        self.tool("chromatic_rom_build", {**built(OLD_ROM), "playtest": replayed(OLD_ROM, C1="passed")})
+        plan = {"notRun": ["F1"], "unbound": ["T2"]}
+        refusal = {"ok": False, "code": "NOT_RUN", "error": "ROM changed"}
+        self.tool("chromatic_rom_build", {**built(OLD_ROM), "testPlan": plan, "playtest": refusal})
+        self.assertEqual(self.checked(), "F1, T2 did not pass")
+        report = bench.reports(self.home, ids=[SESSION])[SESSION[:14]]
+        self.assertEqual(report.last_playtest(), replayed(OLD_ROM, C1="passed"))
+        self.assertEqual(report.failed_builds, 0)
+
+    def test_a_failed_build_or_an_empty_replay_proves_nothing(self):
+        self.tool("chromatic_rom_build", {"isError": True, "playtest": replayed(OLD_ROM, C1="passed")})
+        self.assertEqual(self.checked(), "no playtest")
+        self.tool("chromatic_rom_build", {**built(ROM), "playtest": replayed(ROM)})
+        self.assertEqual(self.checked(), "no checks passed")
+
     def test_standard_qa_accepts_partial_runs_but_rebinding_invalidates_an_earlier_pass(self):
         self.tool("chromatic_playtest", replayed(OLD_ROM, C1="passed", V1="sampled"))
         self.assertEqual(self.checked(), "yes")

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 742,
  "symlink_count": 0,
- "total_bytes": 38951096,
+ "total_bytes": 38952026,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "16b3bdf76ab9bd22c8a628f3e14cc4f9690f5c29f2c6d61e89f2eb273d1be97a",
+ "aggregate_sha256": "d8152250343e4326673eb2cd2402a62fa68e0a0c0c53d6240e1a8d72ecf681ea",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1884687,
+   "size": 1884947,
    "mode": "0o644",
-   "sha256": "8309d98e9e6eeef50e731e00a734588df160867563a75626efa07938699a191a"
+   "sha256": "8ed0b327af81fbbdf630dc8d1c7b23bbec6fec9ff62571d0ca26ad76efe59f29"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1500,9 +1500,9 @@
   {
    "path": "src/emulator/emulator-session.js",
    "type": "file",
-   "size": 13294,
+   "size": 13656,
    "mode": "0o644",
-   "sha256": "c19889c1e9f84df1506109f84e0b90ed5c80d98a3eccd8e10b6b59632973d2c6"
+   "sha256": "8d41afb08b0fe244c1bacfdb5d8cd19036392326635a50e7fc03c725447c71d4"
   },
   {
    "path": "src/emulator/emulator-validation.js",
@@ -2123,9 +2123,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27445,
+   "size": 27753,
    "mode": "0o644",
-   "sha256": "e637d39dbe1f827b290df5a3718bfcfad02206b0e97f4adc2b8eb90aaf2ab0ff"
+   "sha256": "6366f638bb7f07dcf32524c9a426250cf0bbe6c32289debd431f6f1788f84efb"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",

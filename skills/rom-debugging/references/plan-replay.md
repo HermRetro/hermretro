@@ -34,12 +34,13 @@ chromatic_playtest {"action":"bind","check":"T5","recording":"<recordingSpan.ses
   `chromatic_emulator_recording {"action":"stop","outcome":"passed"}` once the
   agreed goal is visible, with no checkpoint restores and no `toActionIndex`.
 - `expect` says what the replay must end in. Without it, every compared frame
-  must match the recording (`frames:"match"`). With `scene` (the scene's
-  name) or `variables` (names or symbols and values), those decide instead and
+  must match the recording (`frames:"match"`). With `scene` or `variables` (names or symbols and values), those decide instead and
   the frames may change, so a check survives art and layout edits; they are
   read where the inputs end, which needs the ROM `chromatic_rom_build` made in
   this chat from the current source of a GB Studio game (a C game binds frames:
   a scene or variables there are refused).
+- A scene selector matches a symbol first, then a unique scene name. The replay compares scene IDs.
+  If the selector is unknown or ambiguous, check the current build and bind the intended symbol.
 - Binding a check again replaces its binding and its result;
   `{"action":"unbind","check":"T3"}` removes both. When a check's words change
   in the plan, its binding is `stale` and is not replayed: play the check again
