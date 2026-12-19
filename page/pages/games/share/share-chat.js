@@ -10,7 +10,8 @@ function clean(value) {
   return String(value ?? '').replace(/[\r\n\t]/g, ' ')
     .replace(/(?:[a-z]:)?[\\/]*\b(?:home|users)[\\/]+[^\s]+/gi, '[local path]')
     .replace(/(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-|AKIA|ASIA|AIza)[\w.-]+/gi, '[redacted]')
-    .replace(/(\b[\w.-]{1,64}["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|\S+)/g, '$1[redacted]')
+    // A label can introduce another assignment. Remove the entire tail in one pass.
+    .replace(/\b[\w.-]{1,64}["']?\s*[:=].*$/s, '[redacted]')
 }
 
 // A normalized README target can repeat text that the privacy scan flagged elsewhere.
@@ -23,6 +24,7 @@ function description(item) {
 function section(title, rows) {
   if (!rows.length) return ''
   return '\n\n' + title + '\n' + rows.map(item => {
+    if (item.code === 'EXISTS') return '• EXISTS — The export name is taken. Suggest another name without overwriting anything.'
     const location = [item.path, item.line && 'Line ' + item.line].filter(Boolean).map(clean).join(' · ')
     return '• ' + [clean(item.code || item.name), location, description(item)].filter(Boolean).join(' — ')
   }).join('\n')

@@ -55,6 +55,7 @@ await runScenarios([
       assert.equal(calls.at(-1).repo, 'ada/comet-race')
       await h.typeInto(panel().querySelector('[aria-label="Release notes"]'), 'New lap')
       report.warnings.push({ code: 'LINK', path: 'home/private-user/test', message: 'Missing xoxb-example-value and id="hidden value"' })
+      report.warnings.push({ code: 'FILE', path: 'Backup: password = sample-file', message: 'Notice: password = sample-message' })
       await press('Review upload')
       assert.match(panel().textContent, /Upload blocked/)
       await h.act(async () => panel().querySelector('[data-tone=warning] summary').click())
@@ -65,7 +66,7 @@ await runScenarios([
         assert.equal(messages[0].session_id, 'runtime-comet')
         assert.match(messages[0].text, /SECRET.*README.md.*Line 12/)
         assert.match(messages[0].text, /README_LINK.*Line 23.*README link/)
-        assert.doesNotMatch(messages[0].text, /sensitive-example|secret-owner|private-user|example-value|hidden value|hidden-title|password2/)
+        assert.doesNotMatch(messages[0].text, /sensitive-example|secret-owner|private-user|example-value|hidden value|hidden-title|password2|sample-file|sample-message/)
       })
       Object.assign(report, { ok: true, review: 'ready', warnings: [], blocking: [] })
       await press('Return to checks', doc.querySelector('.cs-b-head'))
@@ -124,9 +125,12 @@ await runScenarios([
       await h.typeInto(panel().querySelector('input[aria-label="Destination"]'), '/games')
       await h.typeInto(panel().querySelector('[aria-label="File name"]'), 'comet-src')
       report.warnings = [{ code: 'ROM_OMITTED', message: 'No ROM' }]
+      report.blocking = [{ code: 'EXISTS', path: 'Backup: password = sample-name', message: 'That name is taken.' }]
       await press('Review export')
       await press('Fix in Chat')
       await h.until('fix delivered', () => messages.length)
+      assert.match(messages[0].text, /EXISTS/)
+      assert.doesNotMatch(messages[0].text, /Backup|sample-name/)
       await press('Return to checks', doc.querySelector('.cs-b-head'))
       await press('Back')
       h.check('a restored ZIP export keeps its destination and name while the ROM is missing', () => {

@@ -111,6 +111,34 @@ await runScenarios([
     }
   },
   {
+    name: 'page-games-share-discover-verified-rename',
+    body: async h => {
+      const status = { ok: false, code: 'REPO_RENAMED', error: 'GitHub knows ada/drift as ada/race.' }
+      const { panel, responses, enable, rights, press, calls } = await openShare(h, null, { status })
+      await enable()
+      await rights()
+      const repo = { visibility: 'public', state: 'occupied', name: 'ada/race', fullName: 'ada/race',
+        id: 77, branch: 'main', old: 'different' }
+      responses.review = { ok: true, github: { signedIn: true, login: 'ada' }, repo, review: 'reviewed',
+        published: { ...published, repoId: 77, branch: 'main' }, version: '1.0.1', licenses: ['MIT'],
+        discoverPreview: { cover: 'BA==', screenshots: ['AA=='] }, manifest: [] }
+      await press('Preview listing')
+      h.check('a rename cannot clear a status blocker for a different remote commit', () => {
+        assert.match(panel.textContent, /Submission blocked/)
+        assert.doesNotMatch(panel.textContent, /Upload & submit|Withdraw|Resubmit/)
+      })
+      await press('Back')
+      responses.review = { ...responses.review, repo: { ...repo, old: published.commit } }
+      await press('Preview listing')
+      h.check('a verified listing update can record the new repository name without reviving stale actions', () => {
+        assert.match(panel.textContent, /ada\/race/)
+        assert.match(panel.textContent, /Upload & submit/)
+        assert.doesNotMatch(panel.textContent, /Withdraw|Resubmit/)
+        assert.equal(calls.some(call => call.action === 'confirm'), false)
+      })
+    }
+  },
+  {
     name: 'page-games-share-discover-rename',
     body: async h => {
       const clock = h.holdTimers(30_000)

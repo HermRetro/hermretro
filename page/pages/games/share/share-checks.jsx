@@ -8,14 +8,26 @@ const labels = {
   LICENSE_CONFLICT: 'License conflict', PLUGIN_CODE: 'Plugin code included', EXISTS: 'Name already taken'
 }
 
+// Status still uses the previous release's name. A new upload records the
+// canonical name before submission, and rechecks this same destination on confirm.
+function reviewedRename(report) {
+  const record = report?.published
+  const repo = report?.repo
+  return report?.review && report.listingChecked && record?.repoId && record.branch && record.commit &&
+    repo?.visibility === 'public' && repo.id === record.repoId && repo.branch === record.branch &&
+    repo.old === record.commit && repo.fullName && repo.fullName === repo.name && repo.name !== record.repo
+}
+
 export function issues(report, local, submission, editing) {
   const checks = local?.checks || []
   const errors = [...(report?.blocking || []), ...checks.filter(item => item.status === 'failed')]
+  const warnings = [...(report?.warnings || []), ...checks.filter(item => item.status === 'warning')]
   if (local?.error) errors.push({ name: 'Game check', message: local.error })
   if (submission?.error && (!submission.failed || submission.failed === 'discoverStatus')) {
-    errors.push({ name: 'Discover status unavailable', message: submission.error })
+    if (submission.renamed && reviewedRename(report)) {
+      warnings.push({ name: 'Repository renamed', message: 'This upload will use ' + report.repo.name + '.' })
+    } else errors.push({ name: 'Discover status unavailable', message: submission.error })
   }
-  const warnings = [...(report?.warnings || []), ...checks.filter(item => item.status === 'warning')]
   if (submission?.status === 'failed') {
     // Failure of the last submission must not prevent a corrected version.
     const target = editing ? warnings : errors

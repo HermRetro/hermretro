@@ -133,7 +133,7 @@ export function useListing(game, report, submission, invalidate, available, revi
 // are the only paths that can submit. Ignore replies from a previous account.
 export function useSubmission(game, account, published, initial) {
   const [state, setState] = useState(() => {
-    if (initial?.code === 'REPO_RENAMED') return { error: initial.error }
+    if (initial?.code === 'REPO_RENAMED') return { error: initial.error, renamed: true }
     return initial?.error ? { ...initial, failed: 'discoverSubmit' } : initial || {}
   })
   const fromJob = !!initial
@@ -157,7 +157,7 @@ export function useSubmission(game, account, published, initial) {
     if (reply.code === 'REPO_RENAMED' && id > scope.verified) {
       scope.renamed = id
       checking.current = null
-      setState(old => ({ error: reply.error, busy: old.busy }))
+      setState(old => ({ error: reply.error, renamed: true, busy: old.busy }))
     }
     if (reply.ok || reply.code === 'REPO_RENAMED') scope.verified = Math.max(scope.verified, id)
     // An overlapping failure cannot replace the canonical name with a network error.
@@ -180,7 +180,7 @@ export function useSubmission(game, account, published, initial) {
     if (background) setState(old => ({ ...old, refreshing: true }))
     else setState(old => action === 'discoverSubmit'
       ? { busy: action, listing: params.commit === published ? old.listing : null }
-      : { ...old, busy: action, refreshing: false, error: null, backoff: 0 })
+      : { ...old, busy: action, refreshing: false, error: null, renamed: false, backoff: 0 })
     const reply = await verify(action, { account, ...(action === 'discoverStatus' ? { includeLive: true } : {}), ...params })
     if (current !== sequence.current) return
     if (!reply || reply.code === 'REPO_RENAMED') {
