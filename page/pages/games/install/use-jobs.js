@@ -165,7 +165,7 @@ function lostSwap(ctx, requestId) {
   forget(ctx, requestId)
 }
 
-export async function startJob(ctx, method, params) {
+export async function startJob(ctx, method, params, progress) {
   const requestId = randomUuid()
   const id = swapTarget(method, params)
   if (id) {
@@ -179,7 +179,8 @@ export async function startJob(ctx, method, params) {
     followSwap(ctx, id, requestId)
   }
 
-  keep(ctx, { ...started(ctx), [requestId]: { method, params } })
+  // Optional display details stay local when a dialog is reopened. Only params go to the gateway.
+  keep(ctx, { ...started(ctx), [requestId]: { method, params, ...(progress && { progress }) } })
   SENDING.add(requestId)
 
   let answer

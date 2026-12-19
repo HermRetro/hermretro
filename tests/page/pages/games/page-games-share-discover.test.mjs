@@ -244,6 +244,8 @@ await runScenarios([
       check('an ordinary upload and its result never ask for submission status', () => {
         assert.deepEqual(calls.map(item => item.action), ['review', 'review', 'review', 'confirm'])
         assert.ok(!calls.some(item => 'discover' in item || 'submit' in item))
+        assert.equal(panel.querySelectorAll('.cs-share-stages li').length, 2)
+        assert.doesNotMatch(panel.textContent, /Repository created/)
         assert.match(panel.textContent, /Published.*Open on GitHub/)
         assert.doesNotMatch(panel.textContent, /Discover/)
       })
@@ -344,7 +346,10 @@ await runScenarios([
       await setDiscover(false)
       assert.match(panel.textContent, /Connecting…/)
       await act(async () => started.resolve({ ok: true, job: { ...job, state: 'running', step: 'publishing' } }))
-      assert.match(panel.textContent, /Publishing…/)
+      assert.match(panel.textContent, /Publishing….*Submit listing/)
+      await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'running', step: 'submitting' } }))
+      assert.match(panel.textContent, /Published.*Submitting…/)
+      assert.ok(!panel.querySelector('.cs-share-file'))
       const result = { ...published, url: 'https://github.com/ada/drift', account: 'ada', submission: submitted }
       await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'succeeded', result } }))
       check('a confirmed publication is still tracked while Discover is off', () => {
