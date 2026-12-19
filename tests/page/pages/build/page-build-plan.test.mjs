@@ -41,7 +41,8 @@ await runScenarios([
       }
       const reply = async next => {
         plan = session({ review: plan.review + 1, ...next })
-        scenario.games = game({ stages: plan })
+        const playable = plan.delivered ? { rom: { sha256: 'frog1' }, web: { sha256: 'frog1', builtAt: 2100 } } : {}
+        scenario.games = game({ stages: plan, ...playable })
         await act(async () => emit({ type: 'message.complete', session_id: 'rt-frog', payload: { text: 'Done.' } }))
         await settle(50)
       }
@@ -160,7 +161,13 @@ await runScenarios([
       await press('Fix and retry')
       check('retry requests a fix in chat', () => assert.match(sent.at(-1), /Fix the failed build/))
       await reply({ building: true, delivered: true, cards: { brief }, tasks: [{ name: 'Ending', state: 'done' }] })
-      check('delivery shows the game', () => assert.match(card().textContent, /Show in Games/))
+      await view.rerender()
+      check('guided delivery has one cartridge launcher and keeps Show in Games', () => {
+        assert.equal(view.node.querySelectorAll('.cs-b-pm-ready').length, 1)
+        assert.equal(find('.cs-b-pc-go').textContent, 'Play')
+        assert.match(find('.cs-b-col').textContent, /Show in Games/)
+        assert.ok(!find('.cs-ip'))
+      })
       await view.close()
     }
   },
