@@ -1,8 +1,7 @@
 import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { useFlag } from '#core/feature-flags.js'
-import { usePageArt } from '#core/art.js'
-import { CartridgeButton, useGameImage } from '#areas/games/index.js'
+import { ShareCartridge, ShareTransfer } from './share-transfer.jsx'
 import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 import { ShareResult } from './share-result.jsx'
 import { running, startJob, useJobs, useStarted } from '#pages/games/install/use-jobs.js'
@@ -51,8 +50,6 @@ function Row({ name, children }) {
 }
 
 function GameSummary({ game, report, github }) {
-  const image = useGameImage(game, true)
-  const art = usePageArt()
   const files = report?.manifest
   const title = game.displayTitle || game.title
   const info = [
@@ -61,9 +58,7 @@ function GameSummary({ game, report, github }) {
     files && size(files.reduce((sum, file) => sum + file.size, 0))
   ]
   return <div className="cs-share-game">
-    <div aria-hidden="true" style={{ '--cs-cart': art ? `url("${art.cart}")` : undefined }}>
-      {art ? <CartridgeButton disabled image={image} title={title} /> : <Codicon name="game" size={36} />}
-    </div>
+    <ShareCartridge game={game} />
     <div className="cs-share-title"><h3>{title}</h3><code>{info.filter(Boolean).join(' · ')}</code></div>
     {github ? <strong><Codicon name="globe" size={14} />Public repository</strong> :
       <strong className="cs-share-ok"><Codicon name="shield" size={14} />No GitHub access</strong>}
@@ -103,8 +98,6 @@ function ReviewDetails({ files, changed, warnings }) {
   </div>
 }
 
-const steps = { starting: 'Starting…', checking: 'Checking files…', saving: 'Saving…', creating: 'Creating repository…', publishing: 'Publishing…', submitting: 'Submitting…', installing: 'Installing…' }
-
 function SharePanel({ ctx, game, close, opener }) {
   const jobs = useJobs(ctx, 'share', [game])
   const started = useStarted(ctx)
@@ -129,7 +122,7 @@ function SharePanel({ ctx, game, close, opener }) {
   const seq = useRef(0)
   const refresh = () => setRevision(n => n + 1)
   const waiting = Boolean(request && (!job || running(job)))
-  const installing = ['installCli', 'installGit'].includes(job?.kind)
+  const installing = started?.[request]?.method === RPC_GAME_SHARE_SETUP || ['installCli', 'installGit'].includes(job?.kind)
   const result = job?.result && !installing ? job.result : report?.settled ? report : null
 
   const account = github && report?.github?.signedIn ? report.github.login : null
@@ -322,6 +315,8 @@ function SharePanel({ ctx, game, close, opener }) {
   const disabled = busy || (needsChanges && !draft.changes?.trim()) || (reviewing && listing && !editor.ready) ||
     (github && discoverOn && ['discoverSubmit', 'discoverWithdraw'].includes(submission.busy))
   const publishing = waiting || pending === 'confirm'
+  const transfer = !installing && (publishing || (result && !result.settled))
+  const outcome = result && <ShareResult transfer={transfer} onEdit={editPublished} ctx={ctx} result={result} close={close} game={game.id} />
 
   function restoreFocus(event) {
     if (opener.current?.isConnected) {
@@ -338,12 +333,10 @@ function SharePanel({ ctx, game, close, opener }) {
         <span>{github ? 'Publish your files to a public repository using GitHub CLI.' : 'Save your game as a folder or ZIP file without uploading it.'}</span>
       </> : null}
     </DialogHeader>
-    {result ? <ShareResult onEdit={editPublished} ctx={ctx} result={result} close={close} game={game.id} /> : publishing ?
-      <div className="cs-share-result" role="status">
-        {steps[job?.step] || 'Connecting…'}
-        {job && !installing && ['starting','checking'].includes(job.step) ? <Button variant="outline" onClick={() => void cancel()}>Cancel</Button> : null}
-        {error}
-      </div> :
+    {transfer ? <ShareTransfer game={game} github={github} job={job} report={report} cancel={cancel} error={error}>
+      {outcome}
+    </ShareTransfer> : result ? outcome : publishing ?
+      <div className="cs-share-result" role="status">{!job ? 'Connecting…' : job.step === 'starting' ? 'Starting…' : 'Installing…'}</div> :
       <>
         <div className="cs-share-body" key={kind + confirmed}>
           <GameSummary game={game} report={report} github={github} />

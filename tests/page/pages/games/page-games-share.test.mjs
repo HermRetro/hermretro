@@ -76,7 +76,7 @@ await runScenarios([
   },
   {
     name: 'page-games-share',
-    body: async ({ act, answered, buildScenario, check, click, dom, mount, page, scenario, settle, typeInto }) => {
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, typeInto }) => {
       buildScenario()
       scenario.storage.page = 'games'
       const game = libraryGames(Math.round(Date.now()/1000))[0]
@@ -86,6 +86,7 @@ await runScenarios([
       const rom = 'build/game.gbc'
       const manifest = [{ path: rom, size: 32768 }, ...Array.from({ length: 98 }, (_, i) => ({ path: 'src/level' + (i + 1) + '.c', size: 100 }))]
       const warnings = Array.from({ length: 8 }, (_, i) => ({ code: 'NOT_TEXT', message: 'Binary asset ' + i }))
+      let job
       let published = null
       let status = {ok:true, git:true, gh:true, accounts:['ada']}
       scenario.byMethod['plugin.hermretro.game_share_setup'] = params => {
@@ -98,7 +99,8 @@ await runScenarios([
           assert.equal(params.review,'pinned')
           assert.equal('submit' in params, false)
           published = {version:'0.0.1', source:true, commit:'0123456789abcdef'}
-          return {ok:true, job:{ id:params.requestId, state:'succeeded', game:game.id, kind:'publish', result:{url:'https://github.com/ada/comet', repo:'ada/comet',version:'0.0.1'} }}
+          job = { id: params.requestId, state: 'running', game: game.id, kind: 'publish', step: 'checking' }
+          return { ok: true, job }
         }
         const upload = params.kind === 'publish'
         const signedOut = upload && !params.account
@@ -232,7 +234,29 @@ await runScenarios([
       })
       await click('Create & publish',panel())
       await settle()
+      const advance = changes => act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, ...changes } }))
+      const progress = () => panel().querySelector('.cs-share-stages')
+      check('file checks identify the game and destination before any files move', () => {
+        assert.match(panel().querySelector('h3').textContent, /Comet.*GitHub/i)
+        assert.equal(progress().querySelector('[aria-current]').textContent, 'Checking files…')
+        assert.match(panel().textContent, /Cancel/)
+        assert.ok(!panel().querySelector('.cs-share-file'))
+      })
+      await advance({ step: 'creating' })
+      check('creating a repository ends cancellation and stays distinct from upload', () => {
+        assert.match(progress().textContent, /Files checked.*Creating repository….*Publish game/)
+        assert.doesNotMatch(panel().textContent, /Cancel/)
+        assert.ok(!panel().querySelector('.cs-share-file'))
+      })
+      await advance({ step: 'publishing' })
+      check('the upload starts when the repository is ready', () => {
+        assert.match(progress().textContent, /Repository created.*Publishing…/)
+        assert.ok(panel().querySelector('.cs-share-file'))
+      })
+      await advance({ state: 'succeeded', result: { url: 'https://github.com/ada/comet', repo: 'ada/comet', version: '0.0.1' } })
       check('the confirmation consumes the review and shows a link',()=>{
+        assert.equal(progress().querySelectorAll('[data-phase=complete]').length, 3)
+        assert.ok(!panel().querySelector('.cs-share-file'))
         assert.equal(calls.at(-1),'confirm')
         assert.match(panel().textContent,/Open on GitHub/)
       })
@@ -259,6 +283,40 @@ await runScenarios([
         assert.match(panel().textContent, /Earlier source remains public in Git history/)
         assert.match(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
         assert.equal(calls.filter(action => action === 'confirm').length, 1)
+      })
+    }
+  },
+  {
+    name: 'page-games-share-export',
+    body: async ({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle }) => {
+      buildScenario()
+      scenario.storage.page = 'games'
+      const game = libraryGames(1000)[0]
+      scenario.games = answered({ ok: true, games: [game], pending: [], device: { hardwareEnabled: false } })
+      scenario.gameJobs = answered({ ok: true, jobs: [] })
+      let job
+      scenario.byMethod['plugin.hermretro.game_share'] = params => {
+        if (params.action === 'review') return { ok: true, manifest: [], review: 'local', format: params.format }
+        job = { id: params.requestId, state: 'running', kind: 'export', game: game.id, step: 'saving' }
+        return { ok: true, job }
+      }
+      await mount(page)
+      await settle()
+      const doc = dom.window.document
+      await click('Share', doc.querySelector('.cs-gcard'))
+      await settle()
+      const panel = doc.querySelector('.cs-share')
+      await click('Export ZIP', panel)
+      await settle()
+      check('an export has two local stages and no repository', () => {
+        assert.match(panel.textContent, /ZIP.*Files checked.*Saving…/)
+        assert.doesNotMatch(panel.textContent, /GitHub|repository|Cancel/)
+      })
+      const result = { path: '/Downloads/comet.zip', version: '1.0.0', format: 'zip' }
+      await act(async () => emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'succeeded', result } }))
+      check('the finished export keeps its path and local actions', () => {
+        assert.match(panel.textContent, /Exported.*comet.zip.*Show in folder.*Done/)
+        assert.doesNotMatch(panel.textContent, /GitHub|Copy link/)
       })
     }
   },
