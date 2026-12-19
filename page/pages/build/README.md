@@ -175,6 +175,11 @@ Only a delivered game gets the cartridge and game actions. The sound studio keep
 Changing the mix restarts a playing cue. Switching tabs or leaving the review closes its audio context.
 The chat summaries, visual design sheet and player invitation use `plan/studio.css.js`. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
 
+`chat/tool-markup.js` hides provider tool markup in assistant text and thoughts, including restored turns.
+For a missing Guided question or review, `plan/guided-recovery.jsx` waits for an idle chat and a fresh
+session lookup before requesting the card once. Restored failures and failed retries offer Try again.
+The original conversation stays in Hermes.
+
 Sessions predating grouped presentation keep their original review sequence and composer controls.
 New Guided reviews use `plan/guided.css.js` and keep the chat composer available. The Art card opens
 the viewer inline, with `viewer/compare-versions.jsx` when a previous image is available.

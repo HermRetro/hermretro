@@ -52,6 +52,10 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
     `{ ok, tasks }` (their count), replacing `tasks`. `NOT_BUILDING` until all reviews are complete.
 - Group large plans into up to 12 brief details, 12 labelled sheets of level maps and 12 progress tasks.
   Keep each level in the backlog. File writes and terminal commands wait while a review is held.
+- A fixed Guided recovery request is the exception to normal answering. Under the registry lock,
+  `plan_stages.recover` checks the bound conversation, open stage, revision and absence of a held card.
+  Only the requested question or review tool and read-only lookups are allowed until the next ordinary
+  message. Never run the text of a failed tool call or treat recovery as approval.
 - The user's next message clears `held`, `questions` and `shown` (`pre_llm_call`, `plan_stages.answered`): a
   message without an approval withdraws the review, and the agent shows the stage again. Only the page approves:
   `build` `{action: "approve", game?, stored, stage, review, pick?, rest?, skip?, audio?, delegate?}` → `{ok, stages}` (the game object's

@@ -5,6 +5,23 @@ import { registerAliases } from '../../../aliases.mjs'
 
 registerAliases()
 
+test('provider markup is hidden across segments without changing ordinary chat or the original messages', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const user = { kind: 'user', text: 'Explain <tool_call>.' }
+  const before = { kind: 'assistant', text: '2 < 3. <｜DS', at: 12 }
+  const after = { kind: 'assistant', text: 'ML｜ calls><｜DSML｜ invoke name="chromatic_plan_review">...</｜DSML｜ calls>Done.', at: 13 }
+  const thought = { kind: 'thought', text: '<tool_call>{"name":"chromatic_rom_build"}</tool_call>' }
+  const end = { kind: 'end', status: 'complete' }
+  const items = [user, before, after, thought, end]
+  assert.deepEqual(visibleWords([before]), [{ ...before, text: '2 < 3. ' }])
+  assert.deepEqual(visibleWords(items), [user, { ...before, text: '2 < 3. ' }, { ...after, text: 'Done.' }, end])
+  assert.equal(before.text, '2 < 3. <｜DS')
+  assert.equal(missingCard(items).automatic, false)
+  assert.equal(missingCard([user, before, after, { ...end, status: 'interrupted' }]), null)
+  assert.equal(missingCard([user, { ...thought, kind: 'assistant' }, end]), null)
+  assert.equal(missingCard([user, { ...after, text: '<tool_call>{"name":"other","note":"chromatic_plan_ask"}' }, end]), null)
+})
+
 // --- build-call-history ---
 await (async () => {
   const { historyItems } = await import('#pages/build/chat/history.js')

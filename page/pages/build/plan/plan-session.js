@@ -4,6 +4,7 @@ import { GameDesign } from './game-design.jsx'
 import { injectBuildDraft } from '#pages/build/chat/store.js'
 import { GuidedBuild } from './guided-build.jsx'
 import { Decisions, GuidedReview } from './guided-review.jsx'
+import { GuidedRecovery, recoveryFor } from './guided-recovery.jsx'
 import { GuidedQuestions } from './guided-questions.jsx'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
@@ -38,7 +39,8 @@ function approvalMessage(plan, { pick, rest, audio }, builds) {
 
 const BUSY_PLAN_DEBOUNCE_MS = 150
 
-function usePlan(target, busy, steps) {
+function usePlan(target, busy, steps, failedEnd) {
+  const [checked, setChecked] = useState(null)
   const [plan, setPlan] = useState(null)
   const key = target ? JSON.stringify(target) : null
   const selection = useMemo(() => ({ key, seq: 0 }), [key])
@@ -67,6 +69,7 @@ function usePlan(target, busy, steps) {
           return
         }
         const next = answer?.ok ? { key, ...answer.plan } : null
+        setChecked(failedEnd)
         const sig = next ? JSON.stringify(next) : ''
         if (sig !== lastSig.current) {
           lastSig.current = sig
@@ -88,9 +91,9 @@ function usePlan(target, busy, steps) {
     const timer = setTimeout(() => void load(), BUSY_PLAN_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [key, busy, steps])
+  }, [key, busy, steps, failedEnd])
 
-  return [plan?.key === key && plan.all ? plan : null, load]
+  return [plan?.key === key && plan.all ? plan : null, load, checked]
 }
 
 export function usePlanSession({
@@ -115,7 +118,8 @@ export function usePlanSession({
       ? { stored: pending.storedId }
       : null
   const busy = Boolean(chat?.busy)
-  const [found, load] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0)
+  const failure = target && recoveryFor(chat)
+  const [found, load, checked] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0, failure?.end)
   const [work, setWork] = useState(false)
   const [pick, setPick] = useState(null)
   const [notes, setNotes] = useState({})
@@ -210,6 +214,8 @@ export function usePlanSession({
       onApprove: (values) => void mutate('approve', values),
       onRevisit: (stage) => void mutate('revisit', { stage })
     })
+  } else if (guided && failure && checked === failure.end && !shown) {
+    tail = jsx(GuidedRecovery, { stored, plan, failure })
   } else if (reviewing && !(playing && aside)) {
     tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
   }

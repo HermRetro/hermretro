@@ -273,6 +273,10 @@ class PlanSession(unittest.TestCase):
             self.assertEqual(refused["code"], "INVALID")
             self.assertIn("options: []", refused["error"])
             self.assertNotIn("levels", self.plan()["approved"])
+        self.assertIn("context", self.retry("review", "levels", self.plan()["review"]))
+        self.assertFalse(self.review("levels", options=[])["ok"])
+        self.assertNotIn("levels", self.plan()["approved"])
+        self.turn()
         result = self.review("levels", options=[])
         self.assertEqual(result["stage"], "presentation")
         self.assertIn("Continue", result["nextStep"])
@@ -604,6 +608,69 @@ class PlanSession(unittest.TestCase):
         self.assertEqual(max(solo) * 2, max(mixed[1::2]))
         self.assertEqual(plan_audio._render(bytes(rom), [plan_audio._take(take, "repeat")] * 2), solo * 2)
         self.assertGreater(len(set(solo)), 1)
+
+    def retry(self, kind="questions", stage="brief", revision=0):
+        return contributions_hooks.build_context(
+            session_id=CHAT, user_message=f"Retry Guided {kind} ({stage}, revision {revision})."
+        )
+
+    def test_retry_without_a_bound_conversation_is_blocked(self):
+        for session in ("detached", None):
+            response = contributions_hooks.build_context(
+                session_id=session, user_message="Retry Guided review (brief, revision 0)."
+            )
+            self.assertEqual(response["action"], "block")
+        self.assertIsNone(contributions_hooks.build_context(session_id="detached", user_message="Hello"))
+
+    def test_retry_is_limited_to_the_missing_question_and_cannot_answer_it(self):
+        context = self.retry()["context"]
+        self.assertIn("chromatic_plan_ask", context)
+        self.assertIn("one unresolved question", context)
+        self.assertNotIn("Create the project", context)
+        self.assertIsNone(self.blocked("chromatic_plan_ask"))
+
+        def wrapped(name):
+            return workflow_hooks.guard_plan_stage(
+                tool_name="tool_call", args={"calls": [{"name": name, "arguments": {}}]}, session_id=CHAT
+            )
+
+        self.assertIsNone(wrapped("chromatic_plan_ask"))
+        for tool in (
+            "chromatic_plan_review",
+            "chromatic_rom_build",
+            "write_file",
+            "delegate_task",
+            "chromatic_project_create",
+        ):
+            self.assertIsNotNone(self.blocked(tool))
+            self.assertEqual(wrapped(tool)["action"], "block")
+        self.assertTrue(self.ask("What powers the lantern?")["ok"])
+        self.assertIsNotNone(self.blocked("chromatic_plan_ask"))
+        card = self.plan()
+        self.assertFalse(self.ask("Too late?")["ok"])
+        self.assertEqual(self.retry()["action"], "block")
+        self.assertEqual(self.retry(revision=1)["action"], "block")
+        self.assertEqual(self.plan(), card)
+        self.turn()
+        self.assertIsNone(self.blocked("chromatic_plan_review"))
+        self.assertEqual(self.retry()["action"], "block")
+
+    def test_review_recovery_keeps_current_stage_and_prior_approvals(self):
+        self.to_style()
+        self.turn()
+        rev = self.plan()["review"]
+        self.assertEqual(self.retry("review", "level", rev)["action"], "block")
+        self.assertIn("chromatic_plan_review", self.retry("review", "style", rev)["context"])
+        self.assertIsNotNone(self.blocked("chromatic_rom_build"))
+        self.assertIsNone(self.blocked("chromatic_plan_review"))
+        self.assertIsNotNone(self.blocked("chromatic_plan_ask"))
+        self.assertTrue(self.review("style", options=self.options("A", "B", "C"))["ok"])
+        self.assertEqual(self.plan()["approved"], ["brief"])
+        self.assertEqual(self.plan()["shown"], "style")
+        self.assertEqual(self.retry("review", "style", rev)["action"], "block")
+        self.assertTrue(self.approve("style", pick=0)["ok"])
+        self.turn()
+        self.assertIsNone(self.blocked("chromatic_rom_build"))
 
     def test_a_helper_conversation_never_plans(self):
         with mock.patch.object(hermes_host, "is_child", lambda _session: True):

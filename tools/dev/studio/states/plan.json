@@ -973,6 +973,44 @@
         },
         "finish"
       ]
+    },
+    {
+      "match": "A broken question about a lantern",
+      "steps": [
+        {
+          "say": "<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"tool_call\">\n<｜DSML｜ parameter name=\"calls\" string=\"false\">[{\"name\":\"chromatic_plan_ask\",\"arguments\":{\"questions\":[\"Lantern?\"]}}</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>"
+        }
+      ]
+    },
+    {
+      "match": "Retry Guided questions (brief, revision 0).",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "questions": [
+                  "What powers the lantern?"
+                ],
+                "choices": [
+                  [
+                    {
+                      "name": "Fireflies"
+                    },
+                    {
+                      "name": "Moonlight"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "One choice first."
+        }
+      ]
     }
   ]
 }

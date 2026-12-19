@@ -1,3 +1,4 @@
+import { isRetry } from '#pages/build/chat/tool-markup.js'
 import { Button, host, Codicon, jsx, jsxs, memo, useCallback, useContext, useRef } from '#sdk'
 import { AssetHold } from '#pages/build/assets/cache.js'
 import { attachmentKey } from '#pages/build/chat/attachments.js'
@@ -42,7 +43,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
   const parts = withoutHelperSteps(turnParts(turn, root), helpers?.stepIds ?? [])
   // The agent waits on its helpers (their spawn still runs, or its turn is over): say so, with Stop.
   const waitingOn = group.filter(helper => helper.status === 'working' && (helper.waited || !live))
-  const user = turn.user
+  const user = isRetry(turn.user?.text) ? null : turn.user
   const end = parts.end
   const agentAt = end?.at ?? null
   const hasAgent = live || turn.items.length > 0

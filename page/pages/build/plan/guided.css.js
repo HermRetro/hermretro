@@ -2,6 +2,8 @@ import { DISPLAY, MONO } from '#shared/styles/tokens.js'
 
 export const GUIDED_CSS = `
 .cs-gd-review,.cs-gd-viewer { --p: var(--ui-accent); --fg: var(--ui-text-primary); --sub: var(--ui-text-secondary); --line: var(--ui-stroke-secondary); --dim: var(--ui-text-tertiary); --bg: var(--ui-bg-editor); --tint: color-mix(in srgb,var(--p) 12%,transparent); --px: ${DISPLAY}; --mono: ${MONO}; }
+.cs-gd-retry button { display:inline-flex; align-items:center; gap:7px; color:var(--ui-accent); background:var(--ui-bg-secondary); border:1px solid var(--ui-stroke-secondary); padding:8px 12px; font:600 12px/1.2 ${MONO}; cursor:pointer; }
+.cs-gd-retry button:hover { border-color:currentColor; }
 .cs-gd-review[hidden] { display: none; }
 .cs-gd-review,.cs-gd-review * { box-sizing: border-box; }
 .cs-gd-review { background: var(--bg); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 20px; padding: 22px var(--gap) 0; width: 100%; position: relative; color: var(--fg); --gap: 24px; }

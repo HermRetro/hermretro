@@ -1,8 +1,21 @@
 from __future__ import annotations
 
+import re
 import time
 
-__all__ = ["answered", "begin", "carry", "delivered", "open_stage", "own", "owned", "public", "refusal"]
+__all__ = [
+    "answered",
+    "begin",
+    "carry",
+    "delivered",
+    "open_stage",
+    "own",
+    "owned",
+    "public",
+    "refusal",
+    "retry_request",
+    "recover",
+]
 
 STAGES = ("brief", "style", "art", "title", "cover", "level", "levels")
 GUIDED = ("brief", "style", "art", "level", "levels", "presentation")
@@ -102,6 +115,7 @@ def state(bound) -> dict | None:
         "shown": record.get("shown") if record.get("shown") in sequence else None,
         "review": record.get("review") if isinstance(record.get("review"), int) else 0,
         "held": record.get("held") is True,
+        "retryTool": record.get("retryTool"),
         "closed": record.get("closed") is True,
         "finishedAt": finished if isinstance(finished, (int, float)) else None,
         "questions": _strings(record.get("questions"), 5, 300),
@@ -191,6 +205,8 @@ def ask(registry, find, questions, sheet, choices=None) -> dict:
     def change(plan):
         if open_stage(plan) is None:
             raise StageError("NO_STAGE", "All reviews are complete: there is nothing left to ask about.")
+        if plan.get("retryTool") and (plan["held"] or plan["retryTool"] != "chromatic_plan_ask"):
+            raise StageError("WRONG_STAGE", "That Guided question is no longer missing.")
         plan.update(questions=asked, choices=choices or [], held=True, shown=None, review=plan["review"] + 1)
         _note(plan, noted)
 
@@ -225,6 +241,10 @@ def show(registry, find, stage, card: dict, noted, *, revision=None) -> dict:
 
     def change(plan):
         _current(plan, stage)
+        if plan.get("retryTool") and (
+            plan["held"] or plan["retryTool"] != "chromatic_plan_review" or (stage == "levels" and not card["options"])
+        ):
+            raise StageError("WRONG_STAGE", "Recovery can only show the missing review.")
         if revision is not None and plan["review"] != revision:
             raise StageError("WRONG_STAGE", "The review changed. Check the current stage.")
         if stage == "style" and plan["guided"]:
@@ -242,13 +262,50 @@ def show(registry, find, stage, card: dict, noted, *, revision=None) -> dict:
     return _change(registry, find, change)
 
 
+# The page sends a fixed request, never the malformed reply or its arguments.
+_RETRY = re.compile(r"Retry Guided (questions|review) \(([a-z]+), revision ([0-9]+)\)\.")
+
+
+def retry_request(text):
+    return _RETRY.fullmatch(text) if isinstance(text, str) else None
+
+
 def answered(registry, find) -> None:
     def change(plan, bound):
+        plan.pop("retryTool", None)
         plan.update(held=False, questions=[], choices=[], shown=None)
         if delivered(bound, plan):
             plan["closed"] = True
 
     _change(registry, find, change, bound=True)
+
+
+def recover(registry, find, retry) -> str:
+    kind, stage, revision = retry.groups()
+
+    def change(plan):
+        if (
+            not plan["guided"]
+            or plan["held"]
+            or plan["shown"]
+            or plan["questions"]
+            or open_stage(plan) != stage
+            or str(plan["review"]) != revision
+        ):
+            raise StageError("STALE", "That Guided review has changed.")
+        plan["retryTool"] = "chromatic_plan_ask" if kind == "questions" else "chromatic_plan_review"
+
+    changed = _change(registry, find, change)
+    task = (
+        "Ask just one unresolved question with up to three short choices."
+        if kind == "questions"
+        else f"Show only the {stage} card. Reuse the existing work and required options. Keep labels short."
+    )
+    return (
+        f"[hermretro] Recover the missing Guided card. {task} Use one native {changed['retryTool']} "
+        "tool call. Omit the optional plan sheet. Never print tool markup or copy the previous payload. "
+        "Do not edit, build, approve or advance the game. Stop after the call."
+    )
 
 
 def _finish(plan):
