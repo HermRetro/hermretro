@@ -19,7 +19,7 @@ await runScenarios([
         romSha256: 'w1', buildId: 'frog-build', title: 'Frog Post', skins: []
       })
       const report = {
-        ...robinBuildReport(), tested: ['tail'], untested: ['Sound', 'Landing', 'Takeoff'],
+        ...robinBuildReport(), tested: ['tail', '#tail'], untested: ['Sound', 'Landing', 'Takeoff'],
         checks: [{ id: 'tail', text: 'Tail moves', result: 'passed' }],
         questions: [
           { check: 'Sound', question: 'Can you hear the wings?', works: 'Clearly', issues: ['Too quiet', 'Silent'] },
@@ -183,10 +183,31 @@ await runScenarios([
       await act(async () => { ip().querySelector('.cs-pt-options button').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
       await settle()
       assert.ok(!ip())
+      const session_id = 'rt-of-st-play'
+      const revised = { ...report, questions: [...report.questions,
+        { check: 'Landing', question: 'Is landing smooth?', works: 'Smooth', issues: ['Jerky'] }
+      ] }
+      await act(async () => {
+        emit({ type: 'message.start', session_id })
+        emit({ type: 'tool.complete', session_id, payload: {
+          tool_id: 'new-report', name: 'chromatic_build_report', result: { ok: true, report: revised }
+        } })
+        emit({ type: 'message.complete', session_id, payload: { text: 'New question.' } })
+      })
+      await settle()
       await open()
-      await press('Review (1)')
+      check('a report alone updates the prompt without reusing an older answer', () => {
+        assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Is landing smooth?')
+        assert.ok(!ip().querySelector('.cs-pt-options [aria-pressed=true]'))
+      })
+      await press('Smooth')
+      await press('Review (2)')
+      await press('Edit Landing')
+      assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Landing')
+      await press('Review')
       await press('Send feedback')
       await finish()
+      assert.match(prompts[1].text, /1\. Landing\nWorks.*2\. Is landing smooth\?\nSmooth/s)
       check('finishing the remaining question switches the single launcher to Play', () => {
         assert.equal(view.node.querySelectorAll('.cs-b-pc-go').length, 1)
         assert.equal(launch().textContent, 'Play')

@@ -1,9 +1,8 @@
 import { Codicon, host, useEffect, useLayoutEffect, useRef, useState } from '#sdk'
 import { usePlaytest } from './use-playtest.js'
-import { promptFor } from './feedback.js'
 import { Pin } from './pin-editor.jsx'
 
-const issue = { key: null, text: 'Report issue' }
+const issue = { draftKey: null, text: 'Report issue' }
 const blank = { text: '', image: '', pin: null }
 const available = item => !['done', 'reported', 'noted'].includes(item.state)
 
@@ -14,7 +13,7 @@ function Thumbnail({ answer }) {
 function Review({ answers, edit, remove, send, back, enabled }) {
   return <>
     <div className="cs-pt-list">
-      {answers.map(answer => <div className="cs-pt-row cs-pt-answer" key={answer.item?.key ?? ''}>
+      {answers.map(answer => <div className="cs-pt-row cs-pt-answer" key={answer.item?.draftKey ?? ''}>
         <Thumbnail answer={answer} />
         <div className="cs-grow"><b>{answer.question}</b><div>{answer.text}</div></div>
         <button type="button" className="cs-ip-btn" aria-label={'Edit ' + answer.question} onClick={() => edit(answer.item ?? issue)}>
@@ -39,7 +38,7 @@ function CheckList({ items, choose }) {
       const group = items.filter(item => (available(item) ? item.state === 'todo' ? 1 : 0 : 2) === i)
       return group.length ? <div key={title}>
         <span className="cs-b-pm-eyebrow">{title}</span>
-        {group.map(item => <button type="button" className="cs-pt-check" key={item.key} onClick={() => choose(item)}>
+        {group.map(item => <button type="button" className="cs-pt-check" key={item.draftKey} onClick={() => choose(item)}>
           {item.text}<Codicon name="chevron-right" size={14} />
         </button>)}
       </div> : null
@@ -48,7 +47,7 @@ function CheckList({ items, choose }) {
 }
 
 export function PlaytestPanel(props) {
-  const { bridge, ready, build, report, onPin, open, setOpen, frameRef, enabled } = props
+  const { bridge, ready, build, onPin, open, setOpen, frameRef, enabled } = props
   const { answers, drafts, items, pending, update, send, sending } = usePlaytest(props)
   const [page, setPage] = useState('question')
   const [chosen, setChosen] = useState(null)
@@ -56,15 +55,15 @@ export function PlaytestPanel(props) {
   const originalIssue = useRef(null)
   const [capturing, setCapturing] = useState(false)
   const input = useRef(null)
-  const unanswered = pending.filter(entry => !drafts.get(entry.key)?.text.trim())
+  const unanswered = pending.filter(entry => !drafts.get(entry.draftKey)?.text.trim())
   const item = chosen ?? unanswered[0] ?? pending[0] ?? issue
   const general = item === issue
-  const draft = drafts.get(item.key) ?? blank
-  const prompt = general ? { text: issue.text, replies: [] } : promptFor(item, report)
+  const draft = drafts.get(item.draftKey) ?? blank
+  const prompt = general ? { text: issue.text, replies: [] } : item.prompt
   const review = page === 'review' && answers.length > 0
   const list = page === 'list' || (!review && !chosen && !pending.length && items.length > 0)
-  const index = pending.findIndex(entry => entry.key === item.key)
-  const following = !editing && !general && pending.slice(index + 1).find(entry => !drafts.get(entry.key)?.text.trim())
+  const index = pending.findIndex(entry => entry.draftKey === item.draftKey)
+  const following = !editing && !general && pending.slice(index + 1).find(entry => !drafts.get(entry.draftKey)?.text.trim())
   const count = answers.length
   const busy = sending || capturing
 
@@ -90,7 +89,7 @@ export function PlaytestPanel(props) {
     const answer = { item: general ? null : item, question: prompt.text, ...draft, ...patch }
     const choice = answer.choice === 'Other' ? '' : answer.choice
     answer.text = [choice, answer.note?.trim()].filter(Boolean).join(' · ')
-    update(item.key, answer)
+    update(item.draftKey, answer)
   }
   const next = () => {
     if (following) select(following)
@@ -102,7 +101,7 @@ export function PlaytestPanel(props) {
   }
   const capture = async (pinpoint, entry = item) => {
     const frame = frameRef.current
-    const existing = drafts.get(entry.key)
+    const existing = drafts.get(entry.draftKey)
     setCapturing(true)
     try {
       const image = pinpoint && existing?.image || await bridge.snap()
@@ -111,7 +110,7 @@ export function PlaytestPanel(props) {
         host.notify({ kind: 'warning', message: 'The game frame could not be captured.' })
         return
       }
-      const apply = pin => update(entry.key, {
+      const apply = pin => update(entry.draftKey, {
         ...blank, item: entry === issue ? null : entry, question: entry === issue ? issue.text : prompt.text,
         ...existing, image, pin
       })
@@ -151,7 +150,7 @@ export function PlaytestPanel(props) {
   const showingInput = general || draft.choice === 'Other' || draft.addNote || draft.image || editing
   useEffect(() => {
     if (open && showingInput && !busy && !review && !list) input.current?.focus()
-  }, [open, showingInput, busy, review, list, item.key])
+  }, [open, showingInput, busy, review, list, item.draftKey])
 
   const reviewButton = count ? <button type="button" className="cs-b-link" onClick={showReview}>
     <Codicon name="note" size={14} /> Review ({count})
@@ -165,7 +164,7 @@ export function PlaytestPanel(props) {
     else setOpen(false)
   }
   const remove = answer => {
-    update(answer.item?.key ?? null, null)
+    update(answer.item?.draftKey ?? null, null)
     if (count === 1) select(answer.item ?? issue)
   }
 
@@ -182,7 +181,7 @@ export function PlaytestPanel(props) {
       : <>
         {!general ? <>
           {index >= 0 ? <div className="cs-pt-meter" aria-hidden="true">
-            {pending.map((entry, i) => <i className={i === index || drafts.get(entry.key)?.text ? 'on' : ''} key={entry.key} />)}
+            {pending.map((entry, i) => <i className={i === index || drafts.get(entry.draftKey)?.text ? 'on' : ''} key={entry.draftKey} />)}
           </div> : null}
           <div className="cs-pt-question">{prompt.text}</div>
           <div className="cs-pt-options">
@@ -215,7 +214,7 @@ export function PlaytestPanel(props) {
         </div> : null}
         <div className="cs-pt-row">
           {general ? <button type="button" className="cs-ip-btn" onClick={cancelIssue}>Cancel</button>
-            : draft.text ? <button type="button" className="cs-ip-btn" onClick={() => update(item.key, null)}>Clear</button>
+            : draft.text ? <button type="button" className="cs-ip-btn" onClick={() => update(item.draftKey, null)}>Clear</button>
               : <button type="button" className="cs-ip-btn" onClick={next}>Skip</button>}
           <span className="cs-grow" />
           {!general || draft.text.trim() ? <button type="button" className="cs-b-pm-btn go" disabled={!draft.text.trim()} onClick={next}>

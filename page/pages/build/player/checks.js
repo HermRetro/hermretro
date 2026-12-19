@@ -24,7 +24,7 @@ function reportChecks(report) {
   })
   const seen = new Set()
 
-  return [...lines(report?.untested, 'untested'), ...lines(report?.tested, 'todo'), ...planned]
+  return [...lines(report?.untested, 'untested'), ...planned, ...lines(report?.tested, 'todo')]
     .filter(item => item.key && !seen.has(item.key) && seen.add(item.key))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state])
 }

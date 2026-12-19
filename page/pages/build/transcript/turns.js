@@ -244,12 +244,12 @@ function toolReport(tool) {
 export function playtestFor(turns, builds, latest) {
   if (latest < 0) return null
   const build = [...builds.values()].findLast(entry => entry.index <= latest && entry.state === 'built')
-  for (let i = latest; i >= (build?.index ?? 0); --i) {
+  for (let i = turns.length - 1; i >= (build?.index ?? 0); --i) {
     if (builds.has(i) && builds.get(i) !== build) continue
     const items = turns[i].items
     for (let j = items.length - 1; j >= 0; --j) {
       if (items[j].kind !== 'tools') continue
-      const tool = items[j].tools.findLast(toolReport)
+      const tool = items[j].tools.findLast(entry => entry.state === 'done' && toolReport(entry))
       if (tool) return { build, report: toolReport(tool) }
     }
   }

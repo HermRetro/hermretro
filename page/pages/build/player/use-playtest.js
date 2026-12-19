@@ -1,7 +1,7 @@
 import { atom, host, useEffect, useRef, useState, useValue } from '#sdk'
 import { saveCapture } from '#areas/player/index.js'
 import { checklist, withNote, withReport, withTick } from './checks.js'
-import { messageFor } from './feedback.js'
+import { messageFor, promptFor } from './feedback.js'
 
 const KEY = 'playtest'
 const KEPT_GAMES = 40
@@ -56,7 +56,11 @@ function remember(ctx, gameId, build, answers) {
 
 export function playtestChecks(ctx, gameId, build, report) {
   const saved = build ? readAll(ctx)[gameId] : undefined
-  const items = checklist(report, build, saved)
+  // Keep past drafts in Review when a revised report reuses the same check ID.
+  const items = checklist(report, build, saved).map(item => {
+    const prompt = promptFor(item, report)
+    return { ...item, prompt, draftKey: JSON.stringify([item.key, prompt]) }
+  })
   return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
 }
 
@@ -102,7 +106,10 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
       const options = { mustLand: true, retryInPlayer: true }
       if (!await onSend(text, text, attachments, options)) return false
       session.set({ entries: [], sending: false })
-      if (build) remember(ctx, game.id, build, answers)
+      if (build) {
+        const currentKeys = new Set(items.map(item => item.draftKey))
+        remember(ctx, game.id, build, answers.filter(answer => currentKeys.has(answer.item?.draftKey)))
+      }
       return true
     } finally {
       if (session.get().sending) session.set({ entries, sending: false })
