@@ -68,17 +68,20 @@ def readme_links(root: Path, names: list[str]) -> list[dict]:
     except (OSError, ValueError):
         return []
     held = set(names) | {str(parent) for name in names for parent in PurePosixPath(name).parents}
-    missing = []
+    missing = {}
+    offset, line = 0, 1
     for match in _LINK.finditer(text):
         target = next(group for group in match.groups() if group)
         if _SCHEME.match(target) or target.startswith(("#", "//")):
             continue
         path = posixpath.normpath(unquote(target.split("#")[0].split("?")[0]).lstrip("/"))
         if path != "." and path not in held and path not in missing:
-            missing.append(path)
+            line += text.count("\n", offset, match.start())
+            offset = match.start()
+            missing[path] = line
     return [
-        _finding("README_LINK", "README.md", f"README.md links to {path}, which the publish does not hold.")
-        for path in missing
+        _finding("README_LINK", "README.md", f"README.md links to {path}, which the publish does not hold.", line=line)
+        for path, line in missing.items()
     ]
 
 

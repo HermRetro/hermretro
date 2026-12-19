@@ -38,7 +38,7 @@ function Route({ step }) {
 const labels = {
   checking: ['Check files', 'Checking files…', 'Files checked'],
   creating: ['Create repository', 'Creating repository…', 'Repository created'],
-  publishing: ['Publish game', 'Publishing…', 'Published'],
+  publishing: ['Upload game', 'Uploading…', 'Uploaded'],
   saving: ['Save files', 'Saving…', 'Exported'],
   submitting: ['Submit listing', 'Submitting…']
 }

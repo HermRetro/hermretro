@@ -45,6 +45,8 @@ class Options:
     mode: str = "source"
     account: str | None = None
     discover: dict | None = None
+    visibility: str = "public"
+    published_commit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -106,6 +108,12 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             or not layout.VERSION_PATTERN.fullmatch(record["version"])
         ):
             raise PublishError("BAD_RECORD", "Check this game's publication record before sharing again.")
+        if options.published_commit is not None and (not record or record.get("commit") != options.published_commit):
+            raise PublishError("REVIEW_CHANGED", "The GitHub upload changed. Reopen Publish and review it again.")
+        if options.visibility == "current" and not record:
+            options = replace(options, visibility="public")
+        if options.discover is not None and options.visibility != "public":
+            raise PublishError("REPO_PRIVATE", "Discover requires a public repository.")
         plan = _plan(root, record, account, options)
         if record and options.repo and options.repo.lower() != str(record.get("repo")).lower():
             blocking.append(_finding("OTHER_REPO", "", f"This game belongs to {record.get('repo')}."))
@@ -131,7 +139,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         destination = {}
         if account and plan.repo and not any(item["code"] == "NO_GIT" for item in blocking):
             try:
-                destination, found = _destination(account, plan, record)
+                destination, found = _destination(account, plan, record, options.visibility)
                 blocking.extend(found)
                 if destination.get("fullName") and not found:
                     plan = replace(plan, repo=destination["fullName"])
@@ -152,7 +160,9 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         comparable = not record or bool(files and old_files)
         removed = sorted(set(old_files) - set(files)) if comparable else []
         changed = [name for name, sha in compared.items() if old_files.get(name) != sha] if comparable else []
-        card = game_card.public(root) or {}
+        with game_card.folder_lock(root):
+            card = game_card.public(root) or {}
+            original_card = game_card.load(root)
         card.pop("missing", None)
         cover = game.game_card.cover_path(root)
         answer = {
@@ -178,8 +188,17 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         }
         if scope and scope[0] == "studio":
             answer["hasGallery"] = discover_listing.LISTING in old_files
+            answer["genres"] = list(game_card.GENRES)
+            answer["added"] = [name for name in changed if name not in old_files]
+            answer["cardRevision"] = reviews.digest(original_card)
+            answer["card"]["author"] = publish_github.clean_name(original_card.get("author"))
         if record and release.ever_shared_source(record) and options.mode == "game":
-            answer["warnings"].append(_finding("PUBLIC_HISTORY", "", "Earlier source remains public in Git history."))
+            history = (
+                "Earlier source remains in Git history."
+                if destination.get("visibility") == "private"
+                else "Earlier source remains public in Git history."
+            )
+            answer["warnings"].append(_finding("PUBLIC_HISTORY", "", history))
         value = [ready, asdict(plan), github, record, destination, blocking, removed]
         if review is None:
             if not blocking and (options.changes or options.discover):
@@ -201,8 +220,9 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         if job:
             job.commit("creating" if destination["state"] == "missing" else "publishing")
         if destination["state"] == "missing":
-            number = _github(lambda: publish_github.create(account, plan.repo))
-            destination, found = _destination(account, plan, None)
+            create = {"private": True} if options.visibility == "private" else {}
+            number = _github(lambda: publish_github.create(account, plan.repo, **create))
+            destination, found = _destination(account, plan, None, options.visibility)
             if found:
                 raise _refusal(found)
             if destination.get("id") != number or destination["state"] != "empty":
@@ -213,6 +233,8 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         result = {
             "ok": True,
             "repo": pending["repo"],
+            "visibility": destination["visibility"],
+            "account": account.login,
             "url": destination["url"],
             "branch": pending["branch"],
             "commit": pending["commit"],
@@ -224,7 +246,6 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         }
         if submit:
             job.step("submitting")
-            result["account"] = account.login
             result["submission"] = submit(account, pending)
             if not result["submission"]["ok"]:
                 result["warning"] = result["submission"]["error"]
@@ -258,8 +279,8 @@ def _plan(root: Path, record: dict | None, account, options: Options) -> Plan:
     return Plan(repo, version, chosen, holder, options.changes, time.strftime("%Y-%m-%d"))
 
 
-def _destination(account, plan: Plan, record: dict | None) -> tuple[dict, list[dict]]:
-    """Where the push goes: ``{state, fullName, url, id, branch, old, available}`` and what stops it. Only a public
+def _destination(account, plan: Plan, record: dict | None, visibility="public") -> tuple[dict, list[dict]]:
+    """Where the push goes: ``{state, fullName, url, id, branch, old, available}`` and what stops it. Only a reviewed
     repository of the signed-in account itself, under the very name asked for (``OTHER_ACCOUNT``, ``REPO_PRIVATE``,
     ``REPO_RENAMED``): a repository of an organization or of another account is not published to."""
     problems = []
@@ -269,7 +290,11 @@ def _destination(account, plan: Plan, record: dict | None) -> tuple[dict, list[d
     state = found["state"]
     if state == "missing":
         gone = [_finding("REPO_GONE", "", f"{plan.repo} no longer exists.")] if record else []
-        return {"state": state, "available": not record and not problems}, problems + gone
+        return {
+            "state": state,
+            "available": not record and not problems,
+            "visibility": None if record else visibility,
+        }, problems + gone
     if state == "unknown":
         details = {key: found[key] for key in ("status", "retryAfter") if key in found}
         text = f"GitHub did not say whether {plan.repo} exists."
@@ -288,8 +313,15 @@ def _destination(account, plan: Plan, record: dict | None) -> tuple[dict, list[d
     if found["fullName"].lower() != plan.repo.lower() and not (record and found["id"] == record.get("repoId")):
         problems.append(_finding("REPO_RENAMED", "", f"GitHub knows {plan.repo} as {found['fullName']}.",
                                  fullName=found["fullName"]))  # fmt: skip
-    if not found["public"]:
-        problems.append(_finding("REPO_PRIVATE", "", f"{plan.repo} is private: no one else could install the game."))
+    actual = "public" if found["public"] else "private" if found.get("private") else None
+    info["visibility"] = actual
+    if actual != visibility and not (record and visibility == "current" and actual):
+        if actual == "private":
+            problems.append(
+                _finding("REPO_PRIVATE", "", f"{plan.repo} is private. Choose Private or another repository.")
+            )
+        else:
+            problems.append(_finding("VISIBILITY", "", "Check the repository visibility before uploading."))
     if not found["canPush"]:
         problems.append(_finding("NO_ACCESS", "", f"The account {account.login} cannot push to {plan.repo}."))
     if branch is None:

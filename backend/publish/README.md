@@ -48,14 +48,20 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   receipts in the library's private `share-reviews/` folder. Games reset clears that folder.
   A job retry with the same request ID returns the job.
   Cancellation stops at repository creation, publication or local promotion. Chat asks for approval per call.
-- A confirmed push creates a missing personal public repository, verifies its ID and emptiness, or updates only
+- A confirmed push creates a missing personal repository with the reviewed visibility, verifies its ID and emptiness, or updates only
   the recorded repository and branch. Git pushes the verified tree and version tag atomically with exact leases.
-  Changes to remote history stop publication. Review shows removed files. Older commits remain public.
+  Changes to remote history stop publication. Review shows removed files. Older commits remain in the history.
 - Before Git push, a pending record holds the expected refs, metadata, mode, baseline and payload digest.
   The next check resolves an interrupted push before staging another. Never treat an unknown outcome as failure.
   A successful push records its commit and a bounded version history. Apply release writes only if the live
   project still matches the original snapshot. Compare local changes to the local baseline independently of
   the public card and any omitted ROM.
+
+Studio reviews pin the repository visibility. A new repository defaults to public. Only the studio
+can request a private upload. A review for an existing game can ask for the current visibility.
+The chat tool retains its public-only contract. The separate `changeVisibility` action verifies
+the recorded release, account, repository identity and current visibility before requesting a change.
+`saveCard` validates local edits under the game and folder locks and checks the previous card revision.
 
 ## Discover submissions
 
@@ -64,7 +70,7 @@ the effective flag before local checks, status, submission, withdrawal and listi
 Confirming an older review also checks the stored listing before admitting a job. Turning
 the flag off leaves admitted jobs and recovery available and ordinary GitHub sharing intact.
 
-With Discover enabled the studio can include a listing in the existing GitHub share review. The optional
+Publish pins the previous public GitHub upload by commit and includes a listing in a new review. Older studios can still submit as part of the first public upload. The optional
 `discover` field supplies title, genre, description, one to three 160×144 PNG screenshots and
 `rights: true`. The release notes supply the changelog. Selected images are decoded and encoded
 again. The reviewed manifest includes only those images and the generated listing alongside
@@ -81,7 +87,7 @@ retries grant no new permission. Publish and submit an update to change the choi
 Use Report to request removal of a live listing. Unlisting stops delivery and triggers
 deletion of hosted files. It cannot recall downloads or remove the creator's GitHub files.
 
-The studio confirms Publish & submit with `submit: true` and the review key. The job
+The studio confirms Upload & submit with `submit: true` and the review key. The job
 requires a reviewed listing with rights confirmed, then submits the exact commit using
 the publishing account. Its result keeps the publication and the separate `submission`
 outcome even when the creator leaves Games. Ordinary Share confirmations only publish.
