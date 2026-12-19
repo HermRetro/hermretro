@@ -1,6 +1,6 @@
 # Discover
 
-Discover starts off. Settings > Labs > Discover saves `flag_discover`. The gateway's
+Discover starts off. Settings → Labs → Show Discover saves `flag_discover`. The gateway's
 `HERMRETRO_FLAGS=discover` forces the switch on and locks it. The shell uses the effective
 `flags` from status for navigation, Share and the Games shelf. A remembered or open Discover
 page falls back to Build when the flag is off. Opening Discover loads the catalogue and browsing images.

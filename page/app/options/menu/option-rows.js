@@ -53,23 +53,26 @@ export function OptionRows({ rows, at, onPoint, onHover, onLeave }) {
   useLayoutEffect(() => {
     const shown = list.current
     const row = shown?.querySelector('.on')
+    const heading = row?.previousElementSibling
+    const top = heading?.classList.contains('cs-opt-heading') ? heading.offsetTop : row?.offsetTop
 
-    if (row && row.offsetTop < shown.scrollTop) {
-      shown.scrollTop = row.offsetTop
+    if (row && top < shown.scrollTop) {
+      shown.scrollTop = top
     } else if (row && row.offsetTop + row.offsetHeight > shown.scrollTop + shown.clientHeight) {
       shown.scrollTop = row.offsetTop + row.offsetHeight - shown.clientHeight
     }
-  }, [at, rows[at]?.note])
+  }, [at, rows.length, rows[at]?.note])
 
   return jsx('div', {
     className: 'cs-opt-list',
     ref: list,
     role: 'list',
     children: rows.flatMap((row, index) => [
+      row.heading ? jsx('div', { className: 'cs-opt-heading', role: 'heading', 'aria-level': 3, children: row.heading }, `${row.id}-heading`) : null,
       row.gap ? jsx('div', { className: 'cs-opt-gap' }, `${row.id}-gap`) : null,
       jsxs('div', {
         'aria-current': index === at || undefined,
-        className: ['cs-opt-row', row.pick ? 'pick' : '', index === at ? 'on' : ''].filter(Boolean).join(' '),
+        className: ['cs-opt-row', row.preview ? 'preview' : '', row.pick ? 'pick' : '', index === at ? 'on' : ''].filter(Boolean).join(' '),
         onClick: () => {
           onPoint(index)
           if (row.pick) row.pick()
@@ -81,7 +84,7 @@ export function OptionRows({ rows, at, onPoint, onHover, onLeave }) {
         onPointerLeave: event => event.pointerType === 'mouse' && index === at && onLeave(event.currentTarget),
         role: 'listitem',
         title: row.title,
-        children: [jsx('i', { children: '▶︎' }), jsxs('b', { children: [row.label, row.note && jsx('small', { children: row.note })] }), jsx(Value, { row })]
+        children: [jsx('i', { children: '▶︎' }), jsxs('b', { children: [row.label, row.note && jsx('small', { children: row.note })] }), jsx(Value, { row }), row.preview]
       }, row.id)
     ])
   })

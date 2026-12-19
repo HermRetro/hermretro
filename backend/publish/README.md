@@ -59,7 +59,7 @@ account switch. Avoid switching during a request. A mismatch stops further work 
 
 ## Discover submissions
 
-Discover starts off. Options → Labs → Discover sets `flag_discover`. The gateway checks
+Discover starts off. Settings → Labs → Show Discover sets `flag_discover`. The gateway checks
 the effective flag before local checks, status, submission, withdrawal and listing reviews.
 Confirming an older review also checks the stored listing before admitting a job. Turning
 the flag off leaves admitted jobs and recovery available and ordinary GitHub sharing intact.

@@ -9,7 +9,7 @@ the pages, `registry.js` checks each page's descriptor, declares their events an
 A hidden page falls back to the first visible page with its own visit, selection and player.
 
 **Holds** besides: `background-layer.js` (draws the background a page asks for with `#core/background.js`),
-`options/`: the OPTIONS menu the header's Settings button opens
+`options/`: the Settings menu the header's Settings button opens
 (`.agents/skills/hermretro-dev-page/references/settings.md`). `look.js`: the
 background choice (plugin storage `background`: `platformer`, or `blank` for none), which `background-layer.js`
 follows for every page. `reset/`: hermretro's page under Settings → Plugins (`settings-page.js`, registered by `page/index.js`): the
@@ -32,7 +32,7 @@ show (`visiblePages` in `registry.js`, read from the status answer's `flags`).
 It imports `#sdk`, `#shared/`, `#core/`, each area through its door (`#areas/<area>/index.js`), its own files and,
 of the pages, only `#pages/index.js`. `options/` and `reset/` are areas only the shell uses, so they stay here.
 
-**Tests:** `tests/page/app/registry.test.mjs` (registry, events, slots, tabs, feature flags, stylesheet order); `tests/page/app/options/page-options*.test.mjs` (the OPTIONS menu, its row kinds and hints, and each tab: [Tests](../../.agents/skills/hermretro-dev-page/references/settings.md#tests); `page-options-rows` reads the sources); `tests/page/app/reset/page-reset.test.mjs` and `tests/page/app/reset/page-reset-flows.test.mjs` (the factory reset: choices, confirm, steps, restart, Benchmark part, route recovery); every other `tests/page/**/page-*.test.mjs` drives the shell through the built bundle.
+**Tests:** `tests/page/app/registry.test.mjs` (registry, events, slots, tabs, feature flags, stylesheet order); `tests/page/app/options/page-options*.test.mjs` (the Settings menu, its row kinds and hints, and each tab: [Tests](../../.agents/skills/hermretro-dev-page/references/settings.md#tests); `page-options-rows` reads the sources); `tests/page/app/reset/page-reset.test.mjs` and `tests/page/app/reset/page-reset-flows.test.mjs` (the factory reset: choices, confirm, steps, restart, Benchmark part, route recovery); every other `tests/page/**/page-*.test.mjs` drives the shell through the built bundle.
 
 ## Adding a tab
 
@@ -44,6 +44,6 @@ Tabs belong to a page, not to the shell: see "Adding a tab here" in that page's 
 The shell can draw its navigation from memory. A live, completed first-run response confirms the studio
 before `#core/returning.js` reads passive status and game metadata on that route in parallel. The continuation
 keeps the current connection, profile and deletion revision. The verified operation covers historical
-installation completion. Options, Refresh, new installations and repair can still request tool checks.
+installation completion. Settings, Refresh, new installations and repair can still request tool checks.
 Healthy returning visits check setup, status and the visible library every 150 seconds while visible.
 Active installation, error recovery and player updates keep their own schedules.

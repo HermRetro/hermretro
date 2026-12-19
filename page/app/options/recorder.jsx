@@ -13,7 +13,7 @@ const STATUS = {
 }
 const INSTALL = { missing: 'Install', damaged: 'Repair', update: 'Update', incompatible: 'Update' }
 
-// Read only while External is open. A confirmation belongs to exactly one studio visit.
+// Read only while Chromatic or Recorder is open. A confirmation belongs to exactly one studio visit.
 function useRecorder() {
   const [plan, setPlan] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -93,10 +93,8 @@ function useRecorderRows({ ctx }) {
 }
 
 const RECORDER_SCREEN = { title: NAME, useRows: useRecorderRows }
-function useRows() {
+export function useRecorderRow() {
   const { plan } = useRecorder()
   const value = (plan?.release && INSTALL[plan.state]) || STATUS[plan?.state] || '…'
-  return { rows: [screenRow({ id: 'recorder', label: NAME, value, screen: RECORDER_SCREEN })] }
+  return screenRow({ id: 'recorder', heading: 'Recording', label: NAME, value, screen: RECORDER_SCREEN })
 }
-
-export const EXTERNAL_TAB = { id: 'external', label: 'External', useRows }

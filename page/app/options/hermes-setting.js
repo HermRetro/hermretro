@@ -1,9 +1,9 @@
 import { host, useQueryClient } from '#sdk'
 import { callStudioOnly, STATUS_QUERY, studioError } from '#core/backend.js'
 import { RPC_PLUGIN_SETTING } from '#core/rpc.js'
-import { infoRow, toggleRow } from './rows.js'
+import { choiceRow, infoRow, toggleRow } from './rows.js'
 
-export function useHermesSetting({ studio, setting, label, forcedOn = false, gap }) {
+export function useHermesSetting({ studio, setting, label, heading, forcedOn = false, choices }) {
   const { status, statusKey } = studio
   const client = useQueryClient()
   const value = status?.[setting]
@@ -21,13 +21,15 @@ export function useHermesSetting({ studio, setting, label, forcedOn = false, gap
     void client.invalidateQueries({ queryKey: STATUS_QUERY })
   }
 
-  if (forcedOn) {
-    return toggleRow({ id: setting, label, gap, on: true, locked: true })
+  const common = { id: setting, label, heading, locked: forcedOn }
+
+  if (!forcedOn && typeof value !== 'boolean') {
+    return infoRow(common)
   }
 
-  if (typeof value !== 'boolean') {
-    return infoRow({ id: setting, label, gap })
-  }
+  const on = forcedOn || value
 
-  return toggleRow({ id: setting, label, gap, on: value, set: next => void set(next) })
+  return choices
+    ? choiceRow({ ...common, choices, current: on, choose: set })
+    : toggleRow({ ...common, on, set })
 }

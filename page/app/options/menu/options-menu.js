@@ -19,10 +19,10 @@ function OptionsBody({ view, ctx, studio, bar, at, setAt, lit, setLit, keys, onT
 
     return { ...row, change, open: run && (() => { point(index); run(); onRun() }) }
   })
-  const here = onTab ? at : at == null ? start : Math.max(0, rows.findIndex(item => item.id === at))
+  const here = at === TABS_ROW ? TABS_ROW : at == null ? start : Math.max(0, rows.findIndex(item => item.id === at))
   const row = rows[here]
   const point = index => {
-    setAt(onTab ? index : rows[index]?.id)
+    setAt(index === TABS_ROW ? TABS_ROW : rows[index]?.id)
     setLit(true)
   }
   const next = step => Math.max(onTab ? TABS_ROW : 0, Math.min(rows.length - 1, here + step))
@@ -65,19 +65,9 @@ function OptionsBody({ view, ctx, studio, bar, at, setAt, lit, setLit, keys, onT
   ]
 }
 
-function Title({ screens }) {
-  if (!screens.length) {
-    return jsx('h2', { children: 'Options' })
-  }
-
-  const titles = ['Options', ...screens.map(screen => screen.title)]
-
-  return jsxs('h2', { children: [jsx('em', { children: `${titles.slice(0, -1).join(' › ')} › ` }), titles.at(-1)] })
-}
-
 export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
   const [tab, setTab] = useState(tabs[0].id)
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState(null)
   const [{ screens, lit }, setStack] = useState({ screens: [], lit: false })
   const box = useRef(null)
   const keys = useRef(null)
@@ -158,7 +148,7 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
       if (event.target === event.currentTarget) onClose()
     },
     children: jsxs('section', {
-      'aria-label': 'Options',
+      'aria-label': 'Settings',
       className: 'cs-opt-box',
       onClickCapture: event => { clicked.current = event.detail > 0 },
       onFocus: event => { pointerFocus.current = pointing.current ? event.target : null },
@@ -172,17 +162,22 @@ export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
       role: 'dialog',
       tabIndex: -1,
       children: [
-        jsx(Title, { screens }),
         jsx(OptionsBody, {
           ...body,
-          bar: screen ? jsx('div', { className: 'cs-opt-gap' }) : jsx('div', {
-            'aria-label': 'Options tabs',
+          bar: screen ? jsxs('div', {
+            className: 'cs-opt-subhead',
+            children: [
+              jsx('button', { type: 'button', onClick: body.onBack, children: '◀︎ Back' }),
+              jsx('h2', { children: screen.title })
+            ]
+          }) : [jsx('h2', { children: 'Settings' }, 'title'), jsx('div', {
+            'aria-label': 'Settings tabs',
             className: lit && at === TABS_ROW ? 'cs-opt-tabs at' : 'cs-opt-tabs',
             role: 'tablist',
             children: tabs.map(item =>
-              jsx('button', { 'aria-selected': item.id === tab, onClick: () => pick(item.id, 0), role: 'tab', type: 'button', children: item.label }, item.id)
+              jsx('button', { 'aria-selected': item.id === tab, onClick: () => pick(item.id, null), role: 'tab', type: 'button', children: item.label }, item.id)
             )
-          }),
+          }, 'tabs')],
           ctx,
           keys,
           lit,

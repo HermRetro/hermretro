@@ -1,21 +1,19 @@
 import { host, jsx, jsxs, useQuery } from '#sdk'
 import { callStudio } from '#core/backend.js'
-import { BackgroundPreview } from '#app/background-layer.js'
 import { useGameImage } from '#areas/games/index.js'
 import { ID } from '#core/ids.js'
-import { LOOKS, useLook } from '#app/look.js'
 import { usePlayerPrefs } from '#areas/player/index.js'
 import { RPC_PLAYER, RPC_SKINS_FOLDER } from '#core/rpc.js'
 import { deviceSoftware } from '#areas/setup/index.js'
 import { scaleLabel, SCALES } from '#shared/player/scale.js'
 import { LINKS, revealOrCopy } from '#shared/ui/links.js'
-import { GAME_TAB } from './game.js'
-import { EXTERNAL_TAB } from './external.jsx'
+import { BUILD_TAB } from './build.js'
+import { useRecorderRow } from './recorder.jsx'
 import { useHermesSetting } from './hermes-setting.js'
 import { actionRow, choiceRow } from './rows.js'
 import { STUDIO_TAB } from './studio.js'
 
-const VIEWS = [{ id: 'screen', label: 'Screen' }, { id: 'device', label: 'Chromatic' }]
+const VIEWS = [{ id: 'screen', label: 'Screen only' }, { id: 'device', label: 'Chromatic' }]
 const PANEL = [{ id: true, label: 'Open' }, { id: false, label: 'Closed' }]
 const SIZES = SCALES.map(scale => ({ id: scale, label: scaleLabel(scale) }))
 
@@ -47,10 +45,11 @@ function SkinArt({ url, skin, screen }) {
 
 function usePlayerRows({ ctx, studio }) {
   const [prefs, setPrefs] = usePlayerPrefs(ctx)
+  const device = prefs.view === 'device'
   const player = useQuery({
     queryKey: [ID, 'optionSkins', studio.scope],
     queryFn: query => studio.read(query, request => request(RPC_PLAYER, {})),
-    enabled: studio.ready,
+    enabled: studio.ready && device,
     staleTime: 0,
     retry: false
   })
@@ -60,30 +59,19 @@ function usePlayerRows({ ctx, studio }) {
 
   return {
     rows: [
-      choiceRow({ id: 'view', label: 'View', choices: VIEWS, current: prefs.view, choose: view => setPrefs({ view }) }),
-      choiceRow({ id: 'skin', label: 'Skin', choices: skins, current: skin, choose: finish => setPrefs({ finish }) }),
-      choiceRow({ id: 'scale', label: 'Scale', choices: SIZES, current: prefs.scale, choose: scale => setPrefs({ scale }) }),
-      choiceRow({ id: 'panel', label: 'Playtest panel', choices: PANEL, current: prefs.panel, choose: panel => setPrefs({ panel }) }),
-      actionRow({ id: 'skins', label: 'Your skins', value: 'Open folder', gap: true, run: () => void openSkinsFolder(ctx) })
+      choiceRow({ id: 'view', heading: 'Emulator', label: 'Player view', choices: VIEWS, current: prefs.view, choose: view => setPrefs({ view }) }),
+      device && choiceRow({ id: 'skin', label: 'Device skin', choices: skins, current: skin, choose: finish => setPrefs({ finish }) }),
+      device && actionRow({ id: 'skins', label: 'Open skins folder', run: () => void openSkinsFolder(ctx) }),
+      !device && choiceRow({ id: 'scale', label: 'Screen scale', choices: SIZES, current: prefs.scale, choose: scale => setPrefs({ scale }) }),
+      choiceRow({ id: 'panel', heading: 'When the player opens', label: 'Playtest panel', choices: PANEL, current: prefs.panel, choose: panel => setPrefs({ panel }) })
     ],
-    beside: jsx(SkinArt, { screen: image?.thumb ?? null, skin, url: player.data?.ok ? player.data.url : null })
+    beside: device
+      ? jsx(SkinArt, { screen: image?.thumb ?? null, skin, url: player.data?.ok ? player.data.url : null })
+      : image?.thumb && jsx('img', { alt: '', className: 'cs-opt-game', src: image.thumb, 'data-scale': prefs.scale })
   }
 }
 
 const PLAYER_TAB = { id: 'player', label: 'Player', useRows: usePlayerRows }
-
-function useLookRows({ ctx }) {
-  const [look, choose] = useLook(ctx)
-
-  return {
-    rows: [choiceRow({ id: 'background', label: 'Background', choices: LOOKS, current: look, choose })],
-    below: look === 'blank'
-      ? jsx('div', { className: 'cs-opt-preview blank' })
-      : jsx('div', { className: 'cs-opt-preview', children: jsx(BackgroundPreview, { id: look }, look) })
-  }
-}
-
-const LOOK_TAB = { id: 'look', label: 'Look', useRows: useLookRows }
 
 function useChromaticRows({ ctx, studio }) {
   const setup = studio.deviceSetup
@@ -91,9 +79,10 @@ function useChromaticRows({ ctx, studio }) {
 
   return {
     rows: [
-      useHermesSetting({ studio, setting: 'hardware_enabled', label: 'Hardware tools' }),
+      useHermesSetting({ studio, setting: 'hardware_enabled', heading: 'Device access', label: 'Allow hardware tools' }),
       actionRow({ id: 'software', label: 'Device software', ...software, run: software.missing && !setup.pending ? () => void setup.start() : null }),
-      actionRow({ id: 'firmware', label: 'Firmware & activation', value: 'Open', run: () => void ctx.os.openExternal(LINKS.quickstart) })
+      actionRow({ id: 'firmware', label: 'Firmware & activation', value: 'Open guide', run: () => void ctx.os.openExternal(LINKS.quickstart) }),
+      useRecorderRow()
     ],
     dialog: setup.dialog
   }
@@ -101,18 +90,20 @@ function useChromaticRows({ ctx, studio }) {
 
 const CHROMATIC_TAB = { id: 'chromatic', label: 'Chromatic', useRows: useChromaticRows }
 
+const ENGINES = [{ id: false, label: 'GB Studio' }, { id: true, label: 'GBDK (C)' }]
+
 function useLabsRows({ studio }) {
   const forced = name => Boolean(studio.status?.env_flags?.includes(name))
 
   return {
     rows: [
-      useHermesSetting({ studio, setting: 'flag_benchmark', label: 'Benchmark page', forcedOn: forced('benchmark') }),
-      useHermesSetting({ studio, setting: 'flag_custom_games', label: 'Custom games', forcedOn: forced('custom_games') }),
-      useHermesSetting({ studio, setting: 'flag_discover', label: 'Discover', forcedOn: forced('discover') })
+      useHermesSetting({ studio, setting: 'flag_custom_games', heading: 'New games', label: 'Game engine', choices: ENGINES, forcedOn: forced('custom_games') }),
+      useHermesSetting({ studio, setting: 'flag_discover', heading: 'Experimental pages', label: 'Show Discover', forcedOn: forced('discover') }),
+      useHermesSetting({ studio, setting: 'flag_benchmark', label: 'Show Benchmark', forcedOn: forced('benchmark') })
     ]
   }
 }
 
 const LABS_TAB = { id: 'labs', label: 'Labs', useRows: useLabsRows }
 
-export const OPTION_TABS = [GAME_TAB, PLAYER_TAB, LOOK_TAB, CHROMATIC_TAB, EXTERNAL_TAB, STUDIO_TAB, LABS_TAB]
+export const OPTION_TABS = [BUILD_TAB, PLAYER_TAB, CHROMATIC_TAB, STUDIO_TAB, LABS_TAB]
