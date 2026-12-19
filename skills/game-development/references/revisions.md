@@ -24,6 +24,18 @@ behavior. Unchanged focused warm reads should not increase counters such as
 
 ## Revisions and freshness
 
+Choose the guard by the write. Pass the latest `projectRevision` as `expectedRevision` for a
+scene batch, even if every operation edits just one script. For a single script edit use the
+owner's `resourceRevision`. For trigger creation use `sceneRevision`. Existing `revision` fields
+retain their original scope. On a mismatch inspect the affected resources and reconcile the edit
+before retrying. Never remove a guard to make an edit pass.
+
+For a fresh overview, `chromatic_project_inspect {"summary":true}` refreshes the index and shows
+up to 12 scenes, 12 variables and six diagnostics. Check `truncated` before assuming anything is
+absent. Use focused reads while editing. Treat competing movement or HUD writes, shared variables,
+arithmetic range, animation slots and sprite limits as leads. Test the relevant behavior in play.
+Intentional overlaps and wrapping can be valid.
+
 Project revisions use 64-character `sha256-merkle-v2` tokens covering the
 selected descriptor, `project/**`, and `assets/**`. Previously issued revisions
 and cursors can become stale after an upgrade or change. Local plugin event

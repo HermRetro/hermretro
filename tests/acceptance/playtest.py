@@ -1,4 +1,4 @@
-"""The test plan run as chromatic_playtest runs it (backend/build/gateway/playtest_run.py), on B's worker: checks bound to one
+"""The test plan run as chromatic_playtest runs it (backend/build/playtest_run.py), on B's worker: checks bound to one
 recorded route, replayed on their own ROM and on a rebuild that moves the player's start."""
 
 import base64
@@ -6,8 +6,8 @@ import hashlib
 import shutil
 from pathlib import Path
 
-from backend.build import finish_run, playtest
-from backend.build.gateway import playtest_run, report_plan
+from backend.build import finish_run, playtest, playtest_run
+from backend.build.gateway import report_plan
 from tests.acceptance.fixture import OWNER_B, structured
 
 PLAN = """# Test plan

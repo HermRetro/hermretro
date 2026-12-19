@@ -341,3 +341,49 @@ class ChatState(unittest.TestCase):
         chat_state.compacted(session_id=None)
         chat_state.child_started()
         chat_state.child_stopped()
+
+
+class Recovery(unittest.TestCase):
+    def setUp(self):
+        isolated_home(self)
+        chat_state.reset()
+        self.addCleanup(chat_state.reset)
+
+    def test_recent_ids_and_missed_route_are_scoped_and_replaced(self):
+        def take(tool, data):
+            return chat_state.engine_result(
+                tool, {}, answered(data), session_id="a", conversation_id="c", project=lambda: None
+            )
+
+        take(
+            "script_inspect",
+            {
+                "projectRoot": "/first",
+                "sceneId": "sky",
+                "projectRevision": "guard",
+                "resourceRevision": "local",
+                "resourcePath": "scene.gbsres",
+            },
+        )
+        take(
+            "emulator_step",
+            {
+                "frame": 221,
+                "route": {"status": "stopped"},
+                "recordingSpan": {"sessionId": SESSION},
+                "debug": {"scene": {"name": "Results"}, "live": {"ui": {"waitingForInput": True, "buttons": ["a"]}}},
+            },
+        )
+        chat_state.compacted(session_id="a")
+        note = take("emulator_observe", {"frame": 221})
+        for value in ("sky", "guard", "local", "Results", "waitingForInput", SESSION):
+            self.assertIn(value, note)
+        take("emulator_step", {"frame": 242})
+        chat_state.compacted(session_id="a")
+        note = take(
+            "project_inspect",
+            {"projectRoot": "/second", "scenes": [{"id": str(i), "name": f"Level{i}"} for i in range(20)]},
+        )
+        self.assertIn("Level0", note)
+        for value in ("guard", "local", "Results", "Level4"):
+            self.assertNotIn(value, note)

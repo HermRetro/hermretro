@@ -232,6 +232,19 @@ export function scriptTiming(inventory, prefabs) {
   for (const scene of inventory.scenes ?? []) {
     const sceneName = scene.name || scene.id;
     const actors = compiledActors(scene, prefabs);
+    for (const [items, limit] of [
+      ["actors", LIVE_SCENE_ACTORS],
+      ["triggers", MAXIMUM_TRIGGERS],
+    ]) {
+      if (scene[items]?.length > limit)
+        warnings.push({
+          severity: "warning",
+          code: "SCENE_RESOURCE_LIMIT",
+          message: `Scene ${sceneName} has ${scene[items].length} ${items}. Only the first ${limit} in compiler order are considered.`,
+          suggestedAction: "Check which objects appear in play before adding more.",
+          resourcePath: scene.resourcePath,
+        });
+    }
     for (const actor of scene.actors ?? []) if (!actors.some((kept) => kept.actor === actor)) dropped.add(actor);
     for (const trigger of [...(scene.triggers ?? [])].sort(compiledActorOrder).slice(MAXIMUM_TRIGGERS))
       dropped.add(trigger);

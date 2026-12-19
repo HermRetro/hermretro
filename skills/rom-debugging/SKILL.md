@@ -20,6 +20,10 @@ Start with `chromatic_emulator_run`. Batch known inputs in `chromatic_emulator_s
 frames. Use `includeImages:false` only for nonvisual state checks. Inspect actual frames for visuals,
 failures and delivery. See [stepped playtesting](references/stepped-playtesting.md) for sequences and state.
 
+Use a `route` to sample several input sequences and stop on a missed GB Studio condition or assertion.
+Check the scene and waiting buttons before diagnosing controls. To replay bound checks on a new build,
+use `chromatic_rom_build {"replayChecks":true}` only when safe to end the active headless session.
+
 - **Quick** for small edits. Verify the change and one nearby regression risk. Reproduce bugs,
   fix and repeat inputs. Inspect changed art in play. Skip routine recordings.
 - **Standard** for new games and mechanic changes. Follow [quality checks](references/quality.md).

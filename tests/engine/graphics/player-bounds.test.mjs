@@ -194,3 +194,20 @@ test("an actor moving itself, a binding of other buttons or a loop in a thread s
   );
   assert.deepEqual((await warnings(project)).map((warning) => warning.code), ["PLAYER_WRAPS_AT_EDGE"]);
 });
+
+test("preflight reports an empty mapped animation and potential OAM pressure even without palette overrides", async (t) => {
+  const project = await starter(t, {});
+  await edit(path.dirname(project), SPRITE, (sprite) => {
+    const state = sprite.states[0];
+    state.animationType = "multi";
+    state.flipLeft = false;
+    state.animations[1].frames = [];
+    const frame = state.animations[0].frames[0];
+    frame.tiles = Array(41).fill(frame.tiles[0]);
+  });
+  const { projectWarnings } = await import("../../../engine/src/project/project-summary.js");
+  const found = await projectWarnings(await inventoryProject(project));
+  const codes = found.map((item) => item.code);
+  assert.ok(codes.includes("EMPTY_ANIMATION_SLOT"), JSON.stringify(found));
+  assert.ok(codes.includes("SPRITE_OBJECT_BUDGET"));
+});

@@ -122,7 +122,16 @@ function createGbStudioServer(options = {}) {
   }
   async function runRead(action) {
     await readySelection();
-    return session.withSelectedProjectAccess(action);
+    return session.withSelectedProjectAccess(async (project, access) => {
+      const result = await action(project, access);
+      // Keep revision for existing clients. The index has already accounted for any committed paths.
+      if (typeof result?.revision !== "string") return result;
+      if (result.revisionAlgorithm === access.revisionAlgorithm || result.revision === access.revision)
+        return { ...result, projectRevision: result.revision };
+      if (result.resourcePath)
+        return { ...result, resourceRevision: result.revision, projectRevision: access.revision };
+      return result;
+    });
   }
   async function runProjectArtifact(action) {
     await readySelection();

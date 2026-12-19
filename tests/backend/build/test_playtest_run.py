@@ -3,9 +3,9 @@ import shutil
 from pathlib import Path
 from unittest import mock
 
-from backend.hermes import host as hermes_host
-from backend.build import playtest
-from backend.build.gateway import playtest_run, playtest_tools, report_tools
+from backend.hermes import host as hermes_host, playtesting
+from backend.build import pipeline, playtest, playtest_run
+from backend.build.gateway import playtest_tools, report_tools
 from tests.backend.build.playtest_fakes import (
     MiB,
     ROM,
@@ -329,7 +329,7 @@ class Tool(PlaytestCase):
         refused = self.tool(action="bind", check="T7", recording=SESSION)
         self.assertEqual(refused["code"], "INVALID_BINDING")
         with self.engine(FakeEngine(emulator_replay=[replayed()]), "where the chat stands", "Engine restarted."):
-            with mock.patch.object(playtest_tools, "_saved", self.save):
+            with mock.patch.object(playtesting, "saved", self.save):
                 ran = self.tool()
         self.assertEqual(next(iter(ran)), "hermretroContext")
         self.assertEqual((ran["checks"][0]["result"], ran["notice"]), ("passed", "Engine restarted."))
@@ -345,7 +345,9 @@ class Tool(PlaytestCase):
 
     def test_the_tool_binds_several_checks_of_one_recording_in_one_call(self):
         self.recording()
-        bound = self.tool(action="bind", recording=SESSION, bindings=[{"check": "T1"}, {"check": "T2"}])
+        bound = self.tool(
+            action="bind", recording=SESSION, branchId="branch-0001", bindings=[{"check": "T1"}, {"check": "T2"}]
+        )
         self.assertTrue(bound["ok"], bound)
         self.assertEqual([binding["id"] for binding in bound["bindings"]], ["T1", "T2"])
         self.assertEqual(bound["bound"], ["T1", "T2"])
@@ -395,3 +397,56 @@ class Tool(PlaytestCase):
         self.assertEqual(answer["code"], "RESTARTING")
         self.assertIn("Do not stop or restart hermretro's background processes", answer["nextStep"])
         self.assertEqual(playtest.read(self.root), before)
+
+
+class BuildReplay(PlaytestCase):
+    def build(self, engine, args):
+        handler = hermes_host.make_tool_handler(mock.Mock(), {"name": "rom_build"})
+
+        def dispatch(name, params, kwargs, policy=None):
+            return engine(name, params), None
+
+        with (
+            mock.patch.object(hermes_host, "engine_call", dispatch),
+            mock.patch.object(playtesting, "saved", self.save),
+        ):
+            return json.loads(handler(args, session_id="s1", conversation_id="c1"))
+
+    def test_rebuild_checks_the_exact_rom_and_retains_failed_evidence(self):
+        self.recording()
+        self.bind(expect={"variables": {"Lamp": 1}})
+        engine = FakeEngine(
+            rom_build=[answer({"success": True, "rom": {"sha256": ROM_SHA}})],
+            emulator_replay=[replayed("failed", problems=["Lamp stayed off"])],
+        )
+        result = self.build(engine, {"replayChecks": True})
+        self.assertTrue(result["structuredContent"]["success"])
+        self.assertEqual(engine.calls[0], ("rom_build", {}))
+        check = result["playtest"]["checks"][0]
+        self.assertEqual(check["judgedBy"], ["variables"])
+        self.assertEqual(check["requirement"], "the gate stays shut")
+        self.assertEqual(self.kept(), {"T1": "failed"})
+        self.assertIn("buildRef", result)
+
+    def test_no_implicit_replays_or_replays_of_replaced_roms(self):
+        self.recording()
+        self.bind()
+        for args, sha in [({}, ROM_SHA), ({"replayChecks": True}, "f" * 64)]:
+            engine = FakeEngine(rom_build=[answer({"success": True, "rom": {"sha256": sha}})])
+            result = self.build(engine, args)
+            self.assertEqual(engine.calls, [("rom_build", {})])
+            if args:
+                self.assertIn("differs", result["playtest"]["error"])
+            else:
+                self.assertNotIn("playtest", result)
+        self.assertEqual(self.kept(), {})
+
+    def test_current_summary_separates_failures_from_unbound_and_stale_checks(self):
+        self.recording()
+        self.bind()
+        self.play(FakeEngine(emulator_replay=[replayed("failed")]))
+        summary = pipeline.check_summary(self.root)
+        self.assertEqual(summary["review"]["failed"]["ids"], ["T1"])
+        self.assertEqual(summary["review"]["unbound"]["ids"], ["T2", "F1"])
+        self.plan("T1 | a different requirement | not run")
+        self.assertEqual(pipeline.check_summary(self.root)["review"], {"stale": {"count": 1, "ids": ["T1"]}})

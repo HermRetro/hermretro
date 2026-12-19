@@ -9,6 +9,32 @@ Web previews and scene predicates are GB Studio only. Check for GB Studio source
 `debug`, `until` or `watch`. For C use
 `chromatic_emulator_inspect` with [symbols](../../c-game-development/references/playing-and-faults.md).
 
+## Check several moments in one call
+
+Supply `route` in place of the usual inputs, debug, until and watch. Each step samples its final
+frame. In GB Studio source mode, `until` can end a step early and `expect` checks its endpoint.
+For example, check the bonus before leaving Results, release A and wait for the next scene.
+
+```text
+chromatic_emulator_step {"route":[{"inputs":[{"buttons":[],"frames":180}],"until":{"dialogue":"shown"},"expect":{"scene":"Results","variables":{"Bonus":100}}},{"inputs":[{"buttons":["a"],"frames":4},{"buttons":[],"frames":120}],"until":{"scene":"Run"}}]}
+```
+
+Choose conditions from the game. For C and other ROMs use fixed inputs without source conditions.
+Stay within eight steps, 64 total inputs and 3,600 total frames. A missed condition or expectation
+sets `route.status` to `stopped` and skips later steps. Read the last step and `debug.live.ui`.
+Check the actual scene, waiting buttons and frame before deciding what to send next. On interruption
+inspect the session and recording before continuing. Never resend an uncertain input.
+
+With recording enabled, use the session ID and branch from `recordingSpan` and the relevant
+`route.steps` entry's `toActionIndex` for each binding. For several checks on one branch pass
+`branchId` once alongside `bindings` in `chromatic_playtest`. Compare each returned `requirement`
+with its `expect` and `judgedBy` before relying on the replay. Read the plan for longer requirements.
+A variable match alone cannot prove a visual change.
+
+For the selected game, `chromatic_rom_build {"replayChecks":true}` replays bound checks after a
+successful build. Replay can end the current headless session. Preserve needed state first.
+Check `playtest` separately from build success, including failed, sampled and unbound checks.
+
 ## When browser play is unavailable
 
 If the hermretro emulator is unavailable, locked or unreachable, retain its

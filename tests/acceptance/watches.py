@@ -79,8 +79,16 @@ def check_step_watch(suite, client_b):
 
     client_b.call(OWNER_B, "emulator_run", {"romPath": rom, "restart": True, "initialFrames": 1, "recording": SMALL})
     check_window_replay(suite, client_b, rom, "M29", "GB Studio boot with the window hidden")
-    watched_step(client_b, [([], 600)], until=[{"dialogue": "shown"}])
-    visible = watched_step(client_b, [([], 4)], debug={})
+    route = [
+        {"inputs": [{"buttons": [], "frames": 600}], "until": {"dialogue": "shown"}},
+        {"inputs": [{"buttons": [], "frames": 4}], "expect": {"scene": start}},
+        {"inputs": [{"buttons": [], "frames": 2}], "until": {"scene": "changes"}},
+        {"inputs": [{"buttons": ["a"], "frames": 2}]},
+    ]
+    visible = structured(client_b.call(OWNER_B, "emulator_step", {"route": route, "includeImages": False}))
+    report = visible.get("route") or {}
+    if report.get("status") != "stopped" or len(report.get("steps", [])) != 3 or not report["steps"][-1].get("unmet"):
+        raise AssertionError(f"Expected a blocked route before the A press: {visible}")
     if ui(visible.get("debug") or {}).get("dialogue") != "waiting":
         raise AssertionError(f"Expected a visible dialogue before saving the checkpoint: {visible.get('error')}")
     check_window_replay(suite, client_b, rom, "M30", "GB Studio dialogue window")

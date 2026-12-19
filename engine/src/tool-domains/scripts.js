@@ -35,7 +35,7 @@ export function registerScriptTools(server, context) {
     {
       title: "Inspect gameplay script",
       description:
-        "Read a scene, actor, trigger or nested branch script. Pass sceneId with optional actorId, triggerId, scriptKey and branchPath, or wrap these fields in target. Returns its owner-resource revision for script_edit or script_transition; this differs from the project revision.",
+        "Read a scene, actor, trigger or nested branch script. Pass sceneId with optional actorId, triggerId, scriptKey and branchPath, or wrap these fields in target. Use resourceRevision for script_edit or script_transition and projectRevision for scene_apply.",
       inputSchema: scriptSchemas.scriptInspect,
       annotations: readOnly,
     },

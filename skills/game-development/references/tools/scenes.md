@@ -48,6 +48,7 @@ Applies 1 to 100 ordered edits to one scene in one call: `actor.create`, `actor.
 earlier in the batch.
 
 - **Use it:** for related edits that belong together (a door: its trigger, the transition and the collision).
+  Pass the current `projectRevision` as `expectedRevision`, including after a single-resource edit.
   Dry-run first, then apply with the file unchanged. `changedPaths` lists the files that changed. Each operation
   takes its `type` and the same fields as the matching single tool; a long batch goes in `operationsPath` (at most
   1 MiB).

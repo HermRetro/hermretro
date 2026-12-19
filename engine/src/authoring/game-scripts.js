@@ -68,10 +68,7 @@ function scriptEvents(resource, target) {
     }
     const parent = current.find((event) => isObject(event) && event.id === segment.eventId);
     if (!isObject(parent)) {
-      throw new GameStudioProjectError(
-        "EVENT_NOT_FOUND",
-        `No parent event with id ${segment.eventId} exists in the selected branch`,
-      );
+      throw eventNotInBranch(resource, target, segment.eventId, segment);
     }
     const branch = isObject(parent.children) ? parent.children[segment.branch] : undefined;
     if (!Array.isArray(branch)) {
@@ -123,18 +120,24 @@ function selectsBranch(resource, target, branchPath) {
     return false;
   }
 }
-function eventNotInBranch(resource, target, eventId) {
+function eventNotInBranch(resource, target, eventId, segment) {
   const found = branchPathTo(resource[resolveScriptKey(target)], eventId);
-  const path = found && selectsBranch(resource, target, found) ? found : undefined;
+  const candidate = found && segment ? [...found, segment] : found;
+  const path =
+    candidate && candidate.length <= BRANCH_PATH_DEPTH_LIMIT && selectsBranch(resource, target, candidate)
+      ? candidate
+      : undefined;
   const where =
     path === undefined
       ? ""
       : path.length === 0
         ? "; it is at the script's top level: leave out branchPath"
-        : `; it is nested under another event: pass branchPath ${JSON.stringify(path)}`;
+        : segment
+          ? `; reach its branch with branchPath ${JSON.stringify(path)}`
+          : `; it is nested under another event: pass branchPath ${JSON.stringify(path)}`;
   return new GameStudioProjectError(
     "EVENT_NOT_FOUND",
-    `No event with id ${eventId} exists in the selected branch${where}`,
+    `No ${segment ? "parent event" : "event"} with id ${eventId} exists in the selected branch${where}`,
   );
 }
 function validateEventTree(resource, options) {
@@ -155,7 +158,10 @@ function validateEventTree(resource, options) {
         typeof candidate.command !== "string" ||
         !candidate.command
       ) {
-        throw new GameStudioProjectError("INVALID_EVENT", "Every script event requires a nonempty id and command");
+        throw new GameStudioProjectError(
+          "INVALID_EVENT",
+          "Every script event requires a nonempty id and command. Supply a command on each event object. New ids are assigned automatically",
+        );
       }
       if (eventIds.has(candidate.id)) {
         throw new GameStudioProjectError("DUPLICATE_EVENT_ID", `Script already contains event ${candidate.id}`);

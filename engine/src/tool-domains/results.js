@@ -15,7 +15,14 @@ export function formatToolResult(value) {
   const labels = [];
   const failed = structuredContent.success === false;
   const dryRun = structuredContent.dryRun === true;
-  const headline = failed ? "Operation failed" : dryRun ? "Preview only; no changes applied" : "Completed";
+  const missed = structuredContent.unmet || structuredContent.route?.status === "stopped";
+  const headline = missed
+    ? "Condition missed, inspect debug before continuing"
+    : failed
+      ? "Operation failed"
+      : dryRun
+        ? "Preview only; no changes applied"
+        : "Completed";
   if (failed && typeof structuredContent.exitCode === "number") labels.push(`exit ${structuredContent.exitCode}`);
   if (structuredContent.cancelled === true) labels.push("cancelled");
   if (structuredContent.outputTruncated === true) labels.push("output truncated");
@@ -97,6 +104,27 @@ export function formatToolResult(value) {
     structuredContent,
   };
 }
+const recoverySteps = new Map([
+  [
+    "EVENT_NOT_FOUND",
+    "For a script edit, inspect the owner and scriptKey without branchPath to recover ids. For a command, search event_describe.",
+  ],
+  [
+    "STALE_PROJECT_REVISION",
+    "Inspect the affected resources again. Review changes and use the latest projectRevision for the batch.",
+  ],
+  [
+    "REVISION_MISMATCH",
+    "Inspect the same owner again. Review changes and use its resourceRevision (sceneRevision for trigger_create).",
+  ],
+  ["STALE_RESOURCE", "Inspect the target again and reconcile the edit with the current resourceRevision."],
+  ["SCRIPT_BRANCH_NOT_FOUND", "Read the parent with script_inspect and use a key from its children."],
+  [
+    "INVALID_EVENT",
+    "Check the command with event_describe. Insert one event object at a time with child arrays under children.",
+  ],
+  ["DUPLICATE_EVENT_ID", "Omit ids on new events, including nested events. Keep existing ids when updating."],
+]);
 export function formatErrorResult(error) {
   const message = error instanceof Error ? error.message : String(error);
   const accessFailure =
@@ -110,6 +138,7 @@ export function formatErrorResult(error) {
   const structuredContent = {
     error: message,
     code,
+    ...(recoverySteps.has(code) ? { nextStep: recoverySteps.get(code) } : {}),
     ...(error instanceof ProjectTransactionError ? { recovery: error.recovery } : {}),
     ...(error instanceof PreviewInputError && error.commandId ? { commandId: error.commandId } : {}),
     ...(error instanceof ChromaticDeviceError && error.details ? { details: error.details } : {}),

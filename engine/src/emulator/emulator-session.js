@@ -357,7 +357,7 @@ export class EmulatorSession {
         reads,
       );
       return {
-        ...(scene ? { scene: { id: scene.id, name: scene.name, type: scene.type } } : {}),
+        ...(scene ? { scene: { id: scene.id, name: scene.name, symbol: scene.symbol, type: scene.type } } : {}),
         ...(live ? { live } : {}),
         ...(variables.length > 0 ? { variables: variables.map(({ id, name, value }) => ({ id, name, value })) } : {}),
         ...(limitations ? { limitations } : {}),

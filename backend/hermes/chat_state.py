@@ -10,6 +10,7 @@ in the process that loaded the plugin.
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from collections import OrderedDict
@@ -120,7 +121,10 @@ def engine_result(
 def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
     """Only a result that describes the live session changes what the note says about it."""
     if isinstance(structured.get("projectRoot"), str):
+        if state.get("project") != structured["projectRoot"]:
+            state.pop("authoring", None)
         state["project"] = structured["projectRoot"]
+        _authoring(state, args, structured)
     if tool == "rom_build":
         rom = structured.get("rom")
         if structured.get("success") is True and isinstance(rom, dict):
@@ -141,9 +145,22 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
     elif tool in ("emulator_step", "emulator_observe"):
         if _frame(structured) is not None:
             state.setdefault("emulator", {})["frame"] = _frame(structured)
-        if tool != "emulator_observe" and isinstance(structured.get("recordingSpan"), dict):
+        route = structured.get("route") or {}
+        span = structured.get("recordingSpan")
+        if tool == "emulator_step":
+            emulator = state.setdefault("emulator", {})
+            emulator.pop("blocked", None)
+            if structured.get("unmet") or route.get("status") == "stopped":
+                debug = structured.get("debug") or {}
+                ui = (debug.get("live") or {}).get("ui") or {}
+                emulator["blocked"] = {
+                    "scene": str((debug.get("scene") or {}).get("name") or "unknown")[:60],
+                    "waitingForInput": ui.get("waitingForInput"),
+                    "buttons": ui.get("buttons"),
+                }
+        if tool != "emulator_observe" and isinstance(span, dict):
             # A compact span names its attempt without the path: the attempt already known keeps its path.
-            recording = _recording(structured["recordingSpan"], "recording")
+            recording = _recording(span, "recording")
             live = state.get("recording") or {}
             if recording is not None and recording["id"] == live.get("id"):
                 recording = {**live, **recording}
@@ -161,6 +178,29 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
     elif tool == "emulator_close":
         # Closing finishes the attempt as stopped; its path and branch still resume it with a replay.
         _ended(state, "stopped")
+
+
+def _authoring(state: dict, args: dict, result: dict) -> None:
+    """Replace hints as a unit. Never combine resource guards from different revisions."""
+    hints = {}
+    for key in ("projectRevision", "resourceRevision", "sceneRevision", "sceneId", "actorId", "triggerId", "scriptKey"):
+        value = result.get(key)
+        if isinstance(value, str) and len(value) <= 128:
+            hints[key] = value
+    if "resourceRevision" in hints:
+        hints["resourcePath"] = str(result.get("resourcePath", ""))[:160]
+    for key in ("scenes", "variables", "actors", "triggers"):
+        items = result.get(key)
+        if isinstance(items, list) and items:
+            hints[key] = [
+                [str(item.get("name", ""))[:32], item["id"]]
+                for item in items[:4]
+                if isinstance(item, dict) and isinstance(item.get("id"), str) and len(item["id"]) <= 64
+            ]
+    if args.get("summary") and isinstance(result.get("sources"), list):
+        hints["sources"] = result["sources"][:5]
+    if hints:
+        state["authoring"] = hints
 
 
 def _ended(state: dict, status: str) -> None:
@@ -213,6 +253,13 @@ def note_for(state: dict, project: str | None = None) -> str:
     project = project or state.get("project")
     if project:
         parts.append(f"Project: {project}.")
+    if project and project == state.get("project"):
+        if state.get("authoring"):
+            parts.append(
+                "Last observed edit context (refresh before writing): "
+                + json.dumps(state["authoring"], separators=(",", ":"))
+            )
+        parts.append("Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources.")
     build = state.get("build") or {}
     if build.get("path"):
         parts.append(f"Last build: {build['path']}{_sha(build.get('sha256'))}.")
@@ -224,6 +271,8 @@ def note_for(state: dict, project: str | None = None) -> str:
             if build.get("sha256") and emulator.get("sha256") and build["sha256"] != emulator["sha256"]:
                 where += ", not the last build"
         parts.append(where + ".")
+        if emulator.get("blocked"):
+            parts.append("Last condition missed. Check before further input: " + json.dumps(emulator["blocked"]))
     recording = state.get("recording") or {}
     if recording.get("id"):
         details = [f"session {recording['id']}"] + [

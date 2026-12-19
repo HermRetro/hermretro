@@ -166,6 +166,7 @@ export async function analyzeSprites(context) {
         path.join(context.inventory.projectRoot, asset.metadataPath),
       );
       const slots = new Set();
+      const emptySlots = new Set();
       let maximumFrameObjects = 0;
       const maximumKnownObjectsByRelativeScanline = new Map();
       const maximumKnownObjectsByOamScanline = new Map();
@@ -198,6 +199,8 @@ export async function analyzeSprites(context) {
         for (const animationIndex of mappedAnimations.indices) {
           const entry = state.animations[animationIndex];
           // The official compiler emits no frames for an absent selected slot.
+          if (mappedAnimations.known && (!Array.isArray(entry?.frames) || !entry.frames.length))
+            emptySlots.add(animationIndex);
           if (entry === undefined) continue;
           const animation = geometryRecords([entry])[0];
           if (animation === undefined) continue;
@@ -256,6 +259,7 @@ export async function analyzeSprites(context) {
           tileCount:
             typeof metadata.numTiles === "number" && Number.isSafeInteger(metadata.numTiles) ? metadata.numTiles : null,
           maximumFrameObjects,
+          ...(emptySlots.size ? { emptyAnimationSlots: [...emptySlots] } : {}),
           referencedPaletteSlots: Array.from(slots).sort((left, right) => left - right),
           scriptReferenced: scriptReferences.has(id) && !actorSpriteIds.includes(id) && id !== playerSpriteId,
         },
@@ -362,8 +366,30 @@ export async function spritePaletteWarnings(inventory, shared) {
   const colorMode = projectColorMode(inventory.settings);
   const warnings = [];
   for (const scene of inventory.scenes) {
-    if (colorMode === "mono" || configuredOverrideCount(scene.spritePaletteIds) === 0) continue;
     const spriteAnalysis = await analyzeSprites({ inventory, scene, shared });
+    for (const sprite of spriteAnalysis.sprites) {
+      if (sprite.emptyAnimationSlots)
+        warnings.push({
+          severity: "warning",
+          code: "EMPTY_ANIMATION_SLOT",
+          resourcePath: scene.resourcePath,
+          message: `Sprite ${sprite.name || sprite.id} in ${scene.name || scene.id} has no frames in mapped slots ${sprite.emptyAnimationSlots.join(", ")} in one or more states.`,
+          suggestedAction: "Check the state, direction and mirrored slots with sprite_inspect.",
+        });
+    }
+    if (
+      spriteAnalysis.staticOamObjects > MAX_OAM_OBJECTS ||
+      spriteAnalysis.maximumScanlineObjects > MAX_SCANLINE_OBJECTS
+    )
+      warnings.push({
+        severity: "warning",
+        code: "SPRITE_OBJECT_BUDGET",
+        resourcePath: scene.resourcePath,
+        message: `Scene ${scene.name || scene.id} may need ${spriteAnalysis.staticOamObjects}/40 sprite objects and ${spriteAnalysis.maximumScanlineObjects}/10 on one line at authored positions.`,
+        suggestedAction:
+          "Check busy frames with emulator_inspect OAM. The estimated maxima may occur at different times.",
+      });
+    if (colorMode === "mono" || configuredOverrideCount(scene.spritePaletteIds) === 0) continue;
     const unused = unusedSpritePaletteSlots(scene, colorMode, spriteAnalysis);
     if (unused.length > 0) warnings.push(unusedSpritePaletteDiagnostic(scene, unused, spriteAnalysis));
   }

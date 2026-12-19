@@ -12,8 +12,8 @@ and scenes created with the tools already have every slot.
 A script is named by its owner: `sceneId`, plus `actorId` or `triggerId` for an actor's or trigger's script.
 `scriptKey` picks which script (`script`, the default: an actor's interaction, a trigger's enter; the others
 GB Studio compiles are under "Script keys" in [GB Studio behaviours](../gb-studio-behaviours.md#movement-and-collisions)),
-and `branchPath` a branch inside it (`[{"eventId": "<EVENT_IF id>", "branch": "true"}]`). Script edits are guarded by the owner's revision from
-`chromatic_script_inspect`, not the project revision.
+and `branchPath` a branch inside it (`[{"eventId": "<EVENT_IF id>", "branch": "true"}]`). Script edits are guarded by the owner's `resourceRevision` from
+`chromatic_script_inspect`. A batch with `chromatic_scene_apply` uses `projectRevision`.
 
 ## `chromatic_event_describe`
 
