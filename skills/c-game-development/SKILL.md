@@ -11,7 +11,7 @@ metadata:
 
 # Develop a GBDK game
 
-Full Custom games use standalone C with GBDK (`gbdk.json`). Keep the selected project and respect its current review stage.
+Full Custom games use a complete C project with GBDK (`gbdk.json`). Keep the selected project and respect its current review stage.
 For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
 
 - Recover settings and source names with `chromatic_project_inspect {"summary":true}`. Check `truncated`.
@@ -24,7 +24,7 @@ For an approved new game use `chromatic_project_create {"name":"Lantern Moth","t
   Follow the returned `use` instructions for `load_<name>` and `show_<name>`.
   Check [hardware limits](references/cartridge.md), [banking and saves](references/banks-and-saves.md)
   or [sound](references/sound.md) as needed.
-- [Build](references/building.md) only with `chromatic_rom_build`. Fix the first diagnostic using its
+- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`, which compiles a single file. Fix the first diagnostic using its
   code and suggestedAction. Play `build/game.gbc` and [inspect variables](references/playing-and-faults.md)
   with `chromatic_emulator_inspect` using symbol names.
 

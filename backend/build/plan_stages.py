@@ -52,6 +52,7 @@ WAITS_FOR = {
     **{f"chromatic_{name}": () for name in _AUTHORING},
     "write_file": (),
     "patch": (),
+    "terminal": (),
     "chromatic_build_report": STAGES,
 }
 

@@ -1,68 +1,34 @@
 # Start and select the intended project
 
-The trusted runtime/toolchain checkout, authorized workspace, selected project,
-and emulator artifact root are distinct. A plugin cache, installed checkout,
-toolchain, or bundled starter never implicitly authorizes a user's project.
-
-Carry returned absolute artifact paths across tools. A relative `chromatic_rom_build`
-`outputPath` is selected-project-relative, while `chromatic_rom_inspect`, emulator ROM and
-recording paths resolve from the authorized
-workspace. That workspace may contain a nested selected project. In particular,
-pass the build's returned absolute `outputPath` to `chromatic_rom_inspect` and
-`chromatic_emulator_run`, and retain the returned absolute `recordingPath` for later
-export or clip extraction. The short `build/...` examples in
-[browser preview](browser-preview.md) assume that the selected project root is also the authorized workspace.
-
 ## Select an existing project
 
-Begin with read-only `chromatic_session_status`. To use an existing project when no
-workspace has been authorized, `chromatic_project_select` must use its absolute
-`.gbsproj` path. That selection authorizes only the selected project's directory:
+Open a library game in its own Build chat. HermRetro selects it automatically. If unsure, check
+`chromatic_session_status {}`. For `PROJECT_SELECTION_REQUIRED` use the absolute path of the
+intended project file. Select only the current game and preserve its kind.
 
-```text
-chromatic_session_status {}
-chromatic_project_select {"projectPath":"/absolute/path/to/MyGame/project.gbsproj"}
-chromatic_project_inspect {}
-chromatic_project_inventory {"resourceTypes":["scene","actor","asset"],"detail":"standard"}
-```
-
-Relative selection remains unavailable until an
-appropriate workspace has been explicitly authorized.
+- Standard uses `chromatic_project_select {"projectPath":"/absolute/path/to/MyGame/project.gbsproj"}`.
+  Inspect resources with `chromatic_project_inspect {}` and focused inventory tools.
+- Full Custom uses `chromatic_project_select {"projectPath":"/absolute/path/to/MyGame/gbdk.json"}`.
+  Follow [C development](../../c-game-development/SKILL.md) and read the source directly.
+- An installation without source plays its verified ROM. Leave its workspace and files intact.
 
 ## Create a project
 
-For a new project, leave `destinationPath` out: use the returned `projectRoot` in hermretro's games folder.
-For a folder the user names, `chromatic_project_create` accepts an
-absolute new destination whose real canonical parent directory already exists.
-It creates no missing parents, never overwrites an existing destination, and
-authorizes only the created project, not its parent or siblings. Creation
-leaves selection unchanged unless `select: true` is explicit.
+Wait for approval in interactive chats. Create exactly one project with `select:true`.
+Omit `destinationPath` unless the user requested a specific new folder. Its parent must exist.
+Creation never overwrites an existing folder or authorizes sibling folders.
+
+- **Standard** uses `chromatic_project_create` with `template:"starter"` or
+  `chromatic_project_create_blank` for a chosen scene type and colour mode.
+  Keep precision mechanics in [project-local plugins](extensions-and-build.md) when needed.
+- **Full Custom** uses `chromatic_project_create` with `template:"c"` for the complete GBDK project.
+
+Use the returned absolute `projectRoot` for file tools, including plans under `docs/game/`.
+Use project-relative paths for asset tools. Pass the build's returned absolute `outputPath` to
+`chromatic_rom_inspect` and `chromatic_emulator_run`. Keep absolute recording paths for later export.
 
 ## One project per chat
 
-hermretro starts each chat's engine worker without a configured workspace
-and binds it to one project folder. Each hermretro game is opened and edited only
-in its own conversation: for another game, tell the user to open it on the
-hermretro Build page and continue there.
-(With `GB_STUDIO_WORKSPACE_ROOT` set for the engine, creation, discovery, and
-selection could use paths relative to that fixed boundary:)
-
-```text
-chromatic_project_discover {"projectPath":"MyGame/project.gbsproj"}
-chromatic_project_select {"projectPath":"MyGame/project.gbsproj"}
-chromatic_project_inspect {}
-```
-
-`chromatic_project_discover` is read-only: it never selects or authorizes a project and
-cannot precede authorization in an unconfigured session. The selected project
-must remain inside the authorized boundary after resolving symlinks. Editing
-the bundled starter directly additionally requires `allowStarter: true`.
-
-Within an authorized workspace, `chromatic_project_create` remains confined to it;
-neither creation nor selection can broaden access to a sibling outside it.
-Relative creation requires an authorized workspace. `template: "starter"`, the
-only template, makes a minimal `Start` scene. Close an active emulator
-with `chromatic_emulator_close` before selecting another project. `chromatic_session_status` can report
-the selected project, authorized workspace, selection generation, and emulator
-state without granting further access. Selecting another project automatically
-closes its predecessor's browser preview and invalidates that preview URL.
+A New Game conversation creates its own project. If another game is needed, direct the user to
+that game's Build chat. Never switch the selected engine, edit the bundled starter or change
+workspace configuration to work around a refusal. Discovery cannot authorize a project.

@@ -38,8 +38,8 @@ user after a build: this is how the game reaches them.
   the copy was not refreshed); do what its `nextStep` says, usually `chromatic_rom_build`. `PLAYTEST_FIRST`: a bound
   test-plan check or a planned F1 has not passed on this ROM. Follow `reasons` and `nextStep`.
   `GAME_INFO_INCOMPLETE`: benchmarks require the complete card. Supply the missing fields, including any
-  missing cover, with `chromatic_game_info` and present again. `LAYOUT`: the game folder lost its `.gbsproj`,
-  `project/` folder or a readable `game.json`; restore it, and never edit the id in `game.json` or anything in
+  missing cover, with `chromatic_game_info` and present again. `LAYOUT`: check the game’s `.gbsproj` and `project/` for Standard or
+  `gbdk.json` and `src/` for Full Custom, plus a readable `game.json` for either. Preserve the selected kind and never edit `game.json` directly or anything in
   `.hermretro/`.
 - **Example:** `chromatic_present_game {"note": "Try the locked gate with only two seeds."}`
 - **More:** [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed),
@@ -86,7 +86,7 @@ this call's arguments and asks them to approve it.
 - **Use it:** from the main conversation, once the current stage's work is done, as the last call of the turn.
   `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
   `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
-  takes `options` (one per other level, an empty list when the game has one level); `level` takes `tuning`; `art`
+  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `tuning`; `art`
   takes nothing. An option is
   `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`
   listed. `plan` as for `chromatic_plan_ask`. The tools that change the game refuse until the user answers.

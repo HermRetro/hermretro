@@ -11,7 +11,7 @@ In hermretro:
   until the user turns on **Chromatic hardware tools** in Settings > Plugins > hermretro. Until then each fails with
   `HARDWARE_DISABLED`: tell the user exactly that; do not retry or look for another route. Turning it on is not
   consent for any particular action.
-- With hardware on, every `chromatic_flash`, `chromatic_play` and `chromatic_setup` call goes through Hermes's approval prompt. You cannot approve for the user; a
+- With hardware on, Hermes prompts for `chromatic_flash`, `chromatic_play` and `chromatic_setup` unless Approvals are off. Always require the user's specific request. You cannot approve for the user; a
   denied or unanswered prompt leaves the tool unrun. The Games page's Install on Chromatic is the user's own button,
   with hermretro's own confirm dialog: no tool reaches it.
 - They run only in the main conversation (`PARENT_ONLY`), one hardware or setup operation at a time on this computer

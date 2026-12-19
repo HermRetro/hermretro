@@ -104,7 +104,7 @@ def hermes_schema(tool: dict) -> dict:
             output["description"] = (
                 "Leave it out for a project build: hermretro writes every build of a game to its one ROM, "
                 "build/game.gbc (build/game.gb for a monochrome project), and refuses any other path. Only for "
-                "standalone C (sourcePath)."
+                "a single C file (sourcePath)."
             )
     if tool["name"] == "graphics_reduce":
         # hermretro's own step: backend/hermes/picture_source.py gives the engine such a picture as sourcePng.

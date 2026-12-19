@@ -40,6 +40,125 @@ class GameFilesGuard(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIsNone(self.write(self.root_a / name, "chat-a"))
 
+    def test_first_build_uses_the_created_games_root(self):
+        checklist = "docs/game/FIRST-BUILD.md"
+        shared = self.home.base / "workspace" / checklist
+        for chat in ("chat-new", "chat-a", "plain-chat"):
+            self.assertIn("projectRoot", self.write(shared, chat)["message"])
+        self.assertTrue(self.blocked(self.root_a / "FIRST-BUILD.md", "chat-a"))
+        self.assertIsNone(self.write(self.root_a / checklist, "chat-a"))
+        self.assertTrue(self.blocked(f"*** Add File: {shared}\n+wrong", "chat-a", tool="patch"))
+
+    def test_a_benchmark_uses_only_its_created_project_for_the_checklist(self):
+        root = self.home.base / "run"
+        checklist = root / "docs/game/FIRST-BUILD.md"
+        with mock.patch("backend.runs.destination", return_value=str(root)):
+            self.assertTrue(self.blocked(checklist, "run"))
+            make_project(self.home.base, "run")
+            self.assertIsNone(self.write(checklist, "run"))
+            self.assertTrue(self.blocked(root / "build/game.gbc", "run"))
+        self.assertTrue(self.blocked(checklist, "other"))
+
+    def test_managed_files_are_protected_but_project_code_and_art_are_editable(self):
+        for name in ("project.gbsproj", "project/scene.gbsres", "game.json", "LICENSE", "build/game.gbc"):
+            path = self.root_a / name
+            with self.subTest(name=name):
+                self.assertTrue(self.blocked(path, "chat-a"))
+                self.assertTrue(self.blocked(f"*** Delete File: {path}", "chat-a", tool="patch"))
+                self.assertTrue(self.blocked(f"*** Move File: {self.root_a}/a -> {path}", "chat-a", tool="patch"))
+        for name in (
+            "plugins/race/LICENSE",
+            "plugins/race/engine/src/states/race.c",
+            "art/title.py",
+            "src/game.c",
+            "gbdk.json",
+        ):
+            self.assertIsNone(self.write(self.root_a / name, "chat-a"))
+        alias = self.root_a / "output"
+        alias.symlink_to(self.root_a / "build")
+        self.assertTrue(self.blocked(alias / "game.gbc", "chat-a"))
+        resource = self.root_a / "linked.gbsres"
+        resource.symlink_to(self.root_a / "notes.txt")
+        self.assertTrue(self.blocked(resource, "chat-a"))
+
+    def test_read_and_search_use_inspection_for_resources_only(self):
+        link = self.root_a / "alias"
+        link.symlink_to(self.root_a / "project.gbsproj")
+        for tool, args in (
+            ("read_file", {"path": str(link)}),
+            ("read_file", {"path": "project/scenes/one/scene.gbsres"}),
+            ("search_files", {"path": str(self.root_a), "file_glob": "*.gbsres"}),
+        ):
+            self.assertIn("chromatic_", hooks.guard_game_record(tool, args)["message"])
+        self.assertIsNone(hooks.guard_game_record("search_files", {"pattern": "scene.gbsres", "file_glob": "*.md"}))
+        self.assertIsNone(hooks.guard_game_record("read_file", {"path": "src/main.c"}))
+
+    def test_terminal_redirects_use_the_same_ownership_and_project_rules(self):
+        def terminal(command, chat="chat-a"):
+            return hooks.guard_game_record("terminal", {"command": command}, conversation_id=chat)
+
+        continued = "printf data > \\\n  "
+        self.assertEqual(terminal(continued + f"'{self.root_a}/game.json'")["action"], "block")
+        self.assertIsNone(terminal(continued + f"'{self.root_a}/scratch/card.json'"))
+        self.assertEqual(terminal(f'printf data > "{self.root_a}/game.\\\njson"')["action"], "block")
+        self.assertIsNone(terminal(f"printf data > '{self.root_a}/game.\\\njson'"))
+
+        shared = self.home.base / "docs/game/FIRST-BUILD.md"
+        self.assertIn("projectRoot", terminal(f"printf Jump > '{shared}'", "chat-new")["message"])
+        for name in ("game.json", "LICENSE", "build/game.gbc", ".hermretro/identity.json"):
+            with self.subTest(name=name):
+                self.assertEqual(terminal(f"printf data >>'{self.root_a / name}'")["action"], "block")
+        self.assertEqual(
+            terminal(f"echo ok >'{self.root_a}/notes' && echo no >'{self.root_b}/notes'")["action"], "block"
+        )
+        self.assertIsNone(terminal(f"cat <'{self.root_a}/game.json' >'{self.root_a}/scratch/card.json'"))
+        self.assertIsNone(terminal(f"printf Jump >'{self.root_a}/docs/game/FIRST-BUILD.md'"))
+        self.assertIsNone(terminal(f"echo '>' '{self.root_a}/game.json'"))
+
+    def test_terminal_checks_literal_commands_and_leaves_scripts_usable(self):
+        for command in (
+            "cd '/a game' && /usr/bin/python3 -c 'print(1)'",
+            "env PYTHONUTF8=1 python3.13 -Ic'print(1)'",
+            "python - <<'PY'\nprint(1)\nPY",
+            "cat 'project/a game/scene.gbsres' | head",
+            "grep id project/*.gbsres",
+            "rg -g '*.gbsres' id",
+            "rg id --glob='*.gbsproj'",
+            "rg -g '!*.gbsres' id project/scene.gbsres",
+            "rg -g '!*.gbsproj' --regexp=id project/scene.gbsres",
+            "rg -eid project/scene.gbsres",
+            "grep -eid project.gbsproj",
+            "rm -rf scratch # don't need these files",
+            "echo hello#world && rm -rf scratch",
+            "echo '#' && rm -rf scratch",
+            "ls;rm -rf scratch",
+            "rm --recursive dir",
+            "pwd\nrm -R dir",
+            "printf data >project.gbsproj",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(hooks.guard_game_record("terminal", {"command": command})["action"], "block")
+        for command in (
+            "python3 -B scratch/measure.py -c red",
+            "python art/sprites/hero.py",
+            "printf '%s' 'python -c text; rm -rf game'",
+            "echo scene.gbsres",
+            "rm -- -r",
+            "cat src/main.c",
+            "rg -g '!*.gbsres' -g '!*.gbsproj' player .",
+            "rg player --glob='!*.gbsres' -g'!*.gbsproj' .",
+            "rg --glob '!*.gbsres' player . # don't read .gbsproj",
+            "echo 'rm -rf scratch' # don't execute",
+            "rg --regexp=scene.gbsres src/main.c",
+            "rg -escene.gbsres src/main.c",
+            "grep 'scene.gbsres' src/main.c",
+            "ls build/",
+            "grep 'game.gbsproj' README.md",
+            "grep '<<' src/main.c",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(hooks.guard_game_record("terminal", {"command": command}))
+
     def test_a_rotated_session_id_is_still_the_games_conversation(self):
         hermes_host.registry().note_alias(PROFILE, "chat-a", "chat-a-2")
         self.assertIsNone(self.write(self.root_a / "notes.txt", "", session="chat-a-2"))

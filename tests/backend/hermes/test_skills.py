@@ -87,6 +87,34 @@ class SkillsTest(unittest.TestCase):
                     continue
                 self.assertIn(name, tools, f"{path.relative_to(ROOT)} names unknown tool {name}")
 
+    def test_shared_recovery_covers_both_project_kinds(self):
+        pages = SKILLS / "game-development/references"
+        for name in ("project-selection", "recovery", "tools/project", "tools/handing-over"):
+            text = (pages / f"{name}.md").read_text()
+            for descriptor in (".gbsproj", "gbdk.json"):
+                self.assertIn(descriptor, text, name)
+        for path in markdown_files():
+            text = " ".join(path.read_text().split())
+            self.assertNotIn("only template", text, path)
+            self.assertNotIn("GB_STUDIO_WORKSPACE_ROOT", text, path)
+
+    def test_c_project_build_and_large_reviews_match_tool_contracts(self):
+        schemas = {tool.name: tool.schema for tool in declare.collect("backend", FEATURES).tools}
+        build = schemas["chromatic_rom_build"]["description"]
+        self.assertIn("omit sourcePath", build)
+        self.assertIn("single C file", build)
+        self.assertIn("chromatic_rom_build {}", (SKILLS / "c-game-development/SKILL.md").read_text())
+        review = schemas["chromatic_plan_review"]["parameters"]["properties"]
+        tasks = schemas["chromatic_plan_progress"]["parameters"]["properties"]["tasks"]
+        guide = (SKILLS / "game-planning/references/review.md").read_text()
+        for key, field in (
+            ("brief details", review["brief"]["properties"]["details"]),
+            ("progress tasks", tasks),
+            ("images", review["options"]),
+        ):
+            self.assertIn(f"{field['maxItems']} {key}", guide)
+        self.assertIn("group maps", guide)
+
     def test_no_bare_engine_tool_calls(self):
         names = engine_tools(plugin_tools())
         multi = {n for n in names if "_" in n}

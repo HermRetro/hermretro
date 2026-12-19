@@ -241,11 +241,18 @@ class PlanSession(unittest.TestCase):
     def test_a_waiting_review_holds_every_way_of_changing_the_game(self):
         self.to_style()
         self.review("style", options=self.options("Neon", "Sodium", "Dusk"))
-        for tool in ("chromatic_settings_update", "chromatic_game_info", "chromatic_collision_edit", "write_file"):
+        for tool in (
+            "chromatic_settings_update",
+            "chromatic_game_info",
+            "chromatic_collision_edit",
+            "write_file",
+            "terminal",
+        ):
             self.assertIn("has not answered", self.blocked(tool), tool)
         self.assertIsNone(self.blocked("chromatic_emulator_observe"))
         self.turn()
         self.assertIsNone(self.blocked("write_file"))
+        self.assertIsNone(self.blocked("terminal"))
 
     def test_every_engine_tool_that_writes_the_game_waits(self):
         runs_or_shows = {

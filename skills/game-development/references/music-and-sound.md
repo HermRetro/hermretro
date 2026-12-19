@@ -79,8 +79,8 @@ allowed). They are hermretro's own music under its MIT license, so a game may sh
 - Leave out `sourcePath` to register a file already at `assetPath`. The tool checks each file the way GB Studio
   reads it and refuses one it cannot play (`INVALID_AUDIO`, saying why); a batch with one bad file imports none.
 - `chromatic_asset_inspect` reads a song or sound back with its sidecar and format details.
-- **Moving or renaming.** Move a file and its `.gbsres` together (same new name plus `.gbsres`) and it keeps its ID
-  and every event that plays it. The ID was made from the old path, so registering a new file at the old path later
+- **Moving or renaming.** Keep registered paths stable. Never move a `.gbsres` by hand. If a user moved a file
+  and its sidecar together, inspect the asset and verify its ID and events. The ID was made from the old path, so registering a new file at the old path later
   needs an explicit new `id`, or the import refuses it as `DUPLICATE_RESOURCE_ID`.
 
 ## Play it
