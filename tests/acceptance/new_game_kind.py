@@ -145,7 +145,7 @@ def build_and_present(check, studio, root):
 
 @step(
     "NK3",
-    "Custom games off: the first turn names GB Studio's creators as before and nothing of C; the C template is "
+    "Standard allows local C scenes and names only GB Studio creators. The standalone C template is "
     "refused, and chromatic_project_create_blank makes a GB Studio game whose next turn hears the rules for GB Studio",
 )
 def make_in_gb_studio(check, studio):
@@ -158,6 +158,7 @@ def make_in_gb_studio(check, studio):
     later = turn(studio, "Approved, build it.")
     check(
         named == "chromatic_project_create or chromatic_project_create_blank"
+        and "custom C scene" in context
         and not any(word in context for word in ("gbdk", 'template "c"', "c-game-development", "graphics_to_c"))
         and refused == "CUSTOM_GAMES_OFF"
         and not made.get("isError")

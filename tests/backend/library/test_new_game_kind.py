@@ -35,7 +35,7 @@ def new_context(name: str | None, start: str, kind: str) -> str:
     called = f' called "{name}"' if name else ""
     intro = f"[hermretro] New game{called}. Engine: {workflow.ENGINE[kind]}. "
     if start == workflow.PLAN_START:
-        return intro + start
+        return intro + workflow.DEVELOPMENT[kind] + " " + start
     return intro + workflow.KIND_RULES[kind] + f" When approved, create exactly one new project ({creator}). " + start
 
 
@@ -117,10 +117,16 @@ class SwitchOff(Context):
                 with self.subTest(name=name, case=case_name):
                     self.assertEqual(self.told(record, case), new_context(name, case[2], "gbstudio"))
 
-    def test_no_turn_says_a_word_of_c(self):
+    def test_standard_plans_extensions_without_switching_to_a_standalone_c_project(self):
         record = self.start(False)
         for case_name, case in new_game_cases().items():
             told = self.told(record, case)
+            self.assertIn("Standard.", told, case_name)
+            self.assertIn("custom C scene", told, case_name)
+            self.assertIn("Never simplify gameplay", told, case_name)
+            if case[2] == workflow.PLAN_START:
+                self.assertNotIn("hermretro:game-development", told)
+                self.assertNotIn("chromatic_project_create", told)
             for word in C_WORDS:
                 self.assertNotIn(word, told, case_name)
             self.assertEqual(foreign("gbstudio", told), [], case_name)
@@ -144,6 +150,9 @@ class SwitchOn(Context):
                 with self.subTest(name=name, case=case_name):
                     told = self.told(record, case)
                     self.assertEqual(told, new_context(name, case[2], "gbdk"))
+                    self.assertIn("Full Custom.", told)
+                    self.assertIn("standalone GBDK project", told)
+                    self.assertNotIn("custom C scene", told)
                     if case[2] == workflow.PLAN_START:
                         self.assertNotIn("hermretro:c-game-development", told)
                         self.assertNotIn("chromatic_project_create", told)

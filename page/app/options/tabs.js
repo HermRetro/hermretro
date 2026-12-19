@@ -90,14 +90,14 @@ function useChromaticRows({ ctx, studio }) {
 
 const CHROMATIC_TAB = { id: 'chromatic', label: 'Chromatic', useRows: useChromaticRows }
 
-const ENGINES = [{ id: false, label: 'GB Studio' }, { id: true, label: 'GBDK (C)' }]
+const DEVELOPMENT = [{ id: false, label: 'Standard' }, { id: true, label: 'Full Custom' }]
 
 function useLabsRows({ studio }) {
   const forced = name => Boolean(studio.status?.env_flags?.includes(name))
 
   return {
     rows: [
-      useHermesSetting({ studio, setting: 'flag_custom_games', heading: 'New games', label: 'Game engine', choices: ENGINES, forcedOn: forced('custom_games') }),
+      useHermesSetting({ studio, setting: 'flag_custom_games', heading: 'New games', label: 'Game development', choices: DEVELOPMENT, forcedOn: forced('custom_games') }),
       useHermesSetting({ studio, setting: 'flag_discover', heading: 'Experimental pages', label: 'Show Discover', forcedOn: forced('discover') }),
       useHermesSetting({ studio, setting: 'flag_benchmark', label: 'Show Benchmark', forcedOn: forced('benchmark') })
     ]

@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 3b5c67d4a4426133dbfc08d2761d6b9e968df7d80e8d1cb79eacefc37ea34f70
- * body: sha256 201d3a6ed47c133cf74d9732862d53f943514ac42bba2444c18b8c8da529a223
+ * sources: sha256 d0fc9cf88a681c10d0634071712694cf2f74f2547d3e0931f534ec0dbcc04cc5
+ * body: sha256 70bae482770f34e388d1c74a14d234df4b886ad582b776af100951478d504c8f
  */
 var GA=Object.defineProperty;var s=(e,t)=>GA(e,"name",{value:t,configurable:!0});import{atom as xe,Button as j,Codicon as O,CopyButton as dl,Dialog as vt,DialogContent as wt,DialogFooter as Dt,DialogHeader as gt,DialogTitle as bt,host as F,Input as ul,ListRow as Um,MessageTextContent as Ti,
 PALETTE_AREA as jm,randomUuid as rr,ROUTES_AREA as qm,SandboxedFrame as Wm,ScrollArea as gP,SegmentedControl as $m,SIDEBAR_NAV_AREA as Hm,Tip as Ot,ToolsetConfigPanel as Ym,useQuery as ve,useQueryClient as qe,
@@ -598,7 +598,7 @@ waitMs:b,checkTries:S});if(!P.ok)return{kind:"partial",error:P.error};P.reloaded
 d?d.expected:i);return y({result:"updated",restart:M,gateways:C,processes:A,at:Date.now(),...U}),{kind:"updated",restart:M}}s(ua,"runUpdate");async function pa({install:e,studio:t,root:n,busy:r=s(async()=>[],
 "busy"),confirmInstallIdle:o,loadedNow:i=s(()=>{},"loadedNow"),onWaiting:l,waitMs:c,checkTries:d}){let u;try{u=await r()}catch(f){return{kind:"failed",error:`Could not check whether a game is being bu\
 ilt (${String(f?.message??f)})`}}if(u.length)return{kind:"busy",chats:u};let p=await fb({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:c,checkTries:d});return p.ok?p.reloaded?
-(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??we,process:p.process}:{kind:"failed",error:p.error}}s(pa,"runReload");var bp="0.28.2:3b5c67d4a4426133dbfc08d2761d6b9e968df7d80e8d1cb79eacefc37ea34f70";async function mb(e,t,n){let r=de(),o=await Qo(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??we,process:p.process}:{kind:"failed",error:p.error}}s(pa,"runReload");var bp="0.28.2:d0fc9cf88a681c10d0634071712694cf2f74f2547d3e0931f534ec0dbcc04cc5";async function mb(e,t,n){let r=de(),o=await Qo(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 we?await Qo({profile:we},r):null;if(n&&e.profile!==we&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[c,d,u]=await Promise.all([Jl(o),i&&Jl(i),l&&da(o)]);if(r!==de())throw new Error(
 "The Hermes profile changed.");let p=[[c,e.profile]];if(i&&p.push([d,we]),l){if(!u)return{restartFor:"manager"};if(mp(t,u)){let g=ub(t,u);return g?{replacement:g}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let f=t.gateways??(t.restart?[t.gateway??e.profile]:[]),h={...t.processes};for(let[g,x]of p){let y=g?.plugin;if(!g?.
@@ -4861,10 +4861,10 @@ Screen scale",choices:VB,current:n.scale,choose:s(u=>r({scale:u}),"choose")}),Zt
 "choose")})],beside:o?a(JB,{screen:l?.thumb??null,skin:d,url:i.data?.ok?i.data.url:null}):l?.thumb&&a("img",{alt:"",className:"cs-opt-game",src:l.thumb,"data-scale":n.scale})}}s(XB,"usePlayerRows");var ZB={
 id:"player",label:"Player",useRows:XB};function eP({ctx:e,studio:t}){let n=t.deviceSetup,r=ha(t.status?.deps?.device_cli);return{rows:[Ur({studio:t,setting:"hardware_enabled",heading:"Device access",label:"\
 Allow hardware tools"}),Pt({id:"software",label:"Device software",...r,run:r.missing&&!n.pending?()=>{n.start()}:null}),Pt({id:"firmware",label:"Firmware & activation",value:"Open guide",run:s(()=>{e.
-os.openExternal(wn.quickstart)},"run")}),AA()],dialog:n.dialog}}s(eP,"useChromaticRows");var tP={id:"chromatic",label:"Chromatic",useRows:eP},nP=[{id:!1,label:"GB Studio"},{id:!0,label:"GBDK (C)"}];function rP({
-studio:e}){let t=s(n=>!!e.status?.env_flags?.includes(n),"forced");return{rows:[Ur({studio:e,setting:"flag_custom_games",heading:"New games",label:"Game engine",choices:nP,forcedOn:t("custom_games")}),
-Ur({studio:e,setting:"flag_discover",heading:"Experimental pages",label:"Show Discover",forcedOn:t("discover")}),Ur({studio:e,setting:"flag_benchmark",label:"Show Benchmark",forcedOn:t("benchmark")})]}}
-s(rP,"useLabsRows");var oP={id:"labs",label:"Labs",useRows:rP},CA=[vA,ZB,tP,EA,oP];var sP=[["↑↓","Move",(e,t,n)=>e.length+(t?1:0)>(n?0:1)],["←→","Change",e=>e.some(t=>t.change)],["↵","Open",e=>e.some(t=>t.open??t.screen)],["↵",e=>e.find(t=>t.pick).verb,e=>e.some(t=>t.pick)],
+os.openExternal(wn.quickstart)},"run")}),AA()],dialog:n.dialog}}s(eP,"useChromaticRows");var tP={id:"chromatic",label:"Chromatic",useRows:eP},nP=[{id:!1,label:"Standard"},{id:!0,label:"Full Custom"}];
+function rP({studio:e}){let t=s(n=>!!e.status?.env_flags?.includes(n),"forced");return{rows:[Ur({studio:e,setting:"flag_custom_games",heading:"New games",label:"Game development",choices:nP,forcedOn:t(
+"custom_games")}),Ur({studio:e,setting:"flag_discover",heading:"Experimental pages",label:"Show Discover",forcedOn:t("discover")}),Ur({studio:e,setting:"flag_benchmark",label:"Show Benchmark",forcedOn:t(
+"benchmark")})]}}s(rP,"useLabsRows");var oP={id:"labs",label:"Labs",useRows:rP},CA=[vA,ZB,tP,EA,oP];var sP=[["↑↓","Move",(e,t,n)=>e.length+(t?1:0)>(n?0:1)],["←→","Change",e=>e.some(t=>t.change)],["↵","Open",e=>e.some(t=>t.open??t.screen)],["↵",e=>e.find(t=>t.pick).verb,e=>e.some(t=>t.pick)],
 ["Esc","Back",()=>!0]];function NA(e,t=!1,n=!1){return sP.filter(([,,r])=>r(e,t,n)).map(([r,o])=>[r,typeof o=="function"?o(e):o])}s(NA,"footHints");function iP({row:e}){let t=e.tone?`cs-opt-${e.tone}`:
 void 0;if(e.pick&&typeof e.picked=="boolean")return a("span",{className:e.picked?"cs-opt-picked":"cs-opt-dim",children:e.picked?`✓ ${e.value}`:e.value});if(e.open){let r=s(o=>{o.stopPropagation(),e.
 open()},"open");return m("span",{className:t,children:[e.value,a("button",{"aria-label":e.value||e.label,onClick:r,type:"button",children:"▶︎"})]})}if(!e.change)return a("span",{className:t,children:e.

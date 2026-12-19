@@ -6,8 +6,10 @@ rhythm lane, a road drawn in perspective, a player that moves along a path), giv
 Studio 4.3.2 engine plugin in the game's `plugins/` folder. The game stays a normal GB Studio project: the editor
 lists the type with the built-in ones and `chromatic_rom_build` compiles it with the engine.
 
-Try the built-in types, events and engine fields first ([extensions](extensions-and-build.md#choose-the-smallest-extension)).
-Add a new type; never replace a built-in one.
+Check the built-in types, events and engine fields during planning ([extensions](extensions-and-build.md#choose-the-smallest-extension)).
+When the mechanic needs its own update loop, plan a new type from the start. For example, use events for a
+swimming game's menus and a custom race scene for stroke timing, stamina and turns. After approval, respect any
+review stages and verify the timing in the ROM. Never replace a built-in type.
 
 ## The files
 

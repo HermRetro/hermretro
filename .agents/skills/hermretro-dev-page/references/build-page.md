@@ -52,7 +52,7 @@ menu, Escape closes the right-click menu, then the library list, then the menu. 
   (`select_bound_game`) and the result's `notice` says so. A failed attempt is not repeated for the
   same worker; a failed status sync after a good select still records the selection.
 - **Per-turn context:** a `pre_llm_call` hook tells a game's conversation which game it is, and a New
-  Game conversation how to start (name, Plan it first, and in C when Custom games was on as it started). The page
+  Game conversation how to start (name, Plan it first, and in standalone C when Full Custom was selected at the start). The page
   therefore sends the user's own words.
 
 ### Binding (`games.json`)

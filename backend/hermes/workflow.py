@@ -24,13 +24,21 @@ SYSTEM_PROMPT_SECTION = (
 )
 
 ENGINE = {"gbstudio": "GB Studio", "gbdk": "GBDK"}
+DEVELOPMENT = {
+    "gbstudio": (
+        "Standard. Plan around the requested mechanics. Use built-in events where they fit. "
+        "When they fall short, plan a project-local extension, including a custom C scene for frame-by-frame "
+        "control. Never simplify gameplay to fit built-in scenes."
+    ),
+    "gbdk": "Full Custom. This game is written in C as a standalone GBDK project.",
+}
 GAME_RULES = (
-    "Use hermretro:game-development. "
+    f"{DEVELOPMENT['gbstudio']} Use hermretro:game-development. "
     "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. "
     "Import assets with chromatic_asset_import. Build and playtest only with hermretro."
 )
 C_GAME_RULES = (
-    "This game is written in C. Use hermretro:c-game-development. "
+    f"{DEVELOPMENT['gbdk']} Use hermretro:c-game-development. "
     "Write src/ and gbdk.json directly. Build only with chromatic_rom_build and playtest only with hermretro."
 )
 KIND_RULES = {"gbdk": C_GAME_RULES, "gbstudio": GAME_RULES}
@@ -131,7 +139,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
             if wait:
                 return intro + wait + choices(stages)
             if current == "brief":
-                return intro + PLAN_START
+                return intro + DEVELOPMENT[engine] + " " + PLAN_START
             start = PLAN_PROJECT + (stage_guidance(current) if current else PLAN_BUILD)
         else:
             start = BUILD_START if first else BUILD_CONTINUE

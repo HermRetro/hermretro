@@ -22,6 +22,11 @@ only ([their cards](../../game-development/references/tools/handing-over.md)).
    and sound, Left out. `by` is `user` for what they said, `agent` for what
    you decided and `open` for what is still undecided.
 
+Before showing the brief, check how the selected engine can deliver the controls, timing and visuals.
+In Standard, identify where GB Studio events suffice and where a local plugin or custom C scene is needed.
+In Full Custom, plan the game loop and mechanics in C with GBDK. Keep this assessment internal.
+Respect the current review stage and wait for approval before implementing anything.
+
 **Show the brief.** Call `chromatic_plan_review` with stage `brief` and end
 your turn. No project exists yet, and project creation refuses until the
 user approves the brief. Once they do, create the project and write

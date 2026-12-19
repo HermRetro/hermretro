@@ -13,6 +13,8 @@ metadata:
 
 Use the selected engine and current mode. Never create a project to answer a question.
 Use hermretro:game-design for mechanics and progression in either mode.
+Before proposing scope, identify mechanics that need custom code. Preserve the requested gameplay
+and plan within the selected engine.
 
 ## Planning session
 
