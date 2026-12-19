@@ -533,9 +533,9 @@ after `python tools/dev setup`. This uses no account.
 
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
 each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
-chat --query-file <prompt> --oneshot -Q --reasoning high`), on the checkout that profile loads (`python tools/dev
+chat --query-file <prompt> --oneshot -Q --reasoning high --resume <session>`), on the checkout that profile loads (`python tools/dev
 live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch under Settings → Labs → Engine before
-starting the benchmark. Like any studio chat without a game, each chat keeps the engine selected on its first turn.
+starting the benchmark. The launcher creates the sessions and pins the run's engine for each before sending any prompt.
 It receives the corresponding creation and authoring rules, and the broker refuses the other engine
 (`make_chat_context`, `backend/library/gateway/hooks.py`). At startup, `run` reads the gateway's `status` and
 records both `engine` (the workflow) and `kind` (the project format) in `run.json`. HermRetro and From Scratch
@@ -614,8 +614,8 @@ changes. Compare the same route with native contact sheets and fewer intermediat
 
 `python tools/dev bench compare` sets a run (`--run <folder>`, default the newest) beside an earlier one
 (`--against <folder>`, default the newest finished run that started before it in the same folder, by `run.json`'s
-start, and made exactly its games), each named with the kind its games were asked in (`C` or `GB Studio`; a run
-from before `run.json` recorded `kind` is `GB Studio`): for each game both made, every measure of the report in each run and its
+start, and made exactly its games), each named with the selected engine (`GB Studio`, `HermRetro` or `C` for From Scratch).
+Older runs use the saved format, defaulting to `GB Studio` without one. For each game both made, compare every measure of the report in each run and its
 change, both sessions and the error codes whose count changed, then the games that got clearly worse. With no such
 run it says so; name one with `--against`. A named run of other games is compared too, with `workload differs`: the
 games of a run share the machine and the subscription, so another set changes every chat's time and errors. It exits

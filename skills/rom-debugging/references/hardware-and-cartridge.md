@@ -17,7 +17,7 @@ Relevant byte offsets:
 
 Use `chromatic_rom_inspect` first. File extensions are hints, not compatibility checks. A `.gbc` suffix cannot correct an incompatible CGB flag, and a `.gb` suffix does not force original-hardware support.
 
-Project settings and ROM tools use different labels for the same target intent: Project `mono` corresponds to ROM `dmg`; project `mixed` corresponds to ROM `gbc`; and project `color` corresponds to ROM `gbc-only`. Pass the correct vocabulary to each tool.
+Read the target from the ROM header. `dmg` targets the original Game Boy, `gbc` supports both systems and `gbc-only` requires Game Boy Color.
 
 Common cartridge-type values:
 

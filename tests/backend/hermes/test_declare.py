@@ -192,7 +192,7 @@ HOOKS = [
     ),
     ("subagent_start", [("on_subagent_start", False), ("child_started", False)]),
     ("subagent_stop", [("on_subagent_stop", False), ("child_stopped", False)]),
-    ("post_compaction", [("compacted", False), ("follow_rotation", False)]),
+    ("post_compaction", [("rotate", False), ("compacted", False), ("follow_rotation", False)]),
     ("pre_llm_call", [("make_chat_context", True), ("build_context", False)]),
     ("post_llm_call", [("keep_delivered_images", False)]),
 ]

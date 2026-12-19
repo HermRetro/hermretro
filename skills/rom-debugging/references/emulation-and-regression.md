@@ -209,6 +209,8 @@ Animation changes can alter hashes without a functional regression.
 
 ## GB Studio graphics diagnostics
 
+GB Studio uses `mono`, `mixed` and `color` for the ROM targets `dmg`, `gbc` and `gbc-only` respectively.
+
 `chromatic_graphics_analyze` checks a concrete PNG. Supply its actual asset kind and
 project color mode; evaluate exact fixed-shade unique tile identities,
 applicable flip-aware deduplication, palette violations, and visible-viewport

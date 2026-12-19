@@ -44,8 +44,11 @@ class RepairTest(unittest.TestCase):
         (prompt,) = repair.prepare(self.run, "hermretro")
         self.assertEqual(prompt.name, "repair-hermretro.txt")
         self.assertTrue((self.game / "gbdk.json").is_file())
+        registry = bench_chat.library.Registry(repair.paths.library_dir())
+        before = registry.load()
         with mock.patch.object(bench.hermes, "gateway_rpc", return_value={}), self.assertRaises(bench.BenchError):
-            bench_chat.repair_session("hermretro", self.base, self.run, "hermretro")
+            bench_chat.prepare_session("hermretro", self.base, self.base, "hermretro", self.run)
+        self.assertEqual(registry.load(), before)
         self.assertEqual(bench_chat.command(prompt, "hermretro", "saved")[-2:], ["--resume", "saved"])
 
     def test_only_the_north_facing_frame_loses_its_tiles(self):

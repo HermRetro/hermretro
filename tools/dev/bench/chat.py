@@ -17,19 +17,14 @@ REASONING = "high"
 WORKSPACE = "workspace"
 
 
-def command(prompt: Path, profile: str, session: str | None = None) -> list[str]:
+def command(prompt: Path, profile: str, session: str) -> list[str]:
     args = ["hermes", "-p", profile, "chat", "--query-file", str(prompt), "--oneshot", "-Q", "--reasoning", REASONING]
-    if session:
-        args.extend(["--resume", session])
-    return args
+    return [*args, "--resume", session]
 
 
-def repair_session(profile: str, cwd: Path, folder: Path, engine: str) -> str:
-    """Bind the seeded game on the running gateway before the one-shot client submits anything."""
+def prepare_session(profile: str, home: Path, cwd: Path, engine: str, repair: Path | None = None) -> str:
+    """Keep the run's engine for a new chat or bind a prepared game before the client submits anything."""
     try:
-        game = library.Registry(paths.library_dir()).upsert(str(folder / "game"), engine=engine)
-        if not game:
-            raise BenchError("Could not register the seeded repair project.")
         created = hermes.gateway_rpc(
             profile,
             "session.create",
@@ -37,7 +32,16 @@ def repair_session(profile: str, cwd: Path, folder: Path, engine: str) -> str:
         )
         stored = created.get("stored_session_id")
         if not isinstance(stored, str) or not stored:
-            raise BenchError("The gateway did not create a repair session.")
+            raise BenchError("The gateway did not create a benchmark session.")
+        registry = library.Registry(paths.library_dir())
+        if repair is None:
+            identity = str((home / "plugin-data" / paths.PLUGIN_ID).resolve())
+            if registry.chat_kind(identity, stored, lambda: engine) != engine:
+                raise BenchError("The benchmark session already has a different game or engine.")
+            return stored
+        game = registry.upsert(str(repair / "game"), engine=engine)
+        if not game:
+            raise BenchError("Could not register the seeded repair project.")
         bound = hermes.plugin_rpc(profile, "build", {"action": "bind", "game": game["id"], "stored": stored})
         if bound.get("game") != game["id"] or (bound.get("session") or {}).get("storedId") != stored:
             raise BenchError("The gateway did not confirm the repair session's game.")

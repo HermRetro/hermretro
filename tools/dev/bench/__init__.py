@@ -201,8 +201,11 @@ def run(
     # Stopped with SIGTERM too (a background job's stop), the chats go with it.
     stopped = signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     try:
-        for prompt in prompts:
-            session = bench_chat.repair_session(profile, cwd, folder, kind) if repairing else None
+        # Prepare all chats before launching clients, so the timed runs still start together.
+        sessions = [
+            bench_chat.prepare_session(profile, home, cwd, kind, folder if repairing else None) for _ in prompts
+        ]
+        for prompt, session in zip(prompts, sessions, strict=True):
             log = folder / f"{prompt.stem}.log"
             with log.open("wb") as out:
                 child = subprocess.Popen(
@@ -230,11 +233,7 @@ def run(
             child.wait()
             with lock:
                 game = record["games"][name]
-                game.update(
-                    exit=child.returncode,
-                    ended=time.time(),
-                    session=game["session"] or logged_session(folder / game["log"]),
-                )
+                game.update(exit=child.returncode, ended=time.time())
                 write_record(folder, record)
                 print(f"{name}: exited {child.returncode}, session {game['session'] or 'not printed'}", flush=True)
 
