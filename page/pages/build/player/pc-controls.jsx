@@ -33,7 +33,8 @@ function rows(controls, bindings) {
   }))]
 }
 
-export function PcControls({ controls, bindings = BUTTON_KEYS, frameRef, active, stacked }) {
+export function PcControls({ controls, bindings = BUTTON_KEYS, frameRef, active, onHide }) {
+  const [all, setAll] = useState(false)
   const [held, setHeld] = useState([])
 
   useEffect(() => {
@@ -53,24 +54,33 @@ export function PcControls({ controls, bindings = BUTTON_KEYS, frameRef, active,
     return () => window.removeEventListener('message', listen)
   }, [active, frameRef])
 
-  return <aside className={stacked ? 'cs-pc stacked' : 'cs-pc'} aria-label="PC controls">
-    <div className="cs-pc-inner">
-      <div className="cs-pc-heading"><Codicon name="record-keys" size={16} />PC controls</div>
-      {rows(controls, bindings).map(({ label, button, keys, pad }) =>
-        <div className="cs-pc-row" key={button}>
-          <div className="cs-pc-name">{stacked ? button : label || button}
-            {!stacked && label && label !== button ? <span>{button}</span> : null}
-          </div>
-          <div className="cs-pc-caps">
-            {keys.map(group =>
-              <div className={pad ? 'cs-pc-pad' : ''} key={group[0]}>
-                {group.map(key => <kbd className={active && held.includes(key) ? 'held' : ''} key={key}>{key}</kbd>)}
-              </div>
-            )}
-          </div>
-          {stacked && label && label !== button ? <div className="cs-pc-action">{label}</div> : null}
-        </div>
-      )}
+  const bindingsList = rows(controls, bindings)
+  const actions = bindingsList.filter(row => row.label)
+  const compact = actions.length > 0 && !all
+  return <aside className="cs-pc" aria-label="PC controls">
+    <div className="cs-pc-heading">
+      <Codicon name="record-keys" size={16} />Controls
+      <span className="cs-grow" />
+      <button type="button" className="cs-ip-btn" aria-label="Hide controls" onClick={onHide}>
+        <Codicon name="chevron-left" size={14} />
+      </button>
     </div>
+    {(compact ? actions : bindingsList).map(({ label, button, keys, pad }) =>
+      <div className="cs-pc-row" key={button}>
+        <div className="cs-pc-name" title={button}>{label || button}
+          {!compact && label && label !== button ? <span>{button}</span> : null}
+        </div>
+        <div className="cs-pc-caps">
+          {keys.map(group =>
+            <div className={pad ? 'cs-pc-pad' : ''} key={group[0]}>
+              {group.map(key => <kbd className={active && held.includes(key) ? 'held' : ''} key={key}>{key}</kbd>)}
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+    {actions.length ? <button type="button" className="cs-b-link" aria-expanded={all} onClick={() => setAll(!all)}>
+      {all ? 'Game controls' : 'All keys'}<Codicon name={all ? 'chevron-up' : 'chevron-right'} size={12} />
+    </button> : null}
   </aside>
 }

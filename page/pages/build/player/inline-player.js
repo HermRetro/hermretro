@@ -19,20 +19,21 @@ import { watchSize } from '#shared/ui/watch-size.js'
 
 const PANEL_WIDTH = 300
 const ASIDE_WIDTH = 220
-const KEYS_WIDTH = 176
+const MIN_SIDE = 168
+const MAX_SIDE = 216
 const STAGE_PAD = 16
 const TRANSCRIPT_PADDING = 22 + 18 // .cs-b-col
-const NARROW = 760
+const BAR_HEIGHT = 40
 const HEIGHT_SHARE = 0.74
 
 function useRoom(ref, testing, view) {
-  const [room, setRoom] = useState({ width: 0, height: SCREEN_H })
+  const [room, setRoom] = useState({ width: 0, height: SCREEN_H, viewport: 0 })
 
   useLayoutEffect(() => {
     const element = ref.current
     const reply = element?.parentElement
     const transcript = element?.closest('.cs-b-tx')
-    const body = element?.querySelector('.cs-ip-body')
+    const body = element?.querySelector('.cs-ip-game')
     if (!reply || !transcript || !body) return undefined
 
     const measure = () => {
@@ -43,13 +44,13 @@ function useRoom(ref, testing, view) {
         const outside = element.offsetHeight - body.offsetHeight
         // The transcript follows the end of the reply, including any rows of suggestions.
         const below = Math.max(0, reply.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom)
-        const available = transcript.clientHeight - below - outside - 2 * STAGE_PAD - TRANSCRIPT_PADDING
-        const compact = Math.min(height, 3 * SCREEN_H)
+        const available = transcript.clientHeight - below - outside - 2 * STAGE_PAD - BAR_HEIGHT - TRANSCRIPT_PADDING
+        const compact = Math.min(height, 2 * SCREEN_H)
         height = Math.max(compact, Math.min(available, 4 * SCREEN_H))
       }
-      setRoom({ width: element.clientWidth, height })
+      setRoom({ width: element.clientWidth, height, viewport: transcript.clientHeight })
     }
-    const stop = watchSize(measure, element, reply, transcript)
+    const stop = watchSize(measure, element, body, reply, transcript)
 
     window.addEventListener('resize', measure)
     measure()
@@ -134,13 +135,20 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const bridge = usePlayerBridge({ ctx, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin })
   const annotate = useAnnotate(bridge)
   const { aside } = useContext(PlanView)
-  const [panelOpen, setPanelOpen] = useState(() => !aside && prefs.panel)
+  const hasChecks = Boolean(report?.checks?.length || report?.untested?.length || report?.tested?.length)
+  const [panelOpen, setPanelOpen] = useState(() => !aside && prefs.panel && hasChecks)
+  const [keysOpen, setKeysOpen] = useState(true)
   const [sending, setSending] = useState(false)
-  const testing = panelOpen && !pin && !annotate.active
+  const testing = Boolean(player.data?.url && live && panelOpen && !pin && !annotate.active)
   const room = useRoom(rootRef, testing, prefs.view)
   const full = useFullScreen(screenRef)
   const beside = Boolean(aside) && !annotate.active && !panelOpen
-  const narrow = room.width < (annotate.active ? NARROW : KEYS_WIDTH + 320 + 2 * STAGE_PAD)
+  // Reserve both rails before choosing a whole-number scale. Keep the same frame
+  // mounted when the rails wrap below it or either one folds.
+  const rail = Math.max(MIN_SIDE, Math.min(MAX_SIDE, Math.floor(room.width * 0.2)))
+  const left = annotate.active ? 0 : beside ? ASIDE_WIDTH : keysOpen ? rail : 0
+  const right = annotate.active ? PANEL_WIDTH : testing ? rail : 0
+  const narrow = room.width < left + right + 320 + 2 * STAGE_PAD
   const sessionKey = playtestKey(target, game.id, stored, build?.n, player.data?.buildId ?? player.data?.romSha256)
   const chosenPanel = useRef(prefs.panel)
 
@@ -208,7 +216,8 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     }
   }, [ready, prefs.view, finish])
 
-  const side = narrow ? 0 : beside ? ASIDE_WIDTH : annotate.active ? PANEL_WIDTH : KEYS_WIDTH
+  const side = narrow ? 0 : left + right
+  const availableHeight = room.viewport - TRANSCRIPT_PADDING - 2 * STAGE_PAD - BAR_HEIGHT
   const box = full
     ? { width: screen.width, height: screen.height }
     : { width: Math.max(160, room.width - side - 2 * STAGE_PAD), height: Math.max(SCREEN_H, room.height) }
@@ -240,13 +249,11 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     }
   }
 
-  const keys = jsx(PcControls, {
+  const keys = keysOpen && !annotate.active ? jsx(PcControls, {
     controls: game.card?.controls, bindings: bridge.frame.buttons, frameRef,
-    active: ready && !pin && !bridge.frame.paused, stacked: testing && !narrow
-  }, frameKey)
-  const panel = annotate.active
-    ? jsx(AnnotatePanel, { annotate, layout: narrow ? 'tabs' : 'side' })
-    : beside ? jsxs('div', { className: 'cs-ip-aside', children: [keys, aside] }) : keys
+    active: ready && !pin && !bridge.frame.paused, onHide: () => setKeysOpen(false)
+  }, frameKey) : null
+  const controls = beside ? jsxs('div', { className: 'cs-ip-aside', children: [keys, aside] }) : keys
 
   const feedback = player.data?.url && jsx(PlaytestPanel, {
     bridge, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
@@ -261,15 +268,14 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
         fits: size.fits,
         finish,
         frame: bridge.frame,
-        build: build?.n,
+        onShowKeys: keysOpen ? null : () => setKeysOpen(true),
         onClose,
         onFull: () => void screenRef.current?.requestFullscreen?.()?.catch?.(() => {}),
         onMore: id => (id === 'restart' ? bridge.press('restart') : bridge.press('record-video')),
         prefs,
         ready,
         setPrefs,
-        skins,
-        title: game.title
+        skins
       })
 
   const stage = live
@@ -299,10 +305,21 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     className: `cs-ip${narrow ? ' narrow' : ''}${testing ? ' testing' : ''}`,
     ref: rootRef,
     children: [
-      pin ? null : bar,
-      jsxs('div', { className: 'cs-ip-body', children: [stage, narrow ? null : panel] }),
-      narrow ? panel : null,
-      jsx('div', { hidden: Boolean(pin || annotate.active || !live), children: feedback })
+      annotate.active ? bar : null,
+      jsxs('div', {
+        className: 'cs-ip-body',
+        style: {
+          '--cs-ip-rail': `${rail}px`,
+          '--cs-ip-height': `${size.height}px`,
+          '--cs-ip-below': `${Math.max(180, availableHeight - size.height)}px`
+        },
+        children: [
+          controls,
+          jsxs('div', { className: 'cs-ip-game', children: [stage, pin || annotate.active ? null : bar] }),
+          annotate.active ? jsx(AnnotatePanel, { annotate, layout: narrow ? 'tabs' : 'side' }) : null,
+          jsx('div', { className: 'cs-ip-feedback', hidden: Boolean(pin || annotate.active || !live || !feedback), children: feedback })
+        ]
+      })
     ]
   })
 }

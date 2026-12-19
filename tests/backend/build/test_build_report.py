@@ -73,6 +73,7 @@ class BuildReport(unittest.TestCase):
         self.assertEqual(report["untested"], ["Sound", "Real Chromatic"])
         self.assertEqual(answer["project"], str(self.root))
         self.assertIn("one or two short sentences", answer["message"])
+        self.assertIn("Skip test lists, retries and suggestions", answer["message"])
         # A game with no test plan needs no recorded run, but the report says it shows none.
         self.assertNotIn("warnings", answer)
 

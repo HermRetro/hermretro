@@ -50,27 +50,38 @@ await runScenarios([
       await act(async () => { post({ cs: 'state' }) })
       await act(async () => { post({ cs: 'keys', keys: ['Z'] }) })
       check('game actions sit beside the physical keys and active keys light up', () => {
-        assert.match(ip().querySelector('.cs-pc').textContent, /FlyD-pad.*FlapA buttonZB buttonXPauseStartEnter/)
+        assert.match(ip().querySelector('.cs-pc').textContent, /Fly.*FlapZPauseEnterAll keys/)
         assert.equal(ip().querySelector('kbd.held')?.textContent, 'Z')
       })
-      await press('Playtest')
+      assert.ok(ip().querySelector('.cs-pt-panel'), 'the first question opens by default')
+      await press('All keys')
+      assert.match(ip().querySelector('.cs-pc').textContent, /FlyD-pad.*FlapA buttonZB buttonXPauseStartEnter/)
+      await press('Game controls')
       const resize = async width => {
         Object.defineProperty(ip(), 'clientWidth', { configurable: true, value: width })
         await act(async () => { dom.window.dispatchEvent(new dom.window.Event('resize')) })
       }
+      Object.defineProperty(ip().closest('.cs-b-tx'), 'clientHeight', { configurable: true, value: 830 })
       await resize(880)
       await act(async () => { post({ cs: 'state', controls: { start: [' '] } }) })
       await act(async () => { post({ cs: 'keys', keys: ['Space'] }) })
-      check('Playtest pairs buttons with their keys above the game actions in the sidebar', () => {
-        const rows = [...ip().querySelectorAll('.cs-ip-stage + .cs-pc.stacked .cs-pc-row')]
-        assert.deepEqual(rows.map(row => row.querySelector('.cs-pc-name').textContent), ['D-pad', 'A button', 'B button', 'Start', 'Select'])
-        assert.deepEqual(rows.map(row => row.querySelector('.cs-pc-action')?.textContent), ['Fly', 'Flap', undefined, 'Pause', undefined])
-        assert.equal(rows[3].textContent, 'StartSpacePause')
+      check('game controls and the question flank the same player', () => {
+        const rows = [...ip().querySelectorAll('.cs-ip-body > .cs-pc .cs-pc-row')]
+        assert.deepEqual(rows.map(row => row.querySelector('.cs-pc-name').textContent), ['Fly', 'Flap', 'Pause'])
+        assert.equal(rows[2].textContent, 'PauseSpace')
         assert.equal(ip().querySelector('kbd.held')?.textContent, 'Space')
+        assert.ok(ip().querySelector('.cs-pc + .cs-ip-game + .cs-ip-feedback .cs-pt-panel'))
+        assert.equal(ip().querySelector('.cs-ip-fit').style.width, '480px')
       })
+      await press('Hide controls')
+      assert.ok(!ip().querySelector('.cs-pc'))
+      assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Can you hear the wings?')
+      await press('Show controls')
       await resize(480)
-      check('narrow Playtest keeps the action-first reference below the game', () => {
-        assert.match(ip().querySelector('.cs-ip-body + .cs-pc:not(.stacked)').textContent, /FlyD-pad.*FlapA buttonZB buttonXPauseStartSpace/)
+      check('narrow Playtest wraps both panels below the same live frame', () => {
+        assert.match(ip().querySelector('.narrow .cs-pc').textContent, /Fly.*FlapZPauseSpace/)
+        assert.ok(ip().querySelector('iframe').contentWindow === frame)
+        assert.equal(ip().querySelector('.cs-ip-fit').style.width, '320px')
       })
       await press('Skip')
       await press('Skip')
@@ -89,12 +100,12 @@ await runScenarios([
       await press('Pinpoint')
       await press('Place pin')
       await press('Use frame')
-      await press('Save & next')
+      await press('Next')
       await press('Works')
-      await press('Save & next')
+      await press('Next')
       await press('Other')
       await typeInto(ip().querySelector('textarea'), 'A neutral observation')
-      await press('Save & next')
+      await press('Next')
       await press('Works')
       await press('Review (4)')
       check('pinning holds and releases the same frame and leaves chat alone', () => {
@@ -187,6 +198,7 @@ await runScenarios([
       }
       await ready()
       const ip = () => view.node.querySelector('.cs-ip')
+      await click('All keys', ip())
       check('custom A and partial directions use the loaded bindings and only the supplied actions', () => {
         const controls = ip().querySelector('.cs-pc').textContent
         assert.match(controls, /SteerLeft \/ Right.*Up \/ Down.*AccelerateA buttonU/)

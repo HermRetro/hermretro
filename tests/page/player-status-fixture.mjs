@@ -80,12 +80,14 @@ export function statusConfirmationScenario(surface) {
     const outgoing = scenario.fns.player
     assert.ok(original)
     assert.deepEqual(opens, ['A'])
-    const backendControl = () => dom.window.document.querySelector(surface === 'Build'
-      ? 'button[aria-label^="Screenshot"]' : 'button[aria-label="Captures"]')
+    const backendControl = () => surface === 'Build'
+      ? [...dom.window.document.querySelectorAll('.cs-ip-pop-row')].find(button => button.textContent === 'Screenshot')
+      : dom.window.document.querySelector('button[aria-label="Captures"]')
     globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
     await act(async () => dom.window.dispatchEvent(new dom.window.MessageEvent('message', {
       source: original.contentWindow, data: { cs: 'state', ready: true }
     })))
+    if (surface === 'Build') await act(async () => dom.window.document.querySelector('.cs-ip [aria-label="More"]').click())
     assert.ok(backendControl() && !backendControl().disabled)
 
     rediscover = true

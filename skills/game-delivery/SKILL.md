@@ -22,15 +22,14 @@ Building alone opens nothing.
    Keep existing cover art, approved scope and user documentation unless asked. Supply new art when in scope.
    Without a cover, save the other fields separately. Studio can capture a local thumbnail.
    Replace missing or starter README.md with the objective, controls and how to play.
-3. Show the tested local game with `chromatic_present_game`, even with an incomplete card.
-   Benchmarks require a complete card including cover art.
-   Submit one `chromatic_build_report`.
-   If a replay error requires evidence or an unbound F1 needs a passing finishRun, report first and
-   present that same ROM after acceptance. Follow the [tool details](../game-development/references/tools/handing-over.md)
-   for refusals and [player recovery](../game-development/references/studio.md#browser-previews) for a missing emulator.
-4. Report changes with asset paths, what you tested and gaps. Include each open test ID exactly once
-   with its actual result. Each feedback question's `check` must match a different exact `untested` line or check ID.
-   Offer up to four suggestions. Reply in one or two sentences.
+3. Show the tested game with `chromatic_present_game` even with incomplete cards. Benchmarks require complete cards including cover.
+   Submit one `chromatic_build_report`. If replay errors require evidence or unbound F1 needs a passing finishRun,
+   report first and present the same ROM after acceptance. See [refusals](../game-development/references/tools/handing-over.md)
+   and [player recovery](../game-development/references/studio.md#browser-previews).
+4. Report changes with asset paths, tests, gaps and up to four suggestions. Include each open test ID exactly
+   once with its actual result. Each feedback question's `check` must match a different exact `untested` line or check ID.
+5. Reply in one or two short sentences about changes and blockers. Skip test lists, retries and suggestions.
+   For art edits, name the change. Image checks never count as gameplay.
 
-Delivery stays local. For an explicit sharing request use hermretro:hermretro-game-uploading.
+Delivery stays local. For explicit sharing requests use hermretro:hermretro-game-uploading.
 Leave marketplace screenshot choices, rights confirmation and submission to the user.

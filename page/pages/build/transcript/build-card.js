@@ -1,7 +1,7 @@
 import { Button, Codicon, host, jsx, jsxs, useContext, useState } from '#sdk'
 import { AssetGame, forgetAsset, useAssetPreview } from '#pages/build/assets/cache.js'
 import { AssetThumb, SheetFrame } from '#pages/build/assets/images.js'
-import { reportLines } from '#pages/build/chat/report.js'
+import { checkLine, reportLines } from '#pages/build/chat/report.js'
 import { injectBuildDraft } from '#pages/build/chat/store.js'
 import { callStudioOnly, describeRequestError } from '#core/backend.js'
 import { AGENT } from '#core/ids.js'
@@ -59,6 +59,7 @@ function BeforeAfter({ path, from, to, actions, alone = false, onOpen, onSend })
   }
 
   const name = after.asset.sprite?.name || after.asset.name
+  const cover = alone && !compare && /cover\.png$/i.test(path)
   const undo = async () => {
     setState('busy')
 
@@ -79,7 +80,7 @@ function BeforeAfter({ path, from, to, actions, alone = false, onOpen, onSend })
   const side = (loaded, label, now) =>
     jsx('button', {
       'aria-label': compare ? `Look closer at ${label.toLowerCase()} version of ${name}` : `Look closer at ${name}`,
-      className: now ? 'cs-b-ba-side now' : 'cs-b-ba-side',
+      className: cover ? 'cs-b-ba-side now cover' : now ? 'cs-b-ba-side now' : 'cs-b-ba-side',
       onClick: event => onOpen?.({ path, version: now ? afterVersion : beforeVersion, kind: assetKind(path), step: label }, event.currentTarget),
       type: 'button',
       children: jsx(SheetFrame, { loaded })
@@ -95,7 +96,7 @@ function BeforeAfter({ path, from, to, actions, alone = false, onOpen, onSend })
           compare ? side(before.asset, 'Before', false) : null,
           compare ? jsx('span', { 'aria-hidden': true, className: 'cs-b-ba-arrow', children: '\u2192' }) : null,
           side(after.asset, compare ? 'After' : name, true),
-          compare ? null : jsx('span', { className: 'cs-b-ba-cap', children: name }),
+          compare || cover ? null : jsx('span', { className: 'cs-b-ba-cap', children: name }),
           deciding && state !== 'undone' ? jsx(Button, { disabled: state === 'busy', onClick: () => setState('kept'), size: 'sm', variant: 'outline', children: 'Keep' }) : null,
           deciding && state !== 'undone' ? jsx(Button, { disabled: state === 'busy', onClick: () => void undo(), size: 'sm', variant: 'outline', children: state === 'busy' ? 'Undoing…' : 'Undo' }) : null
         ]
@@ -154,7 +155,7 @@ function Section({ heading, wide = false, children }) {
   return jsxs('div', { className: wide ? 'cs-b-bc-wide' : undefined, children: [jsx('span', { className: 'cs-eyebrow', children: heading }), children] })
 }
 
-export function BuildCard({ art, primary, replay, play, build, parts, report, at, isLast, line = false, chatBusy, onOpenAsset, onSend, playLabel }) {
+export function BuildCard({ art, primary, replay, play, nextSteps, build, parts, report, at, isLast, line = false, chatBusy, onOpenAsset, onSend, playLabel }) {
   const [details, setDetails] = useState(false)
   const failed = build?.state === 'failed'
   const { changes, edited } = art
@@ -172,7 +173,11 @@ export function BuildCard({ art, primary, replay, play, build, parts, report, at
     [untested.length, 'circle-large', null, 'not tested'],
     [notes.length, 'warning', 'warn', notes.length === 1 ? 'note' : 'notes']
   ].filter(([count]) => count)
-  const hasDetails = summary || changes.length || counts.length || difficulty || unfinished || replay
+  const unknown = build?.state === 'unknown'
+  const hasDetails = build || report || changes.length || unfinished || replay
+  const metadata = [build ? `Build #${build.n}` : null, at ? timeOfDay(at) : null].filter(Boolean).join(' · ')
+  const warnings = (report?.checks ?? []).filter(check => ['failed', 'blocked'].includes(check.result))
+    .map(check => `${checkLine(check)} (${check.result})`)
   const compared = pictures.map(path => jsx(BeforeAfter, {
     actions: isLast && !chatBusy,
     alone: !build && path === primary,
@@ -194,27 +199,22 @@ export function BuildCard({ art, primary, replay, play, build, parts, report, at
       jsxs('div', {
         className: 'cs-b-bc-info',
         children: [
-          jsx('b', { className: 'cs-b-bc-title', title: oneLine ? title : undefined, children: title }),
-          failed
-            ? null
-            : jsxs('div', {
-                className: 'cs-b-bc-meta',
-                children: [
-                  jsx('span', { children: [build ? `Build #${build.n}` : null, at ? timeOfDay(at) : null].filter(Boolean).join(' · ') }),
-                  build?.state === 'unknown' ? jsx('span', { children: 'Outcome unknown' }) : null,
-                  unfinished ? jsx('span', { className: 'cs-b-bc-unfinished', children: 'Unfinished' }) : null,
-                  playLabel
-                ]
-              }),
+          failed ? jsx('b', { className: 'cs-b-bc-title', children: title }) : null,
           failed && parts.buildFailed ? jsx('pre', { className: 'cs-b-cmd', children: parts.buildFailed }) : null,
-          play && parts.note ? jsx('p', { className: 'cs-b-bc-note', children: parts.note }) : null,
+          !failed && !parts.outro.length && summary ? jsx('p', { className: 'cs-b-bc-note', children: summary }) : null,
+          unknown || unfinished || playLabel ? jsxs('div', {
+            className: 'cs-b-bc-meta',
+            children: [
+              unknown ? jsx('span', { children: `Build #${build.n} · Outcome unknown` }) : null,
+              unfinished ? jsx('span', { className: 'cs-b-bc-unfinished', children: 'Unfinished' }) : null,
+              playLabel
+            ]
+          }) : null,
+          warnings.length ? jsx(Lines, {
+            icon: 'close', tone: 'bad', one: true,
+            lines: warnings
+          }) : null,
           ...(oneLine ? [] : compared),
-          counts.length
-            ? jsx('ul', {
-                className: 'cs-b-bc-counts',
-                children: counts.map(([count, icon, tone, words]) => jsxs('li', { children: [jsx(Mark, { icon, tone }), jsx('b', { children: count }), jsx('span', { children: words })] }, words))
-              })
-            : null,
           failed && isLast && !chatBusy
             ? jsx('div', { className: 'cs-row', children: jsx(Button, { onClick: () => onSend?.('The build failed. Please fix it and build again.'), size: 'sm', variant: 'outline', children: `Ask ${AGENT} to fix it` }) })
             : null,
@@ -233,7 +233,14 @@ export function BuildCard({ art, primary, replay, play, build, parts, report, at
         ? jsxs('div', {
             className: 'cs-b-bc-details',
             children: [
-              summary ? jsx('p', { className: 'cs-b-bc-sum cs-b-bc-wide', children: summary }) : null,
+              !failed && (report?.title || build?.title) ? jsx('b', { className: 'cs-b-bc-title cs-b-bc-wide', children: title }) : null,
+              metadata ? jsx('div', { className: 'cs-b-bc-meta cs-b-bc-wide', children: metadata }) : null,
+              parts.note ? jsx('p', { className: 'cs-b-bc-note cs-b-bc-wide', children: parts.note }) : null,
+              counts.length ? jsx('ul', {
+                className: 'cs-b-bc-counts cs-b-bc-wide',
+                children: counts.map(([count, icon, tone, words]) => jsxs('li', { children: [jsx(Mark, { icon, tone }), jsx('b', { children: count }), jsx('span', { children: words })] }, words))
+              }) : null,
+              summary && (failed || parts.outro.length) ? jsx('p', { className: 'cs-b-bc-sum cs-b-bc-wide', children: summary }) : null,
               unfinished
                 ? jsxs('div', {
                     className: 'cs-b-bc-unfinished-why cs-b-bc-wide',
@@ -257,7 +264,8 @@ export function BuildCard({ art, primary, replay, play, build, parts, report, at
                 ? jsx(Section, { heading: 'Not tested', children: jsx(Lines, { icon: 'circle-large', lines: untested, one: true }) })
                 : null,
               notes.length ? jsx(Section, { heading: 'You might notice', children: notes.map((line, index) => jsx('p', { children: line }, index)) }) : null,
-              difficulty ? jsx(Section, { heading: 'Difficulty', children: jsx('p', { children: difficulty }) }) : null
+              difficulty ? jsx(Section, { heading: 'Difficulty', children: jsx('p', { children: difficulty }) }) : null,
+              nextSteps
             ]
           })
         : null

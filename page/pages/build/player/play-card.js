@@ -18,8 +18,14 @@ function PlayScreen({ game }) {
   })
 }
 
-export function PlayCard({ game, state, onPlay }) {
+export function PlayCard({ game, state, onPlay, compact = false }) {
   const ready = state === 'ready'
+
+  const play = ready
+    ? jsxs('button', { className: 'cs-b-pc-go', onClick: onPlay, type: 'button', children: [jsx(Codicon, { name: 'play', size: 13 }), 'Play'] })
+    : jsx('span', { className: 'cs-b-pc-wait', children: 'The playable copy is not ready yet' })
+
+  if (compact) return jsx('div', { className: `cs-b-pc compact ${state}`, children: play })
 
   return jsxs('div', {
     className: `cs-b-pc ${state}`,
@@ -33,9 +39,7 @@ export function PlayCard({ game, state, onPlay }) {
         type: 'button',
         children: jsx(PlayScreen, { game })
       }),
-      ready
-        ? jsxs('button', { className: 'cs-b-pc-go', onClick: onPlay, type: 'button', children: [jsx(Codicon, { name: 'play', size: 13 }), 'Play'] })
-        : jsx('span', { className: 'cs-b-pc-wait', children: 'The playable copy is not ready yet' })
+      play
     ]
   })
 }
