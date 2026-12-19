@@ -73,6 +73,11 @@ await runScenarios([
       check('the saved choice is restored', () => assert.equal(find('.cs-gd-toggle button:last-child').getAttribute('aria-pressed'), 'true'))
       await press('Cancel')
       await press('Approve brief')
+      check('brief approval uses the conversation and the revision reloaded after saving', () => {
+        assert.equal(approval().stored, 'st-frog')
+        assert.equal(approval().review, plan.review)
+        assert.equal(approval().review, calls.findLast(call => call.action === 'preferences').review + 1)
+      })
       const pond = { name: 'Pond', path: '/home/u/games/FrogPost/assets/backgrounds/pond.png', kind: 'background', modifiedAt: 1 }
       const restores = []
       scenario.byMethod['plugin.hermretro.assets'] = () => ({ ok: true, assets: [pond] })
@@ -149,7 +154,7 @@ await runScenarios([
       await press('Approve both')
       check('title and cover are approved together', () => {
         assert.deepEqual(approval().pick, { title: 1, cover: 2 })
-        assert.equal(sent.at(-1), 'Approved: title #2 (Noon), cover #3 (Night).')
+        assert.equal(sent.at(-1), 'Approved: presentation (title #2 Noon, cover #3 Night).')
       })
       await reply({ building: true, cards: { brief }, tasks: [{ name: 'Ending', state: 'failed' }] })
       await press('Fix and retry')

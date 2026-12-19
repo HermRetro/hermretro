@@ -11,8 +11,13 @@ import { APPROVED, PICKED_STAGES, PlanSheet, PlanTrack, STAGE_NAMES } from './pl
 import { QuestionForm } from './question-form.js'
 
 function approvalMessage(plan, pick, rest) {
-  const option = PICKED_STAGES.includes(plan.shown) ? plan.cards[plan.shown]?.options?.[pick] : null
-  const what = `${STAGE_NAMES[plan.shown].toLowerCase()}${option ? ` (${option.name})` : ''}`
+  const card = plan.cards[plan.shown]
+  let choice = PICKED_STAGES.includes(plan.shown) ? card?.options?.[pick]?.name : null
+  if (plan.shown === 'presentation') {
+    const { title, cover } = pick
+    choice = `title #${title + 1} ${card.title[title].name}, cover #${cover + 1} ${card.cover[cover].name}`
+  }
+  const what = `${STAGE_NAMES[plan.shown].toLowerCase()}${choice ? ` (${choice})` : ''}`
 
   return rest ? `${APPROVED}${what}. Skip the rest of the reviews and build the game.` : `${APPROVED}${what}.`
 }
@@ -130,13 +135,9 @@ export function usePlanSession({
       const reply = await buildRpc({ action, ...target, ...(guided ? { stored } : {}), stage: shown, review: plan.review, ...values })
       if (!reply?.ok) throw new Error(reply?.error ?? 'Review unavailable.')
       if (action === 'approve') {
-        let text = approvalMessage(plan, values.pick, values.rest)
-        if (values.delegate) text = 'Decide the ' + STAGE_NAMES[shown].toLowerCase() + ' for me and continue.'
-        if (shown === 'presentation' && !values.delegate) {
-          const card = plan.cards.presentation
-          const { title, cover } = values.pick
-          text = `Approved: title #${title + 1} (${card.title[title].name}), cover #${cover + 1} (${card.cover[cover].name}).`
-        }
+        const text = values.delegate
+          ? 'Decide the ' + STAGE_NAMES[shown].toLowerCase() + ' for me and continue.'
+          : approvalMessage(plan, values.pick, values.rest)
         if ((await send(text)) === false) host.notify({ kind: 'error', message: 'Decision saved. Send a message to continue.' })
       }
     } catch (error) {

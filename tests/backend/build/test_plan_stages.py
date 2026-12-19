@@ -268,7 +268,9 @@ class PlanSession(unittest.TestCase):
                 self.review(stage, options=self.options("A", "B", "C"))
             self.approve(stage, pick=0)
         for arguments in ({}, {"options": False}, {"options": ""}, {"options": {}}, {"options": None}):
-            self.assertEqual(self.review("levels", **arguments)["code"], "INVALID")
+            refused = self.review("levels", **arguments)
+            self.assertEqual(refused["code"], "INVALID")
+            self.assertIn("options: []", refused["error"])
             self.assertNotIn("levels", self.plan()["approved"])
         result = self.review("levels", options=[])
         self.assertEqual(result["stage"], "presentation")

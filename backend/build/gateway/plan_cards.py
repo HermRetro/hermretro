@@ -84,6 +84,10 @@ def _sounds(args):
 def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
     least, most = _COUNTS[stage]
     if not isinstance(value, list) or not least <= len(value) <= most:
+        if stage == "levels":
+            raise plan_stages.StageError(
+                "INVALID", f"Pass a list of up to {most} maps in options. For a single level, pass options: []."
+            )
         count = f"{least}" if least == most else f"{least} to {most}"
         raise plan_stages.StageError("INVALID", f"The {stage} review takes {count} options.")
     if value and root is None:

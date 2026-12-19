@@ -111,9 +111,9 @@ PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
         "Show the current Guided review. Stop unless nextStep says continue. Use brief "
-        "for brief, three options for style, title or cover, up to 12 labelled maps for levels (group levels as needed, none if "
-        "no others), tuning for level, optional music and effects for art and three title plus three cover images for presentation. Wait for the user's decision on the Build "
-        "page."
+        "for brief, three options for style, title or cover, tuning for level and optional music and effects for art. "
+        "For levels, pass up to 12 labelled maps in options (group levels as needed). For a single level, pass options: []. "
+        "For presentation, pass three title and three cover images. Wait for the user's decision on the Build page."
     ),
     "parameters": {
         "type": "object",
