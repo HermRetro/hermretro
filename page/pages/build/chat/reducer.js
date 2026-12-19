@@ -290,11 +290,13 @@ export function reduceChat(chat, event) {
       const calls = unwrapCalls(payload.tool_id || `t${now}`, String(payload.name ?? ''), payload.args)
       // The result is one step's own when the call is that step alone: a live step's id is the gateway's, a history
       // step keeps the gateway's as `gatewayId` (an outer batch's id is never a member's).
+      const failureId = toolFailed(payload) ? Symbol() : null
       const done = tool => ({
         ...tool,
         args: tool.args ?? stepArgs(payload.args),
         report: tool.report ?? reportOf(tool.name, calls[0]?.args),
-        state: toolFailed(payload) ? 'failed' : 'done',
+        state: failureId ? 'failed' : 'done',
+        failureId,
         summary: payload.summary ?? null,
         finishedAt: now,
         duration: typeof payload.duration_s === 'number' ? payload.duration_s : tool.startedAt ? (now - tool.startedAt) / 1000 : null,

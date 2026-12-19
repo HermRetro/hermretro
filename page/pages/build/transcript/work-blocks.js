@@ -1,12 +1,13 @@
 import { jsx } from '#sdk'
 import { AgentText } from './reply.js'
 import { StepRow } from './step-row.js'
-import { HIDDEN_STEPS, shortTool } from './step-words.js'
+import { stepFilter } from './step-words.js'
 
 const NO_ASSETS = []
 
 export function workBlocks(items, root) {
   const blocks = []
+  const showStep = stepFilter()
   let run = []
   // A run of steps ends at the next reply (thoughts between two steps do not split it).
   const endRun = () => {
@@ -21,7 +22,7 @@ export function workBlocks(items, root) {
       endRun()
       blocks.push(jsx(AgentText, { featuredPaths: [], item, onOpenAsset: null, root }, `a${blocks.length}`))
     } else if (item.kind === 'tools') {
-      run.push(...item.tools.filter(tool => !HIDDEN_STEPS.has(shortTool(tool.name))))
+      run.push(...item.tools.filter(showStep))
     }
   }
 

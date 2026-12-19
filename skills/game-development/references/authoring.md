@@ -14,8 +14,9 @@ cards with `skill_view("hermretro:game-development", file_path="references/tools
   [dependencies](tools/toolchain.md), [device](tools/hardware.md)
 
 For deferred tools, use `tool_describe` with just the names needed now. Skip search for known names.
-Reuse schemas already in context. Use one `tool_call` per tool. Parallelize
-independent reads. Wait for revisions and emulator results before dependent calls. After compaction,
+Reuse schemas already in context. For local tools such as `chromatic_*`, put exactly one entry in
+`calls` per `tool_call`, even for repeated uses of the same tool. Independent reads can run in
+parallel as separate invocations. Wait for revisions and emulator results before dependent calls. After compaction,
 check `hermretroContext` for the project, build, frame and recording. Reload only the rules, pages and
 schemas needed next. For sibling references use their skill name and a path inside that skill.
 
