@@ -3,6 +3,7 @@
 // first). A test-plan check is the same item on every build, whatever its words or result. Ticks
 // are the user's own and are kept per game and build. A check the user reported as wrong comes back
 // on the next build as "fixed, check it again" until it is ticked. Pure; no React, no storage.
+import { questionFor } from './feedback.js'
 import { checkLine } from '#pages/build/chat/report.js'
 
 /** Builds kept per game; older ticks are dropped. */
@@ -56,7 +57,8 @@ export function checklist(report, n, saved = {}) {
 
     keys.add(check.key)
 
-    const state = status(check.key, check.state)
+    const asked = check.state === 'todo' && questionFor(check, report)
+    const state = status(check.key, asked ? 'review' : check.state)
 
     items.push({ key: check.key, text: check.text, state })
   }

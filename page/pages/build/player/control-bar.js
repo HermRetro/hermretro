@@ -19,7 +19,7 @@ export function BarButton({ icon, label, text = null, onClick, pressed, disabled
   })
 }
 
-export function ControlBar({ game, image, note, guided, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
+export function ControlBar({ game, sending, image, note, guided, modes, panelOpen, setPanelOpen, hasList, prefs, setPrefs, skins, finish, fits, frame, ready, onAsk, onAnnotate, onShot, onMore, onFull, onClose }) {
   const skin = skins.find(entry => entry.id === finish)
 
   return jsxs('div', {
@@ -54,7 +54,7 @@ export function ControlBar({ game, image, note, guided, modes, panelOpen, setPan
       frame.recording ? jsx(BarButton, { icon: 'debug-stop', label: 'Stop recording', onClick: () => onMore('record') }) : null,
       jsx(BarButton, { icon: 'debug-restart', label: 'Restart the game', disabled: !ready, onClick: () => onMore('restart') }),
       jsx(BarMenu, {
-        disabled: !ready,
+        disabled: !ready || sending,
         icon: 'ellipsis',
         items: [
           { id: 'view', icon: 'device-mobile', label: prefs.view === 'screen' ? 'Show the Chromatic around the game' : 'Screen only' },
@@ -80,7 +80,7 @@ export function ControlBar({ game, image, note, guided, modes, panelOpen, setPan
         }
       }),
       jsx(BarButton, { disabled: !ready, icon: 'screen-full', label: 'Full screen', local: true, onClick: onFull }),
-      jsx(BarButton, { icon: 'close', label: 'Close the game', local: true, onClick: onClose })
+      jsx(BarButton, { icon: 'close', disabled: sending, label: 'Close the game', local: true, onClick: onClose })
     ]
   })
 }

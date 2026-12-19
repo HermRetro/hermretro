@@ -34,8 +34,9 @@ function UserMessage({ user, notice = null, stored }) {
   })
 }
 
-function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel = null, chatBusy, latestBuild, build = null, game, hardwareOn, root, ctx, stored, playerOpen, onPlay, onClosePlayer, onFrame, onOpenAsset, onSend, isLast, helpers = null, pickedHelper = null }) {
+function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel = null, chatBusy, playtest, build = null, game, hardwareOn, root, ctx, stored, playerOpen, onPlay, onClosePlayer, onFrame, onOpenAsset, onSend, isLast, helpers = null, pickedHelper = null }) {
   // A spawn whose helpers show in the turn's group is not a step as well.
+  const latestBuild = Boolean(playtest)
   const group = helpers?.helpers ?? []
   const parts = withoutHelperSteps(turnParts(turn, root), helpers?.stepIds ?? [])
   // The agent waits on its helpers (their spawn still runs, or its turn is over): say so, with Stop.
@@ -93,7 +94,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
     if (chatBusy) {
       playLabel = carded ? jsx('span', { children: `Playable again when ${AGENT} finishes` }) : null
     } else if (canPlayInBuild(game)) {
-      play = jsx(PlayCard, { build, ctx, game, hardwareOn, onPlay, report })
+      play = jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay })
     } else {
       play = jsx(PlayCard, { game, state: 'unplayable' })
     }
@@ -198,7 +199,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                 : null,
               nextSteps,
               inlinePlaying ? jsx(InlinePlayer, {
-                onSend, build, ctx, game, note: parts.note, onClose: onClosePlayer, onFrame, report, stored,
+                ...playtest, onSend, ctx, game, note: parts.note, onClose: onClosePlayer, onFrame, stored,
                 delivery: parts.unfinished ? null : parts.delivery
               }, `player:${game.id}`) : null
             ]
@@ -224,7 +225,7 @@ export const TurnMemo = memo(
     previous.previousModel?.model === next.previousModel?.model &&
     previous.previousModel?.effort === next.previousModel?.effort &&
     previous.chatBusy === next.chatBusy &&
-    previous.latestBuild === next.latestBuild &&
+    previous.playtest === next.playtest &&
     previous.build === next.build &&
     previous.isLast === next.isLast &&
     previous.playerOpen === next.playerOpen &&
@@ -233,7 +234,7 @@ export const TurnMemo = memo(
     previous.stored === next.stored &&
     previous.helpers === next.helpers &&
     previous.pickedHelper === next.pickedHelper &&
-    (!next.latestBuild || previous.game === next.game) &&
+    (!next.playtest || previous.game === next.game) &&
     previous.onFrame === next.onFrame &&
     previous.onOpenAsset === next.onOpenAsset
 )

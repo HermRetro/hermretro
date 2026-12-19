@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { frogPost, reportedRobinBuild, resumeConversation, robinBuildReport } from '../../../frog-post-fixture.mjs'
+import { frogPost, reportedRobinBuild, resumeConversation, robinBuildReport, toolCall } from '../../../frog-post-fixture.mjs'
 import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
@@ -18,10 +18,20 @@ await runScenarios([
         url: 'http://127.0.0.1:4567/tok/fff666fff666/index.html',
         romSha256: 'w1', buildId: 'frog-build', title: 'Frog Post', skins: []
       })
-      scenario.byMethod['session.resume'] = resumeConversation(() => reportedRobinBuild('Try flying around.', {
-        ...robinBuildReport(), untested: ['Sound', 'Landing', 'Takeoff', 'Tail'],
-        questions: [{ check: 'Sound', question: 'Can you hear the wings?', works: 'Clearly', issues: ['Too quiet', 'Silent'] }]
-      }))
+      scenario.byMethod['session.resume'] = resumeConversation(() => [
+        ...reportedRobinBuild('Try flying around.', {
+          ...robinBuildReport(), untested: ['Sound', 'Landing', 'Takeoff'],
+          checks: [{ id: 'tail', text: 'Tail moves', result: 'passed' }],
+          questions: [
+            { check: 'Sound', question: 'Can you hear the wings?', works: 'Clearly', issues: ['Too quiet', 'Silent'] },
+            { check: 'tail', question: 'Tail movement feels right?', works: 'Works', issues: ['Too fast'] }
+          ]
+        }),
+        { role: 'user', content: 'Check browser status', timestamp: 2020 },
+        { role: 'assistant', content: '', timestamp: 2021, tool_calls: [toolCall('s', 'chromatic_web_preview', { action: 'status' })] },
+        { role: 'tool', tool_call_id: 's', content: JSON.stringify({ ok: true }), timestamp: 2022 },
+        { role: 'assistant', content: 'Ready.', timestamp: 2023 }
+      ])
       const prompts = []
       scenario.byMethod['prompt.submit'] = args => { prompts.push(args); return { ok: true } }
       const capture = 'plugin.hermretro.capture_image'
@@ -106,6 +116,10 @@ await runScenarios([
       await press('Other')
       await typeInto(ip().querySelector('textarea'), 'A neutral observation')
       await press('Next')
+      check('a later status read keeps the build questions, including an explicit question on a pass', () => {
+        assert.equal(ip().querySelector('.cs-pt-question').textContent, 'Tail movement feels right?')
+        assert.equal(ip().querySelector('.cs-pt-progress').textContent, '4 / 4')
+      })
       await press('Works')
       await press('Review (4)')
       check('pinning holds and releases the same frame and leaves chat alone', () => {
@@ -142,7 +156,7 @@ await runScenarios([
         assert.equal(prompts[0].session_id, 'rt-of-st-play')
         assert.match(prompts[0].text, /\/captures\/wings.png.*Frog Post.*Build #1.*1\. Can you hear the wings\?.*x=80, y=72.*Too quiet · After landing.*2\. Takeoff.*A neutral observation.*3\. Tail.*Works.*4\. Report issue.*The bird is stuck/s)
         assert.doesNotMatch(prompts[0].text, /Landing|Discard this edit/)
-        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { tail: true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
+        assert.deepEqual(scenario.storage.playtest[frog.id][1], { ticks: { '#tail': true }, reported: { sound: 'Sound' }, notes: { takeoff: true } })
         assert.equal(composer().value, 'Keep this draft')
       })
       const finish = async () => {
@@ -229,6 +243,18 @@ await runScenarios([
       }
       await ready()
       const ip = () => view.node.querySelector('.cs-ip')
+      await press('.cs-ip [aria-label="More"]')
+      await click('Ask HermRetro', ip())
+      await settle()
+      check('Ask returns to the unsent draft before the first conversation', () => {
+        assert.ok(!ip())
+        assert.ok(dom.window.document.activeElement === composer())
+        assert.match(composer().value, /Keep this for later\nAbout what Frog Post shows here/)
+      })
+      await typeInto(composer(), 'Keep this for later')
+      await press('.cs-b-pc-go')
+      await settle()
+      await ready()
       await click('All keys', ip())
       check('custom A and partial directions use the loaded bindings and only the supplied actions', () => {
         const controls = ip().querySelector('.cs-pc').textContent

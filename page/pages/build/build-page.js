@@ -192,6 +192,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   const modelReady = Boolean(draftPick.model && !draftOptions.isFetching)
   const blocked = !backendReady || updating || startingGame || elsewhere || shownChat?.missing || shownChat?.failure || shownChat?.deleted
   const composer = !waitingForSelection && jsx(BuildComposer, {
+    closePlayer: playerOpen ? onClosePlayer : null,
     busy: Boolean(shownChat?.busy),
     game,
     disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),

@@ -248,10 +248,15 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
     return -1
   }, [turns])
   const first = Math.max(0, turns.length - limit)
-  // Keep the questions available when the build is above the visible history.
-  const earlier = latestBuild >= 0 && latestBuild < first
-    ? { build: builds.get(latestBuild), report: turnParts(turns[latestBuild], root).report }
-    : null
+  // A status read or a fresh presentation can move the launcher without
+  // creating a build. Keep the questions and draft tied to the last compilation.
+  const playtest = useMemo(() => {
+    if (latestBuild < 0) return null
+    const build = [...builds.values()].findLast(entry => entry.index <= latestBuild && entry.state === 'built')
+    const current = turnParts(turns[latestBuild], root)
+    const report = current.report ?? (build && build.index !== latestBuild ? turnParts(turns[build.index], root).report : null)
+    return { build, report }
+  }, [latestBuild, turns, root, builds])
   const lastIndex = turns.length - 1
   // The model each turn's message went to before it: a reply names its model when that changed.
   const modelBefore = useMemo(() => {
@@ -311,7 +316,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
                   isLast: index === lastIndex,
                   helpers: helpers.get(turn.key) ?? null,
                   pickedHelper: helpers.get(turn.key)?.helpers.includes(pickedHelper) ? pickedHelper : null,
-                  latestBuild: index === latestBuild,
+                  playtest: index === latestBuild ? playtest : null,
                   live: busy && index === lastIndex,
                   turnStartedAt: busy && index === lastIndex ? (chat?.turnStartedAt ?? null) : null,
                   previousModel: modelBefore[index] ?? null,
@@ -339,9 +344,9 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
               ? jsxs('div', {
                   className: 'cs-b-her',
                   children: [
-                    jsx(PlayCard, { ...earlier, ctx, game, hardwareOn, onPlay }),
+                    jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay }),
                     playerOpen
-                    ? jsx(InlinePlayer, { ...earlier, delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
+                    ? jsx(InlinePlayer, { ...playtest, delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
                     : null
                   ]
                 })

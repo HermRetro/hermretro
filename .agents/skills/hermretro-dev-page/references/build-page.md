@@ -228,7 +228,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   A compact ROM result without an outcome starts as unknown. It is shown as built only if a saved snapshot
   confirms the exact stored result occurrence.
 - **Build results.** Each turn that finishes a ROM or web compile gets a build number in conversation order.
-  The newest playable result has Play beside Details (`transcript/build-card.js`). Details holds the
+  The newest playable result has its cartridge below Details (`transcript/build-card.js`). Details holds the
   title, number, time, presentation note and counts. Failed and blocked checks and unknown outcomes
   stay visible. Older builds have Details without Play. A build that didn't
   finish is "Build #n didn't finish" on a red rule, with its diagnostic and "Ask HermRetro to fix it" on the
@@ -244,7 +244,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   even when folded. Details gives the reason, why a presented copy is not the current sources and what was not
   verified (`normalizeUnfinished`, `mergeUnfinished` in `chat/report.js`), and Builds ▾ marks it unfinished.
   The newest reply's suggestions (`report.suggestions`) sit under it on the user's side as dashed bubbles.
-  They move into Details while the game is open. Each fills the message box without sending.
+  Each fills the message box without sending.
   The report's own rows open the original images at the report capture time from its tool result, or the
   recorded tool time for older reports; the rows added after them show each picture as the turn left it (the
   turn may have gone on after its report). Turns without reports list the pictures they made, as they are now. Recorded playtest
@@ -329,8 +329,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
     buttons. The toolbar above the game holds sound, pause, restart, More, full screen and close.
     More holds Chromatic, the whole-number scales, Annotate, screenshot, Ask HermRetro and recording.
   - **Play Test** shows one question at a time to the right, below the game in a narrow window.
-    Free play hides the questions. Failed, untested and review items and earlier reports
-    come first. All checks includes the agent's passed checks. The player can skip, pick or write a
+    Free play hides the questions. Explicit questions, failed, untested and review items and unresolved
+    reports appear here. All checks includes the agent's passed checks. The player can skip, pick or write a
     reply, attach a frame and pinpoint a pixel on it. Report issue also works without a build report.
     Review allows edits and removals. Send feedback submits one message in the game's chat, keeping
     the composer draft. Only accepted answers update the last 12 builds of local check history.
@@ -340,7 +340,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
     numbered boxes in the frame, the panel lists each mark with a close-up, its colours (recolour preview)
     and a note; Add to message attaches the frame and one chip per mark (close-up and hardware details
     for the agent), not sent. Esc or Cancel leaves it.
-  - Ask HermRetro attaches the current frame to the message box, not sent.
+  - Ask HermRetro and Add to message return to the composer after saving. The user sends the draft.
 - **Helpers** (approved mockups A1-A4, `chromatic-studio-mockups/subagents`). A turn's `delegate_task`
   spawns are one group row (faces: each its provider's logo, "N helpers", "2 working · 1 finished", time) opening to a row per helper (title,
   one live line, Working / Finished / Failed / Stopped, time, a hover card); "Waiting on N helpers" with Stop

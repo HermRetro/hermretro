@@ -397,8 +397,9 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   }
 
   globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
-  const keptFrame = playerFrame()
   const sameStudio = await capture('Keep this mark')
+  await act(async () => { ip().dispatchEvent(new dom.window.Event('cancel', { cancelable: true })) })
+  assert.ok(ip(), 'a capture in progress keeps its source until the handoff')
   scenario.status = timeout
   await controls.rerender()
   await act(async () => sameStudio.resolve({ path: '/studio-a/captures/robin.png' }))
@@ -406,12 +407,16 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   scenario.status = healthy
   await controls.rerender()
   check('submitted marks reach the same frame’s composer after a temporary status timeout', () => {
-    assert.ok(playerFrame() === keptFrame)
+    assert.ok(!ip(), 'the player closed after attaching the marks')
+    assert.ok(dom.window.document.activeElement === composer(), 'the composer has focus')
     assert.equal(composer().value, '1. Keep this mark')
     assert.ok(controls.node.querySelector('.cs-b-chips'))
     assert.equal(scenario.calls.filter(call => call.at(-1) === captureRpc).length, 1)
   })
 
+  await act(async () => { controls.node.querySelector('.cs-b-pc-go').click() })
+  await settle()
+  const keptFrame = playerFrame()
   const otherStudio = await capture('Do not carry this mark')
   scenario.status = timeout
   await controls.rerender()

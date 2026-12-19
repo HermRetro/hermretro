@@ -15,10 +15,11 @@ export function attachToBuild(stored, attachments, text = '') {
 }
 
 /** What is typed and attached but not sent is kept with this game or chat, and never follows into another conversation. */
-export function BuildComposer({ busy, disabled, draftOnly = false, awaitingModel = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
+export function BuildComposer({ closePlayer, busy, disabled, draftOnly = false, awaitingModel = false, placeholder, onSend, onStop, stored = null, status = null, picker = null, game = null, ask = null, review = null, ctx, conversation }) {
   const { text, setText, attachments, setAttachments, submit } = useMessageDraft(ctx, conversation, game)
   const [mention, setMention] = useState(null)
   const [pick, setPick] = useState(0)
+  const inPlayer = Boolean(closePlayer)
   const inject = useValue(BUILD_INJECT)[stored ?? ''] ?? null
   const box = useRef(null)
   const assets = useProjectAssets(mention && game ? game.id : null, mention ? 'open' : 'closed')
@@ -33,6 +34,12 @@ export function BuildComposer({ busy, disabled, draftOnly = false, awaitingModel
   // and send. Each draft is used once, also when it was left before this box was on screen.
   useEffect(() => {
     if (inject && !inject.used) {
+      // Keep the handoff queued through the battery save. A modal makes the
+      // composer inert, so consume and focus the draft only after dismissal.
+      if (inPlayer) {
+        closePlayer()
+        return
+      }
       BUILD_INJECT.set({ ...BUILD_INJECT.get(), [stored ?? '']: { ...inject, used: true } })
 
       if (inject.attach?.length) {
@@ -45,7 +52,7 @@ export function BuildComposer({ busy, disabled, draftOnly = false, awaitingModel
 
       later(() => box.current?.focus?.())
     }
-  }, [inject?.seq, stored])
+  }, [inject?.seq, stored, inPlayer])
 
   useLayoutEffect(() => {
     const element = box.current

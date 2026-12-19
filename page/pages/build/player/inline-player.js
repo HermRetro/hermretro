@@ -143,6 +143,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   const cancel = event => {
     event.preventDefault()
+    if (sending) return
     if (pin) setMark(null)
     else if (annotate.active) annotate.cancel()
     else onClose()
@@ -186,19 +187,13 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     }
   }, [ready, prefs.view, finish])
 
-  const actions = {
-    onAsk: () => void askAboutMoment({ bridge, game, stored, canUseBackend }),
-    onAnnotate: annotate.start,
-    onShot: () => bridge.press('screenshot')
-  }
-  const done = async () => {
+  const handoff = async action => {
     const frame = frameRef.current
-    if (!frame) return
+    if (!frame || sending) return
     setSending(true)
-
     try {
-      await sendMarks({
-        bridge, build: build?.n ?? null, game, notes: annotate.notes, stored, canUseBackend,
+      await action({
+        bridge, game, stored: stored ?? '', canUseBackend,
         sameFrame: () => frameRef.current === frame,
         defer: submit => pendingMarks.current.push({ frame, submit })
       })
@@ -206,6 +201,12 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
       setSending(false)
     }
   }
+  const actions = {
+    onAsk: () => void handoff(askAboutMoment),
+    onAnnotate: annotate.start,
+    onShot: () => bridge.press('screenshot')
+  }
+  const done = () => handoff(options => sendMarks({ ...options, build: build?.n ?? null, notes: annotate.notes }))
 
   const keys = !annotate.active ? jsx(PcControls, {
     controls: game.card?.controls, bindings: bridge.frame.buttons, frameRef,
@@ -222,6 +223,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     ? jsx(AnnotateBar, { busy: sending, count: annotate.marks.length, onCancel: annotate.cancel, onDone: () => void done(), title: game.title })
     : jsx(ControlBar, {
         ...actions,
+        sending,
         game,
         image,
         note,
