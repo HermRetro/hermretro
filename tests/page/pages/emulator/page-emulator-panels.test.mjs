@@ -287,7 +287,7 @@ await runScenarios([
       scenario.navigations.length = 0; scenario.calls.length = 0
       await click('Ask Hermes', asking.node)
       check('Ask Hermes beside the chat opens the game on Build, never a Hermes chat', () => {
-        assert.deepEqual(scenario.navigations, ['/hermretro'])
+        assert.deepEqual(scenario.navigations, ['/hermretro/'])
         assert.equal(scenario.storage.page, 'build'); assert.equal(scenario.storage.buildSelected, library13[0].id)
         assert.ok(!scenario.calls.some(call => ['openSession', 'newChat', 'insert'].includes(call[0])))
       })
