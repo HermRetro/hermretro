@@ -64,17 +64,17 @@ EDIT_GAME = (
 )
 
 PLAN_START = (
-    "Mode: Plan. Stage: brief. Use hermretro:game-planning and its review guide. "
+    "Mode: Guided. Stage: brief. Use hermretro:game-planning and its review guide. "
     "Consult hermretro:game-design for mechanics. Defer authoring until approval. Ask unresolved questions with chromatic_plan_ask "
     "or show the brief with chromatic_plan_review and stop. Create no project until they approve the brief on the Build page."
 )
-PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan first. "
+PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan before authoring. "
 PLAN_BUILD = (
-    "Mode: Plan. The user approved every review stage. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
+    "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
     "finish the whole brief and check the test plan before delivery."
 )
 PLAN_BOUND = (
-    "Mode: Plan. Check docs/game/GAME-BRIEF.md. If missing or unapproved, follow hermretro:game-planning "
+    "Mode: Guided. Check docs/game/GAME-BRIEF.md. If missing or unapproved, follow hermretro:game-planning "
     "and record the user's explicit approval before authoring. Finish the whole brief and check the test plan."
 )
 
@@ -87,25 +87,59 @@ ON_ITS_OWN = (
 
 
 def stage_guidance(stage: str) -> str:
-    art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title"} else ""
+    art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title", "presentation"} else ""
     return (
-        f"Mode: Plan. Stage: {stage}. Follow hermretro:game-planning references/review.md for this stage only.{art} "
-        "End with chromatic_plan_review and stop with no build report. Only the user approves a stage, on the Build page."
+        f"Mode: Guided. Stage: {stage}. Follow hermretro:game-planning references/review.md for this stage only.{art} "
+        "Call chromatic_plan_review and follow nextStep. Stop for a card with no build report. Only the user approves a stage, on the Build page."
     )
 
 
+def _selection(groups, picks, keys, *, sound=False):
+    if not isinstance(picks, dict) or not isinstance(groups, dict):
+        return {}
+    result = {}
+    for key in keys:
+        index = picks.get(key)
+        options = groups.get(key)
+        if sound and index == "off":
+            result[key] = "off"
+        elif isinstance(options, list) and type(index) is int and 0 <= index < len(options):
+            option = options[index]
+            if isinstance(option, dict) and isinstance(option.get("name"), str):
+                result[key] = option if sound else option["name"]
+    return result
+
+
 def choices(stages: dict | None, root: str | None = None) -> str:
-    """Restore approved decisions, without copying pictures or repeating a saved brief."""
+    """Restore approved decisions, including revisions newer than the project documents."""
     if not stages or stages["closed"]:
         return ""
     approved = []
+    delegated = stages.get("delegated", [])
+    prefix = (
+        " Complete delegated work in order before the next applicable review or delivery, without asking for approval: "
+        + ", ".join(delegated)
+        + "."
+        if delegated
+        else ""
+    )
+    if stages.get("guided"):
+        prefix += " Guided order: brief, style, art, level, levels, presentation. Reconcile revised decisions with existing documents and game files."
     for stage in stages["approved"]:
         card = stages["cards"].get(stage)
         card = card if isinstance(card, dict) else {}
         decision = stage
         if stage == "brief" and isinstance(card.get("summary"), str):
-            if not root or not Path(root, "docs", "game", "GAME-BRIEF.md").is_file():
+            if stages.get("guided"):
+                decision += "=" + json.dumps(card, ensure_ascii=False, separators=(",", ":"))
+            elif not root or not Path(root, "docs", "game", "GAME-BRIEF.md").is_file():
                 decision += "=" + json.dumps(card["summary"][:600], ensure_ascii=False)
+        elif stage == "presentation":
+            decision += "=" + json.dumps(_selection(card, stages["picked"].get(stage), ("title", "cover")))
+        elif stage == "art" and stages.get("audio"):
+            decision += "=" + json.dumps(
+                _selection(card.get("sounds"), stages["audio"], ("music", "effects"), sound=True)
+            )
         elif stage == "level" and isinstance(card.get("tuning"), list):
             tuning = [
                 (row["name"][:30], row["value"][:30])
@@ -122,7 +156,7 @@ def choices(stages: dict | None, root: str | None = None) -> str:
                 if isinstance(option, dict) and isinstance(option.get("name"), str):
                     decision += f"={json.dumps(option['name'][:40], ensure_ascii=False)} (option {pick + 1})"
         approved.append(decision)
-    return " Approved: " + ", ".join(approved) + "." if approved else ""
+    return prefix + (" Approved: " + ", ".join(approved) + "." if approved else "")
 
 
 def context(kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False) -> str:
@@ -131,7 +165,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     current = plan_stages.open_stage(stages)
     wait = None
     if resuming and stages and stages["held"] and current:
-        wait = f"Mode: Plan. Stage: {current}. End your turn and wait for the user to respond."
+        wait = f"Mode: Guided. Stage: {current}. End your turn and wait for the user to respond."
     if kind == "pending":
         engine = bindings.new_game_kind(bound)
         name = bound.get("name")
@@ -161,7 +195,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     else:
         guidance = _game_guidance(bound, root, first)
     if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:
-        guidance += " Plan tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
+        guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {ENGINE[engine]}. Do not create or open another project. '
         + KIND_RULES[engine]

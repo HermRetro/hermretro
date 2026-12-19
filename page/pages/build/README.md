@@ -51,7 +51,7 @@ Its GitHub tab follows the same Discover setting as Share on Games.
 (Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#core/tool-results.js`.)
 
 **Starts with the plugin** (`register`): `watchBuildChats(ctx)`, the gateway listeners that keep a conversation
-streaming while the page is closed, and `registerDrafts(ctx)`, which restores the default planning mode.
+streaming while the page is closed, and `registerDrafts(ctx)`, which restores the default Guided mode.
 Replacing the listeners preserves queued tokens, open-request checks and the retained profile connection.
 Final disposal cancels queued renders and prompt timers and releases each connection, including handles
 still being acquired. Replies from those checks cannot update the chat, apply held model choices or
@@ -102,9 +102,9 @@ Messages already held by Hermes stay in its queue.
 `tests/page/pages/build/player/page-build-feedback.test.mjs` (guided feedback, game controls and frame pins),
 `tests/page/pages/build/player/page-build-player-flow.test.mjs` (presentations, binding, reconnects, game switches, speed, saves and artwork),
 `tests/page/pages/build/page-build-models.test.mjs` (model picker, routing, fallbacks, gateway switching, selected providers and logos),
-`tests/page/pages/build/page-build-plan.test.mjs` (plan mode, cards, switching, contributions and plugin install),
+`tests/page/pages/build/page-build-plan.test.mjs` (Guided mode, cards, switching, contributions and plugin install),
 `tests/page/pages/build/page-build-history.test.mjs` (Builds menu, history restores, legacy snapshots and Undo redraw),
-`tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, Plan mode Art card and report images),
+`tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, Guided mode Art card and report images),
 `tests/page/areas/models/build-model-player-unit.test.mjs` (model catalog reads and player frame helpers),
 `tests/page/app/page-shell-return.test.mjs` (model/provider recovery and live reopen),
 `tests/page/areas/setup/first-run/page-first-run-models.test.mjs` (first-edit sign-out and catalog retries),
@@ -151,9 +151,9 @@ Every one of these calls failing (an older Hermes) leaves today's step row and n
 It focuses the dialog on open and returns focus to the opening button on close when the button is still present.
 `viewer/in-game.js` requests the background and actor images for the selected scene when its canvas is shown.
 
-## The planning session
+## The Guided session
 
-A Plan first game (a game or a pending conversation whose row has `stages`) is drawn as a planning session by
+A Guided game (a game or a pending conversation whose row has `stages`) is drawn as a Guided session by
 `plan/plan-session.js` `usePlanSession`, which `build-page.js` calls once; every other game gets `null` from it and
 the usual chat. It reads the session with the `build` RPC's `plan` action (again whenever the turn starts, ends or
 gains a step) and approves with its `approve` action, then sends `Approved: <stage> (<pick>).` as the user's message.
@@ -161,18 +161,22 @@ gains a step) and approves with its `approve` action, then sends `Approved: <sta
 | Part | File | Where it goes |
 |---|---|---|
 | The step track, Show work and the plan panel | `plan/plan-view.js` (`PlanTrack`, `PlanSheet`) | header and beside the chat (`.cs-b-plan`) |
-| The questions, one at a time | `plan/question-form.js` `QuestionForm` | the composer's `ask` (replaces the message box) |
-| Approve, Skip the rest, and stage cards (brief, options, tuning) | `plan/plan-cards.js` (`ReviewBar`, `StageCard`, `LevelCard`) | composer's `review` and end of transcript (`PlanView.tail`) |
+| Questions with choices, custom answers and delegation | `plan/guided-questions.jsx` | end of transcript, above the composer |
+| Inline cards, review preferences, decisions and Finish for me | `plan/guided-review.jsx`, `plan/plan-cards.js` and `plan/sound.jsx` | end of transcript (`PlanView.tail`) |
 | The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js` | inside the stage's card |
-| The build's progress and the finished card | `plan/build-progress.js` | the end of the transcript |
+| Progress, recovery and delivery | `plan/guided-build.jsx` | the end of the transcript |
 
 `PlanView` (`plan/plan-view.js`) is the context the transcript and the player read. `PlanQuiet` hides each finished turn's
 Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and `aside` (the first level's tuning) puts
 the in-chat player's controls and that card beside a smaller screen. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
 
+Sessions predating grouped presentation keep their original review sequence and composer controls.
+New Guided reviews use `plan/guided.css.js` and keep the chat composer available. The Art card opens
+the viewer inline, with `viewer/compare-versions.jsx` when a previous image is available.
+
 The Art card (approved mockups N1 + N2, `chromatic-studio-mockups/art-many`) has a rail (All, Sprites, Backgrounds,
 Interface, New, Noted, each with its count; New is a piece changed since the user's last message, Noted one with a
-Plan note) beside its pieces, which scroll inside a card of fixed height. A sprite is a row of its animations (the
+Guided note) beside its pieces, which scroll inside a card of fixed height. A sprite is a row of its animations (the
 popup's states), playing, read from its `asset_info` only once the row comes near view; Backgrounds and Interface
 are tiles. A piece opens the art popup on it, an animation on that state (the open request's `state`).
 

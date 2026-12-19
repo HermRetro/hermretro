@@ -99,8 +99,8 @@ class PlanSession(unittest.TestCase):
     def options(self, *names):
         return [{"name": name, "image": self.picture(f"{name}.png", png(shade(name)))} for name in names]
 
-    def test_a_plan_first_game_starts_with_every_stage_and_no_project(self):
-        self.assertEqual(self.plan()["all"], list(plan_stages.STAGES))
+    def test_a_guided_game_starts_with_every_stage_and_no_project(self):
+        self.assertEqual(self.plan()["all"], list(plan_stages.GUIDED))
         self.assertEqual(self.plan()["approved"], [])
         self.assertIn("chromatic_plan_ask", self.turn(first=True))
         self.assertIn("approval of the brief", self.blocked("chromatic_project_create"))
@@ -211,10 +211,11 @@ class PlanSession(unittest.TestCase):
 
     def test_a_cover_the_library_would_refuse_is_not_reviewed(self):
         self.to_style()
-        for stage in ("style", "art", "title"):
+        for stage in ("style", "art", "level"):
             self.review(stage, options=self.options("A", "B", "C"))
             self.approve(stage, pick=0)
-        refused = self.review("cover", options=self.options("A", "B", "C"))
+        self.review("levels", options=[])
+        refused = self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("A", "B", "C"))
         self.assertEqual(refused["code"], "INVALID")
         self.assertIsNone(self.plan()["shown"])
 
@@ -230,12 +231,22 @@ class PlanSession(unittest.TestCase):
 
     def test_a_game_with_one_level_reviews_no_other_levels(self):
         self.to_style()
-        for stage in ("style", "art", "title", "cover", "level"):
+        for stage in ("style", "art", "level"):
             with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
                 self.review(stage, options=self.options("A", "B", "C"))
             self.approve(stage, pick=0)
-        self.assertTrue(self.review("levels", options=[])["ok"])
-        self.assertTrue(self.approve("levels")["ok"])
+        result = self.review("levels", options=[])
+        self.assertEqual(result["stage"], "presentation")
+        self.assertIn("Continue", result["nextStep"])
+        self.assertIsNone(self.plan()["shown"])
+        self.assertIn("Stage: presentation", self.turn())
+        self.assertIsNotNone(self.blocked("chromatic_build_report"))
+        with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
+            result = self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("D", "E", "F"))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.approve("presentation", pick={"title": 1})["code"], "NO_PICK")
+        self.assertTrue(self.approve("presentation", pick={"title": 1, "cover": 2})["ok"])
+        self.assertIn('"cover": "F"', self.turn())
         self.assertTrue(self.plan()["building"])
 
     def test_a_waiting_review_holds_every_way_of_changing_the_game(self):
@@ -296,7 +307,7 @@ class PlanSession(unittest.TestCase):
         bare = {key: value for key, value in BRIEF.items() if key != "controls"}
         self.assertEqual(self.review("brief", brief=bare)["code"], "INVALID")
 
-    def test_a_plan_first_chat_from_before_sessions_keeps_the_list_guidance(self):
+    def test_a_guided_chat_from_before_sessions_keeps_the_list_guidance(self):
         with self.registry.locked():
             data = self.registry.load()
             del data["pending"][CHAT]["stages"]
@@ -310,7 +321,7 @@ class PlanSession(unittest.TestCase):
         self.assertIsNotNone(self.blocked("chromatic_build_report"))
         self.assertTrue(self.approve("brief", rest=True)["ok"])
         self.assertTrue(self.plan()["building"])
-        self.assertIn("approved every review stage", self.turn())
+        self.assertIn("completed the reviews", self.turn())
         self.assertIsNone(self.blocked("chromatic_build_report"))
         self.assertTrue(self.call(stage_tools.plan_progress_handler, {"tasks": tasks})["ok"])
         self.assertEqual(self.plan()["tasks"], tasks)
@@ -335,8 +346,56 @@ class PlanSession(unittest.TestCase):
         self.approve("brief", rest=True)
         self.create_project()
         self.registry.present(str(self.root), unfinished={"why": "asked"})
-        self.assertIn("approved every review stage", self.turn())
+        self.assertIn("completed the reviews", self.turn())
         self.assertTrue(self.build({"action": "plan", "game": self.game})["plan"]["building"])
+        self.assertIsNone(self.blocked("chromatic_build_report"))
+
+    def test_guided_decisions(self):
+        self.assertTrue(self.ask("Palette?", choices=[[{"name": "Ice", "palette": ["#abcdef"]}]])["ok"])
+        self.assertEqual(self.plan()["choices"][0][0]["name"], "Ice")
+        self.turn()
+        self.review("brief", brief=BRIEF)
+        self.assertTrue(self.approve("brief", skip=["style", "levels"])["ok"])
+        self.create_project()
+        self.assertIn("Stage: art", self.turn())
+        self.assertEqual(self.review("art", music=[{"name": "A", "notes": "oops"}])["code"], "INVALID")
+        self.assertTrue(self.review("art", music=[{"name": "A", "notes": "C4:2 -:1"}])["ok"])
+        self.assertEqual(self.approve("art")["code"], "NO_PICK")
+        self.assertTrue(self.approve("art", audio={"music": "off"})["ok"])
+        self.assertIn('"music": "off"', self.turn())
+        self.review("level")
+        params = {"action": "revisit", "game": self.game, "stage": "brief", "review": self.plan()["review"]}
+        self.assertEqual(self.build(params)["code"], "STALE")
+        self.assertTrue(self.build({**params, "stored": CHAT})["ok"])
+        self.assertEqual(self.plan()["shown"], "brief")
+        self.assertFalse(self.plan()["delegated"])
+        self.assertFalse(self.plan()["audio"])
+        self.assertEqual(self.build({**params, "stored": CHAT})["code"], "STALE")
+
+    def test_questions_validate_choices_and_change_revision_even_when_the_count_matches(self):
+        self.assertEqual(self.ask("Which?", choices=[[{"name": "Sky", "palette": ["red"]}]])["code"], "INVALID")
+        self.assertTrue(self.ask("Which?")["ok"])
+        first = self.plan()["review"]
+        self.turn()
+        self.assertTrue(self.ask("When?")["ok"])
+        self.assertGreater(self.plan()["review"], first)
+
+    def test_delegation_retains_the_work_and_sound_decisions_for_delivery(self):
+        self.review("brief", brief=BRIEF)
+        self.assertEqual(self.approve("brief", delegate=True)["code"], "INVALID")
+        self.assertTrue(self.approve("brief", skip=["style", "level", "levels"])["ok"])
+        self.create_project()
+        self.turn()
+        self.review("art", effects=[{"name": "Hop", "notes": "C4:1  E4:2"}])
+        self.assertTrue(self.approve("art", audio={"effects": 0})["ok"])
+        context = self.turn()
+        self.assertIn("C4:1 E4:2", context)
+        self.assertIn("Stage: presentation", context)
+        self.assertIsNotNone(self.blocked("chromatic_build_report"))
+        with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
+            self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("D", "E", "F"))
+        self.assertTrue(self.approve("presentation", delegate=True)["ok"])
+        self.assertIn("style, level, levels, presentation", self.turn())
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
     def test_a_helper_conversation_never_plans(self):

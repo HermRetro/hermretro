@@ -4,7 +4,7 @@
 
 The Build page drives an ordinary Hermes session itself instead of sending prompts to the chat:
 this game's conversation, where the game also plays, with the trimmed New Game screen (idea box and the
-**Build it** and **Plan first** choices). There is no games rail (user picked mockup B to give the chat room beside
+**Build it** and **Guided** choices). There is no games rail (user picked mockup B to give the chat room beside
 Hermes's own sidebar): the title in the header is the game switcher. Its menu (user picked mockups
 A1 + A2 + E) lists New game, Edit a game, then "Editing now": New Game conversations still being set
 up and the games that have a conversation (plus the game just picked, until its first message makes
@@ -52,14 +52,14 @@ menu, Escape closes the right-click menu, then the library list, then the menu. 
   (`select_bound_game`) and the result's `notice` says so. A failed attempt is not repeated for the
   same worker; a failed status sync after a good select still records the selection.
 - **Per-turn context:** a `pre_llm_call` hook tells a game's conversation which game it is, and a New
-  Game conversation how to start (name, Plan it first, and in a GBDK project when Full Custom was selected at the start). The page
+  Game conversation how to start (name, Guided, and in a GBDK project when Full Custom was selected at the start). The page
   therefore sends the user's own words.
 
 ### Binding (`games.json`)
 
 `games[id].session = {storedId, profile, createdAt, aliases}` (aliases: live session ids after
 compression rotates them, noted on each compaction and engine tool call) and `pending[storedId] = {storedId, profile, name,
-plan, createdAt, aliases, stages?}` (`stages`: a Plan first conversation's planning session, which moves to its game; New Game conversations whose project does not exist yet; the newest `games.MAX_PENDING` are kept).
+plan, createdAt, aliases, stages?}` (`stages`: the Guided session, which moves to its game; New Game conversations whose project does not exist yet; the newest `games.MAX_PENDING` are kept).
 The first project a pending conversation creates is bound to it (`observe` → `claim_pending`);
 selecting an existing game does not claim it. Unknown top-level keys in `games.json` are kept, since
 every hermretro copy shares the file.
@@ -74,10 +74,9 @@ with `{action: "prepare"}` returns `{ok, waited}` or `INSTALLING` on timeout. A 
 on retry even if the installer has since exited. Resuming keeps the saved model and requires the same connection.
 
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
-`{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Plan first: the record gets a
-planning session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
-`{action: "approve", game | stored, stage, review, pick?, rest?}` → `{ok, stages}` (the contract's "Planning
-session"; `STALE`, `NO_PICK`, `NO_PLAN`); `{action: "bind", game, stored,
+`{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Guided: the record gets a
+Guided session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
+`{action: "approve" | "revisit", game?, stored, stage, review, pick?, rest?, skip?, delegate?, audio?}` → `{ok, stages}` (the contract's "Guided session"; `STALE`, `NO_PICK`, `NO_PLAN`); `{action: "bind", game, stored,
 replace?}` → `{ok, game, session}` (`replace` is the stored id of the conversation the page saw was
 removed, and the swap happens only while the game is still bound to exactly that one; omit it otherwise);
 `{action: "cancel", stored}` → `{ok, cancelled}`; `{action: "unbind", game, stored}` → `{ok, unbound}`
@@ -288,9 +287,7 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   and every `asset`, `asset_info` and `asset_restore` call sends it as `root`. A file put back (a build card's Undo)
   goes through `forgetAsset(path, answer.path)`: every picture of that file on screen loads it
   again, whichever spelling of its path it asked for.
-- **The art popup** (approved mockup `chromatic-studio-mockups/art-final`). A click on any picture, or on a
-  piece of the Plan mode Art card, opens one centred box over the page body below the header (the chat and the
-  plan panel). On the left, the game's pieces (the `assets` RPC) under Sprites, Backgrounds and Interface, after
+- **The art popup** (approved mockup `chromatic-studio-mockups/art-final`). The Guided Art card opens the viewer inline with comparison against the previous saved version. Other pictures open it over the page body. On the left, the game's pieces (the `assets` RPC) under Sprites, Backgrounds and Interface, after
   This turn when the turn's pictures include others (covers, playtest frames); the open sprite unfolds its states
   (an animation per direction becomes one state, with Right/Left/Up/Down beside the views), each with its first
   frame. A row or background choice holds its picture only while near view; a popup narrower than 640 px hides the list and the key hints and
@@ -312,8 +309,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   ends while the popup is open. Keys: ↑/↓ pieces, ←/→ frames (or pieces), Space, +/−, B, N, Esc (the hints show
   those that apply).
 - **The Art card** (approved mockups N1 + N2, `chromatic-studio-mockups/art-many`, `page/pages/build/plan/art-card.js`).
-  Plan mode's art review: a rail of All, Sprites, Backgrounds, Interface, New (changed since the user's last
-  message, by the `assets` list's `modifiedAt`) and Noted (a Plan note on it), each with its count, and beside it the
+  Guided mode's art review: a rail of All, Sprites, Backgrounds, Interface, New (changed since the user's last
+  message, by the `assets` list's `modifiedAt`) and Noted (a Guided note on it), each with its count, and beside it the
   pieces, scrolling inside a card of fixed height so dozens of pieces never stretch the transcript. A sprite is one
   row of its animations (the popup's states, each playing its first direction), its `asset_info` read only once the
   row comes near view; a sprite without any is one tile. Backgrounds and Interface are tiles, each holding its picture

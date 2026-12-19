@@ -177,7 +177,7 @@ Open **Build** and describe what the player does and how they win.
 ![Starting a game in HermRetro](.github/readme/build.png)
 
 - Choose **Build it** to approve a short list of features before Hermes creates your game.
-- Choose **Plan first** to answer a few questions and approve each part as Hermes makes it.
+- Choose **Guided** to answer a few questions and approve each part as Hermes makes it.
 
 Send your idea. When the game is ready, select **Play** to try it beside the chat. Tell Hermes what
 happened and what you want to change.

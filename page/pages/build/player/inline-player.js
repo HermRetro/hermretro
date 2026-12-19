@@ -134,7 +134,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const pin = mark && mark.frame === frameId && live ? mark : null
   const bridge = usePlayerBridge({ ctx, frameKey: frameId, frameRef, scopeRef: rootRef, visible: live && !pin })
   const annotate = useAnnotate(bridge)
-  const { aside } = useContext(PlanView)
+  const { aside, guided } = useContext(PlanView)
   const hasChecks = Boolean(report?.checks?.length || report?.untested?.length || report?.tested?.length)
   const [panelOpen, setPanelOpen] = useState(() => !aside && prefs.panel && hasChecks)
   const [keysOpen, setKeysOpen] = useState(true)
@@ -256,7 +256,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const controls = beside ? jsxs('div', { className: 'cs-ip-aside', children: [keys, aside] }) : keys
 
   const feedback = player.data?.url && jsx(PlaytestPanel, {
-    bridge, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
+    bridge, guided, build: build?.n, canUseBackend, ctx, enabled: requestsAllowed && ready, frameRef,
     game, note, onSend, open: panelOpen, ready, report, sessionKey, setOpen: setPanelOpen,
     onPin: capture => setMark({ ...capture, frame: frameId })
   }, sessionKey)

@@ -4,6 +4,7 @@ import base64
 from functools import lru_cache
 import hashlib
 import os
+import re
 import stat
 from pathlib import Path
 
@@ -17,6 +18,10 @@ _COUNTS = {"style": (3, 3), "title": (3, 3), "cover": (3, 3), "levels": (0, 12)}
 
 
 def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
+    if stage == "art":
+        return {"sounds": _sounds(args)}
+    if stage == "presentation":
+        return {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
     if stage == "brief":
         return plan_stages.brief_card(args.get("brief"))
     if stage in _COUNTS:
@@ -24,6 +29,55 @@ def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
     if stage == "level":
         return {"tuning": plan_stages.rows(args.get("tuning") or [], 8, {"name": 30, "value": 30}, "tuning")}
     return {}
+
+
+def choices(args):
+    raw = args.get("choices", [])
+    questions = args.get("questions")
+    if not isinstance(raw, list) or not isinstance(questions, list) or len(raw) > len(questions):
+        raise plan_stages.StageError("INVALID", "Supply choices in question order.")
+    result = []
+    for group in raw:
+        if not isinstance(group, list) or len(group) > 5:
+            raise plan_stages.StageError("INVALID", "Give up to five choices per question.")
+        options = plan_stages.rows(group, 5, {"name": 100}, "choices")
+        for item, option in zip(group, options, strict=True):
+            palette = item.get("palette", [])
+            if (
+                not isinstance(palette, list)
+                or len(palette) > 8
+                or not all(isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in palette)
+            ):
+                raise plan_stages.StageError("INVALID", "Supply up to eight #RRGGBB colours.")
+            option["palette"] = palette
+        result.append(options)
+    return result
+
+
+def _sounds(args):
+    groups = {}
+    for key in ("music", "effects"):
+        raw = args.get(key, [])
+        rows = plan_stages.rows(raw, 3, {"name": 40, "notes": 512}, key)
+        for source, row in zip(raw, rows, strict=True):
+            ticks = source.get("ticksPerRow", 8)
+            notes = row["notes"].split()
+            if (
+                type(ticks) is not int
+                or not 1 <= ticks <= 20
+                or not notes
+                or len(notes) > 64
+                or not all(re.fullmatch(r"(?:[A-G]#?[2-7]|-):(?:[1-9]|1[0-6])", note) for note in notes)
+                or sum(int(note.split(":")[1]) for note in notes) * ticks > 3600
+            ):
+                raise plan_stages.StageError(
+                    "INVALID", "Use up to 64 notes like C4:2 D#4:1 -:4 and at most 60 seconds."
+                )
+            row["notes"] = " ".join(notes)
+            row["ticksPerRow"] = ticks
+        if rows:
+            groups[key] = rows
+    return groups
 
 
 def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
@@ -122,13 +176,27 @@ def detail(bound) -> dict | None:
         return None
     plan = plan_stages.state(bound)
     cards = {stage: _shown_card(found) for stage, found in plan["cards"].items() if isinstance(found, dict)}
-    return {**shown, "sheet": plan["sheet"], "cards": cards, "picked": plan["picked"], "tasks": plan["tasks"]}
+    return {
+        **shown,
+        "sheet": plan["sheet"],
+        "audio": plan["audio"],
+        "choices": plan["choices"],
+        "delivered": plan_stages.delivered(bound, plan),
+        "cards": cards,
+        "picked": plan["picked"],
+        "tasks": plan["tasks"],
+    }
 
 
 def _shown_card(found: dict) -> dict:
-    if not isinstance(found.get("options"), list):
-        return found
-    return {**found, "options": [{**option, "image": _data_url(option.get("image"))} for option in found["options"]]}
+    return {
+        **found,
+        **{
+            key: [{**option, "image": _data_url(option.get("image"))} for option in found[key]]
+            for key in ("options", "title", "cover")
+            if isinstance(found.get(key), list)
+        },
+    }
 
 
 @lru_cache(maxsize=64)

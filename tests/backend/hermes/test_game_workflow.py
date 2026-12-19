@@ -166,7 +166,7 @@ class OneWorkflow(unittest.TestCase):
         self.assertIn("Create no project until they approve the brief", context)
         self.assertNotIn("approve the brief", self.context("pending", {"name": "Robin"}, first=False))
 
-    def test_a_checkpoint_does_not_clear_plan_first_guidance_but_a_presentation_does(self):
+    def test_a_checkpoint_does_not_clear_guided_guidance_but_a_presentation_does(self):
         game = {"projectRoot": "/g/robin", "initialPlan": True, "lastBuild": {"ok": True}, "lastWebExport": {"t": 1}}
         self.assertIn(workflow.PLAN_BOUND, self.context("game", game))
         self.assertNotIn(workflow.EDIT_GAME, self.context("game", game))
@@ -175,7 +175,7 @@ class OneWorkflow(unittest.TestCase):
         self.assertIn(workflow.EDIT_GAME, after)
         self.assertNotIn("brief", after)
 
-    def test_an_old_binding_recovers_plan_first_from_its_brief_until_presentation(self):
+    def test_an_old_binding_recovers_guided_from_its_brief_until_presentation(self):
         with tempfile.TemporaryDirectory() as directory:
             brief = Path(directory, "docs", "game", "GAME-BRIEF.md")
             brief.parent.mkdir(parents=True)

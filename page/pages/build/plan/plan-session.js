@@ -1,5 +1,9 @@
 import { host, jsx, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { buildRpc } from '#pages/build/chat/binding.js'
+import { injectBuildDraft } from '#pages/build/chat/store.js'
+import { GuidedBuild } from './guided-build.jsx'
+import { GuidedReview } from './guided-review.jsx'
+import { GuidedQuestions } from './guided-questions.jsx'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
 import { LevelCard, PlanTail, ReviewBar, StageCard } from './plan-cards.js'
@@ -22,7 +26,9 @@ function usePlan(target, busy, steps) {
   const active = useRef(null)
   useLayoutEffect(() => {
     active.current = selection
-    return () => { active.current = null }
+    return () => {
+      active.current = null
+    }
   }, [selection])
   const lastSig = useRef('')
   const prev = useRef({ key: null, busy: false })
@@ -68,84 +74,149 @@ function usePlan(target, busy, steps) {
   return [plan?.key === key && plan.all ? plan : null, load]
 }
 
-export function usePlanSession({ ctx, game, pending, chat, send, onPlay, playing, onLibraryChanged, hardwareOn }) {
-  const target = game ? (game.stages ? { game: game.id } : null) : pending?.stages ? { stored: pending.storedId } : null
+export function usePlanSession({
+  builds = [],
+  onShowGames,
+  stop,
+  ctx,
+  game,
+  pending,
+  chat,
+  send,
+  onPlay,
+  playing,
+  onLibraryChanged,
+  hardwareOn
+}) {
+  const target = game
+    ? game.stages
+      ? { game: game.id, ...(game.stages.guided ? { stored: game.session?.storedId } : {}) }
+      : null
+    : pending?.stages
+      ? { stored: pending.storedId }
+      : null
   const busy = Boolean(chat?.busy)
   const [found, load] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0)
   const [work, setWork] = useState(false)
   const [pick, setPick] = useState(null)
   const [notes, setNotes] = useState({})
+  const [decisions, setDecisions] = useState(false)
+  const [sheet, setSheet] = useState(false)
+  const sending = useRef(new Set())
   const shown = found?.shown ?? null
+  const revision = JSON.stringify([found?.key, found?.review, shown])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setPick(null)
     setNotes({})
-  }, [shown])
+    setDecisions(false)
+    setSheet(false)
+  }, [revision])
 
   useEffect(() => {
-    if (target && !busy) {
-      onLibraryChanged()
-    }
+    if (target && !busy) onLibraryChanged()
   }, [busy])
 
   const plan = found
-  const options = plan && PICKED_STAGES.includes(shown) ? (plan.cards[shown]?.options ?? []) : []
-  const reviewing = Boolean(plan && shown) && !busy
-  const noted = Object.keys(notes).length
+  if (!plan) return null
+  const { guided } = plan
+  const reviewing = Boolean(shown) && !busy && (shown === 'brief' || Boolean(game))
   const noting = reviewing && shown === 'art'
-  const tuning = reviewing && shown === 'level' ? (plan.cards.level?.tuning ?? []) : null
-  const aside = useMemo(() => (tuning?.length ? jsx(LevelCard, { tuning }) : null), [tuning])
-  const since = plan && reviewing && !plan.building ? lastSaid(chat?.items) : null
-  const tailNode = useMemo(() => {
-    if (!plan) {
-      return null
+  const stored = game?.session?.storedId ?? pending?.storedId
+  const mutate = async (action, values) => {
+    if (sending.current.has(revision)) return
+    sending.current.add(revision)
+    try {
+      const reply = await buildRpc({ action, ...target, ...(guided ? { stored } : {}), stage: shown, review: plan.review, ...values })
+      if (!reply?.ok) throw new Error(reply?.error ?? 'Review unavailable.')
+      if (action === 'approve') {
+        let text = approvalMessage(plan, values.pick, values.rest)
+        if (values.delegate) text = 'Decide the ' + STAGE_NAMES[shown].toLowerCase() + ' for me and continue.'
+        if (shown === 'presentation' && !values.delegate) {
+          const card = plan.cards.presentation
+          text = 'Approved: presentation (' + card.title[values.pick.title].name + ', ' + card.cover[values.pick.cover].name + ').'
+        }
+        if ((await send(text)) === false) host.notify({ kind: 'error', message: 'Decision saved. Send a message to continue.' })
+      }
+    } catch (error) {
+      host.notify({ kind: 'error', message: error.message })
+    } finally {
+      await load()
+      sending.current.delete(revision)
     }
-    let tail = null
-    if (plan.building) {
-      tail = jsx(BuildProgress, { busy, chat, ctx, game, hardwareOn, onPlay, plan })
-    } else if (reviewing && !(playing && tuning?.length)) {
-      tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
-    }
-    return tail ? jsx(PlanTail, { children: tail }, plan.building ? 'build' : shown) : null
-  }, [plan, busy, plan?.building ? chat : null, ctx, game, hardwareOn, onPlay, reviewing, playing, tuning, notes, pick, since, shown])
-  const view = useMemo(() => ({ aside, tail: tailNode }), [aside, tailNode])
-
-  if (!plan) {
-    return null
   }
-
-  const approve = async rest => {
-    const answer = await buildRpc({ action: 'approve', ...target, pick, rest, review: plan.review, stage: shown }).catch(() => null)
-
-    if (!answer?.ok) {
-      host.notify({ kind: 'error', message: answer?.error ?? 'Could not approve it.' })
-    } else {
-      void send(approvalMessage(plan, pick, rest))
-    }
-
-    void load()
+  const options = PICKED_STAGES.includes(shown) ? (plan.cards[shown]?.options ?? []) : []
+  const tuning = reviewing && shown === 'level' ? plan.cards.level?.tuning : null
+  const aside = tuning?.length
+    ? jsx(LevelCard, { tuning, onEdit: guided ? row => injectBuildDraft(stored, 'Change ' + row.name + ' from ' + row.value + ' to ') : null })
+    : null
+  const since = reviewing ? lastSaid(chat?.items) : null
+  const asking = !busy && plan.questions.length > 0
+  let tail = null
+  if (plan.building) {
+    tail = jsx(guided ? GuidedBuild : BuildProgress, {
+      builds,
+      stop,
+      onShowGames,
+      busy,
+      chat,
+      ctx,
+      game,
+      hardwareOn,
+      onPlay,
+      plan,
+      send,
+      stored,
+      work,
+      onWork: () => setWork(!work)
+    })
+  } else if (guided && asking) {
+    tail = jsx(GuidedQuestions, { plan, send })
+  } else if (guided && reviewing) {
+    tail = jsx(GuidedReview, {
+      plan,
+      game,
+      chat,
+      notes,
+      setNotes,
+      since,
+      playing,
+      onPlay,
+      send,
+      decisions,
+      closeDecisions: () => setDecisions(false),
+      onApprove: values => void mutate('approve', values),
+      onRevisit: stage => void mutate('revisit', { stage })
+    })
+  } else if (reviewing && !(playing && aside)) {
+    tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
   }
-
+  const noted = Object.keys(notes).length
   return {
-    ask: plan.questions.length && !busy ? jsx(QuestionForm, { onSend: text => void send(text), questions: plan.questions }, plan.questions.join('\n')) : null,
+    ask: !guided && asking ? jsx(QuestionForm, { onSend: send, questions: plan.questions }, revision) : null,
     notes: noting ? notes : null,
     onNotes: noting ? setNotes : null,
     placeholder: reviewing ? 'Or say what to change…' : null,
-    review: reviewing
-      ? jsx(ReviewBar, {
-          notes: noted,
-          onApprove: rest => void approve(rest),
-          onNotes: () => {
-            void send(notesMessage(notes))
-            setNotes({})
-          },
-          plan,
-          ready: !options.length || pick != null
-        })
-      : null,
-    sheet: jsx(PlanSheet, { plan }),
-    track: jsx(PlanTrack, { onWork: () => setWork(!work), plan, work }),
+    review:
+      !guided && reviewing
+        ? jsx(ReviewBar, {
+            notes: noted,
+            onApprove: rest => void mutate('approve', { pick, rest }),
+            onNotes: () => void send(notesMessage(notes)),
+            plan,
+            ready: !options.length || pick != null
+          })
+        : null,
+    sheet: jsx(PlanSheet, { plan, open: sheet }),
+    track: jsx(PlanTrack, {
+      onWork: () => setWork(!work),
+      work,
+      plan,
+      decisions,
+      onSheet: () => setSheet(!sheet),
+      onDecisions: guided && reviewing && plan.approved.length ? () => setDecisions(!decisions) : null
+    }),
     quiet: !work,
-    view
+    view: { aside, guided: guided && reviewing && shown === 'level', tail: tail ? jsx(PlanTail, { children: tail }, revision) : null }
   }
 }

@@ -64,7 +64,8 @@ async function loadAsset(entry) {
   try {
     // Replies and reports ask for the version of an image at a particular time.
     const at = typeof version === 'string' && version.startsWith('reply:') ? Number(version.slice(6)) || null : null
-    const answer = await callStudioOnly(RPC_ASSET, { path, root, ...(at ? { at } : {}) }, 20_000)
+    const saved = typeof version === 'string' && version.startsWith('kept:') ? version.slice(5) : null
+    const answer = await callStudioOnly(RPC_ASSET, { path, root, ...(saved ? { version: saved } : at ? { at } : {}) }, 20_000)
 
     result = answer?.ok && typeof answer.dataUrl === 'string'
       ? { state: 'ok', asset: answer }

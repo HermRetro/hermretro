@@ -65,7 +65,7 @@ await runScenarios([
         assert.ok(page.querySelector('.cs-b-comp textarea[aria-label="Your game idea"]'), 'the Build page composer')
         assert.ok(!page.querySelector('input'), 'no name field')
         const opts = [...page.querySelectorAll('[role="radiogroup"] [role="radio"]')]
-        assert.deepEqual(opts.map(o => o.querySelector('b').textContent), ['Build it', 'Plan first'])
+        assert.deepEqual(opts.map(o => o.querySelector('b').textContent), ['Build it', 'Guided'])
         assert.deepEqual(opts.map(o => o.getAttribute('aria-checked')), ['true', 'false'], 'Build it is the default')
         assert.match(opts[0].textContent, /Approve a short list before the project is created/)
         assert.match(opts[1].textContent, /Answer a few questions, then approve each part as it is made/)
@@ -81,10 +81,10 @@ await runScenarios([
       await typeInto(build14.node.querySelector('textarea[aria-label="Your game idea"]'), 'a lighthouse keeper in a storm')
       build14.node.querySelector('[role="radio"][data-mode="plan"]').click()
       await settle()
-      check('choosing Plan first checks it, and the send button says it starts planning', () => {
+      check('choosing Guided checks it, and the send button says it starts planning', () => {
         assert.equal(build14.node.querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
         assert.equal(build14.node.querySelector('[data-mode="build"]').getAttribute('aria-checked'), 'false')
-        assert.equal(build14.node.querySelector('.cs-b-new .cs-b-send').getAttribute('aria-label'), 'Start planning')
+        assert.equal(build14.node.querySelector('.cs-b-new .cs-b-send').getAttribute('aria-label'), 'Start Guided mode')
       })
       build14.node.querySelector('[role="radio"][data-mode="build"]').click()
       await settle()

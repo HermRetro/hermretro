@@ -1,4 +1,5 @@
 import { Codicon, jsx, jsxs, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
+import { CompareVersions } from './compare-versions.jsx'
 import { useAsset } from '#pages/build/assets/cache.js'
 import { canSendAssetChange } from '#pages/build/assets/changes.js'
 import { useImage } from '#pages/build/assets/images.js'
@@ -26,7 +27,7 @@ function Segment({ className = '', labels, value, onPick }) {
   })
 }
 
-export function AssetPopup({ assets, index, state: openState = null, opener, chat, game, notes, onNotes, onSend, onClose }) {
+export function AssetPopup({ inline = false, assets, index, state: openState = null, opener, chat, game, notes, onNotes, onSend, onClose }) {
   const project = useProjectAssets(game?.id, game?.sourceDigest)
   const lastChange = chat?.lastAssetChange
   const [changed, setChanged] = useState(() => ({ last: lastChange, paths: new Set() }))
@@ -81,6 +82,9 @@ export function AssetPopup({ assets, index, state: openState = null, opener, cha
   const working = chat?.assetChange?.path === path
   const planning = Boolean(onNotes)
   const current = isCurrent(loaded, info)
+  const [comparing, compare] = useState(null)
+  const previous = inline && current ? info.versions[info.versions.findIndex(entry => entry.current) - 1] : null
+  const comparingNow = previous && comparing === path
   const canWrite = current && (planning || Boolean(onSend && canSendAssetChange(chat)))
   const name = piece?.name ?? loaded?.name ?? baseName(path)
   const spriteName = sprite?.name || name
@@ -154,7 +158,7 @@ export function AssetPopup({ assets, index, state: openState = null, opener, cha
     play: animating ? () => setPlaying(value => !value) : null,
     side: sideFrames ? stepFrame : moving ? stepPiece : null,
     zoom: zoomable ? delta => setZoom(delta > 0 ? zoomIn(scale) : zoomOut(scale)) : null
-  }, inputRef)
+  }, inputRef, inline ? dialog : null)
 
   let stage
 
@@ -191,19 +195,20 @@ export function AssetPopup({ assets, index, state: openState = null, opener, cha
 
     onNotes(text ? { ...rest, [path]: { name, text } } : rest)
 
+    if (inline) onClose()
     return false
   }
 
   return jsx('div', {
-    className: 'cs-b-dim',
-    onClick: onClose,
+    className: inline ? 'cs-gd-viewer' : 'cs-b-dim',
+    onClick: inline ? undefined : onClose,
     children: jsxs('div', {
       'aria-label': title,
-      'aria-modal': 'true',
+      'aria-modal': inline ? undefined : 'true',
       className: 'cs-v',
       onClick: event => event.stopPropagation(),
       ref: dialog,
-      role: 'dialog',
+      role: inline ? 'region' : 'dialog',
       tabIndex: -1,
       children: [
         jsxs('div', {
@@ -212,6 +217,7 @@ export function AssetPopup({ assets, index, state: openState = null, opener, cha
             jsx('span', { className: 'cs-v-crumb', children: kind === 'sprite' ? `Sprites / ${spriteName}` : (sectionName(kind) ?? KIND_NAMES[kind] ?? 'Image') }),
             jsx('h2', { className: 'cs-v-name', title: path, children: title }),
             jsx('span', { className: 'cs-grow' }),
+            previous ? jsx('button', { type: 'button', className: 'cs-v-b', onClick: () => compare(comparingNow ? null : path), children: comparingNow ? 'Back' : 'Compare' }) : null,
             jsx('button', { 'aria-label': 'Close', className: 'cs-b-x', onClick: onClose, type: 'button', children: jsx(Codicon, { name: 'close', size: 16 }) })
           ]
         }),
@@ -234,7 +240,7 @@ export function AssetPopup({ assets, index, state: openState = null, opener, cha
                       children: [views.length > 1 ? jsx(Segment, { labels: views, onPick: position => showView(views[position]), value: views.indexOf(shownView) }) : null, statePicker, jsx('span', { className: 'cs-grow' }), options]
                     })
                   : null,
-                jsx(StageViewport, {
+                comparingNow ? jsx(CompareVersions, { path, previous, current: loaded, onClose }, `compare:${path}`) : jsx(StageViewport, {
                   dark: shownView === ON_BACKGROUND,
                   frameTag: sideFrames ? `Frame ${shownFrame + 1} / ${frames.length}` : null,
                   onStep: moving ? stepPiece : null,
