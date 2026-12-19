@@ -9,7 +9,8 @@ const { MAX_EMULATOR_OUTCOME_REASON_LENGTH } = await import("../../../engine/src
 
 /** The replay tool, its replay ending in the scene `scene` in `debugMode` with the selected game of `format`, and the
  * recording stops it asked for. */
-function replayTool(scene, { debugMode = "source", format = "gbstudio" } = {}) {
+function replayTool(scene, { debugMode = "source", format = "gbstudio", others = [] } = {}) {
+  const current = { id: "current", name: scene, symbol: "scene_1" };
   const handlers = new Map();
   const stops = [];
   const emulator = {
@@ -23,7 +24,11 @@ function replayTool(scene, { debugMode = "source", format = "gbstudio" } = {}) {
       recording: { recordingPath: "/recording", sessionId: "session", branchId: "replay" },
       samples: [],
     }),
-    inspectSource: async () => ({ scene: { name: scene, symbol: "scene_1" }, variables: [] }),
+    inspectReplay: async () => ({
+      scene: current,
+      variables: [],
+      scenes: [current, { id: "title", name: "Title", symbol: "scene_title" }, ...others],
+    }),
     service: {
       recordingStop: async (options) => {
         stops.push(options);
@@ -65,5 +70,34 @@ test("a scene or variables unread in ROM debug mode name the rebuild for a GB St
     const result = await replay({ romPath: "game.gb", expect: { variables: { steps: 30 } }, includeImages: false });
     assert.equal(result.structuredContent.verdict.outcome, "needs-review", format);
     assert.match(result.structuredContent.verdict.unreadable, unreadable, format);
+  }
+});
+
+test("a replay expecting a symbol fails in another scene named after that symbol", async () => {
+  const { replay, stops } = replayTool("scene_title");
+  const result = await replay({
+    romPath: "game.gb", expect: { scene: "scene_title", frames: "ignore" }, finishRecording: true, includeImages: false,
+  });
+  assert.equal(result.structuredContent.verdict.outcome, "failed");
+  assert.equal(result.structuredContent.verdict.observed.scene, "scene_title");
+  assert.equal(stops[0].outcome, "failed");
+  assert.match(stops[0].reason, /scene_1/);
+});
+
+test("replays accept a unique name or a symbol even when a different scene has that name", async () => {
+  const { replay } = replayTool("Gate", { others: [{ id: "other", name: "scene_1", symbol: "scene_other" }] });
+  for (const scene of ["Gate", "scene_1"]) {
+    const result = await replay({ romPath: "game.gb", expect: { scene }, includeImages: false });
+    assert.equal(result.structuredContent.verdict.outcome, "passed");
+  }
+});
+
+test("an ambiguous or unknown replay selector needs review and still finishes the recording", async () => {
+  for (const scene of ["Title", "Unknown"]) {
+    const { replay, stops } = replayTool("Title");
+    const result = await replay({ romPath: "game.gb", expect: { scene }, finishRecording: true, includeImages: false });
+    assert.equal(result.structuredContent.verdict.outcome, "needs-review");
+    assert.equal(stops[0].outcome, "needs-review");
+    assert.match(stops[0].reason, scene === "Title" ? /Several scenes/ : /No scene/);
   }
 });

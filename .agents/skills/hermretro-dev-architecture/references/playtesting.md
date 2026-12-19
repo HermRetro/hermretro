@@ -70,9 +70,11 @@ last, each with one `emulator_replay` `{ romPath, recordingPath, sessionId, bran
 expect, recording: false }` (`onDivergence: "stop"` for frames alone, `continue` when a scene or variables decide). The engine refuses a replay whose folder holds another attempt
 than `sessionId` (an older build's recording of that attempt is fine), and judges `expect` in the same queued emulator
 operation (`verdict { outcome: passed|failed|needs-review, problems[], observed?, unreadable? }`: failed when `frames:
-match` and a frame differs, fewer actions than asked were played, or the scene, by name or symbol, or a variable,
+match` and a frame differs, fewer actions than asked were played, or the scene ID or a variable,
 signed or unsigned, is another; needs-review when they could not be read, as in ROM debug mode, where `unreadable` says to rebuild, or for a C game
-says it has none). A check is `passed`,
+says it has none). As in live routes, a scene selector resolves against the replayed build by symbol first,
+then by unique name. Missing or ambiguous selectors need review unless another condition already failed.
+A check is `passed`,
 or `sampled` when `frames: match` and the replay's `coverage` is not `every-frame` (only the frames the recording kept
 were compared); `failed`; or `error` for needs-review, a replay the engine refused, or the engine replaying another
 session. F1's replay is recorded in `artifacts/playtest-runs/<id>-<time>/` with `maxBytes` twice what its source used
