@@ -52,7 +52,7 @@ test('toggleRow is On or Off and sets the other', () => {
 test('actionRow runs its action, and without one shows no ▶', () => {
   const run = () => {}
 
-  assert.deepEqual(actionRow({ id: 'skins', label: 'Your skins', value: 'Open folder', run }), { id: 'skins', label: 'Your skins', value: 'Open folder', gap: false, tone: undefined, note: undefined, open: run })
+  assert.deepEqual(actionRow({ id: 'skins', label: 'Your skins', value: 'Open folder', run }), { id: 'skins', label: 'Your skins', value: 'Open folder', gap: false, tone: undefined, note: undefined, heading: undefined, preview: undefined, open: run })
   assert.equal(actionRow({ id: 'skins', label: 'Your skins' }).open, null)
   assert.equal(actionRow({ id: 'skins', label: 'Your skins' }).value, '')
 })
@@ -61,7 +61,7 @@ test('screenRow carries its screen, infoRow only its value, and every kind takes
   const screen = { title: 'Model', useRows: () => ({ rows: [] }) }
 
   assert.equal(screenRow({ id: 'model', label: 'Model', screen }).screen, screen)
-  assert.deepEqual(infoRow({ id: 'version', label: 'Version', value: '1.0' }), { id: 'version', label: 'Version', value: '1.0', gap: false, tone: undefined, note: undefined })
+  assert.deepEqual(infoRow({ id: 'version', label: 'Version', value: '1.0' }), { id: 'version', label: 'Version', value: '1.0', gap: false, tone: undefined, note: undefined, heading: undefined, preview: undefined })
   for (const make of [choiceRow, toggleRow, actionRow, screenRow, infoRow, itemRow]) {
     const row = make({ id: 'x', label: 'X', choices: SIZES, current: 1, choose: () => {}, set: () => {}, gap: true, tone: 'warn', note: 'Why' })
 
@@ -213,18 +213,22 @@ test('Tab wraps through the provider selects even when the picker handles its ow
   const { node, unmount } = await mount(jsx(OptionsMenu, { ctx: {}, studio: {}, onClose: () => {}, tabs: [tab] }))
   await act(async () => node.querySelector('.cs-opt-row').click())
   const select = node.querySelector('select')
-  const back = node.querySelector('button')
+  const back = node.querySelector('.cs-opt-subhead button')
+  const last = node.querySelector('section section button')
   const tabKey = async shiftKey => {
     const event = new dom.window.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
     await act(async () => { document.activeElement.dispatchEvent(event) })
     assert.ok(event.defaultPrevented)
   }
 
-  select.focus()
+  back.focus()
   await tabKey(true)
-  assert.ok(document.activeElement === back)
+  assert.ok(document.activeElement === last)
   await tabKey(false)
-  assert.ok(document.activeElement === select)
+  assert.ok(document.activeElement === back)
+  await act(async () => back.click())
+  assert.ok(!select.isConnected)
+  assert.equal(node.querySelector('h2').textContent, 'Settings')
   await unmount()
 })
 

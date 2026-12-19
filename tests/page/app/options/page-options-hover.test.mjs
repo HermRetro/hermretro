@@ -146,7 +146,7 @@ test('nothing is highlighted when the menu opens, nor on a screen a click opens'
   assert.deepEqual(lit(node), [])
   await hover(node.querySelectorAll('.cs-opt-row')[1])
   await act(async () => node.querySelectorAll('.cs-opt-row')[1].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, detail: 1 })))
-  assert.deepEqual([node.querySelector('h2').textContent, lit(node)], ['Options › Inner', []])
+  assert.deepEqual([node.querySelector('h2').textContent, lit(node)], ['Inner', []])
   await unmount()
 })
 

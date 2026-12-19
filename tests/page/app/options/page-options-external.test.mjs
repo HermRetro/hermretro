@@ -23,13 +23,13 @@ await runScenarios([{
     }
     await render()
     await act(async () => { doc.querySelector('.cs-opt-gear').click() })
-    const external = async () => {
-      await click('External', doc.querySelector('.cs-opt-tabs'))
+    const chromatic = async () => {
+      await click('Chromatic', doc.querySelector('.cs-opt-tabs'))
       await settle(40)
     }
     check('opening settings does not check the recorder', () => assert.deepEqual(calls, []))
-    await external()
-    check('installation is discoverable only on External', () => assert.deepEqual(rows(), ['HermRetro Recorder: Install']))
+    await chromatic()
+    check('installation is offered under Chromatic', () => assert.equal(rows().at(-1), 'HermRetro Recorder: Install'))
     await enter('HermRetro Recorder')
     check('the platform matches Recorder releases', () => assert.ok(rows().includes('Platform: macOS (Apple Silicon)')))
     await enter('Install')

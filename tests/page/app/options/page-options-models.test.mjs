@@ -23,8 +23,8 @@ await runScenarios([
         return catalog
       }
       await render()
-      const { doc, box, studioTab, open, rows, row, tone, press } = studioMenu({ act, dom, click, settle })
-      await studioTab()
+      const { doc, box, open, rows, row, tone, press } = studioMenu({ act, dom, click, settle })
+      await act(async () => doc.querySelector('.cs-opt-gear').click())
       await open('Model providers')
       check('the menu lists connected accounts independently of their model lists', () => {
         assert.deepEqual(rows(), ['First provider: Connected', 'connected: Connected', 'Manage in Hermes:', 'Refresh models:'])
@@ -161,7 +161,7 @@ await runScenarios([
       await render()
 
       await clickOn(doc.querySelector('.cs-opt-gear'))
-      check('a saved Off shows for a model that can turn reasoning off', () => assert.ok(rows().includes('Effort: Off')))
+      check('a saved Off shows for a model that can turn reasoning off', () => assert.ok(rows().includes('Reasoning effort: Off')))
 
       await press('ArrowDown')
       await press('ArrowDown')
@@ -170,8 +170,8 @@ await runScenarios([
       await press('ArrowUp')
       await press('Enter')
       check('a model that cannot turn reasoning off drops the carried Off', () => {
-        assert.ok(rows().includes('Model: Claude Opus 5.5'))
-        assert.ok(rows().includes('Effort: Default'))
+        assert.ok(rows().includes('New chat model: Claude Opus 5.5'))
+        assert.ok(rows().includes('Reasoning effort: Default'))
         assert.ok(!('effort' in scenario.storage.buildModel))
       })
       await press('ArrowDown')
@@ -180,15 +180,15 @@ await runScenarios([
         await press('ArrowRight')
         seen.push(rows()[2])
       }
-      check('its Effort never offers Off', () => assert.ok(!seen.includes('Effort: Off'), seen.join(', ')))
+      check('its Effort never offers Off', () => assert.ok(!seen.includes('Reasoning effort: Off'), seen.join(', ')))
 
       await press('ArrowUp')
       await press('Enter')
       await press('ArrowDown')
       await press('Enter')
       check('a model with a fixed effort drops the chosen effort too', () => {
-        assert.ok(rows().includes('Model: Claude Haiku 5.5'))
-        assert.ok(rows().includes('Effort: Default'))
+        assert.ok(rows().includes('New chat model: Claude Haiku 5.5'))
+        assert.ok(!label('Reasoning effort'))
         assert.ok(!('effort' in scenario.storage.buildModel))
       })
 
@@ -214,17 +214,17 @@ await runScenarios([
       })
       await press('Escape')
 
-      await clickOn(label('Model'))
-      check('a click anywhere on the Model row opens its screen', () => assert.equal(title(), 'Options › Model'))
+      await clickOn(label('New chat model'))
+      check('a click anywhere on the Model row opens its screen', () => assert.equal(title(), 'Model'))
       await press('Escape')
 
-      const tab = [...doc.querySelectorAll('.cs-opt-tabs button')].find(button => button.textContent === 'Game')
+      const tab = [...doc.querySelectorAll('.cs-opt-tabs button')].find(button => button.textContent === 'Build')
       tab.focus()
       await clickOn(tab)
       await press('ArrowDown')
       await press('ArrowDown')
       await press('Enter')
-      check('after a click on a tab, the arrows bring the focus back so Enter opens the row', () => assert.equal(title(), 'Options › Model'))
+      check('after a click on a tab, the arrows bring the focus back so Enter opens the row', () => assert.equal(title(), 'Model'))
       await press('Escape')
       await press('Escape')
 
@@ -277,15 +277,13 @@ await runScenarios([
       await press('ArrowDown')
       await press('ArrowRight')
       check('the Effort row waits for the models too, and saves nothing meanwhile', () => {
-        const row = [...doc.querySelectorAll('.cs-opt-row')].find(item => item.querySelector('b').textContent === 'Effort')
-        assert.equal(row.querySelector('span').textContent, '')
-        assert.equal(row.querySelectorAll('button').length, 0)
+        assert.ok(!labels().includes('Reasoning effort'))
         assert.deepEqual(scenario.storage.buildModel, { model: 'gpt-5-mini', provider: 'openai-codex' })
       })
       await press('ArrowUp')
       await press('Enter')
       check('the Model screen opens empty while the models load, and the arrows leave its cursor alone', () => {
-        assert.equal(doc.querySelector('.cs-opt h2').textContent, 'Options › Model')
+        assert.equal(doc.querySelector('.cs-opt h2').textContent, 'Model')
         assert.deepEqual(labels(), [])
         assert.deepEqual([...doc.querySelectorAll('.cs-opt-foot span')].map(hint => hint.textContent), ['EscBack'], 'nowhere to move, nothing to choose')
       })
@@ -305,6 +303,18 @@ await runScenarios([
       await press('ArrowDown')
       await answer([ANTHROPIC, CODEX])
       check('once the cursor was moved, models that arrive later leave it where it is', () => assert.equal(current(), 'Claude Haiku 5.5'))
+
+      await answer([])
+      check('an empty model list offers the provider screen', () => assert.deepEqual(labels(), ['Model providers']))
+      await press('Escape')
+      await press('ArrowDown')
+      await press('ArrowDown')
+      assert.equal(current(), 'Refresh playable copy')
+      await answer([ANTHROPIC, CODEX])
+      check('a newly available effort row keeps the cursor on its setting', () => {
+        assert.ok(labels().includes('Reasoning effort'))
+        assert.equal(current(), 'Refresh playable copy')
+      })
     }
   }
 ])

@@ -1,6 +1,6 @@
 # The settings menu
 
-The header's Settings button opens OPTIONS over the current page. The page stays visible and inert, with its
+The header's Settings button opens the menu over the current page. The page stays visible and inert, with its
 nav button still selected. The menu scrolls independently. Tab stays inside, and a click on the backdrop or
 Settings closes it. Tabs along the top, rows under them, ↑↓ rows, ←→
 values (or tabs, from the tab bar above the first row), ↵ opens, Esc goes back. A tab or a screen only says which
@@ -16,10 +16,10 @@ page/app/options/
                       options.css.js (with the rules of OptionsDialog, which is #shared/ui/options-dialog.js)
   rows.js             every row kind
   hermes-setting.js   useHermesSetting: a toggle row for one of hermretro's plugin settings in Hermes
-  tabs.js             the tab list plus Player, Look, Chromatic and Labs tabs
-  external.jsx        External tab and optional Recorder installation, verification and removal
-  game.js             GAME_TAB and MODEL_SCREEN
-  studio.js           STUDIO_TAB and its Providers, Images and Reset screens
+  tabs.js             the tab list plus Player, Chromatic and Labs tabs
+  recorder.jsx        Chromatic’s optional Recorder installation, verification and removal
+  build.js            BUILD_TAB, MODEL_SCREEN and PROVIDERS_SCREEN
+  studio.js           STUDIO_TAB and its Images, Tools & reset and Reset screens
 ```
 
 A tab is `{ id, label, useRows }`, a screen `{ title, useRows }`. `useRows({ ctx,
@@ -30,7 +30,7 @@ studio, back })` is a hook and returns `{ rows, start?, beside?, below?, dialog?
 | `rows` | the rows, top to bottom; a falsy entry is dropped, so write `cond && screenRow(...)` |
 | `start` | the row the cursor starts on (a screen; default the first); it places the cursor until the first move, or until a row is run or opened |
 | `beside` | an element shown to the right of the rows (Player's device art) |
-| `below` | an element shown under them (Look's background preview) |
+| `below` | an element shown under them (Hermes image settings) |
 | `dialog` | an element shown over the box: a confirm or a form; the keys pressed inside it never reach the menu, so it handles its own Esc; the tabs, rows and foot behind it are inert; `OptionsDialog({ title, onCancel, onSubmit?, actions, children })` from `#shared/ui/options-dialog.js` draws one, keeps Tab and Shift+Tab inside it, and its Esc cancels |
 
 The foot's hints come from the rows: ↑↓ Move when there is somewhere to move (two places among the rows and a tab's
@@ -45,14 +45,17 @@ A touch leaving a row keeps it. A button the mouse focused gives its focus back 
 leaves its row, whatever key was pressed since; a button the keys focused keeps it.
 A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a key shown.
 
-The tabs: Game (the defaults for new games: Start with, the Model screen listing every signed-in model, effort,
-Fast, Playable copy), Player (the inline player's choices beside the skin's device art around the newest game's
-picture), Look (the background, previewed below), Chromatic (the hardware switch, the verified Device software download
-and the Firmware & activation link), External (Recorder), Studio (the version, connected providers and Hermes image settings, the game tools' check and repair, the studio profile's repair when it needs one, Remove downloaded tools, and the Reset screen over `studio.reset`, the studio page's own `#app/reset/use-reset.js`, with a typed confirmation; the page draws the reset's progress and result, so they stay up when the menu closes) and Labs (the Discover and Benchmark switches and Custom games, which the backend alone reads when a New Game starts or another studio chat has its first turn).
+The five tabs are:
+
+- **Build** groups First step, New chat model, Reasoning effort and Fast mode when supported, Model providers, and Refresh playable copy after each successful build.
+- **Player** shows Screen scale for Screen only, Device skin and Open skins folder for Chromatic, and the Playtest panel preference for both. The newest game with a picture supplies the preview.
+- **Chromatic** has Allow hardware tools, the verified Device software download, the Firmware & activation guide and HermRetro Recorder.
+- **Studio** has the background and its preview, Allow image generation, Hermes image settings when enabled, Studio version and Tools & reset. That screen holds checks, repairs, Remove downloaded tools and Factory reset. Reset uses the studio page's `#app/reset/use-reset.js` with typed confirmation. Its progress and result stay up when the menu closes.
+- **Labs** has Game engine for new games (GB Studio or GBDK in C, backed by `flag_custom_games`), Show Discover and Show Benchmark.
 
 ## Add a setting
 
-One line in a tab's `rows`, from `#app/options/rows.js`. Every kind takes `gap: true` (a space above it) and
+One line in a tab's `rows`, from `#app/options/rows.js`. A row can start a section with `heading` and display a `preview` beside it. Neither adds a keyboard stop. Every kind takes `gap: true` (a space above it) and
 `tone` (`good`, `warn` or `danger`), which colours its value; a list entry that is picked or not keeps ✓ and its own colours.
 Every kind also takes `note`, a short quiet line under its label that wraps when the menu is narrow (the Reset screen's reason a part is locked or goes anyway).
 
@@ -73,17 +76,17 @@ Every kind also takes `note`, a short quiet line under its label that wraps when
 ## Add a sub-screen
 
 Define `<NAME>_SCREEN = { title, useRows }` beside its tab, and a `screenRow` pointing at it. The
-menu titles it `Options › <title>`, Esc comes back to the row that opened it, and `useRows` gets `back` to return
+menu shows its title and a Back button, Back or Esc returns to the row that opened it, and `useRows` gets `back` to return
 by itself (as the Model screen does after a choice); `back` closes only that screen, and only while it is on top.
 
 ## Save a setting
 
 - **Per browser:** a prefs atom in plugin storage, as `#app/look.js` (`useLook`) or the player's `usePlayerPrefs`;
   the row's `choose` writes it.
-- **In Hermes:** `useHermesSetting({ studio, setting, label, forcedOn, gap })` with the setting's key from
+- **In Hermes:** `useHermesSetting({ studio, setting, label, forcedOn, heading, choices })` with the setting's key from
   `plugin.yaml`. It reads the status answer and writes with `plugin_setting`, then reads the status again; it shows
   no value and cannot change while the status has none, and `forcedOn` shows On, locked (as Labs does for a flag the
-  environment turns on).
+  environment turns on). Pass boolean choices for a named pair such as Game engine.
 
 ## Tests
 
@@ -91,4 +94,4 @@ by itself (as the Model screen does after a choice); `back` closes only that scr
 `page-options-hover.test.mjs` too: the mouse pointing a row, the hidden cursor, the keys that show it and the focus a row's
 button keeps or gives back. The others drive the built
 bundle (`node tools/bundle/bundle.mjs` first): `page-options.test.mjs` (the menu: keys, tabs, values, saving, the
-Player and Look tabs; the Game tab, Model screen and New Game following them; the Chromatic switch, download consent and guide; and the Labs tab's Hermes setting rows, writes and refusals), `page-options-studio.test.mjs` (the Studio tab, its repairs, removal, Providers, Images and Reset screens, typed reset, and studio guards for inert menus, changed reset plans, resets outliving the menu and connection switches), and `page-options-models.test.mjs` (connected provider rows, refreshing the catalog, opening Hermes settings without changing game defaults, and the Model screen's cursor, disallowed effort fallback, clicks and focus). A new tab or screen can add a scenario to one of these files or its own `page-options-<name>.test.mjs`.
+Player tab and Studio background; the Build tab, Model screen and New Game following them; the Chromatic switch, download consent and guide; and the Labs tab's Hermes setting rows, writes and refusals), `page-options-studio.test.mjs` (the Studio tab, its repairs, removal, Images and Reset screens, typed reset, and studio guards for inert menus, changed reset plans, resets outliving the menu and connection switches), and `page-options-models.test.mjs` (connected provider rows, refreshing the catalog, opening Hermes settings without changing game defaults, and the Model screen's cursor, disallowed effort fallback, clicks and focus). A new tab or screen can add a scenario to one of these files or its own `page-options-<name>.test.mjs`.

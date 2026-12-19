@@ -71,6 +71,8 @@ export function useNewChatModel(ctx) {
   return {
     pick,
     providers,
+    connected: options.data?.providers?.filter(provider => provider?.authenticated).length,
+    pending: options.isPending,
     slug,
     caps,
     fastOffered: hasFastMode(slug, caps),

@@ -226,7 +226,7 @@ project before installing it.
 Open **Emulator** to play. To edit a downloaded game, you’ll need its source files. Only use **Build ROM**
 on projects you trust.
 
-Under **Options → Labs**, you can turn on **Discover** to browse the online catalogue and download games.
+Under **Settings → Labs**, you can turn on **Show Discover** to browse the online catalogue and download games.
 This experimental feature is off by default. Turning it off keeps your games and saves.
 
 </details>
@@ -250,7 +250,7 @@ When prompted, review [ModRetro’s terms](https://modretro.com/eula) and enable
 **Chromatic hardware tools** if you agree. HermRetro downloads ModRetro’s device software from its official
 npm package and verifies the download. You can install games without an AI model.
 
-Use **Options → Chromatic** to install the software separately or turn off device access. This setting
+Use **Settings → Chromatic** to install the software separately or turn off device access. This setting
 covers device detection, streaming, recording, driver setup and cartridge writes. For actions requested in
 chat, keep Hermes approvals enabled to review requests.
 
@@ -266,7 +266,7 @@ activation and firmware.
 
 [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) has no approved release yet. It
 requires a Mac with Apple silicon running macOS 13 or later. The recording tools are under
-**Options → External**.
+**Settings → Chromatic → HermRetro Recorder**.
 
 Recording requires separate permissions for the camera and paired USB audio. Removing the recorder keeps
 your saved media.

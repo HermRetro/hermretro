@@ -1,7 +1,7 @@
 const ON_OFF = [{ id: true, label: 'On' }, { id: false, label: 'Off' }]
 
-function row({ id, label, value = '', gap = false, tone, note }) {
-  return { id, label, value, gap, tone, note }
+function row({ id, label, value = '', gap = false, tone, note, heading, preview }) {
+  return { id, label, value, gap, tone, note, heading, preview }
 }
 
 export function choiceRow({ choices, current, choose, locked = false, ...shown }) {
