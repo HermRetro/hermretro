@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 742,
  "symlink_count": 0,
- "total_bytes": 38950834,
+ "total_bytes": 38951096,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "ab87feffe4c988907d9ba9a39feb32e864c2cdf0296638cf132f1c3887d8553a",
+ "aggregate_sha256": "16b3bdf76ab9bd22c8a628f3e14cc4f9690f5c29f2c6d61e89f2eb273d1be97a",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1884571,
+   "size": 1884687,
    "mode": "0o644",
-   "sha256": "fe291668870f1e9714e10589753fc4759a9104a7b86fcf361760de647bb37484"
+   "sha256": "8309d98e9e6eeef50e731e00a734588df160867563a75626efa07938699a191a"
   },
   {
    "path": "examples/SAMPLE-PROVENANCE.json",
@@ -1927,9 +1927,9 @@
   {
    "path": "src/project/project-session.js",
    "type": "file",
-   "size": 21797,
+   "size": 21943,
    "mode": "0o644",
-   "sha256": "08646f5f47ce25f30e2106fba382c970a2765db3f8c86ab1b270f249e96703d6"
+   "sha256": "264cb2cffa1322970f60af6ee7871c29a01ae7fb6b8286bdf0f66519bac47541"
   },
   {
    "path": "src/project/project-snapshot.js",
