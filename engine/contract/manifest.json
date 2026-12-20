@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 743,
  "symlink_count": 0,
- "total_bytes": 38969029,
+ "total_bytes": 38966758,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "ada68ba88166413afa20c9966ca29545569fc94bfbfda1f379583bed62e4856b",
+ "aggregate_sha256": "33afad0246ee1236ec58b2c3a54edd25f8560bc3abb50fef62051acfa96b4122",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1889876,
+   "size": 1889842,
    "mode": "0o644",
-   "sha256": "528b7107494f2c96de84187044694966d44dc154d388f3a3c0d1de18003af422"
+   "sha256": "29d057c554b88172bb2d4fc83813c1a0c81bb8fd9d895ff5fa94d92c00195921"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -555,9 +555,9 @@
   {
    "path": "scripts/emulator_worker/recording.py",
    "type": "file",
-   "size": 53727,
+   "size": 53627,
    "mode": "0o644",
-   "sha256": "56ee346c61daf4de478daa7411738b3f141e895f4d8ba8c2597e1defca342011"
+   "sha256": "78f4e7bd6c4840cc28ebe28ab223bf18374037ede3462655af31c7a88a39d3d7"
   },
   {
    "path": "scripts/emulator_worker/watch.py",
@@ -569,9 +569,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 64550,
+   "size": 62463,
    "mode": "0o644",
-   "sha256": "4be84aaf4822da5bec2686d6b4bb1539b954871fd6c76661b25594bdcb2e707c"
+   "sha256": "1cd70f1386277abd9312ba7a0b45a09f1078f0c22e3378c44ca5956e1c443b8f"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -940,9 +940,9 @@
   {
    "path": "src/build/c-dependencies.js",
    "type": "file",
-   "size": 7792,
+   "size": 7742,
    "mode": "0o644",
-   "sha256": "0a7ef8e1ab325a38681ea72e1c96d4ba694bcb251aefb0fb81c29a46cddc1a70"
+   "sha256": "65a205435a6229df0590fa70e9638150487e8d27f60775cce17af64ad942c794"
   },
   {
    "path": "src/build/c-diagnostics.js",

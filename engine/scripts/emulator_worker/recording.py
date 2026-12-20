@@ -476,7 +476,6 @@ class Recording:
                 if digest(output.read_bytes()) != image_hash or frame_stamp(output) != stamp:
                     raise RuntimeError("A retained recording frame changed")
             cache[raw_hash] = (image_hash, file, stamp)
-            self._last_png = (raw_hash, image_hash, data, output, stamp, image.width, image.height)
         row = self.append("frame", file=file, sha256=image_hash, rgbaSha256=raw_hash,
                           width=image.width, height=image.height, actionIndex=index, reason=reason, emergency=emergency)
         evidence = {key: row[key] for key in ("sequence", "branchId", "frame", "sha256", "rgbaSha256", "width", "height", "actionIndex")}

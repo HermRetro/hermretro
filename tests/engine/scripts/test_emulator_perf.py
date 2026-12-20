@@ -13,18 +13,10 @@ worker_module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(worker_module)
 
 
-class RenderTrackingEmulator:
+class MemoryStubEmulator:
     def __init__(self) -> None:
-        self.frame_count = 0
-        self.renders: list[bool] = []
         self.memory = self
         self.slice_calls = 0
-
-    def tick(self, count: int, render: bool, _sound: bool) -> bool:
-        assert count == 1
-        self.frame_count += 1
-        self.renders.append(render)
-        return True
 
     def __getitem__(self, key):
         if isinstance(key, slice):
@@ -82,7 +74,7 @@ class EmulatorPerfTests(unittest.TestCase):
         self.assertEqual(manifest["bytesUsed"], rec.bytes_used)
 
     def test_inspect_memory_slices_unbanked_and_reaches_end_of_vram_and_wram_banks(self) -> None:
-        emu = RenderTrackingEmulator()
+        emu = MemoryStubEmulator()
         worker = worker_module.EmulatorWorker(Path(self.folder.name))
         worker.emulator = emu
         worker.cgb = True

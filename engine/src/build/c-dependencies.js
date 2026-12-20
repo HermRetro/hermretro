@@ -139,12 +139,7 @@ async function outsideDirective(roots, file, { search, include }, place, { seen,
  * preprocessor's dependency list (the compile's, else one from `preprocess(file)`, which runs the preprocessor alone
  * to write it and gives a reason when stopped), then every .incbin and .include of the assembly lcc assembled. Between
  * files it stops with `{ halted }` once `halted()` names a reason; `{ unlisted: true }` when neither list was written. */
-export async function readOutsideGame(
-  roots,
-  source,
-  object,
-  { preprocess, halted, preprocessed = path.join("build", "preprocessed.d") },
-) {
+export async function readOutsideGame(roots, source, object, { preprocess, halted, preprocessed }) {
   const walk = { seen: new Set(), halted };
   if (source.endsWith(".s")) {
     const file = path.join(roots.staging, source);

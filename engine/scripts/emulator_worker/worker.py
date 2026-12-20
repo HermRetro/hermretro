@@ -51,7 +51,6 @@ from .protocol import (
 from .recording import (
     Recording,
     check_recording_quota,
-    frame_stamp,
     read_recording,
 )
 from .watch import (
@@ -430,42 +429,8 @@ class EmulatorWorker:
             samples.append({**png_sample(self.current_image()), "role": "end", "frame": self.frame})
         return {**self.state(), "replay": report, "samples": samples}
 
-    def _current_rgba_digest(self) -> str | None:
-        if self.restored_image is not None or self.emulator is None:
-            return None
-        screen = getattr(self.emulator, "screen", None)
-        ndarray = getattr(screen, "ndarray", None) if screen is not None else None
-        if ndarray is not None and getattr(ndarray, "shape", None) == (144, 160, 4) and getattr(ndarray, "flags", None) and ndarray.flags.c_contiguous:
-            return digest(memoryview(ndarray))
-        return None
-
     def frame_sample(self) -> dict[str, Any]:
         """Encode the current real framebuffer without capture or journal writes."""
-        if self.recording is not None:
-            evidence = self.recording.branches[self.recording.branch_id]["evidence"]
-            last_png = getattr(self.recording, "_last_png", None)
-            if evidence and last_png is not None:
-                current = evidence[-1]
-                raw_hash, image_hash, data, output, stamp, width, height = last_png
-                if (current["frame"] == self.frame and current["sha256"] == image_hash
-                        and current["rgbaSha256"] == raw_hash and current.get("path") == str(output)
-                        and (width, height) == (160, 144)):
-                    current_rgba = self._current_rgba_digest()
-                    if current_rgba == raw_hash:
-                        try:
-                            if frame_stamp(output) == stamp and self.resolve_project_path(str(output), existing=True) == output:
-                                return {
-                                    "frame": self.frame,
-                                    "width": width,
-                                    "height": height,
-                                    "sha256": image_hash,
-                                    "rgbaSha256": raw_hash,
-                                    "pngBase64": base64.b64encode(data).decode("ascii"),
-                                    "sampledButtons": sorted(self.sampled_buttons),
-                                    "path": str(output),
-                                }
-                        except (OSError, ValueError, RuntimeError):
-                            pass
         result = {"frame": self.frame, **png_sample(self.current_image()), "sampledButtons": sorted(self.sampled_buttons)}
         if self.recording is not None:
             evidence = self.recording.branches[self.recording.branch_id]["evidence"]
