@@ -8,7 +8,7 @@ import { InlinePlayer } from '#pages/build/player/inline-player.js'
 import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
 import { ambientConnection } from '#core/routing.js'
 import { AGENT, providerSettings } from '#core/ids.js'
-import { BuildCard, buildCardArt, NextSteps } from './build-card.js'
+import { BuildCard, buildCardArt, NextSteps, Unfinished } from './build-card.js'
 import { FrameReplay } from './frame-replay.js'
 import { withoutHelperSteps } from './helpers/helper-groups.js'
 import { HelperGroup, HelperNotice, HelperWaiting } from './helpers/helper-views.js'
@@ -119,7 +119,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
         line: Boolean(build) && !latestBuild,
         onOpenAsset: openAsset,
         onSend,
-        parts: { ...parts, startedAt: startedAt ?? null, endedAt: end?.at ?? null },
+        parts: { ...parts, unfinished: session ? null : parts.unfinished, startedAt: startedAt ?? null, endedAt: end?.at ?? null },
         playLabel,
         report
       })
@@ -153,6 +153,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
               waitingOn.length ? jsx(HelperWaiting, { helpers: waitingOn, stored }, 'waiting') : null,
               // The words that close the reply come after the work that led to them.
               ...outro,
+              session && parts.unfinished ? jsx(Unfinished, { unfinished: parts.unfinished }) : null,
               session && quiet && build?.state !== 'failed' && (carded || replay) ? null : card,
 
               // A turn that only showed the game: what the agent said to try sits beside its picture.

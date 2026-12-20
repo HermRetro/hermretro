@@ -225,9 +225,8 @@ function DecisionReceipt({ plan, user, children }) {
       text.startsWith('Approved: ' + STAGE_NAMES[k].toLowerCase() + ' (')
   )
   if (!stage) return children
-  const option = selectedOption(plan, stage)
-  const image = option?.image && text.includes('(' + option.name + ')') ? option.image : null
-  const value = text.match(/\((.*)\)\./)?.[1] ?? (stage === 'brief' ? plan.cards.brief?.title : null)
+  // A revisited stage may now have different artwork or a different title.
+  const value = text.match(/\((.*)\)\./)?.[1]
   if (stage === 'art' && value && /^\d+ (?:tracks?|effects?)/.test(value)) {
     return (
       <>
@@ -251,10 +250,8 @@ function DecisionReceipt({ plan, user, children }) {
     <details className="cs-gd-receipt">
       <summary>
         <Codicon name="check" size={16} />
-        {image && <img alt="" src={image} />}
         <strong>{labels[stage]}</strong>
         {value}
-        {image && <Palette image={image} />}
         <span className="cs-grow" />
         <Codicon name="chevron-down" />
       </summary>

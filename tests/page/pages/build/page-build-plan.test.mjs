@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { frogJumpMessages, frogPost, lamplight, resumeConversation } from '../../frog-post-fixture.mjs'
+import { frogJumpMessages, frogPost, lamplight, resumeConversation, toolCall } from '../../frog-post-fixture.mjs'
 import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([
@@ -165,6 +165,22 @@ await runScenarios([
         assert.deepEqual(approval().audio, { music: 'off' })
         assert.equal(approval().skip, undefined)
       })
+      const melodies = ['Dawn', 'Dusk'].map(name => ({name, notes:'C4:1', ticksPerRow:8}))
+      await reply({ shown:'art', approved:['brief','style'], cards:{brief,art:{sounds:{music:melodies,effects:melodies}}} })
+      await press('Use this art')
+      check('saved alternatives have no implicit choice or multi-select', () => {
+        assert.equal(card().querySelector('.go').disabled, true)
+        assert.doesNotMatch(card().textContent, /Keep all|Decide for me/)
+      })
+      await press('Dawn')
+      await press('Dusk')
+      await press('Next')
+      await press('Dawn')
+      await press('Approve')
+      check('saved alternatives send one scalar per group to the previous gateway', () => {
+        assert.deepEqual(approval().audio, { music:1, effects:0 })
+        assert.match(sent.at(-1), /1 track · 1 effect/)
+      })
       const sounds = { music: ['Dawn', 'Dusk'], effects: ['Hop','Pickup','Chime','Dive','Clear'] }
       const clip = digest=>({digest,samples:2,peaks:[25,100]})
       const cues = Object.fromEntries(Object.entries(sounds).map(([kind, names]) => [kind,names.map(name=>({
@@ -279,6 +295,48 @@ await runScenarios([
         assert.equal(find('.cs-b-pc-go').textContent, 'Play')
         assert.match(find('.cs-b-col').textContent, /Show in Games/)
         assert.ok(!find('.cs-ip'))
+      })
+      await view.close()
+    }
+  },
+  {
+    name: 'page-guided-history',
+    body: async ({ answered, buildScenario, check, mount, page, scenario, settle }) => {
+      const plan = {
+        all:['brief','style','art','level','levels','presentation'], guided:true, delegated:[], audio:{},
+        approved:['brief','style','art'], shown:'level', review:5, questions:[], building:false, sheet:[], tasks:[],
+        cards:{brief:{title:'New title'},style:{options:[{name:'Dusk',image:'data:image/png;base64,iVBORw0KGgo='}]},
+          level:{name:'Home Pond',playtest:[]}}, picked:{style:0}
+      }
+      const frog = frogPost({session:{storedId:'st-frog'}, stages:plan})
+      buildScenario({selected:frog.id})
+      scenario.games = answered({games:[frog],device:{hardwareEnabled:false,skipped:true}})
+      scenario.byMethod['plugin.hermretro.build'] = p => p.action === 'plan' ? {ok:true,plan} : {ok:true}
+      const unfinished = { request:'Review level', notVerified:['No checks ran.'], notCurrent:'Files changed.' }
+      scenario.byMethod['session.resume'] = resumeConversation(() => [
+        {role:'user',content:'Approved: brief.',timestamp:1000},
+        {role:'assistant',content:'Pick a style.',timestamp:1010},
+        {role:'user',content:'Approved: style (Dusk).',timestamp:1020},
+        {role:'assistant',content:'',timestamp:1030,tool_calls:[
+          toolCall('b','chromatic_rom_build'), toolCall('p','chromatic_present_game',{unfinished:unfinished.request})]},
+        {role:'tool',tool_call_id:'b',content:'{"ok":true}',timestamp:1040},
+        {role:'tool',tool_call_id:'p',content:JSON.stringify({ok:true,studio:{gameId:frog.id},unfinished}),timestamp:1050},
+        {role:'assistant',content:'Try it.',timestamp:1060}
+      ])
+      const view = await mount(page)
+      await settle(80)
+      check('historical decisions use only the recorded approval', () => {
+        const receipts = view.node.querySelectorAll('.cs-gd-receipt summary')
+        assert.equal(receipts.length, 2)
+        assert.doesNotMatch(receipts[0].textContent,/New title/)
+        assert.match(receipts[1].textContent,/Dusk/)
+        assert.ok(!receipts[1].querySelector('img'))
+      })
+      check('Guided keeps stale and unverified warnings visible with work folded', () => {
+        assert.ok(view.node.querySelector('.cs-gd-invite'))
+        assert.ok(!view.node.querySelector('.cs-b-bc[data-build]'))
+        const lines = [...view.node.querySelectorAll('.cs-b-bc-unfinished-why p')]
+        assert.deepEqual(lines.map(p => p.textContent), ['Review level','Files changed.','No checks ran.'])
       })
       await view.close()
     }

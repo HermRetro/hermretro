@@ -26,7 +26,42 @@ function Wave({ clip, position }) {
   )
 }
 
-export function Sound({ plan, game, sounds, kind, audio, selectAudio, changes, revise, send, approve, onTab, finish }) {
+export function Sound(props) {
+  const options = props.plan.cards.art.sounds[props.kind]
+  return options.some((o) => o.notes) ? <SoundAlternatives {...props} options={options} /> : <Recordings {...props} />
+}
+
+// Saved melody cards are alternatives. A gateway still serving them expects one index or silence.
+function SoundAlternatives({ game, sounds, kind, options, audio, selectAudio, onTab, approve, finish, send }) {
+  const pick = audio[kind]
+  const next = sounds.find((key) => key !== kind && audio[key] == null)
+  const choose = (value) => selectAudio({ ...audio, [kind]: value })
+  return (
+    <Card
+      label={game.title}
+      title={label[kind]}
+      actions={
+        <>
+          <button onClick={() => onTab('art')}>Game art</button>
+          <button onClick={() => send('Build and record these sounds in the game and show the updated set.')}>Record previews</button>
+          <span className="cs-grow" />
+          {finish && !next && pick != null && <button onClick={finish}>Finish for me</button>}
+          <Primary disabled={pick == null} onClick={() => next ? onTab(next) : approve()}>{next ? 'Next' : 'Approve'}</Primary>
+        </>
+      }
+    >
+      <Tabs items={Object.fromEntries(sounds.map((k) => [k, label[k]]))} current={kind} onPick={onTab} />
+      <div className="cs-gd-toggle">
+        {options.map((option, index) => (
+          <button key={index} aria-pressed={pick === index} onClick={() => choose(index)}>{option.name}</button>
+        ))}
+        <button aria-pressed={pick === 'off'} onClick={() => choose('off')}>{kind === 'music' ? 'No music' : 'No sound effects'}</button>
+      </div>
+    </Card>
+  )
+}
+
+function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, revise, send, approve, onTab, finish }) {
   const groups = plan.cards.art.sounds
   const options = groups[kind]
   const [current, select] = useState(0)

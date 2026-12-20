@@ -393,7 +393,9 @@ def approve(
                 selected = audio if isinstance(audio, dict) else {}
                 for kind, options in card["sounds"].items():
                     choice = selected.get(kind)
-                    if isinstance(choice, list):
+                    if any("notes" in option for option in options):
+                        plan["audio"][kind] = "off" if choice == "off" else _pick(options, choice)
+                    elif isinstance(choice, list):
                         if not choice or len(choice) > len(options):
                             raise StageError("NO_PICK", "Keep sounds or select silence.")
                         kept = sorted({_pick(options, index) for index in choice})

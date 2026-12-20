@@ -19,7 +19,7 @@ function approvalMessage(plan, { pick, rest, audio }, builds) {
     choice = Object.entries(audio)
       .map(([key, indices]) => {
         if (indices === 'auto') return key === 'music' ? 'Music delegated' : 'Effects delegated'
-        const count = indices === 'off' ? 0 : indices.length
+        const count = indices === 'off' ? 0 : Array.isArray(indices) ? indices.length : 1
         return count + ' ' + (key === 'music' ? 'track' : 'effect') + (count === 1 ? '' : 's')
       })
       .join(' · ')

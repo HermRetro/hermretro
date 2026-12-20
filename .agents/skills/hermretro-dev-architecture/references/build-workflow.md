@@ -69,7 +69,9 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   and displayed version and digest under the writer and registry locks.
   `skip` delegates specific later
   reviews, `delegate` delegates the current one after the brief and `rest` delegates all remaining stages.
-  Presentation records the option number and name per tab. Only Guided sessions require sound choices, stored as an index or `off` per group.
+  Presentation records the option number and name per tab. Only Guided sessions require sound choices.
+  Recorded cues accept a list of distinct indices, a single index, `off` or `auto` per group.
+  Saved note-based alternatives accept one index or `off`.
   `revisit` takes the same target and revision with a previously approved stage. It reopens the card
   and invalidates downstream decisions, tasks and completion without reverting project files.
 - The page reads the session with `build` `{action: "plan", game | stored}` → `{ok, plan}`: `plan_cards.detail`,

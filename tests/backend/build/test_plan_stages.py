@@ -232,10 +232,28 @@ class PlanSession(unittest.TestCase):
             data = self.registry.load()
             del data["games"][self.game]["stages"]["guided"]
             self.registry.save(data)
+        self.assertNotIn("solo captures", self.turn())
         self.assertTrue(self.review("art", music=[{"name": "Tune", "notes": "C4:1"}])["ok"])
         self.assertNotIn("sounds", self.plan()["cards"]["art"])
         self.assertTrue(self.approve("art")["ok"])
         self.assertIn("Stage: title", self.turn())
+
+    def test_saved_note_alternatives_keep_one_choice_across_a_gateway_update(self):
+        self.to_style()
+        self.review("style", options=self.options("A", "B", "C"))
+        self.approve("style", pick=0)
+        self.assertIn("solo captures", self.turn())
+        self.assertTrue(self.review("art")["ok"])
+        with self.registry.locked():
+            data = self.registry.load()
+            card = data["games"][self.game]["stages"]["cards"]["art"]
+            card["sounds"] = {"music": [{"name": "A", "notes": "C4:1"}, {"name": "B", "notes": "D4:1"}]}
+            self.registry.save(data)
+        for bad in ([0, 1], "auto"):
+            self.assertEqual(self.approve("art", audio={"music": bad})["code"], "NO_PICK")
+        self.assertTrue(self.approve("art", audio={"music": 1})["ok"])
+        self.assertEqual(self.plan()["audio"], {"music": 1})
+        self.assertIn("D4:1", self.turn())
 
     def test_a_cover_the_library_would_refuse_is_not_reviewed(self):
         self.to_style()

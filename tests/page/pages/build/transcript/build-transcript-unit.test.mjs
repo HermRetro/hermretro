@@ -22,6 +22,21 @@ test('provider markup is hidden across segments without changing ordinary chat o
   assert.equal(missingCard([user, { ...after, text: '<tool_call>{"name":"other","note":"chromatic_plan_ask"}' }, end]), null)
 })
 
+test('recovery checks every envelope and preserves prose following a standalone invocation', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const end = { kind: 'end', status: 'complete' }
+  const first = '<tool_call>{"name":"read_file"}</tool_call>'
+  const second = '<tool_call>{"name":"chromatic_plan_review"}</tool_call>'
+  const item = { kind: 'assistant', text: first + second }
+  assert.deepEqual(visibleWords([item]), [])
+  assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: true, end })
+  for (const tag of ['invoke', '｜DSML｜ invoke']) {
+    const text = first + '<' + tag + ' name="chromatic_plan_ask">...</' + tag + '>Still here.'
+    assert.deepEqual(visibleWords([{ ...item, text }]), [{ ...item, text: 'Still here.' }])
+    assert.deepEqual(missingCard([{ ...item, text }, end]), { kind: 'questions', automatic: false, end })
+  }
+})
+
 // --- build-call-history ---
 await (async () => {
   const { historyItems } = await import('#pages/build/chat/history.js')

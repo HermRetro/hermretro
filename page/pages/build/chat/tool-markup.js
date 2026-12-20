@@ -1,17 +1,20 @@
 // Provider control text can arrive as ordinary assistant prose, even in a stored reply.
 // Only recognize the envelope and tool name. Never deserialize or dispatch its contents.
-const envelope = /<\s*(?:[|｜]\s*(?:DSML\s*[|｜]|D(?:S(?:ML?)?)?$)|(?:tool_calls?|function_calls)(?=[\s>]|$)|invoke\s+name\s*=)/i
-const close = /<\/\s*(?:[|｜]\s*DSML\s*[|｜]\s*)?(?:calls|function_calls|tool_calls?)\s*>/i
+const envelope = /<\s*(?:[|｜]\s*(?:DSML\s*[|｜]\s*(calls|function_calls|tool_calls?|invoke)?|D(?:S(?:ML?)?)?$)|(tool_calls?|function_calls)(?=[\s>]|$)|(invoke)\s+name\s*=)/i
 const request = /^Retry Guided (questions|review) \(([a-z]+), revision (\d+)\)\.$/
 
 export const isRetry = text => request.test(text)
 
-function split(text) {
-  const start = text.search(envelope)
-  if (start < 0) return null
-  const end = close.exec(text.slice(start))
-  const finish = end ? start + end.index + end[0].length : text.length
-  return { start, finish }
+function* envelopes(text) {
+  let offset = 0
+  for (let open; (open = envelope.exec(text.slice(offset)));) {
+    const start = offset + open.index
+    const tag = open[1] || open[2] || open[3]
+    // Only the fixed tag names in the expression above can reach the closing pattern.
+    const close = tag && new RegExp(String.raw`<\/\s*(?:[|｜]\s*DSML\s*[|｜]\s*)?${tag}\s*>`, 'i').exec(text.slice(start))
+    offset = close ? start + close.index + close[0].length : text.length
+    yield [start, offset]
+  }
 }
 
 // A segment boundary may split the marker or its payload. Keep prose on either side,
@@ -27,17 +30,12 @@ export function visibleWords(items) {
     let text = item.text
     const first = i - 1
     while (items[i]?.kind === item.kind) text += items[i++].text
-    const spans = []
-    let offset = 0
-    for (let part; (part = split(text.slice(offset)));) {
-      spans.push([offset + part.start, offset + part.finish])
-      offset += part.finish
-    }
+    const spans = [...envelopes(text)]
     if (!spans.length) {
       visible.push(...items.slice(first, i))
       continue
     }
-    offset = 0
+    let offset = 0
     for (let j = first; j < i; j++) {
       const row = items[j]
       const end = offset + row.text.length
@@ -71,11 +69,15 @@ export function missingCard(items) {
     if (item.kind === 'end') break
     if (item.kind === 'assistant') text = item.text + text
   }
-  const part = split(text)
-  if (!part) return null
-  const leaked = text.slice(part.start, part.finish)
-  const match = /(?:\bname\s*=|["']name["']\s*:)\s*["'](chromatic_plan_ask|chromatic_plan_review)["']/.exec(leaked)
-  if (!match) return null
-  const kind = match[1] === 'chromatic_plan_ask' ? 'questions' : 'review'
-  return { kind, automatic: !end.history && end.status === 'complete' && !text.slice(part.finish).trim(), end }
+  let kind
+  let last = 0
+  for (const [start, finish] of envelopes(text)) {
+    const match = /(?:\bname\s*=|["']name["']\s*:)\s*["'](chromatic_plan_ask|chromatic_plan_review)["']/.exec(text.slice(start, finish))
+    if (match) {
+      kind = match[1] === 'chromatic_plan_ask' ? 'questions' : 'review'
+      last = finish
+    }
+  }
+  if (!kind) return null
+  return { kind, automatic: !end.history && end.status === 'complete' && !text.slice(last).trim(), end }
 }

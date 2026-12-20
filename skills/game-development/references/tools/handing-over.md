@@ -89,7 +89,10 @@ this call's arguments and asks them to approve it.
   `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
   `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
   takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `levelName` and a `playtest` array of up to five yes/no questions; `art`
-  takes `music` and `effects` arrays of up to 32 cues each with {name, scene?, notes, ticksPerRow?}.
+  takes up to 32 cues each in `music` and `effects`. Build the ROM first. Include `name`, `scene` and a `solo` take
+  for each cue, plus an `inGame` take for each effect. Each take requires `frames` and may include `start` and
+  `buttons` measured from power-on. See [sound capture](../../../game-planning/references/review.md).
+  Omit sound previews in older sessions with separate title and cover reviews.
   `presentation` takes `title` and `cover` arrays of three options each. Older sessions review them separately.
   Follow `nextStep` when a single level skips the layouts card. An option is
   `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`
