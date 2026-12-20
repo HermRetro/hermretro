@@ -202,7 +202,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     goRef.current('build', 'new')
   }, [ctx, flow.arrived, flow.data?.installation, flow.data?.session])
 
-  const refresh = useCallback(() => refreshStudio(queryClient, status, isCurrentGateway), [queryClient, status, isCurrentGateway])
+  const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
   const gamesChanged = useCallback(() => void queryClient.invalidateQueries({ queryKey: [ID, 'games'] }), [queryClient])
 
   const continuity = usePlayerContinuity({ backend, canOpenPlayer, status, statusKey, page, buildPlayer })
