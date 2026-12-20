@@ -7,10 +7,11 @@ import re
 import tempfile
 from pathlib import Path
 
+from check.paths import VERSION_LINE
+
 from .remote import REMOTE, WAITING, Stop, run
 
 BASE = "dev"
-VERSION_LINE = re.compile(r"^version:[ \t]*[\"']?([^\"'\s#]+)[\"']?.*$", re.MULTILINE)
 STABLE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 RC_TAG = re.compile(r"^v(\d+\.\d+\.\d+)-rc\.(\d+)$")
 

@@ -27,8 +27,8 @@ from check.paths import (
     INTEGRATION_TESTS,
     PAGE_UI_PREFIXES,
     ROOT_DOCS,
+    VERSION_LINE,
 )
-from releasing.versions import VERSION_LINE
 
 ENGINE = re.compile(
     r"^(backend/|engine/|player/|tests/integration/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"

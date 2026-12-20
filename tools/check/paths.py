@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
+# Matches plugin.yaml's `version:` line (used by release tools and CI change filtering).
+VERSION_LINE = re.compile(r"^version:[ \t]*[\"']?([^\"'\s#]+)[\"']?.*$", re.MULTILINE)
+
 # Generated files paired with source prefixes for impact narrowing.
 PAIRED_GENERATED: dict[str, str | tuple[str, ...]] = {
     "desktop/plugin.js": "page/",

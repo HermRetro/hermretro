@@ -44,8 +44,7 @@ def check_engine(args) -> str:
             "with the engine's modules (never edit it by hand)"
         )
     built = output.splitlines()[-1] if output else "ok"
-    tested = run_tests(node, files, selected)
-    return f"{built}; {tested}"
+    return f"{built}; {run_tests(node, files, selected)}"
 
 
 def run_tests(node: str, files: list[str], selected: list[str]) -> str:

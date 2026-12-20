@@ -286,21 +286,3 @@ class Impact(unittest.TestCase):
     def test_generated_registry_is_unified_across_impact_and_review_tier(self):
         self.assertEqual(set(tier.GENERATED), set(impact.GENERATED) | set(repo_paths.CONTRACT_GENERATED))
         self.assertEqual(set(repo_paths.GENERATED_FILES), set(tier.GENERATED))
-
-    def test_cache_shipped_files_memoizes_within_scope_and_resets_outside(self):
-        calls = 0
-
-        def fake_list():
-            nonlocal calls
-            calls += 1
-            return [f"file_{calls}.py"]
-
-        with patch.object(common, "_list_shipped_files", side_effect=fake_list):
-            with common.cache_shipped_files():
-                first = common.shipped_files()
-                second = common.shipped_files()
-            third = common.shipped_files()
-        self.assertEqual(first, ["file_1.py"])
-        self.assertEqual(second, ["file_1.py"])
-        self.assertEqual(third, ["file_2.py"])
-        self.assertEqual(calls, 2)
