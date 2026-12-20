@@ -165,7 +165,7 @@ function sizeProblems(source, files, program, root) {
 export function lintSources({ root, source, aliases, inputs, ts }) {
   const files = Object.keys(inputs).filter(file => /\.(js|jsx)$/.test(file))
   const skipNames = process.env.HERMRETRO_SKIP_TS_NAMES === '1'
-  const names = skipNames || !ts ? { problems: [], program: null } : nameProblems(ts, root, aliases, files)
+  const names = skipNames ? { problems: [], program: null } : nameProblems(ts, root, aliases, files)
 
   return [
     ...layoutProblems(source, aliases, inputs, sourceFiles(path.join(root, source))),
