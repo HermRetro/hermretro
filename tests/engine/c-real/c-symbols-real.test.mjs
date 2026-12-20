@@ -162,9 +162,33 @@ test("a C game asking for source debugging is told it does not apply, and what d
   const told = async (tool, input, code) => says((await studio.attempt(tool, input)).structuredContent, code);
   await told("emulator_run", { romPath: build.rom.path, debugMode: "source" }, "SOURCE_DEBUG_UNAVAILABLE");
   await studio.call("emulator_run", { romPath: build.rom.path });
-  await told("emulator_step", { buttons: [], frames: 2, until: [{ variable: "x", changes: true }] }, "SOURCE_DEBUG_DISABLED");
-  await told("emulator_step", { buttons: [], frames: 2, watch: { scene: true } }, "SOURCE_DEBUG_DISABLED");
+  const missing = await studio.attempt("emulator_step", { buttons: [], frames: 2, until: [{ variable: "missing_global", changes: true }] });
+  assert.equal(missing.structuredContent.code,"SYMBOL_NOT_FOUND");
+  const scene = await studio.attempt("emulator_step",{buttons:[],frames:2,watch:{scene:true}});
+  assert.equal(scene.structuredContent.code,"INVALID_INPUT");
   await told("emulator_debug", {}, "SOURCE_DEBUG_DISABLED");
   says((await studio.call("emulator_step", { buttons: [], frames: 2, debug: {} })).debug, "SOURCE_DEBUG_DISABLED");
+  await studio.call("emulator_close");
+});
+
+test("C waits, change logs, final reads and missed route conditions agree on the paused frame", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t, "Wait");
+  await studio.write("src/main.c", cMain(["volatile uint16_t points;"], "points = 50000;", "if (joypad() & J_RIGHT) points++;"));
+  await shown(studio);
+  const variable = "points:u16";
+  const read = { variableNames: [variable] };
+  const step = await studio.call("emulator_step", {
+    buttons: ["right"], frames: 60, until: [{variable, equals: 50003}], watch: read, debug: read, includeImages: false,
+  });
+  assert.equal(step.stopped.frame, step.frame);
+  assert.equal(step.events.at(-1).value, 50003);
+  assert.equal(step.debug.variables[0].value, 50003);
+  const inputs = [{ buttons: [], frames: 4 }];
+  const missed = await studio.call("emulator_step", {
+    route: [{inputs,until:{variable,equals:50012}},{inputs}], includeImages: false,
+  });
+  assert.equal(missed.route.status, "stopped");
+  assert.equal(missed.route.steps.length, 1);
+  assert.equal(missed.route.steps[0].observed.variables[0].value, 50003);
   await studio.call("emulator_close");
 });

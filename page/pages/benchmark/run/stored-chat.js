@@ -5,7 +5,7 @@ import { unwrapCalls } from '#core/tool-results.js'
 import { historyItems } from '#pages/build/index.js'
 
 async function readStored(call, asked) {
-  const stored = { messages: [], cut: {}, seconds: {} }
+  const stored = { messages: [], cut: {}, seconds: {}, replyTokens: {} }
 
   for (let from = 0; Number.isInteger(from);) {
     const reply = await call(RPC_BENCHMARK_TRANSCRIPT, { ...asked, from })
@@ -18,6 +18,7 @@ async function readStored(call, asked) {
     stored.partial = page.partial
     stored.messages.push(...page.messages)
     Object.assign(stored.seconds, page.seconds)
+    Object.assign(stored.replyTokens, page.replyTokens)
     for (const [name, parts] of Object.entries(page.cut)) {
       stored.cut[name] = { ...stored.cut[name], ...parts }
     }
@@ -53,5 +54,5 @@ export function useStoredChat({ target, store, batch, run }) {
     }
   }, [asked])
 
-  return stored && { items, partial: stored.partial, cut: stored.cut, seconds: stored.seconds, whole }
+  return stored && { items, partial: stored.partial, cut: stored.cut, seconds: stored.seconds, replyTokens: stored.replyTokens, whole }
 }

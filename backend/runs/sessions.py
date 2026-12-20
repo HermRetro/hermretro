@@ -194,13 +194,17 @@ def hardware_refusal(ids, tool: str) -> tuple[str, str] | None:
 def made_in(ids) -> str | None:
     """The kind a run's chat makes its game in, as its batch recorded it; None for any other chat, or once its batch
     is gone."""
+    return workflow(ids)[0]
+
+
+def workflow(ids):
     session = session_of(ids)
-    if session is None:
-        return None
-    try:
-        return kinds.made_in(batches.record(session.batch))
-    except store.StoreError:
-        return None
+    if session:
+        try:
+            return kinds.workflow(batches.record(session.batch), session.folder)
+        except ValueError:
+            pass
+    return None, False
 
 
 def destination(ids) -> str | None:

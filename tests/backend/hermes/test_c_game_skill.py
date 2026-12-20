@@ -6,9 +6,12 @@ import json
 import re
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from backend.features import FEATURES
-from backend.hermes import declare
+from backend.hermes import catalog, declare
+from backend.library.components.shipped import SHIPPED
 from tests.acceptance.studio import schema_problem
 from tests.backend.hermes.test_skills import ROOT, SKILLS, fenced
 
@@ -41,6 +44,35 @@ def section(path: Path, heading: str) -> str:
 
 
 class CGameSkillTest(unittest.TestCase):
+    def test_quick_reference_indexes_each_helper_and_keeps_source_on_demand(self):
+        def read(request, response, components):
+            access = SimpleNamespace(engine="hermretro", components=components)
+            with patch.object(catalog.scope, "current", return_value=access):
+                return catalog.discovery("skill_view", request, response)
+
+        content = text(SKILL / "SKILL.md")
+        groups = re.findall(r"^- [\w ]+ — ([a-z_ ]+)$", content, re.M)
+        self.assertCountEqual(" ".join(groups).split(), SHIPPED.keys())
+        args = {"name": "hermretro:c-game-development"}
+        links = {
+            "references": [f"references/{p.name}" for p in PAGES[1:]],
+            "templates": [str(p.relative_to(SKILL)) for p in TEMPLATES.rglob("*") if p.is_file()],
+        }
+        raw = json.dumps({"content": "[Bundle context: Sibling skills]\n\n" + content, "linked_files": links})
+        full = read(args, lambda _: raw, True)
+        self.assertLess(len(full), 3000)
+        body = content.split("---\n", 2)[-1].lstrip()
+        self.assertEqual(json.loads(full), {"content": body, "linked_files": {"references": links["references"]}})
+        control = read(args, lambda _: raw, False)
+        self.assertIn("chromatic_rom_build", control)
+        for hint in ("component", "jump_window", "templates", "starting.md", "pieces.md"):
+            self.assertNotIn(hint, control)
+        for path in ("references/components.md", "templates/pieces/motion.h"):
+            page = json.dumps({"content": text(SKILL / path)})
+            request = {**args, "file_path": path}
+            self.assertEqual(json.loads(read(request, lambda _, result=page: result, True)), json.loads(page))
+            self.assertIn("error", json.loads(read(request, self.fail, False)))
+
     def test_every_piece_is_in_the_table_and_every_file_it_names_exists(self):
         table = section(SKILL / "references" / "starting.md", "Pieces of C")
         named = set(re.findall(r"`(\w+\.[ch])`", table))

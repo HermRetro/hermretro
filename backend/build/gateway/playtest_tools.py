@@ -6,7 +6,7 @@ from pathlib import Path
 from ...hermes import host, playtesting
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error, tool_project
-from .. import finish_run, plan_checks, playtest, recordings, playtest_run
+from .. import finish_run, plan_checks, playtest, playtest_expectations, recordings, playtest_run
 
 logger = host.logger
 
@@ -42,18 +42,18 @@ EXPECT = {
     "properties": {
         "frames": {
             "type": "string",
-            "enum": list(playtest.FRAMES),
+            "enum": list(playtest_expectations.FRAMES),
             "description": "match: every frame as recorded (the default without scene or variables).",
         },
         "scene": {
             "type": "string",
             "minLength": 1,
-            "maxLength": playtest.MAX_NAME,
+            "maxLength": playtest_expectations.MAX_NAME,
             "description": "GB Studio scene where the inputs end. A symbol takes priority over a unique scene name.",
         },
         "variables": {
             "type": "object",
-            "maxProperties": playtest.MAX_VARIABLES,
+            "maxProperties": playtest_expectations.MAX_VARIABLES,
             "additionalProperties": {"type": "integer", "minimum": -32768, "maximum": 65535},
             "description": "A GB Studio game's variable names (or symbols) and their values where the inputs end.",
         },

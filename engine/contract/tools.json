@@ -2041,22 +2041,22 @@
                     "equals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "notEquals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "below": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "above": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "changes": {
                       "type": "boolean",
@@ -2176,22 +2176,22 @@
                 "equals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "notEquals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "below": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "above": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "changes": {
                   "type": "boolean",

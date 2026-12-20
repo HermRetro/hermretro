@@ -97,6 +97,19 @@ class Evidence:
     repeated: str = "unknown"
 
 
+def legacy_collisions(db: sqlite3.Connection, sessions: tuple[str, ...]):
+    columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
+    legacy = "tool_call_uid IS NULL" if "tool_call_uid" in columns else "1"
+    return db.execute(
+        f"SELECT MIN(slot), MAX(CASE WHEN tool_name IN ({', '.join('?' * len(LAUNCHES))}) THEN slot END)"
+        " FROM (SELECT tool_call_id, tool_name, MIN(id) AS slot FROM messages"
+        f" WHERE session_id IN ({', '.join('?' * len(sessions))}) AND role = 'tool' AND {legacy}"
+        " AND tool_call_id IS NOT NULL GROUP BY tool_call_id, tool_name, COALESCE(message_uid, id))"
+        " GROUP BY tool_call_id HAVING COUNT(*) > 1",
+        (*LAUNCHES, *sessions),
+    )
+
+
 @dataclass
 class Trial:
     game: Path
@@ -108,19 +121,7 @@ class Trial:
     build_path: str | None = None
     latest: str | None = None
 
-    def check_legacy_ids(self, db: sqlite3.Connection, sessions: tuple[str, ...]) -> None:
-        """The cost report groups legacy receipts by provider ID. Skip only groups that merge distinct
-        messages. An ambiguous launch can supersede an earlier pass, but a status lookup cannot."""
-        columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
-        legacy = "tool_call_uid IS NULL" if "tool_call_uid" in columns else "1"
-        collisions = db.execute(
-            f"SELECT MIN(slot), MAX(CASE WHEN tool_name IN ({', '.join('?' * len(LAUNCHES))}) THEN slot END)"
-            " FROM (SELECT tool_call_id, tool_name, MIN(id) AS slot FROM messages"
-            f" WHERE session_id IN ({', '.join('?' * len(sessions))}) AND role = 'tool' AND {legacy}"
-            " AND tool_call_id IS NOT NULL GROUP BY tool_call_id, tool_name, COALESCE(message_uid, id))"
-            " GROUP BY tool_call_id HAVING COUNT(*) > 1",
-            (*LAUNCHES, *sessions),
-        )
+    def check_legacy_ids(self, collisions) -> None:
         for slot, last_launch in collisions:
             self.ambiguous_slots.add(slot)
             self.uncertain_until = max(self.uncertain_until, last_launch or 0)

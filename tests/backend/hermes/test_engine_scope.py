@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from backend.build.gateway.playtest_tools import PLAYTEST_TOOL
 from backend.hermes import catalog, contracts, declare, host, image_access, scope, results
-from backend.library.gateway import hooks
-from backend.runs import kinds
+from backend.library.gateway import component_tools, hooks
+from backend.runs import batches, kinds
 from backend.system import engines
 from tests.support import isolated_home, make_c_game, make_library_game, registered_hook
 
@@ -33,8 +33,50 @@ class EngineScope(unittest.TestCase):
             profile="studio",
         )
 
-    def allowed(self, session, name, **args):
-        return scope.guard_engine(tool_name=name, args=args, session_id=session) is None
+    def allowed(self, session, tool, **args):
+        return scope.guard_engine(tool_name=tool, args=args, session_id=session) is None
+
+    def test_control_chat_retains_c_without_components_after_delegation_and_compaction(self):
+        batch = batches.create("0" * 16, {"text": "A game"}, [{"model": "m", "provider": "p"}], "high", 100, trial=True)
+        for run in batch["runs"]:
+            batches.set_active(batch["id"], run["condition"], run["folder"])
+        control = "hermretro_no_components"
+        name = "chromatic_component_search"
+        guide = {"name": "hermretro:c-game-development"}
+        self.assertTrue(self.allowed("hermretro", name))
+        hooks.follow_rotation(old_session_id=control, session_id="continued")
+        host.on_subagent_start(child_session_id="assistant", parent_session_id="continued")
+        self.addCleanup(host.on_subagent_stop, "assistant")
+        for session in (control, "continued", "assistant"):
+            self.assertEqual(scope.current(session).engine, "hermretro")
+            self.assertTrue(self.allowed(session, "chromatic_graphics_to_c"))
+            self.assertFalse(self.allowed(session, name))
+            self.assertFalse(self.allowed(session, "tool_describe", names=[name]))
+            self.assertFalse(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": {}}]))
+            self.assertFalse(self.allowed(session, "skill_view", **guide, file_path="templates/pieces/body.c"))
+            self.assertFalse(self.allowed(session, "skill_view", **guide, file_path="references/components.md"))
+            self.assertTrue(self.allowed(session, "skill_view", **guide, file_path="references/game-loop.md"))
+            self.assertEqual(catalog.request({"tools": [{"name": name}]}, session_id=session)["request"]["tools"], [])
+            raw = json.dumps({"tools": {name: {}}, "results": [{"query": "game", "matches": [name], "loaded": [name]}]})
+            self.assertNotIn(
+                name, catalog.discovery("tool_search", {}, lambda _, answer=raw: answer, session_id=session)
+            )
+            source = json.dumps(
+                {
+                    "content": "C help\n" + name,
+                    "linked_files": {
+                        "references": ["references/starting.md", "references/game-loop.md"],
+                        "templates": ["body.c"],
+                    },
+                }
+            )
+            filtered = json.loads(
+                catalog.discovery("skill_view", guide, lambda _, answer=source: answer, session_id=session)
+            )
+            self.assertEqual(filtered["linked_files"], {"references": ["references/game-loop.md"]})
+            self.assertEqual(filtered["content"], "C help\n")
+        with self.assertRaises(ValueError):
+            component_tools.dispatch("search", {}, control, None)
 
     def test_engine_survives_claim_reopen_rotation_and_global_changes(self):
         self.games.upsert(str(self.custom))
@@ -240,7 +282,7 @@ class EngineScope(unittest.TestCase):
         self.assertTrue(self.allowed("trial", "chromatic_project_select", projectPath=str(game / "gbdk.json")))
         self.assertFalse(self.allowed("trial", "chromatic_project_select", projectPath=str(self.custom)))
 
-    def test_c_schemas_remove_scene_and_variable_assertions(self):
+    def test_c_schemas_offer_only_variable_assertions(self):
         tools = [
             contracts.hermes_schema(t)
             for t in contracts.agent_tools()
@@ -254,16 +296,25 @@ class EngineScope(unittest.TestCase):
             if "route" in fields:
                 item = fields["route"]["items"]["properties"]
                 self.assertIn("inputs", item)
-                self.assertNotIn("expect", item)
-                self.assertNotIn("until", item)
+                self.assertEqual(set(item["expect"]["properties"]), {"variables"})
+                self.assertEqual(item["until"]["required"], ["variable"])
+                self.assertNotIn("scene", fields["until"]["items"]["properties"])
+                for name in ("watch", "debug"):
+                    self.assertEqual(set(fields[name]["properties"]), {"variableNames"})
             else:
                 groups = [fields]
                 if "bindings" in fields:
                     groups.append(fields["bindings"]["items"]["properties"])
                 for group in groups:
                     checks = group["expect"]["properties"]
-                    self.assertEqual(set(checks), {"frames"})
-                    self.assertEqual(checks["frames"]["enum"], ["match"])
+                    self.assertEqual(set(checks), {"frames", "variables"})
+
+    def test_components_are_exclusive_but_c_checks_are_shared(self):
+        for session in ("one", "two", "three"):
+            for tool in engines.COMPONENTS:
+                self.assertEqual(self.allowed(session, "chromatic_" + tool), session == "three")
+            self.assertTrue(self.allowed(session, "chromatic_emulator_step", until=[{"variable": "hp", "equals": 0}]))
+            self.assertEqual(self.allowed(session, "chromatic_emulator_step", watch={"scene": True}), session == "one")
 
     def test_denial_wins_even_after_an_approval(self):
         callback = declare.chain([lambda: {"action": "approve"}, lambda: {"action": "block", "message": "denied"}])

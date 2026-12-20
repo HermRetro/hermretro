@@ -45,8 +45,36 @@ hermretro's own tests. Every header says how to use it.
 | Saves | `save.c`, `save.h` | battery RAM with a version and a check sum |
 | Sound | `sound.c`, `sound.h`, `tune.c`, `tune.h` | a frame-driven player for the four channels, a tune, two effects |
 | Randomness | `random.c`, `random.h` | numbers seeded from when the player pressed |
+| Steering and gravity | `motion.c`, `motion.h` | Independent axes, acceleration, drag and terminal speed |
+| Jump timing | `jump_window.c`, `jump_window.h` | Buffered presses and coyote time |
+| Collision response | `impact.c`, `impact.h` | Bounce and knockback |
+| Animation | `animation.c`, `animation.h` | Timed frames, loops and one-shots |
+| Facing | `facing.c`, `facing.h` | Direction and horizontal mirroring |
+| Health | `health.c`, `health.h` | Damage, protection and healing |
+| Timers | `countdown.c`, `countdown.h` | Cooldown or repeating period |
+| Score | `score.c`, `score.h` | Add multiplied points without overflow |
+| Combos | `combo.c`, `combo.h` | Streak window and multiplier |
+| HUD updates | `hud_value.c`, `hud_value.h` | Redraw changed numbers only, needs hud |
+| Camera | `camera.c`, `camera.h` | Follow a target inside bounds |
+| States | `states.c`, `states.h` | Transitions, pause and restart |
+| Checkpoints | `checkpoint.c`, `checkpoint.h` | Keep selected restart data in RAM |
+| Pool | `pool.c`, `pool.h` | Reusable object slots |
+| Overlap | `overlap.c`, `overlap.h` | Hitbox and hurtbox intersections |
+| Projectile | `projectile.c`, `projectile.h` | Shot movement and lifetime |
+| Patrol | `patrol.c`, `patrol.h` | Patrol between two bounds |
+| Pursuit | `pursuit.c`, `pursuit.h` | Chase or flee a target |
+| Spawn | `spawn.c`, `spawn.h` | Spawn delay and availability |
+| Pickup | `pickup.c`, `pickup.h` | Collectibles and respawn |
+| Particles | `particles.c`, `particles.h` | Particle motion and lifetime |
+| Shake | `shake.c`, `shake.h` | Camera shake offsets |
+| Flash | `flash.c`, `flash.h` | Sprite or palette flashes |
+| Hitstop | `hitstop.c`, `hitstop.h` | Brief impact freezes |
+| Palette cycle | `palette_cycle.c`, `palette_cycle.h` | Rotate selected colors |
+| Transition | `transition.c`, `transition.h` | Timed screen changes |
+| Tween | `tween.c`, `tween.h` | Linear and eased interpolation |
+| Typewriter | `typewriter.c`, `typewriter.h` | Progressive dialogue text |
+| Menu | `menu.c`, `menu.h` | Selection and held navigation |
 
-
-Read a piece with `skill_view("hermretro:c-game-development", file_path="templates/pieces/body.c")`.
-Write the source and matching header into the game's `src/`. For the complete Glimmer Hedge example see
+Use [component tools](components.md) to copy files directly, then adapt them to the game.
+For the complete Glimmer Hedge example see
 [the sample game](pieces.md#the-sample-game). Copy only into a new project.
