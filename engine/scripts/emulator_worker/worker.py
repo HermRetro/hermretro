@@ -150,8 +150,7 @@ class EmulatorWorker:
         execution_started_ns = time.monotonic_ns()
         try:
             need_every_frame = recording is not None or on_frame is not None
-            render_every_frame = need_every_frame or until is not None
-            for step_index in range(frames):
+            for _ in range(frames):
                 if self.cancel_event.is_set():
                     raise SessionCancelled("The emulator operation was cancelled")
                 if recording is not None and self.execution_ns + time.monotonic_ns() - execution_started_ns >= recording.limits["maxWallTimeMs"] * 1_000_000:
@@ -165,7 +164,7 @@ class EmulatorWorker:
                     before = getattr(emulator, "frame_count", None)
                     if isinstance(before, bool) or not isinstance(before, int):
                         raise RuntimeError("The native starting frame counter is unavailable")
-                    alive = emulator.tick(1, render_every_frame or step_index == frames - 1, False)
+                    alive = emulator.tick(1, True, False)
                     after = getattr(emulator, "frame_count", None)
                 except Exception as error:
                     raise NativeFrameAccountingError(

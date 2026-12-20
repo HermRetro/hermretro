@@ -16,7 +16,7 @@ import {
 import { ensurePlayerRuntime } from "./setup-package.mjs";
 import { prefetchWheels } from "./setup-wheels.mjs";
 import { pythonAccessError } from "./setup-python.mjs";
-import { defaultDataRoot, isPathWithin, lstatIfPresent } from "./script-paths.mjs";
+import { defaultDataRoot, isPathWithin, lstatIfPresent } from "./setup-common.mjs";
 import { checkSetupAbort } from "./setup-io.mjs";
 import { cleanupSetup, failedPartial } from "./setup-cleanup.mjs";
 

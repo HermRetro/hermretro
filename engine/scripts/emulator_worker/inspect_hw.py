@@ -135,12 +135,8 @@ def inspect_memory(self, params: dict[str, Any]) -> dict[str, Any]:
             else [int(emulator.memory[address + index]) for index in range(length)]
         )
     else:
-        sliced = emulator.memory[bank, address:address + length] if length > 1 else None
-        values = (
-            sliced
-            if isinstance(sliced, (list, bytes, bytearray, memoryview)) and len(sliced) == length
-            else [int(emulator.memory[bank, address + index]) for index in range(length)]
-        )
+        # PyBoy 2.7.0 enforces strict `< bank_size` on banked slice stops; per-byte reads safely reach the bank end.
+        values = [int(emulator.memory[bank, address + index]) for index in range(length)]
 
     result: dict[str, Any] = {
         "view": view,

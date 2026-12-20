@@ -30,10 +30,17 @@ class RenderTrackingEmulator:
         if isinstance(key, slice):
             self.slice_calls += 1
             return [(addr & 0xFF) for addr in range(key.start, key.stop)]
-        if isinstance(key, tuple) and isinstance(key[1], slice):
-            self.slice_calls += 1
-            bank, sl = key
-            return [((bank + addr) & 0xFF) for addr in range(sl.start, sl.stop)]
+        if isinstance(key, tuple):
+            bank, target = key
+            if isinstance(target, slice):
+                # PyBoy 2.7.0 rejects banked slices whose exclusive stop reaches the end of VRAM (0x2000) or WRAM (0x1000).
+                if (target.start >= 0x8000 and target.stop >= 0xA000) or (
+                    target.start >= 0xC000 and (target.stop - (0xC000 if bank == 0 else 0xD000)) >= 0x1000
+                ):
+                    raise IndexError("Out of bounds for reading bank")
+                self.slice_calls += 1
+                return [((bank + addr) & 0xFF) for addr in range(target.start, target.stop)]
+            return (bank + target) & 0xFF
         return key & 0xFF
 
 
@@ -42,16 +49,12 @@ class EmulatorPerfTests(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
 
-    def test_advance_skips_intermediate_render_when_unobserved(self) -> None:
+    def test_advance_renders_every_tick_so_cancel_never_leaves_stale_screen(self) -> None:
         emu = RenderTrackingEmulator()
         worker = worker_module.EmulatorWorker(Path(self.folder.name))
         worker.emulator = emu
         worker.advance(5)
-        self.assertEqual(emu.renders, [False, False, False, False, True])
-
-        emu.renders.clear()
-        worker.advance(3, until=lambda: False)
-        self.assertEqual(emu.renders, [True, True, True])
+        self.assertEqual(emu.renders, [True, True, True, True, True])
 
     def test_unstamped_rom_digest_matches_reference_copy(self) -> None:
         rom = bytes(range(256)) * 128  # 32 KiB
@@ -91,7 +94,7 @@ class EmulatorPerfTests(unittest.TestCase):
         manifest = json.loads(manifest_bytes)
         self.assertEqual(manifest["bytesUsed"], rec.bytes_used)
 
-    def test_inspect_memory_uses_slice_reads_when_supported(self) -> None:
+    def test_inspect_memory_slices_unbanked_and_reaches_end_of_vram_and_wram_banks(self) -> None:
         emu = RenderTrackingEmulator()
         worker = worker_module.EmulatorWorker(Path(self.folder.name))
         worker.emulator = emu
@@ -99,9 +102,15 @@ class EmulatorPerfTests(unittest.TestCase):
         res = worker.inspect_memory({"view": "memory", "region": "wram", "offset": 0, "length": 16})
         self.assertEqual(emu.slice_calls, 1)
         self.assertEqual(res["hex"], bytes(range(16)).hex())
-        res_banked = worker.inspect_memory({"view": "memory", "region": "vram", "offset": 0, "length": 8, "bank": 1})
-        self.assertEqual(emu.slice_calls, 2)
-        self.assertEqual(res_banked["hex"], bytes(range(1, 9)).hex())
+        # CGB attribute map at the end of VRAM bank 1 (0x9C00..0xA000) and end of WRAM bank 1 (0xDC00..0xE000).
+        vram_end = worker.inspect_memory(
+            {"view": "memory", "region": "vram", "offset": 0x1C00, "length": 0x400, "bank": 1}
+        )
+        self.assertEqual(vram_end["hex"], bytes(((1 + 0x9C00 + i) & 0xFF) for i in range(0x400)).hex())
+        wram_end = worker.inspect_memory(
+            {"view": "memory", "region": "wram", "offset": 0x0C00, "length": 0x400, "bank": 1}
+        )
+        self.assertEqual(wram_end["hex"], bytes(((1 + 0xDC00 + i) & 0xFF) for i in range(0x400)).hex())
 
 
 if __name__ == "__main__":

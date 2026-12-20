@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 743,
  "symlink_count": 0,
- "total_bytes": 38970465,
+ "total_bytes": 38968774,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "79b4b662fdb9f2966bd5490efa08e2bac01cdc5aec77d972c8b8431caf8c586f",
+ "aggregate_sha256": "04beae0eb57a6dd0750f3b739d3cee319dbe72058f858b54b1fef123bd547813",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1889815,
+   "size": 1889795,
    "mode": "0o644",
-   "sha256": "2eebf1647c424d037945aff7b28de154d33abdcc7794b030a26c879f7b37de53"
+   "sha256": "1cb54a9df836d0218d8d9fd306b5647db2ad64e9fd21559e61c161023f47bae0"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -499,16 +499,16 @@
   {
    "path": "scripts/dependency-catalog.mjs",
    "type": "file",
-   "size": 10347,
+   "size": 9257,
    "mode": "0o644",
-   "sha256": "065f7b37c2ccee4a452fa095e57d71aca9cf2c873d11da5e8deb5f4612a9e707"
+   "sha256": "f82598ed31e69eec192e060f97ed43142314ee5304745dea611ea2a06da00030"
   },
   {
    "path": "scripts/dependency-doctor.mjs",
    "type": "file",
    "size": 38850,
    "mode": "0o644",
-   "sha256": "3405e8efbe0d358a78120e3a37a32c50467c4002c417fd42d13f2d601ea39ae3"
+   "sha256": "aecd3992fa0afcaf3987d91eb05823e97f9691845dda1415d3f0475b8a37bb50"
   },
   {
    "path": "scripts/emulator-wheels.lock",
@@ -534,9 +534,9 @@
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
    "type": "file",
-   "size": 9316,
+   "size": 9198,
    "mode": "0o644",
-   "sha256": "eef12e2e64f516ea5e6c7b3ffb392a3a821df2210e14a75e10b5b15e0b0de3d0"
+   "sha256": "53a086d7280a0bebb71e66e35695f6c769671d4f85f949884e9f423e490c5568"
   },
   {
    "path": "scripts/emulator_worker/media.py",
@@ -555,9 +555,9 @@
   {
    "path": "scripts/emulator_worker/recording.py",
    "type": "file",
-   "size": 54076,
+   "size": 53727,
    "mode": "0o644",
-   "sha256": "d723b830d07c925af44f279153792f5b72e7b5b33e5a2e4fd45f49a3840a2f2f"
+   "sha256": "56ee346c61daf4de478daa7411738b3f141e895f4d8ba8c2597e1defca342011"
   },
   {
    "path": "scripts/emulator_worker/watch.py",
@@ -569,9 +569,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 64672,
+   "size": 64550,
    "mode": "0o644",
-   "sha256": "2572f0539b041bd73e8f9bbf5dffb3a105a54276cb270443cf5313b2f346ac83"
+   "sha256": "4be84aaf4822da5bec2686d6b4bb1539b954871fd6c76661b25594bdcb2e707c"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -609,46 +609,46 @@
    "sha256": "b7c7908d5ca1ad646be5439d10f29aa6ada4442f37a7dcef02c3bdb0f2b63391"
   },
   {
-   "path": "scripts/script-paths.mjs",
+   "path": "scripts/setup-cleanup.mjs",
+   "type": "file",
+   "size": 9084,
+   "mode": "0o644",
+   "sha256": "053c77a7e5c34a1b4ddf57dbd4e450933506cd73cd239ab544608ee894be6213"
+  },
+  {
+   "path": "scripts/setup-common.mjs",
    "type": "file",
    "size": 1695,
    "mode": "0o644",
    "sha256": "10e9dba0d6435177b535680a92b581f5df66987423bf1efe4a4d26a14cb7d83c"
   },
   {
-   "path": "scripts/setup-cleanup.mjs",
-   "type": "file",
-   "size": 9072,
-   "mode": "0o644",
-   "sha256": "4011813607b1b26f0ab8197d1f661e6d0e06359ff3a485598b665a34415985f9"
-  },
-  {
    "path": "scripts/setup-compiler.mjs",
    "type": "file",
    "size": 7170,
    "mode": "0o644",
-   "sha256": "46b3d91290f549c58e4e128e18bef93e6b2ca4c2849e47423efb901ef87c9fa8"
+   "sha256": "7be9731cc1402a3b728d488bb3531fca942ff30be3e2f360b5a3c7da602fc39b"
   },
   {
    "path": "scripts/setup-components.mjs",
    "type": "file",
    "size": 29538,
    "mode": "0o644",
-   "sha256": "8bebf589a8f41e8008b7458c91816a245259d91b60b5b3aca792c19908c5f07f"
+   "sha256": "493639a704dd0c29fe4037c58ee73acd98c1a7cc4cf1a5ec9bb267eb39ddfbd3"
   },
   {
    "path": "scripts/setup-download.mjs",
    "type": "file",
-   "size": 12014,
+   "size": 12050,
    "mode": "0o644",
-   "sha256": "71af3cbc0cd7e6ac5911d5443bb2dd2b340aa0f7e830588ef01106aa0162762e"
+   "sha256": "ba21d684100e247a89d276a33f6ce1c6066c61e312d38efaa3133c285a666d0d"
   },
   {
    "path": "scripts/setup-io.mjs",
    "type": "file",
-   "size": 25306,
+   "size": 25294,
    "mode": "0o644",
-   "sha256": "855d628f5ed838469c2c04be7edb5043c6b1833c5335bca6a9a5ced0dc88bbe7"
+   "sha256": "d35e06fdad3db60c855fc3a84267fd1dd8ff2d3888da72d56c7a56330045671d"
   },
   {
    "path": "scripts/setup-package.mjs",
@@ -660,37 +660,37 @@
   {
    "path": "scripts/setup-python.mjs",
    "type": "file",
-   "size": 8761,
+   "size": 8773,
    "mode": "0o644",
-   "sha256": "f5a534d773928f6f192f3288d39b673bc5250479cf38454edb2eb958c3ee56d4"
+   "sha256": "dc08f3b41ded8111325bff88b84e3378dc594cfc3ff14bc4f1288f3f4bb97326"
   },
   {
    "path": "scripts/setup-tar.mjs",
    "type": "file",
    "size": 12839,
    "mode": "0o644",
-   "sha256": "4a09e0367a80700cc854411b4600c37a094b0e2b470d9fccb56f7fd25f9acf6b"
+   "sha256": "ea1723b556808c03a51a014f7209753b070ccb32ffdc986eed2ca23d0ef19923"
   },
   {
    "path": "scripts/setup-wheels.mjs",
    "type": "file",
-   "size": 6869,
+   "size": 6887,
    "mode": "0o644",
-   "sha256": "abe36289eeb824ac184a518740460dd59f71ffd570765dd602ba8a073f645600"
+   "sha256": "92eef517faf66cc92585b41d612b0a61430f48cdc55a8257115d520d00519f7b"
   },
   {
    "path": "scripts/setup.mjs",
    "type": "file",
    "size": 50821,
    "mode": "0o644",
-   "sha256": "31922674e2bebf80e75f4b58919a96c039e614b6255ebdfca78b79594f083c39"
+   "sha256": "2dd5c369e4560ff902ef0b93d3e8f0534e8062138caa5cd325621a0964ac723a"
   },
   {
    "path": "scripts/start-mcp.mjs",
    "type": "file",
-   "size": 10345,
+   "size": 10265,
    "mode": "0o644",
-   "sha256": "abd4de5a5b7070269f7953d9d9690c37d1262a218477d327a81ec8bb755a12d6"
+   "sha256": "e6ae31f6adf25a646fdeb80a05cf20d5f2d0974f627085d46bbd2389dfd46752"
   },
   {
    "path": "src/assets/asset-common.js",
@@ -751,9 +751,9 @@
   {
    "path": "src/assets/png.js",
    "type": "file",
-   "size": 17391,
+   "size": 17703,
    "mode": "0o644",
-   "sha256": "58628982cf651ffd57002f2f964080a7178be0cb2978edea9ca4e5e1faaac2eb"
+   "sha256": "85cb11590601c1f4859fe2d9700918a85ea6fcf1685896f00ea2c49a06bf3620"
   },
   {
    "path": "src/authoring/actors.js",
@@ -933,16 +933,16 @@
   {
    "path": "src/build/c-commands.js",
    "type": "file",
-   "size": 10279,
+   "size": 10038,
    "mode": "0o644",
-   "sha256": "946d13ef04ee1454b945c7c9432a7bd6f76c1a7b32a3a01bcd0a9b6cad7640ed"
+   "sha256": "9829d3d24e435e259fe3f1af7bb53f1207ccc9ff86c789d6b59dbb70ca7639e0"
   },
   {
    "path": "src/build/c-dependencies.js",
    "type": "file",
-   "size": 7759,
+   "size": 7710,
    "mode": "0o644",
-   "sha256": "23823e042d0db650d1b5afd4ad845f310025ed8d85613c4499f1ecb5e78930b9"
+   "sha256": "61b250bf9e5acaacd4514e9c5b3e9a202feb20e495194f7a9c28613a249cdb35"
   },
   {
    "path": "src/build/c-diagnostics.js",

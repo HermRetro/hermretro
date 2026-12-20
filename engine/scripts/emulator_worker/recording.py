@@ -312,11 +312,8 @@ class Recording:
             raise RuntimeError("The recording is finalized and immutable")
         row = {"sequence": self.sequence + 1, "previousDigest": self.event_digest,
                "kind": kind, "branchId": self.branch_id, "frame": self.frame, **body}
-        # Encode keys before/after "digest" once and splice "digest" in sorted-key order.
-        before = encoded({key: value for key, value in row.items() if key < "digest"})
-        after = encoded({key: value for key, value in row.items() if key > "digest"})
-        row["digest"] = digest(before[:-1] + b"," + after[1:])
-        data = before[:-1] + b',"digest":"' + row["digest"].encode("ascii") + b'",' + after[1:] + b"\n"
+        row["digest"] = digest(encoded(row))
+        data = encoded(row) + b"\n"
         self.check_budget(len(data), emergency=emergency)
         event_path = self.root / "events.jsonl"
         if self.resolve_path(str(event_path), existing=False) != event_path or event_path.is_symlink():

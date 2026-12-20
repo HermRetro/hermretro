@@ -2,6 +2,7 @@
 // the build can tell. A source steers it with words in its text, which its object carries on to the link:
 //   FAIL <message>     the compile fails, naming this line of the source
 //   SLEEP <ms>         the compile waits that long first
+//   WAIT_CONCURRENT <n> wait until at least <n> compile calls have started (proves real overlap without wall-clock checks)
 //   LINK_SLEEP <ms>    the link waits that long first
 //   EDIT <path>        the compile appends a line to that file (a game's source edited while it builds)
 //   READ <path>        the compile lists that file as read in its dependency file, as the preprocessor would
@@ -69,6 +70,24 @@ async function compile(text, source) {
   for (const [index, line] of lines.entries()) {
     const [word, ...rest] = line.split(" ");
     if (word === "SLEEP") await delay(Number(rest[0]));
+    if (word === "WAIT_CONCURRENT") {
+      const needed = Number(rest[0]);
+      const deadline = Date.now() + 5_000;
+      let started = 0;
+      while (Date.now() < deadline) {
+        const recorded = (await readFile(calls, "utf8"))
+          .split("\n")
+          .filter(Boolean)
+          .map((entry) => JSON.parse(entry));
+        started = recorded.filter((entry) => entry.args.includes("-c")).length;
+        if (started >= needed) break;
+        await delay(10);
+      }
+      if (started < needed) {
+        process.stderr.write(`${source}:${index + 1}: error 20: only ${started} concurrent compiles started (needed ${needed})\n`);
+        process.exit(1);
+      }
+    }
     if (word === "EDIT") await appendFile(rest.join(" "), "\n// edited while building\n");
     if (word === "SPAM") await spam(Number(rest[0]));
     if (word === "SAY") process.stderr.write(`${rest.join(" ")}\n`);

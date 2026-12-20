@@ -7,7 +7,6 @@ const LABEL = /^\s*(?:[A-Za-z_.$][\w.$]*|\d+\$)\s*::?/;
 const DIRECTIVE = /^\s*\.(incbin|include)(?![\w$.])(.*)$/i;
 const QUOTED = /^\s*"([^"]*)"/;
 const slashed = (relative) => relative.split(path.sep).join("/");
-const PREPROCESSED = path.join("build", "preprocessed.d");
 
 /** The prerequisites of the one rule in a dependency file, unescaped as GCC's preprocessor writes them. */
 export function dependencyFiles(text) {
@@ -66,9 +65,9 @@ const allowed = (roots, file) => isInside(roots.staging, file) || isInside(roots
 async function dependencyList(roots, stem, preprocess) {
   const text = await readIfPresent(`${stem}.d`);
   if (text !== undefined) return { text };
-  const listed = path.join(roots.staging, PREPROCESSED);
+  const listed = `${stem}.preprocessed.d`;
   await rm(listed, { force: true });
-  const stop = await preprocess(PREPROCESSED);
+  const stop = await preprocess(path.relative(roots.staging, listed));
   if (stop) return { halted: stop };
   const generated = await readIfPresent(listed);
   return generated === undefined ? { unlisted: true } : { text: generated, generated: true };

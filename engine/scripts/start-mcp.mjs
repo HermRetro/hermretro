@@ -23,11 +23,6 @@ import {
   requireChromaticHostTarget,
 } from "./chromatic-runtime.mjs";
 
-function defaultDataRoot(environment = process.env, platform = process.platform) {
-  if (platform === "darwin") return path.join(os.homedir(), "Library", "Application Support");
-  return environment.XDG_DATA_HOME?.trim() || path.join(os.homedir(), ".local", "share");
-}
-
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const packageManifestBytes = 1024 * 1024;
 const bundledRuntimeGuidance =
@@ -256,8 +251,12 @@ async function startMcpLauncher() {
   const { runtimeRoot, serverPath } = preparedRuntime;
   if (runtimeRoot !== canonicalPackageRoot) verifyLauncherPlatform(runtimeRoot);
   const localToolchainPath = path.join(runtimeRoot, ".local");
-  const setupRoot =
-    process.env.GB_STUDIO_SETUP_ROOT || path.join(defaultDataRoot(process.env, platform), "modretro-chromatic");
+  const home = process.env.HOME || os.homedir();
+  const dataRoot =
+    platform === "darwin"
+      ? path.join(home, "Library", "Application Support")
+      : process.env.XDG_DATA_HOME || path.join(home, ".local", "share");
+  const setupRoot = process.env.GB_STUDIO_SETUP_ROOT || path.join(dataRoot, "modretro-chromatic");
   if (!path.isAbsolute(setupRoot)) throw new Error("The dependency setup root must be absolute.");
   let defaultToolchainRoot = path.join(setupRoot, "toolchain");
   if (existsSync(localToolchainPath)) {

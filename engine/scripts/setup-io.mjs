@@ -4,10 +4,10 @@ import { createHash } from "node:crypto";
 import { constants, lstatSync, realpathSync } from "node:fs";
 import { chmod, copyFile, lstat, mkdir, open, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort, isPathWithin, lstatIfPresent } from "./script-paths.mjs";
+import { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort, isPathWithin, lstatIfPresent } from "./setup-common.mjs";
 import { archiveName, inspectTarArchive, inspectTarWithDigest, visitTar, writeAll } from "./setup-tar.mjs";
 
-export { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort, inspectTarArchive, lstatIfPresent as metadata };
+export { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort, inspectTarArchive, lstatIfPresent };
 
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const progress = (context, event) => {

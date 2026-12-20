@@ -72,16 +72,29 @@ test("decodeValidatedPng matches pngjs pixel-for-pixel across all 5 PNG filter t
     assert.deepEqual(fast.data, ref.data, `RGBA filterType=${filterType}`);
   }
 
-  // RGB (colorType 2) with and without tRNS
+  // RGB (colorType 2) with and without tRNS (including pixels matching the non-zero colour key)
   const rgbRows = Buffer.alloc(height * (width * 3 + 1));
   for (let y = 0; y < height; y += 1) {
     const row = y * (width * 3 + 1);
-    rgbRows[row] = y % 5;
-    for (let x = 0; x < width * 3; x += 1) rgbRows[row + 1 + x] = (x * 7 + y * 11) & 0xff;
+    rgbRows[row] = 0;
+    for (let x = 0; x < width; x += 1) {
+      const px = row + 1 + x * 3;
+      if ((x + y) % 5 === 0) {
+        rgbRows[px] = 7;
+        rgbRows[px + 1] = 14;
+        rgbRows[px + 2] = 21;
+      } else {
+        rgbRows[px] = (x * 7 + y * 11) & 0xff;
+        rgbRows[px + 1] = (x * 13 + y * 5) & 0xff;
+        rgbRows[px + 2] = (x * 3 + y * 17) & 0xff;
+      }
+    }
   }
   for (const trns of [undefined, Buffer.from([0, 7, 0, 14, 0, 21])]) {
     const bytes = makePng({ width, height, colorType: 2, trns, rawScanlines: rgbRows });
-    assert.deepEqual(decodeValidatedPng(bytes).data, PNG.sync.read(bytes, { checkCRC: true }).data);
+    const decoded = decodeValidatedPng(bytes).data;
+    assert.deepEqual(decoded, PNG.sync.read(bytes, { checkCRC: true }).data);
+    if (trns) assert.deepEqual([...decoded.subarray(0, 4)], [0, 0, 0, 0], "keyed RGB pixel zeroes RGBA like pngjs");
   }
 
   // Indexed (colorType 3) with PLTE + tRNS
@@ -96,15 +109,17 @@ test("decodeValidatedPng matches pngjs pixel-for-pixel across all 5 PNG filter t
   const idxBytes = makePng({ width, height, colorType: 3, plte, trns, rawScanlines: idxRows });
   assert.deepEqual(decodeValidatedPng(idxBytes).data, PNG.sync.read(idxBytes, { checkCRC: true }).data);
 
-  // Grayscale (colorType 0) with tRNS and Grayscale+Alpha (colorType 4)
+  // Grayscale (colorType 0) with non-zero tRNS key and Grayscale+Alpha (colorType 4)
   const grayRows = Buffer.alloc(height * (width + 1));
   for (let y = 0; y < height; y += 1) {
     const row = y * (width + 1);
     grayRows[row] = 0;
-    for (let x = 0; x < width; x += 1) grayRows[row + 1 + x] = (x * 15 + y * 19) & 0xff;
+    for (let x = 0; x < width; x += 1) grayRows[row + 1 + x] = (x + y) % 4 === 0 ? 77 : (x * 15 + y * 19) & 0xff;
   }
-  const grayBytes = makePng({ width, height, colorType: 0, trns: Buffer.from([0, 0]), rawScanlines: grayRows });
-  assert.deepEqual(decodeValidatedPng(grayBytes).data, PNG.sync.read(grayBytes, { checkCRC: true }).data);
+  const grayBytes = makePng({ width, height, colorType: 0, trns: Buffer.from([0, 77]), rawScanlines: grayRows });
+  const grayDecoded = decodeValidatedPng(grayBytes).data;
+  assert.deepEqual(grayDecoded, PNG.sync.read(grayBytes, { checkCRC: true }).data);
+  assert.deepEqual([...grayDecoded.subarray(0, 4)], [0, 0, 0, 0], "keyed grayscale pixel zeroes RGBA like pngjs");
 
   const gaRows = Buffer.alloc(height * (width * 2 + 1));
   for (let y = 0; y < height; y += 1) {

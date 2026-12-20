@@ -114,10 +114,17 @@ function expandEightBitToRgba({ width, height, colorType, channels, inflated, pl
         const r = inflated[cur + x];
         const g = inflated[cur + x + 1];
         const b = inflated[cur + x + 2];
-        data[out] = r;
-        data[out + 1] = g;
-        data[out + 2] = b;
-        data[out + 3] = hasKey && r === keyR && g === keyG && b === keyB ? 0 : 255;
+        if (hasKey && r === keyR && g === keyG && b === keyB) {
+          data[out] = 0;
+          data[out + 1] = 0;
+          data[out + 2] = 0;
+          data[out + 3] = 0;
+        } else {
+          data[out] = r;
+          data[out + 1] = g;
+          data[out + 2] = b;
+          data[out + 3] = 255;
+        }
         out += 4;
       }
     }
@@ -149,10 +156,17 @@ function expandEightBitToRgba({ width, height, colorType, channels, inflated, pl
       const cur = y * rowBytes + 1;
       for (let x = 0; x < width; x += 1) {
         const v = inflated[cur + x];
-        data[out] = v;
-        data[out + 1] = v;
-        data[out + 2] = v;
-        data[out + 3] = hasKey && v === keyGray ? 0 : 255;
+        if (hasKey && v === keyGray) {
+          data[out] = 0;
+          data[out + 1] = 0;
+          data[out + 2] = 0;
+          data[out + 3] = 0;
+        } else {
+          data[out] = v;
+          data[out + 1] = v;
+          data[out + 2] = v;
+          data[out + 3] = 255;
+        }
         out += 4;
       }
     }

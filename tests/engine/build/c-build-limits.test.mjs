@@ -7,6 +7,7 @@ import test from "node:test";
 import { C_OUTPUT_BUDGET_BYTES } from "../../../engine/src/build/c-commands.js";
 import {
   abortWhenCompiling,
+  assertCompiledPrefix,
   assertNoStaging,
   builtFiles,
   cGame,
@@ -26,6 +27,8 @@ test("the output of every command counts against one budget: the build stops onc
   const { result } = await game.build();
   assert.deepEqual([result.success, result.outputTruncated, result.rom], [false, true, null]);
   const { compiled, linked } = compiledAndLinked(await game.calls());
+  const ordered = Object.keys({ "src/main.c": "", ...files }).sort();
+  assertCompiledPrefix(compiled, ordered, 4);
   assert.equal(compiled.includes("src/z_after.c"), false, "no compile once it is spent");
   assert.equal(linked, undefined);
   assert.ok(Buffer.byteLength(result.stdout + result.stderr) <= C_OUTPUT_BUDGET_BYTES + 1024);
@@ -60,7 +63,10 @@ test("a compile error and a later command that overflows the budget are both rep
     { code: "BUILD_OUTPUT_LIMIT", resourcePath: undefined },
     { code: "COMPILER_ERROR", resourcePath: "src/a.c" },
   ]);
-  assert.equal(compiledAndLinked(await game.calls()).compiled.includes("src/z_after.c"), false);
+  const { compiled, linked } = compiledAndLinked(await game.calls());
+  assertCompiledPrefix(compiled, ["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c", "src/main.c", "src/z_after.c"], 1);
+  assert.equal(compiled.includes("src/z_after.c"), false);
+  assert.equal(linked, undefined);
 });
 
 test("a compile error and a later compile that uses up the time are both reported", async (t) => {
@@ -84,6 +90,11 @@ test("a compile error and a later compile that uses up the time are both reporte
   ]);
   assert.equal(result.exitCode, 1, "the compile error's exit code");
   const { compiled, linked } = compiledAndLinked(await game.calls());
+  assertCompiledPrefix(
+    compiled,
+    ["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c", "src/f.c", "src/g.c", "src/h.c", "src/main.c", "src/z_after.c"],
+    4,
+  );
   assert.deepEqual([compiled.includes("src/z_after.c"), linked], [false, undefined]);
   await assertNoStaging(game.root);
 });

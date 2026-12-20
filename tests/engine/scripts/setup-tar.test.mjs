@@ -6,14 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 
-import {
-  COMPILER_DOWNLOADS,
-  COMPILER_FILES,
-  NODE_RELEASES,
-  getCompilerDownloads,
-  getCompilerFiles,
-  getNodeReleases,
-} from "../../../engine/scripts/dependency-catalog.mjs";
+import { getCompilerDownloads, getCompilerFiles, getNodeReleases } from "../../../engine/scripts/dependency-catalog.mjs";
 import { applySetup } from "../../../engine/scripts/setup.mjs";
 import {
   extractArchive,
@@ -84,15 +77,16 @@ test("runSetupCommand tail capture keeps exact final bytes across many chunks", 
   assert.equal(written.sha256, createHash("sha256").update(raw).digest("hex"));
 });
 
-test("dependency-catalog lazy proxies and getters agree and remain read-only", () => {
-  assert.equal(NODE_RELEASES["linux-x64"].sha256, getNodeReleases()["linux-x64"].sha256);
-  assert.deepEqual(Object.keys(NODE_RELEASES).sort(), Object.keys(getNodeReleases()).sort());
-  assert.equal(COMPILER_FILES["out/cli/gb-studio-cli.js"], getCompilerFiles()["out/cli/gb-studio-cli.js"]);
-  assert.equal(Array.isArray(COMPILER_DOWNLOADS), true);
-  assert.equal(COMPILER_DOWNLOADS.length, getCompilerDownloads().length);
-  assert.equal(COMPILER_DOWNLOADS.find((item) => item.archive === "binjgb.wasm")?.archive, "binjgb.wasm");
+test("dependency-catalog lazy getters return frozen read-only catalogs", () => {
+  const nodeReleases = getNodeReleases();
+  const compilerFiles = getCompilerFiles();
+  const compilerDownloads = getCompilerDownloads();
+  assert.match(nodeReleases["linux-x64"].sha256, /^[a-f0-9]{64}$/u);
+  assert.match(compilerFiles["out/cli/gb-studio-cli.js"], /^[a-f0-9]{64}$/u);
+  assert.equal(Array.isArray(compilerDownloads), true);
+  assert.equal(compilerDownloads.find((item) => item.archive === "binjgb.wasm")?.archive, "binjgb.wasm");
   assert.throws(() => {
-    NODE_RELEASES["linux-x64"] = null;
+    nodeReleases["linux-x64"] = null;
   }, TypeError);
 });
 

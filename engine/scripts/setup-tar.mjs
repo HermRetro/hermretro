@@ -5,7 +5,7 @@ import { lstat, open } from "node:fs/promises";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
-import { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort } from "./script-paths.mjs";
+import { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort } from "./setup-common.mjs";
 
 const WINDOWS_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
 

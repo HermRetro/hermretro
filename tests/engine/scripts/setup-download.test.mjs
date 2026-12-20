@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile, li
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { GBDK_RELEASES, NODE_RELEASES, SOURCE_RELEASES, UV_RELEASES } from "../../../engine/scripts/dependency-catalog.mjs";
+import { GBDK_RELEASES, SOURCE_RELEASES, UV_RELEASES, getNodeReleases } from "../../../engine/scripts/dependency-catalog.mjs";
 import { downloadArchive } from "../../../engine/scripts/setup-download.mjs";
 
 const bytes = "game-tools";
@@ -127,7 +127,7 @@ test("setup checks the source of each archive before touching its cache", async 
   await assert.rejects(offline({ ...release, archive: "other.whl" }), refused);
   await assert.rejects(offline({ ...release, archive: "../tools.tgz" }), { code: "INVALID_RELEASE" });
   assert.deepEqual(await readdir(setupRoot), []);
-  for (const group of [UV_RELEASES, GBDK_RELEASES, NODE_RELEASES, SOURCE_RELEASES]) {
+  for (const group of [UV_RELEASES, GBDK_RELEASES, getNodeReleases(), SOURCE_RELEASES]) {
     for (const entry of Object.values(group)) assert.equal(await offline(entry), undefined);
   }
 });
@@ -170,7 +170,7 @@ test("every redirect stays with the original provider, even after a valid hop", 
 test("GitHub's asset hosts are unavailable to registry and source downloads", async (t) => {
   const setupRoot = await realpath(await mkdtemp(path.join(tmpdir(), "redirect-")));
   t.after(() => rm(setupRoot, { recursive: true, force: true }));
-  for (const entry of [SOURCE_RELEASES.cli, SOURCE_RELEASES.yarn, NODE_RELEASES["linux-x64"]]) {
+  for (const entry of [SOURCE_RELEASES.cli, SOURCE_RELEASES.yarn, getNodeReleases()["linux-x64"]]) {
     const requested = [];
     const fetchImpl = async (url, options) => {
       assert.equal(options.redirect, "manual");

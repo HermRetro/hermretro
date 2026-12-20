@@ -11,7 +11,7 @@ import {
   assertOwnedPath,
   checkSetupAbort,
   ensureOwnedDirectory,
-  metadata,
+  lstatIfPresent,
   SETUP_IO_LIMITS,
   setupSha256File,
   SetupIoError,
@@ -59,7 +59,7 @@ export async function downloadArchive(
   const destination = path.join(cache, wheel ? release.archive : release.sha256 + "-" + release.archive);
   await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
   const quarantined = [];
-  if (await metadata(destination)) {
+  if (await lstatIfPresent(destination)) {
     const cached = await lstat(destination);
     if (!cached.isFile() || cached.isSymbolicLink())
       throw new SetupIoError("UNSAFE_PATH", "The owned archive cache contains a non-file entry.", {
@@ -101,7 +101,7 @@ export async function downloadArchive(
   for (let attempt = 1; ; attempt++) {
     checkSetupAbort(context.signal);
     await assertOwnedPath(context.setupRoot, partial, { allowMissing: true });
-    const file = await metadata(partial);
+    const file = await lstatIfPresent(partial);
     if (file && (!file.isFile() || file.nlink !== 1))
       throw new SetupIoError("UNSAFE_PATH", "Setup requires a regular, unshared partial archive.");
     if (file && file.size > maximumBytes) quarantined.push(await quarantine(context, partial, "oversized"));
@@ -128,7 +128,7 @@ export async function downloadArchive(
       checkSetupAbort(context.signal);
       await assertOwnedPath(context.setupRoot, partial);
       await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
-      if (await metadata(destination))
+      if (await lstatIfPresent(destination))
         throw new SetupIoError("DESTINATION_EXISTS", "Setup cache changed during its locked download.", {
           path: destination,
         });
@@ -141,7 +141,7 @@ export async function downloadArchive(
       const details = { ...error.details, source: release.url, attempt, partialPath: partial, quarantined };
       if (code === "CHECKSUM_MISMATCH" || code === "SIZE_LIMIT") {
         try {
-          if (await metadata(partial)) quarantined.push(await quarantine(context, partial, "incomplete"));
+          if (await lstatIfPresent(partial)) quarantined.push(await quarantine(context, partial, "incomplete"));
         } catch (cleanupError) {
           throw new SetupIoError(
             code,
@@ -243,7 +243,7 @@ async function transfer({ context, source, partial, prefix, fetchImpl, signal, m
   const flags =
     constants.O_WRONLY |
     (constants.O_NOFOLLOW ?? 0) |
-    ((await metadata(partial)) ? 0 : constants.O_CREAT | constants.O_EXCL);
+    ((await lstatIfPresent(partial)) ? 0 : constants.O_CREAT | constants.O_EXCL);
   const handle = await open(partial, flags, 0o600);
   try {
     const opened = await handle.stat();

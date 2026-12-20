@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { SetupIoError } from "./setup-io.mjs";
+import { SetupIoError } from "./setup-common.mjs";
 
 // Compatibility requirements, shared by doctor, setup planning and installation; installVersion pins new installs.
 export const DEPENDENCY_CATALOG = Object.freeze({
@@ -64,39 +64,6 @@ export const DEPENDENCY_CATALOG = Object.freeze({
 
 export const SUPPORTED_SETUP_PLATFORMS = Object.freeze(["darwin-arm64", "linux-arm64", "linux-x64"]);
 
-function lazyReadOnly(target, load) {
-  return new Proxy(target, {
-    get(_target, prop) {
-      const targetValue = load();
-      const value = Reflect.get(targetValue, prop);
-      return typeof value === "function" ? value.bind(targetValue) : value;
-    },
-    has(_target, prop) {
-      return prop in load();
-    },
-    ownKeys() {
-      return Reflect.ownKeys(load());
-    },
-    getOwnPropertyDescriptor(_target, prop) {
-      const desc = Object.getOwnPropertyDescriptor(load(), prop);
-      if (!desc) return undefined;
-      if (Array.isArray(target) && prop === "length") {
-        return { value: desc.value, writable: true, enumerable: false, configurable: false };
-      }
-      return { ...desc, configurable: true };
-    },
-    set() {
-      return false;
-    },
-    defineProperty() {
-      return false;
-    },
-    deleteProperty() {
-      return false;
-    },
-  });
-}
-
 let cachedNodeReleases;
 export function getNodeReleases() {
   if (cachedNodeReleases === undefined) {
@@ -122,7 +89,6 @@ export function getNodeReleases() {
   }
   return cachedNodeReleases;
 }
-export const NODE_RELEASES = lazyReadOnly({}, getNodeReleases);
 
 const uv = (archive, sha256) => ({
   version: DEPENDENCY_CATALOG.uv.installVersion,
@@ -228,9 +194,6 @@ export function getCompilerFiles() {
 export function getCompilerDownloads() {
   return loadCompilerManifest().downloads;
 }
-
-export const COMPILER_FILES = lazyReadOnly({}, getCompilerFiles);
-export const COMPILER_DOWNLOADS = lazyReadOnly([], getCompilerDownloads);
 
 let cachedArchives;
 function knownArchives() {

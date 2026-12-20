@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { lstatIfPresent } from "./script-paths.mjs";
+import { lstatIfPresent } from "./setup-common.mjs";
 
 function samePath(left, right) {
   return path.resolve(left) === path.resolve(right);

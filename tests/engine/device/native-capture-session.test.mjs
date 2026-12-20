@@ -325,7 +325,7 @@ test("opening is refused for a project not selected, invalid artwork, and a trac
   await s.check("opening");
 });
 
-test("the page serves its scripts as the service read them when it was made, and fails to open without one", async (t) => {
+test("the page serves its scripts as the service read them on first use, and fails to open without one", async (t) => {
   const scripts = await realpath(await mkdtemp(path.join(tmpdir(), "native-capture-scripts-")));
   t.after(() => rm(scripts, { recursive: true, force: true }));
   const source = fileURLToPath(new URL("../../../engine/src/", import.meta.url));

@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { assemblerDirective, dependencyFiles } from "../../../engine/src/build/c-dependencies.js";
 import {
+  assertCompiledPrefix,
   assertNoStaging,
   builtFiles,
   cGame,
@@ -125,7 +126,9 @@ test("a C source that reads a file outside the game is refused, naming the sourc
   });
   assert.deepEqual(located(refusal), { resourcePath: "src/main.c", line: undefined, file });
   assert.match(refusal.message, /^src\/main\.c reads .*secret #1\.h, which is outside the game/);
-  assert.equal(compiledAndLinked(await game.calls()).compiled.includes("src/z.c"), false, "no compile after it");
+  const { compiled, linked } = compiledAndLinked((await game.calls()).slice(2));
+  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/z.c"], 0);
+  assert.deepEqual([compiled.includes("src/z.c"), linked], [false, undefined], "no compile after it");
 });
 
 test("a C source that read a file outside the game is refused even when its compile failed", async (t) => {
@@ -142,7 +145,7 @@ test("a C source whose failed compile wrote no dependency list is refused for th
   assert.deepEqual(args, [
     `-I${path.join(cwd, "src")}`,
     "-Wf-M",
-    "-Wf-Wp-MG,-MF,build/preprocessed.d",
+    "-Wf-Wp-MG,-MF,build/obj/src/main.c.preprocessed.d",
     "-c",
     "-o",
     "build/obj/src/main.c.o",
@@ -312,6 +315,7 @@ for (const [stop, code, cancelled, options] of [
     assert.deepEqual(result.diagnostics.map((diagnostic) => diagnostic.code), [code]);
     assert.ok((await readFile(result.logPath, "utf8")).includes(`\nstopped: ${result.diagnostics[0].message}\n`));
     const { compiled, linked } = compiledAndLinked((await game.calls()).slice(2));
+    assertCompiledPrefix(compiled, ["src/a.s", "src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/z.c"], 0);
     assert.deepEqual([compiled.includes("src/a.s"), compiled.includes("src/z.c"), linked], [true, false, undefined], "nothing starts after the stop");
   });
 }

@@ -94,7 +94,6 @@ export async function compileAndLink({ lcc, roots, deadline, signal, sources, ob
   let frontier = 0;
   let committedBytes = 0;
   let stopLaunching = false;
-  let preprocessQueue = Promise.resolve();
   const abortAll = () => {
     stopLaunching = true;
     stopController.abort();
@@ -153,22 +152,15 @@ export async function compileAndLink({ lcc, roots, deadline, signal, sources, ob
         advanceFrontier();
         return;
       }
-      const preprocess = (dependencies) => {
-        const job = preprocessQueue.then(async () => {
-          if (workerSignal.aborted) return undefined;
-          const pass = await run(
-            preprocessArguments(roots.staging, source, object, dependencies),
-            workerSignal,
-            cmdBudget,
-          );
-          if (pass.internalAbort && !stopped(pass)) return undefined;
-          return stopped(pass) ? stopOf(pass) : undefined;
-        });
-        preprocessQueue = job.then(
-          () => undefined,
-          () => undefined,
+      const preprocess = async (dependencies) => {
+        if (workerSignal.aborted) return undefined;
+        const pass = await run(
+          preprocessArguments(roots.staging, source, object, dependencies),
+          workerSignal,
+          cmdBudget,
         );
-        return job;
+        if (pass.internalAbort && !stopped(pass)) return undefined;
+        return stopped(pass) ? stopOf(pass) : undefined;
       };
       const checked = await readOutsideGame(roots, source, object, { preprocess, halted });
       if (ownController.signal.aborted) return;

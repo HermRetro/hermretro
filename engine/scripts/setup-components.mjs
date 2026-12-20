@@ -26,7 +26,7 @@ import {
 import { parseResolvedRequirements, installWheels } from "./setup-wheels.mjs";
 export { parseResolvedRequirements };
 import { downloadArchive } from "./setup-download.mjs";
-import { isPathWithin, lstatIfPresent } from "./script-paths.mjs";
+import { isPathWithin, lstatIfPresent } from "./setup-common.mjs";
 import {
   SetupIoError,
   assertOwnedPath,

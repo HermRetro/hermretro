@@ -9,6 +9,7 @@ import { discoverProject } from "../../../engine/src/project/project.js";
 import {
   DESCRIPTOR,
   abortWhenCompiling,
+  assertCompiledPrefix,
   assertNoStaging,
   builtFiles,
   cGame,
@@ -111,7 +112,7 @@ test("the header title is the name in upper-case letters, digits and spaces, at 
   }
 });
 
-test("every .c and .s under src/ is compiled in the order of its path, then linked once in that order", async (t) => {
+test("every .c and .s under src/ is compiled, then linked once in the order of its path", async (t) => {
   const game = await cGame(t, {
     "src/main.c": undefined,
     "src/b.c": "int b;\n",
@@ -273,7 +274,9 @@ test("a cancelled build stops the compiler, reports it and replaces nothing", as
   const { pid } = calls.find((call) => call.args.at(-1) === "src/main.c");
   assert.throws(() => process.kill(pid, 0), { code: "ESRCH" }, "the stopped compiler has exited");
   const { compiled, linked } = compiledAndLinked(calls);
-  assert.deepEqual([compiled.includes("src/z_after.c"), linked], [false, undefined], "nothing runs after the cancel");
+  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/z_after.c"], 0);
+  assert.equal(compiled.includes("src/z_after.c"), false, "nothing runs after the cancel");
+  assert.equal(linked, undefined, "nothing is linked");
   assert.deepEqual(await builtFiles(game.root), before);
   await assertNoStaging(game.root);
 });
@@ -299,7 +302,9 @@ test("one time limit covers every command of the build, though each alone would 
   assert.deepEqual([result.success, result.exitCode], [false, null]);
   assert.equal(result.diagnostics[0].code, "BUILD_TIMEOUT");
   const { compiled, linked } = compiledAndLinked(await game.calls());
-  assert.deepEqual([compiled.includes("src/z_after.c"), linked], [false, undefined], "no command once time is up");
+  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/s4.c", "src/z_after.c"], 1);
+  assert.equal(compiled.includes("src/z_after.c"), false, "no command once time is up");
+  assert.equal(linked, undefined);
   assert.match(await readFile(result.logPath, "utf8"), /^exit code: none\nstopped: The compiler exceeded the requested time limit\.$/m);
   await assert.rejects(readFile(path.join(game.root, "build/game.gbc")), { code: "ENOENT" });
   await assertNoStaging(game.root);
@@ -364,15 +369,15 @@ test("rom_build's GB Studio arguments are refused for a C game, and naming its o
 });
 
 test("independent C sources compile concurrently and link in deterministic sorted order", async (t) => {
+  const parallel = (await import("node:os")).availableParallelism() >= 2;
+  const body = parallel ? "WAIT_CONCURRENT 2\n" : "int ok;\n";
   const game = await cGame(t, {
-    "src/a.c": "SLEEP 350\n",
-    "src/b.c": "SLEEP 350\n",
-    "src/c.c": "SLEEP 350\n",
-    "src/main.c": "SLEEP 350\n",
+    "src/a.c": body,
+    "src/b.c": body,
+    "src/c.c": "int c;\n",
+    "src/main.c": "int m;\n",
   });
-  const started = performance.now();
   const { result } = await game.build();
-  const elapsed = performance.now() - started;
   assert.equal(result.success, true, result.stderr);
   const { compiled, linked } = compiledAndLinked(await game.calls());
   const expected = ["src/a.c", "src/b.c", "src/c.c", "src/main.c"];
@@ -381,8 +386,4 @@ test("independent C sources compile concurrently and link in deterministic sorte
     linked.args.slice(linked.args.indexOf("build/game.gbc") + 1),
     expected.map((source) => `build/obj/${source}.o`),
   );
-  // 4 x 350ms files run sequentially would exceed 1400ms + process overhead; parallel stays well below 1200ms even on 2 CPUs.
-  if ((await import("node:os")).availableParallelism() >= 2) {
-    assert.ok(elapsed < 1200, `expected parallel compilation under 1200ms, got ${Math.round(elapsed)}ms`);
-  }
 });

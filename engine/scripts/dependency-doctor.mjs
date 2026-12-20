@@ -13,7 +13,7 @@ import {
   getNodeReleases,
 } from "./dependency-catalog.mjs";
 import { boundPythonVersion, emulatorReceipt } from "./python-runtime.mjs";
-import { defaultDataRoot, isMissingError, isPathWithin } from "./script-paths.mjs";
+import { defaultDataRoot, isMissingError, isPathWithin } from "./setup-common.mjs";
 import { CLI_SAVE_SIGNATURE_PATCH } from "./setup-compiler.mjs";
 import { runSetupCommand, setupSha256File } from "./setup-io.mjs";
 
@@ -395,7 +395,7 @@ async function detectRuntime(result, context) {
       "dependency-doctor.mjs",
       "dependency-catalog.mjs",
       "node-releases.tsv",
-      "script-paths.mjs",
+      "setup-common.mjs",
       "setup-io.mjs",
       "setup-tar.mjs",
     ]) {

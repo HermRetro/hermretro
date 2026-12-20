@@ -207,7 +207,7 @@ test("the page serves the player's scripts as the service read them when it was 
   assert.deepEqual(Buffer.from(await served.arrayBuffer()), original);
 });
 
-test("a player script missing when the service was made fails a preview with the player, not one without", async (t) => {
+test("a player script missing on first use fails a preview with the player, not one without", async (t) => {
   const project = await copyStarter(t);
   const folder = await webExport(t);
   const rom = await readFile(path.join(folder, ROM));
