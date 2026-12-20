@@ -215,3 +215,14 @@ class NodeDiscovery(unittest.TestCase):
             mock.patch.object(node_discovery, "_installed_node_version", return_value=(22, 1, 0)),
         ):
             self.assertTrue(node_discovery.find_node()["ok"])
+
+    def test_find_git_remembers_a_passing_command_line_tools_probe(self):
+        with (
+            mock.patch.object(node_discovery, "_XCODE_CLT_OK", False),
+            mock.patch.object(node_discovery.host_os, "MACOS", True),
+            mock.patch.object(node_discovery, "find_command", return_value="/usr/bin/git"),
+            mock.patch.object(node_discovery.subprocess, "run", return_value=mock.Mock(returncode=0)) as probe,
+        ):
+            self.assertEqual(node_discovery.find_git(), "/usr/bin/git")
+            self.assertEqual(node_discovery.find_git(), "/usr/bin/git")
+            probe.assert_called_once_with(["/usr/bin/xcode-select", "-p"], capture_output=True, timeout=5)
