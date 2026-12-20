@@ -10,6 +10,8 @@ import logging
 import threading
 import time
 
+from ...system.errors import CodedError
+
 __all__ = ["cancel", "cancel_share", "status"]
 
 MAX_ENDED = 100
@@ -20,23 +22,16 @@ _lock = threading.Lock()
 _jobs: dict[str, Job] = {}
 
 
-class JobError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
-
+class JobError(CodedError):
     def to_dict(self) -> dict:
         return {"ok": False, "code": self.code, "error": self.message}
 
 
-class InstallError(Exception):
+class InstallError(CodedError):
     """Nothing was changed, unless ``details`` says where something was kept."""
 
     def __init__(self, code: str, message: str, **details):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+        super().__init__(code, message)
         self.details = details
 
     def to_dict(self) -> dict:

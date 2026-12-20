@@ -16,7 +16,8 @@ from itertools import islice
 from pathlib import Path
 
 from ..game import descriptors
-from ..system import file_identity
+from ..system import file_identity, safe_io
+from ..system.errors import CodedError
 from ..system.locks import file_lock, history_lock
 from ..system.host_os import clone_file, ignores_case, supports_file_clone
 from . import clone_source
@@ -51,10 +52,8 @@ FILES = "files"
 REASONS = ("build", "before-restore")
 
 
-class SnapshotError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class SnapshotError(CodedError):
+    pass
 
 
 @dataclass
@@ -127,9 +126,7 @@ def game_dir(base: Path, game: str) -> Path:
 
 
 def _write_json(path: Path, value: dict) -> None:
-    partial = path.with_name(path.name + ".part")
-    partial.write_text(json.dumps(value, indent=1, sort_keys=True), encoding="utf-8")
-    os.replace(partial, path)
+    safe_io.atomic_write_json(path, value, indent=1, sort_keys=True, create_parent=False, suffix=".part")
 
 
 def _read_meta(folder: Path) -> dict | None:

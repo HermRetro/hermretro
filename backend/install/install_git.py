@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import tempfile
 import unicodedata
@@ -13,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 from ..game import game_card, organization
+from ..system import node_discovery
 from .install_source import GITHUB, Source, SourceError
 
 __all__ = [
@@ -75,7 +75,7 @@ def git_environment() -> dict:
 
 
 def run_git(args: list[str], *, cwd: Path, timeout: int = QUICK_TIMEOUT, url: str = "") -> str:
-    git = shutil.which("git")
+    git = node_discovery.find_git()
     if git is None:
         raise SourceError("NO_GIT", "git is not installed; install it to install games from a link.")
     code, output, error = run_command([git, *SAFE_CONFIG, *args], cwd, git_environment(), timeout)

@@ -13,11 +13,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 
 from . import c_sources, game_card, game_files, layout, licence, organization
-from ..publish import publish_github
 from .freshness import source_digest
 from .layout import INSTALL_FILE, PENDING_FILE, PUBLISH_FILE
 from .descriptors import game_project_file, project_files
@@ -48,7 +48,25 @@ __all__ = [
     "record_pending",
     "record_publish",
     "unpublished_changes",
+    "valid_repo",
 ]
+
+_GITHUB_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
+_GITHUB_REPO = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+
+
+def valid_repo(repo) -> bool:
+    """Whether ``repo`` is ``owner/name`` as GitHub allows them."""
+    if not isinstance(repo, str) or repo.count("/") != 1:
+        return False
+    owner, name = repo.split("/")
+    return (
+        bool(_GITHUB_LOGIN.match(owner) and _GITHUB_REPO.match(name))
+        and not name.startswith("-")
+        and name not in (".", "..")
+        and not name.endswith(".git")
+    )
+
 
 SHARE_REVIEWS = "share-reviews"
 CONTRIBUTIONS = "contributions"
@@ -125,7 +143,7 @@ def publish_preview(root: Path, args: dict) -> dict:
     record, card = published(root), game_card.load(root)
     bump = args.get("bump") if args.get("bump") in VERSION_PARTS else "patch"
     named = args.get("license") if licence.problem(args.get("license")) is None else None
-    given = args.get("repo") if publish_github.valid_repo(args.get("repo")) else None
+    given = args.get("repo") if valid_repo(args.get("repo")) else None
     return {
         "repo": (record or {}).get("repo") or given,
         "version": next_version(record["version"], bump) if record else first_version(card),

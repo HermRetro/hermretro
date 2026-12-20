@@ -30,7 +30,7 @@ def move_game_versions(old_root: str, new_root: str, *, on_undo=None) -> int:
             after = base / versions._digest(f"{new}\0{image}")
             if not before.is_dir():
                 continue
-            with versions._version_lock(old / relative), versions._version_lock(image):
+            with versions._version_locks(old / relative, image):
                 if not before.is_dir() or fence.stale(before, old):
                     continue
                 if after.is_dir() and not after.is_symlink() and fence.stale(after, new):
@@ -48,7 +48,7 @@ def move_game_versions(old_root: str, new_root: str, *, on_undo=None) -> int:
 
 def _undo(before: Path, after: Path, original: Path, image: Path) -> None:
     """Only a version folder that moved belongs to this transaction. Leave any new occupant alone."""
-    with versions._version_lock(original), versions._version_lock(image):
+    with versions._version_locks(original, image):
         if os.path.lexists(before):
             raise FileExistsError(before)
         os.rename(after, before)

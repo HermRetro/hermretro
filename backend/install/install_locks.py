@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import os
 import re
-import threading
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from ..system import paths
+from ..system.errors import CodedError
 from ..system.locks import LockBusy, file_lock
 
 __all__ = [
@@ -34,17 +34,14 @@ STATE = ".hermretro-installs"
 CHANGES_LOCK = "changes.lock"
 RESETTING = "hermretro is being reset. Try again when the reset has finished."
 BUSY_FOR_RESET = "A game is being installed, updated, published or checked for updates. Try again when it has finished."
-_held = threading.local()
 
 
-class SwapError(Exception):
+class SwapError(CodedError):
     """A change of a game's folders that did not happen, or did not finish: ``code``, a sentence for the user, and
     ``details`` (``kept``: where what the user may need is, with ``RECOVERY_NEEDED``)."""
 
     def __init__(self, code: str, message: str, **details):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+        super().__init__(code, message)
         self.details = details
 
     def to_dict(self) -> dict:
@@ -56,21 +53,16 @@ def id_lock(games: Path, identifier: str, *, wait: float | None = None):
     """One install, update, go back or publish of a game id at a time on this machine. Taken again by the same thread,
     it is already held. ``wait``: give up after that many seconds (``SwapError`` ``GAME_BUSY``) instead of waiting for as
     long as it takes. Refused at once while the factory reset runs."""
-    held = _held.__dict__.setdefault("ids", set())
-    key = (os.path.realpath(games), identifier)
-    if key in held:
-        yield
-        return
     folder = Path(games) / STATE
     with ExitStack() as stack:
         stack.enter_context(changes_open())
         folder.mkdir(exist_ok=True)
         try:
-            stack.enter_context(file_lock(folder / f"{identifier}.lock", create_parent=False, timeout=wait))
+            stack.enter_context(
+                file_lock(folder / f"{identifier}.lock", create_parent=False, timeout=wait, reentrant=True)
+            )
         except LockBusy:
             raise SwapError("GAME_BUSY", "Another install, update or publish of this game is running.") from None
-        held.add(key)
-        stack.callback(held.discard, key)
         yield
 
 
@@ -102,15 +94,8 @@ def games_lock(games: Path):
 def changes_open():
     """Hold off the factory reset while a change of the library's games runs (``changes.lock`` shared); ``GAME_BUSY``
     at once while a reset runs. Taken again by the same thread, it is already held."""
-    if getattr(_held, "changes", False):
+    with _changes(True, RESETTING, reentrant=True):
         yield
-        return
-    with _changes(True, RESETTING):
-        _held.changes = True
-        try:
-            yield
-        finally:
-            _held.changes = False
 
 
 @contextmanager
@@ -120,10 +105,12 @@ def changes_paused():
 
 
 @contextmanager
-def _changes(shared: bool, busy: str):
+def _changes(shared: bool, busy: str, *, reentrant: bool = False):
     with ExitStack() as stack:
         try:
-            stack.enter_context(file_lock(paths.runtime_dir() / CHANGES_LOCK, shared=shared, blocking=False))
+            stack.enter_context(
+                file_lock(paths.runtime_dir() / CHANGES_LOCK, shared=shared, blocking=False, reentrant=reentrant)
+            )
         except LockBusy:
             raise SwapError("GAME_BUSY", busy) from None
         yield

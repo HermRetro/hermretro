@@ -10,6 +10,7 @@ import signal
 import subprocess
 import threading
 import time
+from collections import deque
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -87,9 +88,9 @@ class EngineProcess:
         self._lock = threading.Lock()
         self._write_lock = threading.Lock()
         self._seq = 0
-        self.stderr_tail: list[str] = []
+        self.stderr_tail: deque[str] = deque(maxlen=400)
         self.output_lines = 0  # every line the worker has written so far: a sign of life during a long tool call
-        self.notifications: list[dict] = []
+        self.notifications: deque[dict] = deque(maxlen=100)
         self.server_info: dict | None = None
         self.capabilities: dict | None = None
         self.started_monotonic: float | None = None
@@ -162,7 +163,8 @@ class EngineProcess:
         finally:
             if not self.alive():
                 self.notifications.clear()
-                del self.stderr_tail[:-20]
+                if len(self.stderr_tail) > 20:
+                    self.stderr_tail = deque(list(self.stderr_tail)[-20:], maxlen=400)
                 if self._compiler_temp is not None:
                     directory, self._compiler_temp = self._compiler_temp, None
                     directory.cleanup()
@@ -235,7 +237,6 @@ class EngineProcess:
                     message = json.loads(line)
                 except json.JSONDecodeError:
                     self.stderr_tail.append("[unparsed stdout] " + line)
-                    del self.stderr_tail[:-400]
                     continue
                 if "id" in message and ("result" in message or "error" in message):
                     with self._lock:
@@ -255,7 +256,6 @@ class EngineProcess:
                     )
                 else:
                     self.notifications.append(message)
-                    del self.notifications[:-100]
         with self._lock:
             waiters, self._pending = list(self._pending.values()), {}
         for waiter in waiters:
@@ -267,11 +267,10 @@ class EngineProcess:
             for line in stderr:
                 self.output_lines += 1
                 self.stderr_tail.append(line)
-                del self.stderr_tail[:-400]
 
     def _send(self, obj: dict) -> None:
         if not self.alive():
-            raise EngineError("Engine process is not running", "".join(self.stderr_tail[-20:]))
+            raise EngineError("Engine process is not running", "".join(list(self.stderr_tail)[-20:]))
         with self._write_lock:
             self._proc.stdin.write(json.dumps(obj, separators=(",", ":")) + "\n")
             self._proc.stdin.flush()

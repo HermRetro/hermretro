@@ -6,7 +6,6 @@ these names are not a public plugin API yet: `tools/ci/hermes_api_check.py` chec
 
 from __future__ import annotations
 
-import asyncio
 import functools
 import importlib
 import os
@@ -27,6 +26,7 @@ from .api_chats import (  # noqa: F401 - re-exported
     listed_chat_count,
     root_chat_ids,
     run_profile_command,
+    session_lookup,
 )
 
 # (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a
@@ -360,6 +360,8 @@ def on_gateway(profile_home: Path, work):
             return await work(client)
 
     def run():
+        import asyncio
+
         token = set_hermes_home_override(str(profile_home))
         try:
             outcome["value"] = asyncio.run(asyncio.wait_for(connected(), GATEWAY_TIMEOUT))

@@ -4,17 +4,15 @@ as changed. Unknown keys in ``game.json`` are kept, so later versions can add fi
 
 from __future__ import annotations
 
-import fcntl
 import functools
 import json
-import os
 import re
-import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
 from stat import S_ISREG
 
+from ..system.locks import file_lock
 from ..system.safe_io import atomic_write_bytes, atomic_write_json
 from . import categories, licence, shelf_reads
 from .categories import GENRES as GENRES  # public: the tool's schema and the contract
@@ -83,9 +81,6 @@ TEXT_FIELDS = ("title", "tagline", "description", "about")
 PLACEHOLDER = re.compile(r"\b(todo|tbd|tbc|lorem ipsum|placeholder|fill (this|me) in|coming soon)\b", re.I)
 
 
-_held = threading.local()
-
-
 @contextmanager
 def folder_lock(root: Path):
     """Hold the game folder's lock: the gateway and the broker both write a game's card and layout files, and each
@@ -94,20 +89,8 @@ def folder_lock(root: Path):
     it)."""
     folder = Path(root) / RECORD_DIR
     folder.mkdir(exist_ok=True)
-    held = _held.__dict__.setdefault("locks", set())
-    with open(folder / LOCK_FILE, "a+") as handle:
-        info = os.fstat(handle.fileno())
-        key = (info.st_dev, info.st_ino)
-        if key in held:
-            yield
-            return
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        held.add(key)
-        try:
-            yield
-        finally:
-            held.discard(key)
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    with file_lock(folder / LOCK_FILE, create_parent=False, reentrant=True):
+        yield
 
 
 def locked(function):
@@ -134,7 +117,7 @@ def load(root: Path, *, required: bool = False) -> dict:
             return {}
         if not S_ISREG(info.st_mode) or info.st_size > MAX_CARD_BYTES:
             return {}
-        data = json.loads(shelf_reads.read_text(path, info))
+        data = shelf_reads.read_json(path, info)
     except OSError:
         if required:
             raise

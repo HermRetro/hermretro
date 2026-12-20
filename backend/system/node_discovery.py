@@ -155,3 +155,15 @@ def find_command(name: str) -> str | None:
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
     return None
+
+
+def find_git() -> str | None:
+    """Find a usable git executable, skipping macOS's uninstalled /usr/bin/git shim."""
+    path = find_command("git")
+    if host_os.MACOS and path == "/usr/bin/git":
+        try:
+            if subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, timeout=5).returncode:
+                return None
+        except (OSError, subprocess.SubprocessError):
+            return None
+    return path

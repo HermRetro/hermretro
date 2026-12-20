@@ -11,6 +11,8 @@ import tempfile
 import time
 from dataclasses import dataclass
 
+from ..game import release
+from ..system.errors import CodedError
 from . import github_setup
 
 __all__ = ["BRANCH", "GitHubError", "accounts", "identity", "missing_commit", "preview", "request", "valid_repo"]
@@ -21,7 +23,6 @@ MAX_OUTPUT_BYTES = 1024 * 1024
 MAX_ERROR_CHARS = 400
 MAX_NAME_CHARS = 100
 LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
-REPO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 # A branch name as GitHub reports one, safe to give git (no option, no range, no lock file).
 BRANCH = re.compile(r"^(?!-)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]{1,200}(?<![./])(?<!\.lock)$")
 EMAIL_SHAPED = re.compile(r"\S+@\S+")
@@ -31,14 +32,12 @@ _TOKENS = re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}|\bgithub_pat_[A-Za-z0-9_]{2
 _STATUS = re.compile(r"^HTTP/[0-9.]+ (\d{3})")
 
 
-class GitHubError(Exception):
+class GitHubError(CodedError):
     """``gh`` could not answer: ``code`` (``GH_MISSING``, ``GH_SIGNED_OUT``, ``GITHUB_UNAVAILABLE``), a sentence,
     and ``status`` (the HTTP status, None when there was none) and ``retry_after`` (seconds) when known."""
 
     def __init__(self, code: str, message: str, *, status: int | None = None, retry_after: int | None = None):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+        super().__init__(code, message)
         self.status = status
         self.retry_after = retry_after
         self.write_possible = False
@@ -222,15 +221,7 @@ def accounts() -> list[str]:
 
 def valid_repo(repo) -> bool:
     """Whether ``repo`` is ``owner/name`` as GitHub allows them."""
-    if not isinstance(repo, str) or repo.count("/") != 1:
-        return False
-    owner, name = repo.split("/")
-    return (
-        bool(LOGIN.match(owner) and REPO_NAME.match(name))
-        and not name.startswith("-")
-        and name not in (".", "..")
-        and not name.endswith(".git")
-    )
+    return release.valid_repo(repo)
 
 
 def clean_name(value) -> str | None:

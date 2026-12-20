@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
-from functools import lru_cache
 from pathlib import Path
 
 from ..game import cartridge, game_cover, valid_id
@@ -154,9 +155,23 @@ def view(batch: str, usage: Callable[[str], dict | None] | None = None) -> dict:
     return body
 
 
-@lru_cache(maxsize=64)
-def _cached_cover_image(_sha: str, data: bytes) -> str | None:
-    return game_cover.cover_image(data)
+_COVER_CACHE_LOCK = threading.Lock()
+_COVER_CACHE: OrderedDict[str, str | None] = OrderedDict()
+_COVER_CACHE_MAX = 64
+
+
+def _cached_cover_image(sha: str, data: bytes) -> str | None:
+    with _COVER_CACHE_LOCK:
+        if sha in _COVER_CACHE:
+            _COVER_CACHE.move_to_end(sha)
+            return _COVER_CACHE[sha]
+    rendered = game_cover.cover_image(data)
+    with _COVER_CACHE_LOCK:
+        _COVER_CACHE[sha] = rendered
+        _COVER_CACHE.move_to_end(sha)
+        while len(_COVER_CACHE) > _COVER_CACHE_MAX:
+            _COVER_CACHE.popitem(last=False)
+    return rendered
 
 
 def cover(batch: str, folder: str) -> str | None:

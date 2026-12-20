@@ -62,7 +62,7 @@ def operation_id(request_id: str) -> str:
 
 def _read(path: Path) -> dict:
     try:
-        data = json.loads(shelf_reads.read_text(Path(path)))
+        data = shelf_reads.read_json(Path(path))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -79,7 +79,13 @@ def page_records(device: Path) -> dict:
 
 
 def page_record(device: Path, identity: str | None) -> dict | None:
-    return page_records(device).get(identity) if identity else None
+    if not identity:
+        return None
+    try:
+        value = shelf_reads.read_json(Path(device) / PAGE_FILE, key=identity)
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def write_page(device: Path, identity: str, record: dict, known=None, *, replacing: str | None = None) -> bool:

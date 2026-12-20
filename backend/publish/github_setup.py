@@ -41,11 +41,7 @@ def find_gh():
 
 
 def git():
-    path = node_discovery.find_command("git")
-    if sys.platform == "darwin" and path == "/usr/bin/git":
-        if subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, timeout=5).returncode:
-            return None
-    return path
+    return node_discovery.find_git()
 
 
 def git_installer():

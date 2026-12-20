@@ -40,7 +40,7 @@ class Environment(unittest.TestCase):
 
         with (
             mock.patch.object(install_git.subprocess, "run", side_effect=run),
-            mock.patch.object(install_git.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}"),
+            mock.patch.object(install_git.node_discovery, "find_git", return_value="/usr/bin/git"),
             mock.patch.dict(os.environ, {"GH_TOKEN": environment.get("token", "")}),
             self.assertRaises(SourceError),
         ):
@@ -69,6 +69,19 @@ class Environment(unittest.TestCase):
         with mock.patch.object(install_git, "MAX_OUTPUT_BYTES", 10), self.assertRaises(SourceError) as refused:
             install_git.run_git(["--version", "--build-options"], cwd=Path("/"))
         self.assertEqual(refused.exception.code, "OUTPUT")
+
+    def test_macos_uninstalled_git_shim_is_rejected_with_no_git(self):
+        with (
+            mock.patch.object(install_git.node_discovery.host_os, "MACOS", True),
+            mock.patch.object(install_git.node_discovery, "find_command", return_value="/usr/bin/git"),
+            mock.patch.object(
+                install_git.node_discovery.subprocess, "run", return_value=mock.Mock(returncode=2)
+            ) as probe,
+            self.assertRaises(SourceError) as missing,
+        ):
+            install_git.run_git(["--version"], cwd=Path("/"))
+        self.assertEqual(missing.exception.code, "NO_GIT")
+        probe.assert_called_once_with(["/usr/bin/xcode-select", "-p"], capture_output=True, timeout=5)
 
 
 class Tree(unittest.TestCase):

@@ -12,15 +12,13 @@ from ...install import SwapError, install_locks
 from ...game import layout, project
 from ...hermes import host
 from ...system import paths
+from ...system.errors import CodedError
 
 __all__ = ["BrokerWorkers", "WorkersBusy", "hold", "reserve"]
 
 
-class WorkersBusy(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+class WorkersBusy(CodedError):
+    pass
 
 
 class BrokerWorkers:

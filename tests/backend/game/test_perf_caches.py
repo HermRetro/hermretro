@@ -92,3 +92,38 @@ class CatalogAndStoragePerfCaches(unittest.TestCase):
         with mock.patch.object(batches, "mistake", wraps=batches.mistake) as decoded:
             self.assertEqual(batches.tool_counts(batch["id"], folder), ({"t1": 2, "t2": 1}, 1))
         self.assertEqual([c.args[0]["status"] for c in decoded.call_args_list], ["error", "ok"])
+
+    def test_registry_store_cache_hits_and_isolates_mutations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = registry_store.RegistryStore(Path(tmp))
+            store.save(
+                {"version": 1, "games": {"aaaaaaaaaaaa": {"title": "Alpha"}}, "presentations": [], "pending": {}}
+            )
+            first = store.load()
+            first["games"]["aaaaaaaaaaaa"]["title"] = "Mutated"
+            with mock.patch.object(Path, "read_text", side_effect=AssertionError("expected cache hit")):
+                second = store.load()
+            self.assertEqual(second["games"]["aaaaaaaaaaaa"]["title"], "Alpha")
+
+    def test_benchmark_cover_cache_keys_only_by_sha(self):
+        from backend.benchmark import results
+
+        results._COVER_CACHE.clear()
+        with mock.patch.object(results.game_cover, "cover_image", return_value="data:image/png;base64,abc") as render:
+            self.assertEqual(results._cached_cover_image("deadbeef", b"raw-bytes"), "data:image/png;base64,abc")
+            self.assertEqual(results._cached_cover_image("deadbeef", b"different-unused"), "data:image/png;base64,abc")
+        render.assert_called_once()
+        self.assertEqual(list(results._COVER_CACHE.keys()), ["deadbeef"])
+
+    def test_supports_file_clone_caches_per_device(self):
+        from backend.system import host_os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            key = (os.stat(folder).st_dev, host_os.LINUX, host_os.MACOS)
+            with host_os._CLONE_SUPPORT_LOCK:
+                host_os._CLONE_SUPPORT.pop(key, None)
+            first = host_os.supports_file_clone(folder)
+            with mock.patch.object(host_os.tempfile, "TemporaryDirectory", side_effect=AssertionError("reprobed")):
+                second = host_os.supports_file_clone(folder)
+            self.assertEqual(first, second)

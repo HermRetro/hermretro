@@ -12,6 +12,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 from collections.abc import Mapping
 from contextlib import ExitStack
 from functools import cache
@@ -195,17 +196,37 @@ def clone_file(source_fd: int, target: Path) -> bool:
     return False
 
 
+_DEFAULT_CLONE_FILE = clone_file
+_CLONE_SUPPORT_LOCK = threading.Lock()
+_CLONE_SUPPORT: dict[tuple[int, bool, bool], bool] = {}
+
+
 def supports_file_clone(directory: Path) -> bool:
     """Probe in the staging directory before reading a prior snapshot just for cloning."""
+    cache_key: tuple[int, bool, bool] | None = None
+    if clone_file is _DEFAULT_CLONE_FILE:
+        try:
+            cache_key = (os.stat(directory).st_dev, LINUX, MACOS)
+        except OSError:
+            cache_key = None
+        if cache_key is not None:
+            with _CLONE_SUPPORT_LOCK:
+                cached = _CLONE_SUPPORT.get(cache_key)
+                if cached is not None:
+                    return cached
     with ExitStack() as cleanup:
         try:
             probe = Path(cleanup.enter_context(tempfile.TemporaryDirectory(dir=directory)))
             with (probe / "source").open("xb+") as source:
-                return clone_file(source.fileno(), probe / "target")
+                supported = clone_file(source.fileno(), probe / "target")
         except OSError as error:
             if error.errno in (errno.ENOSPC, errno.EDQUOT):
                 return False  # the snapshot can reuse the probe's space once it is removed
             raise
+    if cache_key is not None:
+        with _CLONE_SUPPORT_LOCK:
+            _CLONE_SUPPORT[cache_key] = supported
+    return supported
 
 
 _BOOT_IDS: dict[tuple[bool, bool], str] = {}

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import contextvars
 import fcntl
-import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -30,7 +29,7 @@ def read() -> dict:
     """Raises ``OSError`` or ``ValueError`` when it cannot be read."""
     path = paths.library_dir() / CACHE
     try:
-        data = json.loads(shelf_reads.read_text(path))
+        data = shelf_reads.read_json(path)
     except FileNotFoundError:
         return {}
     if not isinstance(data, dict):
@@ -88,7 +87,9 @@ def update_info(root: Path) -> dict | None:
     record = release.installed(Path(root))
     identity = layout.game_identity(Path(root))
     try:
-        entry = read().get(identity) if identity else None
+        entry = shelf_reads.read_json(paths.library_dir() / CACHE, key=identity) if identity else None
+    except FileNotFoundError:
+        entry = None
     except (OSError, ValueError):
         return None
     seen = entry.get("seen") if isinstance(entry, dict) and isinstance(entry.get("seen"), dict) else None

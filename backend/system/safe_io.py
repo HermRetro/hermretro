@@ -84,13 +84,14 @@ def atomic_write_json(
     data,
     *,
     indent: int | None = 2,
+    sort_keys: bool = False,
     ensure_ascii: bool = True,
     create_parent: bool = True,
     prefix: str | None = None,
     suffix: str = ".tmp",
 ) -> None:
     """Serialize JSON to UTF-8 with a trailing newline and publish atomically."""
-    payload = (json.dumps(data, indent=indent, ensure_ascii=ensure_ascii) + "\n").encode("utf-8")
+    payload = (json.dumps(data, indent=indent, sort_keys=sort_keys, ensure_ascii=ensure_ascii) + "\n").encode("utf-8")
     atomic_write_bytes(
         path,
         payload,

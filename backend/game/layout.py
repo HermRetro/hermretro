@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import uuid
 from pathlib import Path
@@ -121,7 +120,7 @@ def state(root: Path, name: str) -> dict:
     if name in (INSTALL_FILE, IMPORTED_FILE):
         return play_record(root, name) or {}
     try:
-        data = json.loads(shelf_reads.read_text(Path(root) / STATE_DIR / name))
+        data = shelf_reads.read_json(Path(root) / STATE_DIR / name)
     except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -130,10 +129,9 @@ def state(root: Path, name: str) -> dict:
 def play_record(root: Path, name: str) -> dict | None:
     """A missing provenance record is normal. An unreadable one cannot authorize playback or builds."""
     try:
-        text = shelf_reads.record_text(Path(root) / STATE_DIR / name, MAX_PLAY_RECORD_BYTES)
-        if text is None:
+        record = shelf_reads.record_json(Path(root) / STATE_DIR / name, MAX_PLAY_RECORD_BYTES)
+        if record is None:
             return None
-        record = json.loads(text)
     except (ValueError, RecursionError) as error:
         raise OSError(f"Unreadable game record: {name}") from error
     if not isinstance(record, dict):

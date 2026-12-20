@@ -498,13 +498,7 @@ def tool_result_payload(result) -> dict | None:
 def library_game_for(candidates) -> tuple[str, Path] | None:
     """For the first of ``candidates`` inside a library game. The deepest root wins, so a project inside another game's
     folder is never taken for that game."""
-    roots = []
-    for entry in registry().load()["games"].values():
-        if isinstance(entry, dict) and isinstance(entry.get("projectRoot"), str):
-            try:
-                roots.append(Path(os.path.realpath(entry["projectRoot"])))
-            except (OSError, ValueError):
-                continue
+    index = game.ownership.root_index(registry().load()["games"])
     for candidate in candidates:
         if not isinstance(candidate, str) or not candidate:
             continue
@@ -512,10 +506,9 @@ def library_game_for(candidates) -> tuple[str, Path] | None:
             real = Path(os.path.realpath(candidate))
         except (OSError, ValueError):
             continue
-        holding = [root for root in roots if (real == root or root in real.parents) and root.is_dir()]
-        if holding:
-            root = max(holding, key=lambda path: len(path.parts))
-            return game.game_id(root), root
+        found = game.ownership.owner_in(index, real)
+        if found is not None:
+            return game.game_id(found[2]), found[2]
     return None
 
 
