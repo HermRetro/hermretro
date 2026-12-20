@@ -21,8 +21,8 @@ const codes = (result) => result.diagnostics.map(({ code, resourcePath }) => ({ 
 
 test("the output of every command counts against one budget: the build stops once it is spent", async (t) => {
   const files = { "src/a.c": "FAIL broken here\n" };
-  for (const name of ["b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "z_after"])
-    files[`src/${name}.c`] = `SPAM ${2 * MiB}\n`;
+  for (const name of ["b", "c", "d", "e"]) files[`src/${name}.c`] = `SPAM ${2 * MiB}\n`;
+  for (const name of ["f", "g", "h", "z_after"]) files[`src/${name}.c`] = "SLEEP 5000\n";
   const game = await cGame(t, files);
   const { result } = await game.build();
   assert.deepEqual([result.success, result.outputTruncated, result.rom], [false, true, null]);

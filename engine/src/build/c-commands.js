@@ -162,7 +162,11 @@ export async function compileAndLink({ lcc, roots, deadline, signal, sources, ob
         if (pass.internalAbort && !stopped(pass)) return undefined;
         return stopped(pass) ? stopOf(pass) : undefined;
       };
-      const checked = await readOutsideGame(roots, source, object, { preprocess, halted });
+      const checked = await readOutsideGame(roots, source, object, {
+        preprocess,
+        halted,
+        preprocessed: path.join("build", `preprocessed-${index}.d`),
+      });
       if (ownController.signal.aborted) return;
       if (checked?.halted) {
         if (checked.halted.cancelled || checked.halted.timedOut) abortAll();

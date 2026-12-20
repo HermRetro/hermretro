@@ -145,7 +145,7 @@ test("a C source whose failed compile wrote no dependency list is refused for th
   assert.deepEqual(args, [
     `-I${path.join(cwd, "src")}`,
     "-Wf-M",
-    "-Wf-Wp-MG,-MF,build/obj/src/main.c.preprocessed.d",
+    "-Wf-Wp-MG,-MF,build/preprocessed-0.d",
     "-c",
     "-o",
     "build/obj/src/main.c.o",

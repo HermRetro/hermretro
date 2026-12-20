@@ -186,7 +186,7 @@ test("a stale managed recording view needs its own terminal journal receipt", as
   assert.equal(recording.forgetIdleViews(), true);
 });
 
-test("the page serves the player's scripts as the service read them when it was made", async (t) => {
+test("the page serves the player's scripts as the service read them on first use", async (t) => {
   const project = await copyStarter(t);
   const folder = await webExport(t);
   const rom = await readFile(path.join(folder, ROM));

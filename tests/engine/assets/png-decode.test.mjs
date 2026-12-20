@@ -72,14 +72,14 @@ test("decodeValidatedPng matches pngjs pixel-for-pixel across all 5 PNG filter t
     assert.deepEqual(fast.data, ref.data, `RGBA filterType=${filterType}`);
   }
 
-  // RGB (colorType 2) with and without tRNS (including pixels matching the non-zero colour key)
+  // RGB (colorType 2) with and without tRNS (filters 0..4 across rows; keyed non-zero pixels in unfiltered row 0)
   const rgbRows = Buffer.alloc(height * (width * 3 + 1));
   for (let y = 0; y < height; y += 1) {
     const row = y * (width * 3 + 1);
-    rgbRows[row] = 0;
+    rgbRows[row] = y % 5;
     for (let x = 0; x < width; x += 1) {
       const px = row + 1 + x * 3;
-      if ((x + y) % 5 === 0) {
+      if (y === 0 && x % 5 === 0) {
         rgbRows[px] = 7;
         rgbRows[px + 1] = 14;
         rgbRows[px + 2] = 21;

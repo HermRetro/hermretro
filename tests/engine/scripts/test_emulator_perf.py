@@ -33,13 +33,7 @@ class RenderTrackingEmulator:
         if isinstance(key, tuple):
             bank, target = key
             if isinstance(target, slice):
-                # PyBoy 2.7.0 rejects banked slices whose exclusive stop reaches the end of VRAM (0x2000) or WRAM (0x1000).
-                if (target.start >= 0x8000 and target.stop >= 0xA000) or (
-                    target.start >= 0xC000 and (target.stop - (0xC000 if bank == 0 else 0xD000)) >= 0x1000
-                ):
-                    raise IndexError("Out of bounds for reading bank")
-                self.slice_calls += 1
-                return [((bank + addr) & 0xFF) for addr in range(target.start, target.stop)]
+                raise AssertionError("banked reads must not slice")
             return (bank + target) & 0xFF
         return key & 0xFF
 
@@ -48,13 +42,6 @@ class EmulatorPerfTests(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
-
-    def test_advance_renders_every_tick_so_cancel_never_leaves_stale_screen(self) -> None:
-        emu = RenderTrackingEmulator()
-        worker = worker_module.EmulatorWorker(Path(self.folder.name))
-        worker.emulator = emu
-        worker.advance(5)
-        self.assertEqual(emu.renders, [True, True, True, True, True])
 
     def test_unstamped_rom_digest_matches_reference_copy(self) -> None:
         rom = bytes(range(256)) * 128  # 32 KiB

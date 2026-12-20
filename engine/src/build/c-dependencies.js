@@ -62,12 +62,12 @@ const allowed = (roots, file) => isInside(roots.staging, file) || isInside(roots
 
 // sdcc writes its dependency list when its preprocessor ends, which a compile that stops first, as on a file that is
 // not C, never lets it do; its preprocessor alone (`preprocess`) ends on any file.
-async function dependencyList(roots, stem, preprocess) {
+async function dependencyList(roots, stem, preprocess, preprocessed) {
   const text = await readIfPresent(`${stem}.d`);
   if (text !== undefined) return { text };
-  const listed = `${stem}.preprocessed.d`;
+  const listed = path.join(roots.staging, preprocessed);
   await rm(listed, { force: true });
-  const stop = await preprocess(path.relative(roots.staging, listed));
+  const stop = await preprocess(preprocessed);
   if (stop) return { halted: stop };
   const generated = await readIfPresent(listed);
   return generated === undefined ? { unlisted: true } : { text: generated, generated: true };
@@ -139,7 +139,12 @@ async function outsideDirective(roots, file, { search, include }, place, { seen,
  * preprocessor's dependency list (the compile's, else one from `preprocess(file)`, which runs the preprocessor alone
  * to write it and gives a reason when stopped), then every .incbin and .include of the assembly lcc assembled. Between
  * files it stops with `{ halted }` once `halted()` names a reason; `{ unlisted: true }` when neither list was written. */
-export async function readOutsideGame(roots, source, object, { preprocess, halted }) {
+export async function readOutsideGame(
+  roots,
+  source,
+  object,
+  { preprocess, halted, preprocessed = path.join("build", "preprocessed.d") },
+) {
   const walk = { seen: new Set(), halted };
   if (source.endsWith(".s")) {
     const file = path.join(roots.staging, source);
@@ -148,7 +153,7 @@ export async function readOutsideGame(roots, source, object, { preprocess, halte
   }
   const stem = path.join(roots.staging, object.replace(/\.o$/, ""));
   const assembly = { search: [path.dirname(stem)], include: [] };
-  const listed = await dependencyList(roots, stem, preprocess);
+  const listed = await dependencyList(roots, stem, preprocess, preprocessed);
   if (listed.text === undefined) return listed;
   return (
     (await outsideDependency(roots, source, listed, halted)) ??
