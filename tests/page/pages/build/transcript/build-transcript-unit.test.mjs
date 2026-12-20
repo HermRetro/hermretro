@@ -53,6 +53,18 @@ test('a mismatched terminator preserves the question and only offers manual reco
   assert.deepEqual(visibleWords([{ kind:'assistant', text:nested+'Done.' }]), [{ kind:'assistant', text:'Done.' }])
 })
 
+test('a malformed nested call cannot expose or consume the Guided call after it', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const end = { kind: 'end', status: 'complete' }
+  const broken = '<tool_call><invoke name="read_file">...</tool_calls>'
+  const review = '<tool_call>{"name":"chromatic_plan_review"}</tool_call>'
+  for (const prefix of [broken, broken.repeat(3)]) {
+    const item = { kind: 'assistant', text: prefix + 'Choose?' + review }
+    assert.deepEqual(visibleWords([item]), [{ ...item, text: 'Choose?' }])
+    assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: false, end })
+  }
+})
+
 // --- build-call-history ---
 await (async () => {
   const { historyItems } = await import('#pages/build/chat/history.js')

@@ -7,18 +7,19 @@ const leak = '<｜DSML｜ calls>\n<｜DSML｜ invoke name="tool_call">\n<｜DSML
   '[{"name":"chromatic_plan_ask","arguments":{"questions":["Pick one?"],"choices":[[{"name":"A"}]}}' +
   '</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>'
 const review = '<|DSML| function_calls><|DSML| invoke name="chromatic_plan_review">bad arguments'
+const mixed = '<tool_call><invoke name="read_file">...</tool_calls>Choose?<tool_call>{"name":"chromatic_plan_review"}</tool_call>'
 const base = {
   all: ['brief','style','art','level','levels','presentation'], guided: true, delegated: [], approved: [],
   questions: [], choices: [], review: 0, shown: null, building: false, sheet: [], cards: {}, picked: {}, tasks: [], audio: {}
 }
 
 await runScenarios([
-  ...['live','history','review','arrived'].map(mode => ({
+  ...['live','history','review','arrived','mixed'].map(mode => ({
     name: 'guided-recovery-' + mode,
     body: async ({act, answered, buildScenario, check, click, emit, holdTimers, mount, page, scenario, settle}) => {
       holdTimers()
       const stored = 'st-frog'
-      const later = mode === 'review'
+      const later = mode === 'review' || mode === 'mixed'
       let plan = later ? {...base, approved:['brief'], review:4} : base
       const sent = []
       buildScenario({ selected: later ? 'fff666fff666' : 'pending:' + stored })
@@ -53,7 +54,7 @@ await runScenarios([
         await click('Try again', view.node)
       } else {
         await event('message.start')
-        const text = later ? review : leak
+        const text = mode === 'mixed' ? mixed : later ? review : leak
         await event('message.delta',{text:'Your call.\n'+text.slice(0,7)})
         await event('message.delta',{text:text.slice(7)})
         await event('message.interim',{already_streamed:true})
@@ -64,6 +65,15 @@ await runScenarios([
         })
         if (mode === 'arrived') plan = {...base, questions:['Which light?'],review:1}
         await event('message.complete',{text})
+        if (mode === 'mixed') {
+          check('a broken nested call preserves the question and waits for a manual review retry', () => {
+            clean()
+            assert.match(view.node.textContent, /Choose\?/)
+            assert.equal(sent.length, 0)
+            assert.ok(retry())
+          })
+          await click('Try again', view.node)
+        }
         if (mode === 'arrived') {
           check('a valid card arriving at completion wins over the leaked text', () => {
             assert.match(view.node.textContent,/Which light/)

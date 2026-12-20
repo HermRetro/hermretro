@@ -5,33 +5,40 @@ const request = /^Retry Guided (questions|review) \(([a-z]+), revision (\d+)\)\.
 
 export const isRetry = text => request.test(text)
 
+// Pair like tags before deciding where a broken block ends. An unmatched close
+// can then end that block without consuming the next, independently paired call.
 function* envelopes(text) {
-  const stack = []
-  let start
-  let fallback
-  for (const token of text.matchAll(envelope)) {
-    const closing = token[4]?.toLowerCase()
-    if (!closing) {
-      const tag = token[1] || token[2] || token[3]
-      if (!stack.length) start = token.index
-      else if (!tag) continue // DSML parameters belong to the surrounding invocation.
-      stack.push(tag?.toLowerCase())
-    } else if (stack.length) {
-      // An outer close can also end an incomplete nested invocation. A mismatched
-      // terminator still ends the hidden block, but cannot authorize an automatic retry.
-      const index = stack.lastIndexOf(closing)
-      if (index < 0 && stack.length > 1) {
-        fallback = token.index + token[0].length
-        continue
-      }
-      stack.length = Math.max(0, index)
-      if (!stack.length) {
-        yield [start, token.index + token[0].length, index < 0 || fallback != null]
-        fallback = undefined
-      }
+  const tokens = []
+  const pending = new Map()
+  for (const match of text.matchAll(envelope)) {
+    const closing = match[4]
+    const tag = (closing || match[1] || match[2] || match[3] || '').toLowerCase()
+    const token = { start: match.index, end: match.index + match[0].length, closing }
+    tokens.push(token)
+    if (!pending.has(tag)) pending.set(tag, [])
+    const stack = pending.get(tag)
+    if (!closing) stack.push(token)
+    else {
+      const open = stack.pop()
+      if (open) open.finish = token.end
+      else token.mismatch = true
     }
   }
-  if (stack.length) yield [start, fallback ?? text.length, fallback != null]
+
+  for (let i = 0; i < tokens.length;) {
+    const open = tokens[i++]
+    if (open.closing) continue
+    let finish = open.finish ?? text.length
+    let malformed = false
+    while (i < tokens.length && tokens[i].start < finish) {
+      const token = tokens[i++]
+      if (token.mismatch) {
+        malformed = true
+        if (!open.finish) finish = token.end
+      }
+    }
+    yield [open.start, finish, malformed]
+  }
 }
 
 // A segment boundary may split the marker or its payload. Keep prose on either side,
