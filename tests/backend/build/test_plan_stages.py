@@ -232,6 +232,7 @@ class PlanSession(unittest.TestCase):
             data = self.registry.load()
             del data["games"][self.game]["stages"]["guided"]
             self.registry.save(data)
+        self.assertFalse(self.plan()["soundCapture"])
         self.assertNotIn("solo captures", self.turn())
         self.assertTrue(self.review("art", music=[{"name": "Tune", "notes": "C4:1"}])["ok"])
         self.assertNotIn("sounds", self.plan()["cards"]["art"])
@@ -242,6 +243,7 @@ class PlanSession(unittest.TestCase):
         self.to_style()
         self.review("style", options=self.options("A", "B", "C"))
         self.approve("style", pick=0)
+        self.assertTrue(self.plan()["soundCapture"])
         self.assertIn("solo captures", self.turn())
         self.assertTrue(self.review("art")["ok"])
         with self.registry.locked():

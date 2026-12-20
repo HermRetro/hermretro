@@ -75,7 +75,8 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   `revisit` takes the same target and revision with a previously approved stage. It reopens the card
   and invalidates downstream decisions, tasks and completion without reverting project files.
 - The page reads the session with `build` `{action: "plan", game | stored}` → `{ok, plan}`: `plan_cards.detail`,
-  the game object's `stages` plus `sheet`, `cards` (each option's `image` as a PNG data URL, or null when the file
+  the game object's `stages` plus `sheet`, `soundCapture` (whether this gateway and session support ROM previews),
+  `cards` (each option's `image` as a PNG data URL, or null when the file
   cannot be read), `picked` (`{stage: index}`) and `tasks`; null without an open session, and in a profile other than
   the session's own (the `games` RPC gives such a game no `stages` either).
 - `pre_tool_call` blocks the tools in `plan_stages.WAITS_FOR` in the bound conversation while a stage is left to

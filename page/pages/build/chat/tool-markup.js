@@ -1,20 +1,37 @@
 // Provider control text can arrive as ordinary assistant prose, even in a stored reply.
 // Only recognize the envelope and tool name. Never deserialize or dispatch its contents.
-const envelope = /<\s*(?:[|｜]\s*(?:DSML\s*[|｜]\s*(calls|function_calls|tool_calls?|invoke)?|D(?:S(?:ML?)?)?$)|(tool_calls?|function_calls)(?=[\s>]|$)|(invoke)\s+name\s*=)/i
+const envelope = /<\s*(?:[|｜]\s*(?:DSML\s*[|｜]\s*(calls|function_calls|tool_calls?|invoke)?|D(?:S(?:ML?)?)?$)|(tool_calls?|function_calls)(?=[\s>]|$)|(invoke)\s+name\s*=)|<\/\s*(?:[|｜]\s*DSML\s*[|｜]\s*)?(calls|function_calls|tool_calls?|invoke)\s*>/gi
 const request = /^Retry Guided (questions|review) \(([a-z]+), revision (\d+)\)\.$/
 
 export const isRetry = text => request.test(text)
 
 function* envelopes(text) {
-  let offset = 0
-  for (let open; (open = envelope.exec(text.slice(offset)));) {
-    const start = offset + open.index
-    const tag = open[1] || open[2] || open[3]
-    // Only the fixed tag names in the expression above can reach the closing pattern.
-    const close = tag && new RegExp(String.raw`<\/\s*(?:[|｜]\s*DSML\s*[|｜]\s*)?${tag}\s*>`, 'i').exec(text.slice(start))
-    offset = close ? start + close.index + close[0].length : text.length
-    yield [start, offset]
+  const stack = []
+  let start
+  let fallback
+  for (const token of text.matchAll(envelope)) {
+    const closing = token[4]?.toLowerCase()
+    if (!closing) {
+      const tag = token[1] || token[2] || token[3]
+      if (!stack.length) start = token.index
+      else if (!tag) continue // DSML parameters belong to the surrounding invocation.
+      stack.push(tag?.toLowerCase())
+    } else if (stack.length) {
+      // An outer close can also end an incomplete nested invocation. A mismatched
+      // terminator still ends the hidden block, but cannot authorize an automatic retry.
+      const index = stack.lastIndexOf(closing)
+      if (index < 0 && stack.length > 1) {
+        fallback = token.index + token[0].length
+        continue
+      }
+      stack.length = Math.max(0, index)
+      if (!stack.length) {
+        yield [start, token.index + token[0].length, index < 0 || fallback != null]
+        fallback = undefined
+      }
+    }
   }
+  if (stack.length) yield [start, fallback ?? text.length, fallback != null]
 }
 
 // A segment boundary may split the marker or its payload. Keep prose on either side,
@@ -71,7 +88,9 @@ export function missingCard(items) {
   }
   let kind
   let last = 0
-  for (const [start, finish] of envelopes(text)) {
+  let malformed = false
+  for (const [start, finish, mismatch] of envelopes(text)) {
+    malformed ||= mismatch
     const match = /(?:\bname\s*=|["']name["']\s*:)\s*["'](chromatic_plan_ask|chromatic_plan_review)["']/.exec(text.slice(start, finish))
     if (match) {
       kind = match[1] === 'chromatic_plan_ask' ? 'questions' : 'review'
@@ -79,5 +98,5 @@ export function missingCard(items) {
     }
   }
   if (!kind) return null
-  return { kind, automatic: !end.history && end.status === 'complete' && !text.slice(last).trim(), end }
+  return { kind, automatic: !malformed && !end.history && end.status === 'complete' && !text.slice(last).trim(), end }
 }

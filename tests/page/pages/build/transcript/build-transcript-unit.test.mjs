@@ -37,6 +37,22 @@ test('recovery checks every envelope and preserves prose following a standalone 
   }
 })
 
+test('a mismatched terminator preserves the question and only offers manual recovery', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const end = { kind: 'end', status: 'complete' }
+  const call = '<tool_call>{"name":"chromatic_plan_review"}</tool_calls>'
+  for (const suffix of ['', 'Which style do you prefer?']) {
+    const item = { kind: 'assistant', text: call + suffix }
+    assert.deepEqual(visibleWords([item]), suffix ? [{ ...item, text: suffix }] : [])
+    assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: false, end })
+  }
+  const malformed = { kind:'assistant', text:'<tool_call><invoke name="chromatic_plan_review">...</tool_calls>Choose?' }
+  assert.deepEqual(visibleWords([malformed]), [{ ...malformed, text:'Choose?' }])
+  assert.equal(missingCard([malformed, end]).automatic, false)
+  const nested = '<tool_calls><tool_call>{"name":"chromatic_plan_ask"}</tool_call>private</tool_calls>'
+  assert.deepEqual(visibleWords([{ kind:'assistant', text:nested+'Done.' }]), [{ kind:'assistant', text:'Done.' }])
+})
+
 // --- build-call-history ---
 await (async () => {
   const { historyItems } = await import('#pages/build/chat/history.js')

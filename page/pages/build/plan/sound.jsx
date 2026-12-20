@@ -32,7 +32,7 @@ export function Sound(props) {
 }
 
 // Saved melody cards are alternatives. A gateway still serving them expects one index or silence.
-function SoundAlternatives({ game, sounds, kind, options, audio, selectAudio, onTab, approve, finish, send }) {
+function SoundAlternatives({ plan, game, sounds, kind, options, audio, selectAudio, onTab, approve, finish, send }) {
   const pick = audio[kind]
   const next = sounds.find((key) => key !== kind && audio[key] == null)
   const choose = (value) => selectAudio({ ...audio, [kind]: value })
@@ -43,7 +43,7 @@ function SoundAlternatives({ game, sounds, kind, options, audio, selectAudio, on
       actions={
         <>
           <button onClick={() => onTab('art')}>Game art</button>
-          <button onClick={() => send('Build and record these sounds in the game and show the updated set.')}>Record previews</button>
+          {plan.soundCapture && <button onClick={() => send('Build and record these sounds in the game and show the updated set.')}>Record previews</button>}
           <span className="cs-grow" />
           {finish && !next && pick != null && <button onClick={finish}>Finish for me</button>}
           <Primary disabled={pick == null} onClick={() => next ? onTab(next) : approve()}>{next ? 'Next' : 'Approve'}</Primary>

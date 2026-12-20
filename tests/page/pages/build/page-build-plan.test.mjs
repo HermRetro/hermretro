@@ -106,7 +106,7 @@ await runScenarios([
         if (params.guided.current !== live) return { ok: false, code: 'CONFLICT', error: 'The image changed.' }
         return { ok: true, path: pond.path }
       }
-      await reply({ shown: 'art', approved: ['brief'], delegated: ['style'], cards: { brief, art: { sounds: {
+      await reply({ shown: 'art', soundCapture: true, approved: ['brief'], delegated: ['style'], cards: { brief, art: { sounds: {
         music: [{ name: 'Dawn', notes: 'C4:1', ticksPerRow: 8 }]
       } } } })
       await click('Decisions', view.node)
@@ -153,6 +153,7 @@ await runScenarios([
         assert.ok(!viewer())
       })
       await press('Use this art')
+      check('the current gateway can replace a saved melody with a recording', () => assert.match(card().textContent, /Record previews/))
       await press('No music')
       await press('Finish for me')
       check('finishing asks inline before delegating', () => {
@@ -170,7 +171,7 @@ await runScenarios([
       await press('Use this art')
       check('saved alternatives have no implicit choice or multi-select', () => {
         assert.equal(card().querySelector('.go').disabled, true)
-        assert.doesNotMatch(card().textContent, /Keep all|Decide for me/)
+        assert.doesNotMatch(card().textContent, /Keep all|Decide for me|Record previews/)
       })
       await press('Dawn')
       await press('Dusk')

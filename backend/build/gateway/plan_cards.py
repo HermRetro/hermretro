@@ -171,6 +171,7 @@ def detail(bound) -> dict | None:
         **shown,
         "sheet": plan["sheet"],
         "audio": plan["audio"],
+        "soundCapture": plan["guided"],
         "choices": plan["choices"],
         "delivered": plan_stages.delivered(bound, plan),
         "cards": cards,
