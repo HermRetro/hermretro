@@ -1,0 +1,122 @@
+"""Advisory diagnostics accompany the right replay without changing a verdict or a recording."""
+
+import json
+import unittest
+
+from backend.hermes import chat_state, playtesting, results
+from tests.support import isolated_home
+
+SHA = "a" * 64
+OTHER = "b" * 64
+
+
+class GameQuality(unittest.TestCase):
+    def setUp(self):
+        isolated_home(self)
+        chat_state.reset()
+        self.addCleanup(chat_state.reset)
+        self.ids = {"session_id": "s", "conversation_id": "c"}
+
+    def call(self, tool, data, args=None, error=False, **extra):
+        response = {"ok": True, "result": {"structuredContent": data, "isError": error}, **extra}
+        chat_state.engine_result(tool, args or {}, response, **self.ids, project=lambda: None)
+        return json.loads(results.encode(response, "chromatic_" + tool, None, False))
+
+    def build(self, sha=SHA, free=75):
+        return self.call(
+            "rom_build",
+            {
+                "builder": "gbdk",
+                "success": True,
+                "rom": {"sha256": sha},
+                "budget": {"fixedRemaining": 6397, "tightestSwitchable": {"bank": 1, "remaining": free}},
+            },
+        )
+
+    def summary(self, sha=SHA):
+        engine = playtesting.Engine(self.ids)
+        return engine.payload({"rom": sha}).get("sessionDiagnostics")
+
+    def step(self, *buttons):
+        return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
+
+    def test_hints_are_contextual_and_bounded_across_rebuilds(self):
+        self.build()
+        self.call("emulator_run", {"romSha256": OTHER})
+        self.assertIsNone(self.step("a"))
+        self.call("emulator_run", {"romSha256": SHA})
+        self.assertIsNone(self.step("start"))
+        tip = self.step("b")
+        self.assertIn('chromatic_emulator_input_test {"button":"b"', tip)
+        self.assertIn("route", self.step())
+        self.assertIsNone(self.step("a"))
+        self.build(OTHER)
+        self.call("emulator_run", {"romSha256": OTHER})
+        for _ in range(6):
+            self.assertIsNone(self.step("b"))
+
+    def test_route_users_are_not_prompted_to_batch_or_repeat_probes(self):
+        self.build()
+        self.call("emulator_run", {"romSha256": SHA})
+        self.call("emulator_input_test", {"romSha256": SHA, "missedOffsets": [], "hold": 1})
+        route = [{"inputs": [{"buttons": ["a"], "frames": 8}]}]
+        self.assertNotIn("notice", self.call("emulator_step", {"frame": 8}, {"route": route}))
+        for _ in range(4):
+            self.assertIsNone(self.step("a"))
+
+    def test_observations_follow_rom_and_chat_even_through_replay_and_compaction(self):
+        self.assertIn("75 B", self.build()["notice"])
+        self.assertIn("Unmeasured", self.summary()["input"])
+        self.assertIn("layout", self.summary()["layout"])
+        data = {"romSha256": SHA, "missedOffsets": [1, 4], "inconclusiveOffsets": [3], "hold": 1}
+        self.call("emulator_input_test", data, error=True)
+        self.call("emulator_input_test", {**data, "romSha256": OTHER})
+        notice = self.call("emulator_input_test", data, notice="Existing.")["notice"]
+        self.assertIn("Existing.", notice)
+        self.assertIn("hold:2", notice)
+        self.call("emulator_input_test", {"romSha256": SHA, "missedOffsets": [], "hold": 2})
+        self.call(
+            "emulator_observe",
+            {"romSha256": SHA, "layout": {"clipped": [{"index": 0, "right": 24}], "overlaps": [[0, 1]]}},
+        )
+        self.build()
+        self.call("emulator_close", {})
+        self.assertIsNone(self.summary(OTHER))
+        self.assertIsNone(chat_state.quality("child", "different", SHA))
+        chat_state.compacted(old_session_id="s", session_id="next")
+        self.ids = {"session_id": "next", "conversation_id": ""}
+        review = self.summary()
+        self.assertEqual(
+            review,
+            {
+                "lowBankFreeBytes": {"1": 75},
+                "input": {"tests": 2, "missed": 2, "inconclusive": 1},
+                "layout": {"samples": 1, "clipped": 1, "overlaps": 1},
+            },
+        )
+        replay = {"ok": True, "rom": {"sha256": SHA}, "checks": [{"id": "A", "result": "passed"}]}
+        self.assertEqual(playtesting.Engine(self.ids).payload(replay), {**replay, "sessionDiagnostics": review})
+        self.build(OTHER, free=1200)
+        self.assertIsNone(self.summary())
+        self.assertNotIn("lowBankFreeBytes", self.summary(OTHER))
+        self.assertIn("Unmeasured", self.summary(OTHER)["input"])
+
+    def test_layout_guidance_once_on_observe_only_for_the_running_build(self):
+        self.build()
+        self.call("emulator_run", {"romSha256": OTHER})
+        self.assertNotIn("notice", self.call("emulator_observe", {"frame": 9}))
+        self.call("emulator_run", {"romSha256": SHA})
+        self.assertIn("layout", self.call("emulator_observe", {"frame": 10})["notice"])
+        self.assertNotIn("notice", self.call("emulator_observe", {"frame": 11}))
+
+    def test_staging_is_advisory_and_does_not_overwrite_live_bank_data(self):
+        self.assertNotIn("notice", self.build(free=257))
+        staged = {"success": True, "budget": {"banks": [{"bank": 0, "remaining": 256}]}}
+        self.assertIn("256 B", self.call("c_check", staged)["notice"])
+        self.assertNotIn("lowBankFreeBytes", self.summary())
+        self.call("project_select", {"projectRoot": "/different"})
+        self.assertIsNone(self.summary())
+        self.call("rom_build", {"success": True, "builder": "gb-studio-cli", "rom": {"sha256": SHA}})
+        self.call("emulator_run", {"romSha256": SHA})
+        self.assertIsNone(self.step("a"))
+        self.assertIsNone(self.summary())

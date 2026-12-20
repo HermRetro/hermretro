@@ -225,7 +225,7 @@ def playtest_handler(args: dict, **kwargs) -> str:
             summary = pipeline.check_summary(Path(root), full=True)
             if summary is None:
                 return tool_error("No docs/game/TEST-PLAN.md.", "NO_PLAN")
-            return json.dumps({"ok": True, **summary})
+            return playtesting.Engine(kwargs).answer({"ok": True, **summary})
         if action == "unbind":
             return _unbind(root, args)
         engine = playtesting.Engine(kwargs)

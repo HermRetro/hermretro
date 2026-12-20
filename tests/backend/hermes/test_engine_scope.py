@@ -36,6 +36,19 @@ class EngineScope(unittest.TestCase):
     def allowed(self, session, tool, **args):
         return scope.guard_engine(tool_name=tool, args=args, session_id=session) is None
 
+    def test_malformed_wrappers_explain_shape_without_weakening_scope(self):
+        def guard(calls):
+            return scope.guard_engine(tool_name="tool_call", session_id="one", args={"calls": calls})
+
+        item = {"name": "chromatic_emulator_status", "arguments": {}}
+        for calls in [json.dumps([item]), [], [item, item], [{**item, "arguments": "{}"}], [None]]:
+            blocked = guard(calls)
+            self.assertEqual(blocked["action"], "block")
+            self.assertIn('"calls":[{', blocked["message"])
+        self.assertIsNone(guard([item]))
+        for name in ("chromatic_emulator_input_test", "tool_call", "terminal"):
+            self.assertEqual(guard([{"name": name}])["message"], engines.REFUSAL)
+
     def test_early_checks_only_in_c_workflows(self):
         for tool in ("chromatic_c_check", "chromatic_emulator_input_test"):
             self.assertFalse(self.allowed("one", tool))

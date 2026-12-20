@@ -1,3 +1,4 @@
+import { screenLayout } from "./screen-layout.js";
 import { z } from "zod";
 import { identifier, imageLayoutSchema, liveStateSelectors, colorCorrectionOption } from "./schemas.js";
 import {
@@ -177,7 +178,7 @@ export const emulatorSchemas = {
       ...emulatorImageOptions,
     })
     .strict(),
-  emulatorObserve: z.object(emulatorImageOptions).strict(),
+  emulatorObserve: z.object({ ...emulatorImageOptions, layout: screenLayout.optional() }).strict(),
   emulatorInspect: z
     .object({
       view: z

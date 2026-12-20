@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .. import build, game
-from . import host, results
+from . import chat_state, host, results
 from .tool_args import tool_error, tool_project
 
 
@@ -35,10 +35,16 @@ class Engine:
         """``payload`` as the tool answers it: the note first, as an engine result has it, and the notices."""
         leading = {results.CONTEXT_KEY: self.context} if self.context else {}
         notices = {"notice": " ".join(self.notices)} if self.notices else {}
+        rom = payload.get("rom")
+        sha = rom.get("sha256") if isinstance(rom, dict) else rom
+        if sha and (
+            review := chat_state.quality(self.kwargs.get("session_id"), self.kwargs.get("conversation_id"), sha)
+        ):
+            payload = {**payload, "sessionDiagnostics": review}
         return {**leading, **payload, **notices}
 
     def answer(self, payload: dict) -> str:
-        return json.dumps(self.payload(payload))
+        return json.dumps(self.payload(payload), separators=(",", ":"))
 
 
 def with_replay(response: dict, kwargs: dict, extra: dict | None) -> dict | None:

@@ -8,6 +8,12 @@ tests/engine/contract/test_tool_shapes.py reads these. A path is the tool, then 
 OWN = {
     "web_preview.action": "the browser preview's own verbs",
     "device_capture.action": "the capture device's own verbs",
+    "emulator_observe.layout": "boxes on the visible screen, separate from project inventory organization",
+    "emulator_observe.layout[].x": "signed horizontal screen pixel position, including off-screen origins",
+    "emulator_observe.layout[].y": "signed vertical screen pixel position, including off-screen origins",
+    "emulator_observe.layout[].width": "declared pixel extent of a screen element, including overflow",
+    "emulator_observe.layout[].height": "declared pixel extent of a screen element, including overflow",
+    "emulator_observe.layout[].text": "a single line of fixed-width glyphs for measuring a label",
     "emulator_checkpoint.action": "save or restore a checkpoint",
     "emulator_recording.action": "the recording store's own verbs",
     "tilemap_atlas_create.primitives[].cells": "an atlas primitive's grid of tiles, not tilemap_edit's cell edits",

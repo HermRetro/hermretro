@@ -2,11 +2,11 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 747,
+ "file_count": 748,
  "symlink_count": 0,
- "total_bytes": 38989938,
+ "total_bytes": 38993061,
  "suffix_counts": {
-  ".js": 429,
+  ".js": 430,
   ".h": 60,
   ".c": 53,
   ".json": 47,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "26e0625da1f34471d031b740c91d0476fe186eba188a30d02cfddfd438570bb0",
+ "aggregate_sha256": "47504128c5d93cae2ff368cb1f01ba4e28645414bb156c8374584fbc404bdc3f",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1895839,
+   "size": 1896936,
    "mode": "0o644",
-   "sha256": "dc98596b1f72ed8a7b76169eda0c947fae820f92320341d3ee52c8f217def85d"
+   "sha256": "dcef48b26e506b88672eb9a312c497ed174bffd2f7df832b9308755849a2f2a4"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -2137,9 +2137,9 @@
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 9455,
+   "size": 9546,
    "mode": "0o644",
-   "sha256": "63cf9d944ea1c02fbd38261fa6fd9f62c982264b754e47c496a235a4100601a3"
+   "sha256": "0f1b00959871fb57bf392546afe21b4bc250a7e61e9e515297f6ef86a0874b6f"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -2151,9 +2151,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 26999,
+   "size": 27162,
    "mode": "0o644",
-   "sha256": "c7e9653395c2518aa464b455497f33eefbb4d9fafd4acd78dbee56ebf6e04d0f"
+   "sha256": "23607d04acd78c53751ec5563f07e491419406233e07a220709a173d1ec14c93"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",
@@ -2203,6 +2203,13 @@
    "size": 2699,
    "mode": "0o644",
    "sha256": "d7e96e65862e0fb29a33882fc50a02f4ca50e475e89229d71255e513a032ecac"
+  },
+  {
+   "path": "src/tool-domains/screen-layout.js",
+   "type": "file",
+   "size": 1772,
+   "mode": "0o644",
+   "sha256": "2e5b550038be53f2f5c211d059a3b3d25678eb0fdf0e39175bab03ebe05bbaad"
   },
   {
    "path": "src/tool-domains/script-schemas.js",

@@ -483,6 +483,34 @@ class BuildReplay(PlaytestCase):
         self.assertEqual(self.kept(), {"T1": "failed"})
         self.assertIn("buildRef", result)
 
+    def test_tap_misses_survive_passing_embedded_replay_only_on_that_rom(self):
+        self.recording()
+        self.bind()
+        chat_state.reset()
+        self.addCleanup(chat_state.reset)
+        ids = {"session_id": "s1", "conversation_id": "c1"}
+        chat_state.engine_result(
+            "emulator_input_test",
+            {},
+            answer({"romSha256": ROM_SHA, "missedOffsets": [2], "hold": 1}),
+            project=lambda: str(self.root),
+            **ids,
+        )
+        engine = FakeEngine(
+            rom_build=[answer({"success": True, "rom": {"sha256": ROM_SHA}})],
+            emulator_replay=[replayed()],
+        )
+        replay = self.build(engine, {"replayChecks": True})["playtest"]
+        self.assertEqual(self.kept(), {"T1": "passed"})
+        self.assertEqual(replay["sessionDiagnostics"]["input"]["missed"], 1)
+
+        def status():
+            return json.loads(playtest_tools.playtest_handler({"action": "status"}, **ids))
+
+        self.assertEqual(status()["sessionDiagnostics"], replay["sessionDiagnostics"])
+        (self.root / "build/game.gbc").write_bytes(ROM + b"new")
+        self.assertNotIn("sessionDiagnostics", status())
+
     def test_no_implicit_replays_or_replays_of_replaced_roms(self):
         self.recording()
         self.bind()

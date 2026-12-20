@@ -51,6 +51,16 @@ def skill_allowed(engine, args, components=True):
     return engine == engines.MODRETRO or page not in engines.STUDIO_REFERENCES
 
 
+def _wrapped(args):
+    calls = args.get("calls") if isinstance(args, dict) else None
+    if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
+        return None
+    name, arguments = calls[0].get("name"), calls[0].get("arguments", {})
+    if not isinstance(name, str) or not name or not isinstance(arguments, dict):
+        return None
+    return name, arguments
+
+
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
     if host.is_child(session_id) and (
@@ -67,16 +77,8 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
             isinstance(n, str) and visible(engine, n, access.components) for n in names
         )
     if name == "tool_call":
-        calls = args.get("calls")
-        if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
-            return False
-        target, arguments = calls[0].get("name"), calls[0].get("arguments", {})
-        return (
-            isinstance(target, str)
-            and target != "tool_call"
-            and isinstance(arguments, dict)
-            and permitted(access, target, arguments, session_id)
-        )
+        wrapped = _wrapped(args)
+        return bool(wrapped and wrapped[0] != "tool_call" and permitted(access, *wrapped, session_id))
 
     def local_image(value):
         return isinstance(value, str) and (
@@ -154,6 +156,12 @@ def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=Non
 
 def authorize(tool_name, args, session_id, conversation_id):
     try:
+        if tool_name == "tool_call" and not _wrapped(args):
+            return {
+                "action": "block",
+                "message": 'Nothing ran. Use one call in an array: {"calls":[{"name":"TOOL","arguments":{}}]}. '
+                'Pass calls and arguments directly, without JSON string encoding.',
+            }
         if tool_name in ("terminal", "execute_code", "process_manage"):
             return {"action": "block", "message": "Run a project helper with chromatic_project_script."}
         if (tool_name or "").removeprefix("chromatic_") in engines.UNBOUND:

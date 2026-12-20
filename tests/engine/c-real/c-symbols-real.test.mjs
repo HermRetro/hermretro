@@ -210,7 +210,14 @@ test("tap trials detect ignored, intermittent and spontaneous changes without mo
   const before = await status();
   const recording = () => studio.call("emulator_recording", { action: "status" });
   const original = await recording();
+  const observed = await studio.call("emulator_observe", {
+    layout: [{ x: 88, y: 88, text: "LEAD BALLOON" }], includeImages: false,
+  });
+  assert.deepEqual(observed.layout, { boxes: 1, clipped: [{ index: 0, right: 24 }], overlaps: [] });
+  assert.equal(observed.romSha256, build.rom.sha256);
+  assert.equal(observed.frame, before.frame);
   const single = await probe();
+  assert.equal(single.romSha256, build.rom.sha256);
   assert.equal(single.responded, 4);
   assert.equal(single.passed, false);
   assert.equal(single.missedOffsets.length, 4);

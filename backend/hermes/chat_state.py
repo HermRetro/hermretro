@@ -16,6 +16,8 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 
+from . import game_quality
+
 logger = logging.getLogger(__name__)
 
 # A compaction that only shortened old tool results leaves the chat's own summary of where it stands intact.
@@ -103,7 +105,10 @@ def engine_result(
             result = response.get("result") if response.get("ok") else None
             structured = result.get("structuredContent") if isinstance(result, dict) else None
             if isinstance(structured, dict) and not result.get("isError"):
-                _take(state, tool, args if isinstance(args, dict) else {}, structured)
+                options = args if isinstance(args, dict) else {}
+                _take(state, tool, options, structured)
+                if tip := game_quality.observe(state, tool, options, structured):
+                    response["notice"] = " ".join(filter(None, (response.get("notice"), tip)))
             if not state.get("due") or not isinstance(result, dict):
                 return None
             state["due"] = False
@@ -111,6 +116,14 @@ def engine_result(
     except Exception:
         logger.debug("hermretro chat_state.engine_result failed", exc_info=True)
         return None
+
+
+def quality(session_id, conversation_id, sha):
+    """Summarize only diagnostics from this chat and the requested build."""
+    with _lock:
+        key = _keys.get(session_id) or conversation_id or session_id
+        review = _chats.get(key, {}).get("quality")
+        return review.summary() if review and review.sha == sha else None
 
 
 def current_note(session_id: str, conversation_id: str, project: Callable[[], str | None]) -> str | None:
@@ -136,6 +149,7 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
     if isinstance(structured.get("projectRoot"), str):
         if state.get("project") != structured["projectRoot"]:
             state.pop("authoring", None)
+            state.pop("quality", None)
         state["project"] = structured["projectRoot"]
         _authoring(state, tool, args, structured)
     if tool == "rom_build":

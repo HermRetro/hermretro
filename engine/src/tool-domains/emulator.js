@@ -1,3 +1,4 @@
+import { checkLayout } from "./screen-layout.js";
 import { playStep } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
@@ -393,6 +394,7 @@ export function registerEmulatorTools(server, context) {
       liveState,
       session,
       watchResult,
+      layout,
     },
     signal,
   ) {
@@ -407,6 +409,7 @@ export function registerEmulatorTools(server, context) {
           }
         : compactObservation(observation)),
       ...watchResult,
+      ...(layout && { layout: checkLayout(layout), romSha256: observation.romSha256 }),
       ...(liveState === undefined ? {} : { debug: liveState }),
       ...(session === undefined ? {} : { session }),
       imageDelivery: {
@@ -501,7 +504,7 @@ export function registerEmulatorTools(server, context) {
             hold,
             within,
           });
-          return { frame, button, variable, hold, within, ...result };
+          return { frame, romSha256, button, variable, hold, within, ...result };
         }, extra.signal),
       ),
   );

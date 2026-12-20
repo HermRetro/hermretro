@@ -48,7 +48,7 @@ Holds exact button sets for exact native frames and returns real sampled frames.
 ## `chromatic_emulator_observe`
 
 Returns the current 160×144 frame and the frame and input metadata without advancing, changing the held buttons or
-adding to the recording.
+adding to the recording. Optional `layout` checks declared pixel boxes for clipping and overlap.
 
 - **Use it:** to look without playing: after `chromatic_emulator_run`, or when a step's image did not arrive.
 - **Refusals:** "No emulator session is running": boot the ROM with `chromatic_emulator_run` first.

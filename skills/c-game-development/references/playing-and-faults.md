@@ -26,7 +26,9 @@ the game copy what matters, when the update completes, into the one of two copie
 one-byte variable naming that copy, and read the copy it names without stepping in between.
 
 Use [variable waits and assertions](../../rom-debugging/references/c-checks.md)
-to play several steps in one call.
+to play several steps in one call. Use `inputs` for known timing, `route` for waits or checks.
+Record a route once and bind its checks together. Reuse it after edits with `replayChecks:true`.
+For precise actions, probe taps with `chromatic_emulator_input_test` in the busiest scene.
 
 When the game has a test plan, record the runs that prove its checks (`"recording": {}` on
 `chromatic_emulator_run`), bind each check to its recording and run `chromatic_playtest {}` after each rebuild
@@ -37,6 +39,18 @@ for gameplay state at the recorded action. For sound, bind an action ending just
 Use separate checks for separate cues. Leave sound quality to a listener.
 Check outstanding work with `chromatic_playtest {"action":"status"}` and replay the final build with
 `chromatic_rom_build {"replayChecks":true}`. A successful build and passing checks are separate results.
+
+## Screen fit
+
+Inspect the longest labels, largest score and sprites together on a real frame.
+`chromatic_emulator_observe {"layout":[{"x":88,"y":88,"text":"LEAD BALLOON"},{"x":140,"y":84,"width":16,"height":16}]}`
+checks declared pixel boxes without advancing. Here label 0 extends 24 px past the right edge and overlaps
+sprite 1. Use top-left screen coordinates. Text assumes 8 px per character. Give width instead for custom
+fonts. Height defaults to 8. Inspect the image for actual placement, legibility and intentional layering.
+
+Playtest status and replay can include `sessionDiagnostics` for the same ROM. These count all probes in
+this chat, including retests. Review misses, inconclusive trials, overlaps and low banks before delivery.
+They do not certify the screen or replace the plan.
 
 ## What to play
 

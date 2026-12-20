@@ -94,9 +94,11 @@ def _c_checks(name, result, fields):
         expectation(fields)
         expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
         return
-    result["description"] = "Step inputs. " + types + " Use includeImages:false for state checks."
+    result["description"] = (
+        "Batch inputs or use route for checks. " + types + " For state only set includeImages:false."
+    )
     route = fields.get("route", {})
-    route["description"] = "Play steps in order. Stop at first missed wait or expectation."
+    route["description"] = "Batch up to 8 steps (64 inputs, 3600 frames). Stop at first unmet wait or expectation."
     step = route.get("items", {}).get("properties", {})
     expectation(step)
     until = fields.get("until", {})

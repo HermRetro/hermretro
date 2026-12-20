@@ -240,7 +240,7 @@ def encode(
             if attach_images
             else "saved to the listed files; open them with a vision tool to see them"
         )
-    text_result = json.dumps(payload, ensure_ascii=False)
+    text_result = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if not images or not attach_images:
         return text_result
     content: list[dict] = [{"type": "text", "text": text_result}]

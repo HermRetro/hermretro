@@ -135,6 +135,19 @@ there under such a name. A game with no `artifacts/` is done. Not a library game
 cannot archive), a Benchmark game, or unreadable state, mappings or a reference that cannot be resolved: nothing is
 removed. `chromatic_playtest` (bind, run) and `chromatic_build_report` hold the recordings lock for their whole call.
 
+## Frame layout and C diagnostics
+
+`chromatic_emulator_observe` optionally takes `layout`, 1–12 boxes in native screen pixels with x, y, either
+width or single-line text (8 pixels per code point), and optional height (default 8). The tool checks
+declared extents against 160×144 and returns zero-based clipped indices with edge distances and overlapping
+pairs inside the viewport. It does no text recognition. Layout and input diagnostics include the live ROM hash.
+
+The Hermes chat keeps advisory counts per C build hash. Playtest status, run and embedded replay include
+`sessionDiagnostics` only on a matching hash. Rebuilding different bytes resets counts. Restarting the gateway
+loses them. Bank warnings at 256 bytes or less describe the fixed and tightest switchable bank on builds.
+Staged link checks can also warn without changing live evidence. Timing and route suggestions appear once
+per project in chat memory. None changes recording actions, plan checks or delivery policy.
+
 ## C input diagnostics
 
 `chromatic_emulator_input_test` takes a button, a typed fixed WRAM variable and optionally an expected integer.
