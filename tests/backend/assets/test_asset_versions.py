@@ -485,9 +485,7 @@ class AssetRetention(unittest.TestCase):
             path.write_bytes(PNG_A)
             images.append(path.resolve())
         owners = assets_versions.AssetOwners()
-        with mock.patch.object(
-            assets_versions.ownership, "owner_in", wraps=assets_versions.ownership.owner_in
-        ) as lookup:
+        with mock.patch.object(owners, "holders", wraps=owners.holders) as lookup:
             found = [owners.image_root(image) for image in images]
         self.assertEqual(found, [self.game.resolve()] * 5)
         lookup.assert_called_once()

@@ -105,12 +105,10 @@ class AssetOwners:
     def __init__(self):
         raw_index = ownership.root_index(host.registry().load()["games"])
         self.games = {game: root for game, _entry, root in raw_index.values()}
-        self._game_index = {identity: root for identity, (_game, _entry, root) in raw_index.items()}
-        self.game_folders = set(self._game_index)
+        self.game_folders = set(raw_index)
         frames_index = ownership.identities([_frames_dir()])
         self.frames_folder = next(iter(frames_index), None)
         self.root_folders = self.game_folders | ({self.frames_folder} if self.frames_folder is not None else set())
-        self._all_index = {**self._game_index, **frames_index}
         self._dir_cache: dict[Path, Path | None] = {}
 
     def holders(self, real: Path):
@@ -122,7 +120,8 @@ class AssetOwners:
         parent = real.parent
         if parent in self._dir_cache:
             return self._dir_cache[parent]
-        owner = ownership.owner_in(self._all_index, parent)
+        # Walk real.parents so the returned root keeps the caller's path spelling on case-insensitive filesystems.
+        owner = next(self.holders(real), None)
         self._dir_cache[parent] = owner
         return owner
 
