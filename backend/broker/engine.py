@@ -163,8 +163,8 @@ class EngineProcess:
         finally:
             if not self.alive():
                 self.notifications.clear()
-                if len(self.stderr_tail) > 20:
-                    self.stderr_tail = deque(list(self.stderr_tail)[-20:], maxlen=400)
+                while len(self.stderr_tail) > 20:
+                    self.stderr_tail.popleft()
                 if self._compiler_temp is not None:
                     directory, self._compiler_temp = self._compiler_temp, None
                     directory.cleanup()
