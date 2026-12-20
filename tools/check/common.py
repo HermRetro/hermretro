@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+_SHIPPED_LOCK = threading.Lock()
+_SHIPPED_ACTIVE = False
+_SHIPPED_CACHE: list[str] | None = None
 
 
 class Skip(Exception):
@@ -33,11 +38,37 @@ def need(tool: str) -> str:
     return found
 
 
-def shipped_files() -> list[str]:
+@contextlib.contextmanager
+def cache_shipped_files():
+    """Memoize shipped_files() for the duration of a single check invocation."""
+    global _SHIPPED_ACTIVE, _SHIPPED_CACHE
+    with _SHIPPED_LOCK:
+        previous_active, previous_cache = _SHIPPED_ACTIVE, _SHIPPED_CACHE
+        _SHIPPED_ACTIVE = True
+        _SHIPPED_CACHE = None
+    try:
+        yield
+    finally:
+        with _SHIPPED_LOCK:
+            _SHIPPED_ACTIVE = previous_active
+            _SHIPPED_CACHE = previous_cache
+
+
+def _list_shipped_files() -> list[str]:
     result = run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
     if result.returncode:
         raise Skip("not a git checkout")
     return [name for name in result.stdout.split("\0") if name and (ROOT / name).is_file()]
+
+
+def shipped_files() -> list[str]:
+    global _SHIPPED_CACHE
+    with _SHIPPED_LOCK:
+        if _SHIPPED_ACTIVE:
+            if _SHIPPED_CACHE is None:
+                _SHIPPED_CACHE = _list_shipped_files()
+            return list(_SHIPPED_CACHE)
+    return _list_shipped_files()
 
 
 def test_files(args, suite: str, pattern: str) -> list[str]:

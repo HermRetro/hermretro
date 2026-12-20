@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
-import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from check.common import ROOT
+
 RUFF = ROOT / ".dev" / "py" / "bin" / "ruff"
 # --force-exclude: ruff.toml's excludes hold for files named on the command line too.
 RUFF_CHECK = [
@@ -22,14 +23,25 @@ RUFF_FORMAT = [str(RUFF), "format", "--config", "tools/py/ruff.toml", "--force-e
 RUFF_FORMAT_CHECK = [*RUFF_FORMAT, "--check", "--output-format", "concise"]
 RUFF_SETUP = "python tools/py/setup.py (once; about 5 s, then a no-op until tools/py/requirements.txt changes)"
 LINT_SETUP = "python tools/py/setup.py && npm ci --prefix tools/npm --ignore-scripts"
-# The same lookups the two ESLint runs make (tools/bundle/node-modules.mjs), so the answer cannot drift from them: the
-# page's in any of its folders (exit 1 when none has them), the engine's in tools/npm only (exit 2).
-ESLINT_PROBE = (
-    "import { findModules, PINNED_MODULES } from './tools/bundle/node-modules.mjs';"
-    "import { PACKAGES as PAGE } from './tools/bundle/lint-page.mjs';"
-    "import { PACKAGES as ENGINE } from './tools/engine/lint.mjs';"
-    "process.exit(!findModules(['eslint', ...PAGE]) ? 1 : !findModules(['eslint', ...ENGINE], [PINNED_MODULES]) ? 2 : 0)"
-)
+# Must match tools/bundle/node-modules.mjs, tools/bundle/lint-page.mjs and tools/engine/lint.mjs.
+PINNED_MODULES = ROOT / "tools" / "npm" / "node_modules"
+PAGE_PACKAGES = ("eslint", "eslint-plugin-react-hooks", "globals")
+ENGINE_PACKAGES = ("eslint", "globals", "prettier")
+
+
+def _candidate_modules() -> list[Path]:
+    folders: list[Path] = []
+    if direct := os.environ.get("HERMES_DESKTOP_NODE_MODULES"):
+        folders.append(Path(direct))
+    if desktop := os.environ.get("HERMES_DESKTOP_DIR"):
+        folders.append(Path(desktop) / "node_modules")
+    folders.append(PINNED_MODULES)
+    folders.append(Path.home() / ".hermes" / "hermes-agent" / "apps" / "desktop" / "node_modules")
+    return folders
+
+
+def _has_modules(packages: tuple[str, ...], folders: list[Path]) -> bool:
+    return any(all((folder / name / "package.json").exists() for name in packages) for folder in folders)
 
 
 def ruff_missing() -> str | None:
@@ -43,13 +55,13 @@ def ruff_missing() -> str | None:
 
 
 def eslint_missing() -> str | None:
-    node = shutil.which("node")
-    if not node:
+    if not shutil.which("node"):
         return None
-    probe = subprocess.run([node, "--input-type=module", "-e", ESLINT_PROBE], cwd=ROOT, capture_output=True)
-    if probe.returncode == 2:
+    if not _has_modules(PAGE_PACKAGES, _candidate_modules()):
+        return "eslint is not installed (tools/npm/node_modules)"
+    if not _has_modules(ENGINE_PACKAGES, [PINNED_MODULES]):
         return "the engine's eslint is not installed (tools/npm/node_modules, the pinned versions)"
-    return None if probe.returncode == 0 else "eslint is not installed (tools/npm/node_modules)"
+    return None
 
 
 def lint_tools_missing() -> list[str]:

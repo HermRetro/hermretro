@@ -13,6 +13,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isMain } from "../bundle/eslint-run.mjs";
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TOOLS = path.join(ROOT, "tools", "npm");
 export const ENGINE = path.join(ROOT, "engine");
@@ -22,17 +24,6 @@ const LOCK = path.join("scripts", "runtime-package-lock.json");
 // The names ModRetro's build looks for a package's licence under, in its order.
 const LICENCE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt", "license", "license.md", "license.txt", "License", "License.txt"];
 const BUILTINS = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]));
-
-// Whether the module at url is the script node was started with, through a link to it or not (Node resolves links
-// in import.meta.url but not in process.argv).
-function runsAsScript(url) {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url));
-  } catch {
-    return false;
-  }
-}
 
 export function loadEsbuild() {
   if (!existsSync(path.join(TOOLS, "node_modules", "esbuild", "package.json"))) throw new Error(MISSING);
@@ -269,7 +260,7 @@ async function main(argv) {
   return 0;
 }
 
-if (runsAsScript(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = await main(process.argv.slice(2));
   } catch (error) {

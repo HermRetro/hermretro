@@ -69,7 +69,7 @@ function pageConfig({ hooks, globals }) {
   ]
 }
 
-export const PACKAGES = ['eslint-plugin-react-hooks', 'globals'] // besides eslint (lint_tools.py's preflight reads it)
+export const PACKAGES = ['eslint-plugin-react-hooks', 'globals'] // besides eslint (matched against tools/check/lint_tools.py in test_check_page.py)
 
 export async function lintPage({ fix = false, files = [] } = {}) {
   const found = eslintTools(PACKAGES)

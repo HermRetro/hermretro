@@ -3,6 +3,8 @@ from __future__ import annotations
 import fnmatch
 from dataclasses import dataclass
 
+from tools.check.paths import GENERATED_FILES
+
 LIGHT, STANDARD, SENSITIVE = "light", "standard", "sensitive"
 # Changed lines past which a change is sensitive for its size alone.
 LARGE = 1000
@@ -27,14 +29,7 @@ SENSITIVE_PATHS = (
     ("tools/ci/*", "CI and the update and install checks"),
 )
 # Files built from others, which CI checks they match: what changes in them is judged by what they are built from.
-GENERATED = (
-    "desktop/plugin.js",
-    "player/frame-shim.js",
-    "page/core/rpc-names.js",
-    "page/core/tool-words.js",
-    "engine/dist/server.js",
-    "engine/contract/manifest.json",
-)
+GENERATED = GENERATED_FILES
 UNCOUNTED = (*GENERATED, "*package-lock.json")
 # Markdown an agent acts on: never light.
 AGENT_FACING = ("skills/*", "profile/*", ".agents/*", "AGENTS.md", "tools/review/*")

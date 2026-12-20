@@ -5,12 +5,12 @@
 // TanStack Query's real cache. scenario.byMethod[<rpc>] is what a direct host.request call answers.
 // A slot's contributions render in PAGES order (page/pages/index.js), not in the order pages were written.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import module from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { staleReasons } from '../../tools/bundle/bundle.mjs'
 import { findModules, MISSING_HINT } from '../../tools/bundle/node-modules.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -28,13 +28,17 @@ export const tabButton = (document, label) =>
 export const selectedPageTab = scope =>
   scope?.querySelector('.cs-tabs [role="tab"][aria-selected="true"]')?.textContent ?? null
 
-async function prepareWorkspace(needsQueryCore, skipStaleCheck) {
-  // Check the local build against page/. An installed bundle can come from a different release.
-  const stale = skipStaleCheck ? [] : staleReasons()
+async function prepareWorkspace(needsQueryCore, needsPlugin) {
+  // Check the local build against page/. An installed bundle can come from a different release;
+  // page-runner.mjs verifies once upfront and sets HERMRETRO_BUNDLE_VERIFIED=1 for its workers.
+  if (needsPlugin && process.env.HERMRETRO_BUNDLE_VERIFIED !== '1') {
+    const { staleReasons } = await import('../../tools/bundle/bundle.mjs')
+    const stale = staleReasons()
 
-  if (stale.length) {
-    console.error(`${stale.join('\n')}\nRun: node tools/bundle/bundle.mjs`)
-    process.exit(1)
+    if (stale.length) {
+      console.error(`${stale.join('\n')}\nRun: node tools/bundle/bundle.mjs`)
+      process.exit(1)
+    }
   }
 
   const packages = ['react', 'react-dom', 'jsdom', ...(needsQueryCore ? ['@tanstack/query-core'] : [])]
@@ -68,16 +72,40 @@ async function prepareWorkspace(needsQueryCore, skipStaleCheck) {
       export { createRoot, JSDOM, queryCore, react, VirtualConsole }
     `)
     const deps = await import(pathToFileURL(path.join(work, 'deps.mjs')).href)
-    const sdkSource = readFileSync(path.join(here, 'sdk-stub.mjs'), 'utf8')
-    const pluginSource = skipStaleCheck ? null : readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
-    return { work, deps, sdkSource, pluginSource }
+    const stubPath = path.join(work, 'sdk-stub.mjs')
+    writeFileSync(stubPath, readFileSync(path.join(here, 'sdk-stub.mjs'), 'utf8'))
+    const stubUrl = pathToFileURL(stubPath).href
+    let pluginUrl = null
+    let pluginSource = null
+    let sdkHook = null
+    if (needsPlugin) {
+      const bundlePath = path.join(here, '..', '..', 'desktop', 'plugin.js')
+      if (typeof module.registerHooks === 'function') {
+        const pluginPath = path.join(work, 'plugin.mjs')
+        const repoStubUrl = pathToFileURL(path.join(here, 'sdk-stub.mjs')).href
+        copyFileSync(bundlePath, pluginPath)
+        pluginUrl = pathToFileURL(pluginPath).href
+        sdkHook = module.registerHooks({
+          resolve(specifier, context, next) {
+            if ((specifier === '@hermes/plugin-sdk' || specifier === repoStubUrl) && context.parentURL?.startsWith(pluginUrl)) {
+              return { url: `${stubUrl}${new URL(context.parentURL).search}`, shortCircuit: true }
+            }
+            return next(specifier, context)
+          }
+        })
+      } else {
+        pluginSource = readFileSync(bundlePath, 'utf8')
+      }
+    }
+    return { work, deps, stubUrl, pluginUrl, pluginSource, sdkHook }
   } catch (error) {
     rmSync(work, { recursive: true, force: true })
     throw error
   }
 }
 
-async function loadScenario({ work, deps, sdkSource, pluginSource }, index, liveQueries, activate) {
+async function loadScenario(workspace, index, liveQueries, activate) {
+  const { work, deps, stubUrl, pluginUrl, pluginSource } = workspace
   const { createRoot, JSDOM, queryCore, react, VirtualConsole } = deps
   // An error thrown inside the page (a React event handler, a timer) reaches only jsdom's console: fail on it.
   const virtualConsole = new VirtualConsole()
@@ -96,10 +124,9 @@ async function loadScenario({ work, deps, sdkSource, pluginSource }, index, live
   globalThis.__pageErrors = 0
   globalThis.setTimeout = realSetTimeout
   globalThis.clearTimeout = realClearTimeout
-  const suffix = index === 0 ? '' : `-${index}`
-  const stubFile = `sdk-stub${suffix}.mjs`
-  writeFileSync(path.join(work, stubFile), sdkSource)
-  const { emit, host, scenario } = await import(pathToFileURL(path.join(work, stubFile)).href)
+  const query = index === 0 ? '' : `?s=${index}`
+  const sdk = await import(`${stubUrl}${query}`)
+  const { emit, host, scenario } = sdk
   if (liveQueries.length) {
     const { notifyManager, QueryClient, QueryObserver } = queryCore
     const { useCallback, useEffect, useState, useSyncExternalStore } = react
@@ -123,10 +150,13 @@ async function loadScenario({ work, deps, sdkSource, pluginSource }, index, live
   }
   let plugin
   if (!activate) {
-    const pluginFile = `plugin${suffix}.mjs`
-    const source = pluginSource ?? readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
-    writeFileSync(path.join(work, pluginFile), source.replace(/(['"])@hermes\/plugin-sdk\1/g, `'./${stubFile}'`))
-    plugin = (await import(pathToFileURL(path.join(work, pluginFile)).href)).default
+    if (pluginUrl) {
+      plugin = (await import(`${pluginUrl}${query}`)).default
+    } else {
+      const pluginPath = path.join(work, `plugin-${index}.mjs`)
+      writeFileSync(pluginPath, pluginSource.replace(/(['"])@hermes\/plugin-sdk\1/g, `'./sdk-stub.mjs${query}'`))
+      plugin = (await import(pathToFileURL(pluginPath).href)).default
+    }
   }
   return { act: react.act, createRoot, dom, emit, host, plugin, scenario }
 }
@@ -356,8 +386,8 @@ export function restoreGlobals(saved) {
 export async function runScenarios(entries, defaults = {}) {
   const list = entries.map(entry => (typeof entry === 'function' ? { ...defaults, body: entry } : { ...defaults, ...entry }))
   const needsQueryCore = list.some(item => (item.liveQueries ?? []).length > 0)
-  const skipStaleCheck = list.every(item => Boolean(item.activate))
-  const workspace = await prepareWorkspace(needsQueryCore, skipStaleCheck)
+  const needsPlugin = list.some(item => !item.activate)
+  const workspace = await prepareWorkspace(needsQueryCore, needsPlugin)
   const file = path.basename(process.argv[1] ?? 'page test')
   const allChecks = []
   let code = 0
@@ -393,6 +423,7 @@ export async function runScenarios(entries, defaults = {}) {
     console.error(error)
     code = 1
   } finally {
+    workspace.sdkHook?.deregister()
     rmSync(workspace.work, { recursive: true, force: true })
   }
   // Last, so the tail of a long run shows the result (a failure stops the scenario: the rest did not run).
