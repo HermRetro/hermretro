@@ -10,7 +10,7 @@ import { TrialTables } from './trial-tables.js'
 const mean = values => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 const isNumber = value => typeof value === 'number' && Number.isFinite(value)
 
-function modelRows(batches) {
+export function modelRows(batches) {
   const rows = new Map()
 
   for (const batch of batches) {
