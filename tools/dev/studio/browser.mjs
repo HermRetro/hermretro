@@ -128,12 +128,19 @@ async function setTheme(mode) {
 
 const busy = () => page.locator('.cs-b-pill.busy, button[aria-label="Stop"]').count()
 
+async function toolFailure() {
+  const failure = page.locator('.cs-b-turn:visible').last().getByText(/^Sandbox tool failure in /).first()
+  return await failure.isVisible() ? await failure.innerText() : ''
+}
+
 /** Until no turn runs, seen twice in a row a second apart (a turn's steps leave short gaps between them). */
 async function idle(timeout) {
   const end = Date.now() + timeout
   let quiet = 0
   while (quiet < 2) {
     if (Date.now() > end) throw new Error(`a turn was still running after ${timeout / 1000} s`)
+    const failure = await toolFailure()
+    if (failure) throw new Error(failure)
     quiet = (await busy()) ? 0 : quiet + 1
     await page.waitForTimeout(1000)
   }
@@ -234,7 +241,14 @@ const VERBS = {
   idle: async ({ timeout = 600 }) => (await idle(timeout * 1000), {}),
   wait: async ({ target, ms, timeout = 60 }) => {
     if (ms) await page.waitForTimeout(ms)
-    if (target) await expect(() => find(target)).toPass({ timeout: timeout * 1000 })
+    if (target) {
+      let failure
+      await expect(async () => {
+        failure = await toolFailure()
+        if (!failure) await find(target)
+      }).toPass({ timeout: timeout * 1000 })
+      if (failure) throw new Error(failure)
+    }
     return {}
   },
   eval: async ({ js }) => ({ value: await page.evaluate(js) }),

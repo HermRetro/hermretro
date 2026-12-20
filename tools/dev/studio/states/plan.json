@@ -13,6 +13,9 @@
     "wait Finish for me --timeout 30",
     "click Approve brief",
     "wait Three looks for the pond. --timeout 300",
+    "wait Morning --timeout 30",
+    "wait Dusk --timeout 30",
+    "wait Night --timeout 30",
     "wait Finish for me --timeout 30"
   ],
   "parts": {
@@ -31,13 +34,18 @@
         ]
       },
       {
-        "call": [
-          {
-            "tool": "terminal",
-            "args": {
-              "command": "mkdir -p \"{GAMES}/Frog Post/art\" && cp \"{ART}/plan-cover-leap.png\" \"{ART}/plan-cover-letter.png\" \"{ART}/plan-cover-round.png\" \"{ART}/plan-level-bank.png\" \"{ART}/plan-level-reeds.png\" \"{ART}/plan-style-dusk.png\" \"{ART}/plan-style-morning.png\" \"{ART}/plan-style-night.png\" \"{ART}/plan-title-night.png\" \"{ART}/plan-title-postmark.png\" \"{ART}/plan-title-ripples.png\" \"{GAMES}/Frog Post/art/\""
-            }
-          }
+        "projectArt": [
+          "plan-cover-leap.png",
+          "plan-cover-letter.png",
+          "plan-cover-round.png",
+          "plan-level-bank.png",
+          "plan-level-reeds.png",
+          "plan-style-dusk.png",
+          "plan-style-morning.png",
+          "plan-style-night.png",
+          "plan-title-night.png",
+          "plan-title-postmark.png",
+          "plan-title-ripples.png"
         ]
       }
     ],
@@ -806,17 +814,7 @@
       "steps": [
         "cover-letter",
         "start-round-2",
-        {
-          "think": "Round 2 next.",
-          "say": "Building round 2.",
-          "hold": true,
-          "call": [
-            {
-              "tool": "chromatic_rom_build",
-              "args": {}
-            }
-          ]
-        },
+        "build-round-2",
         "finish"
       ]
     },

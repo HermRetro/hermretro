@@ -41,6 +41,52 @@ class ScriptModelTest(unittest.TestCase):
         self.assertEqual(script_model.next_step(turn("Repainting."), [SCRIPT]), (SCRIPT["steps"][1], "t.json"))
         self.assertEqual(script_model.next_step(turn("a", "b"), [SCRIPT]), ({}, "t.json"))
 
+    def test_refusals_and_failed_operations_stop_before_the_success_message(self):
+        for result in (
+            {"error": "blocked"},
+            {"ok": False},
+            {"isError": True},
+            {"structuredContent": {"success": False}},
+        ):
+            messages = turn("Repainting.")
+            messages[-1]["content"] = [{"type": "text", "text": json.dumps(result)}]
+            failure, _ = script_model.next_step(messages, [SCRIPT])
+            self.assertIn("Sandbox tool failure in t.json step 1 (chromatic_rom_build)", failure["say"])
+            self.assertNotIn("call", failure)
+            self.assertEqual(script_model.next_step(messages + turn(), [SCRIPT])[0], SCRIPT["steps"][0])
+
+    def test_every_call_in_a_step_must_return_without_error(self):
+        pair = {"call": [{"tool": "chromatic_build_report"}, {"tool": "chromatic_present_game"}]}
+        script = {**SCRIPT, "steps": [pair, {"say": "Ready."}]}
+        messages = turn("Finishing.")
+        self.assertIn("missing tool result", script_model.next_step(messages, [script])[0]["say"])
+        messages.append({"role": "tool", "content": "Error: no game"})
+        self.assertIn("no game", script_model.next_step(messages, [script])[0]["say"])
+        messages[-1]["content"] = '{"ok":true}'
+        self.assertEqual(script_model.next_step(messages, [script])[0], {"say": "Ready."})
+
+    def test_expected_compiler_failure_allows_cleanup_but_a_refusal_does_not(self):
+        cleanup = {"call": [{"tool": "chromatic_script_edit"}]}
+        script = {**SCRIPT, "steps": [{**SCRIPT["steps"][0], "expectBuildFailure": True}, cleanup]}
+        messages = turn("Building.")
+        messages[-1]["content"] = json.dumps({"structuredContent": {"builder": "gb-studio-cli", "success": False}})
+        self.assertEqual(script_model.next_step(messages, [script])[0], cleanup)
+        for result in ({"error": "blocked"}, {"structuredContent": {"success": True}}):
+            messages[-1]["content"] = json.dumps(result)
+            self.assertIn("Sandbox tool failure", script_model.next_step(messages, [script])[0]["say"])
+
+    def test_artwork_uses_the_created_project_even_for_concurrent_benchmark_runs(self):
+        scripts = script_model.state_files.scripts(script_model.state_files.read())
+        for folder in ("/batch/first/game", "/batch/second/game", None):
+            messages = turn("Starting.")
+            messages[1]["content"] = "Make a tiny game where a paper plane glides."
+            messages[-1]["content"] = json.dumps({"structuredContent": {"projectRoot": folder}})
+            step, _ = script_model.next_step(messages, scripts)
+            if folder:
+                self.assertEqual(step["call"][0]["args"]["path"], folder + "/art/demo.py")
+            else:
+                self.assertIn("missing project folder", step["say"])
+
     def test_unmatched_words_get_one_plain_reply(self):
         messages = [{"role": "user", "content": [{"type": "text", "text": "hello"}]}]
         self.assertEqual(script_model.next_step(messages, [SCRIPT])[0], {"say": script_model.UNMATCHED})

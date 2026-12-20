@@ -122,7 +122,8 @@
               "tool": "chromatic_rom_build",
               "args": {}
             }
-          ]
+          ],
+          "expectBuildFailure": true
         },
         {
           "call": [
