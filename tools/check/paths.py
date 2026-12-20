@@ -18,13 +18,7 @@ CONTRACT_GENERATED: tuple[str, ...] = (
 CONTRACT_GENERATED_PREFIXES: tuple[str, ...] = tuple(path.removesuffix("js") for path in CONTRACT_GENERATED)
 
 # Every generated file committed alongside its source.
-GENERATED_FILES: tuple[str, ...] = (
-    "desktop/plugin.js",
-    "player/frame-shim.js",
-    *CONTRACT_GENERATED,
-    "engine/dist/server.js",
-    "engine/contract/manifest.json",
-)
+GENERATED_FILES: tuple[str, ...] = (*PAIRED_GENERATED, *CONTRACT_GENERATED)
 
 # Shared path groups used by impact selection and CI change classification.
 ROOT_DOCS: tuple[str, ...] = ("README.md", "AGENTS.md")

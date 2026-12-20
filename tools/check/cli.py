@@ -195,6 +195,7 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
     if "scan" in wanted and "credentials" not in wanted:
         wanted.append("credentials")
     ordered = list(dict.fromkeys(wanted))
+    args.with_lint = "lint" in ordered
     alone = ["acceptance"] if "acceptance" in ordered else []
     together = [name for name in ordered if name not in alone]
     rows = []

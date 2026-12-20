@@ -5,7 +5,8 @@
 // TanStack Query's real cache. scenario.byMethod[<rpc>] is what a direct host.request call answers.
 // A slot's contributions render in PAGES order (page/pages/index.js), not in the order pages were written.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import module from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -75,13 +76,28 @@ async function prepareWorkspace(needsQueryCore, needsPlugin) {
     writeFileSync(stubPath, readFileSync(path.join(here, 'sdk-stub.mjs'), 'utf8'))
     const stubUrl = pathToFileURL(stubPath).href
     let pluginUrl = null
+    let pluginSource = null
+    let sdkHook = null
     if (needsPlugin) {
-      const pluginPath = path.join(work, 'plugin.mjs')
-      const source = readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
-      writeFileSync(pluginPath, source.replace(/(['"])@hermes\/plugin-sdk\1/g, "'./sdk-bridge.mjs'"))
-      pluginUrl = pathToFileURL(pluginPath).href
+      const bundlePath = path.join(here, '..', '..', 'desktop', 'plugin.js')
+      if (typeof module.registerHooks === 'function') {
+        const pluginPath = path.join(work, 'plugin.mjs')
+        const repoStubUrl = pathToFileURL(path.join(here, 'sdk-stub.mjs')).href
+        copyFileSync(bundlePath, pluginPath)
+        pluginUrl = pathToFileURL(pluginPath).href
+        sdkHook = module.registerHooks({
+          resolve(specifier, context, next) {
+            if ((specifier === '@hermes/plugin-sdk' || specifier === repoStubUrl) && context.parentURL?.startsWith(pluginUrl)) {
+              return { url: `${stubUrl}${new URL(context.parentURL).search}`, shortCircuit: true }
+            }
+            return next(specifier, context)
+          }
+        })
+      } else {
+        pluginSource = readFileSync(bundlePath, 'utf8')
+      }
     }
-    return { work, deps, stubUrl, pluginUrl, bridge: null }
+    return { work, deps, stubUrl, pluginUrl, pluginSource, sdkHook }
   } catch (error) {
     rmSync(work, { recursive: true, force: true })
     throw error
@@ -89,7 +105,7 @@ async function prepareWorkspace(needsQueryCore, needsPlugin) {
 }
 
 async function loadScenario(workspace, index, liveQueries, activate) {
-  const { work, deps, stubUrl, pluginUrl } = workspace
+  const { work, deps, stubUrl, pluginUrl, pluginSource } = workspace
   const { createRoot, JSDOM, queryCore, react, VirtualConsole } = deps
   // An error thrown inside the page (a React event handler, a timer) reaches only jsdom's console: fail on it.
   const virtualConsole = new VirtualConsole()
@@ -134,14 +150,13 @@ async function loadScenario(workspace, index, liveQueries, activate) {
   }
   let plugin
   if (!activate) {
-    if (!workspace.bridge) {
-      const names = Object.keys(sdk).filter(name => name !== 'default')
-      const bridgePath = path.join(work, 'sdk-bridge.mjs')
-      writeFileSync(bridgePath, `export let ${names.join(', ')}\nexport function setSdk(next) { ({ ${names.join(', ')} } = next) }\n`)
-      workspace.bridge = await import(pathToFileURL(bridgePath).href)
+    if (pluginUrl) {
+      plugin = (await import(`${pluginUrl}${query}`)).default
+    } else {
+      const pluginPath = path.join(work, `plugin-${index}.mjs`)
+      writeFileSync(pluginPath, pluginSource.replace(/(['"])@hermes\/plugin-sdk\1/g, `'./sdk-stub.mjs${query}'`))
+      plugin = (await import(pathToFileURL(pluginPath).href)).default
     }
-    workspace.bridge.setSdk(sdk)
-    plugin = (await import(`${pluginUrl}${query}`)).default
   }
   return { act: react.act, createRoot, dom, emit, host, plugin, scenario }
 }
@@ -408,6 +423,7 @@ export async function runScenarios(entries, defaults = {}) {
     console.error(error)
     code = 1
   } finally {
+    workspace.sdkHook?.deregister()
     rmSync(workspace.work, { recursive: true, force: true })
   }
   // Last, so the tail of a long run shows the result (a failure stops the scenario: the rest did not run).

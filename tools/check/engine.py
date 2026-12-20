@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import shlex
-from concurrent.futures import ThreadPoolExecutor
 
 from check.common import ROOT, Skip, need, run, tail, test_files
 
@@ -29,30 +28,23 @@ def check_engine(args) -> str:
             f"no engine tests match {ENGINE_TESTS[-1]}\nFIX: check ENGINE_TESTS in tools/check/engine.py"
         )
     node = need("node")
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        bundle_future = pool.submit(run, [node, "tools/engine/bundle.mjs", "--check"])
-        tests_future = pool.submit(run_tests, node, files, selected)
-        result = bundle_future.result()
-        output = (result.stdout + result.stderr).strip()
-        missing = next(
-            (
-                line
-                for line in output.splitlines()
-                if line.startswith("esbuild and the engine's packages were not found")
-            ),
-            None,
+    result = run([node, "tools/engine/bundle.mjs", "--check"])
+    output = (result.stdout + result.stderr).strip()
+    missing = next(
+        (line for line in output.splitlines() if line.startswith("esbuild and the engine's packages were not found")),
+        None,
+    )
+    if missing and result.returncode:
+        raise Skip(f"{missing}\nFIX: python tools/dev setup")
+    if result.returncode:
+        # The bundler's own FIX line names its --check run; this one names the command to run instead.
+        reason = "\n".join(line for line in output.splitlines() if not line.startswith("FIX:"))
+        raise AssertionError(
+            tail(reason) + "\nFIX: node tools/engine/bundle.mjs, then commit engine/dist/server.js "
+            "with the engine's modules (never edit it by hand)"
         )
-        if missing and result.returncode:
-            raise Skip(f"{missing}\nFIX: python tools/dev setup")
-        if result.returncode:
-            # The bundler's own FIX line names its --check run; this one names the command to run instead.
-            reason = "\n".join(line for line in output.splitlines() if not line.startswith("FIX:"))
-            raise AssertionError(
-                tail(reason) + "\nFIX: node tools/engine/bundle.mjs, then commit engine/dist/server.js "
-                "with the engine's modules (never edit it by hand)"
-            )
-        built = output.splitlines()[-1] if output else "ok"
-        tested = tests_future.result()
+    built = output.splitlines()[-1] if output else "ok"
+    tested = run_tests(node, files, selected)
     return f"{built}; {tested}"
 
 

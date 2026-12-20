@@ -1,4 +1,6 @@
+import ast
 import io
+import re
 import shutil
 import subprocess
 import sys
@@ -241,14 +243,19 @@ class LintToolsFirst(unittest.TestCase):
         self.assertEqual(started, ["unit"])
 
     def test_eslint_missing_checks_filesystem_without_node_and_matches_js_packages(self):
-        page_js = (ROOT / "tools" / "bundle" / "lint-page.mjs").read_text()
-        engine_js = (ROOT / "tools" / "engine" / "lint.mjs").read_text()
-        for pkg in lint_tools.PAGE_PACKAGES:
-            if pkg != "eslint":
-                self.assertIn(f"'{pkg}'", page_js)
-        for pkg in lint_tools.ENGINE_PACKAGES:
-            if pkg != "eslint":
-                self.assertIn(f"'{pkg}'", engine_js)
+        def js_packages(rel: str) -> tuple[str, ...]:
+            match = re.search(r"export const PACKAGES = (\[[^\]]*\])", (ROOT / rel).read_text())
+            self.assertIsNotNone(match, f"PACKAGES declaration missing in {rel}")
+            return tuple(ast.literal_eval(match.group(1)))
+
+        self.assertEqual(
+            tuple(pkg for pkg in lint_tools.PAGE_PACKAGES if pkg != "eslint"),
+            js_packages("tools/bundle/lint-page.mjs"),
+        )
+        self.assertEqual(
+            tuple(pkg for pkg in lint_tools.ENGINE_PACKAGES if pkg != "eslint"),
+            js_packages("tools/engine/lint.mjs"),
+        )
         with tempfile.TemporaryDirectory() as tmp:
             pinned = Path(tmp) / "pinned"
             page_dir = Path(tmp) / "page"
