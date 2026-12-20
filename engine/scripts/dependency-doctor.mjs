@@ -1,12 +1,19 @@
 import { verifyCompilerDownloads } from "./setup-package.mjs";
+import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { access, lstat, open, opendir, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { COMPILER_FILES, DEPENDENCY_CATALOG, NODE_RELEASES, SUPPORTED_SETUP_PLATFORMS } from "./dependency-catalog.mjs";
+import {
+  DEPENDENCY_CATALOG,
+  SUPPORTED_SETUP_PLATFORMS,
+  getCompilerFiles,
+  getNodeReleases,
+} from "./dependency-catalog.mjs";
 import { boundPythonVersion, emulatorReceipt } from "./python-runtime.mjs";
+import { defaultDataRoot, isMissingError, isPathWithin } from "./script-paths.mjs";
 import { CLI_SAVE_SIGNATURE_PATCH } from "./setup-compiler.mjs";
 import { runSetupCommand, setupSha256File } from "./setup-io.mjs";
 
@@ -70,15 +77,6 @@ function absolute(candidate, label) {
   return path.resolve(candidate);
 }
 
-function within(root, candidate) {
-  const relative = path.relative(root, candidate);
-  return relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative));
-}
-
-function missing(error) {
-  return error?.code === "ENOENT" || error?.code === "ENOTDIR";
-}
-
 async function directory(candidate, label) {
   const selected = absolute(candidate, label);
   try {
@@ -102,28 +100,29 @@ async function toolchainOwner(candidate) {
     }
     return path.dirname(canonical);
   } catch (error) {
-    if (missing(error)) return selected;
+    if (isMissingError(error)) return selected;
     throw error;
   }
 }
 
 async function regular(candidate, root, executable = false) {
   const canonical = await realpath(candidate);
-  if (root && !within(root, canonical)) throw new Error("A dependency file resolves outside its selected root.");
+  if (root && !isPathWithin(root, canonical)) throw new Error("A dependency file resolves outside its selected root.");
   const metadata = await stat(canonical);
   if (!metadata.isFile() || metadata.size === 0) throw new Error("A dependency file must be a nonempty regular file.");
   if (executable) await access(candidate, constants.X_OK);
   return canonical;
 }
 
-async function boundedText(candidate, root, limit = MAX_METADATA_BYTES) {
+async function boundedBytes(candidate, root, limit = MAX_METADATA_BYTES) {
   await regular(candidate, root);
   const handle = await open(candidate, "r");
   try {
     const metadata = await handle.stat();
     if (!metadata.isFile() || metadata.size > limit)
       throw new Error("Dependency metadata exceeds its regular-file size bound.");
-    const buffer = Buffer.alloc(limit + 1);
+    const expected = Math.min(metadata.size, limit);
+    const buffer = Buffer.allocUnsafe(expected + 1);
     let count = 0;
     while (count < buffer.length) {
       const result = await handle.read(buffer, count, buffer.length - count, count);
@@ -131,10 +130,25 @@ async function boundedText(candidate, root, limit = MAX_METADATA_BYTES) {
       count += result.bytesRead;
     }
     if (count > limit) throw new Error("Dependency metadata exceeds its size bound.");
-    return buffer.toString("utf8", 0, count);
+    if (count <= expected) return buffer.subarray(0, count);
+    // File grew after stat(): keep reading bounded chunks up to limit + 1 without truncating.
+    const chunks = [buffer];
+    while (count <= limit) {
+      const extra = Buffer.allocUnsafe(Math.min(64 * 1024, limit - count + 1));
+      const result = await handle.read(extra, 0, extra.length, count);
+      if (result.bytesRead === 0) break;
+      chunks.push(extra.subarray(0, result.bytesRead));
+      count += result.bytesRead;
+    }
+    if (count > limit) throw new Error("Dependency metadata exceeds its size bound.");
+    return Buffer.concat(chunks, count);
   } finally {
     await handle.close();
   }
+}
+
+async function boundedText(candidate, root, limit = MAX_METADATA_BYTES) {
+  return (await boundedBytes(candidate, root, limit)).toString("utf8");
 }
 
 async function object(candidate, root) {
@@ -154,7 +168,7 @@ async function optionalObject(candidate, root) {
   try {
     return await object(candidate, root);
   } catch (error) {
-    if (missing(error)) return undefined;
+    if (isMissingError(error)) return undefined;
     throw error;
   }
 }
@@ -240,7 +254,7 @@ async function detectFile(result, inspect) {
   try {
     await inspect();
   } catch (error) {
-    result.status = missing(error) && !primaryExists ? "missing" : "broken";
+    result.status = isMissingError(error) && !primaryExists ? "missing" : "broken";
     result.detectionEvidence.push(error instanceof Error ? error.message : String(error));
   }
   return result;
@@ -255,12 +269,10 @@ async function resolveRoots(options, environment, platform) {
   const selectedSetup =
     options.setupRoot ?? supplied.setupRoot ?? environmentValue(environment, "GB_STUDIO_SETUP_ROOT");
   const explicitSetup = selectedSetup !== undefined;
-  const home = environmentValue(environment, "HOME") ?? os.homedir();
-  const dataRoot =
-    platform === "darwin"
-      ? path.join(home, "Library", "Application Support")
-      : (environmentValue(environment, "XDG_DATA_HOME") ?? path.join(home, ".local", "share"));
-  const setupRoot = await directory(selectedSetup ?? path.join(dataRoot, "modretro-chromatic"), "Setup root");
+  const setupRoot = await directory(
+    selectedSetup ?? path.join(defaultDataRoot(environment, platform), "modretro-chromatic"),
+    "Setup root",
+  );
   const bound = (name) => (explicitSetup ? undefined : environmentValue(environment, name));
   const selectedRuntime = options.runtimeRoot ?? supplied.runtimeRoot ?? bound("GB_STUDIO_RUNTIME_ROOT");
   const selectedToolchain = options.toolchainRoot ?? supplied.toolchainRoot ?? bound("GB_STUDIO_TOOLCHAIN_ROOT");
@@ -313,7 +325,7 @@ async function detectNode(result, context) {
   let receipt;
   try {
     receipt = await optionalObject(receiptPath, roots.nodeRoot);
-    const release = NODE_RELEASES[`${platform}-${arch}`];
+    const release = getNodeReleases()[`${platform}-${arch}`];
     if (
       receipt &&
       (receipt.schemaVersion !== 1 ||
@@ -324,7 +336,7 @@ async function detectNode(result, context) {
         receipt.sourceUrl !== release.url ||
         receipt.archiveSha256 !== release.sha256 ||
         !/^[a-f0-9]{64}$/u.test(receipt.executableSha256) ||
-        !within(path.dirname(receiptPath), absolute(receipt.executablePath, "Managed Node executable")))
+        !isPathWithin(path.dirname(receiptPath), absolute(receipt.executablePath, "Managed Node executable")))
     ) {
       throw new Error("Managed Node receipt does not describe this platform and managed root.");
     }
@@ -333,7 +345,7 @@ async function detectNode(result, context) {
   } catch (error) {
     receipt = undefined;
     result.detectionEvidence.push(`Managed Node receipt: ${error.message}`);
-    if (!context.nodeExecutable || within(roots.nodeRoot, context.nodeExecutable)) {
+    if (!context.nodeExecutable || isPathWithin(roots.nodeRoot, context.nodeExecutable)) {
       result.path = context.nodeExecutable ?? receiptPath;
       result.status = "broken";
       return;
@@ -343,7 +355,7 @@ async function detectNode(result, context) {
   result.path = absolute(selected, "Node executable");
   context.nodeExecutable = result.path;
   await detectFile(result, async () => {
-    const canonical = await regular(result.path, undefined, true, platform);
+    const canonical = await regular(result.path, undefined, true);
     if (canonical === (await realpath(process.execPath))) {
       detected(result, process.versions.node, "Current Node process version; no subprocess launched.");
     } else if (receipt?.executablePath === result.path) {
@@ -383,7 +395,9 @@ async function detectRuntime(result, context) {
       "dependency-doctor.mjs",
       "dependency-catalog.mjs",
       "node-releases.tsv",
+      "script-paths.mjs",
       "setup-io.mjs",
+      "setup-tar.mjs",
     ]) {
       await regular(path.join(runtimeRoot, "scripts", name), runtimeRoot);
     }
@@ -412,7 +426,7 @@ async function firstPresent(candidates) {
       await lstat(candidate);
       return candidate;
     } catch (error) {
-      if (!missing(error)) throw error;
+      if (!isMissingError(error)) throw error;
     }
   }
   return candidates[0];
@@ -435,17 +449,19 @@ async function detectCli(result, context) {
     const header = await boundedText(path.join(compilerRoot, "include", "gbdk", "version.h"), root, 64 * 1024);
     if (!/^\s*#\s*define\s+__GBDK_VERSION\s+450(?:\s|$)/mu.test(header))
       throw new Error("The CLI's embedded GBDK version metadata is incompatible.");
-    if (cliRoot === path.resolve(candidates[0].directory)) {
+    const isVendorCli = cliRoot === path.resolve(candidates[0].directory);
+    let workerHasMarker;
+    if (isVendorCli) {
+      const compilerFiles = getCompilerFiles();
       if (
-        (await setupSha256File(result.path, MAX_CLI_WORKER_BYTES)).sha256 === COMPILER_FILES["out/cli/gb-studio-cli.js"]
+        (await setupSha256File(result.path, MAX_CLI_WORKER_BYTES)).sha256 === compilerFiles["out/cli/gb-studio-cli.js"]
       ) {
         await verifyCompilerDownloads(cliRoot);
-        const workerPath = path.join(cliRoot, "out/cli/buildWorker.js");
-        await regular(workerPath, root);
-        if (
-          (await setupSha256File(workerPath, MAX_CLI_WORKER_BYTES)).sha256 !== COMPILER_FILES["out/cli/buildWorker.js"]
-        )
+        const workerPath = path.join(cliRoot, ...CLI_SAVE_SIGNATURE_PATCH.worker.split("/"));
+        const workerBytes = await boundedBytes(workerPath, root, MAX_CLI_WORKER_BYTES);
+        if (createHash("sha256").update(workerBytes).digest("hex") !== compilerFiles["out/cli/buildWorker.js"])
           throw new Error("The installed compiler worker has changed.");
+        workerHasMarker = workerBytes.includes(CLI_SAVE_SIGNATURE_PATCH.marker, 0, "utf8");
       }
     }
     detected(
@@ -454,13 +470,16 @@ async function detectCli(result, context) {
       `CLI artifact, package version, engine metadata, VM header and platform GBDK resources: ${packagePath}; --version was not run.`,
     );
     // Setup rebuilds a CLI compiled before the repeatable save signature; a desktop application's CLI is used as it is.
-    if (result.status === "ready" && cliRoot === path.resolve(cliCandidates(root)[0].directory)) {
-      const worker = await boundedText(
-        path.join(cliRoot, ...CLI_SAVE_SIGNATURE_PATCH.worker.split("/")),
-        root,
-        MAX_CLI_WORKER_BYTES,
-      );
-      if (!worker.includes(CLI_SAVE_SIGNATURE_PATCH.marker)) {
+    if (result.status === "ready" && isVendorCli) {
+      if (workerHasMarker === undefined) {
+        const workerBytes = await boundedBytes(
+          path.join(cliRoot, ...CLI_SAVE_SIGNATURE_PATCH.worker.split("/")),
+          root,
+          MAX_CLI_WORKER_BYTES,
+        );
+        workerHasMarker = workerBytes.includes(CLI_SAVE_SIGNATURE_PATCH.marker, 0, "utf8");
+      }
+      if (!workerHasMarker) {
         result.status = "incompatible";
         result.detectionEvidence.push(
           "The CLI was compiled without the repeatable save signature; its setup compiles it again.",
@@ -469,7 +488,7 @@ async function detectCli(result, context) {
         const packaged = await lstat(path.join(cliRoot, ".codex-setup-source.json")).then(
           () => true,
           (error) => {
-            if (missing(error)) return false;
+            if (isMissingError(error)) return false;
             throw error;
           },
         );
@@ -648,15 +667,26 @@ export async function detectDependencies(options = {}) {
     ),
   );
   const byId = Object.fromEntries(components.map((item) => [item.id, item]));
-  await detectNode(byId.node, context);
-  await detectRuntime(byId.runtime, context);
-  await detectCli(byId.cli, context);
-  await detectGbdk(byId.gbdk, context);
-  await pythonMetadata(byId.python, context);
-  await distributionMetadata(byId.pyboy, context);
-  await distributionMetadata(byId.pillow, context);
-  await detectDesktop(byId.desktop, context);
-  await detectUv(byId.uv, context);
+  const selected = options.onlyComponents ? new Set(options.onlyComponents) : undefined;
+  const want = (id) => selected === undefined || selected.has(id);
+  const detectors = [];
+  if (want("node")) detectors.push(detectNode(byId.node, context));
+  if (want("runtime")) detectors.push(detectRuntime(byId.runtime, context));
+  if (want("cli")) detectors.push(detectCli(byId.cli, context));
+  if (want("gbdk")) detectors.push(detectGbdk(byId.gbdk, context));
+  if (want("python") || want("pyboy") || want("pillow")) {
+    detectors.push(
+      pythonMetadata(byId.python, context).then(() =>
+        Promise.all([
+          ...(want("pyboy") ? [distributionMetadata(byId.pyboy, context)] : []),
+          ...(want("pillow") ? [distributionMetadata(byId.pillow, context)] : []),
+        ]),
+      ),
+    );
+  }
+  if (want("desktop")) detectors.push(detectDesktop(byId.desktop, context));
+  if (want("uv")) detectors.push(detectUv(byId.uv, context));
+  await Promise.all(detectors);
   if (!SUPPORTED_SETUP_PLATFORMS.includes(`${platform}-${arch}`)) {
     for (const item of components) {
       item.status = "unsupported";
@@ -694,7 +724,7 @@ export async function detectDependencies(options = {}) {
   return report;
 }
 
-async function probeEnvironment(context) {
+function probeEnvironment(context) {
   const output = {};
   for (const [key, value] of Object.entries(context.environment)) {
     if (value === undefined) continue;
@@ -781,12 +811,11 @@ export async function probeDependencies(report, { probes, signal } = {}) {
   let environment;
   let environmentError;
   try {
-    environment = await probeEnvironment(context);
+    environment = probeEnvironment(context);
   } catch (error) {
     aborted(signal);
     environmentError = error;
   }
-  const results = [];
   const components = report.components.map((item) => ({ ...item }));
   const specs = {
     "cli-version": {
@@ -814,66 +843,75 @@ export async function probeDependencies(report, { probes, signal } = {}) {
       ],
     },
   };
-  for (const name of probes) {
-    aborted(signal);
-    const spec = specs[name];
-    const unavailable = spec.required.filter((id) => context.components[id].status !== "ready");
-    let result;
-    if (unavailable.length) {
-      result = {
-        status: "fail",
-        error: `Compatible metadata is required before execution: ${unavailable.join(", ")}.`,
-        output: "",
-        executed: false,
-      };
-    } else if (environmentError) {
-      result = {
-        status: "fail",
-        error: String(environmentError.message ?? environmentError).slice(0, 512),
-        output: "",
-        executed: false,
-      };
-    } else {
-      try {
-        if ((await realpath(context.roots.toolchainRoot)) !== context.roots.toolchainRoot)
-          throw new Error("The selected toolchain directory was redirected after detection.");
-        await regular(spec.command, name === "gbdk-version" ? context.roots.toolchainRoot : undefined, true);
-        if (name === "cli-version") await regular(context.components.cli.path, context.roots.toolchainRoot);
-        const env = { ...environment };
-        const certificateAuthority = environmentValue(context.environment, "NODE_EXTRA_CA_CERTS");
-        if (name !== "emulator-import" && certificateAuthority !== undefined)
-          env.NODE_EXTRA_CA_CERTS = certificateAuthority;
-        // GBDK 4.5's version probe expands argv[0] into a small native buffer: a fixed relative GBDKDIR avoids the crash.
-        if (name === "gbdk-version") {
-          for (const key of Object.keys(env)) if (key.toUpperCase() === "GBDKDIR") delete env[key];
-          env.GBDKDIR = "./";
+  const settled = await Promise.allSettled(
+    probes.map(async (name) => {
+      aborted(signal);
+      const spec = specs[name];
+      const unavailable = spec.required.filter((id) => context.components[id].status !== "ready");
+      let result;
+      if (unavailable.length) {
+        result = {
+          status: "fail",
+          error: `Compatible metadata is required before execution: ${unavailable.join(", ")}.`,
+          output: "",
+          executed: false,
+        };
+      } else if (environmentError) {
+        result = {
+          status: "fail",
+          error: String(environmentError.message ?? environmentError).slice(0, 512),
+          output: "",
+          executed: false,
+        };
+      } else {
+        try {
+          if ((await realpath(context.roots.toolchainRoot)) !== context.roots.toolchainRoot)
+            throw new Error("The selected toolchain directory was redirected after detection.");
+          await regular(spec.command, name === "gbdk-version" ? context.roots.toolchainRoot : undefined, true);
+          if (name === "cli-version") await regular(context.components.cli.path, context.roots.toolchainRoot);
+          const env = { ...environment };
+          const certificateAuthority = environmentValue(context.environment, "NODE_EXTRA_CA_CERTS");
+          if (name !== "emulator-import" && certificateAuthority !== undefined)
+            env.NODE_EXTRA_CA_CERTS = certificateAuthority;
+          // GBDK 4.5's version probe expands argv[0] into a small native buffer: a fixed relative GBDKDIR avoids the crash.
+          if (name === "gbdk-version") {
+            for (const key of Object.keys(env)) if (key.toUpperCase() === "GBDKDIR") delete env[key];
+            env.GBDKDIR = "./";
+          }
+          const cwd = spec.cwd ?? context.roots.toolchainRoot;
+          if (!isPathWithin(context.roots.toolchainRoot, await realpath(cwd)))
+            throw new Error("The probe working directory resolves outside its selected toolchain root.");
+          result = await executeProbe(spec.command, spec.args, { cwd, env, signal });
+        } catch (error) {
+          if (signal?.aborted && (error.name === "AbortError" || error.code === "ABORT_ERR")) throw error;
+          aborted(signal);
+          result = { status: "fail", error: String(error.message ?? error).slice(0, 512), output: "", executed: false };
         }
-        const cwd = spec.cwd ?? context.roots.toolchainRoot;
-        if (!within(context.roots.toolchainRoot, await realpath(cwd)))
-          throw new Error("The probe working directory resolves outside its selected toolchain root.");
-        result = await executeProbe(spec.command, spec.args, { cwd, env, signal });
-      } catch (error) {
-        if (signal?.aborted && (error.name === "AbortError" || error.code === "ABORT_ERR")) throw error;
-        aborted(signal);
-        result = { status: "fail", error: String(error.message ?? error).slice(0, 512), output: "", executed: false };
+        if (
+          result.status === "pass" &&
+          name === "cli-version" &&
+          !result.output.split(/\s+/u).some((token) => version(token) === DEPENDENCY_CATALOG.cli.requiredVersion)
+        ) {
+          result.status = "fail";
+          result.error = "CLI --version did not report the required version.";
+        }
+        if (
+          result.status === "pass" &&
+          name === "emulator-import" &&
+          !/PyBoy 2\.7\.0, Pillow (?:11|12)\.\d+\.\d+/u.test(result.output)
+        ) {
+          result.status = "fail";
+          result.error = "Emulator imports did not report compatible package versions.";
+        }
       }
-      if (
-        result.status === "pass" &&
-        name === "cli-version" &&
-        !result.output.split(/\s+/u).some((token) => version(token) === DEPENDENCY_CATALOG.cli.requiredVersion)
-      ) {
-        result.status = "fail";
-        result.error = "CLI --version did not report the required version.";
-      }
-      if (
-        result.status === "pass" &&
-        name === "emulator-import" &&
-        !/PyBoy 2\.7\.0, Pillow (?:11|12)\.\d+\.\d+/u.test(result.output)
-      ) {
-        result.status = "fail";
-        result.error = "Emulator imports did not report compatible package versions.";
-      }
-    }
+      return { name, spec, result };
+    }),
+  );
+  for (const outcome of settled) if (outcome.status === "rejected") throw outcome.reason;
+  const results = [];
+  for (const {
+    value: { name, spec, result },
+  } of settled) {
     results.push({ name, components: spec.ids, ...result });
     for (const item of components)
       if (spec.ids.includes(item.id)) {

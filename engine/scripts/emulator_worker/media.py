@@ -66,8 +66,7 @@ def recording_review(self, params: dict[str, Any]) -> dict[str, Any]:
         verified_path, image_bytes = self.verified_evidence_bytes(evidence)
         if (len(image_bytes) < 24 or image_bytes[:8] != b"\x89PNG\r\n\x1a\n"
                 or int.from_bytes(image_bytes[16:20], "big") != 160
-                or int.from_bytes(image_bytes[20:24], "big") != 144
-                or digest(image_bytes) != evidence["sha256"]):
+                or int.from_bytes(image_bytes[20:24], "big") != 144):
             raise ValueError("Recorded review image failed PNG/dimension/digest verification")
         frames.append({**evidence, "path": str(verified_path)})
 
@@ -279,7 +278,6 @@ def clip(self, params: dict[str, Any]) -> dict[str, Any]:
                 selected = [selected[-1]]
             else:
                 selected = [selected[round(index * (len(selected) - 1) / (max_frames - 1))] for index in range(max_frames)]
-        selected = [self.verified_evidence(item) for item in selected]
         segments.append((selected, end))
     else:
         # Same-frame input edges are deduplicated within a cut, not across cuts: repeated ranges repeat images.

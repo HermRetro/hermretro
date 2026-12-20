@@ -128,9 +128,19 @@ def inspect_memory(self, params: dict[str, Any]) -> dict[str, Any]:
 
     address = base_address + offset
     if bank is None:
-        values = [int(emulator.memory[address + index]) for index in range(length)]
+        sliced = emulator.memory[address:address + length] if length > 1 else None
+        values = (
+            sliced
+            if isinstance(sliced, (list, bytes, bytearray, memoryview)) and len(sliced) == length
+            else [int(emulator.memory[address + index]) for index in range(length)]
+        )
     else:
-        values = [int(emulator.memory[bank, address + index]) for index in range(length)]
+        sliced = emulator.memory[bank, address:address + length] if length > 1 else None
+        values = (
+            sliced
+            if isinstance(sliced, (list, bytes, bytearray, memoryview)) and len(sliced) == length
+            else [int(emulator.memory[bank, address + index]) for index in range(length)]
+        )
 
     result: dict[str, Any] = {
         "view": view,

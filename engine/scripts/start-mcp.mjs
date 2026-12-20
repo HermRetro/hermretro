@@ -23,6 +23,11 @@ import {
   requireChromaticHostTarget,
 } from "./chromatic-runtime.mjs";
 
+function defaultDataRoot(environment = process.env, platform = process.platform) {
+  if (platform === "darwin") return path.join(os.homedir(), "Library", "Application Support");
+  return environment.XDG_DATA_HOME?.trim() || path.join(os.homedir(), ".local", "share");
+}
+
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const packageManifestBytes = 1024 * 1024;
 const bundledRuntimeGuidance =
@@ -230,7 +235,8 @@ function verifyLauncherPlatform(root) {
 }
 
 async function startMcpLauncher() {
-  verifyLauncherPlatform(packageRoot);
+  const canonicalPackageRoot = realpathSync(packageRoot);
+  verifyLauncherPlatform(canonicalPackageRoot);
   const platform = process.platform;
   const requestedRuntimeRoot = process.env.GB_STUDIO_RUNTIME_ROOT?.trim();
   const candidateRoot = path.resolve(requestedRuntimeRoot || packageRoot);
@@ -248,14 +254,10 @@ async function startMcpLauncher() {
   }
 
   const { runtimeRoot, serverPath } = preparedRuntime;
-  verifyLauncherPlatform(runtimeRoot);
+  if (runtimeRoot !== canonicalPackageRoot) verifyLauncherPlatform(runtimeRoot);
   const localToolchainPath = path.join(runtimeRoot, ".local");
-  const home = process.env.HOME || os.homedir();
-  const dataRoot =
-    platform === "darwin"
-      ? path.join(home, "Library", "Application Support")
-      : process.env.XDG_DATA_HOME || path.join(home, ".local", "share");
-  const setupRoot = process.env.GB_STUDIO_SETUP_ROOT || path.join(dataRoot, "modretro-chromatic");
+  const setupRoot =
+    process.env.GB_STUDIO_SETUP_ROOT || path.join(defaultDataRoot(process.env, platform), "modretro-chromatic");
   if (!path.isAbsolute(setupRoot)) throw new Error("The dependency setup root must be absolute.");
   let defaultToolchainRoot = path.join(setupRoot, "toolchain");
   if (existsSync(localToolchainPath)) {
@@ -268,9 +270,8 @@ async function startMcpLauncher() {
 
   const childEnvironment = prepareMcpLauncherEnvironment({
     environment: process.env,
-    platform,
     runtimeRoot,
-    pluginRoot: realpathSync(packageRoot),
+    pluginRoot: canonicalPackageRoot,
     defaultToolchainRoot,
   });
   // Run dist/server.js directly in this Node.js process instead of spawning a second resident Node wrapper (~48 MB RSS).

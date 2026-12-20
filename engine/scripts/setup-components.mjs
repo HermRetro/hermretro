@@ -26,6 +26,7 @@ import {
 import { parseResolvedRequirements, installWheels } from "./setup-wheels.mjs";
 export { parseResolvedRequirements };
 import { downloadArchive } from "./setup-download.mjs";
+import { isPathWithin, lstatIfPresent } from "./script-paths.mjs";
 import {
   SetupIoError,
   assertOwnedPath,
@@ -45,15 +46,6 @@ const output = (result) => String(result?.stdout ?? "").trim();
 const componentIds = new Set(["gbdk", "cli", "uv", "emulator"]);
 const BUILD_METADATA_PATH = "src/apps/shared/webpack.plugins.js";
 
-async function present(filename) {
-  try {
-    return await lstat(filename);
-  } catch (error) {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  }
-}
-
 async function regular(context, filename, maximumBytes = 512 * 1024 * 1024) {
   await assertOwnedPath(context.setupRoot, filename);
   const entry = await lstat(filename);
@@ -70,7 +62,7 @@ async function ownedText(context, filename, maximumBytes = 1024 * 1024) {
 }
 
 async function emptyPlaceholder(context, filename) {
-  const entry = await present(filename);
+  const entry = await lstatIfPresent(filename);
   if (!entry) return;
   await assertOwnedPath(context.setupRoot, filename);
   if (!entry.isDirectory() || (await readdir(filename)).length)
@@ -172,7 +164,8 @@ async function uv(context) {
   const archive = await fetched(context, release, "uv-release");
   const filename = "uv";
   let preparedPath = archive.root;
-  if (!(await present(path.join(preparedPath, filename)))) preparedPath = await soleDirectory(context, archive.root);
+  if (!(await lstatIfPresent(path.join(preparedPath, filename))))
+    preparedPath = await soleDirectory(context, archive.root);
   const executable = await regular(context, path.join(preparedPath, filename));
   await makeSetupExecutable(context.setupRoot, executable);
   const versionOutput = output(
@@ -184,7 +177,7 @@ async function uv(context) {
       detected: versionOutput,
     });
   const uvx = path.join(preparedPath, "uvx");
-  const uvxSha256 = (await present(uvx))?.isFile() ? (await context.io.setupSha256File(uvx)).sha256 : undefined;
+  const uvxSha256 = (await lstatIfPresent(uvx))?.isFile() ? (await context.io.setupSha256File(uvx)).sha256 : undefined;
   return {
     preparedPath,
     version: release.version,
@@ -361,7 +354,7 @@ async function sourceCli(context) {
   const electronDirectory = path.join(preparedPath, "node_modules", "electron");
   await assertOwnedPath(context.setupRoot, electronDirectory);
   const electronPath = path.join(electronDirectory, "path.txt");
-  if (!(await present(electronPath))) await writeFile(electronPath, "electron", { flag: "wx", mode: 0o644 });
+  if (!(await lstatIfPresent(electronPath))) await writeFile(electronPath, "electron", { flag: "wx", mode: 0o644 });
   else if ((await ownedText(context, electronPath, 1024)).trim() !== "electron")
     throw new SetupIoError("INVALID_COMPONENT", "Unexpected Electron path metadata in the new headless build tree.");
   const webpack = await regular(context, path.join(preparedPath, "node_modules", "webpack", "bin", "webpack.js"));
@@ -410,18 +403,13 @@ async function cli(context) {
   };
 }
 
-function inside(root, filename) {
-  const relative = path.relative(root, filename);
-  return relative === "" || (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
-}
-
 /** Venv entrypoints may link to a managed Python; retain the venv invocation path. */
 async function ownedPython(context, filename) {
   if (!path.isAbsolute(filename))
     throw new SetupIoError("UNSAFE_PYTHON", "Python discovery did not return an absolute owned executable.");
   await assertOwnedPath(context.setupRoot, path.dirname(filename));
   const canonical = await realpath(filename);
-  if (!inside(path.resolve(context.setupRoot), canonical))
+  if (!isPathWithin(context.setupRoot, canonical))
     throw new SetupIoError("UNSAFE_PYTHON", "Python discovery escaped the owned setup root.", { path: filename });
   await regular(context, canonical);
   return filename;
@@ -434,7 +422,7 @@ async function emulator(context) {
       "Python environments require a fresh final owned path; they cannot be promoted by renaming.",
     );
   await assertOwnedPath(context.setupRoot, context.finalPath, { allowMissing: true });
-  if (await present(context.finalPath))
+  if (await lstatIfPresent(context.finalPath))
     throw new SetupIoError(
       "DESTINATION_EXISTS",
       "The Python environment destination already exists. The setup owner must quarantine its known-owned failed attempt before retrying.",
@@ -469,11 +457,11 @@ async function emulator(context) {
       if (!canFallback(error, context.signal)) throw error;
       checkSetupAbort(context.signal);
       let preserved;
-      if (attempt.createdVenv && (await present(context.finalPath))) {
+      if (attempt.createdVenv && (await lstatIfPresent(context.finalPath))) {
         await assertOwnedPath(context.setupRoot, context.finalPath);
         preserved = path.join(context.setupRoot, "quarantine", path.basename(context.stageRoot) + "-host");
         await assertOwnedPath(context.setupRoot, preserved, { allowMissing: true });
-        if (await present(preserved))
+        if (await lstatIfPresent(preserved))
           throw new SetupIoError("DESTINATION_EXISTS", "Cannot preserve the failed Python environment.");
         await rename(context.finalPath, preserved);
       }
@@ -500,7 +488,7 @@ async function installManaged(context, uvExecutable) {
       { label: "Locate the selected managed CPython" },
     ),
   );
-  if (discovered.includes("\n") || !inside(path.join(context.setupRoot, "python"), discovered))
+  if (discovered.includes("\n") || !isPathWithin(path.join(context.setupRoot, "python"), discovered))
     throw new SetupIoError("UNSAFE_PYTHON", "uv did not select Python from the explicitly owned managed installation.");
   const managedPython = await ownedPython(context, discovered);
   const pythonVersion = output(

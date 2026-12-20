@@ -76,6 +76,7 @@ export class WebPreviewService {
   #isProjectSelected;
   #serveDeviceView;
   #deviceCaptureAvailability;
+  #assetsRoot;
   #scripts;
   constructor(options = {}) {
     this.#platform = options.platform ?? process.platform;
@@ -83,9 +84,12 @@ export class WebPreviewService {
     this.#isProjectSelected = options.isProjectSelected ?? (() => true);
     this.#serveDeviceView = options.serveDeviceView;
     this.#deviceCaptureAvailability = options.deviceCaptureAvailability;
-    if (options.assetsRoot !== undefined) this.#scripts = readBrowserFiles(options.assetsRoot, ANNOTATION_FILES);
+    this.#assetsRoot = options.assetsRoot;
   }
   get scripts() {
+    if (this.#scripts === undefined && this.#assetsRoot !== undefined) {
+      this.#scripts = readBrowserFiles(this.#assetsRoot, ANNOTATION_FILES);
+    }
     return this.#scripts;
   }
   status() {
@@ -264,7 +268,7 @@ export class WebPreviewService {
           : await prepareAnnotations(
               root,
               annotations,
-              this.#scripts,
+              this.scripts,
               !!this.#flash,
               !!this.#serveDeviceView,
               this.#deviceCaptureAvailability?.(),

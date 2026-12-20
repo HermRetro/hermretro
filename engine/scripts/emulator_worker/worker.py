@@ -51,6 +51,7 @@ from .protocol import (
 from .recording import (
     Recording,
     check_recording_quota,
+    frame_stamp,
     read_recording,
 )
 from .watch import (
@@ -149,7 +150,8 @@ class EmulatorWorker:
         execution_started_ns = time.monotonic_ns()
         try:
             need_every_frame = recording is not None or on_frame is not None
-            for _ in range(frames):
+            render_every_frame = need_every_frame or until is not None
+            for step_index in range(frames):
                 if self.cancel_event.is_set():
                     raise SessionCancelled("The emulator operation was cancelled")
                 if recording is not None and self.execution_ns + time.monotonic_ns() - execution_started_ns >= recording.limits["maxWallTimeMs"] * 1_000_000:
@@ -163,7 +165,7 @@ class EmulatorWorker:
                     before = getattr(emulator, "frame_count", None)
                     if isinstance(before, bool) or not isinstance(before, int):
                         raise RuntimeError("The native starting frame counter is unavailable")
-                    alive = emulator.tick(1, True, False)
+                    alive = emulator.tick(1, render_every_frame or step_index == frames - 1, False)
                     after = getattr(emulator, "frame_count", None)
                 except Exception as error:
                     raise NativeFrameAccountingError(
@@ -429,8 +431,42 @@ class EmulatorWorker:
             samples.append({**png_sample(self.current_image()), "role": "end", "frame": self.frame})
         return {**self.state(), "replay": report, "samples": samples}
 
+    def _current_rgba_digest(self) -> str | None:
+        if self.restored_image is not None or self.emulator is None:
+            return None
+        screen = getattr(self.emulator, "screen", None)
+        ndarray = getattr(screen, "ndarray", None) if screen is not None else None
+        if ndarray is not None and getattr(ndarray, "shape", None) == (144, 160, 4) and getattr(ndarray, "flags", None) and ndarray.flags.c_contiguous:
+            return digest(memoryview(ndarray))
+        return None
+
     def frame_sample(self) -> dict[str, Any]:
         """Encode the current real framebuffer without capture or journal writes."""
+        if self.recording is not None:
+            evidence = self.recording.branches[self.recording.branch_id]["evidence"]
+            last_png = getattr(self.recording, "_last_png", None)
+            if evidence and last_png is not None:
+                current = evidence[-1]
+                raw_hash, image_hash, data, output, stamp, width, height = last_png
+                if (current["frame"] == self.frame and current["sha256"] == image_hash
+                        and current["rgbaSha256"] == raw_hash and current.get("path") == str(output)
+                        and (width, height) == (160, 144)):
+                    current_rgba = self._current_rgba_digest()
+                    if current_rgba == raw_hash:
+                        try:
+                            if frame_stamp(output) == stamp and self.resolve_project_path(str(output), existing=True) == output:
+                                return {
+                                    "frame": self.frame,
+                                    "width": width,
+                                    "height": height,
+                                    "sha256": image_hash,
+                                    "rgbaSha256": raw_hash,
+                                    "pngBase64": base64.b64encode(data).decode("ascii"),
+                                    "sampledButtons": sorted(self.sampled_buttons),
+                                    "path": str(output),
+                                }
+                        except (OSError, ValueError, RuntimeError):
+                            pass
         result = {"frame": self.frame, **png_sample(self.current_image()), "sampledButtons": sorted(self.sampled_buttons)}
         if self.recording is not None:
             evidence = self.recording.branches[self.recording.branch_id]["evidence"]
@@ -1015,7 +1051,8 @@ def main() -> int:
     logging.basicConfig(level=logging.ERROR, stream=sys.stderr)
     cancellation = threading.Event()
     shutdown = threading.Event()
-    requests: queue.Queue[str | None] = queue.Queue(maxsize=64)
+    stop_sentinel = object()
+    requests: queue.SimpleQueue[Any] = queue.SimpleQueue()
     worker = EmulatorWorker(Path(arguments.root), cancellation)
 
     def read_requests() -> None:
@@ -1023,18 +1060,20 @@ def main() -> int:
             for line in sys.stdin:
                 # Cancellation must interrupt a bounded operation already in progress.
                 try:
-                    pending = json.loads(line)
-                    if isinstance(pending, dict) and pending.get("method") == "control" and isinstance(pending.get("params"), dict) and pending["params"].get("action") == "cancel":
-                        cancellation.set()
-                except (ValueError, TypeError):
-                    pass
-                requests.put(line)
+                    parsed = json.loads(line)
+                except (ValueError, TypeError) as error:
+                    requests.put(("error", error))
+                    continue
+                if isinstance(parsed, dict) and parsed.get("method") == "control" and isinstance(parsed.get("params"), dict) and parsed["params"].get("action") == "cancel":
+                    cancellation.set()
+                requests.put(("request", parsed))
         finally:
-            requests.put(None)
+            requests.put(stop_sentinel)
 
     def terminate(_signum: int, _frame: Any) -> None:
         cancellation.set()
         shutdown.set()
+        requests.put_nowait(stop_sentinel)
 
     signal.signal(signal.SIGTERM, terminate)
     if hasattr(signal, "SIGINT"):
@@ -1043,17 +1082,17 @@ def main() -> int:
 
     try:
         while not shutdown.is_set():
-            try:
-                # No autonomous emulation loop: wake only for an explicit request or a termination signal.
-                line = requests.get(timeout=0.1)
-            except queue.Empty:
-                continue
-            if line is None:
+            # No autonomous emulation loop: wake only for an explicit request or a termination signal.
+            item = requests.get()
+            if item is stop_sentinel or shutdown.is_set():
                 break
+            kind, payload = item
             request_id: Any = None
             method = "request"
             try:
-                request = json.loads(line)
+                if kind == "error":
+                    raise payload
+                request = payload
                 if not isinstance(request, dict):
                     raise ValueError("An emulator request must be a JSON object")
                 request_id = request.get("id")

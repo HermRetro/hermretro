@@ -1,28 +1,16 @@
 /** Verified source patches applied to the pinned GB Studio 4.3.2 CLI during toolchain setup. */
 
 import { randomUUID } from "node:crypto";
-import { lstat, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-
-function systemError(error, code) {
-  return typeof error === "object" && error !== null && "code" in error && error.code === code;
-}
+import { lstatIfPresent } from "./script-paths.mjs";
 
 function samePath(left, right) {
   return path.resolve(left) === path.resolve(right);
 }
 
-async function metadataIfPresent(candidate) {
-  try {
-    return await lstat(candidate);
-  } catch (error) {
-    if (systemError(error, "ENOENT")) return undefined;
-    throw error;
-  }
-}
-
 async function requireRealFile(candidate, label) {
-  const metadata = await metadataIfPresent(candidate);
+  const metadata = await lstatIfPresent(candidate);
   if (!metadata || metadata.isSymbolicLink() || !metadata.isFile()) {
     throw new Error(`${label} must be a real regular file: ${candidate}`);
   }

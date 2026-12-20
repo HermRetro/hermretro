@@ -3,7 +3,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, mkdir, readFile, readdir, realpath, rename, rmdir, unlink, writeFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -17,6 +16,7 @@ import {
 import { ensurePlayerRuntime } from "./setup-package.mjs";
 import { prefetchWheels } from "./setup-wheels.mjs";
 import { pythonAccessError } from "./setup-python.mjs";
+import { defaultDataRoot, isPathWithin, lstatIfPresent } from "./script-paths.mjs";
 import { checkSetupAbort } from "./setup-io.mjs";
 import { cleanupSetup, failedPartial } from "./setup-cleanup.mjs";
 
@@ -95,31 +95,14 @@ export function defaultSetupRoot(environment = process.env, platform = process.p
     if (!path.isAbsolute(configured)) throw usageError("GB_STUDIO_SETUP_ROOT must be absolute.");
     return path.resolve(configured);
   }
-  const parent =
-    platform === "darwin"
-      ? path.join(os.homedir(), "Library", "Application Support")
-      : environment.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+  const parent = defaultDataRoot(environment, platform);
   if (!parent || !path.isAbsolute(parent))
     throw usageError("A per-user data directory is unavailable; supply --root with an absolute owned directory.");
   return path.join(parent, "modretro-chromatic");
 }
 
-function within(root, candidate) {
-  const relative = path.relative(root, candidate);
-  return relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`));
-}
-
-async function info(candidate) {
-  try {
-    return await lstat(candidate);
-  } catch (error) {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  }
-}
-
 async function jsonFile(filename) {
-  const metadata = await info(filename);
+  const metadata = await lstatIfPresent(filename);
   if (!metadata) return undefined;
   if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size > MAX_JSON_BYTES)
     throw new Error(`Expected a bounded regular JSON file: ${filename}`);
@@ -134,7 +117,7 @@ async function noLinks(candidate) {
   let current = path.parse(absolute).root;
   for (const part of absolute.slice(current.length).split(path.sep).filter(Boolean)) {
     current = path.join(current, part);
-    const metadata = await info(current);
+    const metadata = await lstatIfPresent(current);
     if (!metadata) break;
     if (metadata.isSymbolicLink())
       throw new Error(`Setup paths must not traverse symbolic links or junctions: ${current}`);
@@ -154,15 +137,15 @@ export async function validateSetupRoot(root, packageRoot = PACKAGE_ROOT, boundT
   await noLinks(requested);
   let ancestor = requested;
   const missingParts = [];
-  while (!(await info(ancestor))) {
+  while (!(await lstatIfPresent(ancestor))) {
     missingParts.unshift(path.basename(ancestor));
     ancestor = path.dirname(ancestor);
   }
   const selected = path.join(await realpath(ancestor), ...missingParts);
   const source = await realpath(packageRoot);
   if (
-    within(source, selected) ||
-    within(selected, source) ||
+    isPathWithin(source, selected) ||
+    isPathWithin(selected, source) ||
     /[/\\]\.(?:codex|agents)[/\\]plugins[/\\]cache(?:[/\\]|$)/iu.test(selected)
   ) {
     throw new Error(
@@ -170,7 +153,7 @@ export async function validateSetupRoot(root, packageRoot = PACKAGE_ROOT, boundT
     );
   }
   await noLinks(selected);
-  const metadata = await info(selected);
+  const metadata = await lstatIfPresent(selected);
   if (metadata && !metadata.isDirectory()) throw new Error(`The setup root is not a directory: ${selected}`);
   const marker = await jsonFile(path.join(selected, MARKER));
   if (marker && (marker.schemaVersion !== 1 || marker.owner !== OWNER))
@@ -187,7 +170,7 @@ export async function validateSetupRoot(root, packageRoot = PACKAGE_ROOT, boundT
 
 async function atomicJson(filename, value) {
   await noLinks(path.dirname(filename));
-  const previous = await info(filename);
+  const previous = await lstatIfPresent(filename);
   if (previous && (!previous.isFile() || previous.isSymbolicLink()))
     throw new Error(`Refusing a redirected setup record: ${filename}`);
   const temporary = `${filename}.partial-${randomUUID()}`;
@@ -220,14 +203,14 @@ async function restoreCompiler(root, receiptPath, target, current) {
   const failed = path.join(root, "quarantine", "failed-cli-" + current.runId);
   await noLinks(preserved);
   await noLinks(target);
-  if (await info(preserved)) {
-    if (await info(target)) {
-      if (await info(failed)) throw new Error("Compiler recovery destination occupied.");
+  if (await lstatIfPresent(preserved)) {
+    if (await lstatIfPresent(target)) {
+      if (await lstatIfPresent(failed)) throw new Error("Compiler recovery destination occupied.");
       await rename(target, failed);
     }
     await rename(preserved, target);
   }
-  if (!(await info(target))) throw new Error("Previous compiler missing during recovery.");
+  if (!(await lstatIfPresent(target))) throw new Error("Previous compiler missing during recovery.");
   await atomicJson(receiptPath, prior);
   return prior;
 }
@@ -360,7 +343,7 @@ export async function planSetup(options = {}) {
     rootIssue = error.message;
   }
   let lock;
-  if (!rootIssue && (await info(path.join(root, ".setup-lock")))) {
+  if (!rootIssue && (await lstatIfPresent(path.join(root, ".setup-lock")))) {
     await noLinks(path.join(root, ".setup-lock"));
     lock = {
       path: path.join(root, ".setup-lock"),
@@ -605,12 +588,17 @@ export async function applySetup(options = {}) {
       setupRoot: root,
       runtimeRoot: packageRoot,
       toolchainRoot: path.join(root, "toolchain"),
-      pythonPath: primaryFile("emulator", targets.emulator, platform),
+      pythonPath: primaryFile("emulator", targets.emulator),
       environment: options.environment ?? process.env,
       platform,
       arch,
       requestedTasks: tasksFor(plan.requestedComponents),
     };
+    const detectScope = (id) =>
+      id === "cli" ? ["node", "cli"] : id === "emulator" ? ["python", "pyboy", "pillow"] : [id];
+    let baselineReport;
+    const lockedReport = () => (baselineReport ??= detect(reportOptions));
+    let anyMutated = false;
     const order = plan.components.map(({ id }) => id);
     let writing = Promise.resolve();
     const persist = () => {
@@ -629,7 +617,7 @@ export async function applySetup(options = {}) {
       if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id])) return false;
       if (["installing", "prepared", "failed", "blocked", "cancelled"].includes(prior?.status)) return false;
       if (!prior?.primarySha256) return true;
-      return hashFile(primaryFile(id, targets[id], platform)).then(
+      return hashFile(primaryFile(id, targets[id])).then(
         (hash) => hash === prior.primarySha256,
         () => false,
       );
@@ -675,7 +663,10 @@ export async function applySetup(options = {}) {
         try {
           await noLinks(targets[id]);
           prior = await jsonFile(receiptPath);
+          const originalPrior = prior;
           if (id === "cli") prior = await restoreCompiler(root, receiptPath, targets.cli, prior);
+          const restoredCli = prior !== originalPrior;
+          if (restoredCli) anyMutated = true;
           // Rosetta installs used the same receipt name for a different uv directory.
           // Preserve that record under the setup lock. It grants no rights over native uv.
           if (
@@ -689,13 +680,16 @@ export async function applySetup(options = {}) {
           ) {
             await rename(receiptPath, path.join(root, "quarantine", `uv-receipt-${runId}.json`));
             prior = undefined;
+            anyMutated = true;
           }
           if (prior && (prior.owner !== OWNER || prior.id !== id || prior.destination !== targets[id]))
             throw new Error(`Invalid ${id} ownership receipt; it was not replaced.`);
-          let report = await detect(reportOptions);
-          if (waitForGbdk && (prior || metadataReady(report, "cli") || (await info(targets.cli)))) {
+          let report = restoredCli
+            ? await detect({ ...reportOptions, onlyComponents: detectScope(id) })
+            : await lockedReport();
+          if (waitForGbdk && (prior || metadataReady(report, "cli") || (await lstatIfPresent(targets.cli)))) {
             await waitForGbdk();
-            report = await detect(reportOptions);
+            report = await detect({ ...reportOptions, onlyComponents: detectScope(id) });
           }
           // A healthy existing emulator needs no installer-only uv installation.
           if (
@@ -749,7 +743,8 @@ export async function applySetup(options = {}) {
           }
           if (cancelled())
             throw Object.assign(new Error("Setup cancelled before installation."), { code: "ABORT_ERR" });
-          const occupied = await info(targets[id]);
+          anyMutated = true;
+          const occupied = await lstatIfPresent(targets[id]);
           if (occupied && !prior?.ownedDestination)
             throw new Error(
               `Refusing to repair an unowned occupied component: ${targets[id]}. Preserve it and select a new root.`,
@@ -757,7 +752,7 @@ export async function applySetup(options = {}) {
           // The previous component keeps working until its replacement is prepared and verified in staging; only the
           // emulator, which is prepared in its final place, is moved aside first.
           const preservePrevious = async () => {
-            if (!(await info(targets[id]))) return;
+            if (!(await lstatIfPresent(targets[id]))) return;
             const quarantine = path.join(root, "quarantine", `${id}-${runId}`);
             await rename(targets[id], quarantine);
             entry.preservedPrevious = quarantine;
@@ -793,7 +788,7 @@ export async function applySetup(options = {}) {
             });
             entry.activity = { stage: "verifying" };
             await persist();
-            report = await detect(reportOptions);
+            report = await detect({ ...reportOptions, onlyComponents: detectScope(id) });
             if (!metadataReady(report, id))
               throw Object.assign(
                 new Error(`Prepared ${id} did not pass shared metadata detection; its partial outcome is retained.`),
@@ -808,7 +803,7 @@ export async function applySetup(options = {}) {
                   code: "COMPONENT_PROBE_FAILED",
                 });
             }
-            const digest = hashFile(primaryFile(id, targets[id], platform));
+            const digest = hashFile(primaryFile(id, targets[id]));
             return prepared.provenance?.interpreter ? digest.catch(pythonAccessError) : digest;
           }
           const context = {
@@ -883,18 +878,18 @@ export async function applySetup(options = {}) {
                 code: "ABORT_ERR",
               },
             );
-          if (!prepared || typeof prepared.preparedPath !== "string" || !within(root, prepared.preparedPath))
+          if (!prepared || typeof prepared.preparedPath !== "string" || !isPathWithin(root, prepared.preparedPath))
             throw new Error("Installer returned a path outside its owned dependency root.");
           if (prepared.promotion === "already-final") {
             if (prepared.preparedPath !== targets[id] || id !== "emulator")
               throw new Error("Unexpected non-relocatable component result.");
           } else {
-            if (!within(stageRoot, prepared.preparedPath))
+            if (!isPathWithin(stageRoot, prepared.preparedPath))
               throw new Error("Prepared component must belong to this operation's staging directory.");
             await noLinks(path.dirname(targets[id]));
             await mkdir(path.dirname(targets[id]), { recursive: true, mode: 0o700 });
             if (occupied) await preservePrevious();
-            if (await info(targets[id]))
+            if (await lstatIfPresent(targets[id]))
               throw new Error("Component destination appeared during setup; it was preserved.");
             await rename(prepared.preparedPath, targets[id]);
           }
@@ -948,8 +943,8 @@ export async function applySetup(options = {}) {
       !options.installComponent &&
       bundledCompiler(plan.platform, options.buildFromSource) &&
       plan.components.some((c) => c.id === "cli" && c.action === "install-or-repair") &&
-      !(await info(targets.cli)) &&
-      !(await info(path.join(receiptRoot, "cli.json")));
+      !(await lstatIfPresent(targets.cli)) &&
+      !(await lstatIfPresent(path.join(receiptRoot, "cli.json")));
     const build = installChain(parallelBuild ? ["gbdk"] : ["gbdk", "cli"]);
     const chains = [build, playChain()];
     if (parallelBuild) {
@@ -966,7 +961,7 @@ export async function applySetup(options = {}) {
     // Even a journal failure must drain every sibling before cleanup releases the root.
     const outcomes = await Promise.allSettled(chains);
     for (const outcome of outcomes) if (outcome.status === "rejected") throw outcome.reason;
-    run.report = await detect(reportOptions);
+    run.report = anyMutated || !baselineReport ? await detect(reportOptions) : await baselineReport;
     const errors = run.components.filter((entry) => ["failed", "blocked", "cancelled"].includes(entry.status));
     // A prior probe never overrides a later missing dependency; uv is installer-only, unneeded by a usable emulator.
     const notReady = plan.components

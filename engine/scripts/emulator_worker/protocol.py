@@ -139,10 +139,15 @@ def unstamped_rom_digest(rom: bytes, symbols: bytes) -> str | None:
     address = int(found[0], 16) if len(found) == 1 else 0
     if not GLOBAL_CHECKSUM.stop <= address <= 0x4000 - 4 or len(rom) < 0x4000:
         return None
-    unstamped = bytearray(rom)
-    unstamped[address:address + 4] = bytes(4)
-    unstamped[GLOBAL_CHECKSUM] = bytes(2)
-    return digest(b"save_signature@%d\n" % address + bytes(unstamped))
+    view = memoryview(rom)
+    hasher = hashlib.sha256()
+    hasher.update(b"save_signature@%d\n" % address)
+    hasher.update(view[:GLOBAL_CHECKSUM.start])
+    hasher.update(b"\x00\x00")
+    hasher.update(view[GLOBAL_CHECKSUM.stop:address])
+    hasher.update(b"\x00\x00\x00\x00")
+    hasher.update(view[address + 4:])
+    return hasher.hexdigest()
 
 
 def utf16_length(text: str) -> int:

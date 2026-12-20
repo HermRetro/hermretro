@@ -312,8 +312,11 @@ class Recording:
             raise RuntimeError("The recording is finalized and immutable")
         row = {"sequence": self.sequence + 1, "previousDigest": self.event_digest,
                "kind": kind, "branchId": self.branch_id, "frame": self.frame, **body}
-        row["digest"] = digest(encoded(row))
-        data = encoded(row) + b"\n"
+        # Encode keys before/after "digest" once and splice "digest" in sorted-key order.
+        before = encoded({key: value for key, value in row.items() if key < "digest"})
+        after = encoded({key: value for key, value in row.items() if key > "digest"})
+        row["digest"] = digest(before[:-1] + b"," + after[1:])
+        data = before[:-1] + b',"digest":"' + row["digest"].encode("ascii") + b'",' + after[1:] + b"\n"
         self.check_budget(len(data), emergency=emergency)
         event_path = self.root / "events.jsonl"
         if self.resolve_path(str(event_path), existing=False) != event_path or event_path.is_symlink():
@@ -359,8 +362,12 @@ class Recording:
         # bytesUsed includes the manifest itself, including the digits of that count.
         for _ in range(4):
             data = encoded(body) + b"\n"
-            body["bytesUsed"] = self.bytes_used - previous_size + len(data)
-        data = encoded(body) + b"\n"
+            expected = self.bytes_used - previous_size + len(data)
+            if body["bytesUsed"] == expected:
+                break
+            body["bytesUsed"] = expected
+        else:
+            data = encoded(body) + b"\n"
         self.check_budget(max(0, len(data) - previous_size), emergency=True)
         temporary = self.root / f".recording-{uuid.uuid4().hex}.tmp"
         if self.resolve_path(str(path), existing=False) != path or path.is_symlink():
@@ -472,6 +479,7 @@ class Recording:
                 if digest(output.read_bytes()) != image_hash or frame_stamp(output) != stamp:
                     raise RuntimeError("A retained recording frame changed")
             cache[raw_hash] = (image_hash, file, stamp)
+            self._last_png = (raw_hash, image_hash, data, output, stamp, image.width, image.height)
         row = self.append("frame", file=file, sha256=image_hash, rgbaSha256=raw_hash,
                           width=image.width, height=image.height, actionIndex=index, reason=reason, emergency=emergency)
         evidence = {key: row[key] for key in ("sequence", "branchId", "frame", "sha256", "rgbaSha256", "width", "height", "actionIndex")}

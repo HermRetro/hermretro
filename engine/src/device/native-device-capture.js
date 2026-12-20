@@ -29,9 +29,12 @@ export class NativeDeviceCaptureService {
   disposed = false;
   closedPort;
   #view = new NativeCaptureView(this);
+  #scripts;
   constructor(options) {
     this.options = options;
-    this.scripts = readBrowserFiles(options.assetsRoot, ASSETS);
+  }
+  get scripts() {
+    return (this.#scripts ??= readBrowserFiles(this.options.assetsRoot, ASSETS));
   }
   get permissionRequired() {
     return (this.options.platform ?? process.platform) !== "linux";
@@ -44,7 +47,7 @@ export class NativeDeviceCaptureService {
       ? { supported: true }
       : {
           supported: false,
-          reason: `Device capture is not available on ${platform === "win32" ? "Windows" : platform} in this build. Emulation and Install remain available.`,
+          reason: `Device capture is not available on ${platform} in this build. Emulation and Install remain available.`,
         };
   }
   get busy() {

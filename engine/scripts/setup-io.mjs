@@ -1,62 +1,22 @@
 /** I/O for explicitly selected setup operations. Never called by passive doctor. */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { constants, createReadStream, lstatSync, realpathSync } from "node:fs";
-import { chmod, copyFile, unlink, lstat, mkdir, open, readdir, writeFile } from "node:fs/promises";
+import { constants, lstatSync, realpathSync } from "node:fs";
+import { chmod, copyFile, lstat, mkdir, open, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { createGunzip } from "node:zlib";
+import { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort, isPathWithin, lstatIfPresent } from "./script-paths.mjs";
+import { archiveName, inspectTarArchive, inspectTarWithDigest, visitTar, writeAll } from "./setup-tar.mjs";
 
-export const SETUP_IO_LIMITS = Object.freeze({
-  archiveBytes: 512 * 1024 * 1024,
-  entries: 32768,
-  extractedBytes: 2 * 1024 * 1024 * 1024,
-  fileBytes: 512 * 1024 * 1024,
-});
-const WINDOWS_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
+export { SETUP_IO_LIMITS, SetupIoError, checkSetupAbort, inspectTarArchive, lstatIfPresent as metadata };
+
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const key = (filename) => filename;
 const progress = (context, event) => {
   context.onProgress?.(event);
 };
 
-export class SetupIoError extends Error {
-  constructor(code, message, details = {}, cause) {
-    super(message, cause ? { cause } : undefined);
-    this.name = "SetupIoError";
-    this.code = code;
-    this.details = details;
-  }
-}
-
-export function checkSetupAbort(signal) {
-  if (signal?.aborted)
-    throw new SetupIoError(
-      "ABORT_ERR",
-      "Setup was cancelled; completed components and owned partial files are preserved.",
-      {},
-      signal.reason,
-    );
-}
-
-function within(root, filename) {
-  const relative = path.relative(key(path.resolve(root)), key(path.resolve(filename)));
-  return relative === "" || (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
-}
-
-export async function metadata(filename) {
-  try {
-    return await lstat(filename);
-  } catch (error) {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  }
-}
-
 /** A parent-held lock/root marker grants ownership; this helper checks path confinement. */
 export async function assertOwnedPath(root, filename, { allowMissing = false } = {}) {
-  if (!path.isAbsolute(root) || !path.isAbsolute(filename) || !within(root, filename))
+  if (!path.isAbsolute(root) || !path.isAbsolute(filename) || !isPathWithin(root, filename))
     throw new SetupIoError("UNSAFE_PATH", "Setup write path must remain inside its explicit owned root.", {
       root,
       path: filename,
@@ -65,11 +25,7 @@ export async function assertOwnedPath(root, filename, { allowMissing = false } =
   // Keep each short ancestor walk together in this installer worker. Extraction
   // still yields for every file, without a thread-pool round trip per ancestor.
   const rootEntry = lstatSync(resolvedRoot, { throwIfNoEntry: false });
-  if (
-    !rootEntry?.isDirectory() ||
-    rootEntry.isSymbolicLink() ||
-    key(realpathSync.native(resolvedRoot)) !== key(resolvedRoot)
-  )
+  if (!rootEntry?.isDirectory() || rootEntry.isSymbolicLink() || realpathSync.native(resolvedRoot) !== resolvedRoot)
     throw new SetupIoError(
       "UNSAFE_PATH",
       "The owned setup root must be a real directory, without links or junctions.",
@@ -83,7 +39,7 @@ export async function assertOwnedPath(root, filename, { allowMissing = false } =
       if (allowMissing) return path.resolve(filename);
       throw new SetupIoError("MISSING_PATH", "Required setup path is missing.", { path: current });
     }
-    if (entry.isSymbolicLink() || key(realpathSync.native(current)) !== key(current))
+    if (entry.isSymbolicLink() || realpathSync.native(current) !== current)
       throw new SetupIoError("UNSAFE_PATH", "Setup paths cannot traverse a symbolic link or junction.", {
         path: current,
       });
@@ -94,14 +50,14 @@ export async function assertOwnedPath(root, filename, { allowMissing = false } =
 export async function ensureOwnedDirectory(root, filename) {
   // Extraction usually writes another file to an existing directory. Check every
   // ancestor once on that path, reserving repeated checks for actual creation.
-  if (within(root, filename) && (await metadata(filename))?.isDirectory()) {
+  if (isPathWithin(root, filename) && (await lstatIfPresent(filename))?.isDirectory()) {
     return assertOwnedPath(root, filename);
   }
   await assertOwnedPath(root, filename, { allowMissing: true });
   let current = path.resolve(root);
   for (const component of path.relative(current, path.resolve(filename)).split(path.sep).filter(Boolean)) {
     current = path.join(current, component);
-    const entry = await metadata(current);
+    const entry = await lstatIfPresent(current);
     if (!entry) await mkdir(current, { mode: 0o700 });
     else if (!entry.isDirectory() || entry.isSymbolicLink())
       throw new SetupIoError("UNSAFE_PATH", "A setup directory is occupied by a non-directory or link.", {
@@ -135,245 +91,6 @@ export async function setupSha256File(filename, maximumBytes = SETUP_IO_LIMITS.a
   } finally {
     await handle.close();
   }
-}
-
-function archiveName(name) {
-  if (
-    typeof name !== "string" ||
-    !name ||
-    name.length > 4096 ||
-    /[\\:<>"|?*\u0000-\u001f]/u.test(name) ||
-    name.startsWith("/")
-  )
-    throw new SetupIoError("UNSAFE_ARCHIVE", "Archive contains an unsafe path.", { path: name });
-  const normalized = name.replace(/\/$/u, "");
-  const parts = normalized.split("/");
-  if (
-    parts.length > 128 ||
-    parts.some(
-      (part) =>
-        !part || part === "." || part === ".." || part.length > 255 || /[. ]$/u.test(part) || WINDOWS_NAME.test(part),
-    )
-  )
-    throw new SetupIoError("UNSAFE_ARCHIVE", "Archive contains an unsafe path component.", { path: name });
-  return normalized;
-}
-
-function completeManifest(manifest, limits) {
-  const paths = new Map();
-  let extractedBytes = 0;
-  for (const entry of manifest) {
-    entry.path = archiveName(entry.path);
-    const identity = entry.path.toLowerCase();
-    if (paths.has(identity))
-      throw new SetupIoError("UNSAFE_ARCHIVE", "Archive contains duplicate or case-aliased paths.", {
-        path: entry.path,
-      });
-    paths.set(identity, entry.directory);
-    extractedBytes += entry.size;
-    if (entry.size > limits.fileBytes || extractedBytes > limits.extractedBytes || paths.size > limits.entries)
-      throw new SetupIoError("SIZE_LIMIT", "Archive exceeds its extraction limits.");
-  }
-  for (const entry of manifest) {
-    const parts = entry.path.toLowerCase().split("/");
-    for (let count = 1; count < parts.length; count++)
-      if (paths.get(parts.slice(0, count).join("/")) === false)
-        throw new SetupIoError("UNSAFE_ARCHIVE", "Archive uses a file as a directory.", { path: entry.path });
-  }
-  if (!manifest.length) throw new SetupIoError("UNSAFE_ARCHIVE", "Archive is empty.");
-  return { entries: manifest.length, extractedBytes, manifest };
-}
-
-class StreamReader {
-  constructor(stream, signal) {
-    this.iterator = stream[Symbol.asyncIterator]();
-    this.buffer = Buffer.alloc(0);
-    this.offset = 0;
-    this.signal = signal;
-  }
-  async read(size, optional = false) {
-    checkSetupAbort(this.signal);
-    const chunks = [];
-    let remaining = size;
-    while (remaining) {
-      if (this.offset === this.buffer.length) {
-        const next = await this.iterator.next();
-        if (next.done) {
-          if (optional && remaining === size) return undefined;
-          throw new SetupIoError("INVALID_ARCHIVE", "Archive ended inside an entry.");
-        }
-        this.buffer = next.value;
-        this.offset = 0;
-      }
-      const count = Math.min(remaining, this.buffer.length - this.offset);
-      chunks.push(this.buffer.subarray(this.offset, this.offset + count));
-      this.offset += count;
-      remaining -= count;
-    }
-    return chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, size);
-  }
-}
-
-const textField = (bytes) =>
-  new TextDecoder("utf-8", { fatal: true }).decode(
-    bytes.subarray(0, bytes.indexOf(0) < 0 ? bytes.length : bytes.indexOf(0)),
-  );
-function tarNumber(bytes) {
-  const value = bytes.toString("ascii").replace(/\0.*$/su, "").trim();
-  if (!/^[0-7]*$/u.test(value)) throw new SetupIoError("INVALID_ARCHIVE", "Unsupported TAR numeric field.");
-  const number = value ? parseInt(value, 8) : 0;
-  if (!Number.isSafeInteger(number) || number < 0)
-    throw new SetupIoError("SIZE_LIMIT", "TAR numeric field exceeds limits.");
-  return number;
-}
-
-function paxValues(bytes) {
-  const values = {};
-  let offset = 0;
-  while (offset < bytes.length) {
-    const space = bytes.indexOf(32, offset);
-    const rawLength = bytes.subarray(offset, space).toString("ascii");
-    if (space < 0 || !/^[1-9]\d*$/u.test(rawLength))
-      throw new SetupIoError("INVALID_ARCHIVE", "Malformed TAR extended header.");
-    const length = Number(rawLength);
-    if (
-      !Number.isSafeInteger(length) ||
-      length < space - offset + 3 ||
-      offset + length > bytes.length ||
-      bytes[offset + length - 1] !== 10
-    )
-      throw new SetupIoError("INVALID_ARCHIVE", "Malformed TAR extended-header length.");
-    const record = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(space + 1, offset + length - 1));
-    const equal = record.indexOf("=");
-    if (equal < 1) throw new SetupIoError("INVALID_ARCHIVE", "Malformed TAR extended-header value.");
-    const name = record.slice(0, equal);
-    if (!["path", "mtime", "atime", "ctime", "comment", "uid", "gid", "uname", "gname"].includes(name))
-      throw new SetupIoError("UNSAFE_ARCHIVE", "Unsupported TAR extended-header semantics.", { field: name });
-    values[name] = record.slice(equal + 1);
-    offset += length;
-  }
-  return values;
-}
-
-async function visitTar(filename, { signal, limits }, visitor) {
-  const input = createReadStream(filename, { signal });
-  const gunzip = createGunzip();
-  let expanded = 0;
-  const bounded = new Transform({
-    transform(chunk, _encoding, callback) {
-      expanded += chunk.length;
-      callback(
-        expanded > limits.extractedBytes + limits.entries * 2048
-          ? new SetupIoError("SIZE_LIMIT", "Expanded TAR exceeds its bound.")
-          : null,
-        chunk,
-      );
-    },
-  });
-  // The pending pipeline is always observed, including a validation failure mid-stream.
-  const completion = pipeline(input, gunzip, bounded).catch((error) => error);
-  const reader = new StreamReader(bounded, signal);
-  let pending = {};
-  let longName;
-  let physicalEntries = 0;
-  try {
-    for (;;) {
-      const header = await reader.read(512, true);
-      if (!header) throw new SetupIoError("INVALID_ARCHIVE", "TAR is missing its end marker.");
-      if (header.every((byte) => byte === 0)) {
-        const second = await reader.read(512);
-        if (!second.every((byte) => byte === 0))
-          throw new SetupIoError("INVALID_ARCHIVE", "TAR contains an invalid end marker.");
-        for (;;) {
-          const trailing = await reader.read(512, true);
-          if (!trailing) break;
-          if (!trailing.every((byte) => byte === 0))
-            throw new SetupIoError("INVALID_ARCHIVE", "TAR contains data after its end marker.");
-        }
-        if (Object.keys(pending).length || longName !== undefined)
-          throw new SetupIoError("INVALID_ARCHIVE", "TAR ends with an unapplied extended header.");
-        break;
-      }
-      if (++physicalEntries > limits.entries * 3)
-        throw new SetupIoError("SIZE_LIMIT", "TAR contains too many physical entries.");
-      const expectedChecksum = tarNumber(header.subarray(148, 156));
-      let checksum = 0;
-      for (let index = 0; index < 512; index++) checksum += index >= 148 && index < 156 ? 32 : header[index];
-      if (checksum !== expectedChecksum) throw new SetupIoError("INVALID_ARCHIVE", "TAR header checksum mismatch.");
-      const size = tarNumber(header.subarray(124, 136));
-      if (size > limits.fileBytes) throw new SetupIoError("SIZE_LIMIT", "TAR member exceeds its size limit.");
-      const type = String.fromCharCode(header[156] || 48);
-      let file;
-      if (["x", "g", "L"].includes(type)) {
-        if (size > 65536) throw new SetupIoError("SIZE_LIMIT", "TAR extended header is oversized.");
-        const bytes = size ? await reader.read(size) : Buffer.alloc(0);
-        if (type === "L") longName = textField(bytes).replace(/\n$/u, "");
-        else {
-          const values = paxValues(bytes);
-          if (type === "g" && values.path !== undefined)
-            throw new SetupIoError("UNSAFE_ARCHIVE", "Global TAR path overrides are unsupported.");
-          if (type === "x") pending = { ...pending, ...values };
-        }
-      } else {
-        if (["1", "2", "K"].includes(type))
-          throw new SetupIoError(
-            "UNSUPPORTED_ARCHIVE_LINK",
-            "Archive contains a link; generic setup extraction does not follow links.",
-          );
-        if (!["0", "5"].includes(type))
-          throw new SetupIoError("UNSAFE_ARCHIVE", "Archive contains a non-file entry.", { type });
-        const prefix = header.subarray(257, 263).toString("ascii").startsWith("ustar")
-          ? textField(header.subarray(345, 500))
-          : "";
-        const name = pending.path ?? longName ?? [prefix, textField(header.subarray(0, 100))].filter(Boolean).join("/");
-        const entry = {
-          path: archiveName(name),
-          directory: type === "5",
-          size,
-          mode: tarNumber(header.subarray(100, 108)) & 0o111 ? 0o755 : 0o644,
-        };
-        if (entry.directory && size) throw new SetupIoError("INVALID_ARCHIVE", "TAR directory has a payload.");
-        pending = {};
-        longName = undefined;
-        file = await visitor(entry);
-        try {
-          for (let remaining = size; remaining > 0;) {
-            const bytes = await reader.read(Math.min(65536, remaining));
-            if (file) await writeAll(file, bytes);
-            remaining -= bytes.length;
-          }
-        } finally {
-          await file?.close();
-        }
-      }
-      if (size % 512) await reader.read(512 - (size % 512));
-    }
-    const failure = await completion;
-    if (failure instanceof Error) throw failure;
-  } finally {
-    input.destroy();
-    gunzip.destroy();
-    bounded.destroy();
-    await completion;
-  }
-}
-
-async function writeAll(handle, bytes) {
-  for (let offset = 0; offset < bytes.length;) {
-    const { bytesWritten } = await handle.write(bytes, offset, bytes.length - offset);
-    if (!bytesWritten) throw new SetupIoError("WRITE_FAILED", "Setup write did not make progress.");
-    offset += bytesWritten;
-  }
-}
-
-export async function inspectTarArchive(filename, { signal, limits = SETUP_IO_LIMITS } = {}) {
-  const manifest = [];
-  await setupSha256File(filename, limits.archiveBytes);
-  await visitTar(filename, { signal, limits }, async (entry) => {
-    manifest.push(entry);
-    if (manifest.length > limits.entries) throw new SetupIoError("SIZE_LIMIT", "Archive has too many entries.");
-  });
-  return completeManifest(manifest, limits);
 }
 
 async function extractionFile(ownedRoot, destination, entry) {
@@ -413,13 +130,12 @@ export async function extractArchive(filename, destination, context, { format, l
   if (kind !== "tar.gz") throw new SetupIoError("INVALID_ARCHIVE", "Setup archive format must be gzip TAR.");
   await assertOwnedPath(context.setupRoot, filename);
   await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
-  if (await metadata(destination))
+  if (await lstatIfPresent(destination))
     throw new SetupIoError("DESTINATION_EXISTS", "Archive extraction requires a fresh, absent destination.", {
       path: destination,
     });
-  const before = await setupSha256File(filename, limits.archiveBytes);
   const options = { signal: context.signal, limits };
-  const inspected = await inspectTarArchive(filename, options);
+  const inspected = await inspectTarWithDigest(filename, options);
   await ensureOwnedDirectory(context.setupRoot, path.dirname(destination));
   await mkdir(destination, { mode: 0o700 });
   progress(context, {
@@ -429,20 +145,26 @@ export async function extractArchive(filename, destination, context, { format, l
     extractedBytes: inspected.extractedBytes,
   });
   let index = 0;
-  await visitTar(filename, options, async (entry) => {
-    if (JSON.stringify(entry) !== JSON.stringify(inspected.manifest[index++]))
+  const after = await visitTar(filename, options, async (entry) => {
+    const expected = inspected.manifest[index++];
+    if (
+      !expected ||
+      entry.path !== expected.path ||
+      entry.directory !== expected.directory ||
+      entry.size !== expected.size ||
+      entry.mode !== expected.mode
+    )
       throw new SetupIoError("FILE_CHANGED", "TAR changed after preflight.");
     return extractionFile(context.setupRoot, destination, entry);
   });
   if (index !== inspected.entries) throw new SetupIoError("FILE_CHANGED", "TAR entry count changed after preflight.");
-  const after = await setupSha256File(filename, limits.archiveBytes);
-  if (after.sha256 !== before.sha256 || after.bytes !== before.bytes)
+  if (after.sha256 !== inspected.sha256 || after.bytes !== inspected.bytes)
     throw new SetupIoError("FILE_CHANGED", "Archive changed while extracting.");
   return {
     path: destination,
     entries: inspected.entries,
     extractedBytes: inspected.extractedBytes,
-    archiveSha256: before.sha256,
+    archiveSha256: inspected.sha256,
   };
 }
 
@@ -455,7 +177,7 @@ export async function copySetupTree(
 ) {
   await assertOwnedPath(sourceRoot, source);
   await assertOwnedPath(context.setupRoot, destination, { allowMissing: true });
-  if (await metadata(destination))
+  if (await lstatIfPresent(destination))
     throw new SetupIoError("DESTINATION_EXISTS", "Setup copy requires a fresh destination.", { path: destination });
   const records = [];
   let totalBytes = 0;
@@ -590,7 +312,7 @@ export async function setupEnvironment(context) {
   const userConfig = path.join(context.setupRoot, "config", "empty-user-npmrc");
   const globalConfig = path.join(context.setupRoot, "config", "empty-global-npmrc");
   for (const config of [userConfig, globalConfig]) {
-    if (!(await metadata(config))) await writeFile(config, "", { flag: "wx", mode: 0o600 });
+    if (!(await lstatIfPresent(config))) await writeFile(config, "", { flag: "wx", mode: 0o600 });
     await assertOwnedPath(context.setupRoot, config);
     const configuration = await lstat(config);
     if (!configuration.isFile() || configuration.size !== 0)
@@ -694,6 +416,53 @@ async function killTree(child, force) {
   }
 }
 
+function createTailBuffer(limit) {
+  let chunks = [];
+  let head = 0;
+  let bytes = 0;
+  let truncated = false;
+  return {
+    append(chunk) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (buffer.length === 0) return;
+      if (buffer.length >= limit) {
+        if (bytes + buffer.length > limit) truncated = true;
+        chunks = [buffer.subarray(buffer.length - limit)];
+        head = 0;
+        bytes = limit;
+        return;
+      }
+      chunks.push(buffer);
+      bytes += buffer.length;
+      if (bytes > limit) {
+        truncated = true;
+        while (head < chunks.length && bytes - chunks[head].length >= limit) {
+          bytes -= chunks[head].length;
+          head += 1;
+        }
+        if (bytes > limit && head < chunks.length) {
+          const excess = bytes - limit;
+          chunks[head] = chunks[head].subarray(excess);
+          bytes = limit;
+        }
+        if (head > 64 && head * 2 >= chunks.length) {
+          chunks = chunks.slice(head);
+          head = 0;
+        }
+      }
+    },
+    get truncated() {
+      return truncated;
+    },
+    toString() {
+      const active = head === 0 ? chunks : chunks.slice(head);
+      if (active.length === 0) return "";
+      if (active.length === 1) return active[0].toString("utf8");
+      return Buffer.concat(active, bytes).toString("utf8");
+    },
+  };
+}
+
 /** Bounded logs and cancellation of the owned process group, not only its shell. */
 export async function runSetupCommand(command, args, options = {}) {
   const {
@@ -728,9 +497,8 @@ export async function runSetupCommand(command, args, options = {}) {
       "Setup subprocesses require explicit absolute executable/cwd paths and string arguments.",
     );
   return new Promise((resolve, reject) => {
-    let stdout = Buffer.alloc(0);
-    let stderr = Buffer.alloc(0);
-    let truncated = false;
+    const stdout = createTailBuffer(maxOutputBytes);
+    const stderr = createTailBuffer(maxOutputBytes);
     let primary;
     let closed = false;
     let settled = false;
@@ -761,15 +529,8 @@ export async function runSetupCommand(command, args, options = {}) {
     }
     const label = options.label ?? path.basename(command);
     const started = Date.now();
-    const capture = (which, chunk) => {
-      const combined = Buffer.concat([which === "stdout" ? stdout : stderr, Buffer.from(chunk)]);
-      if (combined.length > maxOutputBytes) truncated = true;
-      const tail = combined.subarray(Math.max(0, combined.length - maxOutputBytes));
-      if (which === "stdout") stdout = tail;
-      else stderr = tail;
-    };
-    child.stdout?.on("data", (chunk) => capture("stdout", chunk));
-    child.stderr?.on("data", (chunk) => capture("stderr", chunk));
+    child.stdout?.on("data", (chunk) => stdout.append(chunk));
+    child.stderr?.on("data", (chunk) => stderr.append(chunk));
     const finish = async (code, exitSignal, exitObserved) => {
       if (settled) return;
       settled = true;
@@ -780,9 +541,9 @@ export async function runSetupCommand(command, args, options = {}) {
       signal?.removeEventListener("abort", abort);
       await Promise.allSettled(cleanup);
       const result = {
-        stdout: stdout.toString("utf8"),
-        stderr: stderr.toString("utf8"),
-        outputTruncated: truncated,
+        stdout: stdout.toString(),
+        stderr: stderr.toString(),
+        outputTruncated: stdout.truncated || stderr.truncated,
         exitCode: code,
         signal: exitSignal,
         leaderExitObserved: exitObserved,
@@ -874,8 +635,9 @@ export async function runSetupCommand(command, args, options = {}) {
 export async function writeSetupJson(root, filename, value) {
   await assertOwnedPath(root, filename, { allowMissing: true });
   await ensureOwnedDirectory(root, path.dirname(filename));
-  await writeFile(filename, JSON.stringify(value, null, 2) + "\n", { flag: "wx", mode: 0o600 });
-  return { path: filename, sha256: digest(Buffer.from(JSON.stringify(value, null, 2) + "\n")) };
+  const bytes = Buffer.from(JSON.stringify(value, null, 2) + "\n");
+  await writeFile(filename, bytes, { flag: "wx", mode: 0o600 });
+  return { path: filename, sha256: digest(bytes) };
 }
 
 export async function makeSetupExecutable(root, filename) {

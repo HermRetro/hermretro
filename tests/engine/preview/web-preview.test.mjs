@@ -223,3 +223,17 @@ test("a player script missing when the service was made fails a preview with the
   const plain = await service.start(folder);
   assert.equal((await fetch(plain.url)).status, 200);
 });
+
+test("player scripts are not read until first accessed or an annotated preview starts", async (t) => {
+  const project = await copyStarter(t);
+  const folder = await webExport(t);
+  const rom = await readFile(path.join(folder, ROM));
+  const scripts = await realpath(await mkdtemp(path.join(tmpdir(), "hermretro-engine-lazy-")));
+  t.after(() => rm(scripts, { recursive: true, force: true }));
+  // Construct while the directory is still empty: lazy loading performs zero reads in the constructor.
+  const service = new WebPreviewService({ assetsRoot: scripts });
+  t.after(() => service.stop());
+  await cp(SCRIPTS, scripts, { recursive: true });
+  const preview = await service.start(folder, annotations(rom, project));
+  assert.equal((await fetch(preview.url)).status, 200);
+});

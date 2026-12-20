@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { sanitizeSubprocessEnvironment } from "../platform.js";
 import { runBuildCommand } from "./build-command.js";
@@ -9,6 +10,7 @@ import { measurePlaced } from "./c-placed.js";
 
 /** What every command of one C build may print in all, both streams together: one command's limit for one stream. */
 export const C_OUTPUT_BUDGET_BYTES = 8 * 1024 * 1024;
+const MAX_COMPILE_CONCURRENCY = 4;
 
 export function compilerEnvironment(temporary) {
   const environment = sanitizeSubprocessEnvironment(process.env, temporary, {
@@ -22,22 +24,29 @@ const unstarted = (reason) => ({ ok: false, exitCode: null, stdout: "", stderr: 
 
 /** Runs lcc in the staged copy within one deadline and one output budget for every command; the outcome of each,
  * never a throw. */
-function commandRunner(lcc, staging, deadline, signal) {
-  const environment = compilerEnvironment(path.join(staging, "tmp"));
-  const outputBudget = { bytes: C_OUTPUT_BUDGET_BYTES };
-  return async (args) => {
+function commandRunner(lcc, staging, deadline, externalSignal, defaultBudget, environment) {
+  return async (args, workerSignal = externalSignal, outputBudget = defaultBudget) => {
     const timeoutMs = Math.ceil(deadline - performance.now());
     if (timeoutMs <= 0) return unstarted({ timedOut: true });
     try {
-      const output = await runBuildCommand(lcc, args, { cwd: staging, timeoutMs, signal, environment, outputBudget });
+      const output = await runBuildCommand(lcc, args, {
+        cwd: staging,
+        timeoutMs,
+        signal: workerSignal,
+        environment,
+        outputBudget,
+      });
       return { ok: true, exitCode: 0, ...output };
     } catch (error) {
+      const externalCancelled = externalSignal?.aborted === true;
+      const internalAbort = !externalCancelled && workerSignal?.aborted === true;
       return {
         ok: false,
         ...readCommandFailure(error),
-        cancelled: error.buildCancelled === true || signal?.aborted === true,
+        cancelled: externalCancelled || (error.buildCancelled === true && !internalAbort),
         timedOut: error.buildTimedOut === true,
         outputLimit: error.buildOutputLimit === true,
+        internalAbort,
         cleanupWarning: error.buildCleanupWarning,
       };
     }
@@ -51,6 +60,8 @@ const stopOf = ({ cancelled, timedOut, outputLimit, cleanupWarning }) => ({
   outputLimit,
   cleanupWarning,
 });
+const outputBytesOf = (outcome) =>
+  Buffer.byteLength(outcome.stdout || "", "utf8") + Buffer.byteLength(outcome.stderr || "", "utf8");
 
 function why({ cancelled, timedOut }) {
   if (cancelled) return "the build was cancelled";
@@ -62,41 +73,156 @@ const withheld = (outcome, line) => ({ ...outcome, stdout: "", stderr: line });
 const unchecked = (source, stop) =>
   `${source}: what its compile printed is left out: ${why(stop)} before the files it read were checked.`;
 
-/** Each source compiled, even after one fails, and what its compile read checked; then one link when all compiled, and
- * what the linked game places by address (`placed`). A compile whose reads could not be checked keeps nothing it
- * printed, only a line saying why. Stops at a cancel, the time limit, the output budget, or a file read from outside
- * the game (`outside`), keeping nothing that compile printed, which may quote that file. */
+/** Each source compiled with bounded concurrency, even after one fails, and what its compile read checked; then one
+ * link in deterministic object order when all compiled, and what the linked game places by address (`placed`). A
+ * compile whose reads could not be checked keeps nothing it printed, only a line saying why. Stops at a cancel, the
+ * time limit, the output budget, or a file read from outside the game (`outside`), keeping nothing that compile
+ * printed, which may quote that file. */
 export async function compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs }) {
-  const run = commandRunner(lcc, roots.staging, deadline, signal);
+  const environment = compilerEnvironment(path.join(roots.staging, "tmp"));
+  const outputBudget = { bytes: C_OUTPUT_BUDGET_BYTES };
+  const stopController = new AbortController();
+  const run = commandRunner(lcc, roots.staging, deadline, signal, outputBudget, environment);
   const halted = () =>
     signal?.aborted ? { cancelled: true } : performance.now() >= deadline ? { timedOut: true } : undefined;
   await mkdir(path.join(roots.staging, "tmp"));
-  const outcomes = [];
-  for (const [index, source] of sources.entries()) {
-    const object = objects[index];
-    await mkdir(path.dirname(path.join(roots.staging, object)), { recursive: true });
-    const outcome = await run(compileArguments(source, object));
-    if (stopped(outcome)) return { outcomes: [...outcomes, withheld(outcome, unchecked(source, outcome))] };
-    const preprocess = async (dependencies) => {
-      const pass = await run(preprocessArguments(roots.staging, source, object, dependencies));
-      return stopped(pass) ? stopOf(pass) : undefined;
-    };
-    const checked = await readOutsideGame(roots, source, object, { preprocess, halted });
-    if (checked?.halted) {
-      return {
-        outcomes: [...outcomes, withheld(outcome, unchecked(source, checked.halted)), unstarted(checked.halted)],
-      };
+  const objectDirs = [...new Set(objects.map((object) => path.dirname(path.join(roots.staging, object))))];
+  await Promise.all(objectDirs.map((directory) => mkdir(directory, { recursive: true })));
+  const entries = new Array(sources.length);
+  const activeControllers = new Map();
+  let next = 0;
+  let frontier = 0;
+  let committedBytes = 0;
+  let stopLaunching = false;
+  let preprocessQueue = Promise.resolve();
+  const abortAll = () => {
+    stopLaunching = true;
+    stopController.abort();
+  };
+  const abortAfter = (index) => {
+    stopLaunching = true;
+    for (const [other, controller] of activeControllers) {
+      if (other > index) controller.abort();
     }
-    if (checked?.unlisted) {
-      const line = `${source}: error: its compile failed and the files it read could not be listed, so what it printed is left out.`;
-      outcomes.push({ ...withheld(outcome, line), ok: false });
-    } else if (checked) {
-      return { outcomes: [...outcomes, withheld(outcome, "")], outside: checked };
-    } else {
-      outcomes.push(outcome);
+  };
+  const advanceFrontier = () => {
+    while (frontier < entries.length && entries[frontier]) {
+      const entry = entries[frontier];
+      if (entry.kind !== "outcome") {
+        abortAfter(frontier);
+        return;
+      }
+      committedBytes += outputBytesOf(entry.outcome);
+      if (committedBytes > C_OUTPUT_BUDGET_BYTES) {
+        const stop = { outputLimit: true };
+        entries[frontier] = {
+          kind: "stopped",
+          outcomes: [
+            {
+              ...withheld(entry.outcome, unchecked(sources[frontier], stop)),
+              ok: false,
+              exitCode: null,
+              outputLimit: true,
+            },
+          ],
+        };
+        abortAfter(frontier);
+        return;
+      }
+      frontier += 1;
+    }
+  };
+  async function compileOne(index) {
+    const source = sources[index];
+    const object = objects[index];
+    const ownController = new AbortController();
+    activeControllers.set(index, ownController);
+    const workerSignal = signal
+      ? AbortSignal.any([signal, stopController.signal, ownController.signal])
+      : AbortSignal.any([stopController.signal, ownController.signal]);
+    // Per-compile budget prevents a later verbose compile from starving an earlier one; the ordered frontier
+    // enforces the shared C_OUTPUT_BUDGET_BYTES across all commands deterministically.
+    const cmdBudget = { bytes: Math.max(1, C_OUTPUT_BUDGET_BYTES - committedBytes) };
+    try {
+      const outcome = await run(compileArguments(source, object), workerSignal, cmdBudget);
+      if (outcome.internalAbort && !stopped(outcome)) return;
+      if (stopped(outcome)) {
+        if (outcome.cancelled || outcome.timedOut) abortAll();
+        else abortAfter(index);
+        entries[index] = { kind: "stopped", outcomes: [withheld(outcome, unchecked(source, outcome))] };
+        advanceFrontier();
+        return;
+      }
+      const preprocess = (dependencies) => {
+        const job = preprocessQueue.then(async () => {
+          if (workerSignal.aborted) return undefined;
+          const pass = await run(
+            preprocessArguments(roots.staging, source, object, dependencies),
+            workerSignal,
+            cmdBudget,
+          );
+          if (pass.internalAbort && !stopped(pass)) return undefined;
+          return stopped(pass) ? stopOf(pass) : undefined;
+        });
+        preprocessQueue = job.then(
+          () => undefined,
+          () => undefined,
+        );
+        return job;
+      };
+      const checked = await readOutsideGame(roots, source, object, { preprocess, halted });
+      if (ownController.signal.aborted) return;
+      if (checked?.halted) {
+        if (checked.halted.cancelled || checked.halted.timedOut) abortAll();
+        else abortAfter(index);
+        entries[index] = {
+          kind: "stopped",
+          outcomes: [withheld(outcome, unchecked(source, checked.halted)), unstarted(checked.halted)],
+        };
+        advanceFrontier();
+        return;
+      }
+      if (checked?.unlisted) {
+        const line = `${source}: error: its compile failed and the files it read could not be listed, so what it printed is left out.`;
+        entries[index] = { kind: "outcome", outcome: { ...withheld(outcome, line), ok: false } };
+      } else if (checked) {
+        abortAfter(index);
+        entries[index] = { kind: "outside", outcome: withheld(outcome, ""), outside: checked };
+      } else {
+        entries[index] = { kind: "outcome", outcome };
+      }
+      advanceFrontier();
+    } finally {
+      activeControllers.delete(index);
     }
   }
-  if (!outcomes.every((outcome) => outcome.ok)) return { outcomes };
+  const concurrency = Math.max(
+    1,
+    Math.min(os.availableParallelism?.() ?? MAX_COMPILE_CONCURRENCY, MAX_COMPILE_CONCURRENCY, sources.length),
+  );
+  async function worker() {
+    while (!stopLaunching && next < sources.length) {
+      const index = next++;
+      await compileOne(index);
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  advanceFrontier();
+  outputBudget.bytes = Math.max(0, C_OUTPUT_BUDGET_BYTES - committedBytes);
+  const outcomes = [];
+  for (const entry of entries) {
+    if (!entry) continue;
+    if (entry.kind === "outside") {
+      outcomes.push(entry.outcome);
+      return { outcomes, outside: entry.outside };
+    }
+    if (entry.kind === "stopped") {
+      outcomes.push(...entry.outcomes);
+      return { outcomes };
+    }
+    outcomes.push(entry.outcome);
+  }
+  if (outcomes.length !== sources.length || !outcomes.every((outcome) => outcome.ok)) return { outcomes };
   outcomes.push(await run(linkArgs));
   if (!outcomes.at(-1).ok) return { outcomes };
   const { placed, failed } = await measurePlaced(roots.staging, sources, objects, run);
