@@ -22,9 +22,9 @@ Keep the current project and review stage. Open only the references you need wit
   Press edges are `held & ~previous`. Use counters for timing.
 - [Hardware](references/cartridge.md) — 160×144, 8×8 tiles, 40 sprites total, 10 per scanline.
   [Banks and saves](references/banks-and-saves.md) — split large data into 16 KiB banks with `#pragma bank 255`.
-- [Art](references/art.md) — follow the `use` instructions from `chromatic_graphics_to_c`.
+- [Art](references/art.md) — follow `chromatic_graphics_to_c` output for `load_<name>` and `show_<name>`.
   See hermretro:pixel-art [C graphics](../pixel-art/references/c-graphics.md) and [audio](references/sound.md).
-- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Fix the first diagnostic.
+- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Fix the first diagnostic using its code and suggestedAction.
 - [Play](references/playing-and-faults.md) — `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`,
   `chromatic_emulator_step {"buttons":["right"],"frames":20,"includeImages":false}` for steps without images.
   Inspect globals by name with `chromatic_emulator_inspect`.
