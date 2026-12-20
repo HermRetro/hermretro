@@ -24,8 +24,8 @@ If the platform sandbox is unavailable, edit the game with the project tools.
 
 ## `chromatic_project_create_blank`
 
-Creates a new project with one empty `Start` scene and minimal resources (no actors, triggers or scripts), set to
-the game type and colour mode you choose. Needs no compiler or emulator.
+Creates one empty `Start` scene with a blank background, a square player marker, a font and dialogue UI.
+There are no walls, actors, triggers or scripts. Choose the game type and colour mode. Needs no compiler or emulator.
 
 - **Use it:** to start a new game, with `select: true` to continue in it. Then `chromatic_project_inspect`. The
   result's `projectRoot` says where the game went.
@@ -38,8 +38,8 @@ the game type and colour mode you choose. Needs no compiler or emulator.
 
 ## `chromatic_project_create`
 
-Creates a new project as a copy of the bundled `starter` template, which itself is never changed: a colour game
-with one top-down `Start` scene, its background, a player sprite and a font. It keeps the starter's own settings; `chromatic_project_create_blank` sets the game type and colour mode.
+The `starter` template creates the same empty project as `chromatic_project_create_blank` with the default
+top-down scene and colour mode.
 
 - **Use it:** to start a new game from the starter. Then `chromatic_project_inspect`.
 - **Refusals:** the same as `chromatic_project_create_blank`.

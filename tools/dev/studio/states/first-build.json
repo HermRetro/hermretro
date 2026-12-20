@@ -11,8 +11,8 @@
       "match": "a cozy workshop where a little robot fixes toys",
       "steps": [
         {
-          "think": "A toy repair shop is one room, a robot and a bench. The workshop starter has all three, so start from it and build before adding toys.",
-          "say": "Starting from the workshop starter: it already has a room, a player and a bench to work at.",
+          "think": "Start with movement in an empty room.",
+          "say": "Starting a new game for the toy repair shop.",
           "call": [
             {
               "tool": "chromatic_project_create",
@@ -40,14 +40,13 @@
                 "controls": {
                   "D-pad": "walk",
                   "A": "pick up or fix"
-                },
-                "cover": "{ART}/cover.png"
+                }
               }
             }
           ]
         },
         {
-          "think": "The card is written. Build it and see that the robot walks.",
+          "think": "Build the room with the player marker.",
           "call": [
             {
               "tool": "chromatic_rom_build",
@@ -61,22 +60,21 @@
               "tool": "chromatic_build_report",
               "args": {
                 "title": "Tinker Shop",
-                "summary": "The workshop is playable: walk the robot around the room with the D-pad.",
+                "summary": "Move the robot's placeholder around an empty room with the D-pad.",
                 "changes": [
                   {
                     "kind": "added",
-                    "text": "The workshop room",
-                    "asset": "assets/backgrounds/workshop.png"
+                    "text": "The empty room",
+                    "asset": "assets/backgrounds/blank.png"
                   },
                   {
                     "kind": "added",
-                    "text": "The robot, with a walk cycle",
-                    "asset": "assets/sprites/workshop_player.png"
+                    "text": "The player marker",
+                    "asset": "assets/sprites/marker.png"
                   }
                 ],
                 "tested": [
-                  "The robot walks in all four directions",
-                  "Walls stop the robot"
+                  "The player marker moves in all four directions"
                 ],
                 "untested": [
                   "A real Chromatic"
@@ -100,7 +98,7 @@
           ]
         },
         {
-          "say": "**Tinker Shop** is ready to play. The robot can walk the workshop; next it needs toys to fix."
+          "say": "**Tinker Shop** has a movement prototype. The square marks where the robot will go."
         }
       ]
     }

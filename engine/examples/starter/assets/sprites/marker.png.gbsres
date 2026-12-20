@@ -1,0 +1,129 @@
+{
+  "_resourceType": "sprite",
+  "id": "7e091a68-a19e-4958-934a-2727276dd58d",
+  "name": "Player Marker",
+  "symbol": "sprite_player_marker",
+  "states": [
+    {
+      "id": "fb7c0cca-7ea1-5244-a345-aacd9676e6ba",
+      "name": "",
+      "animationType": "fixed",
+      "flipLeft": false,
+      "animations": [
+        {
+          "id": "7752bc85-426c-54c5-8df9-b74040ee7b1a",
+          "frames": [
+            {
+              "id": "f752db69-b2bc-5ef1-b30b-d62cb25f084b",
+              "tiles": [
+                {
+                  "id": "2e8de676-e3c5-5ca8-9c66-699de97e9585",
+                  "x": 0,
+                  "y": 0,
+                  "sliceX": 0,
+                  "sliceY": 0,
+                  "flipX": false,
+                  "flipY": false,
+                  "palette": 0,
+                  "paletteIndex": 0,
+                  "objPalette": "OBP0",
+                  "priority": false
+                },
+                {
+                  "id": "2f04b7de-13a3-507d-a72a-3adb7c9300d6",
+                  "x": 8,
+                  "y": 0,
+                  "sliceX": 8,
+                  "sliceY": 0,
+                  "flipX": false,
+                  "flipY": false,
+                  "palette": 0,
+                  "paletteIndex": 0,
+                  "objPalette": "OBP0",
+                  "priority": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c34e5bf2-57a4-5f45-b922-a9a5b5ec6e88",
+          "frames": [
+            {
+              "id": "5078115e-5bcf-54f6-9977-468306509bcd",
+              "tiles": []
+            }
+          ]
+        },
+        {
+          "id": "3ecd01e6-3faf-5303-96d2-b6937fbe0a91",
+          "frames": [
+            {
+              "id": "89271098-4a92-5ee3-87ed-0029479ec654",
+              "tiles": []
+            }
+          ]
+        },
+        {
+          "id": "19d39c9d-b7b9-50ae-8a55-a2813dd7b815",
+          "frames": [
+            {
+              "id": "a44ae662-8472-589e-a736-035f0e8855d1",
+              "tiles": []
+            }
+          ]
+        },
+        {
+          "id": "330725e3-dfd3-5ebd-9a0a-6613c8d08db3",
+          "frames": [
+            {
+              "id": "46e19971-e584-51fd-8cbc-53d0c6f99a9b",
+              "tiles": []
+            }
+          ]
+        },
+        {
+          "id": "25996a43-965f-52ba-9bb2-2e7a73819f08",
+          "frames": [
+            {
+              "id": "4f7de07a-be4c-5189-80ec-d9a8b252ff57",
+              "tiles": []
+            }
+          ]
+        },
+        {
+          "id": "dae648bd-dba0-5fca-8750-bb1698ffbf77",
+          "frames": [
+            {
+              "id": "6a9fb9ee-8d1d-52be-87ff-23450b404af3",
+              "tiles": []
+            }
+          ]
+        },
+        {
+          "id": "a88bf454-11ca-5e4f-a87a-6f5207f13278",
+          "frames": [
+            {
+              "id": "94fc0853-6250-546d-b42e-db948206da53",
+              "tiles": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "numTiles": 1,
+  "canvasOriginX": 0,
+  "canvasOriginY": 0,
+  "canvasWidth": 16,
+  "canvasHeight": 16,
+  "boundsX": 0,
+  "boundsY": -8,
+  "boundsWidth": 16,
+  "boundsHeight": 16,
+  "animSpeed": 15,
+  "filename": "marker.png",
+  "width": 16,
+  "height": 16,
+  "checksum": "a69757ef85ad63ac188b782ff6a6980cdf1fcee7"
+}

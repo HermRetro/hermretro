@@ -4,10 +4,9 @@ This repository includes editable Game Boy projects and example cartridges.
 Their original notices remain alongside the included examples.
 
 - Native project-format metadata retains the Chris Maltby MIT notices in
-  `examples/starter/LICENSE` and `examples/dogfood-signal-lost/LICENSE`. The
-  shipped sample artwork is original to this repository; exact sources and
-  hashes are listed in `examples/SAMPLE-PROVENANCE.json`. Historical stock
-  regression fixtures remain under `tests/` only and are not distributed.
+  `examples/starter/LICENSE` and in each native test fixture. The original
+  Workshop and Signal Lost projects and their artwork provenance are in
+  `tests/engine/fixtures/` at the repository root.
 - Cartridges produced with GB Studio include the GBVM runtime. Its MIT license
   and the copyright notice for Toxa are included in `licenses/GBVM-MIT.txt`.
 - Example cartridges link against the GBDK runtime under GPL version 2 with its

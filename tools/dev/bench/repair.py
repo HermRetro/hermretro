@@ -19,6 +19,7 @@ from tools.check import dev_toolchain
 
 TOP = Path(__file__).resolve().parents[3]
 EXAMPLES = TOP / "engine" / "examples"
+WORKSHOP = TOP / "tests/engine/fixtures/starter"
 
 BRIEFS = {
     "gbstudio": (
@@ -62,7 +63,7 @@ def prepare(folder: Path, kind: str) -> list[Path]:
         seed_c(game)
         project = game / "gbdk.json"
     else:
-        shutil.copytree(EXAMPLES / "starter", game)
+        shutil.copytree(WORKSHOP, game)
         seed_workshop(game)
         project = game / "project.gbsproj"
     prompt = folder / f"repair-{engine}.txt"

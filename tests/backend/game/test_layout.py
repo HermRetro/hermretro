@@ -62,6 +62,14 @@ class Layout(unittest.TestCase):
             self.assertEqual((self.root / "README.md").read_text(), text)
             self.assertEqual(layout_check.check(self.root)["warnings"], [])
 
+    def test_only_the_unedited_old_starter_readme_is_replaceable(self):
+        original = paths.ENGINE_ROOT.parent / "tests/engine/fixtures/starter/README.md"
+        readme = self.root / "README.md"
+        readme.write_text(original.read_text())
+        self.assertTrue(game_files.replaceable(readme))
+        readme.write_text(original.read_text() + "My game\n")
+        self.assertFalse(game_files.replaceable(readme))
+
     def test_a_monochrome_game_names_its_gb_rom(self):
         (self.root / "project" / "settings.gbsres").write_text(json.dumps({"colorMode": "mono"}))
         layout.ensure(self.root)
