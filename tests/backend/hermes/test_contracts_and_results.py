@@ -175,6 +175,19 @@ class ResultTests(unittest.TestCase):
         self.assertEqual(out["code"], "STALE_RESOURCE")
         self.assertEqual(out["structuredContent"], raw["structuredContent"])
 
+    def test_emulator_omits_only_duplicate_frame_text_and_internal_tap_identity(self):
+        data = {"frame": 42, "romSha256": "a" * 64, "missedOffsets": [1, 4], "passed": False}
+
+        def encoded(tool, text):
+            raw = {"content": [{"type": "text", "text": text}], "structuredContent": data}
+            return json.loads(results.encode({"ok": True, "result": raw}, tool, None, False))
+
+        compact = encoded("chromatic_emulator_input_test", "Completed (frame: 42).")
+        self.assertEqual(compact, {"structuredContent": {"frame": 42, "missedOffsets": [1, 4], "passed": False}})
+        self.assertIn("romSha256", data)
+        for line in ("Condition missed.", "Completed (frame: 43).", "Completed (frame: 42). Warning"):
+            self.assertEqual(encoded("chromatic_emulator_step", line), {"result": line, "structuredContent": data})
+
     def test_images_are_saved_content_addressed_and_attached_unchanged(self):
         raw = {
             "content": [
