@@ -351,7 +351,7 @@ def check_playing(suite, client_b, theme):
     silent = call(client_b, "emulator_audio")
     call(client_b, "emulator_step", {"inputs": [{"buttons": [], "frames": 120}]})
     playing = call(client_b, "emulator_audio")
-    replayed = call(client_b, "emulator_replay", {"romPath": rom})
+    replayed = call(client_b, "emulator_replay", {"romPath": rom, "expect": {"audio": {"frames": 30, "minFrames": 2}}})
     again = call(client_b, "emulator_audio")
     call(client_b, "emulator_close")
     active = [channel["channel"] for channel in playing.get("channels", []) if channel.get("active")]
@@ -367,6 +367,8 @@ def check_playing(suite, client_b, theme):
         and len(active) >= 2
         and all({"enabled", "dac", "panned"} <= set(channel) for channel in playing.get("channels", []))
         and replayed.get("replay", {}).get("status") == "matched"
+        and replayed.get("verdict", {}).get("outcome") == "passed"
+        and replayed.get("replay", {}).get("audio", {}).get("signalFrames", 0) >= 2
         and again.get("registers") == playing.get("registers"),
         built=built.get("diagnostics"),
         silent=silent,

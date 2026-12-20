@@ -67,7 +67,7 @@ function After({ target, store, batch, run, label, running, refresh, reread, onP
 export function Board({ target, store, batch, runs, labels, catalog, marks, running, sort = FIRST, onSort, onRun, onPlay, refresh, reread }) {
   const metric = METRICS.find(item => item.key === sort.key)
   const rows = running ? runs : boardOrder(runs, metric, sort.down)
-  const tops = new Map(METRICS.map(item => [item.key, running ? null : best(item, runs)]))
+  const tops = new Map(METRICS.map(item => [item.key, running || batch.trial ? null : best(item, runs)]))
   const sortBy = key => onSort({ key, down: sort.key === key && !sort.down })
 
   return jsxs('div', {
@@ -82,7 +82,7 @@ export function Board({ target, store, batch, runs, labels, catalog, marks, runn
           onClick: () => onRun(run.folder),
           role: 'row',
           children: [
-            jsx('span', { className: 'cs-bm-rank', role: 'cell', children: !running && isRanked(run) ? index + 1 : '' }),
+            jsx('span', { className: 'cs-bm-rank', role: 'cell', children: !running && !batch.trial && isRanked(run) ? index + 1 : '' }),
             jsx('span', { role: 'cell', children: jsx(RunCart, { batch: batch.id, label: labels.get(run.folder), run, store, target }) }),
             jsxs('div', { className: 'cs-bm-who', role: 'rowheader', children: [jsx(RunName, { catalog, label: labels.get(run.folder), marks, run }), jsx(RunState, { run })] }),
             ...METRICS.map(item => jsx(Measure, { metric: item, off: !running && !isRanked(run), run, runs, top: tops.get(item.key) === run }, item.key)),

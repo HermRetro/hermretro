@@ -67,14 +67,18 @@ function nearest(variables, symbol) {
  * unless that ROM is the build the game's symbols describe and the variable lies wholly in RAM the read can reach.
  */
 export async function cSymbolLocation(project, runningRomSha256, symbol, length) {
+  if (length > C_SYMBOL_MAX_BYTES) {
+    throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
+  }
+  return (await cSymbolTable(project, runningRomSha256))(symbol, length);
+}
+
+export async function cSymbolTable(project, runningRomSha256) {
   if (project.format !== "c") {
     throw refused(
       "NOT_C_GAME",
       "symbol reads a variable of a game written in C; a GB Studio game's variables are read with emulator_debug.",
     );
-  }
-  if (length > C_SYMBOL_MAX_BYTES) {
-    throw refused("INVALID_INPUT", `A read by symbol is 1 to ${C_SYMBOL_MAX_BYTES} bytes.`);
   }
   if (runningRomSha256 === undefined) {
     throw refused("EMULATOR_NOT_RUNNING", "No ROM is running: emulator_run the game's build/game.gbc first.");
@@ -93,6 +97,10 @@ export async function cSymbolLocation(project, runningRomSha256, symbol, length)
     );
   }
   const variables = noiVariables(await debugFile(project.projectRoot, "game.noi"));
+  return (symbol, length) => locate(variables, symbol, length);
+}
+
+function locate(variables, symbol, length) {
   const address = variables.get(symbol);
   if (address === undefined) {
     const near = nearest(variables, symbol);

@@ -9,27 +9,40 @@ metadata:
     related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:pixel-art, hermretro:rom-debugging, hermretro:game-planning, hermretro:deployment]
 ---
 
-# Develop a GBDK game
+# GBDK quick reference
 
-HermRetro games use a complete C project with GBDK (`gbdk.json`). Keep the selected project and respect its current review stage.
-For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
-
-- Recover settings and source names with `chromatic_project_inspect {"summary":true}`. Check `truncated`.
-- For edits read the relevant source and patch it directly. Skip GB Studio scene and actor tools.
-- Write C and headers in `src/`, data under `assets/`, helpers in `scratch/`. Run Python helpers with `chromatic_project_script`. Use absolute paths from
-  `projectRoot`. Leave generated files alone.
-- Start with [the playable loop and reusable pieces](references/starting.md), [sample game](references/pieces.md)
-  or [frame timing, input and collision](references/game-loop.md).
-- For [art](references/art.md) use hermretro:pixel-art and `chromatic_graphics_to_c`.
-  Follow the returned `use` instructions for `load_<name>` and `show_<name>`.
-  Check [hardware limits](references/cartridge.md), [banking and saves](references/banks-and-saves.md)
-  or [sound](references/sound.md) as needed.
-- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`, which compiles a single file. Fix the first diagnostic using its
-  code and suggestedAction. Play `build/game.gbc` and [inspect variables](references/playing-and-faults.md)
-  with `chromatic_emulator_inspect` using symbol names.
-
-Use hermretro:game-design for mechanics, hermretro:rom-debugging to test and hermretro:game-delivery
-for handover. Read individual pages with
+Keep the project and review stage. Read as needed via
 `skill_view("hermretro:c-game-development", file_path="references/game-loop.md")`.
 
-For runtime artwork read [C graphics](../pixel-art/references/c-graphics.md) with hermretro:pixel-art.
+- Approved new game — `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
+  Resume with `chromatic_project_inspect {"summary":true}`. Check `truncated`.
+- Edit `gbdk.json`, `src/` and `assets/` via absolute paths under `projectRoot`. Leave generated files alone.
+  Helpers use relative paths, e.g. `chromatic_project_script {"script":"scratch/art.py"}`.
+- [Frame loop](references/game-loop.md) — `vsync()`, read `joypad()` once, update, draw changes.
+  Detect presses with `held & ~previous`.
+- [Hardware](references/cartridge.md) — 160×144, 8×8 tiles, 40 sprites total, 10 per scanline.
+  [Banks and saves](references/banks-and-saves.md) — split large data into 16 KiB banks with `#pragma bank 255`.
+- [Art](references/art.md) — follow `chromatic_graphics_to_c` output for `load_<name>` and `show_<name>`.
+  See hermretro:pixel-art [C graphics](../pixel-art/references/c-graphics.md) and [audio](references/sound.md).
+- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Fix the first diagnostic using its code and suggestedAction.
+- [Play](references/playing-and-faults.md) — `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`,
+  `chromatic_emulator_step {"buttons":["right"],"frames":20,"includeImages":false}`.
+  Inspect globals with `chromatic_emulator_inspect`. Bind playback via `expect.audio`.
+  `chromatic_playtest {"action":"status"}` lists gaps. Rebuild with `replayChecks:true` for full replay.
+
+See hermretro:game-design, hermretro:rom-debugging and hermretro:game-delivery.
+
+## Optional editable components
+
+Adapt or skip. `chromatic_component_add {"names":["motion","score"]}` copies dependencies
+and returns usage. Edit freely. For built-ins and local matches try
+`chromatic_component_search {"query":"enemy waves, shots and hitboxes"}`.
+
+- Loop — input loop states countdown random
+- Movement — motion body jump_window facing impact camera scroll
+- Actors — pool spawn patrol pursuit projectile pickup overlap health checkpoint
+- Display — sprites animation hud hud_value menu typewriter
+- Feedback — score combo particles shake flash hitstop fade palette_cycle transition tween
+- Data and audio — levels far save sound tune
+
+[Inspect, manage or save locally](references/components.md) · [source index](references/starting.md) · [examples](references/pieces.md)

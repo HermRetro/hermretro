@@ -59,15 +59,15 @@ _AUTHORING = (
     "engine_field_update",
     "collision_edit",
     "game_info",
+    "component_add",
+    "component_remove",
+    "component_save",
 )
 WAITS_FOR = {
     "chromatic_project_create": ("brief",),
     "chromatic_project_create_blank": ("brief",),
     **{f"chromatic_{name}": () for name in _AUTHORING},
-    "write_file": (),
-    "patch": (),
-    "terminal": (),
-    "chromatic_project_script": (),
+    **dict.fromkeys(("write_file", "patch", "terminal", "chromatic_project_script"), ()),
     "chromatic_build_report": (*STAGES, "presentation"),
 }
 

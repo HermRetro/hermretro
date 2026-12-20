@@ -171,9 +171,14 @@ class SelectionGuard:
         """The kind of game a chat with no game of its own makes: a New Game conversation the one its pending record
         names, a benchmark run's chat its batch's, any other chat the one the studio kept for it
         (``Registry.chat_kind``); None when none is named."""
+        if runs.session_of(ids):
+            engine = runs.made_in(ids)
+            if not engine:
+                raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
+            return engine
         if kind == "pending":
             return library.bindings.new_game_kind(bound)
-        return runs.made_in(ids) or self.broker.games.kept_kind(profile, ids)
+        return self.broker.games.kept_kind(profile, ids)
 
     def ownership_refusal(self, lane: Lane, snapshot: dict | None = None) -> Denied | None:
         """The library game holding the open project is not this chat's own (another conversation's, or none since

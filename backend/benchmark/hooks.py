@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 
+from .observations import observe
 from ..hermes import host
 from ..hermes.declare import hook
 from ..runs import batches, sessions
@@ -19,6 +20,13 @@ def record_tool_call(
         if run is None or not isinstance(tool_name, str):
             return
         seconds = round(duration_ms / 1000, 3) if isinstance(duration_ms, int | float) else None
+        extra = {}
+        try:
+            extra["facts"] = observe(
+                tool_name, _kwargs.get("args"), _kwargs.get("result"), status not in (None, "", "ok")
+            )
+        except Exception:
+            logger.debug("hermretro: benchmark measurements unavailable", exc_info=True)
         batches.append_event(
             run.batch,
             run.folder,
@@ -28,6 +36,7 @@ def record_tool_call(
                 "tool": tool_name[:200],
                 "status": status if isinstance(status, str) and status else "ok",
                 "seconds": seconds,
+                **extra,
             },
         )
     except Exception:

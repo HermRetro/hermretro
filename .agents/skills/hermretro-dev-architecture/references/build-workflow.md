@@ -201,13 +201,11 @@ not fix or a turn that built nothing. The game is shown with
 and the Build card shows both. In a report with other problems the gate's error and next step are one more problem
 (`INVALID_REPORT`).
 
-After a successful `chromatic_rom_build`, its result carries
-`testPlan: { staleResults[], notRun[], unbound[], nextStep }` (`build.pipeline.after_build`, added by the engine tool handler
-after `buildRef`) when bound checks have no result on the new ROM (those whose last result was on an earlier ROM, and
-those never replayed) or open checks other than F1 are bound to no recording (`unbound`: its `nextStep` then also says to
-play recorded and bind the checks each recording passed in one call). Only a build of the game (`project.game_build`: not a C
-`sourcePath` inside a GB Studio project) whose ROM (`rom.sha256`) is the game's ROM now says so. A build that
-leaves all three lists empty, or a game without a plan, has none.
+A successful `chromatic_rom_build` of the current game and matching ROM adds `testPlan` after `buildRef` when
+work remains. `build.pipeline.after_build` separates earlier ROM results (`staleResults`), never played (`notRun`),
+`unbound` (F1 reported separately as `finishUnbound`), changed requirements (`stale`), missing recordings
+(`unrecorded`), `failed`, `error` and `sampled`. `nextStep` suggests the relevant actions. Current independent
+verifications count under the same rules as delivery.
 
 With `replayChecks:true`, a completed replay replaces this pre-replay summary with `playtest`.
 Read `playtest.unbound`, `playtest.stale` and `playtest.unrecorded` even when no check ran.

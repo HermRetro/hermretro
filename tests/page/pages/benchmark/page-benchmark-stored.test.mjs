@@ -33,7 +33,7 @@ await runScenarios([
         { role: 'tool', tool_call_id: 'w1', tool_name: 'write_file', text: '{"ok":true}', timestamp: at + 2 }
       ]
       const pages = [
-        { partial: true, messages: messages.slice(0, 3), cut: { '0:w1': { sent: 900_000 } }, seconds: { '0:w1': 0.2 }, next: 3 },
+        { partial: true, messages: messages.slice(0, 3), cut: { '0:w1': { sent: 900_000 } }, seconds: { '0:w1': 0.2 }, replyTokens: { '0:w1': 57 }, next: 3 },
         { partial: true, messages: messages.slice(3), cut: { '1:w1': { returned: whole.length } }, seconds: { '1:w1': 0.1 }, next: null }
       ]
       const members = (content, more) => [{ arguments: { path: 'a.c', content }, name: 'write_file' }, { name: 'terminal', arguments: { command: 'make', ...more } }, { name: 'read_file', arguments: { path: 'a.c' } }]
@@ -101,6 +101,8 @@ await runScenarios([
       check('each step shows its call\'s own seconds, what it sent and what came back', () => {
         const [writing, reading] = exchanges()
         assert.match(writing.querySelector('.cs-bm-io-meta').textContent, /took 0\.2 s/)
+        assert.match(writing.querySelector('.cs-bm-io-meta').textContent, /≈57 text tokens/)
+        assert.doesNotMatch(reading.textContent, /text tokens/)
         assert.equal(code(writing, 'Returned'), '{\n  "ok": true\n}')
         assert.match(code(reading, 'Sent'), /"path": "src\/main\.c"/)
         assert.match(reading.querySelector('.cs-bm-io-meta').textContent, /took 0\.1 s.*returned 500k characters/)

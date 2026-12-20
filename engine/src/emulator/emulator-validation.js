@@ -331,13 +331,20 @@ export function checkReplayOptions(options) {
     Array.isArray(options) ||
     Object.keys(options).some(
       (key) =>
-        !["recordingPath", "sessionId", "branchId", "toActionIndex", "onDivergence", "recording", "symbols"].includes(
-          key,
-        ),
+        ![
+          "recordingPath",
+          "sessionId",
+          "branchId",
+          "toActionIndex",
+          "onDivergence",
+          "recording",
+          "symbols",
+          "audioFrames",
+        ].includes(key),
     )
   ) {
     throw new EmulatorError(
-      "Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording and symbols",
+      "Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording, audioFrames and symbols",
     );
   }
   if (

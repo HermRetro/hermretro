@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from . import inspect_hw, media
+from .replay_audio import AudioWindow
 from .protocol import (
     BUTTONS,
     FRAME_DOTS,
@@ -136,7 +137,7 @@ class EmulatorWorker:
             raise ValueError(f"Frame counts must be between {minimum} and {MAX_FRAMES}")
         return value
 
-    def advance(self, frames: int, *, initial: bool = False, on_frame: Any = None, until: Any = None) -> None:
+    def advance(self, frames: int, *, initial: bool = False, on_frame: Any = None, until: Any = None, audio: AudioWindow | None = None) -> None:
         """`on_frame(frame, pixels)` sees each frame with its RGBA SHA-256; True stops after it."""
         if frames == 0:
             return
@@ -163,7 +164,8 @@ class EmulatorWorker:
                     before = getattr(emulator, "frame_count", None)
                     if isinstance(before, bool) or not isinstance(before, int):
                         raise RuntimeError("The native starting frame counter is unavailable")
-                    alive = emulator.tick(1, True, False)
+                    sample_audio = audio is not None and self.frame >= audio.start
+                    alive = emulator.tick(1, True, sample_audio)
                     after = getattr(emulator, "frame_count", None)
                 except Exception as error:
                     raise NativeFrameAccountingError(
@@ -176,6 +178,8 @@ class EmulatorWorker:
                         start_frame=start_frame, confirmed_frame=self.frame, sampled_buttons=self.sampled_buttons,
                     )
                 self.frame += after - before
+                if sample_audio:
+                    audio.sample(self)
                 self.total_frames += after - before
                 self.sampled_buttons = set(self.active_buttons)
                 self.controller_dirty = False
@@ -316,9 +320,9 @@ class EmulatorWorker:
     def replay(self, params: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(params, dict) or not {"romPath", "recordingPath"} <= set(params) or set(params) - {
                 "romPath", "recordingPath", "sessionId", "branchId", "toActionIndex", "onDivergence", "recording",
-                "symbols"}:
+                "symbols", "audioFrames"}:
             raise RequestValidationError("Replay requires romPath and recordingPath, with optional sessionId, "
-                                         "branchId, toActionIndex, onDivergence, recording and symbols")
+                                         "branchId, toActionIndex, onDivergence, recording, audioFrames and symbols")
         on_divergence = params.get("onDivergence", "stop")
         if on_divergence not in {"stop", "continue"}:
             raise RequestValidationError("onDivergence must be stop or continue")
@@ -360,6 +364,10 @@ class EmulatorWorker:
             }, frames=sum(action["frames"] for action in actions if action["type"] == "step"))
             # The APU as the attempt ran it: recordings without soundEmulated predate it and ran with it off.
             plan["soundEmulated"] = source["runtime"].get("soundEmulated") is True
+            audio = None
+            if "audioFrames" in params:
+                last = condition["initialFrames"] + sum(a["frames"] for a in actions if a["type"] == "step")
+                audio = AudioWindow(params["audioFrames"], last, plan["soundEmulated"])
         except (OSError, ValueError, RuntimeError) as error:
             raise RequestValidationError(str(error)) from error
         # The session this replay ends, so the caller can say so: an attempt still recording is finished by it.
@@ -377,7 +385,7 @@ class EmulatorWorker:
 
         stopped = comparison.compare(0, 0, self.current_image()) and stop
         if not stopped:
-            self.advance(condition["initialFrames"], initial=self.recording is not None, on_frame=compare(0))
+            self.advance(condition["initialFrames"], initial=self.recording is not None, on_frame=compare(0), audio=audio)
             stopped = stop and comparison.divergence is not None
         self.boot(self.frame)
         replayed = 0
@@ -386,7 +394,7 @@ class EmulatorWorker:
                 break
             if action["type"] == "step":
                 target = self.frame + action["frames"]
-                self.advance(action["frames"], on_frame=compare(index))
+                self.advance(action["frames"], on_frame=compare(index), audio=audio)
                 if self.frame == target:
                     replayed = index
             else:
@@ -397,6 +405,7 @@ class EmulatorWorker:
         nondeterminism = sorted(set(source["rom"].get("knownNondeterminism", []))
                                 | ({"host-clock-rtc"} if host_clock_rtc(rom) else set()))
         report: dict[str, Any] = {
+            **({"audio": audio.report()} if audio else {}),
             "status": "diverged" if comparison.divergence else "matched",
             "source": {"recordingPath": source["recordingPath"], "sessionId": source["sessionId"],
                        "branchId": branch_id, "romSha256": source["rom"]["sha256"],

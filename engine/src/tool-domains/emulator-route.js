@@ -18,6 +18,7 @@ async function prepare(emulator, route) {
   });
   const symbols = route.some(({ until, expect }) => until || expect) ? await emulator.stepSymbols() : undefined;
   return route.map(({ until, expect }) => {
+    if (expect) symbols.validate?.(expect);
     if (expect?.scene === "changes")
       throw new EmulatorError("Use scene changes with until, or expect an exact scene name.");
     const sceneId = expect?.scene ? resolveStepScene(symbols.scenes, expect.scene).id : undefined;
@@ -94,7 +95,9 @@ export async function playRoute(emulator, route, signal) {
       if (!step.stopped) step.unmet = until;
     }
     if (step.unmet || expect) {
-      const state = await emulator.stepLiveState({ variableNames: names });
+      const state = await emulator.stepLiveState({
+        variableNames: step.unmet && until.variable ? [until.variable] : names,
+      });
       step.observed = { scene: state.scene?.name, variables: state.variables };
       if (expect && !step.unmet) step.problem = mismatch(expect, state, sceneId, names);
       if (step.unmet || step.problem) {
@@ -144,7 +147,8 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
   const watchResult = watched?.describe(answer);
   if (until && !watchResult.stopped) {
     watchResult.unmet = until;
-    debug ??= {};
+    const variableNames = until.map((item) => item.variable).filter(Boolean);
+    debug ??= variableNames.length ? { variableNames } : {};
   }
   const liveState = debug === undefined ? undefined : await emulator.stepLiveState(debug);
   return { observation, liveState, watchResult };

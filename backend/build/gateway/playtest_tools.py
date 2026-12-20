@@ -6,11 +6,11 @@ from pathlib import Path
 from ...hermes import host, playtesting
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error, tool_project
-from .. import finish_run, plan_checks, playtest, recordings, playtest_run
+from .. import finish_run, pipeline, plan_checks, playtest, playtest_expectations, recordings, playtest_run
 
 logger = host.logger
 
-ACTIONS = ("run", "bind", "unbind")
+ACTIONS = ("run", "bind", "unbind", "status")
 BOUND = (
     "chromatic_playtest {} replays every bound check on the game's ROM as it is now: run it after every rebuild "
     "instead of replaying by hand. Compare each requirement with its expectation before claiming coverage."
@@ -42,18 +42,29 @@ EXPECT = {
     "properties": {
         "frames": {
             "type": "string",
-            "enum": list(playtest.FRAMES),
-            "description": "match: every frame as recorded (the default without scene or variables).",
+            "enum": list(playtest_expectations.FRAMES),
+            "description": "match: every frame as recorded (the default without state or audio).",
+        },
+        "audio": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["frames"],
+            "description": "Changing mixed PCM in minFrames (default 1) of the last frames, optionally while channel is active. Listening judges quality.",
+            "properties": {
+                "frames": {"type": "integer", "minimum": 1, "maximum": playtest_expectations.MAX_AUDIO_FRAMES},
+                "minFrames": {"type": "integer", "minimum": 1, "maximum": playtest_expectations.MAX_AUDIO_FRAMES},
+                "channel": {"type": "string", "enum": list(playtest_expectations.AUDIO_CHANNELS)},
+            },
         },
         "scene": {
             "type": "string",
             "minLength": 1,
-            "maxLength": playtest.MAX_NAME,
+            "maxLength": playtest_expectations.MAX_NAME,
             "description": "GB Studio scene where the inputs end. A symbol takes priority over a unique scene name.",
         },
         "variables": {
             "type": "object",
-            "maxProperties": playtest.MAX_VARIABLES,
+            "maxProperties": playtest_expectations.MAX_VARIABLES,
             "additionalProperties": {"type": "integer", "minimum": -32768, "maximum": 65535},
             "description": "A GB Studio game's variable names (or symbols) and their values where the inputs end.",
         },
@@ -69,14 +80,18 @@ PLAYTEST_TOOL = {
         "matched), failed or error (could not judge). Use these results in chromatic_build_report. F1 replay "
         "returns finishRun on pass or failure. To bind, record from fresh boot with recording:{}. Supply "
         "check and recording plus the passing step's recordingSpan.toActionIndex (required while recording). "
-        "Expect matching frames by default or GB Studio source scene and variables. Use bindings to bind "
+        "Expect matching frames by default, or check playback, scene or variables. Use bindings to bind "
         "multiple checks atomically from one recording with individual branchId, toActionIndex and expect. "
         "F1 needs a whole run stopped as passed. Rebinding replaces prior binding and result."
     ),
     "parameters": {
         "type": "object",
         "properties": {
-            "action": {"type": "string", "enum": list(ACTIONS), "description": "run (default), bind or unbind."},
+            "action": {
+                "type": "string",
+                "enum": list(ACTIONS),
+                "description": "run (default), bind, unbind or status (all outstanding checks without replay).",
+            },
             "check": {**CHECK, "description": "bind, unbind: the check's ID in the test plan, e.g. 'T3'."},
             "recording": {
                 "type": "string",
@@ -104,6 +119,7 @@ PLAYTEST_TOOL = {
                     },
                 },
             },
+            "detail": {"type": "boolean", "description": "run: full evidence for passed checks too."},
             "checks": {
                 "type": "array",
                 "maxItems": plan_checks.MAX_CHECKS,
@@ -120,20 +136,23 @@ PLAYTEST_TOOL = {
     },
 }
 FIELDS = {
-    "run": {"action", "checks", "project"},
+    "run": {"action", "checks", "project", "detail"},
+    "status": {"action", "project"},
     "bind": {"action", "recording", "bindings", "project", *playtest.ITEM_FIELDS},
     "unbind": {"action", "check", "project"},
 }
 
 
 def _run(root: str, args: dict, engine: playtesting.Engine) -> str:
+    if type(args.get("detail", False)) is not bool:
+        return tool_error("detail must be a boolean.", "INVALID_ARGUMENTS")
     only = args.get("checks")
     if only is not None and not (isinstance(only, list) and all(isinstance(value, str) for value in only)):
         return tool_error("checks must be a list of check IDs.", "INVALID_ARGUMENTS")
     answer, why = playtest_run.run(Path(root), engine, playtesting.saved, only)
     if why:
         return engine.answer(playtest_run.not_run(why))
-    return engine.answer(answer)
+    return engine.answer(playtest_run.feedback(Path(root), answer, detail=args.get("detail", False)))
 
 
 def _bind(root: str, args: dict, engine: playtesting.Engine) -> str:
@@ -196,12 +215,17 @@ def playtest_handler(args: dict, **kwargs) -> str:
         unknown = sorted(set(args) - FIELDS[action])
         if unknown:
             return tool_error(f"{action} takes no {', '.join(unknown)}.", "INVALID_ARGUMENTS")
-        # Every action changes the game's test-plan state or drives its emulator: the main conversation's work.
+        # Test plan operations belong to the main conversation.
         if host.is_child(str(kwargs.get("session_id") or "")):
             return tool_error("Only the main conversation binds or runs the test plan.", "PARENT_ONLY")
         root, refused = tool_project("chromatic_playtest", args, kwargs)
         if refused or root is None:  # narrows root to str for pyright: tool_project gives one or the other
             return refused or tool_error("chromatic_playtest: no project folder.", "NO_PROJECT")
+        if action == "status":
+            summary = pipeline.check_summary(Path(root), full=True)
+            if summary is None:
+                return tool_error("No docs/game/TEST-PLAN.md.", "NO_PLAN")
+            return json.dumps({"ok": True, **summary})
         if action == "unbind":
             return _unbind(root, args)
         engine = playtesting.Engine(kwargs)

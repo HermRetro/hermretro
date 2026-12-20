@@ -4,7 +4,7 @@
 
 The host consumes `rom_build.replayChecks` before dispatch. A successful selected build may run the
 same checks under the recordings lock, pinned to its ROM hash. Its result keeps the build and adds
-`playtest`. Binding and replay echo the first 300 characters of the requirement and the verdict fields
+`playtest`. Binding and detailed replay echo the first 300 characters of the requirement and the verdict fields
 in `judgedBy`. The overview (`project_inspect` with `summary:true`) and compaction recovery read the
 current plan and ROM through `pipeline.check_summary`. No extra project files are written.
 
@@ -21,7 +21,7 @@ notices (joined) as `notice`.
 bind   args   { action: "bind", branchId? /* default for bindings */, recording (1–4096: a recordingPath or 32-hex session id), project?,
                 and either ITEM's fields or bindings: [ITEM] (1–100) /* all bound or none */ }
        ITEM   { check (1–9), branchId? ("branch-NNNN"), toActionIndex? (≥ 0), expect?: { frames?: match|ignore,
-                scene? (1–256), variables?: { name: integer -32768–65535 } (1–8) } }
+                audio?: { frames: 1–120, minFrames?: 1–frames, channel?: pulse1|pulse2|wave|noise }, scene? (1–256), variables?: { name: integer -32768–65535 } (1–8) } }
        result { ok: true, binding: BINDING /* recording absolute */ | bindings: [BINDING] /* given bindings */,
                 bound[], stale[], unbound[], retired[], nextStep }
             | { ok: false, code: "INVALID_BINDING", problems[] /* with bindings, an item's led by the check it names; the recording's alone */, error,
@@ -30,9 +30,11 @@ bind   args   { action: "bind", branchId? /* default for bindings */, recording 
 unbind args   { action: "unbind", check, project? }
        result { ok: true, removed /* bool */, bound[], stale[], unbound[], retired[],
                 cleared?: { check, result: failed|error } /* the result on this ROM it took away */, nextStep? }
-run    args   { action?: "run", checks?: [id] (≤100), project? }
+status args   { action: "status", project? }
+       result { ok: true, rom, passed, verified, review, nextStep } /* no emulator call */
+run    args   { action?: "run", detail?: boolean, checks?: [id] (≤100), project? }
        result { ok: true, project, rom: { path, sha256 }, ranAt /* ms */,
-                counts: { passed, sampled, failed, error, stale, unbound }, checks: [CHECK], stale[], unbound[],
+                counts: { passed, sampled, failed, error, stale, unbound }, checks: [CHECK], review, stale[], unbound[],
                 unrecorded[], retired[], finishRun /* F1's recorded replay when it passed or failed, else null */,
                 endedSession?: { romSha256, frame, recording?: { recordingPath, sessionId, branchId, status } },
                 nextStep }
@@ -42,10 +44,10 @@ CHECK  { id, requirement, judgedBy[], result: passed|sampled|failed|error, recor
          replay: { status: matched|diverged, replayedActions, toActionIndex, actionCount, comparedFrames,
                    coverage, deterministic, frame } /* or null when the replay was refused */,
          divergence: { frame, actionIndex, lastMatchedFrame, differingFrames? } /* or null */,
-         observed: { scene?, variables? } /* or null */, problems[], notes[],
+         observed: { scene?, variables?, audio? } /* or null */, problems[], notes[],
          evidence: { expected?, actual?, end? /* saved image paths */, recordingPath? /* F1's recorded replay */ } }
 BINDING { id, check /* digest of the check's words */, recording, sessionId, branchId, toActionIndex /* or null */,
-          expect: { frames, scene?, variables? }, romSha256 /* the ROM the recording played */, boundAt /* ms */,
+          expect: { frames, scene?, variables?, audio? }, romSha256 /* the ROM the recording played */, boundAt /* ms */,
           revision /* digest of the fields above but romSha256 */ }
 ```
 
@@ -58,16 +60,19 @@ the project (`finish_run.find_recording`: its manifest and journal agree), the b
 `toActionIndex` while the recording still has `status: "recording"`; such a recording's branches and session come from
 the engine (`emulator_recording {action: "status"}`), since its `recording.json` lists only the branches it started
 with. F1 (`plan_checks.FINISH_CHECK`) binds only a whole run (no `toActionIndex`) that ended, restored no checkpoint
-and was stopped with outcome `passed`. `expect.frames` defaults to `match` without `scene` or `variables`, else
-`ignore`; `ignore` alone is refused, and so is a `scene` or `variables` in a game written in C
-(`project.written_in_c`), which no replay can read (`playtest.C_EXPECT` says to bind frames and read a variable by
-`symbol`). Binding again or unbinding drops the check's result; an unbind that drops a
+and was stopped with outcome `passed`. Bindings default to matching frames unless checking audio, scene or variables.
+A C game accepts typed fixed WRAM globals and rejects scenes. Audio requires varying mixed PCM in at least
+`minFrames` (default one) of the final `audio.frames` ticks. The optional channel must be active on those ticks.
+It establishes coincidence only. Old recordings without sound emulation and incomplete windows cannot pass.
+Clean passes return id, result, judgedBy and observed when present. Use `detail:true` for full CHECK entries.
+Exceptions retain the full entry. `review` reflects all outstanding checks even after a partial replay.
+Binding again or unbinding drops the check's result; an unbind that drops a
 `failed` or `error` result on the current ROM names it (`cleared`) with a `nextStep` to report its true result.
 
 A check whose recording folder is no longer in the game (a kept game is copied without `artifacts/`) is not replayed
 and keeps its result: the run names it in `unrecorded`. A run replays the other bound open checks in plan order, F1
 last, each with one `emulator_replay` `{ romPath, recordingPath, sessionId, branchId, toActionIndex?, onDivergence,
-expect, recording: false }` (`onDivergence: "stop"` for frames alone, `continue` when a scene or variables decide). The engine refuses a replay whose folder holds another attempt
+expect, recording: false }` (`onDivergence: "stop"` for frames alone, `continue` when a scene, variables or audio decide). The engine refuses a replay whose folder holds another attempt
 than `sessionId` (an older build's recording of that attempt is fine), and judges `expect` in the same queued emulator
 operation (`verdict { outcome: passed|failed|needs-review, problems[], observed?, unreadable? }`: failed when `frames:
 match` and a frame differs, fewer actions than asked were played, or the scene ID or a variable,

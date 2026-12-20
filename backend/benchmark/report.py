@@ -4,7 +4,7 @@ import os
 import re
 
 from ..system import paths
-from . import results
+from . import results, metrics
 from ..runs import batches, kinds, store
 
 # The most steps answered; a run's later calls are counted in ``more``.
@@ -68,12 +68,19 @@ def _steps(events: list[dict], started) -> list[dict]:
 
 
 def _told(batch: str, folder: str, started) -> dict:
-    steps = _steps(batches.events(batch, folder), started)
+    events, partial = batches.event_log(batch, folder)
+    steps = _steps(events, started)
+    measurements = metrics.summarize(events, started, partial=partial)
     errors: dict[str, int] = {}
     for step in steps:
         if step["errors"]:
             errors[step["tool"]] = errors.get(step["tool"], 0) + step["errors"]
-    return {"steps": steps[:MAX_STEPS], "more": max(0, len(steps) - MAX_STEPS), "errors": errors}
+    return {
+        **({"metrics": measurements} if measurements else {}),
+        "steps": steps[:MAX_STEPS],
+        "more": max(0, len(steps) - MAX_STEPS),
+        "errors": errors,
+    }
 
 
 def timeline(batch: str, folder: str) -> dict:
@@ -126,7 +133,7 @@ def compare(ids) -> dict:
 
 
 def _made_in(body: dict) -> dict:
-    return {**body, "kind": kinds.made_in(body)}
+    return body if body.get("trial") else {**body, "kind": kinds.made_in(body)}
 
 
 def export(batch: str) -> dict:
@@ -141,8 +148,10 @@ def export(batch: str) -> dict:
         runs.append(
             {
                 **{key: run[key] for key in ("place", "provider", "model", "state", "started", "rating")},
+                **({key: run[key] for key in ("condition", "engine", "kind")} if body.get("trial") else {}),
                 "game": {"title": run["game"]["title"], "made": run["game"]["made"]},
                 "result": {key: result.get(key) for key in RESULT_FIELDS} if isinstance(result, dict) else None,
+                **({"metrics": told["metrics"]} if "metrics" in told else {}),
                 "steps": told["steps"],
                 "steps_not_listed": told["more"],
                 "errors": told["errors"],
@@ -151,6 +160,7 @@ def export(batch: str) -> dict:
     data = {
         "version": EXPORT_VERSION,
         "hermretro": paths.PLUGIN_VERSION,
+        **({"trial": True, "models": body["models"]} if body.get("trial") else {"engine": kinds.made_in(body)}),
         **{key: body.get(key) for key in ("id", "started", "ended", "state", "prompt", "effort", "turns")},
         "runs": runs,
     }

@@ -1,4 +1,5 @@
 import { createSourceDebugContext } from "../debug/source-debug.js";
+import { cChecks } from "../debug/c-checks.js";
 import { compileStepWatch } from "../debug/step-watch.js";
 import { EmulatorService } from "./emulator.js";
 import { PlaytestError } from "./playtest-errors.js";
@@ -36,7 +37,7 @@ export async function runWithSourceDebugState(current, setContext, operation) {
 }
 
 const C_GAME_DEBUGGING =
-  "This game is written in C: GB Studio's source debugging (debugMode:'source', emulator_debug, and emulator_step's until, watch and debug) does not apply to it, and no rebuild changes that. Read a variable by its C name with emulator_inspect {view:'memory', symbol, length} while the emulator runs the selected game's default build, build/game.gbc (rom_build without outputPath), step frames with emulator_step, and read it again.";
+  "This game is written in C: GB Studio's source debugging (debugMode:'source' and emulator_debug) does not apply to it, and no rebuild changes that. Read a variable by its C name with emulator_inspect {view:'memory', symbol, length} while the emulator runs the selected game's default build, build/game.gbc (rom_build without outputPath), or use emulator_step with global variable names in until, watch and debug.variableNames.";
 
 function sourceDebugUnavailable(error) {
   return { unavailable: { available: false, code: error.code, reason: error.message } };
@@ -319,7 +320,12 @@ export class EmulatorSession {
     return (await this.#sourceDebug()).inspect(reads, input);
   }
 
-  async inspectReplay(input) {
+  async inspectReplay(input, expect) {
+    if (this.#activeSourceDebug === undefined) {
+      const symbols = await this.stepSymbols();
+      symbols.validate(expect);
+      return symbols.read(this.#service, input.variableNames);
+    }
     // The paused read validates the ROM and source. Resolve selectors against that same build.
     const context = await this.#sourceDebug();
     const { scene, variables } = await context.inspect(this.#service, input);
@@ -331,6 +337,11 @@ export class EmulatorSession {
   }
 
   async stepSymbols() {
+    if (this.#activeSourceDebug === undefined && this.#service.romDigest) {
+      this.authorizedRoot();
+      const project = await this.#selectedProject().catch(() => undefined);
+      if (project?.format === "c") return cChecks(project, this.#service.romDigest);
+    }
     const context = await this.#sourceDebug();
     await context.assertCompatibleRom((await this.#service.status()).romSha256 ?? "");
     return context.watchSymbols();
@@ -361,6 +372,12 @@ export class EmulatorSession {
     };
     try {
       this.authorizedRoot();
+      if (this.#activeSourceDebug === undefined && variableNames?.length) {
+        const symbols = await this.stepSymbols();
+        if (variableIds || Object.keys(query).length)
+          throw new PlaytestError("INVALID_INPUT", "Use debug.variableNames for C.");
+        return await symbols.read(this.#service, variableNames);
+      }
       const named =
         variableIds === undefined && variableNames === undefined ? { variableIds: [] } : { variableIds, variableNames };
       const { scene, live, variables, limitations } = await this.inspectSource(

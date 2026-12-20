@@ -25,17 +25,18 @@ next update, so a variable may already hold what that update gave it, or half of
 the game copy what matters, when the update completes, into the one of two copies it last left alone, then set a
 one-byte variable naming that copy, and read the copy it names without stepping in between.
 
-`chromatic_emulator_debug`, `debugMode: "source"` and a step's `until`, `watch` or `debug` work only on GB Studio
-games: on a game written in C their refusal says so, and rebuilding does not change that. A step's `until` and
-`watch` are refused before anything runs, its `debug` after the step's inputs have run, so the game has moved on.
-Read variables with `symbol` between steps instead.
+Use [variable waits and assertions](../../rom-debugging/references/c-checks.md)
+to play several steps in one call.
 
 When the game has a test plan, record the runs that prove its checks (`"recording": {}` on
 `chromatic_emulator_run`), bind each check to its recording and run `chromatic_playtest {}` after each rebuild
 ([the test plan, replayed](../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed)); without
-a plan it answers `NOT_RUN`. Bind a C game's checks without `expect`, so the replay must match the recording's
-frames: a `scene` or `variables` there is refused, since a replay reads them only in a GB Studio game. Check a
-variable by hand with `chromatic_emulator_inspect` and `symbol`.
+a plan it answers `NOT_RUN`. Omit expect for visual matches. Use `"expect":{"variables":{"lit":1}}`
+for gameplay state at the recorded action. For sound, bind an action ending just after the cue with
+`"expect":{"audio":{"frames":12,"channel":"noise"}}`. This tests the mixed signal while noise is active.
+Use separate checks for separate cues. Leave sound quality to a listener.
+Check outstanding work with `chromatic_playtest {"action":"status"}` and replay the final build with
+`chromatic_rom_build {"replayChecks":true}`. A successful build and passing checks are separate results.
 
 ## What to play
 

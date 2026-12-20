@@ -12,8 +12,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from ..system import engines
-from . import deletions, store
+from . import deletions, store, trials
 from .store import StoreError
 
 __all__ = [
@@ -33,6 +32,7 @@ __all__ = [
     "create",
     "detail",
     "events",
+    "event_log",
     "game_path",
     "held",
     "hold_session",
@@ -75,7 +75,6 @@ PROMPT = "prompt.txt"
 GAME = "game"
 VERSION = 1
 MAX_BATCHES = 200
-MAX_SLUG = 60
 MAX_EVENT_BYTES = 2_000
 RUN_FOLDER = re.compile(r"\d\d-[a-z0-9-]{1,60}")
 ENDED = ("finished", "incomplete", "failed", "stopped", "not_run", "interrupted")
@@ -84,11 +83,6 @@ _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 def _unknown() -> StoreError:
     return StoreError("BATCH_UNKNOWN", "That benchmark batch is not here.")
-
-
-def slug(place: int, provider: str, model: str) -> str:
-    words = re.sub(r"[^a-z0-9]+", "-", f"{provider}-{model}".lower()).strip("-")[:MAX_SLUG].strip("-")
-    return f"{place:02d}-{words or 'model'}"
 
 
 def sub(parent: int, name: str, *, create: bool = False) -> int:
@@ -166,13 +160,19 @@ def take_run_lock() -> int | None:
 
 
 def _valid_batch(body) -> dict:
-    if not store.versioned(body, VERSION) or body["version"] != VERSION or not isinstance(body.get("runs"), list):
+    if not store.versioned(body, trials.VERSION) or not isinstance(body.get("runs"), list):
         raise store.unavailable()
+    trials.validate(body)
     return body
 
 
-def create(request: str, prompt: dict, models: list[dict], effort: str, turns: int, kind: str = "gbstudio") -> dict:
+def create(
+    request: str, prompt: dict, models: list[dict], effort: str, turns: int, kind: str = "gbstudio", *, trial=False
+) -> dict:
     """The caller holds the run lock."""
+    planned = trials.plan(request, models, kind, trial)
+    for run in planned["runs"]:
+        run["state"] = "waiting"
     started = time.time()
     stamp = time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(started))
     with store.locked(change=True) as home:
@@ -202,17 +202,7 @@ def create(request: str, prompt: dict, models: list[dict], effort: str, turns: i
                 "prompt": prompt,
                 "effort": effort,
                 "turns": turns,
-                **engines.snapshot(kind),
-                "runs": [
-                    {
-                        "place": place,
-                        "folder": slug(place, pair["provider"], pair["model"]),
-                        "provider": pair["provider"],
-                        "model": pair["model"],
-                        "state": "waiting",
-                    }
-                    for place, pair in enumerate(models, start=1)
-                ],
+                **planned,
             }
             fd = sub(parent, identifier)
             try:
@@ -397,6 +387,8 @@ def append_event(batch: str, folder: str, event: dict) -> None:
     """One line of ``events.jsonl``, written whole in one append."""
     line = (json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     if len(line) > MAX_EVENT_BYTES:
+        if "facts" in event:
+            append_event(batch, folder, {k: v for k, v in event.items() if k != "facts"})
         return
     with _run(batch, folder) as fd:
         handle = os.open(EVENTS, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600, dir_fd=fd)
@@ -407,23 +399,29 @@ def append_event(batch: str, folder: str, event: dict) -> None:
 
 
 def events(batch: str, folder: str) -> list[dict]:
-    """The lines of a run's ``events.jsonl`` that are whole."""
+    return event_log(batch, folder)[0]
+
+
+def event_log(batch: str, folder: str) -> tuple[list[dict], bool]:
+    """Whole events and whether the reader missed part of the log."""
     try:
         with _run(batch, folder) as fd:
             handle = os.open(EVENTS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
     except (StoreError, OSError):
-        return []
+        return [], False
     with os.fdopen(handle, "rb") as reader:
-        if not stat.S_ISREG(os.fstat(reader.fileno()).st_mode):
-            return []
+        info = os.fstat(reader.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            return [], True
         raw = reader.read(store.MAX_FILE_BYTES)
     found = []
-    for line in raw.decode("utf-8", "replace").splitlines():
-        with suppress(ValueError):
+    lines = raw.decode("utf-8", "replace").splitlines()
+    for line in lines:
+        with suppress(ValueError, RecursionError):
             event = json.loads(line)
             if isinstance(event, dict):
                 found.append(event)
-    return found
+    return found, len(found) != len(lines) or info.st_size > len(raw)
 
 
 def mistake(event: dict) -> bool:

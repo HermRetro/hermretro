@@ -1812,12 +1812,41 @@
             "type": "object",
             "properties": {
               "frames": {
-                "description": "match (default): a frame that differs from the recording fails; ignore: only the scene and variables decide (replay with onDivergence:'continue').",
+                "description": "match (default): a frame that differs from the recording fails; ignore: only state and audio decide (replay with onDivergence:'continue').",
                 "type": "string",
                 "enum": [
                   "match",
                   "ignore"
                 ]
+              },
+              "audio": {
+                "description": "Require changing mixed PCM in minFrames (default 1) of the last frames, optionally while channel is active. Does not judge quality.",
+                "type": "object",
+                "properties": {
+                  "frames": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  },
+                  "minFrames": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "pulse1",
+                      "pulse2",
+                      "wave",
+                      "noise"
+                    ]
+                  }
+                },
+                "required": [
+                  "frames"
+                ],
+                "additionalProperties": false
               },
               "scene": {
                 "description": "The scene's name or symbol where the replay ends, read in source debug mode.",
@@ -2041,22 +2070,22 @@
                     "equals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "notEquals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "below": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "above": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "changes": {
                       "type": "boolean",
@@ -2176,22 +2205,22 @@
                 "equals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "notEquals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "below": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "above": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "changes": {
                   "type": "boolean",
