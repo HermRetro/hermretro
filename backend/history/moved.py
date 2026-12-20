@@ -29,7 +29,8 @@ def follow(base: Path, old: str, new: str, *, was: str | None, now: str | None, 
             os.rename(before, after)
         except Exception:
             for identifier in identifiers:
-                (before / identifier / _label(new)).unlink(missing_ok=True)
+                for name in (_label(new), _label(new) + ".part"):
+                    (before / identifier / name).unlink(missing_ok=True)
             raise
         if on_undo:
             on_undo(_undo, base, new, old, now, was)

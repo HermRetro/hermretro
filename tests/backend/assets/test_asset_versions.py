@@ -476,6 +476,19 @@ class AssetRetention(unittest.TestCase):
             self.assertEqual(moved.move_game_versions(str(self.game), str(dest)), 1)
         multi.assert_called_once()
 
+        # move_game_versions also works when loaded beside an older gateway's versions module without _version_locks.
+        back = self.game
+        dest.rename(back)
+        real_multi = assets_versions._version_locks
+        legacy_versions = mock.Mock(
+            spec=["ASSET_SUFFIXES", "_digest", "_version_lock"],
+            ASSET_SUFFIXES=assets_versions.ASSET_SUFFIXES,
+            _digest=assets_versions._digest,
+            _version_lock=lambda path: real_multi(path),
+        )
+        with mock.patch.object(moved, "versions", legacy_versions):
+            self.assertEqual(moved.move_game_versions(str(dest), str(back)), 1)
+
     def test_asset_owners_memoizes_directory_lookups(self):
         sprites = self.game / "assets" / "sprites"
         sprites.mkdir(parents=True, exist_ok=True)
