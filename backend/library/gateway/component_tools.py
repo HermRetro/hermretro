@@ -11,6 +11,7 @@ from ...hermes.tool_args import tool_error
 from ...system import engines
 from .. import access, workspace
 from ..components.catalog import Catalog, key
+from ..components.discovery import search
 from ..components.shipped import SHIPPED
 from ..components.project import Project, locked
 from . import file_guard
@@ -19,27 +20,6 @@ PREFIX = "chromatic_component_"
 STRING = {"type": "string"}
 ARRAY = {"type": "array", "items": STRING, "maxItems": 16}
 NAME = {"name": STRING}
-
-
-def search(catalog, query="", offset=0):
-    if not isinstance(query, str) or type(offset) is not int or offset < 0:
-        raise ValueError("Use text and a non-negative offset.")
-    words = query.lower().split()
-    matches = {}
-    for name in [*SHIPPED, *catalog.local_names()]:
-        try:
-            meta = SHIPPED.get(name) or catalog.get(name)[0]
-        except (OSError, ValueError, TypeError, RecursionError):
-            # A broken local snapshot must not hide the rest of the library.
-            continue
-        haystack = f"{name} {meta.description} {meta.use} {meta.keywords}".lower()
-        if all(word in haystack for word in words):
-            matches[name] = meta.description
-    page = list(matches)[offset : offset + 16]
-    result = {"matches": {n: matches[n] for n in page}}
-    if len(matches) > offset + 16:
-        result["next"] = offset + 16
-    return result
 
 
 def inspect(catalog, name):
@@ -126,7 +106,7 @@ def tool(action, description, fields, required=()):
 TOOLS = (
     tool(
         "search",
-        "Find optional editable C components. Omit query to browse.",
+        "Rank editable C helpers by one or more mechanics. Omit query to browse. Pass next as offset.",
         {"query": STRING, "offset": {"type": "integer", "minimum": 0}},
     ),
     tool("inspect", "Show files, dependencies, usage and hardware costs.", NAME, ["name"]),

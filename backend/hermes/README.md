@@ -17,6 +17,10 @@ or benchmark owns the selection. A delegated session follows its parent through 
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
 approval and again at plugin dispatch. The broker checks the saved engine for studio calls.
 
+The HermRetro C guide groups built-ins by task in its final optional section. Keep the section heading
+and index in sync with the catalog. The component-free trial omits that section. The guide lists reference
+pages instead of all template paths. Explicit source reads still use the same engine policy.
+
 File tools use the current project only. The studio blocks unrestricted shell and code tools.
 `chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
 bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.

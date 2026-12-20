@@ -136,14 +136,32 @@ def request(request, session_id=None, conversation_id=None, **_kwargs):
     return {"request": filtered}
 
 
-def _control_guide(args, next_call, engine):
-    """Keep the shared C references. Never serve the template tree or its installation instructions."""
+def _compact(payload):
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def _c_guide(args, next_call, engine, components):
+    """The quick reference indexes the templates. Keep explicit file reads available to library users."""
     refused = json.dumps({"error": engines.REFUSAL})
-    if not scope.skill_allowed(engine, args, False):
+    if not scope.skill_allowed(engine, args, components):
         return refused
     raw = next_call(args)
     try:
         guide = json.loads(raw)
+        if not args.get("file_path") and isinstance(guide.get("content"), str):
+            # Hermes also embeds the skill listing and YAML metadata in the main page.
+            # Leave explicit file reads and unfamiliar preambles intact.
+            guide["content"] = re.sub(
+                r"\A(?:\[Bundle context: [^\]]+\]\s*)?---\nname: c-game-development\n.*?\n---\n+",
+                "",
+                guide["content"],
+                count=1,
+                flags=re.DOTALL,
+            )
+        if components:
+            if isinstance(guide.get("linked_files"), dict):
+                guide["linked_files"].pop("templates", None)
+            return _compact(guide)
         if isinstance(guide.get("linked_files"), dict):
             links = guide["linked_files"].get("references", [])
             guide["linked_files"] = {
@@ -154,7 +172,7 @@ def _control_guide(args, next_call, engine):
         if isinstance(guide.get("content"), str):
             content = "".join(
                 line
-                for line in guide["content"].splitlines(keepends=True)
+                for line in guide["content"].partition("## Optional editable components")[0].splitlines(keepends=True)
                 if not any(
                     page in line
                     for page in (
@@ -165,9 +183,8 @@ def _control_guide(args, next_call, engine):
                     )
                 )
             )
-            content = content.replace("  or [frame timing,", "- [Frame timing,")
             guide["content"] = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
-        return json.dumps(guide, ensure_ascii=False)
+        return _compact(guide)
     except (ValueError, TypeError, AttributeError):
         return refused
 
@@ -178,7 +195,7 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
         return next_call(args)
     engine, components = _policy(session_id, conversation_id)
     if guide:
-        return next_call(args) if components else _control_guide(args, next_call, engine)
+        return _c_guide(args, next_call, engine, components)
     if tool_name == "skills_list":
         return json.dumps(
             {
@@ -206,7 +223,7 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
                 matches = [name for name in row.get("matches", []) if name in tools]
                 loaded = [name for name in row.get("loaded", []) if scope.visible(engine, name, components)]
                 answer["results"].append({"query": row["query"], "matches": matches, "loaded": loaded})
-        return json.dumps(answer)
+        return _compact(answer) if engine == engines.HERMRETRO else json.dumps(answer)
     except (TypeError, KeyError, AttributeError, ValueError):
         return json.dumps({"error": engines.REFUSAL})
 

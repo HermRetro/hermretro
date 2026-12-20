@@ -31,7 +31,7 @@ DEVELOPMENT = {
         "When they fall short, plan a project-local extension, including a custom C scene for frame-by-frame "
         "control. Never simplify gameplay to fit built-in scenes."
     ),
-    "hermretro": "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search and chromatic_component_add copy editable C.",
+    "hermretro": "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic, chromatic_component_add to edit.",
     "gbdk": "From Scratch. This game is written in C as a standalone GBDK project.",
 }
 GAME_RULES = (

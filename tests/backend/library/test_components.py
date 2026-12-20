@@ -54,6 +54,39 @@ class Components(unittest.TestCase):
         self.call("remove", name="loop")
         self.assertEqual(self.call("list")["installed"]["input"], "clean")
 
+    def test_ranked_search_covers_different_mechanics_before_alternatives(self):
+        for query, expected in (
+            ("Wind steering, hazards, scoring and music", {"motion", "spawn", "score", "sound"}),
+            ("Enemy waves, shots and hitboxes", {"spawn", "projectile", "overlap"}),
+            ("I need a camera shake and cooldowns", {"shake", "countdown"}),
+        ):
+            with self.subTest(query=query):
+                result = self.call("search", query=query)
+                self.assertEqual(set(list(result["matches"])[: len(expected)]), expected)
+                self.assertLess(len(json.dumps(result)), 400)
+        self.assertEqual(self.call("list")["installed"], {})
+        for query, expected in (("CAMERA", "camera"), ("hud-value", "hud_value"), ("invuln", "health")):
+            self.assertEqual(next(iter(self.call("search", query=query)["matches"])), expected)
+        self.assertEqual(self.call("search", query="a submarine with sonar")["matches"], {})
+        for args in ({"offset": -1}, {"offset": True}, {"query": []}):
+            self.call("search", ok=False, **args)
+
+    def test_ranked_pages_keep_local_exact_matches_and_all_alternatives(self):
+        (self.source / "burst.c").write_text("// local implementation")
+        self.call("save", name="burst", description="Custom enemy attack", files=["src/burst.c"])
+        self.assertEqual(next(iter(self.call("search", query="burst")["matches"])), "burst")
+        query = "enemy, collision, timers, jump and score"
+        result = self.call("search", query=query)
+        self.assertEqual(result["next"], 6)
+        found = list(result["matches"])
+        while "next" in result:
+            result = self.call("search", query=query, offset=result["next"])
+            self.assertLessEqual(len(result["matches"]), 6)
+            found.extend(result["matches"])
+        self.assertEqual(len(found), len(set(found)))
+        self.assertTrue({"body", "impact", "overlap", "countdown", "burst", "score", "jump_window"} <= set(found))
+        self.assertEqual(self.call("search", query=query, offset=len(found))["matches"], {})
+
     def test_gameplay_search_is_compact_and_each_piece_installs_independently(self):
         queries = {
             "terminal velocity": "motion",

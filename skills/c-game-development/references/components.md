@@ -7,7 +7,11 @@ your own. Each game builds from its own files. Library changes leave those copie
 
 - **Example:** `chromatic_component_search {"query":"collision"}`
 
-Search by mechanic, e.g. `gravity`, `knockback` or `cooldown`. Omit query to browse. For another page pass the returned next number as offset.
+Ask for several mechanics together, e.g. `gravity, knockback and cooldowns`. Exact names come first,
+then helpers covering more of the request. Search shows up to six short matches. Omit query to browse
+16 at a time. Pass the returned `next` as `offset` with the same query for more.
+Read a built-in directly with `skill_view("hermretro:c-game-development", file_path="templates/pieces/motion.h")`.
+The loop example lives in `templates/pieces/main.c`.
 
 ## `chromatic_component_inspect`
 

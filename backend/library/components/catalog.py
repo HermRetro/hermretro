@@ -80,25 +80,33 @@ class Catalog:
             return []
         return sorted(set(found) - SHIPPED.keys())
 
+    def _local(self, name):
+        if self.local is None:
+            raise ValueError(f"Unknown component {name}.")
+        try:
+            data = json.loads(source_files.read(self.local / f"{name}.json", LIMIT))
+        except FileNotFoundError:
+            raise ValueError(f"Unknown component {name}. Search or write your own.") from None
+        if not isinstance(data, dict):
+            raise ValueError(f"Invalid local component {name}.")
+        item = snapshot(**data)
+        meta = Component(item["description"], "Edit the copied source", "Game-specific", tuple(item["dependencies"]))
+        return meta, item["files"]
+
+    def summaries(self):
+        """Search one snapshot at a time without retaining every local source file."""
+        yield from SHIPPED.items()
+        for name in self.local_names():
+            try:
+                yield name, self._local(name)[0]
+            except (OSError, ValueError, TypeError, RecursionError):
+                # A broken local snapshot must not hide the rest of the library.
+                continue
+
     def get(self, name):
         key(name)
         if name not in self.loaded:
-            if name in SHIPPED:
-                self.loaded[name] = SHIPPED[name], packaged(name)
-            else:
-                if self.local is None:
-                    raise ValueError(f"Unknown component {name}.")
-                try:
-                    data = json.loads(source_files.read(self.local / f"{name}.json", LIMIT))
-                except FileNotFoundError:
-                    raise ValueError(f"Unknown component {name}. Search or write your own.") from None
-                if not isinstance(data, dict):
-                    raise ValueError(f"Invalid local component {name}.")
-                item = snapshot(**data)
-                meta = Component(
-                    item["description"], "Edit the copied source", "Game-specific", tuple(item["dependencies"])
-                )
-                self.loaded[name] = meta, item["files"]
+            self.loaded[name] = (SHIPPED[name], packaged(name)) if name in SHIPPED else self._local(name)
         return self.loaded[name]
 
     def resolve(self, requested):

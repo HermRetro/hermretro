@@ -17,53 +17,84 @@ SHIPPED = {
         "Button edges and held controls",
         "input_update() after vsync(), then input_pressed or input_held",
         "3 button bytes",
+        keywords="joypad dpad press release controller",
     ),
     "loop": Component(
         "Title, play, pause and retry states",
         "Call game_loop() from main or edit loop.c",
         "Owns the frame loop",
         ("input",),
+        keywords="main menu start reset",
     ),
     "body": Component(
         "Movement, physics and tile collision",
         "body_move(&body, solid)",
         "10 bytes/body, 1/16 px units, 8 px/frame max",
+        keywords="walls solid platformer movement",
     ),
     "sprites": Component(
         "Draw, flip and clip metasprites",
         "sprites_begin(first), sprites_draw(...), sprites_end()",
         "40 objects total, 10 per scanline",
+        keywords="oam render sprite",
     ),
     "hud": Component(
-        "Window text, numbers and score", "hud_init(rows), hud_text(x,y,text)", "VRAM bank 1 tiles 0–42, BG palette 7"
+        "Window text, numbers and score",
+        "hud_init(rows), hud_text(x,y,text)",
+        "VRAM bank 1 tiles 0–42, BG palette 7",
+        keywords="display digits status bar",
     ),
     "fade": Component(
         "Palette transitions",
         "fade_colors(...), fade_in(), fade_update() per frame",
         "16 frames, owns palettes during fade",
+        keywords="screen fade",
     ),
     "scroll": Component(
         "Tilemap camera scrolling",
         "scroll_map(...), scroll_to(x,y)",
         "Up to 255 × 255 tiles, map and attributes in one bank",
+        keywords="map background",
     ),
-    "levels": Component("Banked sample level data", "level_tile(level,x,y)", "Auto-banked ROM"),
-    "far": Component("Copy banked ROM data", "far_copy(dest,bank,src,length)", "Switches banks during copy"),
+    "levels": Component(
+        "Banked sample level data", "level_tile(level,x,y)", "Auto-banked ROM", keywords="maps tiles stage"
+    ),
+    "far": Component(
+        "Copy banked ROM data",
+        "far_copy(dest,bank,src,length)",
+        "Switches banks during copy",
+        keywords="banking data transfer",
+    ),
     "save": Component(
         "Battery save and load",
         "save_load(&data,sizeof data), save_store(&data,sizeof data)",
         "Needs saveKiB 8, 32 or 128",
+        keywords="persistence sram high score",
     ),
-    "sound": Component("Music and audio effects", "sound_init(), sound_update() per frame", "4 sound channels"),
-    "tune": Component("Example music and sound effects", "music_play(tune)", "Uses sound's channels", ("sound",)),
+    "sound": Component(
+        "Music and audio effects",
+        "sound_init(), sound_update() per frame",
+        "4 sound channels",
+        keywords="sfx audio playback",
+    ),
+    "tune": Component(
+        "Example music and sound effects",
+        "music_play(tune)",
+        "Uses sound's channels",
+        ("sound",),
+        keywords="melody song sfx",
+    ),
     "random": Component(
-        "Seeded random numbers", "random_tick() until input, random_seed(), random_below(n)", "Uses GBDK random state"
+        "Seeded random numbers",
+        "random_tick() until input, random_seed(), random_below(n)",
+        "Uses GBDK random state",
+        keywords="rng seed procedural",
     ),
     "motion": Component(
         "Steering, momentum, drag and gravity",
         "motion_steer(v,target,accel,drag), motion_gravity(v,pull,terminal)",
         "No stored state",
-        keywords="acceleration deceleration braking velocity speed independent movement physics",
+        keywords="acceleration deceleration braking velocity speed independent movement physics drift wind falling",
     ),
     "jump_window": Component(
         "Jump buffering and coyote time",
@@ -154,7 +185,7 @@ SHIPPED = {
         "Shot movement and lifetime",
         "projectile_step(&shot) moves on 1",
         "7 bytes/shot",
-        keywords="bullet missile velocity travel expiry",
+        keywords="bullet shooting firing missile velocity travel expiry",
     ),
     "patrol": Component(
         "Patrol between two bounds",
@@ -166,13 +197,13 @@ SHIPPED = {
         "Chase or flee a target",
         "pursuit_axis(pos,target,speed,gap) returns velocity",
         "No stored state",
-        keywords="enemy tracking follow evade seek steering",
+        keywords="enemy homing tracking follow evade seek steering",
     ),
     "spawn": Component(
         "Spawn delay and availability",
         "spawn_tick(&wait,interval,available) fires when due",
         "2 bytes/source",
-        keywords="spawner rate wave interval capacity",
+        keywords="spawner enemy hazards rate wave interval capacity",
     ),
     "pickup": Component(
         "Collectibles and respawn",
