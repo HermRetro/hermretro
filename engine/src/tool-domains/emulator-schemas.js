@@ -8,7 +8,7 @@ import {
   MAX_EMULATOR_FRAMES,
   MAX_EMULATOR_WATCH_STOPS,
 } from "../emulator/emulator-limits.js";
-const emulatorButton = z.enum(["a", "b", "up", "down", "left", "right", "start", "select"]);
+export const emulatorButton = z.enum(["a", "b", "up", "down", "left", "right", "start", "select"]);
 /** A step's frame count; the engine refuses 0 with a pointer to emulator_observe instead of a bare range error. */
 const frameCount = z.number().int().min(0).max(MAX_EMULATOR_FRAMES);
 export const emulatorColorCorrection = colorCorrectionOption.describe(
@@ -18,7 +18,7 @@ const emulatorButtonSet = z
   .array(emulatorButton)
   .max(8)
   .refine((buttons) => new Set(buttons).size === buttons.length, "Buttons must be unique.");
-const variableValue = z.number().int().min(-32768).max(32767);
+const variableValue = z.number().int().min(-32768).max(65535);
 const PLAYER_PIXELS = 2047;
 const STOP_COMPARISONS = {
   scene: [],
@@ -39,6 +39,11 @@ function validateStepStop(stop, context) {
       code: "custom",
       message:
         "An until condition is {scene}, {dialogue:'shown'}, {variable, and one of equals, notEquals, below, above, changes:true} or {player:'x'|'y', and below or above}.",
+    });
+  } else if (stop.variable && stop[compared[0]] > 32767 && !stop.variable.endsWith(":u16")) {
+    context.addIssue({
+      code: "custom",
+      message: "Comparisons above 32767 require a C uint16_t selector such as score:u16.",
     });
   } else if (stop.player !== undefined && !(stop[compared[0]] >= 0 && stop[compared[0]] <= PLAYER_PIXELS)) {
     context.addIssue({ code: "custom", message: `A player position is 0 to ${PLAYER_PIXELS} pixels.` });

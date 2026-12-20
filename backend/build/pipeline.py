@@ -96,7 +96,10 @@ def checks_state(root: Path, rom_sha256: str | None, shown=()) -> dict | None:
     plan = plan_checks.read_plan(Path(root))
     if plan is None:
         return None
-    state = playtest.read(Path(root))
+    return _results(plan, playtest.read(Path(root)), rom_sha256, shown)
+
+
+def _results(plan, state, rom_sha256, shown=()):
     cover = playtest.coverage(plan, state)
     results = playtest.current(plan, state, rom_sha256)
     shown = {plan_checks.check_key(identifier) for identifier in shown} | playtest.verified(plan, state, rom_sha256)
@@ -195,64 +198,74 @@ def override(value) -> tuple[str | None, str | None]:
     return None, f"{OVERRIDE} must be the user's request in 1 to {MAX_OVERRIDE} characters."
 
 
-# A build of a game whose plan has checks no recording is bound to: play so that the next rebuild can replay.
-BIND_AS_YOU_PLAY = (
-    "No recording is bound to the unbound checks yet. Play this ROM recorded (chromatic_emulator_run with "
-    "recording:{}) and note the sessionId, branchId and toActionIndex of the step where each check passes, then bind "
-    "each recording's checks in one call (chromatic_playtest, action bind, with bindings): after a rebuild "
-    "chromatic_playtest {} replays them all, in place of playing the route again by hand."
-)
+def _pending(root: Path, plan: plan_checks.Plan, sha: str | None) -> dict:
+    """One snapshot for build feedback, status and partial replays. Never change the delivery gate."""
+    saved = playtest.read(root)
+    checks = _results(plan, saved, sha)
+    pending = {}
+    for group in ("failed", "error", "stale", "unbound", "sampled"):
+        ids = [value for value in checks[group] if value not in checks["verified"]]
+        if ids:
+            pending[group] = ids
+    for identifier in checks["notRun"]:
+        key = plan_checks.check_key(identifier)
+        recording = saved["bindings"][key].get("recording")
+        if not isinstance(recording, str) or not recording or not (root / recording).is_dir():
+            group = "unrecorded"
+        else:
+            group = "staleResults" if key in saved["results"] else "notRun"
+        pending.setdefault(group, []).append(identifier)
+    return {"rom": sha, "passed": len(checks["passed"]), "verified": len(checks["verified"]), "review": pending}
+
+
+def _next_steps(review: dict) -> str:
+    steps = []
+    if review.get("failed") or review.get("error"):
+        steps.append("Inspect failed/error evidence, fix and rebuild. Use replayChecks:true for full replay.")
+    if review.get("staleResults") or review.get("notRun"):
+        steps.append("For pending results run chromatic_playtest {} on this ROM.")
+    if review.get("unbound") or review.get("stale") or review.get("unrecorded"):
+        steps.append(
+            "For unbound, changed or missing recordings, play with recording:{} and bind each recording's checks in one call."
+        )
+    if any(
+        plan_checks.check_key(i) == FINISH_KEY for k in ("unbound", "stale", "unrecorded") for i in review.get(k, [])
+    ):
+        steps.append("F1 needs a whole run stopped as passed.")
+    if review.get("sampled"):
+        steps.append("Sampled matches cover retained frames only.")
+    return " ".join(steps)
 
 
 def after_build(root: Path, arguments: dict, rom_sha256: str | None) -> dict | None:
-    """What a finished build left for the game's test plan, for ``chromatic_rom_build``'s result: the bound checks
-    whose last result was on an earlier ROM (``staleResults``), those never replayed (``notRun``) and the open checks
-    no recording is bound to (``unbound``, but the finishable run's), with what to do. Only for a build of the game (``project.game_build``)
-    that made the game's ROM as it is now (``rom_sha256``, the built ROM's hash); None otherwise, for a game without
-    a test plan, or when every open check is bound and its result stands on the new ROM (it did not change)."""
+    """Outstanding evidence only for the selected game's exact successful build."""
     root = Path(root)
     if not project.game_build(root, arguments if isinstance(arguments, dict) else {}):
         return None
-    _rom, sha256, why = finish_run.current_rom(root)
+    _, sha, why = finish_run.current_rom(root)
     plan = plan_checks.read_plan(root)
-    if why or plan is None or not rom_sha256 or sha256 != rom_sha256:
+    if why or plan is None or not rom_sha256 or sha != rom_sha256:
         return None
-    saved = playtest.read(root)
-    results = playtest.current(plan, saved, sha256)
-    covered = playtest.coverage(plan, saved)
-    # The finishable run is bound once, to the whole run that reached the ending: no build asks for it.
-    unbound = [
-        identifier for identifier in covered["unbound"] if plan_checks.check_key(identifier) != plan_checks.FINISH_CHECK
-    ]
-    stale, never = [], []
-    for identifier in covered["bound"]:
-        key = plan_checks.check_key(identifier)
-        if key not in results:
-            (stale if key in saved["results"] else never).append(identifier)
-    steps = []
-    if stale or never:
-        steps.append(
-            "Once this build holds what you meant to change, run chromatic_playtest {}: "
-            "chromatic_present_game and chromatic_build_report wait until its bound checks pass on this ROM."
-        )
-    if unbound:
-        steps.append(BIND_AS_YOU_PLAY)
-    if not steps:
+    review = _pending(root, plan, sha)["review"]
+    if not review:
         return None
-    return {"staleResults": stale, "notRun": never, "unbound": unbound, "nextStep": " ".join(steps)}
+    # Keep the existing unbound list for ordinary checks and identify the whole-run requirement separately.
+    answer = {"staleResults": [], "notRun": [], "unbound": [], **review, "nextStep": _next_steps(review)}
+    if any(plan_checks.check_key(i) == FINISH_KEY for i in answer["unbound"]):
+        answer["finishUnbound"] = True
+        answer["unbound"] = [i for i in answer["unbound"] if plan_checks.check_key(i) != FINISH_KEY]
+    return answer
 
 
-def check_summary(root: Path) -> dict | None:
-    """Compact outstanding work for the ROM on disk. A sampled replay is distinct from a full match."""
-    if not plan_checks.plan_path(root).is_file():
+def check_summary(root: Path, *, full: bool = False) -> dict | None:
+    """Full lists on request. Keep recovery notes small even for a long plan."""
+    plan = plan_checks.read_plan(root)
+    if plan is None:
         return None
-    _, sha, _ = finish_run.current_rom(root)
-    checks = checks_state(root, sha)
-    if not checks:
-        return None
-    pending = {}
-    for group in ("failed", "error", "stale", "notRun", "unbound", "sampled"):
-        ids = [key for key in checks[group] if key not in checks["verified"]]
-        if ids:
-            pending[group] = {"count": len(ids), "ids": ids[:8]}
-    return {"rom": sha, "passed": len(checks["passed"]), "verified": len(checks["verified"]), "review": pending}
+    _, sha, why = finish_run.current_rom(root)
+    summary = _pending(root, plan, sha)
+    if full:
+        summary["nextStep"] = why or _next_steps(summary["review"])
+    else:
+        summary["review"] = {k: {"count": len(ids), "ids": ids[:8]} for k, ids in summary["review"].items()}
+    return summary

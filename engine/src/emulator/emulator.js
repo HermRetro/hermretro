@@ -105,6 +105,7 @@ export class EmulatorService {
   async replay(romPath, options = {}, signal) {
     if (signal?.aborted) throw new EmulatorError("The emulator replay request was cancelled before execution");
     checkReplayOptions(options);
+    if (options.audioFrames !== undefined) validateInteger(options.audioFrames, "audioFrames", 1, 120);
     const validatedRom = this.#paths.rom(romPath);
     if (options.toActionIndex !== undefined)
       validateInteger(options.toActionIndex, "toActionIndex", 0, Number.MAX_SAFE_INTEGER);
@@ -128,6 +129,7 @@ export class EmulatorService {
         ...source,
         ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
         ...(options.toActionIndex === undefined ? {} : { toActionIndex: options.toActionIndex }),
+        ...(options.audioFrames === undefined ? {} : { audioFrames: options.audioFrames }),
         ...(options.onDivergence === undefined ? {} : { onDivergence: options.onDivergence }),
         ...(recording === undefined ? {} : { recording }),
         ...(options.symbols === undefined ? {} : { symbols: options.symbols }),
@@ -398,6 +400,9 @@ export class EmulatorService {
   async inspect(options, { keepSession = false } = {}) {
     checkInspection(options);
     return this.#request(WORKER_METHODS.inspect, { ...options }, this.#requestTimeoutMs, { keepSession });
+  }
+  async inputTest(options) {
+    return this.#request(WORKER_METHODS.inputTest, options, this.#requestTimeoutMs, { keepSession: true });
   }
   async audio() {
     return this.#request(WORKER_METHODS.audio, {});

@@ -229,7 +229,7 @@ def _keep(batch: str, folder: str) -> dict:
             title,
             record.get("lastBuild"),
             _origin(batch, folder),
-            engine=kinds.made_in(batches.record(batch)),
+            engine=kinds.made_in(batches.record(batch), folder),
         )["id"]
     except (KeepError, install.SwapError) as error:
         raise store.StoreError(error.code, str(error)) from error

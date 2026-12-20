@@ -6,6 +6,7 @@ export const WORKER_METHODS = Object.freeze({
   control: "control",
   playStep: "play_step",
   observe: "observe",
+  inputTest: "input_test",
   inspect: "inspect",
   audio: "audio",
   checkpointSave: "checkpoint_save",

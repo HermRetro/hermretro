@@ -138,21 +138,24 @@ class Binding(PlaytestCase):
         binding, _ = self.bind(expect={"scene": "Cellar", "frames": "match"})
         self.assertEqual(binding["expect"]["frames"], "match")
 
-    def test_a_c_games_check_binds_its_frames_alone(self):
+    def test_c_frames_and_typed_variables_can_be_bound(self):
         (self.root / "gbdk.json").write_text("{}")
         self.recording()
         for expect in (
-            {"variables": {"steps": 30}},
-            {"scene": "Cellar", "frames": "match"},
-            {"variables": {}, "hp": 3},
+            {"scene": "Cellar"},
+            {"variables": {"hp": 256}},
+            {"variables": {"hp": 2, "hp:i8": 2}},
+            {"variables": {"hp:i8": -129}},
+            {"variables": {"hp:float": 1}},
         ):
             items = [{"check": "T1"}, {"check": "T2", "expect": expect}]
             bindings, problems = playtest.bind_many(self.root, FakeEngine(), "artifacts/playtests/session-1", items)
             self.assertEqual(bindings, [])
-            self.assertEqual(problems, [f"T2: {playtest.C_EXPECT}"])
-        self.assertIn('expect {"frames":"match"}', playtest.C_EXPECT)
-        self.assertIn('chromatic_emulator_inspect {"view":"memory","symbol"', playtest.C_EXPECT)
+            self.assertTrue(problems)
         self.assertEqual(playtest.read(self.root)["bindings"], {})
+        variables = {"speed:i8": -1, "score:u16": 65000, "hp": 3}
+        binding, problems = self.bind("T1", expect={"variables": variables})
+        self.assertEqual((problems, binding["expect"]), ([], {"variables": variables, "frames": "ignore"}))
         binding, problems = self.bind("T2", expect={"frames": "match"})
         self.assertEqual((problems, binding["expect"]), ([], {"frames": "match"}))
 

@@ -91,6 +91,42 @@ class Report(unittest.TestCase):
         with mock.patch.object(results, "_unsettled", return_value={(self.id, self.first)}):
             self.assertIsNone(self.run_of(self.first)["chat"])
 
+    def test_metrics_export_only_numbers_and_the_engine_even_with_more_calls_than_steps(self):
+        self.end(self.first)
+        event = {
+            "tool": "read_file",
+            "id": "private id",
+            "at": 125,
+            "seconds": 0.123,
+            "facts": {"area": "other", "tokens": 215, "operation": "b" * 24, "read": "a" * 24},
+        }
+        batches.append_event(self.id, self.first, event)
+        batches.append_event(
+            self.id, self.first, {**event, "tool": "image_generate", "facts": {"area": "artwork", "tokens": 51}}
+        )
+        with mock.patch.object(report, "MAX_STEPS", 1):
+            timeline = report.timeline(self.id, self.first)
+            data = json.loads(Path(report.export(self.id)["path"]).read_text())
+        self.assertEqual(data["engine"], "gbstudio")
+        self.assertEqual(timeline["more"], 1)
+        measured = data["runs"][0]["metrics"]
+        self.assertEqual(measured, timeline["metrics"])
+        self.assertEqual(measured["response_tokens"], {"read_file": [215], "image_generate": [51]})
+        self.assertNotIn("private id", json.dumps(data))
+        self.assertNotIn("b" * 24, json.dumps(data))
+
+    def test_oversize_facts_fall_back_and_a_short_read_is_partial(self):
+        self.end(self.first)
+        event = {"tool": "write_file", "at": 104, "seconds": 0.3}
+        batches.append_event(self.id, self.first, {**event, "facts": {"area": "implementation", "tokens": 20}})
+        batches.append_event(self.id, self.first, {**event, "facts": {"area": "x" * 3000}})
+        self.assertEqual(batches.events(self.id, self.first)[1], event)
+        with mock.patch.object(store, "MAX_FILE_BYTES", 120):
+            events, partial = batches.event_log(self.id, self.first)
+        self.assertTrue(partial)
+        self.assertEqual(len(events), 1)
+        self.assertTrue(report.timeline(self.id, self.first)["metrics"]["partial"])
+
     def test_calls_of_one_tool_in_a_row_are_one_step(self):
         self.end(self.first)
         self.events(

@@ -584,6 +584,12 @@ by code. The CLI estimates final ROM coverage from replay logs. It needs at leas
 last good build's SHA-256, and passing or sampled results for all known open checks. F1, when present, must pass.
 Rebinding invalidates the previous result. Count gaps named by builds, even if the ROM hash is unchanged.
 Only the studio can inspect the plan and manual evidence.
+The activity report uses the same milestone, recovery, component, repeat and response size rules as
+Desktop (see `backend/benchmark/README.md`). Times come from the first stored copy of each receipt.
+Execution durations come from the session's tool completions in `agent.log*` only where the counts
+match. Missing durations stay unknown. Compaction copies count once. Ambiguous legacy receipts are
+omitted and the report marked partial when some exchanges can still be measured.
+
 Then where it went (`tools/dev/bench/usage.py`), an
 estimate: from each model call's usage in the profile's `logs/agent.log*` (`API call #n: ... in= out= cache= write=`),
 the sources that cost most, each with the calls made to it, the tokens it put into the context and its share of the

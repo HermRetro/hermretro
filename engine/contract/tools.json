@@ -1433,6 +1433,38 @@
       }
     },
     {
+      "name": "c_check",
+      "title": "Check C sources",
+      "description": "Check the selected C game without replacing the ROM. Omit files to link and measure each ROM bank in bytes (negative remaining means overflow). Pass files to compile only, even before main exists.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "files": {
+            "description": "Exact src/ paths, e.g. ['src/player.c'].",
+            "minItems": 1,
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "rom_build",
       "title": "Build an actual Game Boy ROM",
       "description": "Compile a GB Studio or GBDK project into a ROM. For a selected project including gbdk.json omit sourcePath. Use sourcePath only for a single C file. GBDK builds all .c and .s under src/ with assets/ includes and writes symbols beside the ROM. Bank, RAM or stack overlap fails without replacing outputs. Check diagnostics and warnings. GB Studio builds capture source debug artifacts. Pass outputPath to rom_inspect or emulator_run.",
@@ -1812,12 +1844,41 @@
             "type": "object",
             "properties": {
               "frames": {
-                "description": "match (default): a frame that differs from the recording fails; ignore: only the scene and variables decide (replay with onDivergence:'continue').",
+                "description": "match (default): a frame that differs from the recording fails; ignore: only state and audio decide (replay with onDivergence:'continue').",
                 "type": "string",
                 "enum": [
                   "match",
                   "ignore"
                 ]
+              },
+              "audio": {
+                "description": "Require changing mixed PCM in minFrames (default 1) of the last frames, optionally while channel is active. Does not judge quality.",
+                "type": "object",
+                "properties": {
+                  "frames": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  },
+                  "minFrames": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "pulse1",
+                      "pulse2",
+                      "wave",
+                      "noise"
+                    ]
+                  }
+                },
+                "required": [
+                  "frames"
+                ],
+                "additionalProperties": false
               },
               "scene": {
                 "description": "The scene's name or symbol where the replay ends, read in source debug mode.",
@@ -2041,22 +2102,22 @@
                     "equals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "notEquals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "below": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "above": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "changes": {
                       "type": "boolean",
@@ -2176,22 +2237,22 @@
                 "equals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "notEquals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "below": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "above": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "changes": {
                   "type": "boolean",
@@ -2308,6 +2369,69 @@
             ]
           }
         },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "emulator_input_test",
+      "title": "Test tap response",
+      "description": "Test tap response on a copy of the running C game. Start neutral. Try consecutive frame offsets. Watch a fixed WRAM global (u8, or e.g. x:i16) for a difference from no input, or set expected. Defaults to 16 offsets, hold 1 frame, respond within 6. No live advance.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "button": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b",
+              "up",
+              "down",
+              "left",
+              "right",
+              "start",
+              "select"
+            ]
+          },
+          "variable": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "expected": {
+            "type": "integer",
+            "minimum": -32768,
+            "maximum": 65535
+          },
+          "offsets": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "hold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "within": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "button",
+          "variable"
+        ],
         "additionalProperties": false
       },
       "annotations": {

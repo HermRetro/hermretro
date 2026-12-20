@@ -8,7 +8,7 @@ import { cOutputDiagnostics } from "../../../engine/src/build/c-diagnostics.js";
 import { C_OUTPUT_BUDGET_BYTES } from "../../../engine/src/build/c-commands.js";
 import { mapAreas, mapDiagnostics, memoryDiagnostics } from "../../../engine/src/build/c-memory.js";
 import { placedVariables } from "../../../engine/src/build/c-placed.js";
-import { assertNoStaging, builtFiles, cGame, outsideFile } from "../c-game-fixture.mjs";
+import { assertNoStaging, builtFiles, cGame, engineServer, outsideFile } from "../c-game-fixture.mjs";
 
 const area = (name, address, size) =>
   `${name.padEnd(36)}${address.toString(16).toUpperCase().padStart(8, "0")}    ${size.toString(16).toUpperCase().padStart(8, "0")} =  ${String(size).padStart(14)}. bytes (REL,CON)`;
@@ -378,4 +378,18 @@ test("warnings are bounded as errors are, and never crowd out an error or what s
   );
   const stopped = await rebuilt(t, `${warnings(40)}\nSPAM 9000000\n`);
   assert.equal(stopped.result.diagnostics[0].code, "BUILD_OUTPUT_LIMIT");
+});
+
+test("early compile accepts only selected staged sources and skips linking", async (t) => {
+  const game = await cGame(t, { "src/lib.c": "void helper(void) {}" });
+  const call = await engineServer(t, game.root, game.toolchainRoot);
+  for (const files of [[], ["src/lib.c", "src/lib.c"], ["src/../src/lib.c"], ["src/gone.c"], ["gbdk.json"]]) {
+    assert.equal((await call("c_check", { files })).isError, true);
+  }
+  assert.deepEqual(await game.calls(), []);
+  const checked = await call("c_check", { files: ["src/lib.c"] });
+  assert.deepEqual(checked.structuredContent, { success: true, checked: "compile" });
+  assert.equal((await game.calls()).length, 1);
+  assert.equal(existsSync(path.join(game.root, "build/game.gbc")), false);
+  await assertNoStaging(game.root);
 });

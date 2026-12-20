@@ -162,9 +162,71 @@ test("a C game asking for source debugging is told it does not apply, and what d
   const told = async (tool, input, code) => says((await studio.attempt(tool, input)).structuredContent, code);
   await told("emulator_run", { romPath: build.rom.path, debugMode: "source" }, "SOURCE_DEBUG_UNAVAILABLE");
   await studio.call("emulator_run", { romPath: build.rom.path });
-  await told("emulator_step", { buttons: [], frames: 2, until: [{ variable: "x", changes: true }] }, "SOURCE_DEBUG_DISABLED");
-  await told("emulator_step", { buttons: [], frames: 2, watch: { scene: true } }, "SOURCE_DEBUG_DISABLED");
+  const missing = await studio.attempt("emulator_step", { buttons: [], frames: 2, until: [{ variable: "missing_global", changes: true }] });
+  assert.equal(missing.structuredContent.code,"SYMBOL_NOT_FOUND");
+  const scene = await studio.attempt("emulator_step",{buttons:[],frames:2,watch:{scene:true}});
+  assert.equal(scene.structuredContent.code,"INVALID_INPUT");
   await told("emulator_debug", {}, "SOURCE_DEBUG_DISABLED");
   says((await studio.call("emulator_step", { buttons: [], frames: 2, debug: {} })).debug, "SOURCE_DEBUG_DISABLED");
   await studio.call("emulator_close");
+});
+
+test("C waits, change logs, final reads and missed route conditions agree on the paused frame", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t, "Wait");
+  await studio.write("src/main.c", cMain(["volatile uint16_t points;"], "points = 50000;", "if (joypad() & J_RIGHT) points++;"));
+  await shown(studio);
+  const variable = "points:u16";
+  const read = { variableNames: [variable] };
+  const step = await studio.call("emulator_step", {
+    buttons: ["right"], frames: 60, until: [{variable, equals: 50003}], watch: read, debug: read, includeImages: false,
+  });
+  assert.equal(step.stopped.frame, step.frame);
+  assert.equal(step.events.at(-1).value, 50003);
+  assert.equal(step.debug.variables[0].value, 50003);
+  const inputs = [{ buttons: [], frames: 4 }];
+  const missed = await studio.call("emulator_step", {
+    route: [{inputs,until:{variable,equals:50012}},{inputs}], includeImages: false,
+  });
+  assert.equal(missed.route.status, "stopped");
+  assert.equal(missed.route.steps.length, 1);
+  assert.equal(missed.route.steps[0].observed.variables[0].value, 50003);
+  await studio.call("emulator_close");
+});
+
+test("tap trials detect ignored, intermittent and spontaneous changes without moving the live game", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t);
+  await studio.write("src/main.c", cMain(
+    ["volatile int16_t hit;", "volatile uint8_t count;"],
+    "hit = 0; count = 0;",
+    "++count; if ((count & 1) && (joypad() & J_A)) hit = -300;",
+  ));
+  const build = await studio.call("rom_build");
+  await studio.call("emulator_run", { romPath: build.rom.path, recording: {} });
+  const step = (buttons) => studio.call("emulator_step", { buttons, frames: 4, includeImages: false });
+  await step([]);
+  const tap = { button: "a", variable: "hit:i16", expected: -300, offsets: 8 };
+  const probe = (extra) => studio.call("emulator_input_test", { ...tap, ...extra });
+  const status = () => studio.call("emulator_status");
+  const before = await status();
+  const recording = () => studio.call("emulator_recording", { action: "status" });
+  const original = await recording();
+  const single = await probe();
+  assert.equal(single.responded, 4);
+  assert.equal(single.passed, false);
+  assert.equal(single.missedOffsets.length, 4);
+  assert.equal((await probe({ hold: 2 })).passed, true);
+  assert.equal((await probe({ button: "b" })).responded, 0);
+  assert.equal((await probe({ variable: "count", expected: undefined })).responded, 0);
+  assert.equal((await probe({ expected: 0 })).inconclusiveOffsets.length, 8);
+  const after = await status();
+  assert.equal(after.frame, before.frame);
+  assert.deepEqual(after.activeButtons, []);
+  assert.deepEqual(await recording(), original);
+  assert.equal((await studio.call("emulator_inspect", { view: "memory", symbol: "hit", length: 2 })).value, 0);
+  const refused = async (extra) => assert.equal((await studio.attempt("emulator_input_test", { ...tap, ...extra })).isError, true);
+  await refused({ variable: "hit" });
+  await refused({ offsets: 65 });
+  await refused({ within: 1, hold: 2 });
+  await step(["a"]);
+  await refused({});
 });

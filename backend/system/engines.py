@@ -141,8 +141,19 @@ STUDIO = frozenset(
         "world_dependencies",
     ]
 )
-C_TOOLS = frozenset({"graphics_to_c"})
-TOOLS = {MODRETRO: COMMON | STUDIO, HERMRETRO: COMMON | C_TOOLS, SCRATCH: COMMON | C_TOOLS}
+C_TOOLS = frozenset({"graphics_to_c", "c_check", "emulator_input_test"})
+COMPONENTS = frozenset(
+    [
+        "component_search",
+        "component_inspect",
+        "component_add",
+        "component_list",
+        "component_validate",
+        "component_remove",
+        "component_save",
+    ]
+)
+TOOLS = {MODRETRO: COMMON | STUDIO, HERMRETRO: COMMON | C_TOOLS | COMPONENTS, SCRATCH: COMMON | C_TOOLS}
 UNBOUND = frozenset({"session_status", "toolchain_prepare", "toolchain_doctor", "studio_device_cli"})
 REFUSAL = "This operation is unavailable for the selected engine. Use this game's tools and project only."
 
@@ -154,11 +165,20 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
         return (args.get("template") == "c") == (engine != MODRETRO)
     if tool == "rom_build" and "sourcePath" in args:
         return False
-    # Shared playtests and replays already diagnose unsupported C assertions and never read a scene.
     if engine != MODRETRO and tool == "emulator_step":
-        return not ({"until", "watch", "debug"} & args.keys()) and all(
-            not ({"until", "expect"} & step.keys()) for step in args.get("route", []) if isinstance(step, dict)
-        )
+        debug, watch = args.get("debug", {}), args.get("watch", {})
+        if (
+            not isinstance(debug, dict)
+            or not isinstance(watch, dict)
+            or (debug.keys() | watch.keys()) - {"variableNames"}
+        ):
+            return False
+        for step in args.get("route", []):
+            if not isinstance(step, dict) or "scene" in step.get("expect", {}):
+                return False
+            if "until" in step and "variable" not in step["until"]:
+                return False
+        return all(isinstance(item, dict) and "variable" in item for item in args.get("until", []))
     return True
 
 

@@ -7,6 +7,7 @@ import { Board } from './board.js'
 import { batchDate, batchTitle, duration, soFar, totals, usd, verdicts } from '#pages/benchmark/numbers.js'
 import { useDeleteBatches } from './all-batches.js'
 import { RunCart } from '#pages/benchmark/run-cart.js'
+import { TrialTables } from './trial-tables.js'
 import { ToolTable } from './tool-table.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 
@@ -78,7 +79,8 @@ export function BatchView({ ctx, target, store, batch, labels, catalog, marks, a
     const answer = await change.ask(RPC_BENCHMARK_RUN_START, {
       request: again.requestFor(JSON.stringify({ again: batch.id })),
       prompt: { name: batch.prompt?.name ?? null, text: batch.prompt?.text ?? '' },
-      models: runs.map(({ provider, model }) => ({ provider, model })),
+      ...(batch.trial ? { trial: true } : {}),
+      models: batch.trial ? batch.models : runs.map(({ provider, model }) => ({ provider, model })),
       effort: batch.effort,
       turns: batch.turns
     })
@@ -114,7 +116,7 @@ export function BatchView({ ctx, target, store, batch, labels, catalog, marks, a
                   running ? jsx(Button, { disabled: busy, onClick: stop, size: 'sm', variant: 'outline', children: 'Stop' }) : null,
                   running ? null : jsx(Button, { disabled: busy, onClick: exportBatch, size: 'sm', variant: 'outline', children: 'Export' }),
                   running ? null : jsx(Button, { disabled: busy, onClick: () => deletion.ask([batch.id], batchTitle(batch)), size: 'sm', variant: 'outline', children: 'Delete' }),
-                  running ? null : jsx(Button, { disabled: busy || again.off, onClick: runAgain, size: 'sm', variant: 'default', children: 'Run again' })
+                  running ? null : jsx(Button, { disabled: busy || again.off, onClick: runAgain, size: 'sm', variant: 'default', children: batch.trial ? `Run again · ${runs.length} chats` : 'Run again' })
                 ]
               })
             ]
@@ -123,7 +125,7 @@ export function BatchView({ ctx, target, store, batch, labels, catalog, marks, a
         ]
       }),
       problem ? jsx('p', { className: 'cs-bm-note', role: 'alert', children: problem }) : null,
-      running ? null : jsx(Verdicts, { batch, labels, onRun, store, target }),
+      running ? null : batch.trial ? jsx(TrialTables, { batches: [batch] }) : jsx(Verdicts, { batch, labels, onRun, store, target }),
       jsx(Board, { batch, catalog, labels, marks, onPlay, onRun, onSort: sort => onArrange({ sort }), refresh, reread, running, runs: counted, sort: arranged.sort, store, target }),
       running ? null : jsx(ToolTable, { labels, onOpen: open => onArrange({ open }), open: arranged.open, runs }),
       deletion.dialog

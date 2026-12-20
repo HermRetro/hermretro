@@ -321,6 +321,60 @@ class Tool(PlaytestCase):
 
         return mock.patch.object(hermes_host, "engine_call", engine_call)
 
+    def test_status_and_partial_runs_track_the_whole_plan_without_replaying_twice(self):
+        folder = self.recording()
+        self.bind("T1")
+        self.bind("T2")
+        engine = FakeEngine(emulator_replay=[replayed(), replayed()])
+        with self.engine(engine), mock.patch.object(playtesting, "saved", self.save):
+            short = self.tool(checks=["T1"])
+            status = self.tool(action="status")
+            self.assertEqual(short["review"], status["review"])
+            self.assertEqual(status["review"], {"notRun": ["T2"], "unbound": ["F1"]})
+            self.assertEqual(len(engine.calls), 1)
+            full = self.tool(checks=["T1"], detail=True)
+        self.assertIn("evidence", full["checks"][0])
+        self.assertNotIn("evidence", short["checks"][0])
+        self.assertEqual(short["checks"][0]["judgedBy"], ["frames"])
+        self.assertEqual(self.tool(detail=1)["code"], "INVALID_ARGUMENTS")
+        self.assertEqual(self.kept(), {"T1": "passed"})
+        (self.root / "build/game.gbc").write_bytes(ROM + b"new")
+        changed = self.tool(action="status")["review"]
+        self.assertEqual(changed["staleResults"], ["T1"])
+        self.assertEqual(changed["notRun"], ["T2"])
+        self.plan("T1 | another goal | not run", "T2 | the lamp lights | not run")
+        folder.rename(folder.with_name("elsewhere"))
+        self.assertEqual(self.tool(action="status")["review"], {"stale": ["T1"], "unrecorded": ["T2"]})
+
+    def test_audio_binding_is_atomic_and_preserves_the_signal_counts(self):
+        self.recording()
+        for invalid in (
+            None,
+            {},
+            {"frames": True},
+            {"frames": 121},
+            {"frames": 1, "minFrames": 2},
+            {"frames": 2, "channel": "music"},
+            {"frames": 1, "extra": 2},
+        ):
+            result = self.tool(
+                action="bind",
+                recording=SESSION,
+                bindings=[{"check": "T1"}, {"check": "T2", "expect": {"audio": invalid}}],
+            )
+            self.assertEqual(result["code"], "INVALID_BINDING", invalid)
+            self.assertFalse(playtest.read(self.root)["bindings"])
+        audio = {"frames": 12, "channel": "noise"}
+        bound = self.tool(action="bind", recording=SESSION, check="T1", expect={"audio": audio})
+        self.assertEqual(bound["binding"]["expect"], {"audio": audio, "frames": "ignore"})
+        seen = {"audio": {"frames": 12, "signalFrames": 6, "activeDuringSignal": {"noise": 5}}}
+        engine = FakeEngine(emulator_replay=[replayed(observed=seen)])
+        with self.engine(engine), mock.patch.object(playtesting, "saved", self.save):
+            result = self.tool()
+        self.assertEqual(engine.calls[0][1]["onDivergence"], "continue")
+        self.assertEqual(result["checks"][0]["observed"], seen)
+        self.assertEqual(result["checks"][0]["judgedBy"], ["audio"])
+
     def test_the_tool_binds_runs_and_unbinds(self):
         self.recording()
         bound = self.tool(action="bind", check="T1", recording=SESSION)

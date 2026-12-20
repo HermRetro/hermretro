@@ -201,14 +201,20 @@ not fix or a turn that built nothing. The game is shown with
 and the Build card shows both. In a report with other problems the gate's error and next step are one more problem
 (`INVALID_REPORT`).
 
-After a successful `chromatic_rom_build`, its result carries
-`testPlan: { staleResults[], notRun[], unbound[], nextStep }` (`build.pipeline.after_build`, added by the engine tool handler
-after `buildRef`) when bound checks have no result on the new ROM (those whose last result was on an earlier ROM, and
-those never replayed) or open checks other than F1 are bound to no recording (`unbound`: its `nextStep` then also says to
-play recorded and bind the checks each recording passed in one call). Only a build of the game (`project.game_build`: not a C
-`sourcePath` inside a GB Studio project) whose ROM (`rom.sha256`) is the game's ROM now says so. A build that
-leaves all three lists empty, or a game without a plan, has none.
+A successful `chromatic_rom_build` of the current game and matching ROM adds `testPlan` after `buildRef` when
+work remains. `build.pipeline.after_build` separates earlier ROM results (`staleResults`), never played (`notRun`),
+`unbound` (F1 reported separately as `finishUnbound`), changed requirements (`stale`), missing recordings
+(`unrecorded`), `failed`, `error` and `sampled`. `nextStep` suggests the relevant actions. Current independent
+verifications count under the same rules as delivery.
 
 With `replayChecks:true`, a completed replay replaces this pre-replay summary with `playtest`.
 Read `playtest.unbound`, `playtest.stale` and `playtest.unrecorded` even when no check ran.
 If replay cannot run, the build keeps its original `testPlan` when present and adds the refusal in `playtest`.
+
+## C compile checks and bank budgets
+
+Both C workflows expose `chromatic_c_check`. With `files` it compiles 1–64 distinct staged source paths.
+Without them it links the staged game, checks the cartridge and reports `budget.banks` in bytes for each mapped
+ROM bank. The result has `success`, `checked` (compile or link) and up to four diagnostics. It creates no build
+receipt, ROM, log or symbol update. Normal C builds include `budget.fixedRemaining` and, if present,
+`budget.tightestSwitchable`. Remaining counts bytes after the highest linked address, negative on overflow.

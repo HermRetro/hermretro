@@ -25,17 +25,18 @@ next update, so a variable may already hold what that update gave it, or half of
 the game copy what matters, when the update completes, into the one of two copies it last left alone, then set a
 one-byte variable naming that copy, and read the copy it names without stepping in between.
 
-`chromatic_emulator_debug`, `debugMode: "source"` and a step's `until`, `watch` or `debug` work only on GB Studio
-games: on a game written in C their refusal says so, and rebuilding does not change that. A step's `until` and
-`watch` are refused before anything runs, its `debug` after the step's inputs have run, so the game has moved on.
-Read variables with `symbol` between steps instead.
+Use [variable waits and assertions](../../rom-debugging/references/c-checks.md)
+to play several steps in one call.
 
 When the game has a test plan, record the runs that prove its checks (`"recording": {}` on
 `chromatic_emulator_run`), bind each check to its recording and run `chromatic_playtest {}` after each rebuild
 ([the test plan, replayed](../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed)); without
-a plan it answers `NOT_RUN`. Bind a C game's checks without `expect`, so the replay must match the recording's
-frames: a `scene` or `variables` there is refused, since a replay reads them only in a GB Studio game. Check a
-variable by hand with `chromatic_emulator_inspect` and `symbol`.
+a plan it answers `NOT_RUN`. Omit expect for visual matches. Use `"expect":{"variables":{"lit":1}}`
+for gameplay state at the recorded action. For sound, bind an action ending just after the cue with
+`"expect":{"audio":{"frames":12,"channel":"noise"}}`. This tests the mixed signal while noise is active.
+Use separate checks for separate cues. Leave sound quality to a listener.
+Check outstanding work with `chromatic_playtest {"action":"status"}` and replay the final build with
+`chromatic_rom_build {"replayChecks":true}`. A successful build and passing checks are separate results.
 
 ## What to play
 
@@ -63,3 +64,15 @@ After fixing a fault, rebuild and play the same inputs again on the new ROM.
 | It slows down or flickers | too much work a frame: whole-map writes while playing, loops over every tile, many sprites on one line |
 | Garbage after a while | an array written past its end (a sprite or effect list), a counter that wraps its type |
 | The save is lost or wrong | `saveKiB` is 0; `ENABLE_RAM` before reading; the save's version, size or check sum; what `save_load` answered, read by name |
+
+## `chromatic_emulator_input_test`
+
+- **Example:** `chromatic_emulator_input_test {"button":"a","variable":"jumping","expected":1,"offsets":32}`
+
+Step one neutral frame in a busy scene. Use your own fixed WRAM global. Each offset starts from the same snapshot after that many idle frames.
+The copy holds the button for one frame and checks up to six frames from the press. Set `hold` or `within`
+to change those lengths. Compare misses against a two-frame hold. The live game and recording stay put.
+
+An expected value already seen without input makes that offset inconclusive. Omit expected to detect any
+difference from neutral, e.g. for `x:i16`. Choose the effect you care about. A changed button flag alone
+cannot prove a jump happened. This diagnostic does not bind a recording.

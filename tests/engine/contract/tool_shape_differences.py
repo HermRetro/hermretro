@@ -40,6 +40,7 @@ OWN = {
     "scene_apply.operations[].type": "scene_apply's operation kinds",
     "world_dependencies.node.type": "the kinds of node in the project graph",
     "engine_field_update.updates[].value": "an engine field's value, text or a number; elsewhere a collision byte",
+    "emulator_replay.expect.audio.frames": "the trailing PCM sample window is capped at 120 frames, independent of step duration",
     "emulator_clip.maxFrames": "a clip's length, at most 600 frames; elsewhere a recording's cap",
     "graphics_reduce.width": "a picture's width in pixels, a screen's at least; elsewhere tiles",
     "graphics_reduce.height": "a picture's height in pixels, a screen's at least; elsewhere tiles",
