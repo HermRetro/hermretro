@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { playStep } from "../../../engine/src/tool-domains/emulator-route.js";
+import { playStep, stepReport } from "../../../engine/src/tool-domains/emulator-route.js";
 import { emulatorSchemas } from "../../../engine/src/tool-domains/emulator-schemas.js";
 
 const leg = (buttons = [], frames = 6) => ({ inputs: [{ buttons, frames }] });
@@ -74,6 +74,20 @@ test("route captures each endpoint and stops on a wrong final value", async () =
   assert.equal(observation.advancedFrames, 12);
   assert.equal(observation.recordingSpan.fromActionIndex, 0);
   assert.equal(observation.recordingSpan.toActionIndex, 2);
+});
+test("compact routes retain recording endpoints and leave full details available", async () => {
+  const route = [{ ...leg(), until: { scene: "Results" } }, leg(["a"])];
+  const { watchResult } = await playStep(player(), { route });
+  const compact = stepReport(watchResult, "compact");
+  assert.deepEqual(compact.route.steps, [
+    { frame: 6, toActionIndex: 1 },
+    { frame: 12, toActionIndex: 2 },
+  ]);
+  assert.ok(JSON.stringify(compact).length < JSON.stringify(watchResult).length * 0.6);
+  assert.equal(stepReport(watchResult, "full"), watchResult);
+  assert.equal(watchResult.route.steps[0].stopped.frame, 6);
+  const miss = await playStep(player(), { route: [{ ...leg(), until: { scene: "Jump 1" } }] });
+  assert.equal(stepReport(miss.watchResult, "compact"), miss.watchResult);
 });
 test("all budgets and selectors are checked before input", async () => {
   const emulator = player();

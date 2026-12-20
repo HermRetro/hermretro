@@ -184,6 +184,13 @@ test("C waits, change logs, final reads and missed route conditions agree on the
   assert.equal(step.events.at(-1).value, 50003);
   assert.equal(step.debug.variables[0].value, 50003);
   const inputs = [{ buttons: [], frames: 4 }];
+  const route = [{ inputs, expect: { variables: { [variable]: 50003 } } }, { inputs }];
+  const compact = await studio.call("emulator_step", { route, includeImages: false });
+  assert.deepEqual(compact.route.steps, compact.samples.map(({ frame }) => ({ frame })));
+  assert.equal(compact.route.status, "completed");
+  const full = await studio.call("emulator_step", { route, detail: "full", includeImages: false });
+  assert.equal(full.route.steps[0].observed.variables[0].value, 50003);
+  assert.equal(full.route.steps[1].startFrame, full.route.steps[0].frame);
   const missed = await studio.call("emulator_step", {
     route: [{inputs,until:{variable,equals:50012}},{inputs}], includeImages: false,
   });

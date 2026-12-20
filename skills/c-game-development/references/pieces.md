@@ -16,6 +16,9 @@ which every run starts from. Its play state only counts presses of A for ten sec
 
 `input.c`, `input.h`: `input_update()` once a frame after `vsync()`, then `input_held`, `input_pressed` and
 `input_released`; `input_clear()` on changing screens.
+For slow frames, opt into `input_buffer(1)` before play. It uses one VBlank handler.
+Call `input_update()` as usual. Both edges can arrive together and repeated taps of one button coalesce.
+`input_buffer(0)` returns to direct polling. Switching modes clears queued edges.
 
 ## Movement and collision
 
@@ -49,7 +52,9 @@ leave bank 0's 256 tiles to the game.
 
 `fade.c`, `fade.h`: `fade_colors()` takes the game's palettes at full brightness, `fade_set(0)` makes them black,
 `fade_in()` and `fade_out()` start a fade of 16 frames, `fade_update()` moves it on once a frame and says whether it
-is still fading. Change palettes through it while it is in use.
+is still fading. For sky or damage effects, queue four colours with `fade_palette(slot, colors)`.
+Slots 0–7 are background and 8–15 sprites. Only configured, changed palettes upload on the next
+`fade_update()` after `vsync()`. Keep the full fade for scene transitions.
 
 ## A map larger than the screen
 

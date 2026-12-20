@@ -5,6 +5,10 @@ a folder under `build/`, compiles each `.c` and `.s` under the copy's `src/` wit
 `#include "body.h"` finds `src/body.h`), links them once, checks the ROM as a cartridge, and only then replaces
 `build/game.gbc` and `build/game.gbc.debug/`. A failed build replaces nothing: the last good ROM stays.
 
+Consider building once the first playable loop links. Try one player action in the emulator before
+spending time on polish. If other files are still in progress, check a single file with
+`chromatic_c_check {"files":["src/main.c"]}`. The final game still needs a fresh build and playtest.
+
 ## What the build sets
 
 The flags are the build's own; `gbdk.json` is how you choose.

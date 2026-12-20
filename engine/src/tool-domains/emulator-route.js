@@ -136,6 +136,16 @@ function combined(last, steps, samples, span, liveState) {
   };
 }
 
+// On success the order gives the index and previous endpoint. Keep each replay binding point.
+// Stopped routes always carry their original expectations, observations and failure.
+export function stepReport(result, detail) {
+  if (detail === "full" || result?.route?.status !== "completed") return result;
+  const steps = result.route.steps.map(({ frame, toActionIndex }) =>
+    toActionIndex === undefined ? { frame } : { frame, toActionIndex },
+  );
+  return { ...result, route: { ...result.route, steps } };
+}
+
 export async function playStep(emulator, { debug, until, watch, route, ...options }, signal) {
   if (route) {
     if (until || watch || debug || Object.keys(options).length)

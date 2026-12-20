@@ -5,81 +5,140 @@ from __future__ import annotations
 import json
 import re
 
+from . import source_context
+
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.MULTILINE)
 
 
 def _patch(data: dict) -> dict | None:
     diff = data.get("diff")
-    if data.get("success") is not True or not isinstance(diff, str) or data.get("warning"):
-        return None
-    files = data.get("files_modified")
-    if not isinstance(files, list) or len(files) != 1 or not isinstance(files[0], str):
+    if data.get("success") is not True or not isinstance(diff, str):
         return None
     locations = _HUNK.findall(diff)
     if not locations or not diff.startswith("--- ") or diff.count("\n+++ ") != 1:
         return None
     summary = {k: v for k, v in data.items() if k != "diff"}
-    if summary.get("resolved_path") == files[0]:
-        del summary["resolved_path"]
     summary["changes"] = {"hunks": len(locations), "startLines": [int(line) for line in locations[:8]]}
     return summary
 
 
-def _shorter(call, raw, seen):
-    if not call or not isinstance(raw, str) or len(raw) < 400:
+def _edit(name, options, data, source):
+    path = options["path"]
+    if data.get("files_modified") != [path]:
+        return None
+    if name == "patch":
+        short = _patch(data)
+        if not short:
+            return None
+        text = "\n".join(line[1:] for line in data["diff"].splitlines() if line.startswith("+"))
+    else:
+        text = options.get("content")
+        if data.get("verified") is not True or not isinstance(text, str):
+            return None
+        short = dict(data)
+    if short.get("resolved_path") == path:
+        del short["resolved_path"]
+    # The exact path is visible in the corresponding call.
+    short.pop("files_modified")
+    short["modified"] = True
+    tip = source.edit(path, text, written=name == "write_file")
+    if tip:
+        short.setdefault("notice", tip)
+    return short
+
+
+def _read(options, data, raw, seen, source):
+    if (
+        not isinstance(data.get("content"), str)
+        or data.get("is_image")
+        or data.get("is_binary")
+        or data.get("not_found")
+    ):
+        return None
+    path = options["path"]
+    # Only the most recent version may stand in for a repeated read. A revert must remain visible.
+    previous = seen.get(path)
+    seen[path] = (options, raw)
+    content = source.reuse(path, data["content"])
+    # Explicit small windows always give the agent the original lines on demand.
+    if isinstance(options.get("limit"), int) and 0 < options["limit"] <= 16:
+        return None
+    if content != data["content"]:
+        return {**data, "content": content}
+    if previous == (options, raw) and len(raw) >= 400 and not data.get("truncated"):
+        return {"unchanged": "Identical to the earlier read of this path and range in this context."}
+    return None
+
+
+def _shorter(call, raw, seen, source):
+    if not call or not isinstance(raw, str):
         return raw
-    name, args = call
+    name, options = call
     try:
         data = json.loads(raw)
-        if not isinstance(data, dict) or data.get("error"):
+        if not isinstance(data, dict) or data.get("success") is False:
             return raw
-        if name == "patch":
-            short = _patch(data)
+        if any(data.get(key) for key in ("error", "isError", "warning", "warnings")):
+            return raw
+        if name == "read_file":
+            short = _read(options, data, raw, seen, source)
         else:
-            options = json.loads(args) if isinstance(args, str) else args
-            if not isinstance(options, dict) or not isinstance(options.get("path"), str):
-                return raw
-            if (
-                not isinstance(data.get("content"), str)
-                or data.get("is_image")
-                or data.get("is_binary")
-                or data.get("not_found")
-            ):
-                return raw
-            # Match the entire response and arguments, including the path, range and truncation notices.
-            key = (json.dumps(options, sort_keys=True), raw)
-            if key not in seen:
-                seen.add(key)
-                return raw
-            short = {"unchanged": "Identical to the earlier read of this path and range in this context."}
+            seen.pop(options["path"], None)
+            short = _edit(name, options, data, source)
         if short:
             compact = json.dumps(short, ensure_ascii=False, separators=(",", ":"))
-            if len(compact) < len(raw):
+            if len(compact) < len(raw) or short.get("notice") == source_context.EARLY_BUILD:
                 return compact
     except (ValueError, TypeError, RecursionError):
         pass
     return raw
 
 
+def _file_call(function):
+    name = function.get("name")
+    if name not in ("read_file", "patch", "write_file", "chromatic_rom_build", "tool_call"):
+        return None
+    args = function.get("arguments", function.get("input", {}))
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except (ValueError, RecursionError):
+            return None
+    if name == "tool_call" and isinstance(args, dict):
+        calls = args.get("calls")
+        if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
+            return None
+        name, args = calls[0].get("name"), calls[0].get("arguments", {})
+    if name == "chromatic_rom_build":
+        return name, {}
+    if name in ("read_file", "patch", "write_file") and isinstance(args, dict) and isinstance(args.get("path"), str):
+        return name, args
+    return None
+
+
 def compact(messages: list) -> list:
     """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
     calls = {}
-    seen = set()
+    seen = {}
+    source = source_context.SourceContext()
 
     def remember(identifier, function):
         if isinstance(identifier, str) and identifier and isinstance(function, dict):
-            name = function.get("name")
-            if name in ("read_file", "patch"):
-                calls[identifier] = (name, function.get("arguments", function.get("input")))
-            else:
-                calls.pop(identifier, None)
+            calls[identifier] = _file_call(function)
 
     def shorten(item, identifier, field):
         if not isinstance(identifier, str) or item.get("is_error"):
             return item
         call = calls.pop(identifier, None)
+        if call and call[0] == "chromatic_rom_build":
+            source.offered = True
+            return item
         raw = item.get(field)
-        result = _shorter(call, raw, seen)
+        if isinstance(raw, list) and len(raw) == 1 and isinstance(raw[0], dict) and raw[0].get("type") == "text":
+            block = raw[0]
+            text = _shorter(call, block.get("text"), seen, source)
+            return item if text is block.get("text") else {**item, field: [{**block, "text": text}]}
+        result = _shorter(call, raw, seen, source)
         return item if result is raw else {**item, field: result}
 
     def message(item):

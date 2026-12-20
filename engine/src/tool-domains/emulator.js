@@ -1,5 +1,5 @@
 import { checkLayout } from "./screen-layout.js";
-import { playStep } from "./emulator-route.js";
+import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
@@ -408,7 +408,7 @@ export function registerEmulatorTools(server, context) {
             genuineEmulatorFrames: true,
           }
         : compactObservation(observation)),
-      ...watchResult,
+      ...stepReport(watchResult, detail),
       ...(layout && { layout: checkLayout(layout), romSha256: observation.romSha256 }),
       ...(liveState === undefined ? {} : { debug: liveState }),
       ...(session === undefined ? {} : { session }),

@@ -98,7 +98,13 @@ def _c_checks(name, result, fields):
         "Batch inputs or use route for checks. " + types + " For state only set includeImages:false."
     )
     route = fields.get("route", {})
-    route["description"] = "Batch up to 8 steps (64 inputs, 3600 frames). Stop at first unmet wait or expectation."
+    route["description"] = (
+        "Up to 8 steps, 64 inputs, 3600 frames. Use route alone with image options or detail. Stops on a miss."
+    )
+    if "detail" in fields:
+        fields["detail"]["description"] = (
+            "Compact gives route endpoints. Full adds step observations and recording metadata. Misses always include details."
+        )
     step = route.get("items", {}).get("properties", {})
     expectation(step)
     until = fields.get("until", {})

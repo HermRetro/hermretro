@@ -15,8 +15,8 @@ class Component:
 SHIPPED = {
     "input": Component(
         "Button edges and held controls",
-        "input_update() after vsync(), then input_pressed or input_held",
-        "3 button bytes",
+        "input_update() after vsync(), read input_pressed/input_held. Optional input_buffer(1) catches short taps",
+        "7 bytes, buffered mode uses one VBlank handler",
         keywords="joypad dpad press release controller",
     ),
     "loop": Component(
@@ -46,7 +46,7 @@ SHIPPED = {
     ),
     "fade": Component(
         "Palette transitions",
-        "fade_colors(...), fade_in(), fade_update() per frame",
+        "fade_colors(...), fade_in(), fade_update() per frame. Queue changes with fade_palette(slot, colors)",
         "16 frames, owns palettes during fade",
         keywords="screen fade",
     ),
