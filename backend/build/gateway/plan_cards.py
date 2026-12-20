@@ -18,8 +18,6 @@ _COUNTS = {"style": (3, 3), "title": (3, 3), "cover": (3, 3), "levels": (0, 12)}
 
 
 def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
-    if stage == "art":
-        return {"sounds": _sounds(args)}
     if stage == "presentation":
         groups = {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
         return {key: _keep_options(options, root) for key, options in groups.items()}
@@ -28,7 +26,17 @@ def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
     if stage in _COUNTS:
         return {"options": _keep_options(_options(stage, args.get("options"), root, frames), root)}
     if stage == "level":
-        return {"tuning": plan_stages.rows(args.get("tuning") or [], 8, {"name": 30, "value": 30}, "tuning")}
+        level = {"tuning": plan_stages.rows(args.get("tuning") or [], 8, {"name": 30, "value": 30}, "tuning")}
+        if "levelName" in args:
+            level["name"] = plan_stages.text(args["levelName"], 60)
+            if not level["name"]:
+                raise plan_stages.StageError("INVALID", "Give the first level a short name.")
+        if "playtest" in args:
+            prompts = args["playtest"]
+            if not isinstance(prompts, list) or len(prompts) > 5 or not all(plan_stages.text(q, 160) for q in prompts):
+                raise plan_stages.StageError("INVALID", "Give up to five playtest questions of 160 characters each.")
+            level["playtest"] = [plan_stages.text(q, 160) for q in prompts]
+        return level
     return {}
 
 
@@ -53,32 +61,6 @@ def choices(args):
             option["palette"] = palette
         result.append(options)
     return result
-
-
-def _sounds(args):
-    groups = {}
-    for key in ("music", "effects"):
-        raw = args.get(key, [])
-        rows = plan_stages.rows(raw, 3, {"name": 40, "notes": 512}, key)
-        for source, row in zip(raw, rows, strict=True):
-            ticks = source.get("ticksPerRow", 8)
-            notes = row["notes"].split()
-            if (
-                type(ticks) is not int
-                or not 1 <= ticks <= 20
-                or not notes
-                or len(notes) > 64
-                or not all(re.fullmatch(r"(?:[A-G]#?[2-7]|-):(?:[1-9]|1[0-6])", note) for note in notes)
-                or sum(int(note.split(":")[1]) for note in notes) * ticks > 3600
-            ):
-                raise plan_stages.StageError(
-                    "INVALID", "Use up to 64 notes like C4:2 D#4:1 -:4 and at most 60 seconds."
-                )
-            row["notes"] = " ".join(notes)
-            row["ticksPerRow"] = ticks
-        if rows:
-            groups[key] = rows
-    return groups
 
 
 def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
@@ -189,6 +171,7 @@ def detail(bound) -> dict | None:
         **shown,
         "sheet": plan["sheet"],
         "audio": plan["audio"],
+        "soundCapture": plan["guided"],
         "choices": plan["choices"],
         "delivered": plan_stages.delivered(bound, plan),
         "cards": cards,
@@ -200,6 +183,11 @@ def detail(bound) -> dict | None:
 def _shown_card(found: dict) -> dict:
     return {
         **found,
+        **(
+            {"previous": {**found["previous"], "image": _data_url(found["previous"].get("image"))}}
+            if isinstance(found.get("previous"), dict)
+            else {}
+        ),
         **{
             key: [{**option, "image": _data_url(option.get("image"))} for option in found[key]]
             for key in ("options", "title", "cover")

@@ -11,7 +11,8 @@
 `steps` are `ui run` lines, text first and options last. A `saved` state is kept as a snapshot; the others are
 played each time they are asked for. `check` names a check run before the save. `remove` and `write` change the `from` state's Hermes home before the sandbox starts on it: paths inside that home,
 what to take away and the new text of files that are there. `parts` holds named lists of steps that a script's `steps`
-may name as strings to reuse them. `scripts` are what the scripted model answers (their form: script_model.py).
+may name as strings to reuse them. A step like {"projectArt": ["pond.png"]} after project creation
+installs PNGs from states/art using a helper inside that project. `scripts` are what the scripted model answers (their form: script_model.py).
 
 The model answers a message with the first script whose `match` it holds, from any file, so the text a state's
 steps send may hold only the `match` of its own scripts (`foreign`, which the commands check each step's text
@@ -20,6 +21,7 @@ with): what replays a state is then in its own file, and in its stamp.
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import re
@@ -64,19 +66,40 @@ def one(path: Path) -> dict:
     if problem:
         raise StateError(f"{path}: {problem}")
     parts = state.pop("parts", {})
-    if parts:
-        state["scripts"] = [
-            {
-                **script,
-                "steps": [
-                    copy.deepcopy(step)
-                    for item in script["steps"]
-                    for step in (parts[item] if isinstance(item, str) else [item])
-                ],
-            }
-            for script in state.get("scripts", [])
-        ]
+    for script in state.get("scripts", []):
+        expanded = []
+        for item in script["steps"]:
+            for step in parts[item] if isinstance(item, str) else [item]:
+                if "projectArt" in step:
+                    previous = expanded[-1].get("call", []) if expanded else []
+                    if [call.get("tool") for call in previous] != ["chromatic_project_create"]:
+                        raise StateError(f"{path}: projectArt must follow project creation")
+                    expanded.extend(project_art(path, step["projectArt"]))
+                else:
+                    expanded.append(copy.deepcopy(step))
+        script["steps"] = expanded
     return {"saved": False, "steps": [], "remove": [], "write": {}, "scripts": [], **state, "file": path.name}
+
+
+def project_art(path: Path, names: list) -> list[dict]:
+    """Embed the fixtures in the replay recipe. The offline helper only writes project-relative paths."""
+    if not isinstance(names, list) or not names:
+        raise StateError(f"{path}: projectArt needs a list of PNG names")
+    lines = ["from base64 import b64decode", "from pathlib import Path", ""]
+    for name in names:
+        if not isinstance(name, str) or not re.fullmatch(r"[\w-]+\.png", name):
+            raise StateError(f"{path}: invalid projectArt name {name!r}")
+        image = path.parent / "art" / name
+        if image.is_symlink() or not image.is_file():
+            raise StateError(f"{path}: missing or linked projectArt file {image}")
+        data = base64.b64encode(image.read_bytes()).decode("ascii")
+        lines.append(f"Path('art/{name}').write_bytes(b64decode('{data}', validate=True))")
+    script = "art/demo.py"
+    args = {"path": f"{{PROJECT}}/{script}", "content": "\n".join(lines) + "\n"}
+    return [
+        {"call": [{"tool": "write_file", "args": args}]},
+        {"call": [{"tool": "chromatic_project_script", "args": {"script": script}}]},
+    ]
 
 
 def misshapen(name: str, state) -> str | None:

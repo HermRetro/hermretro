@@ -1,3 +1,4 @@
+import { visibleWords } from '#pages/build/chat/tool-markup.js'
 import { mergeUnfinished } from '#pages/build/chat/report.js'
 import { isApproval } from '#pages/build/plan/plan-view.js'
 import { replyAssets } from './reply.js'
@@ -43,7 +44,7 @@ export function turnParts(turn, root) {
   const builds = []
   const showStep = stepFilter(turn.items.some(item => item.kind === 'clarify'))
 
-  for (const item of turn.items) {
+  for (const item of visibleWords(turn.items)) {
     if ((item.kind === 'assistant' || item.kind === 'thought') && !item.held && item.text.trim()) {
       tokens.push({ type: item.kind === 'thought' ? 'thought' : 'text', item })
     } else if (item.kind === 'tools') {

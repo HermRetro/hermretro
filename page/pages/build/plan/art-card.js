@@ -1,4 +1,4 @@
-import { jsx, jsxs, useContext, useEffect, useMemo, useRef, useState } from '#sdk'
+import { Codicon, jsx, jsxs, useContext, useEffect, useMemo, useRef, useState } from '#sdk'
 import { useAsset } from '#pages/build/assets/cache.js'
 import { AssetImage, useImage, useSpriteTick } from '#pages/build/assets/images.js'
 import { spriteAnimations, spriteFrameMs } from '#pages/build/assets/sprite.js'
@@ -69,7 +69,7 @@ function ArtRail({ lists, shown, onPick }) {
   })
 }
 
-function ArtTile({ asset, awake = true, fresh, noted }) {
+function ArtTile({ asset, compact, awake = true, fresh, noted }) {
   const [ref, near] = useInList()
   const open = useContext(OpenAsset)
   const piece = projectPiece(asset)
@@ -81,7 +81,7 @@ function ArtTile({ asset, awake = true, fresh, noted }) {
     type: 'button',
     children: [
       jsxs('span', { className: 'cs-b-pm-pic', children: [near && awake ? jsx(AssetImage, { asset: piece }) : null, ...artMarks({ fresh, noted })] }),
-      jsx('span', { className: 'cs-b-pm-name', children: asset.name })
+      jsx('span', { className: 'cs-b-pm-name', children: compact ? [asset.name, jsx(Codicon, { name: 'zoom-in', size: 14 }, 'zoom')] : asset.name })
     ]
   })
 }
@@ -154,8 +154,9 @@ function SpriteRow({ asset, awake, fresh, noted }) {
   })
 }
 
-export function ArtCard({ game, notes, since }) {
+export function ArtCard({ game, notes, since,guided }) {
   const assets = useProjectAssets(game?.id, game?.sourceDigest)
+  const [expanded, expand] = useState(false)
   const [filter, setFilter] = useState('all')
   const [card, awake] = useInList(() => null)
   const scroller = useRef(null)
@@ -173,10 +174,21 @@ export function ArtCard({ game, notes, since }) {
     }
   }, [filter])
 
+  if (guided && !expanded && lists.all.length) {
+    const cast = [...lists.sprite, ...lists.background, ...lists.ui].slice(0, 4)
+    return jsxs('div', {
+      ref: card,
+      children: [
+        jsx('div', { className: 'cs-gd-tiles', children: cast.map(asset => jsx(ArtTile, { ...marks(asset), compact: true }, asset.path)) }),
+        jsx('button', { className: 'cs-gd-all-art', onClick: () => expand(true), children: 'All pieces (' + lists.all.length + ')' })
+      ]
+    })
+  }
   return jsxs('div', {
     className: 'cs-b-pm-card cs-b-pm-artcard',
     ref: card,
     children: [
+      guided && expanded ? jsx('button', { className: 'cs-gd-all-art', onClick: () => expand(false), children: 'Back to cast' }) :
       jsx('span', { className: 'cs-b-pm-eyebrow', children: assets ? `Art · ${lists.all.length} pieces` : 'Art' }),
       lists.all.length
         ? jsxs('div', {

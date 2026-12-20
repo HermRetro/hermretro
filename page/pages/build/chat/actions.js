@@ -140,7 +140,7 @@ export async function createBuildChat(title, pick, catalog) {
 
 /** True once the transcript owns the message, even if it must offer a retry; with `mustLand`, once Hermes accepted
  *  it. */
-export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, queuedReply = null, onAccepted } = {}) {
+export async function sendBuildChat(stored, text, shown = text, attachments = [], { mustLand = false, assetChange = null, retryInPlayer = false, queuedReply = null, afterTurn = null, onAccepted } = {}) {
   // An update is swapping and reloading the plugin: no new turn starts until it is done.
   if (isUpdating()) {
     host.notify({ kind: 'warning', message: UPDATING_MESSAGE })
@@ -164,9 +164,8 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
   const settled = before?.runtime && !before.busy && before.heldPick ? await settleBuildPick(stored) : { ok: true }
   const chat = BUILD_CHATS.get()[stored]
 
-  if (assetChange && (chat?.assetChange !== assetChange || !buildChatIdle(chat))) {
-    return false
-  }
+  if (assetChange && (chat?.assetChange !== assetChange || !buildChatIdle(chat))) return false
+  if (afterTurn && (!buildChatIdle(chat) || chat.items.at(-1) !== afterTurn || chat.outbox?.rows.length)) return false
 
   const now = Date.now()
   const live = Boolean(chat?.runtime)
@@ -202,7 +201,7 @@ export async function sendBuildChat(stored, text, shown = text, attachments = []
     if (queuedReply) return failedDelivery(stored, queuedReply, chat, message)
     // The player retains editable feedback and records results only after a successful send.
     const error = { kind: 'error', text: message }
-    if (!retryInPlayer) error.resend = { text, shown, attachments }
+    if (!retryInPlayer && !afterTurn) error.resend = { text, shown, attachments }
 
     patchChat(stored, current => {
       const ended = endTurn({ ...current, items: [...current.items, error] }, 'error')

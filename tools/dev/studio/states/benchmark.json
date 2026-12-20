@@ -38,6 +38,11 @@
           ]
         },
         {
+          "projectArt": [
+            "cover.png"
+          ]
+        },
+        {
           "call": [
             {
               "tool": "chromatic_game_info",
@@ -51,7 +56,7 @@
                 "controls": {
                   "D-pad": "move"
                 },
-                "cover": "{ART}/cover.png"
+                "cover": "art/cover.png"
               }
             }
           ]

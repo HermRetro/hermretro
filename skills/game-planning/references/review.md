@@ -42,8 +42,8 @@ user approves the brief. Once they do, create the project and write
 |---|---|---|
 | `brief` | The brief, from the idea and the answers | `brief`: `title`, `summary` (what will be built, 2-3 sentences), `plays` (how the game plays, a line each), `controls` (each `{action, button}`, the button one of D-pad, Up, Down, Left, Right, A, B, Start, Select; the page adds the keyboard keys), `details` (each `{name, text}`: every level, how it is won, what is left out) |
 | `style` | One real gameplay screen, built for the selected engine and captured from the running game in three styles (a palette and tile treatment each) | `options`: the captures |
-| `art` | The real player, enemies, objects and tiles in the approved style, prepared for the selected engine and checked in the game | The page lists project assets for notes. Include optional `music` and `effects` previews for sounds in the brief |
-| `level` | The first level, complete: final art, controls, hazards, its way out. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `tuning`: the numbers that set its feel (speed, clock, counts), each `{name, value}` |
+| `art` | The real player, enemies, objects and tiles in the approved style, prepared for the selected engine and checked in the game | The page lists project assets for notes. Include every planned track in `music` and every in-game cue in `effects`. Omit silent categories. |
+| `level` | The first level, complete: final art, controls, hazards, its way out. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `levelName` and `playtest` with one to five short yes/no questions about this build. Yes means it worked. After feedback rebuild and present the updated level for approval. |
 | `levels` | A layout of every other level, shown with a preview, a capture of the running level or a drawn PNG map | `options`: one map per remaining level, up to 12 images. For more levels group maps into labelled sheets covering every level. Use an empty list for a single level and continue immediately as directed |
 | `presentation` | Three title screens captured in game and three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours distinct from the title and existing assets | `title` and `cover` arrays of three options each. Implement the chosen title and set the selected cover with `chromatic_game_info` |
 
@@ -55,10 +55,24 @@ first level. Follow the order in context and omit sound previews for those sessi
 | `title` | Three title screens using the approved art | `options` with three game captures |
 | `cover` | Three original covers with the same requirements as presentation | `options` with three PNGs. Set the chosen cover with `chromatic_game_info` |
 
-For each sound category send up to three choices with `name`, `notes` (for
-example `C4:2 D#4:1 -:4`, durations in rows) and optional `ticksPerRow` (1–20,
-default 8). Use up to 64 notes and 60 seconds. Apply the selected melody and
-rhythm in the game. Respect an explicit choice of silence.
+**Capture sound during art.** Write the actual music and effects now, using the game's own driver,
+instruments and channel assignments. Build with `chromatic_rom_build` before the review. Use the
+same ROM for all cues. If a scene isn't playable yet, add a temporary sequence or button triggers
+that call its real playback routines. Keep preview triggers out of presented builds.
+
+- Send up to 32 cues each in `music` and `effects`. Each needs a distinct `name`, its `scene` or
+  event and a `solo` recording. For effects also send `inGame`. Trigger the same effect alone
+  and over its scene music, allowing a little music before and after it. In a silent game
+  the two can match. Preserve the real channel interruptions. Never mix the recordings yourself.
+- Each recording starts at power-on with no save. Give `start` (0–1800 frames to skip),
+  `frames` (1–3600 to record, about 60 per second) and optional `buttons` (holds in frames
+  from power-on, including the skipped time, then release). Use short excerpts, at most five
+  minutes together. Verify timing with the emulator. For example, if A triggers a hop and Start
+  starts the music, an effect might be
+  `{"name":"Hop","scene":"Pond","solo":{"start":117,"frames":40,"buttons":"-:120 A:4"},"inGame":{"start":90,"frames":90,"buttons":"-:60 Start:4 -:56 A:4"}}`.
+- For a revision keep unaffected cues, rebuild and resend the set. On approval retain the exact
+  assets and playback routines, bind them to the approved events, remove preview-only triggers
+  and omit muted cues. Verify those events again in the playable build. No separate sound stage.
 
 Each option is `{name, note, image}`: `note` one line on what sets it apart,
 `image` a PNG of up to 512 KB that is a file in the project or the frame file

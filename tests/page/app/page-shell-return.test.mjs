@@ -6,6 +6,35 @@ import { runScenarios } from '../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-studio-direct-reload',
+    body: async ({ buildScenario, check, ctx, dom, mount, page, plugin }) => {
+      const { location, history } = dom.window
+      buildScenario({ selected: 'new' })
+      location.hash = '#/hermretro/'
+      const entries = history.length
+      plugin.register(ctx)
+      check('registration changes the pathname so Desktop reevaluates a direct studio link', () => {
+        assert.equal(location.hash, '#/hermretro')
+      })
+      const view = await mount(page)
+      check('mount restores the reload-safe path without adding history', () => {
+        assert.equal(location.hash, '#/hermretro/')
+        assert.equal(history.length, entries)
+      })
+      await view.close()
+      location.hash = '#/hermretro'
+      plugin.register(ctx)
+      check('legacy links switch to the new address', () => {
+        assert.equal(location.hash, '#/hermretro/')
+      })
+      location.hash = '#/hermretro-chat?profile=hermretro'
+      plugin.register(ctx)
+      check('registration leaves the current chat alone', () => {
+        assert.equal(location.hash, '#/hermretro-chat?profile=hermretro')
+      })
+    }
+  },
+  {
     name: 'page-reopen-live', liveQueries: ['games', 'status', 'models', 'doctor'],
     body: async ({ act, buildScenario, check, complete, dom, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
       holdTimers()
@@ -537,10 +566,18 @@ await runScenarios([
       scenario.ambient = complete
       scenario.install = installAnswer({ state: 'idle' })
 
-      check('the Desktop sidebar shows HermRetro and opens the existing route', () => {
-        const nav = registrations.find(entry => entry.area === 'sidebar.nav' && entry.id === 'nav')
-        assert.equal(nav?.data.label, 'HermRetro')
-        assert.equal(nav?.data.path, '/hermretro')
+      check('the sidebar and palette open a studio path Desktop cannot mistake for a chat on reload', () => {
+        const nav = registrations.filter(entry => entry.area === 'sidebar.nav')
+        assert.equal(nav.length, 1)
+        assert.equal(nav[0].data.label, 'HermRetro')
+        assert.equal(nav[0].data.path, '/hermretro/')
+        assert.equal(page.data.path, nav[0].data.path)
+        registrations.find(entry => entry.area === 'palette' && entry.id === 'open').data.run()
+        assert.equal(scenario.navigations.at(-1), page.data.path)
+      })
+      check('old bookmarks and docked pages still resolve to the same studio', () => {
+        const old = registrations.find(entry => entry.area === 'routes' && entry.data.path === '/hermretro')
+        assert.equal(old?.render, page.render)
       })
 
       // No panes beside the chat: the agent's work and the game live on the Build page.
