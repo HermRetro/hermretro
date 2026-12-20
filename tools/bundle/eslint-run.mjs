@@ -24,8 +24,8 @@ export function eslintTools(names, { pinned = false } = {}) {
   return Object.fromEntries(wanted.map(name => [name, require(name)]))
 }
 
-function applyAllows(file, messages) {
-  const lines = readFileSync(path.join(ROOT, file), 'utf8').split('\n')
+function applyAllows(file, messages, source) {
+  const lines = (source ?? readFileSync(path.join(ROOT, file), 'utf8')).split('\n')
   const allows = new Map()
   const kept = []
   const used = []
@@ -66,7 +66,35 @@ function applyAllows(file, messages) {
 }
 
 export async function runEslint({ eslint, config, patterns, help, fix = false, files = [] }) {
-  const run = new eslint.ESLint({ cwd: ROOT, overrideConfigFile: true, overrideConfig: config, fix, errorOnUnmatchedPattern: false })
+  const filesWithAllow = new Set()
+  const covered = config.flatMap(entry => entry.files ?? [])
+  const allowScan = covered.length
+    ? [{
+        files: covered,
+        plugins: {
+          '__hermretro-allow': {
+            rules: {
+              scan: {
+                create(context) {
+                  return {
+                    Program() {
+                      for (const comment of context.sourceCode.getAllComments()) {
+                        if (comment.type === 'Line' && comment.value.includes('hermretro:') && ALLOW.test(`//${comment.value}`)) {
+                          filesWithAllow.add(context.filename)
+                          break
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        rules: { '__hermretro-allow/scan': 'warn' }
+      }]
+    : []
+  const run = new eslint.ESLint({ cwd: ROOT, overrideConfigFile: true, overrideConfig: [...config, ...allowScan], fix, errorOnUnmatchedPattern: false })
   const results = await run.lintFiles(files.length ? files : patterns)
 
   if (fix) {
@@ -76,13 +104,16 @@ export async function runEslint({ eslint, config, patterns, help, fix = false, f
   // paths: each file ESLint read, from the root; unparsed: those it could not parse (their syntax error is an error);
   // ignored: those it was named but ignores (node_modules/, a file no configuration covers).
   const report = { errors: [], warnings: [], allowed: [], files: results.length, paths: [], unparsed: [], ignored: [] }
+  const ignoredFlags = files.length ? await Promise.all(results.map(result => run.isPathIgnored(result.filePath))) : null
 
-  for (const result of results) {
+  for (let index = 0; index < results.length; index += 1) {
+    const result = results[index]
     const file = path.relative(ROOT, result.filePath).split(path.sep).join('/')
     report.paths.push(file)
     if (result.messages.some(message => message.fatal)) report.unparsed.push(file)
-    if (await run.isPathIgnored(result.filePath)) report.ignored.push(file)
-    const { kept, used } = applyAllows(file, result.messages)
+    if (ignoredFlags?.[index]) report.ignored.push(file)
+    if (result.messages.length === 0 && !filesWithAllow.has(result.filePath)) continue
+    const { kept, used } = applyAllows(file, result.messages, result.output ?? result.source)
 
     report.allowed.push(...used)
 

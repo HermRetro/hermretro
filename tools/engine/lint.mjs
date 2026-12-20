@@ -7,7 +7,8 @@
  *
  * Fixing a report changes the engine: rebuild its bundle and write its manifest.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { ROOT, eslintTools, isMain, missing, printReport, runEslint } from '../bundle/eslint-run.mjs'
@@ -90,23 +91,37 @@ function inPatterns(name) {
   })
 }
 
+const FORMAT_CONCURRENCY = 16
+
 /** A file that does not parse is left to ESLint's report of its syntax error. */
 async function formatting(prettier, files, fix) {
   const result = { errors: [], fixed: 0 }
-  for (const name of files) {
+  const checkOne = async name => {
     const file = path.join(ROOT, name)
-    const source = readFileSync(file, 'utf8')
+    const source = await readFile(file, 'utf8')
     const options = { ...FORMAT, filepath: file }
     try {
-      if (await prettier.check(source, options)) continue
+      if (await prettier.check(source, options)) return { error: null, fixed: 0 }
       if (fix) {
-        writeFileSync(file, await prettier.format(source, options))
-        result.fixed += 1
-      } else {
-        result.errors.push(`${name}:1:1  not in Prettier's format [format]\n    why: one layout for everyone, so a diff shows only real changes. Fix: node tools/engine/lint.mjs --fix.`)
+        await writeFile(file, await prettier.format(source, options))
+        return { error: null, fixed: 1 }
+      }
+      return {
+        error: `${name}:1:1  not in Prettier's format [format]\n    why: one layout for everyone, so a diff shows only real changes. Fix: node tools/engine/lint.mjs --fix.`,
+        fixed: 0
       }
     } catch (error) {
-      result.errors.push(`${name}:1:1  Prettier could not read it: ${String(error.message).split('\n')[0]} [format]\n    why: a file Prettier cannot read is not in its format. Fix: make it parse (the error above says where), then node tools/engine/lint.mjs --fix.`)
+      return {
+        error: `${name}:1:1  Prettier could not read it: ${String(error.message).split('\n')[0]} [format]\n    why: a file Prettier cannot read is not in its format. Fix: make it parse (the error above says where), then node tools/engine/lint.mjs --fix.`,
+        fixed: 0
+      }
+    }
+  }
+  for (let index = 0; index < files.length; index += FORMAT_CONCURRENCY) {
+    const settled = await Promise.all(files.slice(index, index + FORMAT_CONCURRENCY).map(checkOne))
+    for (const item of settled) {
+      result.fixed += item.fixed
+      if (item.error) result.errors.push(item.error)
     }
   }
   return result

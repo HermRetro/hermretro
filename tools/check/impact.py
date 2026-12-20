@@ -9,15 +9,17 @@ from pathlib import Path
 
 from check import dependencies, unit_home
 from check.common import ROOT
+from check.paths import (
+    CONTRACT_GENERATED_PREFIXES,
+    DOC_PREFIXES,
+    INTEGRATION_TESTS,
+    PAIRED_GENERATED,
+    ROOT_DOCS,
+)
 
 PARTS = ("author", "compiler", "repeat", "play")
 FOCUS = ("capture", "emulator", "compiler")
-GENERATED = {
-    "desktop/plugin.js": "page/",
-    "player/frame-shim.js": ("page/frame/", "page/shared/player/"),
-    "engine/dist/server.js": "engine/src/",
-    "engine/contract/manifest.json": "engine/",
-}
+GENERATED = PAIRED_GENERATED
 # These boundaries include relationships invisible to imports (RPC dispatch, JS bundles, worker
 # processes, the capture protocol and the files the player serves). An unmapped change is full.
 CAPTURE = (
@@ -182,7 +184,7 @@ def changes(root, base, local=True):
 def area(name):
     if name.startswith("skills/"):
         return "skills"
-    if name.startswith("tests/integration/"):
+    if name.startswith(INTEGRATION_TESTS):
         return "full"
     if name.startswith("tests/acceptance/"):
         return "acceptance"
@@ -192,9 +194,7 @@ def area(name):
         return "player"
     if name.startswith(("page/backgrounds/", "page/core/background.js", "page/app/background-layer.js")):
         return "backgrounds"
-    if name in ("README.md", "AGENTS.md", "CONTRIBUTING.md") or (
-        name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
-    ):
+    if name in (*ROOT_DOCS, "CONTRIBUTING.md") or (name.startswith(DOC_PREFIXES) and name.endswith(".md")):
         return "docs"
     if name.startswith(("backend/publish/", "tests/backend/publish/")) and not name.startswith(
         "backend/publish/gateway/"
@@ -232,7 +232,7 @@ def area(name):
         return "emulator"
     if name.startswith("engine/src/build/"):
         return "compiler"
-    if name.startswith(("page/core/rpc-names.", "page/core/tool-words.")):
+    if name.startswith(CONTRACT_GENERATED_PREFIXES):
         return "full"
     if name.startswith(("page/", "art/")):
         return "page"

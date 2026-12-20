@@ -11,7 +11,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from check import cli, page, page_summary, step_summary
+from check import cli, lint_tools, page, page_summary, step_summary
 
 # What `node --test` prints over two scenario files on tests/page/harness.mjs and one node:test file of 3 tests.
 NODE_OUTPUT = """\
@@ -239,3 +239,43 @@ class LintToolsFirst(unittest.TestCase):
         ):
             self.assertEqual(cli.main(["unit"]), 0)
         self.assertEqual(started, ["unit"])
+
+    def test_eslint_missing_checks_filesystem_without_node_and_matches_js_packages(self):
+        page_js = (ROOT / "tools" / "bundle" / "lint-page.mjs").read_text()
+        engine_js = (ROOT / "tools" / "engine" / "lint.mjs").read_text()
+        for pkg in lint_tools.PAGE_PACKAGES:
+            if pkg != "eslint":
+                self.assertIn(f"'{pkg}'", page_js)
+        for pkg in lint_tools.ENGINE_PACKAGES:
+            if pkg != "eslint":
+                self.assertIn(f"'{pkg}'", engine_js)
+        with tempfile.TemporaryDirectory() as tmp:
+            pinned = Path(tmp) / "pinned"
+            page_dir = Path(tmp) / "page"
+            for name in lint_tools.PAGE_PACKAGES:
+                (page_dir / name).mkdir(parents=True)
+                (page_dir / name / "package.json").write_text("{}")
+            with (
+                mock.patch.object(lint_tools.shutil, "which", return_value="node"),
+                mock.patch.object(lint_tools, "PINNED_MODULES", pinned),
+                mock.patch.object(lint_tools, "_candidate_modules", return_value=[pinned]),
+            ):
+                self.assertEqual(lint_tools.eslint_missing(), "eslint is not installed (tools/npm/node_modules)")
+            with (
+                mock.patch.object(lint_tools.shutil, "which", return_value="node"),
+                mock.patch.object(lint_tools, "PINNED_MODULES", pinned),
+                mock.patch.object(lint_tools, "_candidate_modules", return_value=[page_dir, pinned]),
+            ):
+                self.assertEqual(
+                    lint_tools.eslint_missing(),
+                    "the engine's eslint is not installed (tools/npm/node_modules, the pinned versions)",
+                )
+            for name in lint_tools.ENGINE_PACKAGES:
+                (pinned / name).mkdir(parents=True, exist_ok=True)
+                (pinned / name / "package.json").write_text("{}")
+            with (
+                mock.patch.object(lint_tools.shutil, "which", return_value="node"),
+                mock.patch.object(lint_tools, "PINNED_MODULES", pinned),
+                mock.patch.object(lint_tools, "_candidate_modules", return_value=[page_dir, pinned]),
+            ):
+                self.assertIsNone(lint_tools.eslint_missing())

@@ -1,8 +1,8 @@
 /**
- * Rules for the modules in page/, checked on every build. No import cycles: a module never reads a value before the
- * module defining it has run. No identifier that was never imported: it would only fail when that code runs.
+ * Rules for the modules in page/, checked on every build: layout, import cycles and file size.
+ * Undefined identifiers are checked by ESLint's no-undef rule (tools/bundle/lint-page.mjs).
  */
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const LINE_LIMIT = 400
@@ -106,41 +106,13 @@ function cycleProblems(inputs) {
   return []
 }
 
-function nameProblems(ts, root, aliases, files) {
-  const problems = []
-  const program = ts.createProgram(files.map(file => path.join(root, file)), {
-    allowJs: true,
-    checkJs: true,
-    jsx: ts.JsxEmit.ReactJSX,
-    jsxImportSource: '#sdk',
-    noEmit: true,
-    target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    types: [],
-    skipLibCheck: true,
-    paths: Object.fromEntries(Object.entries(aliases).map(([alias, to]) => (to.endsWith('.js') ? [alias, [path.join(root, to)]] : [`${alias}/*`, [path.join(root, to, '*')]])))
-  })
-  const relative = file => path.relative(root, file.fileName).split(path.sep).join('/')
-  // TS2304 / TS2552: "Cannot find name". Every other diagnostic is type checking we do not do.
-  const unknownName = diagnostic => diagnostic.file && (diagnostic.code === 2304 || diagnostic.code === 2552)
-
-  for (const diagnostic of ts.getPreEmitDiagnostics(program).filter(unknownName)) {
-    const { line } = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start)
-
-    problems.push(`${relative(diagnostic.file)}:${line + 1}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`)
-  }
-
-  return { problems, program }
-}
-
-function sizeProblems(source, files, program, root) {
+function sizeProblems(source, files, root) {
   const problems = []
   const long = new Set()
 
   for (const file of files) {
     const name = file.slice(source.length + 1)
-    const lines = lineCount(program.getSourceFile(path.join(root, file)).text)
+    const lines = lineCount(readFileSync(path.join(root, file), 'utf8'))
 
     if (lines > LINE_LIMIT) {
       long.add(name)
@@ -160,14 +132,12 @@ function sizeProblems(source, files, program, root) {
   return problems
 }
 
-export function lintSources({ root, source, aliases, inputs, ts }) {
+export function lintSources({ root, source, aliases, inputs }) {
   const files = Object.keys(inputs).filter(file => /\.(js|jsx)$/.test(file))
-  const names = nameProblems(ts, root, aliases, files)
 
   return [
     ...layoutProblems(source, aliases, inputs, sourceFiles(path.join(root, source))),
     ...cycleProblems(inputs),
-    ...names.problems,
-    ...sizeProblems(source, files, names.program, root)
+    ...sizeProblems(source, files, root)
   ]
 }

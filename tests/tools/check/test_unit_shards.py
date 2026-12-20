@@ -51,6 +51,24 @@ class Times(unittest.TestCase):
             path.write_text("not json")
             self.assertEqual(unit_shards.load(path), {})
 
+    def test_full_run_prunes_deleted_modules_from_saved_times(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "tests" / "__init__.py").parent.mkdir(parents=True)
+            (root / "tests" / "__init__.py").write_text("")
+            (root / "tests" / "test_live.py").write_text("")
+            (root / "tests" / "test_fast.py").write_text("")
+            times_path = root / unit_shards.TIMES
+            unit_shards.save(times_path, {"tests.test_live": 1.0, "tests.test_fast": 0.05, "tests.test_deleted": 9.9})
+
+            def fake_run(cmd, **_kwargs):
+                duration = "0.250s     test_one (tests.test_live.Case.test_one)\n" if "tests.test_live" in cmd else ""
+                return subprocess.CompletedProcess(cmd, 0, "", f"{duration}Ran 1 test in 0.25s\n\nOK\n")
+
+            _row, failure = unit_shards.run_suite(root, fake_run, tempfile.gettempdir())
+            self.assertEqual(failure, "")
+            self.assertEqual(unit_shards.load(times_path), {"tests.test_live": 0.25, "tests.test_fast": 0.05})
+
 
 def passed(cmd, **_kwargs):
     return subprocess.CompletedProcess(cmd, 0, "", "Ran 1 test in 0.001s\n\nOK\n")
