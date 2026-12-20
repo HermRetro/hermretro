@@ -11,6 +11,7 @@ from unittest import mock
 from backend.game import game_card
 from backend.game import game_cover
 from backend.hermes import host as hermes_host
+from tests.backend.build.playtest_fakes import passing_plan
 from tests.support import isolated_home, record_build, throwaway_profile
 from tests.support import COVER, encode_png, make_project
 from backend.library.gateway import tools as library_tools
@@ -301,6 +302,7 @@ class ToolsAndPresent(unittest.TestCase):
         self.assertNotIn("presented", hermes_host.registry().entry_for(str(self.root)))
 
     def test_benchmark_still_requires_the_complete_card(self):
+        passing_plan(self.root)
         with mock.patch.object(library_tools.runs, "session_of", return_value="run"):
             self.assertEqual(self.present()["code"], "GAME_INFO_INCOMPLETE")
 

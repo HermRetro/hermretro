@@ -309,6 +309,16 @@ class Tools(unittest.TestCase):
     def presented(self):
         return (hermes_host.registry().get(self.game) or {}).get("presented")
 
+    def test_last_minute_edit_invalidates_both_presentation_and_report(self):
+        self.passed()
+        self.plan("| T1 | the lamp lights | passed |\n")
+        self.assertTrue(self.present()["ok"])
+        self.plan("| T1 | a different lamp | passed |\n")
+        for response in (self.present(), self.report()):
+            self.assertEqual(response["code"], "PLAYTEST_FIRST", response)
+            self.assertIn("T1", response["error"])
+        self.assertIn("T1", self.present(unfinished=UNFINISHED)["unfinished"]["notVerified"][0])
+
     def test_present_waits_for_the_checks_unless_the_user_asked_for_it_unfinished(self):
         held = self.present()
         self.assertEqual(held["code"], "PLAYTEST_FIRST")

@@ -73,7 +73,7 @@ export async function cSymbolLocation(project, runningRomSha256, symbol, length)
   return (await cSymbolTable(project, runningRomSha256))(symbol, length);
 }
 
-export async function cSymbolTable(project, runningRomSha256) {
+async function checkedSymbols(project, runningRomSha256) {
   if (project.format !== "c") {
     throw refused(
       "NOT_C_GAME",
@@ -96,7 +96,46 @@ export async function cSymbolTable(project, runningRomSha256) {
       `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${String(built).slice(0, 12)}): build with rom_build, run build/game.gbc, then read again.`,
     );
   }
-  const variables = noiVariables(await debugFile(project.projectRoot, "game.noi"));
+  return noiVariables(await debugFile(project.projectRoot, "game.noi"));
+}
+
+// Only known GBDK routines in fixed ROM. Aliases at the same address count once.
+export async function frameHooks(project, digest) {
+  const symbols = await checkedSymbols(project, digest);
+  const hooks = {};
+  const seen = new Set();
+  for (const name of [
+    "joypad",
+    "vsync",
+    "wait_vbl_done",
+    "set_bkg_palette",
+    "set_sprite_palette",
+    "set_bkg_palette_entry",
+    "set_sprite_palette_entry",
+    "set_bkg_tiles",
+    "set_win_tiles",
+    "set_bkg_tile_xy",
+    "set_win_tile_xy",
+    "set_bkg_data",
+    "set_sprite_data",
+    "set_tiles",
+    "set_vram_byte",
+    "set_vram_data",
+    "move_sprite",
+    "set_sprite_tile",
+    "fill_bkg_rect",
+    "fill_win_rect",
+  ]) {
+    const address = symbols.get(name);
+    if (!(address >= 0x150 && address < 0x4000) || seen.has(address)) continue;
+    seen.add(address);
+    hooks[name === "wait_vbl_done" ? "vsync" : name] ??= address;
+  }
+  return hooks;
+}
+
+export async function cSymbolTable(project, runningRomSha256) {
+  const variables = await checkedSymbols(project, runningRomSha256);
   return (symbol, length) => locate(variables, symbol, length);
 }
 

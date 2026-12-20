@@ -2,10 +2,21 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import finish_run, plan_checks, playtest
+from . import finish_run, plan_checks, playtest, recovery
 from ..game import freshness, play, project
 
-__all__ = ["MAX_OVERRIDE", "OVERRIDE", "after_build", "check_summary", "gate", "override", "rom_state", "state"]
+__all__ = [
+    "MAX_OVERRIDE",
+    "OVERRIDE",
+    "after_build",
+    "check_summary",
+    "gate",
+    "override",
+    "rom_state",
+    "state",
+    "plan_edit",
+    "benchmark_ready",
+]
 
 OVERRIDE = "unfinished"
 MAX_OVERRIDE = 160
@@ -118,6 +129,24 @@ def _results(plan, state, rom_sha256, shown=()):
     return checks
 
 
+def plan_edit(root: Path):
+    return recovery.options(root)
+
+
+def _stale(checks):
+    return [i for i in checks["stale"] if i not in checks["verified"]]
+
+
+def benchmark_ready(where):
+    checks = where["checks"]
+    return bool(
+        where["ready"]
+        and checks
+        and not (set(checks["unbound"] + checks["stale"]) - set(checks["verified"]))
+        and (checks["passed"] or checks["sampled"] or checks["verified"])
+    )
+
+
 def state(root: Path, last_build: dict | None, shown=(), sources: str | None = None) -> dict:
     """Where the game stands: ``{rom, checks, ready}`` (``checks`` None without a test plan). Ready means the ROM is
     the last build of the current sources and every bound check passed on it (sampled counts, as the build report
@@ -125,18 +154,22 @@ def state(root: Path, last_build: dict | None, shown=(), sources: str | None = N
     rom = rom_state(root, last_build, sources)
     checks = checks_state(root, rom["sha256"], shown)
     ready = rom["problem"] is None and not (
-        checks and (checks["failed"] or checks["error"] or checks["notRun"] or checks["finishUnbound"])
+        checks
+        and (_stale(checks) or checks["failed"] or checks["error"] or checks["notRun"] or checks["finishUnbound"])
     )
     return {"rom": rom, "checks": checks, "ready": ready}
 
 
-def gate(tool: str, root: Path, last_build: dict | None, shown=(), sources: str | None = None) -> dict | None:
+def gate(
+    tool: str, root: Path, last_build: dict | None, shown=(), sources: str | None = None, *, benchmark=False
+) -> dict | None:
     """None when ``tool`` may present or report the game (``state`` is ready); else its refusal, ``{ok: false, code,
     error, reasons, nextStep, pipeline}``: ``BUILD_FIRST`` while the ROM is not the last build of the current sources
     (its results would be of another game), ``PLAYTEST_FIRST`` while a bound check or F1 has not passed on it.
     ``reasons`` are what is not verified, one sentence each."""
     where = state(root, last_build, shown, sources)
-    if where["ready"]:
+    ready = benchmark_ready(where) if benchmark else where["ready"]
+    if ready:
         return None
     rom, checks = where["rom"], where["checks"]
     if rom["problem"]:
@@ -144,6 +177,23 @@ def gate(tool: str, root: Path, last_build: dict | None, shown=(), sources: str 
             tool, "BUILD_FIRST", [rom["problem"]], [REBUILD_PLAN if checks else REBUILD.format(tool=tool)], where
         )
     reasons, steps = [], []
+    if not checks:
+        return _refusal(
+            tool,
+            "PLAYTEST_FIRST",
+            ["No test plan for this benchmark."],
+            ["Write docs/game/TEST-PLAN.md, bind and replay its checks."],
+            where,
+        )
+    stale = _stale(checks)
+    if stale:
+        reasons.append(f"Changed since binding: {_names(stale)}.")
+        steps.append('Review chromatic_playtest {"action":"status"} for targeted rechecks.')
+    if benchmark:
+        missing = [i for i in checks["unbound"] if i not in checks["verified"]]
+        if missing or (where["ready"] and not checks["verified"]):
+            reasons.append(f"Benchmark needs evidence for {_names(missing) or 'a nonempty test plan'}.")
+            steps.append("Record, bind and replay the missing checks.")
     if checks["notRun"]:
         reasons.append(f"{_names(checks['notRun'])} {_has(checks['notRun'])} no result on this ROM.")
         steps.append(RUN)
@@ -153,13 +203,15 @@ def gate(tool: str, root: Path, last_build: dict | None, shown=(), sources: str 
     if checks["error"]:
         reasons.append(f"chromatic_playtest could not judge {_names(checks['error'])} on this ROM.")
         steps.append(JUDGE)
-    if checks["finishUnbound"]:
-        how = "only to a recording made before its words changed" if checks["finish"] in checks["stale"] else "to none"
-        reasons.append(f"{FINISH_WORDS} is bound {how}.")
+    if checks["finishUnbound"] and checks["finish"] not in stale:
+        reasons.append(f"{FINISH_WORDS} is bound to none.")
         steps.append(BIND_FINISH)
     if tool == "chromatic_present_game" and (checks["error"] or checks["finishUnbound"]):
         steps.append(EVIDENCE_COUNTS)
-    return _refusal(tool, "PLAYTEST_FIRST", reasons, steps, where)
+    refused = _refusal(tool, "PLAYTEST_FIRST", reasons, steps, where)
+    if stale:
+        refused["recovery"] = recovery.options(root, stale)
+    return refused
 
 
 def _refusal(tool: str, code: str, reasons: list[str], steps: list[str], where: dict) -> dict:
@@ -224,7 +276,9 @@ def _next_steps(review: dict) -> str:
         steps.append("Inspect failed/error evidence, fix and rebuild. Use replayChecks:true for full replay.")
     if review.get("staleResults") or review.get("notRun"):
         steps.append("For pending results run chromatic_playtest {} on this ROM.")
-    if review.get("unbound") or review.get("stale") or review.get("unrecorded"):
+    if review.get("stale"):
+        steps.append("Review changed checks via chromatic_playtest action status for targeted rechecks.")
+    if review.get("unbound") or review.get("unrecorded"):
         steps.append(
             "For unbound, changed or missing recordings, play with recording:{} and bind each recording's checks in one call."
         )
@@ -266,6 +320,8 @@ def check_summary(root: Path, *, full: bool = False) -> dict | None:
     summary = _pending(root, plan, sha)
     if full:
         summary["nextStep"] = why or _next_steps(summary["review"])
+        if stale := summary["review"].get("stale"):
+            summary["recovery"] = recovery.options(root, stale, limit=3)
     else:
         summary["review"] = {k: {"count": len(ids), "ids": ids[:8]} for k, ids in summary["review"].items()}
     return summary

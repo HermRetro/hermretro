@@ -2426,11 +2426,16 @@
     {
       "name": "emulator_input_test",
       "title": "Test tap response",
-      "description": "Test tap response on a copy of the running C game. Start neutral. Try consecutive frame offsets. Watch a fixed WRAM global (u8, or e.g. x:i16) for a difference from no input, or set expected. Defaults to 16 offsets, hold 1 frame, respond within 6. No live advance.",
+      "description": "Profile frame pacing or test tap response on a neutral C game copy. Pass profileFrames alone for joypad, vsync and render calls. Or test button + fixed WRAM variable (u8 or x:i16) against neutral or expected. Defaults: 16 offsets, hold 1, within 6. No live advance.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
+          "profileFrames": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
           "button": {
             "type": "string",
             "enum": [
@@ -2470,10 +2475,6 @@
             "maximum": 60
           }
         },
-        "required": [
-          "button",
-          "variable"
-        ],
         "additionalProperties": false
       },
       "annotations": {

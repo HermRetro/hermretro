@@ -188,7 +188,9 @@ GATE { ok: false, code: "BUILD_FIRST" | "PLAYTEST_FIRST", error, reasons[] /* wh
 
 `BUILD_FIRST` comes first, while the ROM is not current (results on it would be of another game). `PLAYTEST_FIRST`
 holds while a bound check has no result on this ROM (`notRun`), `failed` or `error`, or F1 is open but not bound for
-its words (`finishUnbound`); `sampled` counts as passed, and an unbound check other than F1 holds nothing. A report's
+its words (`finishUnbound`). Changed bindings (`stale`) also wait for current evidence. A sampled match counts
+as passed. A never-bound check other than F1 is optional for ordinary delivery. Benchmark presentation and
+completion require a nonempty plan and current evidence for every open check. A report's
 own evidence of this ROM counts as `verified`: an `error` check with `evidence` (its `playtest.verifiedBy`), and F1
 reported `passed` with a `finishRun` that ended `passed`. An accepted report keeps them (`playtest.report`: the game's
 `.hermretro/playtest.json` `verified`, by check, with the ROM's hash and the check's words), and the gate counts them

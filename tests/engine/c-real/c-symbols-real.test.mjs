@@ -205,7 +205,7 @@ test("tap trials detect ignored, intermittent and spontaneous changes without mo
   await studio.write("src/main.c", cMain(
     ["volatile int16_t hit;", "volatile uint8_t count;"],
     "hit = 0; count = 0;",
-    "++count; if ((count & 1) && (joypad() & J_A)) hit = -300;",
+    "++count; if ((count & 1) && (joypad() & J_A)) hit = -300; if (!(count & 1)) set_bkg_tile_xy(0, 0, count);",
   ));
   const build = await studio.call("rom_build");
   await studio.call("emulator_run", { romPath: build.rom.path, recording: {} });
@@ -223,9 +223,19 @@ test("tap trials detect ignored, intermittent and spontaneous changes without mo
   assert.deepEqual(observed.layout, { boxes: 1, clipped: [{ index: 0, right: 24 }], overlaps: [] });
   assert.equal(observed.romSha256, build.rom.sha256);
   assert.equal(observed.frame, before.frame);
+  const profile = await studio.call("emulator_input_test", {profileFrames: 60});
+  assert.equal(profile.frame, before.frame);
+  assert.equal(profile.romSha256, build.rom.sha256);
+  assert.equal(profile.profile.joypad.activeFrames,30);
+  assert.equal(profile.profile.joypad.longestGap,1);
+  assert.equal(profile.profile.vsync.activeFrames,60);
+  assert.equal(profile.profile.joypad.firstGaps.length,4);
+  assert.deepEqual(profile.profile.render.find(r=>r.routine==="set_bkg_tile_xy"),
+    {routine:"set_bkg_tile_xy",calls:30,peak:1,gapFrames:30});
   const single = await probe();
   assert.equal(single.romSha256, build.rom.sha256);
   assert.equal(single.responded, 4);
+  assert.equal(single.profile.joypad.activeFrames, 4);
   assert.equal(single.passed, false);
   assert.equal(single.missedOffsets.length, 4);
   assert.equal((await probe({ hold: 2 })).passed, true);
@@ -240,6 +250,7 @@ test("tap trials detect ignored, intermittent and spontaneous changes without mo
   const refused = async (extra) => assert.equal((await studio.attempt("emulator_input_test", { ...tap, ...extra })).isError, true);
   await refused({ variable: "hit" });
   await refused({ offsets: 65 });
+  await refused({profileFrames: 10});
   await refused({ within: 1, hold: 2 });
   await step(["a"]);
   await refused({});

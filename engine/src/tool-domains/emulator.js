@@ -3,9 +3,9 @@ import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
-import { emptyInput, identifier, pathSchema } from "./schemas.js";
-import { cChecks } from "../debug/c-checks.js";
-import { emulatorButton, emulatorSchemas, emulatorColorCorrection } from "./emulator-schemas.js";
+import { emptyInput, pathSchema } from "./schemas.js";
+import { registerInputTest } from "./input-test.js";
+import { emulatorSchemas, emulatorColorCorrection } from "./emulator-schemas.js";
 import { changeSession, closeSession, readOnly, replaceSession } from "./annotations.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
@@ -471,43 +471,7 @@ export function registerEmulatorTools(server, context) {
       }
     },
   );
-  server.registerTool(
-    "emulator_input_test",
-    {
-      title: "Test tap response",
-      description:
-        "Test tap response on a copy of the running C game. Start neutral. Try consecutive frame offsets. Watch a fixed WRAM global (u8, or e.g. x:i16) for a difference from no input, or set expected. Defaults to 16 offsets, hold 1 frame, respond within 6. No live advance.",
-      inputSchema: z
-        .object({
-          button: emulatorButton,
-          variable: identifier,
-          expected: z.number().int().min(-32768).max(65535).optional(),
-          offsets: z.number().int().min(1).max(64).optional(),
-          hold: z.number().int().min(1).max(8).optional(),
-          within: z.number().int().min(1).max(60).optional(),
-        })
-        .strict(),
-      annotations: readOnly,
-    },
-    async ({ button, variable, expected, offsets = 16, hold = 1, within = Math.max(6, hold) }, extra) =>
-      safely(() =>
-        emulator.perform(async () => {
-          if (within < hold) throw new Error("within must cover the entire hold.");
-          const { romSha256, frame } = await emulator.service.status({ keepSession: true });
-          const checks = await cChecks(await selectedProject(), romSha256);
-          const { address, length, signed } = checks.variable(variable, expected);
-          const result = await emulator.service.inputTest({
-            button,
-            probe: { address, length, signed },
-            expected: expected ?? null,
-            offsets,
-            hold,
-            within,
-          });
-          return { frame, romSha256, button, variable, hold, within, ...result };
-        }, extra.signal),
-      ),
-  );
+  registerInputTest(server, context);
   server.registerTool(
     "emulator_inspect",
     {

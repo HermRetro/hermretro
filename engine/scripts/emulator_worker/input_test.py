@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 from typing import Any
 
+from . import frame_profile
 from .protocol import BUTTONS, RequestValidationError, SessionCancelled, bounded_integer
 from .watch import StepWatch, create_pyboy
 
@@ -30,7 +31,14 @@ def validate(params: dict[str, Any]) -> None:
 
 
 def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
-    validate(params)
+    profiling = set(params) == {"frames", "hooks"}
+    if profiling:
+        frame_profile.validate(**params)
+    else:
+        params = params.copy()
+        hooks = params.pop("hooks", {})
+        validate(params)
+        frame_profile.validate(params["offsets"], hooks)
     if worker.active_buttons or worker.sampled_buttons or worker.controller_dirty:
         raise RequestValidationError("Step one frame with buttons:[] before testing taps")
     snapshot = io.BytesIO()
@@ -38,7 +46,18 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
     candidate = create_pyboy(worker.rom_bytes, worker.cgb, worker.runtime["soundEmulated"])
     try:
         candidate.set_emulation_speed(0)
-        return measure(candidate, snapshot, worker.cancel_event, **params)
+        if profiling:
+            return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, **params)}
+        result = measure(candidate, snapshot, worker.cancel_event, **params)
+        # Install breakpoints only after all tap trials. Never instrument the measured button response.
+        if hooks and result["missedOffsets"]:
+            try:
+                result["profile"] = frame_profile.measure(candidate, snapshot, worker.cancel_event, params["offsets"], hooks)
+            except SessionCancelled:
+                raise
+            except Exception:
+                result["profileError"] = "Frame probes unavailable. Tap results stand."
+        return result
     finally:
         candidate.stop(save=False)
 

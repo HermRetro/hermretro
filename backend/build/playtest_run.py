@@ -222,8 +222,8 @@ def run(
         stale = [identifier for identifier in cover["stale"] if plan_checks.check_key(identifier) in wanted]
         if stale:
             return None, (
-                f"{', '.join(stale)} changed in {plan_checks.PLAN_FILE.as_posix()} since it was bound: play it again "
-                'and bind the new recording with chromatic_playtest {"action":"bind"}.'
+                f"{', '.join(stale)} changed in {plan_checks.PLAN_FILE.as_posix()} since it was bound. "
+                'Review chromatic_playtest {"action":"status"} for recheck or bind a new recording.'
             )
         missing = sorted(wanted - set(keys))
         if missing:

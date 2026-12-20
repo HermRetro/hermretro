@@ -95,7 +95,10 @@ def present_game_handler(args: dict, **kwargs) -> str:
         # Asked for as it is, an intact copy of an earlier build is shown, marked as not the sources as they stand.
         if not fresh and not (unfinished and play.playable_intact(Path(root))):
             return tool_error(stale or "The playable copy is not this build.", "BUILD_FIRST", next_step)
-        held = pipeline.gate("chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources)
+        benchmark = runs.session_of([conversation_id, session_id]) is not None
+        held = pipeline.gate(
+            "chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources, benchmark=benchmark
+        )
         if held and not unfinished:
             return json.dumps(held)
         shown_unfinished = None
@@ -119,7 +122,6 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 "call chromatic_present_game again. Never edit the id in game.json or anything in .hermretro/.",
             )
         card = game_card.status(Path(root), strict=True)
-        benchmark = runs.session_of([conversation_id, session_id]) is not None
         if benchmark and not card["complete"]:
             return json.dumps(
                 {

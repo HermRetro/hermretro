@@ -6,11 +6,11 @@ from pathlib import Path
 from ...hermes import host, playtesting
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error, tool_project
-from .. import finish_run, pipeline, plan_checks, playtest, playtest_expectations, recordings, playtest_run
+from .. import finish_run, pipeline, plan_checks, playtest, playtest_expectations, recordings, playtest_run, recovery
 
 logger = host.logger
 
-ACTIONS = ("run", "bind", "unbind", "status")
+ACTIONS = ("run", "bind", "unbind", "status", "recheck")
 BOUND = (
     "chromatic_playtest {} replays every bound check on the game's ROM as it is now: run it after every rebuild "
     "instead of replaying by hand. Compare each requirement with its expectation before claiming coverage."
@@ -90,9 +90,13 @@ PLAYTEST_TOOL = {
             "action": {
                 "type": "string",
                 "enum": list(ACTIONS),
-                "description": "run (default), bind, unbind or status (all outstanding checks without replay).",
+                "description": "run (default), bind, unbind, status (outstanding checks) or recheck (reviewed stale check only, rebind and replay).",
             },
-            "check": {**CHECK, "description": "bind, unbind: the check's ID in the test plan, e.g. 'T3'."},
+            "reviewed": {
+                "type": "string",
+                "description": "recheck only. Copy the status token after reviewing the recording and expectation.",
+            },
+            "check": {**CHECK, "description": "Check ID for bind, unbind or recheck."},
             "recording": {
                 "type": "string",
                 "minLength": 1,
@@ -138,6 +142,7 @@ PLAYTEST_TOOL = {
 FIELDS = {
     "run": {"action", "checks", "project", "detail"},
     "status": {"action", "project"},
+    "recheck": {"action", "project", "check", "reviewed"},
     "bind": {"action", "recording", "bindings", "project", *playtest.ITEM_FIELDS},
     "unbind": {"action", "check", "project"},
 }
@@ -230,6 +235,10 @@ def playtest_handler(args: dict, **kwargs) -> str:
             return _unbind(root, args)
         engine = playtesting.Engine(kwargs)
         with recordings.lock(Path(root)):
+            if action == "recheck":
+                if why := recovery.rebind(Path(root), engine, args.get("check"), args.get("reviewed")):
+                    return tool_error(why, "INVALID_BINDING", "Inspect status or record and bind again.")
+                return _run(root, {"checks": [args["check"]]}, engine)
             return _bind(root, args, engine) if action == "bind" else _run(root, args, engine)
     except host.OtherCopyBusy as error:
         return json.dumps(

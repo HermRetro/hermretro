@@ -5,9 +5,36 @@ from __future__ import annotations
 import json
 import re
 
-from . import source_context
+from .. import build, library
+from . import scope, host, source_context
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.MULTILINE)
+
+
+def after_edit(raw, session_id, conversation_id, *, script=False):
+    """Check only the actual plan of the active game, after a successful file tool."""
+    if not isinstance(raw, str) or "TEST-PLAN.md" not in raw:
+        return raw
+    try:
+        result = json.loads(raw)
+        if not isinstance(result, dict) or result.get("error") or result.get("success") is False:
+            return raw
+        files = result.get("changed" if script else "files_modified")
+        if not isinstance(files, list) or host.is_child(session_id):
+            return raw
+        access = scope.current(session_id, conversation_id)
+        if not access.root or not access.engine:
+            return raw
+        path = access.root / "docs/game/TEST-PLAN.md"
+        target = str(path.relative_to(access.root)) if script else str(path)
+        if target not in files or not library.workspace.allowed(access.root, access.engine, str(path)):
+            return raw
+        if recovery := build.pipeline.plan_edit(access.root):
+            return json.dumps({**result, "playtest": recovery}, separators=(",", ":"))
+    except Exception:
+        # The edit already ran. Never lose the result or retry it for optional feedback.
+        host.logger.debug("Could not check plan changes", exc_info=True)
+    return raw
 
 
 def _patch(data: dict) -> dict | None:

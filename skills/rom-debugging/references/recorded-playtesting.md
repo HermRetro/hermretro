@@ -181,6 +181,11 @@ the replay belongs to the new ROM.
 
 ## The test plan, replayed
 
+Changing a check's words invalidates its previous result. For a result-only edit change just Status.
+Compare the new requirement to the recording and expectation in the edit reply or
+`chromatic_playtest {"action":"status"}`. If both still prove it, pass the offered `recheck` object to
+`chromatic_playtest` to bind and replay just that check. Otherwise record and bind the changed behavior.
+
 For a game with `docs/game/TEST-PLAN.md` open [replay a test plan](plan-replay.md)
 for binding, results and evidence. Use `file_path="references/plan-replay.md"` in this skill.
 

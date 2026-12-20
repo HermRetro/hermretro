@@ -368,12 +368,7 @@ def _complete(batch_id: str, folder: str) -> bool:
     except Exception:  # a game that cannot be read is not shown to be complete
         logger.debug("hermretro: a benchmark run's game was not judged", exc_info=True)
         return False
-    checks = where["checks"]
-    if not where["ready"] or not checks:
-        return False
-    # Delivery allows unbound checks. Benchmarks need evidence for every open check.
-    gaps = set(checks["unbound"] + checks["stale"]) - set(checks["verified"])
-    return not gaps and bool(checks["passed"] or checks["sampled"] or checks["verified"])
+    return build.pipeline.benchmark_ready(where)
 
 
 def _finish(batch_id: str, run: dict, started: float, state: str, receipt, announce, error=None) -> str:

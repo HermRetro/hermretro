@@ -40,6 +40,32 @@ class GameQuality(unittest.TestCase):
     def step(self, *buttons):
         return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
 
+    def test_first_action_offer_survives_compile_failure_but_is_not_repeated(self):
+        self.assertNotIn("notice", self.call("project_create", {}, {"template": "starter", "select": True}))
+        created = self.call("project_create", {"projectRoot": "/game"}, {"template": "c", "select": True})
+        self.assertIn("one real mechanic", created["notice"])
+        self.call("rom_build", {"success": False})
+        data = {
+            "success": True,
+            "builder": "gbdk",
+            "rom": {"sha256": SHA, "path": "game.gbc"},
+            "budget": {"fixedRemaining": 128},
+        }
+        notice = self.call("rom_build", data)["notice"]
+        self.assertIn("chromatic_emulator_step", notice)
+        self.assertIn("128 B", notice)
+        self.assertNotIn("chromatic_emulator_step", self.call("rom_build", data)["notice"])
+
+    def test_profile_is_scoped_to_the_rom_and_never_counts_as_a_tap(self):
+        self.build()
+        profile = {"frames": 60, "joypad": {"activeFrames": 30}, "render": [{"calls": 900}]}
+        self.call("emulator_input_test", {"romSha256": SHA, "profile": profile})
+        summary = self.summary()
+        self.assertIn("Unmeasured", summary["input"])
+        self.assertEqual(summary["lastProfile"], {"frames": 60, "joypad": {"activeFrames": 30}})
+        self.build(OTHER)
+        self.assertNotIn("lastProfile", self.summary(OTHER))
+
     def test_hints_are_contextual_and_bounded_across_rebuilds(self):
         self.build()
         self.call("emulator_run", {"romSha256": OTHER})

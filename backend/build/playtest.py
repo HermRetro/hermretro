@@ -183,7 +183,14 @@ def _finish_problems(manifest: dict, value: str, to_action_index) -> list[str]:
 
 
 def bind_many(
-    root: Path, call: Callable[[str, dict], dict], recording, items, *, named: bool = True
+    root: Path,
+    call: Callable[[str, dict], dict],
+    recording,
+    items,
+    *,
+    named: bool = True,
+    replacing: dict | None = None,
+    definition_seen: str | None = None,
 ) -> tuple[list[dict], list[str]]:
     """Bind open checks to the recording ``recording`` names (a path or a session id), each item (``ITEM_FIELDS``)
     saying where in it its check passed: ``(the bindings, [])``, all kept at once, or ``([], problems)`` with none
@@ -237,13 +244,29 @@ def bind_many(
     bindings = [_binding(draft, shared) for draft in drafts]
 
     def change(state: dict) -> None:
+        if replacing is not None:
+            binding = bindings[0]
+            key = plan_checks.check_key(binding["id"])
+            latest = plan_checks.read_plan(root)
+            if (
+                not latest
+                or definition(latest, key) != definition_seen
+                or binding["check"] != definition_seen
+                or state["bindings"].get(key) != replacing
+                or any(
+                    binding[k] != replacing.get(k)
+                    for k in ("sessionId", "romSha256", "branchId", "toActionIndex", "expect")
+                )
+            ):
+                problems.append("Plan, binding or recording changed. Review status and bind again.")
+                return
         for binding in bindings:
             key = plan_checks.check_key(binding["id"])
             state["bindings"][key] = binding
             state["results"].pop(key, None)
 
     _change(root, change)
-    return bindings, []
+    return ([], problems) if problems else (bindings, [])
 
 
 def _open_check(plan: plan_checks.Plan, item) -> str | None:

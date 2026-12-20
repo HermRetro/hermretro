@@ -83,6 +83,11 @@ After fixing a fault, rebuild and play the same inputs again on the new ROM.
 
 - **Example:** `chromatic_emulator_input_test {"button":"a","variable":"jumping","expected":1,"offsets":32}`
 
+For a neutral profile alone use `chromatic_emulator_input_test {"profileFrames":120}` (1–600).
+Missed taps automatically profile the offset window. Look for gaps in joypad and vsync calls
+and rendering peaks on those frames. These are GBDK calls, not CPU time. Direct register reads
+or custom rendering may bypass them. Compare the same scene after an edit.
+
 Step one neutral frame in a busy scene. Use your own fixed WRAM global. Each offset starts from the same snapshot after that many idle frames.
 The copy holds the button for one frame and checks up to six frames from the press. Set `hold` or `within`
 to change those lengths. Compare misses against a two-frame hold. The live game and recording stay put.

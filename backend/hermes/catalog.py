@@ -208,6 +208,10 @@ def _c_guide(args, next_call, engine, components):
 
 
 def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, **_kwargs):
+    if tool_name in ("write_file", "patch", "chromatic_project_script"):
+        return file_feedback.after_edit(
+            next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
+        )
     guide = tool_name == "skill_view" and isinstance(args, dict) and args.get("name") == "hermretro:c-game-development"
     if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
         return next_call(args)

@@ -10,6 +10,12 @@ current plan and ROM through `pipeline.check_summary`. No extra project files ar
 
 ## The test plan, replayed (`chromatic_playtest`)
 
+A successful plan edit can return `playtest` with stale IDs and a suggested recheck. Status returns up to three
+options under `recovery`. Only after comparing the changed requirement with the old recording and expectation
+may an author submit the suggested `{action:"recheck", check, reviewed}`. The token identifies the definition
+and binding. Under the recordings lock the handler validates and rebinds that one check and runs a targeted
+replay. A failed replay still blocks delivery. A changed recording or unsuitable assertion needs a fresh bind.
+
 A check of `docs/game/TEST-PLAN.md` can be bound to a recorded attempt; `chromatic_playtest` replays every bound check
 whose recording is in the game on the game's ROM as it is now (`backend/build/playtest.py`, `backend/build/playtest_run.py`, `backend/build/gateway/playtest_tools.py`). It calls the
 engine as the chat (`host.engine_call`, so the chat's state follows the replays), never touches a device, and is the
@@ -151,6 +157,10 @@ per project in chat memory. None changes recording actions, plan checks or deliv
 ## C input diagnostics
 
 `chromatic_emulator_input_test` takes a button, a typed fixed WRAM variable and optionally an expected integer.
+Alternatively pass only `profileFrames` (1–600) for a neutral frame profile. Tap misses automatically include a
+profile over the offset window. It counts fixed-ROM GBDK joypad and vsync calls by frame, first gap offsets,
+and up to three rendering routines by gap overlap and peak calls. Offsets start at zero. Custom routines and
+direct register access can bypass those probes. These observations do not measure CPU time.
 It requires neutral controls and matching ROM symbols. An isolated PyBoy instance compares offsets 0 through
 `offsets - 1` (1–64, default 16) with a no-input trace. Hold for `hold` frames (1–8, default 1) and look
 for a response within `within` frames including the press (hold through 60, default at least 6).

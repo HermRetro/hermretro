@@ -2,11 +2,11 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 748,
+ "file_count": 750,
  "symlink_count": 0,
- "total_bytes": 38993830,
+ "total_bytes": 39001130,
  "suffix_counts": {
-  ".js": 430,
+  ".js": 431,
   ".h": 60,
   ".c": 53,
   ".json": 47,
@@ -15,7 +15,7 @@
   ".png": 18,
   ".mjs": 17,
   "(none)": 15,
-  ".py": 14,
+  ".py": 15,
   ".s": 11,
   ".txt": 10,
   ".ts": 5,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "398009f69d638929c43c6c05d670963c8f581666af9a3379602d1e23bceb58e5",
+ "aggregate_sha256": "39af44ca9161f9b4d07159824f58f5206a0349d6bee588ceb796f271566e561b",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1897158,
+   "size": 1898283,
    "mode": "0o644",
-   "sha256": "c0ba6adc95d9d7fe217e1a302b1c47aba84bca50c042daa7d5bcad0d6adf0e6c"
+   "sha256": "ffbaa122a22e514e73ce977eb19236c6ae8b6ac931a9eb82a9a9ee5b1d534a81"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -532,11 +532,18 @@
    "sha256": "487fa8a401953b4881f025e6d1168970d353824d142502dade2031f1d0f4310a"
   },
   {
+   "path": "scripts/emulator_worker/frame_profile.py",
+   "type": "file",
+   "size": 2925,
+   "mode": "0o644",
+   "sha256": "3ab104ee851fa2cfc0f2952e644cc78e7d7a79fae0dfa1a90b6b10ebd412faea"
+  },
+  {
    "path": "scripts/emulator_worker/input_test.py",
    "type": "file",
-   "size": 4211,
+   "size": 5113,
    "mode": "0o644",
-   "sha256": "12debd1c2e7e792ed977241ddf379a2047d80bafab94a1b7d58c88c7e26ab238"
+   "sha256": "6e06453455718194a7040c74e85d0350e2eaf4992f7551c10747c182225d0735"
   },
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
@@ -1080,9 +1087,9 @@
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 8115,
+   "size": 9165,
    "mode": "0o644",
-   "sha256": "2be66b2b431292febafbe88e693df718d95e303ba1cca3d87bc2d841e3101b9a"
+   "sha256": "cc7489e8a1af737072bb92b78e5e49999b3faa5418b69f990d0a86e5b778e249"
   },
   {
    "path": "src/debug/debug-symbols.js",
@@ -2151,9 +2158,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27194,
+   "size": 25535,
    "mode": "0o644",
-   "sha256": "b163886141e93b248237e0ebd46a58ccc65fecbb1f3633af9c762adc49237251"
+   "sha256": "e00fbeb31aa21044597797339092502fa6c6bfa658011e3021871fc769f60d20"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",
@@ -2168,6 +2175,13 @@
    "size": 4672,
    "mode": "0o644",
    "sha256": "5c00b373f0b3cc29227dd6ddcaf5e71fd9bc9972064ed3ce6510624add97b00a"
+  },
+  {
+   "path": "src/tool-domains/input-test.js",
+   "type": "file",
+   "size": 2957,
+   "mode": "0o644",
+   "sha256": "206c03b89c2a14c2abde338d5a9d6c87e96a05e36365d3f212e41970961ce0fb"
   },
   {
    "path": "src/tool-domains/palettes-scenes.js",

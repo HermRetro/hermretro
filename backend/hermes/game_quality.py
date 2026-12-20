@@ -50,6 +50,7 @@ class Review:
     tight: dict
     steps: int = 0
     suggested: set[str] = field(default_factory=set)
+    profile: dict | None = None
     probes: int = 0
     misses: int = 0
     unclear: int = 0
@@ -66,7 +67,7 @@ class Review:
             self.suggested.add("tap")
             return (
                 'Timing matters? In a busy scene step one neutral frame, then chromatic_emulator_input_test '
-                f'{{"button":"{button}","variable":"state"}}. Use your effect global. No live advance.'
+                f'{{"button":"{button}","variable":"state"}}. Use your effect global. Or pass {{"profileFrames":120}} alone for input and render gaps.'
             )
         if self.steps >= 3 and "route" not in self.suggested:
             self.suggested.add("route")
@@ -75,6 +76,11 @@ class Review:
 
     def record(self, tool, data):
         if tool == "emulator_input_test":
+            if profile := data.get("profile"):
+                self.profile = {k: profile[k] for k in ("frames", "joypad", "vsync") if k in profile}
+                self.suggested.add("tap")
+                if "missedOffsets" not in data:
+                    return None
             self.probes += 1
             self.misses += len(data["missedOffsets"])
             self.unclear += len(data.get("inconclusiveOffsets", []))
@@ -95,6 +101,8 @@ class Review:
             result["input"] = {"tests": self.probes, "missed": self.misses, "inconclusive": self.unclear}
         else:
             result["input"] = "Unmeasured. For timing-sensitive actions try chromatic_emulator_input_test."
+        if self.profile:
+            result["lastProfile"] = self.profile
         if self.layouts:
             result["layout"] = {"samples": self.layouts, "clipped": self.clipped, "overlaps": self.overlaps}
         else:
@@ -105,6 +113,11 @@ class Review:
 def observe(state, tool, args, data):
     """Called under the chat lock. Bind every measurement to its actual ROM, including after a rebuild."""
     review = state.get("quality")
+    if tool == "project_create" and args.get("template") == "c" and args.get("select"):
+        state["firstPlay"] = True
+        return "Fast first build: try one real mechanic in src/main.c with temporary graphics. Build and test it before expanding."
+    if tool == "emulator_run":
+        state.pop("firstPlay", None)
     if tool == "c_check" and data.get("success") and data.get("budget"):
         return _space(_tight(data["budget"]))
     if tool == "rom_build" and data.get("success"):
@@ -118,7 +131,11 @@ def observe(state, tool, args, data):
             state["quality"] = Review(sha, tight, suggested=review.suggested if review else set())
         else:
             review.tight = tight
-        return _space(tight)
+        warning = _space(tight)
+        if state.pop("firstPlay", None) and data["rom"].get("path"):
+            tip = "Try chromatic_emulator_run with this ROM, then chromatic_emulator_step with one action and check its effect."
+            return f"{warning} {tip}" if warning else tip
+        return warning
     if not review and tool == "emulator_input_test" and data.get("romSha256"):
         # A resumed chat can test the existing C build before rebuilding.
         review = state["quality"] = Review(data["romSha256"], {})
