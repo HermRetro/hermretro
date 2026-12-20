@@ -196,7 +196,9 @@ def run_suite(root: Path, run: Callable, temp_base: str, *, selected: list[str] 
             return "", "\n".join(unit_home.leaks(h, t, root, temp_base, rerun, modules=shards[i]) for i, h, t in dirty)
     stderr = "\n".join(result.stderr for result in results)
     if selected is None:
-        save(times, {**load(times), **module_times(stderr)})
+        live = set(modules)
+        kept = {name: seconds for name, seconds in load(times).items() if name in live}
+        save(times, {**kept, **module_times(stderr)})
     counts = [int(found) for found in re.findall(r"^Ran (\d+) tests? in ", stderr, re.M)]
     ran = f"Ran {sum(counts)} tests in {wall:.3f}s ({len(shards)} processes)" if counts else "ok"
     # A test skipped in every run is otherwise never seen: unittest's last line, "OK (skipped=3)", of each process

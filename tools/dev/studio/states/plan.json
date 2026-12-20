@@ -13,6 +13,9 @@
     "wait Finish for me --timeout 30",
     "click Approve brief",
     "wait Three looks for the pond. --timeout 300",
+    "wait Morning --timeout 30",
+    "wait Dusk --timeout 30",
+    "wait Night --timeout 30",
     "wait Finish for me --timeout 30"
   ],
   "parts": {
@@ -31,13 +34,18 @@
         ]
       },
       {
-        "call": [
-          {
-            "tool": "terminal",
-            "args": {
-              "command": "mkdir -p \"{GAMES}/Frog Post/art\" && cp \"{ART}/plan-cover-leap.png\" \"{ART}/plan-cover-letter.png\" \"{ART}/plan-cover-round.png\" \"{ART}/plan-level-bank.png\" \"{ART}/plan-level-reeds.png\" \"{ART}/plan-style-dusk.png\" \"{ART}/plan-style-morning.png\" \"{ART}/plan-style-night.png\" \"{ART}/plan-title-night.png\" \"{ART}/plan-title-postmark.png\" \"{ART}/plan-title-ripples.png\" \"{GAMES}/Frog Post/art/\""
-            }
-          }
+        "projectArt": [
+          "plan-cover-leap.png",
+          "plan-cover-letter.png",
+          "plan-cover-round.png",
+          "plan-level-bank.png",
+          "plan-level-reeds.png",
+          "plan-style-dusk.png",
+          "plan-style-morning.png",
+          "plan-style-night.png",
+          "plan-title-night.png",
+          "plan-title-postmark.png",
+          "plan-title-ripples.png"
         ]
       }
     ],
@@ -124,7 +132,8 @@
           {
             "tool": "chromatic_present_game",
             "args": {
-              "note": "Round 1 is playable."
+              "note": "Round 1 is playable.",
+              "unfinished": "First level review"
             }
           }
         ]
@@ -135,26 +144,17 @@
             "tool": "chromatic_plan_review",
             "args": {
               "stage": "level",
-              "tuning": [
-                {
-                  "name": "Hop speed",
-                  "value": "8 frames"
-                },
-                {
-                  "name": "Heron speed",
-                  "value": "Slow"
-                },
-                {
-                  "name": "Letters",
-                  "value": "2"
-                }
+              "levelName": "Home Pond",
+              "playtest": [
+                "Could you reach the mailbox?",
+                "Did you have time to dodge the heron?"
               ]
             }
           }
         ]
       },
       {
-        "say": "Round 1 is ready to play."
+        "say": "Try the first delivery."
       }
     ],
     "start-round-2": [
@@ -261,6 +261,254 @@
       },
       {
         "say": "**Frog Post** is ready."
+      }
+    ],
+    "sound-review": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_music_compose",
+            "args": {
+              "assetPath": "assets/music/pond-song.uge",
+              "name": "Pond song",
+              "id": "9bff15ee-594c-47a9-9f41-cccd1e5efe27",
+              "ticksPerRow": 8,
+              "sections": [
+                {
+                  "name": "A",
+                  "pulse1": "G4:2 C5:2 E5:1 G5:1 E5:2",
+                  "wave": "C3:4 G2:4"
+                }
+              ],
+              "order": [
+                "A"
+              ],
+              "overwrite": true
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_music_compose",
+            "args": {
+              "assetPath": "assets/music/dusk.uge",
+              "name": "Dusk",
+              "id": "8958aa55-be8a-4a29-89e1-41eee25b8a48",
+              "ticksPerRow": 8,
+              "sections": [
+                {
+                  "name": "A",
+                  "pulse1": "A3:4 E4:2 C4:2 B3:4",
+                  "wave": "A2:8 E2:8"
+                }
+              ],
+              "order": [
+                "A"
+              ],
+              "overwrite": true
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_scene_apply",
+            "args": {
+              "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a",
+              "operations": [
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 0,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 60
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 1,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 5,
+                      "duration": 0.25,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 2,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 60
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 3,
+                  "event": {
+                    "command": "EVENT_MUSIC_PLAY",
+                    "args": {
+                      "musicId": "9bff15ee-594c-47a9-9f41-cccd1e5efe27"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 4,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 180
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 5,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 5,
+                      "duration": 0.25,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 6,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 90
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 7,
+                  "event": {
+                    "command": "EVENT_MUSIC_PLAY",
+                    "args": {
+                      "musicId": "8958aa55-be8a-4a29-89e1-41eee25b8a48"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_rom_build",
+            "args": {}
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_plan_review",
+            "args": {
+              "stage": "art",
+              "music": [
+                {
+                  "name": "Pond song",
+                  "scene": "Home Pond",
+                  "solo": {
+                    "start": 178,
+                    "frames": 115
+                  }
+                },
+                {
+                  "name": "Dusk",
+                  "scene": "Reed Bend",
+                  "solo": {
+                    "start": 455,
+                    "frames": 226
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "name": "Hop",
+                  "scene": "Player",
+                  "solo": {
+                    "start": 70,
+                    "frames": 40
+                  },
+                  "inGame": {
+                    "start": 280,
+                    "frames": 105
+                  }
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   },
@@ -467,33 +715,7 @@
     {
       "match": "Approved: style",
       "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_review",
-              "args": {
-                "stage": "art",
-                "music": [
-                  {
-                    "name": "Pond song",
-                    "notes": "G4:2 C5:2 E5:1 G5:1 E5:2"
-                  },
-                  {
-                    "name": "Dusk",
-                    "notes": "A3:4 E4:2 C4:2 B3:4"
-                  }
-                ],
-                "effects": [
-                  {
-                    "name": "Hop",
-                    "notes": "C4:1 G4:1 C5:1",
-                    "ticksPerRow": 3
-                  }
-                ]
-              }
-            }
-          ]
-        },
+        "sound-review",
         {
           "say": "The art is in."
         }
@@ -588,26 +810,16 @@
       ]
     },
     {
-      "match": ", The letter).",
+      "match": " The letter).",
       "steps": [
         "cover-letter",
         "start-round-2",
-        {
-          "think": "Round 2 next.",
-          "say": "Building round 2.",
-          "hold": true,
-          "call": [
-            {
-              "tool": "chromatic_rom_build",
-              "args": {}
-            }
-          ]
-        },
+        "build-round-2",
         "finish"
       ]
     },
     {
-      "match": ", The round).",
+      "match": " The round).",
       "steps": [
         "cover-round",
         "start-round-2",
@@ -647,33 +859,7 @@
     {
       "match": "Decide the style for me",
       "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_review",
-              "args": {
-                "stage": "art",
-                "music": [
-                  {
-                    "name": "Pond song",
-                    "notes": "G4:2 C5:2 E5:1 G5:1 E5:2"
-                  },
-                  {
-                    "name": "Dusk",
-                    "notes": "A3:4 E4:2 C4:2 B3:4"
-                  }
-                ],
-                "effects": [
-                  {
-                    "name": "Hop",
-                    "notes": "C4:1 G4:1 C5:1",
-                    "ticksPerRow": 3
-                  }
-                ]
-              }
-            }
-          ]
-        },
+        "sound-review",
         {
           "say": "The art is in."
         }
@@ -784,6 +970,44 @@
           ]
         },
         "finish"
+      ]
+    },
+    {
+      "match": "A broken question about a lantern",
+      "steps": [
+        {
+          "say": "<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"tool_call\">\n<｜DSML｜ parameter name=\"calls\" string=\"false\">[{\"name\":\"chromatic_plan_ask\",\"arguments\":{\"questions\":[\"Lantern?\"]}}</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>"
+        }
+      ]
+    },
+    {
+      "match": "Retry Guided questions (brief, revision 0).",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "questions": [
+                  "What powers the lantern?"
+                ],
+                "choices": [
+                  [
+                    {
+                      "name": "Fireflies"
+                    },
+                    {
+                      "name": "Moonlight"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "One choice first."
+        }
       ]
     }
   ]

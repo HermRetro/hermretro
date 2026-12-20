@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,7 @@ class StateFilesTest(unittest.TestCase):
                 "turn-error",
                 "plan",
                 "plan-working",
+                "guided-complete",
             },
         )
         for name, state in states.items():
@@ -62,6 +64,7 @@ class StateFilesTest(unittest.TestCase):
         self.assertEqual(
             [call["tool"] for call in calls], ["chromatic_script_edit", "chromatic_rom_build", "chromatic_script_edit"]
         )
+        self.assertEqual([step.get("expectBuildFailure") for step in script["steps"]], [None, True, None, None])
         insert, _, delete = (call["args"] for call in calls)
         scene = json.loads((TOP / "engine/examples/starter/project/scenes/start/scene.gbsres").read_text())
         self.assertEqual(insert["target"], {"sceneId": scene["id"]})
@@ -70,6 +73,25 @@ class StateFilesTest(unittest.TestCase):
         self.assertEqual(delete["action"], "delete")
         self.assertEqual(delete["target"], insert["target"])
         self.assertEqual(delete["eventId"], insert["event"]["id"])
+
+    def test_project_art_requires_project_creation_and_local_fixtures(self):
+        create = {"call": [{"tool": "chromatic_project_create"}]}
+        for image in ("../pond.png", "missing.png"):
+            self.state("bad", saved=True, scripts=[{"match": "pond", "steps": [create, {"projectArt": [image]}]}])
+            self.assertIn("bad.json", self.refused())
+        self.state("bad", saved=True, scripts=[{"match": "pond", "steps": [{"projectArt": ["pond.png"]}]}])
+        self.assertIn("must follow project creation", self.refused())
+
+    def test_project_art_changes_invalidate_the_recipe(self):
+        image = self.folder / "art" / "frog.png"
+        script = {
+            "match": "frog",
+            "steps": [{"call": [{"tool": "chromatic_project_create"}]}, {"projectArt": [image.name]}],
+        }
+        image.write_bytes(b"morning")
+        before = self.recipe(scripts=[script])
+        image.write_bytes(b"dusk")
+        self.assertNotEqual(before, self.recipe(scripts=[script]))
 
     def test_a_state_is_read_with_what_it_left_out(self):
         self.state("next", **{"from": "base"})
@@ -226,6 +248,53 @@ class PlanStatesTest(unittest.TestCase):
     def covers(self, said):
         return [Path(call["args"]["cover"]).name for call in self.calls(said) if call["tool"] == "chromatic_game_info"]
 
+    def test_guided_demo_stages_its_art_then_reaches_the_finished_game(self):
+        turns = [
+            "A frog delivers letters across a pond",
+            "What gets in the frog's way?",
+            "Approved: brief.",
+            "Approved: style (Dusk).",
+            "Approved: art.",
+            "Approved: first level.",
+            "Approved: levels.",
+            "Approved: presentation (title #2 Ripples, cover #3 The letter).",
+        ]
+        steps = [step for turn in turns for step in self.script(turn)["steps"]]
+        self.assertFalse(any(step.get("hold") for step in steps))
+        calls = [call for step in steps for call in step.get("call", [])]
+        tools = [call["tool"] for call in calls]
+        self.assertNotIn("terminal", tools)
+        self.assertEqual(tools[0], "chromatic_plan_ask")
+        self.assertEqual(
+            tools[2:6], ["chromatic_project_create", "write_file", "chromatic_project_script", "chromatic_plan_review"]
+        )
+        cards = [call["args"] for call in calls if call["tool"] == "chromatic_plan_review"]
+        self.assertEqual(
+            [card["stage"] for card in cards], ["brief", "style", "art", "level", "levels", "presentation"]
+        )
+        self.assertEqual([item["name"] for item in cards[1]["options"]], ["Morning", "Dusk", "Night"])
+        self.assertTrue(cards[2]["music"] and cards[2]["effects"])
+        self.assertTrue(cards[3]["playtest"])
+        previews = [call["args"] for call in calls if call["tool"] == "chromatic_present_game"]
+        self.assertTrue(previews[0]["unfinished"])
+        self.assertNotIn("unfinished", previews[1])
+        self.assertEqual(tools[-3:], ["chromatic_plan_progress", "chromatic_build_report", "chromatic_present_game"])
+
+        write, run = calls[3]["args"], calls[4]["args"]
+        self.assertEqual(write["path"], "{PROJECT}/" + run["script"])
+        with tempfile.TemporaryDirectory() as directory:
+            art = Path(directory, "art")
+            art.mkdir()
+            Path(directory, run["script"]).write_text(write["content"])
+            subprocess.run([sys.executable, "-I", run["script"]], cwd=directory, check=True, timeout=10)
+            images = cards[1]["options"] + cards[4]["options"] + cards[5]["title"] + cards[5]["cover"]
+            self.assertEqual({item["image"] for item in images}, {"art/" + file.name for file in art.glob("*.png")})
+            fixtures = state_files.FOLDER / "art"
+            self.assertEqual(
+                {image.name: image.read_bytes() for image in art.glob("*.png")},
+                {image.name: image.read_bytes() for image in fixtures.glob("plan-*.png")},
+            )
+
     def test_the_held_planning_turn_waits_for_what_its_script_says_while_held(self):
         state = state_files.read()["plan-working"]
         held = self.script(state["steps"][0])["steps"][0]
@@ -241,9 +310,30 @@ class PlanStatesTest(unittest.TestCase):
 
     def test_saved_brief_in_context_does_not_repeat_project_creation(self):
         calls = self.calls('Approved: brief={"summary":"The pond"}. Approved: style (Dusk).')
-        self.assertEqual([call["args"].get("stage") for call in calls], ["art"])
+        self.assertEqual(
+            [call["tool"] for call in calls],
+            [
+                "chromatic_music_compose",
+                "chromatic_music_compose",
+                "chromatic_scene_apply",
+                "chromatic_rom_build",
+                "chromatic_plan_review",
+            ],
+        )
+        card = calls[-1]["args"]
+        self.assertEqual(card["stage"], "art")
+        self.assertEqual(len(card["music"]), 2)
+        self.assertTrue(all(cue["solo"]["frames"] for cue in card["music"]))
+        effect = card["effects"][0]
+        self.assertLess(effect["solo"]["start"] + effect["solo"]["frames"], effect["inGame"]["start"])
 
     def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
+        self.assertEqual(
+            self.covers("Approved: presentation (title #2 Ripples, cover #3 The letter)."), ["plan-cover-letter.png"]
+        )
+        self.assertEqual(
+            self.covers("Approved: presentation (title #2 Ripples, cover #2 The round)."), ["plan-cover-round.png"]
+        )
         self.assertEqual(self.covers("Approved: presentation (Ripples, The letter)."), ["plan-cover-letter.png"])
         self.assertEqual(self.covers("Approved: presentation (Ripples, The leap)."), ["plan-cover-leap.png"])
         self.assertEqual(self.covers("Approved: presentation (Ripples, The round)."), ["plan-cover-round.png"])

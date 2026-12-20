@@ -7,7 +7,6 @@ const LABEL = /^\s*(?:[A-Za-z_.$][\w.$]*|\d+\$)\s*::?/;
 const DIRECTIVE = /^\s*\.(incbin|include)(?![\w$.])(.*)$/i;
 const QUOTED = /^\s*"([^"]*)"/;
 const slashed = (relative) => relative.split(path.sep).join("/");
-const PREPROCESSED = path.join("build", "preprocessed.d");
 
 /** The prerequisites of the one rule in a dependency file, unescaped as GCC's preprocessor writes them. */
 export function dependencyFiles(text) {
@@ -63,12 +62,12 @@ const allowed = (roots, file) => isInside(roots.staging, file) || isInside(roots
 
 // sdcc writes its dependency list when its preprocessor ends, which a compile that stops first, as on a file that is
 // not C, never lets it do; its preprocessor alone (`preprocess`) ends on any file.
-async function dependencyList(roots, stem, preprocess) {
+async function dependencyList(roots, stem, preprocess, preprocessed) {
   const text = await readIfPresent(`${stem}.d`);
   if (text !== undefined) return { text };
-  const listed = path.join(roots.staging, PREPROCESSED);
+  const listed = path.join(roots.staging, preprocessed);
   await rm(listed, { force: true });
-  const stop = await preprocess(PREPROCESSED);
+  const stop = await preprocess(preprocessed);
   if (stop) return { halted: stop };
   const generated = await readIfPresent(listed);
   return generated === undefined ? { unlisted: true } : { text: generated, generated: true };
@@ -140,7 +139,7 @@ async function outsideDirective(roots, file, { search, include }, place, { seen,
  * preprocessor's dependency list (the compile's, else one from `preprocess(file)`, which runs the preprocessor alone
  * to write it and gives a reason when stopped), then every .incbin and .include of the assembly lcc assembled. Between
  * files it stops with `{ halted }` once `halted()` names a reason; `{ unlisted: true }` when neither list was written. */
-export async function readOutsideGame(roots, source, object, { preprocess, halted }) {
+export async function readOutsideGame(roots, source, object, { preprocess, halted, preprocessed }) {
   const walk = { seen: new Set(), halted };
   if (source.endsWith(".s")) {
     const file = path.join(roots.staging, source);
@@ -149,7 +148,7 @@ export async function readOutsideGame(roots, source, object, { preprocess, halte
   }
   const stem = path.join(roots.staging, object.replace(/\.o$/, ""));
   const assembly = { search: [path.dirname(stem)], include: [] };
-  const listed = await dependencyList(roots, stem, preprocess);
+  const listed = await dependencyList(roots, stem, preprocess, preprocessed);
   if (listed.text === undefined) return listed;
   return (
     (await outsideDependency(roots, source, listed, halted)) ??

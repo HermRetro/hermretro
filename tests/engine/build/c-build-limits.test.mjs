@@ -7,6 +7,7 @@ import test from "node:test";
 import { C_OUTPUT_BUDGET_BYTES } from "../../../engine/src/build/c-commands.js";
 import {
   abortWhenCompiling,
+  assertCompiledPrefix,
   assertNoStaging,
   builtFiles,
   cGame,
@@ -19,13 +20,16 @@ const MiB = 1024 * 1024;
 const codes = (result) => result.diagnostics.map(({ code, resourcePath }) => ({ code, resourcePath }));
 
 test("the output of every command counts against one budget: the build stops once it is spent", async (t) => {
-  const files = { "src/a.c": "FAIL broken here\n" };
-  for (const name of ["b", "c", "d", "e", "f", "g"]) files[`src/${name}.c`] = `SPAM ${2 * MiB}\n`;
+  const files = { "src/a.c": "FAIL broken here\n", "src/main.c": "SLEEP 5000\n" };
+  for (const name of ["b", "c", "d", "e"]) files[`src/${name}.c`] = `SPAM ${2 * MiB}\n`;
+  for (const name of ["f", "g", "h", "z_after"]) files[`src/${name}.c`] = "SLEEP 5000\n";
   const game = await cGame(t, files);
   const { result } = await game.build();
   assert.deepEqual([result.success, result.outputTruncated, result.rom], [false, true, null]);
   const { compiled, linked } = compiledAndLinked(await game.calls());
-  assert.deepEqual(compiled, ["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c"], "no compile once it is spent");
+  const ordered = Object.keys(files).sort();
+  assertCompiledPrefix(compiled, ordered, 4, 5);
+  assert.equal(compiled.includes("src/z_after.c"), false, "no compile once it is spent");
   assert.equal(linked, undefined);
   assert.ok(Buffer.byteLength(result.stdout + result.stderr) <= C_OUTPUT_BUDGET_BYTES + 1024);
   assert.ok((await readFile(result.logPath)).length <= C_OUTPUT_BUDGET_BYTES + 4096);
@@ -45,19 +49,39 @@ test("a build stopped by the budget alone reports no exit code, and its log says
 });
 
 test("a compile error and a later command that overflows the budget are both reported", async (t) => {
-  const game = await cGame(t, { "src/a.c": "FAIL broken here\n", "src/b.c": `SPAM ${9 * MiB}\n`, "src/c.c": "int c;\n" });
+  const game = await cGame(t, {
+    "src/a.c": "FAIL broken here\n",
+    "src/b.c": `SPAM ${9 * MiB}\n`,
+    "src/c.c": "SLEEP 5000\n",
+    "src/d.c": "SLEEP 5000\n",
+    "src/e.c": "SLEEP 5000\n",
+    "src/z_after.c": "int z;\n",
+  });
   const { result } = await game.build();
   assert.deepEqual([result.success, result.outputTruncated, result.cancelled], [false, true, undefined]);
   assert.deepEqual(codes(result).slice(0, 2), [
     { code: "BUILD_OUTPUT_LIMIT", resourcePath: undefined },
     { code: "COMPILER_ERROR", resourcePath: "src/a.c" },
   ]);
-  assert.equal(compiledAndLinked(await game.calls()).compiled.includes("src/c.c"), false);
+  const { compiled, linked } = compiledAndLinked(await game.calls());
+  assertCompiledPrefix(compiled, ["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c", "src/main.c", "src/z_after.c"], 1);
+  assert.equal(compiled.includes("src/z_after.c"), false);
+  assert.equal(linked, undefined);
 });
 
 test("a compile error and a later compile that uses up the time are both reported", async (t) => {
-  const game = await cGame(t, { "src/a.c": "FAIL broken here\n", "src/b.c": "SLEEP 60000\n", "src/c.c": "int c;\n" });
-  commandsTake(t, game, 59_000);
+  const game = await cGame(t, {
+    "src/a.c": "FAIL broken here\n",
+    "src/b.c": "SLEEP 150\n",
+    "src/c.c": "SLEEP 150\n",
+    "src/d.c": "SLEEP 150\n",
+    "src/e.c": "SLEEP 60000\n",
+    "src/f.c": "SLEEP 60000\n",
+    "src/g.c": "SLEEP 60000\n",
+    "src/h.c": "SLEEP 60000\n",
+    "src/z_after.c": "int z;\n",
+  });
+  commandsTake(t, game, 14_000);
   const { result } = await game.build({ timeoutMs: 60_000 });
   assert.deepEqual([result.success, result.outputTruncated, result.cancelled], [false, undefined, undefined]);
   assert.deepEqual(codes(result), [
@@ -66,7 +90,15 @@ test("a compile error and a later compile that uses up the time are both reporte
   ]);
   assert.equal(result.exitCode, 1, "the compile error's exit code");
   const { compiled, linked } = compiledAndLinked(await game.calls());
-  assert.deepEqual([compiled.includes("src/c.c"), linked], [false, undefined]);
+  assertCompiledPrefix(
+    compiled,
+    ["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c", "src/f.c", "src/g.c", "src/h.c", "src/main.c", "src/z_after.c"],
+    4,
+    4,
+    { required: "src/a.c" },
+  );
+  assert.ok(compiled.length >= 4, `expected at least 4 compiles before timeout, got ${JSON.stringify(compiled)}`);
+  assert.deepEqual([compiled.includes("src/z_after.c"), linked], [false, undefined]);
   await assertNoStaging(game.root);
 });
 
@@ -90,20 +122,24 @@ test("a deadline that passes after the link, during the cartridge check, fails t
   await assertNoStaging(game.root);
 });
 
-const SEVENTEEN = Array.from({ length: 17 }, (_, index) => `e${String(index).padStart(2, "0")}`);
+const TWENTY = Array.from({ length: 20 }, (_, index) => `e${String(index).padStart(2, "0")}`);
 
 for (const [stop, code, last, run] of [
   ["a file read from outside the game", "C_SOURCE_OUTSIDE_GAME", async (t) => `READ ${await outsideFile(t)}\n`],
   ["the time limit", "BUILD_TIMEOUT", () => "int z;\n", (t, game) => {
-    commandsTake(t, game, Math.ceil(60_000 / 18));
-    return { timeoutMs: 60_000 };
+    commandsTake(t, game, 3_000);
+    return { timeoutMs: 72_000 };
   }],
   ["a cancel", "BUILD_CANCELLED", () => "SLEEP 30000\n", (t, game) => ({ signal: abortWhenCompiling(t, game, "src/z.c") })],
   ["the output budget", "BUILD_OUTPUT_LIMIT", () => `SPAM ${9 * MiB}\n`],
 ]) {
   test(`${stop} after more compile errors than are listed comes first, and the build log says it`, async (t) => {
-    const files = Object.fromEntries(SEVENTEEN.map((name) => [`src/${name}.c`, `FAIL broken ${name}\n`]));
-    const game = await cGame(t, { ...files, "src/z.c": await last(t) });
+    const files = Object.fromEntries(TWENTY.map((name) => [`src/${name}.c`, `FAIL broken ${name}\n`]));
+    const padding =
+      stop === "the time limit"
+        ? { "src/y1.c": "int y1;\n", "src/y2.c": "int y2;\n", "src/y3.c": "int y3;\n", "src/y4.c": "int y4;\n" }
+        : {};
+    const game = await cGame(t, { ...files, ...padding, "src/z.c": await last(t) });
     const { result } = await game.build(run?.(t, game));
     assert.equal(result.success, false);
     assert.equal(result.diagnosticsTruncated, true);
@@ -115,7 +151,7 @@ for (const [stop, code, last, run] of [
 }
 
 test("a failed cartridge check after more error lines than are listed comes first, and the build log says it", async (t) => {
-  const said = SEVENTEEN.map((name) => `SAY src/main.c:1: error 20: ${name}`).join("\n");
+  const said = TWENTY.map((name) => `SAY src/main.c:1: error 20: ${name}`).join("\n");
   const game = await cGame(t, { "src/main.c": `${said}\nBAD_LOGO\n` });
   const { result } = await game.build();
   assert.deepEqual([result.success, result.diagnosticsTruncated, result.exitCode], [false, true, 0]);

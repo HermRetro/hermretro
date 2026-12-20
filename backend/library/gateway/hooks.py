@@ -45,16 +45,22 @@ def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None
 
 
 def game_context(source_guidance):
-    def build_context(session_id=None, is_first_turn=False, **_kwargs):
+    def build_context(session_id=None, is_first_turn=False, user_message=None, **_kwargs):
+        retry = plan_stages.retry_request(user_message)
+        unavailable = {"action": "block", "message": "That Guided review is no longer available."} if retry else None
         if not isinstance(session_id, str) or not session_id:
-            return None
+            return unavailable
         try:
             profile = host.profile_identity()
-            kind, bound = host.registry().binding_for(profile, [session_id])
+            registry = host.registry()
+            find = bindings.plan_in(profile, ids=[session_id])
+            if retry:
+                return {"context": plan_stages.recover(registry, find, retry)}
+            kind, bound = registry.binding_for(profile, [session_id])
             if kind and plan_stages.owned(bound, profile) and plan_stages.public(bound):
-                plan_stages.answered(host.registry(), bindings.plan_in(profile, ids=[session_id]))
+                plan_stages.answered(registry, find)
         except Exception:
-            return None
+            return unavailable
         if kind not in ("game", "pending"):
             return None
         context = workflow.context(kind, bound, profile, is_first_turn)

@@ -11,7 +11,7 @@ Use the following references for the full request and result shapes.
 | [Maintenance](maintenance.md) | `install`, `remove_tools`, `reset_plan`, `reset`, `releases` and `page_art` |
 | [Games and hardware](installed-games.md) | Downloaded games, delete, install on Chromatic, broker holds, test builds, saves, captures and `chromatic_present_game` |
 | [Benchmark](benchmark.md) | Setup, saved prompts and lineups, running a batch, reading the results and keeping a game |
-| [Build workflow](build-workflow.md) | Planning, `chromatic_build_report` and the pipeline gate |
+| [Build workflow](build-workflow.md) | Guided reviews and sound recordings, `chromatic_build_report` and the pipeline gate |
 | [Playtesting](playtesting.md) | `chromatic_playtest`, evidence, replay and recording retention |
 | [Game data](game-data.md) | Publishing, build history, the game card and [the game object](game-data.md#the-game-object) |
 

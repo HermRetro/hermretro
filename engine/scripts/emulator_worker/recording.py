@@ -359,8 +359,12 @@ class Recording:
         # bytesUsed includes the manifest itself, including the digits of that count.
         for _ in range(4):
             data = encoded(body) + b"\n"
-            body["bytesUsed"] = self.bytes_used - previous_size + len(data)
-        data = encoded(body) + b"\n"
+            expected = self.bytes_used - previous_size + len(data)
+            if body["bytesUsed"] == expected:
+                break
+            body["bytesUsed"] = expected
+        else:
+            data = encoded(body) + b"\n"
         self.check_budget(max(0, len(data) - previous_size), emergency=True)
         temporary = self.root / f".recording-{uuid.uuid4().hex}.tmp"
         if self.resolve_path(str(path), existing=False) != path or path.is_symlink():

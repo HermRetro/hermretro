@@ -14,6 +14,34 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_USERS = {"u", "you"}
 # Vendored or generated files are not ours to change here. The engine is ours, so it is checked, bundle included.
 SKIPPED = ("desktop/plugin.js", "player/frame-shim.js", "player/web/", "tools/npm/")
+BINARY_EXTENSIONS = frozenset(
+    {
+        ".png",
+        ".webp",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".ico",
+        ".bmp",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".otf",
+        ".gb",
+        ".gbc",
+        ".bin",
+        ".rom",
+        ".wav",
+        ".mp3",
+        ".ogg",
+        ".zip",
+        ".gz",
+        ".tar",
+        ".tgz",
+        ".xz",
+        ".pdf",
+    }
+)
 HOME = re.compile(r"(?<![\w.#/-])/(?:home|Users)/([A-Za-z0-9._-]+)")
 RUNTIME = re.compile(r"/run/user/\d+")
 # Assembled so this file does not match itself.
@@ -34,11 +62,13 @@ class Portable(unittest.TestCase):
         hits = []
         for name in sorted(filter(None, out.split("\0"))):
             path = ROOT / name
-            if name.startswith(SKIPPED) or not path.is_file():
+            if name.startswith(SKIPPED) or path.suffix.lower() in BINARY_EXTENSIONS or not path.is_file():
                 continue
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
+                continue
+            if not (HOME.search(text) or RUNTIME.search(text) or NAMES.search(text)):
                 continue
             for number, line in enumerate(text.splitlines(), 1):
                 found = [m.group(0) for m in HOME.finditer(line) if m.group(1) not in FIXTURE_USERS]

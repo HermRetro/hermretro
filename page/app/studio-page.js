@@ -20,7 +20,7 @@ import { BackgroundLayer } from './background-layer.js'
 import { lendGo } from '#core/chat-insert.js'
 import { FeatureFlags } from '#core/feature-flags.js'
 import { flagsOn } from './flags.js'
-import { ID } from '#core/ids.js'
+import { ID, LEGACY_ROUTE, ROUTE } from '#core/ids.js'
 import { StudioNav } from './nav.js'
 import { NotRunning } from './not-running.js'
 import { useDraftCatalogVisit } from '#areas/models/index.js'
@@ -67,6 +67,11 @@ function pageVisit(page, visit, workspace, selection = null) {
 }
 
 export function StudioPage({ ctx }) {
+  // Once mounted, leave the reload-safe address in place, including for old links.
+  useLayoutEffect(() => {
+    if (window.location.hash === '#' + LEGACY_ROUTE) window.location.replace('#' + ROUTE)
+  }, [])
+
   const [polling, setPolling] = useState({ fast: true, pollDoctor: false })
   const flow = useFirstRun(ctx)
   const workspace = flow.workspace

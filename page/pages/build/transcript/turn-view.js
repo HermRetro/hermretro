@@ -1,3 +1,4 @@
+import { isRetry } from '#pages/build/chat/tool-markup.js'
 import { Button, host, Codicon, jsx, jsxs, memo, useCallback, useContext, useRef } from '#sdk'
 import { AssetHold } from '#pages/build/assets/cache.js'
 import { attachmentKey } from '#pages/build/chat/attachments.js'
@@ -7,7 +8,7 @@ import { InlinePlayer } from '#pages/build/player/inline-player.js'
 import { canPlayInBuild, PlayCard } from '#pages/build/player/play-card.js'
 import { ambientConnection } from '#core/routing.js'
 import { AGENT, providerSettings } from '#core/ids.js'
-import { BuildCard, buildCardArt, NextSteps } from './build-card.js'
+import { BuildCard, buildCardArt, NextSteps, Unfinished } from './build-card.js'
 import { FrameReplay } from './frame-replay.js'
 import { withoutHelperSteps } from './helpers/helper-groups.js'
 import { HelperGroup, HelperNotice, HelperWaiting } from './helpers/helper-views.js'
@@ -15,7 +16,8 @@ import { useNearView } from './near-view.js'
 import { AgentText, replyAssets } from './reply.js'
 import { turnParts } from './turns.js'
 import { Worked } from './worked.js'
-import { PlanQuiet } from '#pages/build/plan/plan-view.js'
+import { GuidedMessage } from '#pages/build/plan/game-design.jsx'
+import { PlanQuiet, PlanView } from '#pages/build/plan/plan-view.js'
 
 function UserMessage({ user, notice = null, stored }) {
   // Helpers finished: the gateway's message, not the user's.
@@ -41,12 +43,13 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
   const parts = withoutHelperSteps(turnParts(turn, root), helpers?.stepIds ?? [])
   // The agent waits on its helpers (their spawn still runs, or its turn is over): say so, with Stop.
   const waitingOn = group.filter(helper => helper.status === 'working' && (helper.waited || !live))
-  const user = turn.user
+  const user = isRetry(turn.user?.text) ? null : turn.user
   const end = parts.end
   const agentAt = end?.at ?? null
   const hasAgent = live || turn.items.length > 0
   const startedAt = user?.at ?? end?.startedAt ?? null
   const quiet = useContext(PlanQuiet)
+  const {session} = useContext(PlanView)
   const showWorked = live || (!quiet && parts.entries.length > 0)
   // A turn that ended with its build not finished: its steps line says so.
   const workStatus = end?.status === 'complete' && build?.state === 'failed' ? 'error' : (end?.status ?? null)
@@ -90,7 +93,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
   let play = null
   let playLabel = null
 
-  if (latestBuild && game) {
+  if (latestBuild && game && !session) {
     if (chatBusy) {
       playLabel = carded ? jsx('span', { children: `Playable again when ${AGENT} finishes` }) : null
     } else if (canPlayInBuild(game)) {
@@ -100,7 +103,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
     }
   }
 
-  const nextSteps = isLast && !chatBusy && !live ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
+  const nextSteps = !session && isLast && !chatBusy && !live ? jsx(NextSteps, { stored, suggestions: report?.suggestions }) : null
   const resting = carded || primary ? null : play
   const card = carded || primary
     ? jsx(BuildCard, {
@@ -116,20 +119,21 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
         line: Boolean(build) && !latestBuild,
         onOpenAsset: openAsset,
         onSend,
-        parts: { ...parts, startedAt: startedAt ?? null, endedAt: end?.at ?? null },
+        parts: { ...parts, unfinished: session ? null : parts.unfinished, startedAt: startedAt ?? null, endedAt: end?.at ?? null },
         playLabel,
         report
       })
     : replay
   const outro = parts.outro.map((item, index) => jsx(AgentText, { item, featuredPaths, onOpenAsset: openAsset, root }, `o${index}`))
 
+  const message = user ? jsx(UserMessage, { notice: helpers?.notice, stored, user }) : null
   const body = jsxs('section', {
     className: 'cs-b-turn',
     'data-live': live || undefined,
     'data-turn': turn.key,
     ref: turnRef,
     children: [
-      user ? jsx(UserMessage, { notice: helpers?.notice, stored, user }) : null,
+      user && session && !user.notice ? jsx(GuidedMessage, { plan: session, user, children: message }) : message,
       ...turn.items.filter(item => item.kind === 'user' && item.followup).map((item, index) =>
         jsx(UserMessage, { user: item }, item.submission ?? `followup${index}`)
       ),
@@ -149,7 +153,8 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
               waitingOn.length ? jsx(HelperWaiting, { helpers: waitingOn, stored }, 'waiting') : null,
               // The words that close the reply come after the work that led to them.
               ...outro,
-              card,
+              session && parts.unfinished ? jsx(Unfinished, { unfinished: parts.unfinished }) : null,
+              session && quiet && build?.state !== 'failed' && (carded || replay) ? null : card,
 
               // A turn that only showed the game: what the agent said to try sits beside its picture.
               resting && parts.note

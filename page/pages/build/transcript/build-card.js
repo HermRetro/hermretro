@@ -155,6 +155,16 @@ function Section({ heading, wide = false, children }) {
   return jsxs('div', { className: wide ? 'cs-b-bc-wide' : undefined, children: [jsx('span', { className: 'cs-eyebrow', children: heading }), children] })
 }
 
+export function Unfinished({ unfinished }) {
+  return jsxs('div', {
+    className: 'cs-b-bc-unfinished-why cs-b-bc-wide',
+    children: [
+      jsx('span', { className: 'cs-eyebrow', children: 'Unfinished' }),
+      ...[unfinished.reason, unfinished.notCurrent, ...unfinished.notVerified].filter(Boolean).map((line, index) => jsx('p', { children: line }, index))
+    ]
+  })
+}
+
 export function BuildCard({ art, primary, replay, play, build, parts, report, at, isLast, line = false, chatBusy, onOpenAsset, onSend, playLabel }) {
   const [details, setDetails] = useState(false)
   const failed = build?.state === 'failed'
@@ -240,15 +250,7 @@ export function BuildCard({ art, primary, replay, play, build, parts, report, at
                 children: counts.map(([count, icon, tone, words]) => jsxs('li', { children: [jsx(Mark, { icon, tone }), jsx('b', { children: count }), jsx('span', { children: words })] }, words))
               }) : null,
               summary && (failed || parts.outro.length) ? jsx('p', { className: 'cs-b-bc-sum cs-b-bc-wide', children: summary }) : null,
-              unfinished
-                ? jsxs('div', {
-                    className: 'cs-b-bc-unfinished-why cs-b-bc-wide',
-                    children: [
-                      jsx('span', { className: 'cs-eyebrow', children: 'Unfinished' }),
-                      ...[unfinished.reason, unfinished.notCurrent, ...unfinished.notVerified].filter(Boolean).map((line, index) => jsx('p', { children: line }, index))
-                    ]
-                  })
-                : null,
+              unfinished ? jsx(Unfinished, { unfinished }) : null,
               changes.length
                 ? jsx(Section, { heading: changes.every(change => change.kind === 'added') ? 'Made' : 'Changed', wide: true, children: jsx(ChangeList, { changes, onOpen: onOpenAsset }) })
                 : null,

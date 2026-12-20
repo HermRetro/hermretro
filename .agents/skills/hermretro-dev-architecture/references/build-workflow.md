@@ -29,22 +29,33 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   - `chromatic_plan_ask { questions, choices?, plan? }` (one to five questions of up to 300 characters) →
     `{ ok, asked, nextStep }`, with `review` incremented, `questions` and optional choice groups set, `shown` cleared and `held` true. `NO_STAGE` when every stage
     is approved.
-  - `chromatic_plan_review { stage, brief?, options?, tuning?, title?, cover?, music?, effects?, plan? }` hands the current stage to the user:
+  - `chromatic_plan_review { stage, brief?, options?, levelName?, playtest?, tuning?, title?, cover?, music?, effects?, plan? }` hands the current stage to the user:
     `{ ok, stage, nextStep }`, with the stage's card stored in `cards`, `shown` set, `review` raised by one,
     `questions` cleared and `held` true. `WRONG_STAGE` (not the current one), `NO_STAGE` (none left). The card (`plan_cards.card`): `brief` is
     `brief { title, summary, plays[], controls[{ action, button }], details[{ name, text }] }` (`button` one of
     `plan_stages.BUTTONS`; at least one control); `style`, `title` and `cover` are `options` (exactly three
     `{ name, note?, image }`), `levels` requires an explicit list of zero to twelve options; `level` is `tuning [{ name, value }]` (up to eight); `art`
-    can include up to three previews each for music and effects. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
+    can include up to 32 cues each for music and effects with names, scene labels and ROM recordings. Audio selections are kept indices, a legacy single index, `auto` for delegation or `off`. Level reviews accept a levelName and up to five yes/no playtest prompts. A reopened style preserves its previous approved snapshot for comparison. Presentation takes three title and three cover options. An option's `image` is a PNG of up to 512 KB inside the project or the frames folder the tools save
     to (`<data dir>/frames`), with or without a leading `MEDIA:`; a `cover` option also passes the game card's
     cover check (`check_cover`) and is no unchanged copy of a game image (`copied_asset`), and the three of a
     picked stage are three different pictures (compared as pixels at the screen's size, so a rescaled or
     re-encoded copy is the same picture). Nothing is saved for a call that is refused. The card keeps a copy of each picture in the project's
     `.hermretro/plan/`, named by its SHA-256, so a review shows what it showed when it was handed over.
+  - Art records `solo` for each cue and `inGame` for effects using `{start?, frames, buttons?}` from power-on
+    ([timing and limits](../../../../skills/game-planning/references/review.md)). The player runs in a restricted
+    Node process, using the current project ROM and verified Binjgb runtime. Recordings are reusable by ROM
+    and route. The review stores a waveform, frame count in stereo samples and content digest for each clip.
+    `build` with `{action: "sound", game, stored, review, kind, index, mode, offset?}` serves only the open
+    review's matching clip from `.hermretro/plan/` as `{ok, pcm}`, up to 384 KiB from the byte offset,
+    base64-encoded interleaved unsigned left and right samples at 48 kHz.
   - `chromatic_plan_progress { tasks: [{ name, state: "done" | "now" | "next" | "failed" }] }` (one to twelve) →
     `{ ok, tasks }` (their count), replacing `tasks`. `NOT_BUILDING` until all reviews are complete.
 - Group large plans into up to 12 brief details, 12 labelled sheets of level maps and 12 progress tasks.
   Keep each level in the backlog. File writes and terminal commands wait while a review is held.
+- A fixed Guided recovery request is the exception to normal answering. Under the registry lock,
+  `plan_stages.recover` checks the bound conversation, open stage, revision and absence of a held card.
+  Only the requested question or review tool and read-only lookups are allowed until the next ordinary
+  message. Never run the text of a failed tool call or treat recovery as approval.
 - The user's next message clears `held`, `questions` and `shown` (`pre_llm_call`, `plan_stages.answered`): a
   message without an approval withdraws the review, and the agent shows the stage again. Only the page approves:
   `build` `{action: "approve", game?, stored, stage, review, pick?, rest?, skip?, audio?, delegate?}` → `{ok, stages}` (the game object's
@@ -58,11 +69,14 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   and displayed version and digest under the writer and registry locks.
   `skip` delegates specific later
   reviews, `delegate` delegates the current one after the brief and `rest` delegates all remaining stages.
-  Presentation records the option number and name per tab. Only Guided sessions require sound choices, stored as an index or `off` per group.
+  Presentation records the option number and name per tab. Only Guided sessions require sound choices.
+  Recorded cues accept a list of distinct indices, a single index, `off` or `auto` per group.
+  Saved note-based alternatives accept one index or `off`.
   `revisit` takes the same target and revision with a previously approved stage. It reopens the card
   and invalidates downstream decisions, tasks and completion without reverting project files.
 - The page reads the session with `build` `{action: "plan", game | stored}` → `{ok, plan}`: `plan_cards.detail`,
-  the game object's `stages` plus `sheet`, `cards` (each option's `image` as a PNG data URL, or null when the file
+  the game object's `stages` plus `sheet`, `soundCapture` (whether this gateway and session support ROM previews),
+  `cards` (each option's `image` as a PNG data URL, or null when the file
   cannot be read), `picked` (`{stage: index}`) and `tasks`; null without an open session, and in a profile other than
   the session's own (the `games` RPC gives such a game no `stages` either).
 - `pre_tool_call` blocks the tools in `plan_stages.WAITS_FOR` in the bound conversation while a stage is left to

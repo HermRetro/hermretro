@@ -333,7 +333,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
               ? jsxs('div', {
                   className: 'cs-b-her',
                   children: [
-                    jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay }),
+                    plan.session ? null : jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay }),
                     playerOpen
                     ? jsx(InlinePlayer, { ...playtest, delivery: null, onSend, ctx, game, note: null, onClose: onClosePlayer, onFrame, stored }, `player:${game.id}`)
                     : null

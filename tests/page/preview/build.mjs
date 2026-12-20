@@ -51,20 +51,20 @@ const codicons = path.join(desktop, 'node_modules', '@vscode', 'codicons', 'dist
 copyFileSync(path.join(codicons, 'codicon.css'), path.join(out, 'codicon.css'))
 
 // Example title screens and a stand-in player page for the Games / Emulator scenarios (optional:
-// taken from the mockups folder when it is there).
-const mockups = path.join(os.homedir(), 'projects', 'chromatic-studio-mockups')
-const thumbs = path.join(mockups, 'assets', 'thumbs')
+// taken from HERMRETRO_MOCKUPS_DIR when set).
+const mockups = process.env.HERMRETRO_MOCKUPS_DIR ? path.resolve(process.env.HERMRETRO_MOCKUPS_DIR) : null
+const thumbs = mockups && path.join(mockups, 'assets', 'thumbs')
 
 mkdirSync(path.join(out, 'thumbs'), { recursive: true })
 mkdirSync(path.join(out, 'player'), { recursive: true })
 
-if (existsSync(thumbs)) {
+if (thumbs && existsSync(thumbs)) {
   for (const name of readdirSync(thumbs)) copyFileSync(path.join(thumbs, name), path.join(out, 'thumbs', name))
 }
 
-const standIn = path.join(mockups, 'screens', 'player-test.html')
+const standIn = mockups && path.join(mockups, 'screens', 'player-test.html')
 
-if (existsSync(standIn)) {
+if (standIn && existsSync(standIn)) {
   copyFileSync(standIn, path.join(out, 'player', 'index.html'))
 } else {
   writeFileSync(path.join(out, 'player', 'index.html'), '<!doctype html><body style="margin:0;display:grid;place-items:center;height:100vh;font:14px sans-serif">Player stand-in</body>')

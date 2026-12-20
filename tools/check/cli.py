@@ -36,7 +36,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from check import check_resources, impact, step_summary
 from check.acceptance import check_acceptance
 from check.bundle import check_bundle
-from check.common import ROOT, Skip, run, shipped_files, tail
+from check.common import ROOT, Skip, cache_shipped_files, run, shipped_files, tail
 from check.credentials import check_credentials
 from check.engine import check_engine
 from check.lint import check_lint
@@ -195,16 +195,18 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
     if "scan" in wanted and "credentials" not in wanted:
         wanted.append("credentials")
     ordered = list(dict.fromkeys(wanted))
+    args.with_lint = "lint" in ordered
     alone = ["acceptance"] if "acceptance" in ordered else []
     together = [name for name in ordered if name not in alone]
     rows = []
-    with ThreadPoolExecutor(max_workers=max(1, len(together))) as pool:
-        for future in as_completed([pool.submit(one, name) for name in together]):
-            rows.append(future.result())
+    with cache_shipped_files():
+        with ThreadPoolExecutor(max_workers=max(1, len(together))) as pool:
+            for future in as_completed([pool.submit(one, name) for name in together]):
+                rows.append(future.result())
+                show(rows[-1])
+        for name in alone:
+            rows.append(one(name))
             show(rows[-1])
-    for name in alone:
-        rows.append(one(name))
-        show(rows[-1])
     rows.sort(key=lambda row: ordered.index(row[0]))
     step_summary.write(rows)
     return 1 if any(row[1] == "FAILED" for row in rows) else 0

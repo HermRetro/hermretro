@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { downloadArchive } from "./setup-download.mjs";
-import { COMPILER_FILES, COMPILER_DOWNLOADS } from "./dependency-catalog.mjs";
+import { getCompilerDownloads, getCompilerFiles } from "./dependency-catalog.mjs";
 import {
   assertOwnedPath,
   checkSetupAbort,
@@ -45,7 +45,7 @@ async function verify(root, pin) {
 
 // An existing application CLI need not contain the version of Binjgb the player uses.
 export async function ensurePlayerRuntime(executable, context, download = downloadArchive) {
-  const pin = COMPILER_DOWNLOADS.find((item) => item.archive === "binjgb.wasm");
+  const pin = getCompilerDownloads().find((item) => item.archive === "binjgb.wasm");
   const app = path.resolve(path.dirname(executable), "../..");
   try {
     await verify(app, pin);
@@ -56,13 +56,14 @@ export async function ensurePlayerRuntime(executable, context, download = downlo
 }
 
 export async function verifyCompilerDownloads(root) {
-  await workers(COMPILER_DOWNLOADS, 4, undefined, (pin) => verify(root, pin));
+  await workers(getCompilerDownloads(), 4, undefined, (pin) => verify(root, pin));
 }
 
 export async function assembleCompiler(context, release) {
   const target = path.join(context.stageRoot, "gb-studio");
   const source = path.join(context.packageRoot, "third-party", "gb-studio", release.version, "source");
-  const names = Object.keys(COMPILER_FILES);
+  const compilerFiles = getCompilerFiles();
+  const names = Object.keys(compilerFiles);
   const dirs = new Set([...names, ...release.downloads.map((pin) => pin.path)].map((name) => path.dirname(name)));
   for (const dir of dirs) {
     checkSetupAbort(context.signal);
@@ -75,7 +76,7 @@ export async function assembleCompiler(context, release) {
     const entry = await lstat(file);
     if (!entry.isFile() || entry.size > 8 * 1024 * 1024) mismatch(name);
     const data = await readFile(file);
-    if (createHash("sha256").update(data).digest("hex") !== COMPILER_FILES[name]) mismatch(name);
+    if (createHash("sha256").update(data).digest("hex") !== compilerFiles[name]) mismatch(name);
     await writeFile(path.join(target, name), data, { flag: "wx", mode: 0o600 });
   });
   const progress = new Map();

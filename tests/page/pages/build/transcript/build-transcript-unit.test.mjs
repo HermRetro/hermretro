@@ -5,6 +5,66 @@ import { registerAliases } from '../../../aliases.mjs'
 
 registerAliases()
 
+test('provider markup is hidden across segments without changing ordinary chat or the original messages', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const user = { kind: 'user', text: 'Explain <tool_call>.' }
+  const before = { kind: 'assistant', text: '2 < 3. <｜DS', at: 12 }
+  const after = { kind: 'assistant', text: 'ML｜ calls><｜DSML｜ invoke name="chromatic_plan_review">...</｜DSML｜ calls>Done.', at: 13 }
+  const thought = { kind: 'thought', text: '<tool_call>{"name":"chromatic_rom_build"}</tool_call>' }
+  const end = { kind: 'end', status: 'complete' }
+  const items = [user, before, after, thought, end]
+  assert.deepEqual(visibleWords([before]), [{ ...before, text: '2 < 3. ' }])
+  assert.deepEqual(visibleWords(items), [user, { ...before, text: '2 < 3. ' }, { ...after, text: 'Done.' }, end])
+  assert.equal(before.text, '2 < 3. <｜DS')
+  assert.equal(missingCard(items).automatic, false)
+  assert.equal(missingCard([user, before, after, { ...end, status: 'interrupted' }]), null)
+  assert.equal(missingCard([user, { ...thought, kind: 'assistant' }, end]), null)
+  assert.equal(missingCard([user, { ...after, text: '<tool_call>{"name":"other","note":"chromatic_plan_ask"}' }, end]), null)
+})
+
+test('recovery checks every envelope and preserves prose following a standalone invocation', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const end = { kind: 'end', status: 'complete' }
+  const first = '<tool_call>{"name":"read_file"}</tool_call>'
+  const second = '<tool_call>{"name":"chromatic_plan_review"}</tool_call>'
+  const item = { kind: 'assistant', text: first + second }
+  assert.deepEqual(visibleWords([item]), [])
+  assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: true, end })
+  for (const tag of ['invoke', '｜DSML｜ invoke']) {
+    const text = first + '<' + tag + ' name="chromatic_plan_ask">...</' + tag + '>Still here.'
+    assert.deepEqual(visibleWords([{ ...item, text }]), [{ ...item, text: 'Still here.' }])
+    assert.deepEqual(missingCard([{ ...item, text }, end]), { kind: 'questions', automatic: false, end })
+  }
+})
+
+test('a mismatched terminator preserves the question and only offers manual recovery', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const end = { kind: 'end', status: 'complete' }
+  const call = '<tool_call>{"name":"chromatic_plan_review"}</tool_calls>'
+  for (const suffix of ['', 'Which style do you prefer?']) {
+    const item = { kind: 'assistant', text: call + suffix }
+    assert.deepEqual(visibleWords([item]), suffix ? [{ ...item, text: suffix }] : [])
+    assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: false, end })
+  }
+  const malformed = { kind:'assistant', text:'<tool_call><invoke name="chromatic_plan_review">...</tool_calls>Choose?' }
+  assert.deepEqual(visibleWords([malformed]), [{ ...malformed, text:'Choose?' }])
+  assert.equal(missingCard([malformed, end]).automatic, false)
+  const nested = '<tool_calls><tool_call>{"name":"chromatic_plan_ask"}</tool_call>private</tool_calls>'
+  assert.deepEqual(visibleWords([{ kind:'assistant', text:nested+'Done.' }]), [{ kind:'assistant', text:'Done.' }])
+})
+
+test('a malformed nested call cannot expose or consume the Guided call after it', async () => {
+  const { visibleWords, missingCard } = await import('#pages/build/chat/tool-markup.js')
+  const end = { kind: 'end', status: 'complete' }
+  const broken = '<tool_call><invoke name="read_file">...</tool_calls>'
+  const review = '<tool_call>{"name":"chromatic_plan_review"}</tool_call>'
+  for (const prefix of [broken, broken.repeat(3)]) {
+    const item = { kind: 'assistant', text: prefix + 'Choose?' + review }
+    assert.deepEqual(visibleWords([item]), [{ ...item, text: 'Choose?' }])
+    assert.deepEqual(missingCard([item, end]), { kind: 'review', automatic: false, end })
+  }
+})
+
 // --- build-call-history ---
 await (async () => {
   const { historyItems } = await import('#pages/build/chat/history.js')

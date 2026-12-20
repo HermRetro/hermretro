@@ -1015,7 +1015,8 @@ def main() -> int:
     logging.basicConfig(level=logging.ERROR, stream=sys.stderr)
     cancellation = threading.Event()
     shutdown = threading.Event()
-    requests: queue.Queue[str | None] = queue.Queue(maxsize=64)
+    stop_sentinel = object()
+    requests: queue.SimpleQueue[Any] = queue.SimpleQueue()
     worker = EmulatorWorker(Path(arguments.root), cancellation)
 
     def read_requests() -> None:
@@ -1023,18 +1024,20 @@ def main() -> int:
             for line in sys.stdin:
                 # Cancellation must interrupt a bounded operation already in progress.
                 try:
-                    pending = json.loads(line)
-                    if isinstance(pending, dict) and pending.get("method") == "control" and isinstance(pending.get("params"), dict) and pending["params"].get("action") == "cancel":
-                        cancellation.set()
-                except (ValueError, TypeError):
-                    pass
-                requests.put(line)
+                    parsed = json.loads(line)
+                except (ValueError, TypeError) as error:
+                    requests.put(("error", error))
+                    continue
+                if isinstance(parsed, dict) and parsed.get("method") == "control" and isinstance(parsed.get("params"), dict) and parsed["params"].get("action") == "cancel":
+                    cancellation.set()
+                requests.put(("request", parsed))
         finally:
-            requests.put(None)
+            requests.put(stop_sentinel)
 
     def terminate(_signum: int, _frame: Any) -> None:
         cancellation.set()
         shutdown.set()
+        requests.put_nowait(stop_sentinel)
 
     signal.signal(signal.SIGTERM, terminate)
     if hasattr(signal, "SIGINT"):
@@ -1043,17 +1046,17 @@ def main() -> int:
 
     try:
         while not shutdown.is_set():
-            try:
-                # No autonomous emulation loop: wake only for an explicit request or a termination signal.
-                line = requests.get(timeout=0.1)
-            except queue.Empty:
-                continue
-            if line is None:
+            # No autonomous emulation loop: wake only for an explicit request or a termination signal.
+            item = requests.get()
+            if item is stop_sentinel or shutdown.is_set():
                 break
+            kind, payload = item
             request_id: Any = None
             method = "request"
             try:
-                request = json.loads(line)
+                if kind == "error":
+                    raise payload
+                request = payload
                 if not isinstance(request, dict):
                     raise ValueError("An emulator request must be a JSON object")
                 request_id = request.get("id")

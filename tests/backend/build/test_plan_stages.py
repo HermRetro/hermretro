@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import json
+import os
 import shutil
 import unittest
 from unittest import mock
@@ -10,10 +11,10 @@ from backend.hermes import host as hermes_host
 from backend.contributions import hooks as contributions_hooks
 from backend.build.gateway import hooks as workflow_hooks
 from backend.build import plan_stages
-from backend.build.gateway import stage_tools
+from backend.build.gateway import plan_audio, stage_tools
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
-from tests.support import encode_png, isolated_home, make_project
+from tests.support import encode_png, isolated_home, make_project, make_rom
 
 PROFILE = "/profiles/studio"
 CHAT = "st-plan"
@@ -231,10 +232,30 @@ class PlanSession(unittest.TestCase):
             data = self.registry.load()
             del data["games"][self.game]["stages"]["guided"]
             self.registry.save(data)
+        self.assertFalse(self.plan()["soundCapture"])
+        self.assertNotIn("solo captures", self.turn())
         self.assertTrue(self.review("art", music=[{"name": "Tune", "notes": "C4:1"}])["ok"])
         self.assertNotIn("sounds", self.plan()["cards"]["art"])
         self.assertTrue(self.approve("art")["ok"])
         self.assertIn("Stage: title", self.turn())
+
+    def test_saved_note_alternatives_keep_one_choice_across_a_gateway_update(self):
+        self.to_style()
+        self.review("style", options=self.options("A", "B", "C"))
+        self.approve("style", pick=0)
+        self.assertTrue(self.plan()["soundCapture"])
+        self.assertIn("solo captures", self.turn())
+        self.assertTrue(self.review("art")["ok"])
+        with self.registry.locked():
+            data = self.registry.load()
+            card = data["games"][self.game]["stages"]["cards"]["art"]
+            card["sounds"] = {"music": [{"name": "A", "notes": "C4:1"}, {"name": "B", "notes": "D4:1"}]}
+            self.registry.save(data)
+        for bad in ([0, 1], "auto"):
+            self.assertEqual(self.approve("art", audio={"music": bad})["code"], "NO_PICK")
+        self.assertTrue(self.approve("art", audio={"music": 1})["ok"])
+        self.assertEqual(self.plan()["audio"], {"music": 1})
+        self.assertIn("D4:1", self.turn())
 
     def test_a_cover_the_library_would_refuse_is_not_reviewed(self):
         self.to_style()
@@ -272,6 +293,10 @@ class PlanSession(unittest.TestCase):
             self.assertEqual(refused["code"], "INVALID")
             self.assertIn("options: []", refused["error"])
             self.assertNotIn("levels", self.plan()["approved"])
+        self.assertIn("context", self.retry("review", "levels", self.plan()["review"]))
+        self.assertFalse(self.review("levels", options=[])["ok"])
+        self.assertNotIn("levels", self.plan()["approved"])
+        self.turn()
         result = self.review("levels", options=[])
         self.assertEqual(result["stage"], "presentation")
         self.assertIn("Continue", result["nextStep"])
@@ -391,6 +416,24 @@ class PlanSession(unittest.TestCase):
         self.assertTrue(self.build({"action": "plan", "game": self.game})["plan"]["building"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
+    def recordings(self):
+        (self.root / "build/game.gbc").write_bytes(make_rom())
+
+        def render(rom, takes):
+            return b"".join(
+                bytes([0, 0, t["start"] + 1, 12]) * (t["samples"] // 2) + b"\0\0" * (t["samples"] % 2) for t in takes
+            )
+
+        return self.enterContext(mock.patch.object(plan_audio, "_render", side_effect=render))
+
+    def cue(self, name="Hop", scene="Pond", start=0):
+        return {
+            "name": name,
+            "scene": scene,
+            "solo": {"frames": 15, "start": start},
+            "inGame": {"frames": 15, "start": start + 1},
+        }
+
     def test_guided_decisions(self):
         self.assertTrue(self.ask("Palette?", choices=[[{"name": "Ice", "palette": ["#abcdef"]}]])["ok"])
         self.assertEqual(self.plan()["choices"][0][0]["name"], "Ice")
@@ -400,7 +443,8 @@ class PlanSession(unittest.TestCase):
         self.create_project()
         self.assertIn("Stage: art", self.turn())
         self.assertEqual(self.review("art", music=[{"name": "A", "notes": "oops"}])["code"], "INVALID")
-        self.assertTrue(self.review("art", music=[{"name": "A", "notes": "C4:2 -:1"}])["ok"])
+        self.recordings()
+        self.assertTrue(self.review("art", music=[self.cue()])["ok"])
         self.assertEqual(self.approve("art")["code"], "NO_PICK")
         self.assertTrue(self.approve("art", audio={"music": "off"})["ok"])
         self.assertIn('"music": "off"', self.turn())
@@ -427,10 +471,12 @@ class PlanSession(unittest.TestCase):
         self.assertTrue(self.approve("brief", skip=["style", "level", "levels"])["ok"])
         self.create_project()
         self.turn()
-        self.review("art", effects=[{"name": "Hop", "notes": "C4:1  E4:2"}])
+        self.recordings()
+        self.review("art", effects=[self.cue()])
         self.assertTrue(self.approve("art", audio={"effects": 0})["ok"])
         context = self.turn()
-        self.assertIn("C4:1 E4:2", context)
+        self.assertIn("Hop", context)
+        self.assertNotIn("peaks", context)
         self.assertIn("Stage: presentation", context)
         self.assertIsNotNone(self.blocked("chromatic_build_report"))
         with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
@@ -438,6 +484,213 @@ class PlanSession(unittest.TestCase):
         self.assertTrue(self.approve("presentation", delegate=True)["ok"])
         self.assertIn("style, level, levels, presentation", self.turn())
         self.assertIsNone(self.blocked("chromatic_build_report"))
+
+    def test_soundtrack_keeps_multiple_cues_and_playtest_questions_before_reporting(self):
+        self.to_style()
+        self.review("style", options=self.options("Day", "Dusk", "Night"))
+        self.approve("style", pick=1)
+        self.turn()
+        self.recordings()
+        cues = [self.cue(f"Cue {i}", f"Event {i}", i * 2) for i in range(5)]
+        self.assertTrue(self.review("art", music=cues[:2], effects=cues)["ok"])
+        for bad in [[], [1, 1], [True], [0, 5]]:
+            self.assertFalse(self.approve("art", audio={"music": "off", "effects": bad})["ok"])
+            self.assertEqual(self.plan()["audio"], {})
+        self.assertTrue(self.approve("art", audio={"music": [0, 1], "effects": [4, 0]})["ok"])
+        self.assertEqual(self.plan()["audio"], {"music": [0, 1], "effects": [0, 4]})
+        context = self.turn()
+        self.assertIn("Event 4", context)
+        self.assertNotIn("Event 3", context)
+        self.assertIsNotNone(self.blocked("chromatic_build_report"))
+        self.assertFalse(self.review("level", playtest=[""])["ok"])
+        self.assertTrue(self.review("level", levelName="Home Pond", playtest=["Did the hop work?"])["ok"])
+        self.assertEqual(self.plan()["cards"]["level"]["playtest"], ["Did the hop work?"])
+        params = {"action": "revisit", "stored": CHAT, "stage": "style", "review": self.plan()["review"]}
+        self.assertTrue(self.build(params)["ok"])
+        self.assertFalse(self.plan()["audio"])
+        self.assertNotIn("level", self.plan()["cards"])
+        self.turn()
+        self.review("style", options=self.options("Blue", "Red", "Green"))
+        previous = self.plan()["cards"]["style"]["previous"]
+        self.assertEqual(previous["name"], "Dusk")
+        self.assertTrue(previous["image"].startswith("data:image/png;base64,"))
+
+    def test_delegating_music_does_not_drop_the_effect_selection(self):
+        self.review("brief", brief=BRIEF)
+        self.approve("brief", skip=["style"])
+        self.create_project()
+        self.turn()
+        self.recordings()
+        cue = self.cue()
+        self.review("art", music=[cue], effects=[cue])
+        self.assertTrue(self.approve("art", audio={"music": "auto", "effects": [0]})["ok"])
+        context = self.turn()
+        self.assertIn("choose and implement for the user", context)
+        self.assertIn("Hop", context)
+
+    def to_audio(self):
+        self.review("brief", brief=BRIEF)
+        self.approve("brief", skip=["style"])
+        self.create_project()
+        self.turn()
+
+    def test_sound_snapshots_are_bound_to_the_card_and_reused_only_for_matching_inputs_and_rom(self):
+        self.to_audio()
+        render = self.recordings()
+        cue = self.cue()
+        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        params = dict(
+            action="sound",
+            game=self.game,
+            stored=CHAT,
+            review=self.plan()["review"],
+            kind="effects",
+            index=0,
+            mode="solo",
+        )
+        solo = self.build(params)
+        mixed = self.build({**params, "mode": "inGame"})
+        self.assertTrue(solo["ok"] and mixed["ok"])
+        self.assertNotEqual(solo["pcm"], mixed["pcm"])
+        for bad in [{"stored": "other"}, {"review": 0}, {"index": True}, {"mode": "../file"}, {"offset": -1}]:
+            self.assertFalse(self.build({**params, **bad})["ok"])
+        self.turn()
+        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        self.assertEqual(render.call_count, 1)
+        self.assertEqual(self.build(params)["code"], "STALE")
+        self.turn()
+        cue["inGame"]["buttons"] = "-:2 Right+A:4"
+        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        self.assertEqual(len(render.call_args.args[1]), 1)
+        self.assertEqual(render.call_args.args[1][0]["input"], [([], 2), (["right", "A"], 4)])
+        (self.root / "build/game.gbc").write_bytes(make_rom(fill=2))
+        self.assertEqual(self.build({**params, "review": self.plan()["review"]}), solo)
+        self.turn()
+        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        self.assertEqual(len(render.call_args.args[1]), 2)
+        clip = self.plan()["cards"]["art"]["sounds"]["effects"][0]["solo"]
+        (self.root / ".hermretro/plan" / (clip["digest"] + ".pcm")).write_bytes(b"bad")
+        self.assertFalse(self.build({**params, "review": self.plan()["review"]})["ok"])
+
+    def test_invalid_captures_leave_chat_open(self):
+        self.to_audio()
+        cue = self.cue()
+        self.assertFalse(self.review("art", effects=[cue])["ok"])
+        render = self.recordings()
+        for take in [
+            None,
+            {"frames": True},
+            {"frames": 3601},
+            {"frames": 1, "start": 1801},
+            {"frames": 1, "buttons": "X:5"},
+        ]:
+            self.assertEqual(self.review("art", effects=[{**cue, "inGame": take}])["code"], "INVALID")
+        render.assert_not_called()
+        self.assertFalse(self.review("art", music=[cue], effects=[{**cue, "inGame": cue["solo"]}])["ok"])
+        render.side_effect = lambda rom, takes: bytes(sum(2 * t["samples"] for t in takes))
+        self.assertFalse(self.review("art", effects=[cue])["ok"])
+        self.assertIsNone(self.plan()["shown"])
+
+    def test_real_player_captures_each_route_from_power_on_and_serves_stereo_in_chunks(self):
+        installed = os.environ.get("HERMRETRO_TEST_PLAYER_ROOT")
+        if not installed:
+            self.skipTest("Real player tests run with the prepared toolchain")
+        self.enterContext(mock.patch.dict(os.environ, GB_STUDIO_SETUP_ROOT=installed))
+        self.to_audio()
+        # Two pulse tones. Keep the second muted unless A is down.
+        rom = bytearray(make_rom(kind=0, ram=0))
+        rom[0x100:0x104] = bytes.fromhex("00 c3 50 01")
+        program = bytes.fromhex(
+            "3e80 e026 3e77 e024 3e11 e025 3e80 e011 3ef0 e012 3e00 e013 3e87 e014 "
+            "3e80 e016 3ef0 e017 3e90 e018 3e86 e019 3e10 e000 "
+            "f000 e601 3e11 2002 3e31 e025 18f2"
+        )
+        rom[0x150 : 0x150 + len(program)] = program
+        rom[0x14E:0x150] = bytes(2)
+        rom[0x14E:0x150] = (sum(rom) & 65535).to_bytes(2, "big")
+        (self.root / "build/game.gbc").write_bytes(rom)
+        take = {"start": 10, "frames": 260}
+        cue = {**self.cue(), "solo": take, "inGame": {**take, "buttons": "A:300"}}
+        answer = self.review("art", effects=[cue])
+        self.assertTrue(answer["ok"], answer)
+
+        def audio(mode):
+            params = dict(action="sound", stored=CHAT, review=self.plan()["review"], kind="effects", index=0, mode=mode)
+            first = base64.b64decode(self.build(params)["pcm"])
+            self.assertEqual(len(first), plan_audio.CHUNK)
+            return first + base64.b64decode(self.build({**params, "offset": len(first)})["pcm"])
+
+        solo, mixed = audio("solo"), audio("inGame")
+        self.assertEqual(len(solo), 2 * round(260 * 70224 * 48000 / 4194304))
+        self.assertEqual(solo[::2], solo[1::2])
+        self.assertNotEqual(solo, mixed)
+        self.assertEqual(max(solo), max(mixed[::2]))
+        self.assertEqual(max(solo) * 2, max(mixed[1::2]))
+        self.assertEqual(plan_audio._render(bytes(rom), [plan_audio._take(take, "repeat")] * 2), solo * 2)
+        self.assertGreater(len(set(solo)), 1)
+
+    def retry(self, kind="questions", stage="brief", revision=0):
+        return contributions_hooks.build_context(
+            session_id=CHAT, user_message=f"Retry Guided {kind} ({stage}, revision {revision})."
+        )
+
+    def test_retry_without_a_bound_conversation_is_blocked(self):
+        for session in ("detached", None):
+            response = contributions_hooks.build_context(
+                session_id=session, user_message="Retry Guided review (brief, revision 0)."
+            )
+            self.assertEqual(response["action"], "block")
+        self.assertIsNone(contributions_hooks.build_context(session_id="detached", user_message="Hello"))
+
+    def test_retry_is_limited_to_the_missing_question_and_cannot_answer_it(self):
+        context = self.retry()["context"]
+        self.assertIn("chromatic_plan_ask", context)
+        self.assertIn("one unresolved question", context)
+        self.assertNotIn("Create the project", context)
+        self.assertIsNone(self.blocked("chromatic_plan_ask"))
+
+        def wrapped(name):
+            return workflow_hooks.guard_plan_stage(
+                tool_name="tool_call", args={"calls": [{"name": name, "arguments": {}}]}, session_id=CHAT
+            )
+
+        self.assertIsNone(wrapped("chromatic_plan_ask"))
+        for tool in (
+            "chromatic_plan_review",
+            "chromatic_rom_build",
+            "write_file",
+            "delegate_task",
+            "chromatic_project_create",
+        ):
+            self.assertIsNotNone(self.blocked(tool))
+            self.assertEqual(wrapped(tool)["action"], "block")
+        self.assertTrue(self.ask("What powers the lantern?")["ok"])
+        self.assertIsNotNone(self.blocked("chromatic_plan_ask"))
+        card = self.plan()
+        self.assertFalse(self.ask("Too late?")["ok"])
+        self.assertEqual(self.retry()["action"], "block")
+        self.assertEqual(self.retry(revision=1)["action"], "block")
+        self.assertEqual(self.plan(), card)
+        self.turn()
+        self.assertIsNone(self.blocked("chromatic_plan_review"))
+        self.assertEqual(self.retry()["action"], "block")
+
+    def test_review_recovery_keeps_current_stage_and_prior_approvals(self):
+        self.to_style()
+        self.turn()
+        rev = self.plan()["review"]
+        self.assertEqual(self.retry("review", "level", rev)["action"], "block")
+        self.assertIn("chromatic_plan_review", self.retry("review", "style", rev)["context"])
+        self.assertIsNotNone(self.blocked("chromatic_rom_build"))
+        self.assertIsNone(self.blocked("chromatic_plan_review"))
+        self.assertIsNotNone(self.blocked("chromatic_plan_ask"))
+        self.assertTrue(self.review("style", options=self.options("A", "B", "C"))["ok"])
+        self.assertEqual(self.plan()["approved"], ["brief"])
+        self.assertEqual(self.plan()["shown"], "style")
+        self.assertEqual(self.retry("review", "style", rev)["action"], "block")
+        self.assertTrue(self.approve("style", pick=0)["ok"])
+        self.turn()
+        self.assertIsNone(self.blocked("chromatic_rom_build"))
 
     def test_a_helper_conversation_never_plans(self):
         with mock.patch.object(hermes_host, "is_child", lambda _session: True):
